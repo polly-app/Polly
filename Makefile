@@ -1,0 +1,36 @@
+.PHONY: setup xcode project web-dev web-build backend-dev build clean
+
+MACOS_DIR := apps/macos
+
+## First-time setup: Python deps, web deps, Xcode project
+setup:
+	cd backend && uv sync
+	cd web && pnpm install
+	$(MAKE) project
+
+## Generate the Xcode project from apps/macos/project.yml
+project:
+	cd $(MACOS_DIR) && xcodegen generate
+
+## Generate and open the Xcode project
+xcode: project
+	open $(MACOS_DIR)/Polly.xcodeproj
+
+## Vite dev server for the web surfaces (office, overlay, canvas)
+web-dev:
+	cd web && pnpm dev
+
+## Production build of the web surfaces (bundled into the app)
+web-build:
+	cd web && pnpm build
+
+## Run the backend standalone on a fixed port (the app normally spawns it)
+backend-dev:
+	cd backend && POLLY_PORT=8765 POLLY_TOKEN=dev uv run polly-backend
+
+## Command-line Debug build of the app
+build: web-build project
+	xcodebuild -project $(MACOS_DIR)/Polly.xcodeproj -scheme Polly -configuration Debug -destination 'platform=macOS' build
+
+clean:
+	rm -rf web/dist $(MACOS_DIR)/build

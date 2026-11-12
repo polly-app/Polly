@@ -1,0 +1,68 @@
+# XcodeGen spec. Run `make project` (or `xcodegen generate` here) to produce Polly.xcodeproj.
+# The .xcodeproj is generated and git-ignored; edit this file instead.
+name: Polly
+options:
+  bundleIdPrefix: com.adithyavardhanreddy
+  deploymentTarget:
+    macOS: "26.0"
+  createIntermediateGroups: true
+  generateEmptyDirectories: true
+
+settings:
+  base:
+    DEVELOPMENT_TEAM: 5Q3KU6MZ8A
+    CODE_SIGN_STYLE: Automatic
+    SWIFT_VERSION: "6.0"
+    MARKETING_VERSION: "0.1.0"
+    CURRENT_PROJECT_VERSION: "1"
+
+targets:
+  Polly:
+    type: application
+    platform: macOS
+    sources:
+      - path: Polly
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.adithyavardhanreddy.polly
+        PRODUCT_NAME: Polly
+        CODE_SIGN_ENTITLEMENTS: Polly/Resources/Polly.entitlements
+        ENABLE_HARDENED_RUNTIME: YES
+        # The copy-web-bundle script reads ../../web/dist.
+        ENABLE_USER_SCRIPT_SANDBOXING: NO
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+        GENERATE_INFOPLIST_FILE: NO
+        INFOPLIST_FILE: Polly/Resources/Info.plist
+      configs:
+        Debug:
+          # Lets the debug app find the repo to run the backend from source.
+          POLLY_REPO_ROOT: $(SRCROOT)/../..
+        Release:
+          POLLY_REPO_ROOT: ""
+    postCompileScripts:
+      - name: Copy web bundle
+        basedOnDependencyAnalysis: false
+        script: |
+          SRC="${SRCROOT}/../../web/dist"
+          DEST="${TARGET_BUILD_DIR}/${UNLOCALIZED_RESOURCES_FOLDER_PATH}/web"
+          if [ -d "$SRC" ]; then
+            mkdir -p "$DEST"
+            rsync -a --delete "$SRC/" "$DEST/"
+          else
+            echo "warning: web/dist not found. Run 'make web-build' (or 'make web-dev' for the dev server)."
+          fi
+
+schemes:
+  Polly:
+    build:
+      targets:
+        Polly: all
+    run:
+      config: Debug
+      environmentVariables:
+        # Debug loads web surfaces from the Vite dev server and falls back to the bundled
+        # build if it isn't running.
+        POLLY_WEB_DEV_URL: http://localhost:5173
+    archive:
+      config: Release

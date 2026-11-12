@@ -1,0 +1,20 @@
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    """Runtime settings. The macOS app passes these as environment variables when it
+    spawns the backend."""
+
+    model_config = SettingsConfigDict(env_prefix="POLLY_", env_file=".env", extra="ignore")
+
+    host: str = "127.0.0.1"
+    # 0 = let the OS pick a free port; the chosen port is announced on stdout.
+    port: int = 0
+    # Shared secret the app sends on every request. Required: the backend refuses to start
+    # without one so nothing else on the machine can drive local agents.
+    token: str
+    log_level: str = "info"
+
+
+def load_settings() -> Settings:
+    return Settings()  # type: ignore[call-arg]

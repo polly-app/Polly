@@ -1,0 +1,27 @@
+# macOS
+.DS_Store
+
+# Xcode (project is generated from apps/macos/project.yml)
+apps/macos/*.xcodeproj
+apps/macos/*.xcworkspace
+xcuserdata/
+DerivedData/
+build/
+*.xcresult
+
+# Web
+node_modules/
+web/dist/
+*.tsbuildinfo
+
+# Python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+
+# Env / secrets
+.env
+.env.*
+!.env.example
