@@ -48,6 +48,16 @@ export function groundDetailTexture() {
   });
 }
 
+/** The same asphalt with no markings, for junction mouths (mapped in world metres, 9 m a tile). */
+export function asphaltPlainTexture() {
+  return canvasTexture(512, 512, (ctx, w, h) => {
+    ctx.fillStyle = "#3d3f42";
+    ctx.fillRect(0, 0, w, h);
+    blotches(ctx, w, h, 40, 0.12, 9);
+    speckle(ctx, w, h, 26000, 0.18, 10, 1.5);
+  });
+}
+
 /** Two-lane asphalt; u runs across the road, v along it (one tile = one road width). */
 export function asphaltTexture() {
   return canvasTexture(512, 512, (ctx, w, h) => {

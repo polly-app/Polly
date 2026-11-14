@@ -24,7 +24,7 @@ import {
   Vector3,
 } from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
-import { nearLot } from "./city";
+import { nearLot, STREET_TREES } from "./city";
 import { mulberry32, smoothstep } from "./noise";
 import { forestAmount, groundHeight, ISLAND_RADIUS, nearestRoad, PLAZA_RADIUS, ROAD_WIDTH } from "./island";
 
@@ -115,6 +115,11 @@ function placeTrees(): Record<ModelId, Instance[]> {
     if (nearLot(x, z, MODELS[id].radius * s * 0.6)) continue;
     add(id, x, z, s);
   }
+  // Street trees in the towers' planters.
+  STREET_TREES.forEach((t, i) => {
+    const id = (["gleditsia_5", "gleditsia_1", "gleditsia_3"] as const)[i % 3];
+    out[id].push({ x: t.x, y: t.y, z: t.z, ry: r() * TAU, s: 0.62, tint: 0.95 + r() * 0.1 });
+  });
   return out;
 }
 

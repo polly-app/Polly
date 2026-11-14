@@ -67,19 +67,113 @@ function rawHeight(x: number, z: number): number {
   return h;
 }
 
-/** Terrain with the central office plot levelled. */
+/** Levelled building sites: flat within r, easing back to the natural ground over PAD_BLEND. */
+type Pad = { x: number; z: number; r: number; h: number };
+const pads: Pad[] = [];
+const PAD_BLEND = 14;
+
+/** Grades the ground flat under a building site. Must run before the terrain mesh is built. */
+export function addPads(extra: Pad[]) {
+  for (const p of extra) if (!pads.some((q) => q.x === p.x && q.z === p.z)) pads.push(p);
+}
+
+/** Terrain with building sites and the central office plot levelled. */
 function baseHeight(x: number, z: number): number {
+  let h = rawHeight(x, z);
+  for (const p of pads) {
+    const d = Math.hypot(x - p.x, z - p.z);
+    if (d < p.r + PAD_BLEND) h = lerp(p.h, h, smoothstep(p.r, p.r + PAD_BLEND, d));
+  }
   const t = 1 - smoothstep(PLAZA_RADIUS + 2, PLAZA_RADIUS + 28, Math.hypot(x, z));
-  return lerp(rawHeight(x, z), PLAZA_HEIGHT, t);
+  return lerp(h, PLAZA_HEIGHT, t);
 }
 
 // ---------------------------------------------------------------------------
 // Roads
 
 /** `heights` is the road surface height at each point: smoothed along the road so it never bumps. */
-export type Road = { id: string; points: Vector3[]; heights: number[]; closed: boolean; major: boolean; width?: number };
+export type Road = {
+  id: string;
+  points: Vector3[];
+  heights: number[];
+  closed: boolean;
+  major: boolean;
+  width?: number;
+  /**
+   * Where an end runs into another road: how much of the sidewalk (trim) and of the asphalt
+   * (cut) to leave off there. The junction mouth covers the gap.
+   */
+  trimStart?: number;
+  trimEnd?: number;
+  cutStart?: number;
+  cutEnd?: number;
+};
+
+/**
+ * Where a side road meets a main road. (x, z) is the point on the main road's centreline and h
+ * the road level there; d points along the side road away from the main road, t along the main
+ * road. Roads.tsx draws the junction mouth from this.
+ */
+export type Junction = {
+  id: string;
+  x: number;
+  z: number;
+  h: number;
+  dx: number;
+  dz: number;
+  tx: number;
+  tz: number;
+  /** Rise of the main road per metre along t. */
+  slope: number;
+  mainHalf: number;
+  sideHalf: number;
+  /** Corner radius of the mouth. */
+  radius: number;
+};
+export const JUNCTIONS: Junction[] = [];
+export const SIDEWALK = 2.2;
+/** Side roads are dead level this far from the centreline of the road they join, then ease away. */
+export const JUNCTION_FLAT = 10;
+
+export function addJunction(j: Junction) {
+  if (!JUNCTIONS.some((o) => o.id === j.id)) JUNCTIONS.push(j);
+}
+
+/**
+ * What a side road gives up where it joins: its sidewalk stops at the main road's own sidewalk,
+ * and its asphalt (with its markings) stops where the mouth's rounded corners begin.
+ */
+export function junctionCuts(j: Junction): { walk: number; asphalt: number } {
+  const sin = Math.abs(j.dx * j.tz - j.dz * j.tx);
+  // A road arriving at an angle is cut square, so one corner of the cut leads the other by this.
+  const skew = Math.abs(j.dx * j.tx + j.dz * j.tz) / sin;
+  return {
+    walk: Math.max((j.mainHalf + SIDEWALK) / sin - 0.3 - (j.sideHalf + SIDEWALK) * skew, 0),
+    asphalt: j.mainHalf / sin + j.radius + j.sideHalf * skew + 0.1,
+  };
+}
+
+/** Rise per metre along the road's tangent at point i. */
+export function roadSlope(road: { points: Vector3[]; closed: boolean }, heights: number[], i: number): number {
+  const n = road.points.length;
+  const a = i > 0 ? i - 1 : road.closed ? n - 2 : 0;
+  const b = i < n - 1 ? i + 1 : road.closed ? 1 : n - 1;
+  return (heights[b] - heights[a]) / (road.points[a].distanceTo(road.points[b]) || 1);
+}
+
+/** Unit direction of a road at point i. */
+export function roadTangent(road: { points: Vector3[]; closed: boolean }, i: number): [number, number] {
+  const pts = road.points;
+  const n = pts.length;
+  const a = pts[i > 0 ? i - 1 : road.closed ? n - 2 : 0];
+  const b = pts[i < n - 1 ? i + 1 : road.closed ? 1 : n - 1];
+  const len = Math.hypot(b.x - a.x, b.z - a.z) || 1;
+  return [(b.x - a.x) / len, (b.z - a.z) / len];
+}
 
 const TAU = Math.PI * 2;
+/** Directions (radians, from the centre) of the three avenues. */
+export const AVENUE_ANGLES = [0.35, 2.45, 4.4];
 const polar = (a: number, r: number) => new Vector3(Math.cos(a) * r, 0, Math.sin(a) * r);
 const ringRadius = (a: number) => 150 + 14 * Math.sin(3 * a + 1) + 8 * Math.sin(5 * a + 2);
 
@@ -95,10 +189,11 @@ function buildRoads(): Road[] {
   });
   roads.push({ id: "ring", points: sampleCurve(new CatmullRomCurve3(ringCtrl, true), 3), closed: true, major: true });
 
-  // Avenues from the office plaza out to the ring road.
-  [0.35, 2.45, 4.4].forEach((a, i) => {
+  // Avenues from the edge of the office plaza out to the ring road. They stop just inside the
+  // plaza's rim, so the asphalt meets the paving instead of running across it.
+  AVENUE_ANGLES.forEach((a, i) => {
     const r1 = ringRadius(a);
-    const ctrl = [polar(a, PLAZA_RADIUS - 8), polar(a + 0.05, (PLAZA_RADIUS + r1) / 2), polar(a, r1)];
+    const ctrl = [polar(a, PLAZA_RADIUS - 0.6), polar(a + 0.05, (PLAZA_RADIUS + r1) / 2), polar(a, r1)];
     roads.push({ id: `avenue-${i}`, points: sampleCurve(new CatmullRomCurve3(ctrl, false, "centripetal"), 3), closed: false, major: false });
   });
 
@@ -141,7 +236,7 @@ function levelRoads(raw: Omit<Road, "heights">[]): Road[] {
   const ring = raw[0];
   const ringH = smoothAlong(ring.points.map((p) => baseHeight(p.x, p.z)), true, 24, 4);
   ringH[ringH.length - 1] = ringH[0];
-  const ringAt = (p: Vector3) => {
+  const ringIndex = (p: Vector3) => {
     let best = 0;
     let bd = Infinity;
     ring.points.forEach((q, i) => {
@@ -151,18 +246,64 @@ function levelRoads(raw: Omit<Road, "heights">[]): Road[] {
         best = i;
       }
     });
-    return ringH[best];
+    return best;
   };
+  const ringAt = (p: Vector3) => ringH[ringIndex(p)];
   return raw.map((road, idx) => {
     if (idx === 0) return { ...road, heights: ringH };
     const pts = road.points;
     const n = pts.length;
     const h = smoothAlong(pts.map((p) => baseHeight(p.x, p.z)), false, 12, 4);
-    const start = road.id.startsWith("avenue") ? PLAZA_HEIGHT : ringAt(pts[0]);
-    const end = road.id.startsWith("avenue") ? ringAt(pts[n - 1]) : h[n - 1];
+    const avenue = road.id.startsWith("avenue");
+    const start = avenue ? PLAZA_HEIGHT : ringAt(pts[0]);
+    const end = avenue ? ringAt(pts[n - 1]) : h[n - 1];
     const d0 = start - h[0];
     const d1 = end - h[n - 1];
-    return { ...road, heights: h.map((v, i) => v + lerp(d0, d1, i / (n - 1))) };
+    const heights = h.map((v, i) => v + lerp(d0, d1, i / (n - 1)));
+
+    // The end on the ring road: dead level through the junction, then easing into the slope.
+    const at = avenue ? n - 1 : 0;
+    const step = avenue ? -1 : 1;
+    const level = avenue ? end : start;
+    let run = 0;
+    for (let i = at; i >= 0 && i < n; i += step) {
+      if (i !== at) run += pts[i].distanceTo(pts[i - step]);
+      heights[i] = lerp(level, heights[i], smoothstep(JUNCTION_FLAT, JUNCTION_FLAT + 14, run));
+    }
+    // Avenues also leave the plaza level.
+    if (avenue) {
+      run = 0;
+      for (let i = 0; i < n; i++) {
+        if (i > 0) run += pts[i].distanceTo(pts[i - 1]);
+        heights[i] = lerp(PLAZA_HEIGHT, heights[i], smoothstep(3, 14, run));
+      }
+    }
+
+    // The junction sits on the ring's centreline: the road's end projected onto it.
+    const ri = ringIndex(pts[at]);
+    const [tx, tz] = roadTangent(ring, ri);
+    const along = (pts[at].x - ring.points[ri].x) * tx + (pts[at].z - ring.points[ri].z) * tz;
+    const jx = ring.points[ri].x + tx * along;
+    const jz = ring.points[ri].z + tz * along;
+    const far = pts[at + step * Math.min(4, n - 1)];
+    const len = Math.hypot(far.x - jx, far.z - jz) || 1;
+    const junction: Junction = {
+      id: road.id,
+      x: jx,
+      z: jz,
+      h: level,
+      dx: (far.x - jx) / len,
+      dz: (far.z - jz) / len,
+      tx,
+      tz,
+      slope: roadSlope(ring, ringH, ri),
+      mainHalf: ROAD_WIDTH / 2,
+      sideHalf: ROAD_WIDTH / 2,
+      radius: 3.5,
+    };
+    addJunction(junction);
+    const cuts = junctionCuts(junction);
+    return { ...road, heights, ...(avenue ? { trimEnd: cuts.walk, cutEnd: cuts.asphalt } : { trimStart: cuts.walk, cutStart: cuts.asphalt }) };
   });
 }
 
