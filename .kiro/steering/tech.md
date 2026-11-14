@@ -1,0 +1,44 @@
+# Tech stack and commands
+
+## Stack
+| Part | Tech |
+| --- | --- |
+| `apps/macos` | Swift 6.0, SwiftUI + AppKit, macOS 26.0 deployment target, Xcode 27, XcodeGen, `@Observable` / `@MainActor` state |
+| `web` | TypeScript 7, React 19, Three.js 0.187 via `@react-three/fiber` 9 and `@react-three/drei` 10, Vite 8, pnpm, Node 24 |
+| `backend` | Python >= 3.13, FastAPI, uvicorn, pydantic-settings, `agent-client-protocol`, Composio, `google-genai`, uv, hatchling, ruff |
+
+## Commands (run from repo root)
+- `make setup`: `uv sync`, `pnpm install`, generate `Polly.xcodeproj`.
+- `make project`: regenerate the Xcode project from `apps/macos/project.yml`.
+- `make web-build`: `tsc --noEmit && vite build` into `web/dist`. The Xcode build copies it into the app.
+- `make web-dev`: Vite dev server on `localhost:5173` (strict port).
+- `make backend-dev`: backend alone on port 8765 with token `dev`.
+- `make build`: `web-build`, `project`, then a command-line Debug `xcodebuild`.
+- `make run`: build, quit any running Polly, launch the app.
+- `make xcode`: generate and open the project.
+- `make clean`: remove `web/dist` and `apps/macos/build`.
+- Web typecheck only: `cd web && pnpm typecheck`.
+- Backend lint: `cd backend && uv run ruff check .` (line length 100, py313).
+- There are no test suites yet.
+
+## How the pieces connect
+- **Backend spawn.** `BackendProcess.swift` runs `uv run --project <repo>/backend polly-backend` (Debug only, repo root from the `PollyRepoRoot` Info.plist key, set by the `POLLY_REPO_ROOT` build setting). It sets `POLLY_PORT=0` (OS picks a random port) and `POLLY_TOKEN=<per-launch UUID>`. Backend settings use the `POLLY_` env prefix (`config.py`) and `token` is required.
+- **Ready line.** The backend binds the socket itself, then prints `POLLY_BACKEND_READY port=<n>` to stdout. The app parses that line and talks to `http://127.0.0.1:<n>` with `Authorization: Bearer <token>`. The WebSocket `/ws` takes `?token=`. `/health` is open, other routes use `require_token`.
+- **Orphan exit.** The backend exits when reparented to launchd (pid 1), so a dead app leaves no stray agents.
+- **Do not change** the ready-line format, the env var names, or the token check without changing both sides.
+- **Web surfaces.** `office.html`, `overlay.html`, `canvas.html` are separate Vite entries, each in its own WKWebView, built with `base: "./"`.
+- **polly:// scheme.** `PollySchemeHandler` serves `Contents/Resources/web` at `polly://app/<page>.html`. It rejects paths that escape the root.
+- **Vite dev fallback.** Debug builds try `POLLY_WEB_DEV_URL` (`http://localhost:5173`, set in the Xcode scheme) first. On a failed first navigation, `WebSurfaces.Coordinator` falls back once to the bundle. Release builds always load `polly://app/<page>.html`. Web views are inspectable in Debug only.
+- **Bridge.** Web to native: `window.webkit.messageHandlers.polly.postMessage(msg)`. Native to web: `window.polly.receive(msg)`. Use `send` / `subscribe` in `web/src/shared/bridge.ts`. Messages are `{ type: string, ... }`. Native side is `apps/macos/Polly/Web/WebSurface.swift`. In a plain browser `send` only logs, so surfaces must not break outside the app.
+
+## Hard rules
+1. **`Polly.xcodeproj` is generated and git-ignored.** Never edit it. Change `apps/macos/project.yml` and run `make project`. New Swift files under `apps/macos/Polly` are picked up by the generator.
+2. **Brand tokens live in three places and must stay in sync:** `Brand` in `apps/macos/Polly/App/Brand.swift`, `--polly-*` CSS variables in `web/src/shared/base.css`, and `brand` in `web/src/shared/brand.ts`. Pink `#f01b79`, Yellow `#feeb30`, White `#ffffff`, Blue `#4da7e2`, Purple `#7717ef` (app accent). Never hard-code a brand hex elsewhere. In Swift use `Brand`, in CSS use `var(--polly-*)`, in TS/Three.js use `brand` from `brand.ts`. When a color changes, edit all three files in the same change.
+3. Keep the backend bound to `127.0.0.1` and token-protected. It can drive local agents.
+4. The app is intentionally unsandboxed (`ENABLE_USER_SCRIPT_SANDBOXING: NO` is needed for the web copy script). Do not turn on the sandbox.
+5. Do not commit `web/dist`, `apps/macos/build`, or `.env`. See `backend/.env.example`.
+
+## Code style
+- `.editorconfig`: UTF-8, LF, final newline, 2-space indent, 4 spaces for Swift and Python, tabs in the Makefile.
+- Python: ruff, line length 100, type hints, pydantic models for API payloads.
+- TypeScript: ES modules, function components, strict `tsc` must pass (`make web-build` fails on type errors).

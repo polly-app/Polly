@@ -8,6 +8,7 @@ import { ExploreBoundary, Explorer } from "./explore/Explorer";
 import { Hud } from "./explore/Hud";
 import { modeStore, useAvailability, useFlying, useMode, wireBridge } from "./explore/mode";
 import { SUN_POSITION } from "./world/atmosphere";
+import { EXPOSURE, TONE_MAPPING } from "./world/grade";
 import { Buildings } from "./world/Buildings";
 import { pushOutOfTowers } from "./world/city";
 import { groundHeight } from "./world/island";
@@ -66,12 +67,12 @@ function IslandWorld() {
       <color attach="background" args={[HAZE]} />
       <fog attach="fog" args={[HAZE, 900, 5200]} />
       <SkyDome />
-      {/* Low late-afternoon sun: stronger direct light makes up for the grazing angle. */}
-      <hemisphereLight args={["#d6e9ff", "#5f6b40", 1.05]} />
+      {/* Near-noon sun: bright, slightly warm white; blue sky fill from above, green bounce below. */}
+      <hemisphereLight args={["#c4e0ff", "#56702f", 0.95]} />
       <directionalLight
         position={SUN_POSITION}
-        intensity={3.6}
-        color="#ffe6c4"
+        intensity={2.7}
+        color="#fff3dc"
         castShadow
         shadow-mapSize={[4096, 4096]}
         shadow-bias={-0.0003}
@@ -140,7 +141,7 @@ export function OfficeScene() {
   }, []);
   return (
     <div style={{ position: "relative", width: "100%", height: "100%" }}>
-      <Canvas frameloop={visible ? "always" : "never"} shadows="soft" dpr={[1, 2]} camera={{ position: [270, 170, 270], fov: 42, near: 0.3, far: 30000 }}>
+      <Canvas frameloop={visible ? "always" : "never"} shadows="soft" dpr={[1, 2]} gl={{ toneMapping: TONE_MAPPING, toneMappingExposure: EXPOSURE }} camera={{ position: [270, 170, 270], fov: 42, near: 0.3, far: 30000 }}>
         <IslandWorld />
       </Canvas>
       <Hud />

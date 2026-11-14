@@ -3,9 +3,9 @@
 
 import { Color, MathUtils, Vector3 } from "three";
 
-// Late-afternoon sun, 13° above the horizon: low enough to sit in view when the camera looks
-// out to sea, high enough to keep the island well lit. Azimuth is behind the default camera.
-const SUN_ELEVATION = MathUtils.degToRad(13);
+// Late-morning sun, ~62° up (around 11:30 at mid latitudes): short, crisp shadows and full light
+// on the ground. Azimuth is behind the default camera, so shadows fall gently toward the viewer.
+const SUN_ELEVATION = MathUtils.degToRad(62);
 const SUN_AZIMUTH = Math.atan2(160, 320);
 export const SUN_DIRECTION = new Vector3(
   Math.cos(SUN_ELEVATION) * Math.cos(SUN_AZIMUTH),
@@ -18,11 +18,11 @@ export const SUN_POSITION = SUN_DIRECTION.clone().multiplyScalar(1000);
 export function atmosphereUniforms() {
   return {
     uSunDir: { value: SUN_DIRECTION.clone() },
-    uZenith: { value: new Color(0.035, 0.2, 0.56) },
-    uHorizon: { value: new Color(0.44, 0.68, 0.9) },
-    uSunColor: { value: new Color(1.0, 0.86, 0.68) },
+    uZenith: { value: new Color(0.02, 0.17, 0.6) },
+    uHorizon: { value: new Color(0.4, 0.66, 0.92) },
+    uSunColor: { value: new Color(1.0, 0.95, 0.86) },
     // Warm brightening of the haze toward the sun (output space, added to the fog colour).
-    uHazeSun: { value: new Color(0.1, 0.07, 0.02) },
+    uHazeSun: { value: new Color(0.05, 0.04, 0.015) },
   };
 }
 
