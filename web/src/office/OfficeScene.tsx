@@ -67,8 +67,10 @@ function IslandWorld() {
       <color attach="background" args={[HAZE]} />
       <fog attach="fog" args={[HAZE, 900, 5200]} />
       <SkyDome />
-      {/* Near-noon sun: bright, slightly warm white; blue sky fill from above, green bounce below. */}
-      <hemisphereLight args={["#c4e0ff", "#56702f", 0.95]} />
+      {/* Near-noon sun: bright, slightly warm white. With the sun this high, faces turned away from
+          it are lit by the sky alone, so the sky fill is strong; the bounce below is the pale paving
+          and grass, so it's lighter than plain green. */}
+      <hemisphereLight args={["#dde8f4", "#8f9670", 1.5]} />
       <directionalLight
         position={SUN_POSITION}
         intensity={2.7}
