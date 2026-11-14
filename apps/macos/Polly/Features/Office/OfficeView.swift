@@ -1,16 +1,125 @@
 import SwiftUI
+import WebKit
 
-/// 3D office (Three.js / React Three Fiber in `web/src/office`).
+/// Holds the Office web view so toolbar actions can reach it.
+@MainActor
+@Observable
+final class OfficeModel {
+    weak var webView: WKWebView?
+    var loadState: WebLoadState?
+    var reloadToken = UUID()
+
+    func sendMode(_ mode: OfficeMode) {
+        guard let webView else { return }
+        WebSurfaces.send(["type": "office.setMode", "mode": mode.rawValue], to: webView)
+    }
+
+    func sendVisible(_ visible: Bool) {
+        guard let webView else { return }
+        WebSurfaces.send(["type": "office.setVisible", "visible": visible], to: webView)
+    }
+
+    /// Hands keyboard focus back to the 3D view so WASD keeps working after a toolbar click.
+    func focusWebView() {
+        guard let webView else { return }
+        webView.window?.makeFirstResponder(webView)
+    }
+}
+
+/// 3D office (Three.js / React Three Fiber in `web/src/office`), edge to edge under the toolbar.
+/// The camera mode switch and the controls live in the scene's own HUD.
 struct OfficeView: View {
-    @State private var selectedAgent: String?
+    /// False while another page covers the office: the scene stops rendering.
+    var visible = true
+    @Environment(AppState.self) private var app
+    @State private var model = OfficeModel()
 
     var body: some View {
-        WebSurfaceView(page: "office") { message in
-            if message.type == "office.agentSelected" {
-                selectedAgent = message.body["agentId"] as? String
+        ZStack {
+            WebSurfaceView(
+                page: "office",
+                onMessage: handle,
+                onLoadState: { state in withAnimation(.easeOut(duration: 0.35)) { model.loadState = state } },
+                onCreate: { model.webView = $0 }
+            )
+            .id(model.reloadToken)
+
+            if model.loadState != .loaded {
+                OfficeLoadingOverlay(failed: model.loadState == .failed) {
+                    model.loadState = nil
+                    model.reloadToken = UUID()
+                }
+                .transition(.opacity)
             }
         }
-        .navigationTitle("Office")
-        .navigationSubtitle(selectedAgent.map { "Selected: \($0)" } ?? "")
+        .onChange(of: model.loadState) { _, state in
+            if state == .loaded { model.focusWebView() }
+        }
+        .onChange(of: visible) { _, now in
+            model.sendVisible(now)
+            if now { model.focusWebView() }
+        }
+    }
+
+    private func handle(_ message: BridgeMessage) {
+        switch message.type {
+        case "office.mode":
+            if let raw = message.body["mode"] as? String, let mode = OfficeMode(rawValue: raw) {
+                app.officeMode = mode
+            }
+        case "office.recenterMouse":
+            if visible, let webView = model.webView,
+               let x = message.body["x"] as? Double, let y = message.body["y"] as? Double {
+                MouseRecenter.warp(webView, toX: x, y: y)
+            }
+        case "office.ready":
+            // The page is listening: give it the mode the app last knew, and the keyboard.
+            model.sendMode(app.officeMode)
+            model.sendVisible(visible)
+            if visible { model.focusWebView() }
+        default:
+            break
+        }
+    }
+}
+
+private struct OfficeLoadingOverlay: View {
+    let failed: Bool
+    let retry: () -> Void
+    @State private var bob = false
+
+    var body: some View {
+        ZStack {
+            PollyBackdrop()
+            VStack(spacing: 18) {
+                Image("Wordmark")
+                    .resizable()
+                    .scaledToFit()
+                    .frame(width: 170)
+                    .offset(y: bob ? -4 : 4)
+                    .accessibilityLabel("Polly")
+                if failed {
+                    Text("The office couldn't load")
+                        .font(.system(size: 17, weight: .bold, design: .rounded))
+                    Text("Check that the web bundle is built (make web-build) or the dev server is running.")
+                        .font(UI.body)
+                        .foregroundStyle(.secondary)
+                    Button("Try again", action: retry)
+                        .buttonStyle(PrimaryButtonStyle())
+                } else {
+                    HStack(spacing: 8) {
+                        ProgressView().controlSize(.small)
+                        Text("Opening the office…")
+                            .font(.system(size: 14, weight: .semibold, design: .rounded))
+                            .foregroundStyle(.secondary)
+                    }
+                }
+            }
+            .multilineTextAlignment(.center)
+            .padding(32)
+        }
+        .onAppear {
+            withAnimation(.easeInOut(duration: 1.1).repeatForever(autoreverses: true)) { bob = true }
+        }
     }
 }

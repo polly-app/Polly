@@ -4,6 +4,5 @@ import SwiftUI
 struct CanvasView: View {
     var body: some View {
         WebSurfaceView(page: "canvas")
-            .navigationTitle("Canvas")
     }
 }

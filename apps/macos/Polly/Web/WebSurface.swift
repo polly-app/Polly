@@ -7,6 +7,11 @@ struct BridgeMessage {
     let body: [String: Any]
 }
 
+/// How a web surface's first load went.
+enum WebLoadState {
+    case loaded, failed
+}
+
 /// Creates WKWebViews for the TypeScript surfaces in `web/` and wires up the JS bridge.
 ///
 /// Debug: loads from the Vite dev server (POLLY_WEB_DEV_URL) and falls back to the bundle if
@@ -14,10 +19,11 @@ struct BridgeMessage {
 @MainActor
 enum WebSurfaces {
     static func makeWebView(page: String, transparent: Bool = false,
+                            onLoadState: @escaping @MainActor (WebLoadState) -> Void = { _ in },
                             onMessage: @escaping @MainActor (BridgeMessage) -> Void) -> WKWebView {
         let config = WKWebViewConfiguration()
         config.setURLSchemeHandler(PollySchemeHandler(), forURLScheme: PollySchemeHandler.scheme)
-        let coordinator = Coordinator(page: page, onMessage: onMessage)
+        let coordinator = Coordinator(page: page, onMessage: onMessage, onLoadState: onLoadState)
         config.userContentController.add(coordinator, name: "polly")
 
         let webView = WKWebView(frame: .zero, configuration: config)
@@ -61,11 +67,22 @@ enum WebSurfaces {
 
         let page: String
         let onMessage: @MainActor (BridgeMessage) -> Void
+        let onLoadState: @MainActor (WebLoadState) -> Void
         private var fellBack = false
 
-        init(page: String, onMessage: @escaping @MainActor (BridgeMessage) -> Void) {
+        init(page: String, onMessage: @escaping @MainActor (BridgeMessage) -> Void,
+             onLoadState: @escaping @MainActor (WebLoadState) -> Void) {
             self.page = page
             self.onMessage = onMessage
+            self.onLoadState = onLoadState
+        }
+
+        func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+            onLoadState(.loaded)
+        }
+
+        func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: any Error) {
+            onLoadState(.failed)
         }
 
         func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
@@ -75,7 +92,10 @@ enum WebSurfaces {
 
         func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: any Error) {
             // Dev server not running: use the bundled build instead.
-            guard !fellBack, webView.url?.scheme != PollySchemeHandler.scheme else { return }
+            guard !fellBack, webView.url?.scheme != PollySchemeHandler.scheme else {
+                onLoadState(.failed)
+                return
+            }
             fellBack = true
             webView.load(URLRequest(url: WebSurfaces.bundledURL(page)))
         }
@@ -86,9 +106,14 @@ enum WebSurfaces {
 struct WebSurfaceView: NSViewRepresentable {
     let page: String
     var onMessage: @MainActor (BridgeMessage) -> Void = { _ in }
+    var onLoadState: @MainActor (WebLoadState) -> Void = { _ in }
+    /// Called once with the created web view, so the owner can send messages to it.
+    var onCreate: @MainActor (WKWebView) -> Void = { _ in }
 
     func makeNSView(context: Context) -> WKWebView {
-        WebSurfaces.makeWebView(page: page, onMessage: onMessage)
+        let webView = WebSurfaces.makeWebView(page: page, onLoadState: onLoadState, onMessage: onMessage)
+        onCreate(webView)
+        return webView
     }
 
     func updateNSView(_ nsView: WKWebView, context: Context) {}

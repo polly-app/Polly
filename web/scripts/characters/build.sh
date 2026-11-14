@@ -57,7 +57,7 @@ avatar() {
 anims() {
   mkdir -p "$CACHE/anims" "$OUT/anims"
   # clip name -> Rocketbox file (in-place "static" set; walk only exists in the "xy" set)
-  local clips="idle:static/%s_idle_neutral_01 talk:static/%s_gestic_talk_neutral_01 sit:static/%s_sit_chair_idle_neutral_01 wave:static/%s_wave_01 phone:static/%s_cell_phone_textmessage walk:xy/%s_walk_neutral_01"
+  local clips="idle:static/%s_idle_neutral_01 talk:static/%s_gestic_talk_neutral_01 sit:static/%s_sit_chair_idle_neutral_01 wave:static/%s_wave_01 phone:static/%s_cell_phone_textmessage walk:xy/%s_walk_neutral_01 run:xy/%s_run_neutral_01"
   for g in m f; do
     for entry in $clips; do
       local clip="${entry%%:*}" spec file

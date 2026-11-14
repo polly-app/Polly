@@ -1,0 +1,76 @@
+// Tuning values for explore mode (walking the character around the island).
+
+/** Ground speeds, m/s. The walk and run clips play at the rate that matches (see Character). */
+export const WALK_SPEED = 1.45;
+export const RUN_SPEED = 4.2;
+/** Speed changes, m/s². Quick enough to feel responsive, slow enough that starts and stops blend. */
+export const ACCELERATION = 9;
+export const DECELERATION = 11;
+/** Below this the character counts as standing still. */
+export const IDLE_SPEED = 0.15;
+/** Above this the run clip takes over from the walk clip (with a little hysteresis). */
+export const RUN_CLIP_ABOVE = 2.6;
+export const WALK_CLIP_BELOW = 2.2;
+/** Radians per second; turning on the spot is quicker than turning at a run. */
+export const TURN_RATE_SLOW = 12;
+export const TURN_RATE_FAST = 7;
+/** Longest frame we simulate, so a stall never teleports the character. */
+export const MAX_DT = 0.1;
+/** Longest horizontal move checked in one go. */
+export const SUBSTEP = 0.05;
+/** Ground at or below this height counts as water. */
+export const WATER_MARGIN = 0.3;
+/** Keep this far from tower walls. */
+export const TOWER_MARGIN = 0.4;
+/** Steepest rise over run the character can climb. */
+export const MAX_SLOPE = 1.0;
+/** Tallest step (kerb, forecourt edge) the character walks up without jumping. */
+export const MAX_STEP = 0.32;
+/** Largest drop the character follows without becoming airborne (kerbs going down). */
+export const MAX_GROUND_SNAP = 0.34;
+
+/** Set to false to remove jumping entirely. */
+export const JUMP_ENABLED = true;
+export const GRAVITY = 20;
+export const JUMP_HEIGHT = 0.85;
+export const JUMP_SPEED = Math.sqrt(2 * GRAVITY * JUMP_HEIGHT);
+export const AIR_CONTROL = 0.35;
+/** Seconds the landing squat lasts (scaled by how hard the landing was). */
+export const LANDING_TIME = 0.28;
+/** Landings softer than this (m/s down) skip the squat, so stepping off a kerb doesn't bob. */
+export const SOFT_LANDING = 2.6;
+
+const deg = (d: number) => (d * Math.PI) / 180;
+export const CAM = {
+  /** Height of the point the camera orbits, above the feet. */
+  lookHeight: 1.55,
+  /** Offset to the camera's right, metres. 0 keeps the character dead centre. */
+  shoulder: 0,
+  defaultDist: 4.4,
+  defaultPitch: deg(11),
+  minPitch: deg(-25),
+  maxPitch: deg(72),
+  /** Keep the camera this far in front of anything it would otherwise be inside. */
+  wallPadding: 0.45,
+  floorClearance: 0.45,
+  /** Seconds. The orbit point trails the character by this time constant (vertical is slower, so jumps don't jolt). */
+  followTime: 0.05,
+  followTimeVertical: 0.16,
+  /** Seconds for the camera to ease back out after an obstruction clears (it snaps in at once). */
+  unblockTime: 0.3,
+  /** Radians per pixel of mouse movement. */
+  lookSpeed: 0.0024,
+  /** Seconds without mouse input before the camera starts drifting back behind a moving character. */
+  recentreDelay: 1.8,
+  /** Radians per second at full run. */
+  recentreRate: 1.6,
+} as const;
+
+/** The camera flight between explore and world view. */
+export const FLIGHT = {
+  /** World view the fly-out lands on: this high above and this far out from the character. */
+  outPitch: deg(42),
+  outDist: 85,
+  minTime: 1.0,
+  maxTime: 2.0,
+} as const;

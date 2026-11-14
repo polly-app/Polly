@@ -9,16 +9,27 @@ import {
   AnimationMixer,
   type Group,
   type KeyframeTrack,
+  LoopRepeat,
   type Mesh,
   type Object3D,
   type SkinnedMesh,
+  Vector3,
   VectorKeyframeTrack,
 } from "three";
 import { clone as cloneSkinned } from "three/examples/jsm/utils/SkeletonUtils.js";
 import type { Appearance } from "./appearance";
 import { createMounts, disposeGroup, makeBadge } from "./accessories";
-import { avatarById, avatarUrl, CLIP_NAMES, type ClipName, clipUrl, type Gender } from "./catalog";
+import { avatarById, avatarUrl, CLIP_NAMES, type ClipName, clipUrl, type Gender, LOCOMOTION } from "./catalog";
 import { prepareMaterial } from "./materials";
+import { applyPose, findBones, type Motion } from "./pose";
+
+/** Ground speed (m/s) the clip's root moves at, measured before the root is pinned. */
+function rootSpeed(track: KeyframeTrack | undefined, scale: number, duration: number): number {
+  if (!track || duration <= 0) return 0;
+  const v = track.values;
+  const n = v.length / 3;
+  return (Math.hypot(v[(n - 1) * 3] - v[0], v[(n - 1) * 3 + 2] - v[2]) * scale) / duration;
+}
 
 /**
  * Rocketbox walk clips still move the root bone forward (~1.2 m per cycle) and snap back on loop.
@@ -56,9 +67,14 @@ type Props = {
   ring?: string | null;
   label?: ReactNode;
   groupRef?: React.Ref<Group>;
+  /** Live motion (the player): speed-matched walk/run playback and the jump/landing pose. */
+  motion?: { current: Motion };
 };
 
-export function Character({ appearance, action, position, rotationY = 0, phase = 0, ring, label, groupRef }: Props) {
+const LOCOMOTION_FADE = 0.22;
+const ACTION_FADE = 0.35;
+
+export function Character({ appearance, action, position, rotationY = 0, phase = 0, ring, label, groupRef, motion }: Props) {
   const entry = avatarById(appearance.avatar);
   const gltf = useGLTF(avatarUrl(entry.id));
   const clips = useClips(entry.gender);
@@ -81,16 +97,20 @@ export function Character({ appearance, action, position, rotationY = 0, phase =
     });
     const mounts = createMounts(root, body!);
     const mixer = new AnimationMixer(root);
+    // Root-bone units to metres (the armature may be scaled, e.g. exported in centimetres).
+    root.updateMatrixWorld(true);
+    const hips = root.getObjectByName("Bip01");
+    const unit = hips?.parent ? hips.parent.getWorldScale(new Vector3()).x : 1;
     // Animation files carry extra finger/face bones; keep only tracks this avatar can play.
     const playable = {} as Record<ClipName, AnimationClip>;
+    const speeds = {} as Record<ClipName, number>;
     for (const name of CLIP_NAMES) {
       const src = clips[name];
-      const tracks = src.tracks
-        .filter((t) => root.getObjectByName(t.name.slice(0, t.name.lastIndexOf("."))))
-        .map(inPlace);
-      playable[name] = new AnimationClip(name, src.duration, tracks);
+      const kept = src.tracks.filter((t) => root.getObjectByName(t.name.slice(0, t.name.lastIndexOf("."))));
+      speeds[name] = rootSpeed(kept.find((t) => t.name === "Bip01.position"), unit, src.duration);
+      playable[name] = new AnimationClip(name, src.duration, kept.map(inPlace));
     }
-    return { root, mounts, mixer, playable };
+    return { root, mounts, mixer, playable, speeds, bones: findBones(root) };
   }, [gltf, clips]);
 
   useEffect(() => () => void rig.mixer.stopAllAction(), [rig]);
@@ -107,19 +127,44 @@ export function Character({ appearance, action, position, rotationY = 0, phase =
     return () => added.forEach(disposeGroup);
   }, [rig, appearance.badge]);
 
-  // Cross-fade to the requested clip.
+  // Cross-fade to the requested clip. Walk and run swap at the same point of the stride, so the
+  // feet don't skip; their timeScale is driven per frame from the motion speed.
   const current = useRef<ClipName | null>(null);
   useEffect(() => {
     const next = rig.mixer.clipAction(rig.playable[action]);
-    const prev = current.current ? rig.mixer.clipAction(rig.playable[current.current]) : null;
+    const prevName = current.current;
+    const prev = prevName ? rig.mixer.clipAction(rig.playable[prevName]) : null;
+    if (prev === next) {
+      // Same clip (e.g. StrictMode re-running effects after stopAllAction): make sure it plays.
+      if (!next.isRunning()) next.reset().fadeIn(0.2).play();
+      return;
+    }
+    const stride = LOCOMOTION.includes(action) && prevName !== null && LOCOMOTION.includes(prevName);
+    const fromPhase = prev ? prev.time / prev.getClip().duration : 0;
     next.reset();
-    if (!prev) next.time = (phase % 1) * next.getClip().duration;
+    next.setLoop(LoopRepeat, Infinity);
+    next.timeScale = 1;
+    next.time = (stride ? fromPhase : prev ? 0 : phase % 1) * next.getClip().duration;
     next.play();
-    if (prev && prev !== next) next.crossFadeFrom(prev, 0.35, true);
+    if (prev) next.crossFadeFrom(prev, stride ? LOCOMOTION_FADE : ACTION_FADE, false);
     current.current = action;
   }, [rig, action, phase]);
 
-  useFrame((_, dt) => rig.mixer.update(Math.min(dt, 0.1)));
+  useFrame((_, rawDt) => {
+    const dt = Math.min(rawDt, 0.1);
+    const m = motion?.current;
+    if (m) {
+      for (const name of LOCOMOTION) {
+        const a = rig.mixer.existingAction(rig.playable[name]);
+        const natural = rig.speeds[name];
+        if (a && natural > 0.1) a.timeScale = Math.min(Math.max(m.speed / natural, 0.55), 1.8);
+      }
+      // In the air the clip nearly holds, so the pose layer reads as a jump rather than a run.
+      rig.mixer.timeScale = 1 - 0.75 * Math.min(m.air, 1);
+    }
+    rig.mixer.update(dt);
+    if (m) applyPose(rig.root, rig.bones, m);
+  });
 
   return (
     <group ref={groupRef} position={position} rotation-y={rotationY}>

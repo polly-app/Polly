@@ -72,6 +72,8 @@ const BASE = `${import.meta.env.BASE_URL}models/characters/`;
 export const avatarUrl = (id: string) => `${BASE}${id}.glb`;
 export const thumbUrl = (id: string) => `${BASE}thumbs/${id}.jpg`;
 
-export const CLIP_NAMES = ["idle", "talk", "walk", "wave", "phone", "sit"] as const;
+export const CLIP_NAMES = ["idle", "talk", "walk", "run", "wave", "phone", "sit"] as const;
+/** Clips that move the character over the ground; their playback rate follows the actual speed. */
+export const LOCOMOTION: readonly ClipName[] = ["walk", "run"];
 export type ClipName = (typeof CLIP_NAMES)[number];
 export const clipUrl = (gender: Gender, clip: ClipName) => `${BASE}anims/${gender}_${clip}.glb`;

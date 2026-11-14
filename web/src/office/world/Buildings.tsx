@@ -27,6 +27,7 @@ import {
   type Group,
   HalfFloatType,
   LinearMipmapLinearFilter,
+  type Mesh,
   MeshBasicMaterial,
   MeshStandardMaterial,
   Vector3,
@@ -34,6 +35,7 @@ import {
 } from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { courtLayout, DRIVEWAY_WIDTH, LOTS, type Lot } from "./city";
+import { addCollider } from "./colliders";
 import { type EnvUniforms, glassMaterial } from "./glass";
 import { mulberry32 } from "./noise";
 import { pavingTexture } from "./textures";
@@ -480,6 +482,9 @@ function useProbes(towers: { probe: WebGLCubeRenderTarget; env: EnvUniforms; at:
   });
 }
 
+/** Walls, canopies and street furniture block the player and the follow camera. */
+const collide = (mesh: Mesh | null) => (mesh ? addCollider(mesh) : undefined);
+
 export function Buildings() {
   const { towers, paving, pavingMaterial, solidMaterial, lightMaterial } = useMemo(() => {
     const pavingMesh = new Mesher({ uv: 2, color: 3 });
@@ -506,8 +511,8 @@ export function Buildings() {
     <group>
       {towers.map((t, i) => (
         <group key={t.key} ref={(g) => void (groups.current[i] = g)}>
-          <mesh geometry={t.glass} material={t.material} castShadow receiveShadow />
-          <mesh geometry={t.solid} material={solidMaterial} castShadow receiveShadow />
+          <mesh geometry={t.glass} material={t.material} castShadow receiveShadow ref={collide} />
+          <mesh geometry={t.solid} material={solidMaterial} castShadow receiveShadow ref={collide} />
           {t.lights && <mesh geometry={t.lights} material={lightMaterial} />}
         </group>
       ))}

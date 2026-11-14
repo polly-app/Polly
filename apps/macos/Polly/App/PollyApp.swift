@@ -8,9 +8,19 @@ struct PollyApp: App {
         WindowGroup("Polly", id: "main") {
             RootView()
                 .environment(appDelegate.state)
-                .frame(minWidth: 900, minHeight: 600)
+                .frame(minWidth: 960, minHeight: 620)
         }
+        .defaultSize(width: 1360, height: 860)
         .windowToolbarStyle(.unified)
+        .windowResizability(.contentMinSize)
+        .commands {
+            CommandMenu("Go") {
+                ForEach(NavItem.allCases) { item in
+                    Button(item.title) { appDelegate.state.select(item) }
+                        .keyboardShortcut(KeyEquivalent(Character("\(item.shortcutIndex)")), modifiers: .command)
+                }
+            }
+        }
     }
 }
 

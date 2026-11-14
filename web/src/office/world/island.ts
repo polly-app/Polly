@@ -312,7 +312,7 @@ export const ROADS = buildRoads();
 // Spatial hash of road segments so per-vertex "distance to nearest road" stays cheap.
 const CELL = 20;
 export const ROAD_INFLUENCE = ROAD_WIDTH / 2 + 14;
-type Seg = readonly [number, number, number, number, number, number];
+type Seg = readonly [number, number, number, number, number, number, number];
 const cells = new Map<number, Seg[]>();
 const cellKey = (ix: number, iz: number) => (ix + 512) * 1024 + (iz + 512);
 
@@ -320,7 +320,7 @@ function indexRoad(road: Road) {
   for (let i = 0; i < road.points.length - 1; i++) {
     const a = road.points[i];
     const b = road.points[i + 1];
-    const seg: Seg = [a.x, a.z, b.x, b.z, road.heights[i], road.heights[i + 1]];
+    const seg: Seg = [a.x, a.z, b.x, b.z, road.heights[i], road.heights[i + 1], (road.width ?? ROAD_WIDTH) / 2];
     const x0 = Math.floor((Math.min(a.x, b.x) - ROAD_INFLUENCE) / CELL);
     const x1 = Math.floor((Math.max(a.x, b.x) + ROAD_INFLUENCE) / CELL);
     const z0 = Math.floor((Math.min(a.z, b.z) - ROAD_INFLUENCE) / CELL);
@@ -349,14 +349,17 @@ export function addRoads(extra: Road[]) {
   }
 }
 
-const nearest = { d: Infinity, x: 0, z: 0, h: 0 };
+const nearest = { d: Infinity, x: 0, z: 0, h: 0, half: ROAD_WIDTH / 2 };
 
-/** Distance to the nearest road centreline (Infinity when far away), the closest point on it and the road height there. */
-export function nearestRoad(x: number, z: number): { d: number; x: number; z: number; h: number } {
+/**
+ * Distance to the nearest road centreline (Infinity when far away), the closest point on it, the
+ * road height there and that road's half width. Returns a shared object: read it before calling again.
+ */
+export function nearestRoad(x: number, z: number): { d: number; x: number; z: number; h: number; half: number } {
   nearest.d = Infinity;
   const list = cells.get(cellKey(Math.floor(x / CELL), Math.floor(z / CELL)));
   if (!list) return nearest;
-  for (const [ax, az, bx, bz, ha, hb] of list) {
+  for (const [ax, az, bx, bz, ha, hb, half] of list) {
     const dx = bx - ax;
     const dz = bz - az;
     const len2 = dx * dx + dz * dz || 1;
@@ -369,6 +372,7 @@ export function nearestRoad(x: number, z: number): { d: number; x: number; z: nu
       nearest.x = px;
       nearest.z = pz;
       nearest.h = lerp(ha, hb, t);
+      nearest.half = half;
     }
   }
   return nearest;

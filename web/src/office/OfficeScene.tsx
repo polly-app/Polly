@@ -1,7 +1,12 @@
 import { OrbitControls } from "@react-three/drei";
 import { Canvas, useFrame } from "@react-three/fiber";
-import { type ComponentRef, Suspense, useRef } from "react";
+import { type ComponentRef, Suspense, useEffect, useRef, useState } from "react";
+import { subscribe as onBridge } from "../shared/bridge";
 import { MathUtils } from "three";
+import { attachWindowKeys, exploreInput } from "./explore/input";
+import { ExploreBoundary, Explorer } from "./explore/Explorer";
+import { Hud } from "./explore/Hud";
+import { modeStore, useAvailability, useFlying, useMode, wireBridge } from "./explore/mode";
 import { SUN_POSITION } from "./world/atmosphere";
 import { Buildings } from "./world/Buildings";
 import { pushOutOfTowers } from "./world/city";
@@ -23,12 +28,13 @@ const HAZE = "#d3e3ec";
 const MIN_DISTANCE = 4;
 const MAX_DISTANCE = 560;
 const PAN_RADIUS = 230;
+const INITIAL_TARGET: [number, number, number] = [0, 4, 0];
 
 /** Keeps the orbit target over the island and the camera above the ground and the sea. */
 function CameraBounds({ controls }: { controls: React.RefObject<OrbitControlsImpl | null> }) {
   useFrame(() => {
     const c = controls.current;
-    if (!c) return;
+    if (!c || !c.enabled) return;
     const t = c.target;
     const d = Math.hypot(t.x, t.z);
     if (d > PAN_RADIUS) {
@@ -49,6 +55,12 @@ function CameraBounds({ controls }: { controls: React.RefObject<OrbitControlsImp
 
 function IslandWorld() {
   const controls = useRef<OrbitControlsImpl>(null);
+  const mode = useMode();
+  const availability = useAvailability();
+  const flying = useFlying();
+  // The orbit camera runs in world view (once the fly-out has landed), and until the player has
+  // loaded. It stays mounted so its state survives the trip; the explorer moves its target.
+  const orbit = availability !== "ready" || (mode === "world" && !flying);
   return (
     <>
       <color attach="background" args={[HAZE]} />
@@ -78,21 +90,27 @@ function IslandWorld() {
         <Trees />
       </Suspense>
       <Water />
+      <Suspense fallback={null}>
+        <ExploreBoundary>
+          <Explorer />
+        </ExploreBoundary>
+      </Suspense>
       <OrbitControls
-        ref={controls}
-        makeDefault
-        target={[0, 4, 0]}
-        enableDamping
-        dampingFactor={0.07}
-        rotateSpeed={0.55}
-        zoomSpeed={0.8}
-        panSpeed={0.8}
-        zoomToCursor
-        screenSpacePanning={false}
-        minDistance={MIN_DISTANCE}
-        maxDistance={MAX_DISTANCE}
-        minPolarAngle={0.12}
-        maxPolarAngle={1.52}
+            ref={controls}
+            makeDefault
+            enabled={orbit}
+            target={INITIAL_TARGET}
+            enableDamping
+            dampingFactor={0.07}
+            rotateSpeed={0.55}
+            zoomSpeed={0.8}
+            panSpeed={0.8}
+            zoomToCursor
+            screenSpacePanning={false}
+            minDistance={MIN_DISTANCE}
+            maxDistance={MAX_DISTANCE}
+            minPolarAngle={0.12}
+            maxPolarAngle={1.52}
       />
       <CameraBounds controls={controls} />
     </>
@@ -100,11 +118,32 @@ function IslandWorld() {
 }
 
 export function OfficeScene() {
+  // The app hides the office behind other pages; stop rendering then.
+  const [visible, setVisible] = useState(true);
+  useEffect(
+    () =>
+      onBridge((msg) => {
+        if (msg.type === "office.setVisible") setVisible(msg.visible !== false);
+      }),
+    [],
+  );
+  useEffect(() => {
+    if (!visible) exploreInput.reset();
+  }, [visible]);
+  useEffect(() => {
+    const detachKeys = attachWindowKeys(window, exploreInput, modeStore);
+    const detachBridge = wireBridge();
+    return () => {
+      detachKeys();
+      detachBridge();
+    };
+  }, []);
   return (
     <div style={{ position: "relative", width: "100%", height: "100%" }}>
-      <Canvas shadows="soft" dpr={[1, 2]} camera={{ position: [270, 170, 270], fov: 42, near: 0.3, far: 30000 }}>
+      <Canvas frameloop={visible ? "always" : "never"} shadows="soft" dpr={[1, 2]} camera={{ position: [270, 170, 270], fov: 42, near: 0.3, far: 30000 }}>
         <IslandWorld />
       </Canvas>
+      <Hud />
     </div>
   );
 }

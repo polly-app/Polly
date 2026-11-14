@@ -1,0 +1,305 @@
+/* HUD over the 3D office. Frosted dark glass so it reads on sky, sea and glass towers alike. */
+.hud {
+  --hud-glass: rgba(24, 16, 44, 0.78);
+  --hud-glass-strong: rgba(24, 16, 44, 0.86);
+  --hud-line: rgba(255, 255, 255, 0.14);
+  --hud-text: #fff;
+  --hud-muted: rgba(255, 255, 255, 0.78);
+  --hud-font: ui-rounded, "SF Pro Rounded", -apple-system, system-ui, sans-serif;
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  font: 600 13px/1.25 var(--hud-font);
+  color: var(--hud-text);
+  user-select: none;
+  -webkit-user-select: none;
+}
+.hud > * {
+  pointer-events: auto;
+}
+/* Mouse look: the cursor is hidden and turning the camera; the HUD must not catch it. */
+.is-mouse-looking,
+.is-mouse-looking * {
+  cursor: none !important;
+}
+.is-mouse-looking .hud > * {
+  pointer-events: none;
+}
+.hud > * {
+  transition: opacity 0.25s ease;
+}
+.hud.is-flying .hud-card,
+.hud.is-flying .hud-hint {
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* --- Keycaps --- */
+.hud-key {
+  display: inline-grid;
+  place-items: center;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 6px;
+  box-sizing: border-box;
+  border-radius: 7px;
+  background: rgba(255, 255, 255, 0.14);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  border-bottom-width: 2px;
+  color: #fff;
+  font: 750 11px/1 var(--hud-font);
+  letter-spacing: 0.02em;
+  transition: background 0.08s ease, color 0.08s ease, transform 0.08s ease, border-color 0.08s ease;
+}
+.hud-key.is-wide {
+  min-width: 64px;
+}
+.hud-key.is-on {
+  background: var(--polly-yellow);
+  border-color: color-mix(in srgb, var(--polly-yellow) 70%, #000);
+  color: #1b1030;
+  transform: translateY(1px);
+}
+
+/* --- Mode switch (bottom centre) --- */
+.hud-switch {
+  position: absolute;
+  left: 50%;
+  bottom: 22px;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+.hud-switch-track {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  padding: 4px;
+  border-radius: 999px;
+  background: var(--hud-glass-strong);
+  border: 1px solid var(--hud-line);
+  backdrop-filter: blur(18px) saturate(160%);
+  -webkit-backdrop-filter: blur(18px) saturate(160%);
+  box-shadow: 0 10px 30px rgba(10, 4, 30, 0.35);
+}
+.hud-switch-thumb {
+  position: absolute;
+  top: 4px;
+  bottom: 4px;
+  left: 4px;
+  width: calc(50% - 4px);
+  border-radius: 999px;
+  background: linear-gradient(135deg, var(--polly-purple), color-mix(in srgb, var(--polly-purple) 70%, var(--polly-pink)));
+  box-shadow: 0 4px 14px color-mix(in srgb, var(--polly-purple) 55%, transparent), inset 0 1px 0 rgba(255, 255, 255, 0.25);
+  transition: transform 0.32s cubic-bezier(0.3, 1.35, 0.5, 1);
+}
+.hud-switch-track[data-mode="world"] .hud-switch-thumb {
+  transform: translateX(100%);
+}
+.hud-switch-track button {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-width: 112px;
+  padding: 9px 18px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--hud-muted);
+  font: 700 14px/1 var(--hud-font);
+  cursor: pointer;
+  transition: color 0.2s ease;
+}
+.hud-switch-track button:hover:not([aria-checked="true"]) {
+  color: #fff;
+}
+.hud-switch-track button[aria-checked="true"] {
+  color: #fff;
+}
+.hud-switch-track button:disabled {
+  cursor: default;
+  opacity: 0.5;
+}
+.hud-switch-key {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px 4px 5px;
+  border-radius: 999px;
+  background: rgba(24, 16, 44, 0.62);
+  color: var(--hud-muted);
+  font-size: 11.5px;
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+}
+
+/* --- Cards (bottom left) --- */
+.hud-card {
+  position: absolute;
+  left: 18px;
+  bottom: 22px;
+  border-radius: 18px;
+  background: var(--hud-glass);
+  border: 1px solid var(--hud-line);
+  backdrop-filter: blur(18px) saturate(160%);
+  -webkit-backdrop-filter: blur(18px) saturate(160%);
+  box-shadow: 0 10px 30px rgba(10, 4, 30, 0.3);
+  animation: hud-in 0.28s cubic-bezier(0.2, 1.2, 0.4, 1) both;
+}
+.hud-controls {
+  width: 248px;
+  padding: 12px 14px 12px;
+}
+.hud-controls header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 8px;
+}
+.hud-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font: 800 13px/1 var(--hud-font);
+  letter-spacing: 0.01em;
+}
+.hud-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  background: var(--polly-yellow);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--polly-yellow) 25%, transparent);
+}
+.hud-hide {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 2px 2px 8px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--hud-muted);
+  font: 650 11.5px/1 var(--hud-font);
+  cursor: pointer;
+}
+.hud-hide:hover {
+  color: #fff;
+}
+.hud-controls ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 7px;
+}
+.hud-controls li {
+  display: grid;
+  grid-template-columns: 74px 1fr;
+  align-items: center;
+  gap: 10px;
+  color: var(--hud-muted);
+  font-weight: 600;
+}
+.hud-controls li > :first-child {
+  justify-self: start;
+}
+.hud-wasd {
+  display: grid;
+  grid-template-columns: repeat(3, 22px);
+  grid-template-rows: 22px 22px;
+  gap: 3px;
+}
+.hud-wasd .hud-key:first-child {
+  grid-column: 2;
+}
+.hud-wasd .hud-key:nth-child(2) {
+  grid-column: 1;
+  grid-row: 2;
+}
+.hud-wasd .hud-key:nth-child(3) {
+  grid-column: 2;
+  grid-row: 2;
+}
+.hud-wasd .hud-key:nth-child(4) {
+  grid-column: 3;
+  grid-row: 2;
+}
+.hud-glyph {
+  display: inline-grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  color: #fff;
+}
+.hud-card-mini {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 8px 7px 12px;
+  border-radius: 999px;
+  color: #fff;
+  font: 700 12.5px/1 var(--hud-font);
+  cursor: pointer;
+}
+.hud-card-mini:hover {
+  background: var(--hud-glass-strong);
+}
+
+/* --- Mouse hint (above the switch) --- */
+.hud-hint {
+  position: absolute;
+  left: 50%;
+  top: 76px;
+  transform: translateX(-50%);
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 14px 8px 10px;
+  border-radius: 999px;
+  background: var(--hud-glass);
+  border: 1px solid var(--hud-line);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  white-space: nowrap;
+  pointer-events: none;
+  animation: hud-in 0.28s ease both;
+  transition: opacity 0.4s ease, transform 0.4s ease;
+}
+.hud-hint.is-gone {
+  opacity: 0;
+  transform: translateX(-50%) translateY(-6px);
+}
+
+@keyframes hud-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.98);
+  }
+}
+.hud-switch,
+.hud-hint {
+  animation-name: hud-in-centred;
+}
+@keyframes hud-in-centred {
+  from {
+    opacity: 0;
+    transform: translateX(-50%) translateY(8px);
+  }
+}
+
+@media (max-width: 720px) {
+  .hud-controls {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hud *,
+  .hud *::before {
+    animation: none !important;
+    transition: none !important;
+  }
+}
