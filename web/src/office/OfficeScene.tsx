@@ -1,59 +1,113 @@
-import { Html, OrbitControls } from "@react-three/drei";
-import { Canvas } from "@react-three/fiber";
-import { brand } from "../shared/brand";
-import { send } from "../shared/bridge";
+import { OrbitControls } from "@react-three/drei";
+import { Canvas, useFrame } from "@react-three/fiber";
+import { type ComponentRef, Suspense, useRef } from "react";
+import { MathUtils } from "three";
+import { AvatarPanel } from "./characters/AvatarPanel";
+import { CameraFocus, Crowd } from "./characters/Crowd";
+import { SUN_POSITION } from "./world/atmosphere";
+import { groundHeight } from "./world/island";
+import { Roads } from "./world/Roads";
+import { SkyDome } from "./world/Sky";
+import { Terrain } from "./world/Terrain";
+import { Trees } from "./world/Trees";
+import { Vegetation } from "./world/Vegetation";
+import { Water } from "./world/Water";
 
-// Placeholder agents until the backend serves real ones.
-const AGENTS = [
-  { id: "a1", name: "Researcher", harness: "kiro", color: brand.purple, position: [-3, 0, -1] },
-  { id: "a2", name: "Engineer", harness: "claude-code", color: brand.blue, position: [0, 0, -1] },
-  { id: "a3", name: "Designer", harness: "codex", color: brand.pink, position: [3, 0, -1] },
-] as const;
+const SHADOW_EXTENT = 330;
+type OrbitControlsImpl = ComponentRef<typeof OrbitControls>;
+// Haze colour picked to match the sky just above the horizon, so the sea fades into it seamlessly.
+const HAZE = "#d3e3ec";
 
-function Desk({ position }: { position: readonly [number, number, number] }) {
-  return (
-    <mesh position={[position[0], 0.4, position[2] + 0.9]} castShadow receiveShadow>
-      <boxGeometry args={[1.6, 0.08, 0.8]} />
-      <meshStandardMaterial color="#c8b59a" />
-    </mesh>
-  );
+// Camera limits: never so far out that the world's edge shows, never under the ground.
+// Close enough to see people at the plaza.
+const MIN_DISTANCE = 4;
+const MAX_DISTANCE = 560;
+const PAN_RADIUS = 230;
+
+/** Keeps the orbit target over the island and the camera above the ground and the sea. */
+function CameraBounds({ controls }: { controls: React.RefObject<OrbitControlsImpl | null> }) {
+  useFrame(() => {
+    const c = controls.current;
+    if (!c) return;
+    const t = c.target;
+    const d = Math.hypot(t.x, t.z);
+    if (d > PAN_RADIUS) {
+      const k = PAN_RADIUS / d;
+      c.object.position.x -= t.x * (1 - k);
+      c.object.position.z -= t.z * (1 - k);
+      t.x *= k;
+      t.z *= k;
+    }
+    t.y = MathUtils.clamp(t.y, 0, 12);
+    const cam = c.object.position;
+    const floor = Math.max(groundHeight(cam.x, cam.z), 0) + 1.6;
+    if (cam.y < floor) cam.y = floor;
+  });
+  return null;
 }
 
-function Agent({ agent }: { agent: (typeof AGENTS)[number] }) {
+function IslandWorld() {
+  const controls = useRef<OrbitControlsImpl>(null);
   return (
-    <group>
-      <mesh
-        position={[agent.position[0], 0.6, agent.position[2]]}
+    <>
+      <color attach="background" args={[HAZE]} />
+      <fog attach="fog" args={[HAZE, 900, 5200]} />
+      <SkyDome />
+      {/* Low late-afternoon sun: stronger direct light makes up for the grazing angle. */}
+      <hemisphereLight args={["#d6e9ff", "#5f6b40", 1.05]} />
+      <directionalLight
+        position={SUN_POSITION}
+        intensity={3.6}
+        color="#ffe6c4"
         castShadow
-        onClick={() => send({ type: "office.agentSelected", agentId: agent.id })}
+        shadow-mapSize={[4096, 4096]}
+        shadow-bias={-0.0003}
+        shadow-normalBias={0.15}
       >
-        <capsuleGeometry args={[0.3, 0.6, 8, 16]} />
-        <meshStandardMaterial color={agent.color} />
-      </mesh>
-      <Html position={[agent.position[0], 1.6, agent.position[2]]} center>
-        <div style={{ font: "12px -apple-system", padding: "2px 8px", borderRadius: 8, background: "rgba(0,0,0,.6)", color: "white", whiteSpace: "nowrap" }}>
-          {agent.name} · {agent.harness}
-        </div>
-      </Html>
-      <Desk position={agent.position} />
-    </group>
+        <orthographicCamera
+          attach="shadow-camera"
+          args={[-SHADOW_EXTENT, SHADOW_EXTENT, SHADOW_EXTENT, -SHADOW_EXTENT, 1, 1400]}
+        />
+      </directionalLight>
+      <Terrain />
+      <Roads />
+      <Vegetation />
+      <Suspense fallback={null}>
+        <Trees />
+      </Suspense>
+      <Water />
+      <Suspense fallback={null}>
+        <Crowd />
+      </Suspense>
+      <CameraFocus />
+      <OrbitControls
+        ref={controls}
+        makeDefault
+        target={[0, 4, 0]}
+        enableDamping
+        dampingFactor={0.07}
+        rotateSpeed={0.55}
+        zoomSpeed={0.8}
+        panSpeed={0.8}
+        zoomToCursor
+        screenSpacePanning={false}
+        minDistance={MIN_DISTANCE}
+        maxDistance={MAX_DISTANCE}
+        minPolarAngle={0.12}
+        maxPolarAngle={1.52}
+      />
+      <CameraBounds controls={controls} />
+    </>
   );
 }
 
 export function OfficeScene() {
   return (
-    <Canvas shadows camera={{ position: [0, 5, 8], fov: 45 }}>
-      <color attach="background" args={["#1d1f24"]} />
-      <ambientLight intensity={0.5} />
-      <directionalLight position={[5, 8, 5]} intensity={1.2} castShadow />
-      <mesh rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
-        <planeGeometry args={[20, 20]} />
-        <meshStandardMaterial color="#3a3d45" />
-      </mesh>
-      {AGENTS.map((a) => (
-        <Agent key={a.id} agent={a} />
-      ))}
-      <OrbitControls maxPolarAngle={Math.PI / 2.2} />
-    </Canvas>
+    <div style={{ position: "relative", width: "100%", height: "100%" }}>
+      <Canvas shadows="soft" dpr={[1, 2]} camera={{ position: [270, 170, 270], fov: 42, near: 0.3, far: 30000 }}>
+        <IslandWorld />
+      </Canvas>
+      <AvatarPanel />
+    </div>
   );
 }

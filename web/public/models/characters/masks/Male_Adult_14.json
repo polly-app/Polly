@@ -1,0 +1,22 @@
+{
+ "top": {
+  "lum": 0.1502,
+  "color": "#6a6b63",
+  "share": 0.3571
+ },
+ "bottom": {
+  "lum": 0.2174,
+  "color": "#8e7b5d",
+  "share": 0.2106
+ },
+ "shoes": {
+  "lum": 0.0176,
+  "color": "#2d1c14",
+  "share": 0.0306
+ },
+ "skin": {
+  "cb": 108.9,
+  "cr": 155.7,
+  "threshold": 14.0
+ }
+}
