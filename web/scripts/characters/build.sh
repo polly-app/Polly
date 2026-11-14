@@ -6,7 +6,7 @@
 #   scripts/characters/build.sh anims
 #
 # Downloads are cached outside the repo in $ROCKETBOX_CACHE (default ~/.cache/polly-rocketbox).
-# After adding avatars, mark them installed in src/office/characters/catalog.ts.
+# After adding avatars, add an entry for each in src/office/characters/catalog.ts.
 set -euo pipefail
 
 HERE="$(cd "$(dirname "$0")" && pwd)"
@@ -22,13 +22,13 @@ list_dir() { # repo path -> file names
   else curl -sf "https://api.github.com/repos/$REPO/contents/$1" | grep '"name"' | sed 's/.*"name": "\(.*\)".*/\1/'; fi
 }
 
-blender() { "$BLENDER" -b --factory-startup --python "$@" 2>&1 | grep -E "^(WROTE|MASK|ACTION|MESH)|Error" || true; }
+blender() { "$BLENDER" -b --factory-startup --python "$@" 2>&1 | grep -E "^(WROTE|ACTION|MESH)|Error" || true; }
 
 avatar() {
   local path="$1" name raw tex
   name="$(basename "$path")"
   raw="$CACHE/raw/$name"; tex="$CACHE/tex/$name"
-  mkdir -p "$raw" "$tex" "$OUT/masks" "$OUT/thumbs"
+  mkdir -p "$raw" "$tex" "$OUT/thumbs"
   echo "== $name"
 
   # 1. Download the FBX, the textures we use, and the preview image.
@@ -50,14 +50,7 @@ avatar() {
   # 3. GLB with rebuilt materials (WebP textures embedded).
   blender "$HERE/convert_avatar.py" -- "$raw/$name.fbx" "$tex" "$OUT/$name.glb"
 
-  # 4. Garment mask (top / bottom / shoes) + colour metadata.
-  local body hair
-  body="$(ls "$tex"/*_body_color.jpg | head -1)"
-  hair="$(ls "$tex" | grep -E '^[a-z]+[0-9]+_opacity_color\.png$' | head -1 || true)"
-  [ -n "$hair" ] && hair="$tex/$hair" || hair="-"
-  blender "$HERE/garment_masks.py" -- "$raw/$name.fbx" "$body" "$hair" "$OUT/masks/$name.png" "$OUT/masks/$name.json"
-
-  # 5. Thumbnail for the customizer (head and shoulders from the preview render).
+  # 4. Thumbnail for the character picker (head and shoulders from the preview render).
   ffmpeg -loglevel error -y -i "$raw/$name.png" -vf "crop=420:300:430:20,scale=168:120" -q:v 4 "$OUT/thumbs/$name.jpg"
 }
 

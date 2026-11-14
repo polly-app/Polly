@@ -52,14 +52,6 @@
 .ap-icon:hover {
   opacity: 1;
 }
-.ap-link {
-  border: 0;
-  background: transparent;
-  color: #b9a4ff !important;
-  text-transform: none;
-  letter-spacing: 0;
-  font-size: 12px !important;
-}
 .ap-grid {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
@@ -91,39 +83,6 @@
 .ap-thumb.is-on {
   border-color: var(--polly-purple);
   background: rgba(119, 23, 239, 0.18);
-}
-.ap-swatches {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-.ap-swatch {
-  width: 22px;
-  height: 22px;
-  border-radius: 999px;
-  border: 2px solid rgba(255, 255, 255, 0.25);
-  padding: 0;
-}
-.ap-swatch.is-original {
-  position: relative;
-}
-.ap-swatch.is-original::after {
-  content: "";
-  position: absolute;
-  inset: 4px;
-  border-radius: 999px;
-  border: 1.5px dashed rgba(255, 255, 255, 0.85);
-}
-.ap-swatch.is-on {
-  border-color: #fff;
-  box-shadow: 0 0 0 2px var(--polly-purple);
-}
-.ap-toggles {
-  display: flex;
-  gap: 16px;
-}
-.ap-toggles input {
-  accent-color: var(--polly-purple);
 }
 .ap-panel footer {
   display: flex;

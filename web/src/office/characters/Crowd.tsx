@@ -1,11 +1,11 @@
 // Characters on the plaza until the office building exists: the user's avatar plus a demo team of
-// agents in conversation groups, one walking laps. Agents are dressed by the seeded generator.
+// agents in conversation groups, one walking laps. Each agent gets a random character (not yours).
 
 import { useThree, useFrame } from "@react-three/fiber";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { type Group, Vector3 } from "three";
 import { PLAZA_HEIGHT } from "../world/island";
-import { type Appearance, type Department, generateAgentAppearance, type Harness, HARNESS_COLORS } from "./appearance";
+import { type Appearance, assignAgentAvatars, type Department, type Harness, HARNESS_COLORS } from "./appearance";
 import type { ClipName } from "./catalog";
 import { Character } from "./Character";
 import { FOCUS_EVENT, useCharacterState } from "./store";
@@ -109,10 +109,13 @@ function WalkingAgent({ spec, appearance }: { spec: AgentSpec; appearance: Appea
 
 export function Crowd() {
   const { user, agentSalt } = useCharacterState();
-  const agents = useMemo(
-    () => DEMO_AGENTS.map((a) => ({ spec: a, appearance: generateAgentAppearance(a.id, a.department, a.harness, agentSalt) })),
-    [agentSalt],
-  );
+  const agents = useMemo(() => {
+    const avatars = assignAgentAvatars(DEMO_AGENTS.map((a) => a.id), user.avatar, agentSalt);
+    return DEMO_AGENTS.map((spec) => ({
+      spec,
+      appearance: { avatar: avatars.get(spec.id)!, badge: HARNESS_COLORS[spec.harness] } satisfies Appearance,
+    }));
+  }, [user.avatar, agentSalt]);
   return (
     <group>
       <Character appearance={user} action="idle" position={[0, GROUND, 3.2]} rotationY={0.35} />
@@ -130,7 +133,7 @@ export function Crowd() {
 
 type Controls = { target: Vector3; update: () => void };
 
-/** Flies the camera to the plaza when the customizer asks for it. */
+/** Flies the camera to the plaza when the character picker asks for it. */
 export function CameraFocus() {
   const get = useThree((s) => s.get);
   const flight = useRef<{ t: number; fromPos: Vector3; fromTarget: Vector3 } | null>(null);

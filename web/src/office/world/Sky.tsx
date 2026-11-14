@@ -1,11 +1,13 @@
-// Sky dome: atmospheric gradient, a visible sun with its glow, and a layer of fair-weather
-// cumulus 1.3 km up, painted from fractal noise with grey cores, bright rims and a silver lining
-// toward the sun.
+// Sky dome: scattering-based daylight, the sun with its glare, and a layer of fair-weather cumulus
+// between 1.3 and 2.3 km up. The clouds are real volumes: each pixel marches a ray through the
+// layer and, at every step, a second short ray toward the sun, so they have lit sides, shaded
+// bases and soft, eroded edges.
 
 import { useFrame } from "@react-three/fiber";
 import { useMemo, useRef } from "react";
 import { BackSide, type Mesh, ShaderMaterial, UniformsLib, UniformsUtils, Vector2 } from "three";
-import { atmosphereGLSL, atmosphereUniforms, noiseGLSL } from "./atmosphere";
+import { atmosphereGLSL, atmosphereUniforms } from "./atmosphere";
+import { cloudNoiseTexture } from "./cloudNoise";
 
 const vertexShader = /* glsl */ `
 varying vec3 vDir;
@@ -18,90 +20,128 @@ void main() {
 
 const fragmentShader = /* glsl */ `
 #include <fog_pars_fragment>
-${noiseGLSL}
 ${atmosphereGLSL}
+uniform sampler3D uNoise;
 uniform float uTime;
 uniform float uCloudBase;
+uniform float uCloudTop;
 uniform float uCloudCover;
 uniform vec2 uWind;
 varying vec3 vDir;
 
-const float CLOUD_SCALE = 0.0007; // noise units per metre: cloud clusters are ~1.5 km across
+const int STEPS = 40;
+const int LIGHT_STEPS = 5;
+const float EXTINCTION = 0.024;   // per metre at full density
+const float MAX_DIST = 48000.0;
+const float SUN_POWER = 1.45;
+// Skylight on the clouds: blue from above, greyer and dimmer on the shaded bases.
+const vec3 AMBIENT_TOP = vec3(0.33, 0.43, 0.6);
+const vec3 AMBIENT_BASE = vec3(0.17, 0.2, 0.27);
 
-float fbm(vec2 p, int octaves) {
-  float s = 0.0;
-  float a = 0.5;
-  const mat2 m = mat2(1.6, 1.2, -1.2, 1.6);
-  for (int i = 0; i < 6; i++) {
-    if (i >= octaves) break;
-    s += a * snoise(p);
-    p = m * p;
-    a *= 0.5;
-  }
-  return s;
+// Cloud water content at a point, 0..1. Big shapes come from the Perlin-Worley channel, cut by a
+// coverage threshold that varies slowly across the sky; the height profile gives cumulus their
+// flat bases and rounded tops; the detail channel then eats into the edges.
+float cloudDensity(vec3 p, bool detailed) {
+  float h = (p.y - uCloudBase) / (uCloudTop - uCloudBase);
+  if (h <= 0.0 || h >= 1.0) return 0.0;
+  vec3 w = p + vec3(uWind.x, 0.0, uWind.y) * uTime;
+
+  float weather = texture(uNoise, vec3(w.x * 2.3e-5, 0.31, w.z * 2.3e-5)).r;
+  float threshold = 1.0 - uCloudCover * mix(0.55, 1.35, smoothstep(0.4, 0.85, weather));
+  float shape = texture(uNoise, w / 4600.0).r;
+  float profile = smoothstep(0.0, 0.1, h) * (1.0 - smoothstep(0.35, 1.0, h));
+  float d = clamp((shape * profile - threshold) / 0.28, 0.0, 1.0);
+  if (d <= 0.0 || !detailed) return d;
+
+  // Two sizes of puff: ~200 m lumps and ~60 m crinkle on top of them.
+  vec3 drift = vec3(0.0, uTime * 3.0, 0.0);
+  float n = texture(uNoise, (w + drift) / 1150.0).g * 0.68 + texture(uNoise, (w - drift) / 370.0).g * 0.32;
+  // Wispy underneath, billowing on top.
+  float erode = mix(n, 1.0 - n, clamp(h * 4.0, 0.0, 1.0)) * 0.62;
+  return clamp((d - erode) / (1.0 - erode), 0.0, 1.0);
 }
 
-// Cloud layer seen from below: the view ray is projected onto a plane at cloud-base height and the
-// clouds are painted there from domain-warped fractal noise. No raymarching, so no sampling
-// artefacts; shading comes from the noise itself: thick cores are grey (their bases are in their
-// own shadow), thin edges are bright, and edges facing the sun get a silver lining.
-float cloudField(vec2 p, int octaves) {
-  vec2 warp = vec2(fbm(p * 0.5 + vec2(3.1, 1.7), 3), fbm(p * 0.5 + vec2(8.3, 2.9), 3));
-  return fbm(p + warp * 0.55, octaves) * 0.5 + 0.5;
+float hg(float c, float g) {
+  return (1.0 - g * g) / pow(1.0 + g * g - 2.0 * g * c, 1.5);
 }
 
+// Marches the view ray through the cloud layer. Returns the light scattered toward the camera in
+// rgb and how much of the sky behind still shows through in a.
 vec4 clouds(vec3 dir) {
-  if (dir.y < 0.005) return vec4(0.0);
-  float t = (uCloudBase - cameraPosition.y) / dir.y;
-  vec2 p = (cameraPosition.xz + dir.xz * t + uWind * uTime) * CLOUD_SCALE;
+  if (dir.y < 0.012) return vec4(0.0, 0.0, 0.0, 1.0);
+  float t0 = (uCloudBase - cameraPosition.y) / dir.y;
+  float t1 = min((uCloudTop - cameraPosition.y) / dir.y, MAX_DIST);
+  if (t0 >= t1) return vec4(0.0, 0.0, 0.0, 1.0);
 
-  // Fewer octaves and softer edges toward the horizon, where detail shrinks below a pixel.
-  float far = smoothstep(6000.0, 40000.0, t);
-  int octaves = far > 0.6 ? 3 : far > 0.25 ? 4 : 6;
-  float n = cloudField(p, octaves);
+  float dt = (t1 - t0) / float(STEPS);
+  // Per-pixel offset turns step banding into fine grain.
+  float jitter = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
+  float t = t0 + dt * jitter;
 
-  float threshold = 1.0 - uCloudCover;
-  float soft = mix(0.16, 0.3, far);
-  float cover = smoothstep(threshold, threshold + soft, n);
-  if (cover <= 0.0) return vec4(0.0);
-  float dens = smoothstep(threshold, threshold + 0.38, n); // 0 at the rim, 1 in the core
+  // Sunlight scatters many times inside a cloud. Approximated with three octaves, each dimmer,
+  // less directional and able to reach deeper: this is what keeps cloud bodies white, not grey.
+  float c = dot(dir, uSunDir);
+  vec3 phase = vec3(hg(c, 0.5), hg(c, 0.25), hg(c, 0.1)) * vec3(1.0, 0.4, 0.16);
+  vec3 sunLight = uSunColor * SUN_POWER;
 
-  // Self-shadow: denser cloud toward the sun darkens this side.
-  vec2 toSun = normalize(uSunDir.xz + vec2(1e-4)) * 0.05;
-  float towardSun = cloudField(p + toSun, 3);
-  float shade = clamp((towardSun - n) * 5.0, 0.0, 1.0);
+  float trans = 1.0;
+  vec3 light = vec3(0.0);
+  float depthSum = 0.0;
+  float weightSum = 0.0;
+  for (int i = 0; i < STEPS; i++) {
+    vec3 p = cameraPosition + dir * t;
+    float d = cloudDensity(p, t < 22000.0);
+    if (d > 0.002) {
+      // How much cloud lies between this point and the sun.
+      float tau = 0.0;
+      float ls = 45.0;
+      vec3 lp = p;
+      for (int j = 0; j < LIGHT_STEPS; j++) {
+        lp += uSunDir * ls;
+        tau += cloudDensity(lp, false) * ls;
+        ls *= 1.7;
+      }
+      tau *= EXTINCTION;
+      float h = clamp((p.y - uCloudBase) / (uCloudTop - uCloudBase), 0.0, 1.0);
+      vec3 sunIn = sunLight * dot(phase, exp(-tau * vec3(1.0, 0.4, 0.14)));
+      vec3 ambient = mix(AMBIENT_BASE, AMBIENT_TOP, smoothstep(0.0, 0.7, h));
+      float stepTrans = exp(-d * EXTINCTION * dt);
+      float w = trans * (1.0 - stepTrans);
+      light += w * (sunIn + ambient);
+      depthSum += w * t;
+      weightSum += w;
+      trans *= stepTrans;
+      if (trans < 0.02) break;
+    }
+    t += dt;
+  }
+  if (weightSum <= 0.0) return vec4(0.0, 0.0, 0.0, 1.0);
 
-  float cosT = max(dot(dir, uSunDir), 0.0);
-  vec3 bright = vec3(1.08, 1.06, 1.04) + uSunColor * 0.12;
-  vec3 base = mix(uHorizon, vec3(0.52, 0.55, 0.62), 0.6);
-  vec3 col = mix(bright, base, pow(dens, 1.4) * 0.8);
-  col *= 1.0 - 0.22 * shade;
-  col += uSunColor * (pow(cosT, 6.0) * 0.5 + pow(cosT, 30.0) * 1.5) * (1.0 - dens); // silver lining
-
-  // Distant clouds sink into the haze.
-  col = mix(col, skyGradient(dir), far * 0.6);
-  float alpha = cover * smoothstep(0.005, 0.07, dir.y) * (1.0 - far * 0.35);
-  return vec4(col, alpha);
+  // Aerial perspective: distant clouds take on the colour of the air in front of them, then vanish.
+  float dist = depthSum / weightSum;
+  float airlight = 1.0 - exp(-dist / 26000.0);
+  light = mix(light, skyGradient(dir) * (1.0 - trans), airlight);
+  float gone = smoothstep(26000.0, MAX_DIST, dist);
+  return vec4(light * (1.0 - gone), mix(trans, 1.0, gone));
 }
 
 void main() {
   vec3 dir = normalize(vDir);
   vec3 col = skyGradient(dir);
 
-  float c = dot(dir, uSunDir);
-  // Sun disc (a little larger than life so it reads on screen) and a tight bloom around it.
-  float disc = smoothstep(0.999935, 0.99996, c);
-  vec3 sun = uSunColor * (disc * 60.0 + pow(max(c, 0.0), 1200.0) * 3.0 + pow(max(c, 0.0), 160.0) * 0.5);
+  // Sun: a soft-edged disc that melts into its own glare rather than sitting on the sky as a dot.
+  float theta = acos(clamp(dot(dir, uSunDir), -1.0, 1.0));
+  float disc = 1.0 - smoothstep(0.004, 0.0105, theta);
+  vec3 sun = uSunColor * (disc * 30.0 + 9.0 * exp(-theta * 120.0) + 1.1 * exp(-theta * 30.0));
 
   vec4 cl = clouds(dir);
-  col += sun * (1.0 - cl.a);
-  col = mix(col, cl.rgb, cl.a);
+  col = (col + sun) * cl.a + cl.rgb;
 
   gl_FragColor = vec4(col, 1.0);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
   // Melt into the same haze the sea fades into, so the horizon has no seam.
-  float haze = 1.0 - smoothstep(-0.005, 0.11, dir.y);
+  float haze = 1.0 - smoothstep(-0.005, 0.045, dir.y);
   gl_FragColor.rgb = mix(gl_FragColor.rgb, hazeColor(dir), haze * haze * (3.0 - 2.0 * haze));
 }
 `;
@@ -114,9 +154,11 @@ export function SkyDome() {
           UniformsLib.fog,
           atmosphereUniforms(),
           {
+            uNoise: { value: cloudNoiseTexture() },
             uTime: { value: 0 },
             uCloudBase: { value: 1300 },
-            uCloudCover: { value: 0.42 },
+            uCloudTop: { value: 2300 },
+            uCloudCover: { value: 0.25 },
             uWind: { value: new Vector2(7, 2.5) },
           },
         ]),

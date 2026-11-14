@@ -18,8 +18,8 @@ export const SUN_POSITION = SUN_DIRECTION.clone().multiplyScalar(1000);
 export function atmosphereUniforms() {
   return {
     uSunDir: { value: SUN_DIRECTION.clone() },
-    uZenith: { value: new Color(0.045, 0.15, 0.5) },
-    uHorizon: { value: new Color(0.5, 0.65, 0.82) },
+    uZenith: { value: new Color(0.035, 0.2, 0.56) },
+    uHorizon: { value: new Color(0.44, 0.68, 0.9) },
     uSunColor: { value: new Color(1.0, 0.86, 0.68) },
     // Warm brightening of the haze toward the sun (output space, added to the fog colour).
     uHazeSun: { value: new Color(0.1, 0.07, 0.02) },
@@ -65,12 +65,20 @@ uniform vec3 uHorizon;
 uniform vec3 uSunColor;
 uniform vec3 uHazeSun;
 
+// Clear-sky colour. Looking up, the ray crosses little air and stays deep blue; toward the
+// horizon it crosses ~10x more and pales. Around the sun, haze scatters its light forward into a
+// warm glow, and with the sun this low the horizon beneath it warms too.
 vec3 skyGradient(vec3 dir) {
   float h = clamp(dir.y, 0.0, 1.0);
-  vec3 col = mix(uHorizon, uZenith, pow(h, 0.3));
-  float c = max(dot(dir, uSunDir), 0.0);
-  // Mie forward scattering: a broad warm brightening around the sun, stronger near the horizon.
-  col += uSunColor * (0.08 * pow(c, 5.0) + 0.3 * pow(c, 40.0)) * (1.0 - 0.5 * h);
+  float c = dot(dir, uSunDir);
+  float toward = max(c, 0.0);
+  float low = exp(-h * 3.4); // 1 at the horizon, ~0 overhead
+
+  vec3 col = mix(uZenith, uHorizon, low);
+  // Rayleigh phase: the sky is darkest at right angles to the sun.
+  col *= 0.86 + 0.14 * c * c;
+  col = mix(col, uSunColor * 0.92, low * low * toward * toward * toward * 0.5);
+  col += uSunColor * (0.07 * pow(toward, 6.0) + 0.38 * pow(toward, 48.0)) * (0.55 + 0.45 * low);
   return col;
 }
 
