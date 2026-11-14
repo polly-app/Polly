@@ -34,6 +34,14 @@ struct RootView: View {
             List(SidebarItem.allCases, selection: $selection) { item in
                 Label(item.title, systemImage: item.systemImage).tag(item)
             }
+            .safeAreaInset(edge: .top) {
+                Image("Wordmark")
+                    .resizable()
+                    .scaledToFit()
+                    .frame(maxWidth: 140)
+                    .padding(.vertical, 8)
+                    .accessibilityLabel("Polly")
+            }
             .navigationSplitViewColumnWidth(min: 180, ideal: 200)
         } detail: {
             switch selection ?? .office {
@@ -44,5 +52,6 @@ struct RootView: View {
             case .agents: AgentsView()
             }
         }
+        .tint(Brand.purple)
     }
 }

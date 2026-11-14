@@ -1,12 +1,13 @@
 import { Html, OrbitControls } from "@react-three/drei";
 import { Canvas } from "@react-three/fiber";
+import { brand } from "../shared/brand";
 import { send } from "../shared/bridge";
 
 // Placeholder agents until the backend serves real ones.
 const AGENTS = [
-  { id: "a1", name: "Researcher", harness: "kiro", color: "#7c9cff", position: [-3, 0, -1] },
-  { id: "a2", name: "Engineer", harness: "claude-code", color: "#ff9c6b", position: [0, 0, -1] },
-  { id: "a3", name: "Designer", harness: "codex", color: "#6bd6a8", position: [3, 0, -1] },
+  { id: "a1", name: "Researcher", harness: "kiro", color: brand.purple, position: [-3, 0, -1] },
+  { id: "a2", name: "Engineer", harness: "claude-code", color: brand.blue, position: [0, 0, -1] },
+  { id: "a3", name: "Designer", harness: "codex", color: brand.pink, position: [3, 0, -1] },
 ] as const;
 
 function Desk({ position }: { position: readonly [number, number, number] }) {

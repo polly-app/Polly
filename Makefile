@@ -1,6 +1,8 @@
-.PHONY: setup xcode project web-dev web-build backend-dev build clean
+.PHONY: setup xcode project web-dev web-build backend-dev build run clean
 
 MACOS_DIR := apps/macos
+DERIVED_DATA := $(MACOS_DIR)/build/DerivedData
+APP := $(DERIVED_DATA)/Build/Products/Debug/Polly.app
 
 ## First-time setup: Python deps, web deps, Xcode project
 setup:
@@ -30,7 +32,14 @@ backend-dev:
 
 ## Command-line Debug build of the app
 build: web-build project
-	xcodebuild -project $(MACOS_DIR)/Polly.xcodeproj -scheme Polly -configuration Debug -destination 'platform=macOS' build
+	xcodebuild -project $(MACOS_DIR)/Polly.xcodeproj -scheme Polly -configuration Debug -destination 'platform=macOS' -derivedDataPath $(DERIVED_DATA) -quiet build
+
+## Build everything and launch the app (quits a running copy first)
+run: build
+	@pkill -x Polly; while pgrep -x Polly >/dev/null; do sleep 0.2; done
+	@# Re-register so Finder/Dock pick up icon changes instead of a cached copy.
+	@/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f $(APP)
+	open $(APP)
 
 clean:
 	rm -rf web/dist $(MACOS_DIR)/build

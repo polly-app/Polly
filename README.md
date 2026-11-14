@@ -35,6 +35,20 @@ Other targets: `make build` (command-line Debug build), `make backend-dev` (back
 
 `Polly.xcodeproj` is generated and git-ignored. Change `apps/macos/project.yml`, then run `make project`.
 
+## Brand
+
+| Name   | Hex       |
+| ------ | --------- |
+| Pink   | `#f01b79` |
+| Yellow | `#feeb30` |
+| White  | `#ffffff` |
+| Blue   | `#4da7e2` |
+| Purple | `#7717ef` (app accent) |
+
+- App icon: `apps/macos/Polly/Resources/AppIcon.icon` (Icon Composer). Open it in Icon Composer to edit.
+- Wordmarks: `web/public/brand/wordmark-{gradient,purple,blue}.svg`, served at `polly://app/brand/...`.
+- Code tokens: `Brand` in `apps/macos/Polly/App/Brand.swift`, `--polly-*` CSS variables in `web/src/shared/base.css`, `brand` in `web/src/shared/brand.ts`. Keep the three in sync.
+
 ## Signing and distribution
 
 Automatic signing with team `5Q3KU6MZ8A`. The app is not sandboxed (it spawns CLIs and needs Screen Recording and Accessibility), so it ships outside the Mac App Store: Developer ID signing plus notarization. Release builds don't bundle a Python runtime yet; the backend only launches in Debug builds for now.

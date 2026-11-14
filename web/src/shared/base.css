@@ -1,4 +1,21 @@
 :root {
+  /* Brand palette. Keep in sync with brand.ts and Brand.swift. */
+  --polly-pink: #f01b79;
+  --polly-yellow: #feeb30;
+  --polly-white: #ffffff;
+  --polly-blue: #4da7e2;
+  --polly-purple: #7717ef;
+  --polly-accent: var(--polly-purple);
+  /* Wordmark gradient, top to bottom. */
+  --polly-gradient: linear-gradient(
+    180deg,
+    var(--polly-purple),
+    var(--polly-blue),
+    var(--polly-white),
+    var(--polly-yellow),
+    var(--polly-pink)
+  );
+
   color-scheme: light dark;
   font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", sans-serif;
   -webkit-font-smoothing: antialiased;
