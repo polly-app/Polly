@@ -24,6 +24,7 @@ import {
   Vector3,
 } from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
+import { nearLot } from "./city";
 import { mulberry32, smoothstep } from "./noise";
 import { forestAmount, groundHeight, ISLAND_RADIUS, nearestRoad, PLAZA_RADIUS, ROAD_WIDTH } from "./island";
 
@@ -111,6 +112,7 @@ function placeTrees(): Record<ModelId, Instance[]> {
     else if (q < 0.6) id = (["gleditsia_1", "gleditsia_3", "gleditsia_5"] as const)[Math.floor(r() * 3)];
     else id = "leafy";
     if (road < clearance + MODELS[id].radius * s * 0.7) continue;
+    if (nearLot(x, z, MODELS[id].radius * s * 0.6)) continue;
     add(id, x, z, s);
   }
   return out;

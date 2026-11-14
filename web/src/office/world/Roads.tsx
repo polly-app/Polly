@@ -50,14 +50,20 @@ export function Roads() {
     // Polygon offset decides who wins where ribbons overlap: ring road > avenues > sidewalks.
     const majorMat = new MeshStandardMaterial({ map: asphalt, roughness: 0.92, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 });
     const minorMat = new MeshStandardMaterial({ map: asphalt, roughness: 0.92, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 });
+    // Driveways sit under the roads they join but over sidewalks and the plaza.
+    const driveMat = new MeshStandardMaterial({ map: asphalt, roughness: 0.92, polygonOffset: true, polygonOffsetFactor: -2.5, polygonOffsetUnits: -2.5 });
     const walkMat = new MeshStandardMaterial({ map: sidewalk, roughness: 0.95, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
     const paving = pavingTexture();
     paving.repeat.set((PLAZA_RADIUS * 2) / 12, (PLAZA_RADIUS * 2) / 12);
     const plazaMaterial = new MeshStandardMaterial({ map: paving, roughness: 0.9, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
-    const meshes = ROADS.flatMap((road) => [
-      { key: `${road.id}-walk`, geometry: ribbon(road, ROAD_WIDTH / 2 + 2.2, 0.14, 8), material: walkMat },
-      { key: road.id, geometry: ribbon(road, ROAD_WIDTH / 2, 0.2, ROAD_WIDTH), material: road.major ? majorMat : minorMat },
-    ]);
+    const meshes = ROADS.flatMap((road) => {
+      const width = road.width ?? ROAD_WIDTH;
+      const drive = road.id.startsWith("drive");
+      return [
+        { key: `${road.id}-walk`, geometry: ribbon(road, width / 2 + 2.2, 0.14, 8), material: walkMat },
+        { key: road.id, geometry: ribbon(road, width / 2, 0.2, width), material: drive ? driveMat : road.major ? majorMat : minorMat },
+      ];
+    });
     return { meshes, plazaMaterial };
   }, []);
 

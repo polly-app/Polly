@@ -19,6 +19,7 @@ import {
   type Material,
 } from "three";
 import { mergeGeometries, mergeVertices } from "three/examples/jsm/utils/BufferGeometryUtils.js";
+import { nearLot } from "./city";
 import { createNoise2D, mulberry32, smoothstep } from "./noise";
 import { forestAmount, groundHeight, ISLAND_RADIUS, nearestRoad, PLAZA_RADIUS, ROAD_WIDTH } from "./island";
 
@@ -132,7 +133,7 @@ function placeVegetation(): Record<Species, Instance[][]> {
       if (p < 0.012) add("rock", x, z, 0.8 + r() * 1.6, 0.3);
       continue;
     }
-    if (h < 2.4 || road < ROAD_WIDTH / 2 + 4 || centre < PLAZA_RADIUS + 10) continue;
+    if (h < 2.4 || road < ROAD_WIDTH / 2 + 4 || centre < PLAZA_RADIUS + 10 || nearLot(x, z, 1.5)) continue;
 
     // Undergrowth: thicker in the woods and along the road verges.
     const forest = forestAmount(x, z);

@@ -2,9 +2,9 @@ import { OrbitControls } from "@react-three/drei";
 import { Canvas, useFrame } from "@react-three/fiber";
 import { type ComponentRef, Suspense, useRef } from "react";
 import { MathUtils } from "three";
-import { AvatarPanel } from "./characters/AvatarPanel";
-import { CameraFocus, Crowd } from "./characters/Crowd";
 import { SUN_POSITION } from "./world/atmosphere";
+import { Buildings } from "./world/Buildings";
+import { pushOutOfTowers } from "./world/city";
 import { groundHeight } from "./world/island";
 import { Roads } from "./world/Roads";
 import { SkyDome } from "./world/Sky";
@@ -40,6 +40,7 @@ function CameraBounds({ controls }: { controls: React.RefObject<OrbitControlsImp
     }
     t.y = MathUtils.clamp(t.y, 0, 12);
     const cam = c.object.position;
+    pushOutOfTowers(cam);
     const floor = Math.max(groundHeight(cam.x, cam.z), 0) + 1.6;
     if (cam.y < floor) cam.y = floor;
   });
@@ -71,15 +72,12 @@ function IslandWorld() {
       </directionalLight>
       <Terrain />
       <Roads />
+      <Buildings />
       <Vegetation />
       <Suspense fallback={null}>
         <Trees />
       </Suspense>
       <Water />
-      <Suspense fallback={null}>
-        <Crowd />
-      </Suspense>
-      <CameraFocus />
       <OrbitControls
         ref={controls}
         makeDefault
@@ -107,7 +105,6 @@ export function OfficeScene() {
       <Canvas shadows="soft" dpr={[1, 2]} camera={{ position: [270, 170, 270], fov: 42, near: 0.3, far: 30000 }}>
         <IslandWorld />
       </Canvas>
-      <AvatarPanel />
     </div>
   );
 }

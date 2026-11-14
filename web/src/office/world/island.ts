@@ -77,7 +77,7 @@ function baseHeight(x: number, z: number): number {
 // Roads
 
 /** `heights` is the road surface height at each point: smoothed along the road so it never bumps. */
-export type Road = { id: string; points: Vector3[]; heights: number[]; closed: boolean; major: boolean };
+export type Road = { id: string; points: Vector3[]; heights: number[]; closed: boolean; major: boolean; width?: number };
 
 const TAU = Math.PI * 2;
 const polar = (a: number, r: number) => new Vector3(Math.cos(a) * r, 0, Math.sin(a) * r);
@@ -175,7 +175,7 @@ type Seg = readonly [number, number, number, number, number, number];
 const cells = new Map<number, Seg[]>();
 const cellKey = (ix: number, iz: number) => (ix + 512) * 1024 + (iz + 512);
 
-for (const road of ROADS) {
+function indexRoad(road: Road) {
   for (let i = 0; i < road.points.length - 1; i++) {
     const a = road.points[i];
     const b = road.points[i + 1];
@@ -192,6 +192,19 @@ for (const road of ROADS) {
         else cells.set(k, [seg]);
       }
     }
+  }
+}
+ROADS.forEach(indexRoad);
+
+/**
+ * Adds roads laid out after the island (driveways to the towers). Must run before the terrain
+ * mesh is built so the ground is carved under them too.
+ */
+export function addRoads(extra: Road[]) {
+  for (const road of extra) {
+    if (ROADS.some((r) => r.id === road.id)) continue; // already added (hot reload)
+    ROADS.push(road);
+    indexRoad(road);
   }
 }
 
