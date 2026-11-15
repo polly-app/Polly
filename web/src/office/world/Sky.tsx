@@ -4,10 +4,12 @@
 // bases and soft, eroded edges.
 
 import { useFrame } from "@react-three/fiber";
-import { useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import { BackSide, type Mesh, ShaderMaterial, UniformsLib, UniformsUtils, Vector2 } from "three";
 import { atmosphereGLSL, atmosphereUniforms } from "./atmosphere";
+import { themeStore } from "../interior/themeStore";
 import { cloudNoiseTexture } from "./cloudNoise";
+import { captureSkyEnv, invalidateSkyEnv } from "./skyEnv";
 
 const vertexShader = /* glsl */ `
 varying vec3 vDir;
@@ -27,6 +29,7 @@ uniform float uCloudBase;
 uniform float uCloudTop;
 uniform float uCloudCover;
 uniform vec2 uWind;
+uniform float uProbeMask;
 varying vec3 vDir;
 
 const int STEPS = 40;
@@ -143,36 +146,46 @@ void main() {
   // Melt into the same haze the sea fades into, so the horizon has no seam.
   float haze = 1.0 - smoothstep(-0.005, 0.045, dir.y);
   gl_FragColor.rgb = mix(gl_FragColor.rgb, hazeColor(dir), haze * haze * (3.0 - 2.0 * haze));
+  // In the towers' reflection probes, alpha marks open sky (0) apart from anything in front of it
+  // (1), so the glass can swap in the sharper sky map there (glass.ts).
+  gl_FragColor.a = 1.0 - uProbeMask;
 }
 `;
 
+/** 1 while a tower's reflection probe renders (see Buildings.tsx). */
+export const SKY_PROBE_MASK = { value: 0 };
+
 export function SkyDome() {
-  const material = useMemo(
-    () =>
-      new ShaderMaterial({
-        uniforms: UniformsUtils.merge([
-          UniformsLib.fog,
-          atmosphereUniforms(),
-          {
-            uNoise: { value: cloudNoiseTexture() },
-            uTime: { value: 0 },
-            uCloudBase: { value: 1300 },
-            uCloudTop: { value: 2300 },
-            uCloudCover: { value: 0.25 },
-            uWind: { value: new Vector2(7, 2.5) },
-          },
-        ]),
-        vertexShader,
-        fragmentShader,
-        side: BackSide,
-        depthWrite: false,
-        depthTest: false,
-        fog: true,
-      }),
-    [],
-  );
+  const material = useMemo(() => {
+    const m = new ShaderMaterial({
+      uniforms: UniformsUtils.merge([
+        UniformsLib.fog,
+        atmosphereUniforms(),
+        {
+          uNoise: { value: cloudNoiseTexture() },
+          uTime: { value: 0 },
+          uCloudBase: { value: 1300 },
+          uCloudTop: { value: 2300 },
+          uCloudCover: { value: 0.25 },
+          uWind: { value: new Vector2(7, 2.5) },
+        },
+      ]),
+      vertexShader,
+      fragmentShader,
+      side: BackSide,
+      depthWrite: false,
+      depthTest: false,
+      fog: true,
+    });
+    m.uniforms.uProbeMask = SKY_PROBE_MASK;
+    return m;
+  }, []);
   const ref = useRef<Mesh>(null);
-  useFrame(({ camera }, dt) => {
+  // The outdoor environment map is this sky: captured on the first frame (the fog is attached by
+  // then) and again after a theme switch, never per frame.
+  useEffect(() => themeStore.subscribe(invalidateSkyEnv), []);
+  useFrame(({ camera, gl, scene }, dt) => {
+    captureSkyEnv(gl, material, scene.fog);
     material.uniforms.uTime.value += dt;
     ref.current?.position.copy(camera.position);
   });

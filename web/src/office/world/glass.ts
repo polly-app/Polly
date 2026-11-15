@@ -1,6 +1,9 @@
 // The curtain-wall shader: a MeshStandardMaterial extended with mullions, floor-edge spandrels,
 // louvred plant floors, a tall lobby, offices with real depth behind the glass (interior mapping)
-// and reflections from the tower's own probe (see Buildings.tsx).
+// and reflections from the tower's own probe (see Buildings.tsx). Mullions and sills are
+// anodised aluminium with a rounded profile, so their edges catch the sky (skyEnv.ts) and the sun
+// as thin bright lines; each pane is a hair out of plane and slightly bowed, so reflections break
+// up pane by pane the way real curtain walls do.
 //
 // Vertex attributes: aFacade (u in panels along the wall, v in metres above the base), aTint
 // (glass colour), aGrid (panel width, floor height, spandrel fraction, seed) and aFinish
@@ -8,6 +11,7 @@
 
 import { MeshStandardMaterial, type Vector3, type WebGLCubeRenderTarget } from "three";
 import { atmosphereGLSL, atmosphereUniforms } from "./atmosphere";
+import { skyEnvGLSL, skyEnvUniforms } from "./skyEnv";
 
 const ENV_RADIUS = 280;
 
@@ -41,23 +45,39 @@ uniform samplerCube uEnv;
 uniform vec3 uEnvPos;
 uniform float uEnvReady;
 ${atmosphereGLSL}
+${skyEnvGLSL}
 float gHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 const float LOBBY = 7.0;
 const float ENV_RADIUS = ${ENV_RADIUS.toFixed(1)};
 
+// Ground seen in glass: real coated glass mirrors the street darker and greyer than the sky
+// (the sunlit lawn would otherwise turn whole towers green from above).
+vec3 tameGround(vec3 env, float down) {
+  float k = smoothstep(0.0, 0.35, down);
+  vec3 grey = vec3(dot(env, vec3(0.2126, 0.7152, 0.0722)));
+  return mix(env, mix(grey, env, 0.4) * 0.62, k * 0.85);
+}
+
 // Reflection lookup with parallax: the probe sits inside the tower, so trace the reflected ray
 // out to a sphere around the probe and look up the direction from the probe to where it lands.
-vec3 sampleEnv(vec3 P, vec3 R) {
+// Until the probe has rendered, the prefiltered sky stands in (or the analytic sky before that).
+vec3 sampleEnv(vec3 P, vec3 R, float lod) {
   if (uEnvReady < 0.5) {
-    vec3 sky = skyGradient(normalize(vec3(R.x, max(R.y, 0.0), R.z)));
     vec3 ground = mix(uHorizon * 0.75, vec3(0.12, 0.15, 0.15), smoothstep(0.0, 0.3, -R.y));
+    vec3 sky = uSkyEnvReady > 0.5 ? skyEnv(R, lod * 0.12) : skyGradient(normalize(vec3(R.x, max(R.y, 0.0), R.z)));
     return mix(sky, ground, smoothstep(-0.002, 0.012, -R.y));
   }
   vec3 o = P - uEnvPos;
   float b = dot(o, R);
   float c = dot(o, o) - ENV_RADIUS * ENV_RADIUS;
   float t = -b + sqrt(max(b * b - c, 0.0));
-  return min(texture(uEnv, normalize(o + R * t)).rgb, vec3(60.0));
+  vec4 probe = textureLod(uEnv, normalize(o + R * t), lod);
+  vec3 env = min(probe.rgb, vec3(60.0));
+  // Where the probe saw open sky (alpha 0, see Sky.tsx), the sky map is sharper: the sky is at
+  // infinity, so it needs no parallax either. (Its levels are blurred per roughness, not plain
+  // downsamples, so a probe level maps to a gentler one here.)
+  if (uSkyEnvReady > 0.5) env = mix(min(skyEnvLod(R, lod * 0.6), vec3(60.0)), env, smoothstep(0.1, 0.9, probe.a));
+  return tameGround(env, -R.y);
 }
 
 // Offices behind the glass, by interior mapping: trace the view ray into a box room behind each
@@ -98,7 +118,7 @@ vec3 room(vec2 lc, vec2 size, float depth, vec3 d, float h, float h2, bool lobby
 export function glassMaterial(env: EnvUniforms): MeshStandardMaterial {
   const mat = new MeshStandardMaterial({ roughness: 0.05, metalness: 0 });
   mat.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, atmosphereUniforms(), env);
+    Object.assign(shader.uniforms, atmosphereUniforms(), skyEnvUniforms(), env);
     shader.vertexShader =
       glassVertex +
       shader.vertexShader.replace(
@@ -129,15 +149,25 @@ export function glassMaterial(env: EnvUniforms): MeshStandardMaterial {
   vec2 lc = vec2(fract(vFacade.x), lobby ? fy / rowH : fract(fy / rowH));
   vec2 aa = max(fwidth(vec2(vFacade.x * panelW, vFacade.y)), vec2(1e-4));
   vec2 dm = vec2(min(lc.x, 1.0 - lc.x) * panelW, min(lc.y, 1.0 - lc.y) * rowH);
-  float mull = max(1.0 - smoothstep(0.045 - aa.x, 0.045 + aa.x, dm.x),
-                   1.0 - smoothstep(0.055 - aa.y, 0.055 + aa.y, dm.y));
+  // Sill: a slimmer aluminium line where the spandrel meets the vision glass.
+  float dSill = lobby ? 1e3 : abs(lc.y - vGrid.z) * rowH;
+  float mull = max(max(1.0 - smoothstep(0.045 - aa.x, 0.045 + aa.x, dm.x),
+                       1.0 - smoothstep(0.055 - aa.y, 0.055 + aa.y, dm.y)),
+                   1.0 - smoothstep(0.03 - aa.y, 0.03 + aa.y, dSill));
+  // Across the nearest mullion, -1..1, and which way that runs (along the wall or up it): the
+  // rounded profile that makes its edges catch the light.
+  float ox = (lc.x < 0.5 ? lc.x : lc.x - 1.0) * panelW / 0.045;
+  float oy = (lc.y < 0.5 ? lc.y : lc.y - 1.0) * rowH / 0.055;
+  float os = lobby ? 1e3 : (lc.y - vGrid.z) * rowH / 0.03;
+  float across = abs(ox) < min(abs(oy), abs(os)) ? ox : (abs(oy) < abs(os) ? oy : os);
+  float alongWall = abs(ox) < min(abs(oy), abs(os)) ? 1.0 : 0.0;
   // Opaque spandrel band hiding each floor slab.
   float sp = lobby ? 0.0 : 1.0 - smoothstep(vGrid.z * rowH - aa.y, vGrid.z * rowH + aa.y, lc.y * rowH);
   // Where a panel shrinks under a few pixels, fade the pattern to its average instead of shimmering.
   float fadeX = smoothstep(0.1, 0.4, aa.x / panelW);
   float fadeY = smoothstep(0.1, 0.4, aa.y / rowH);
   float fade = max(fadeX, fadeY);
-  mull = mix(mull, 0.09 / panelW + 0.11 / rowH, fade);
+  mull = mix(mull, 0.09 / panelW + 0.17 / rowH, fade);
   sp = mix(sp, lobby ? 0.0 : vGrid.z, fadeY);
 
   // Louvres: the rooftop screen and every few floors a plant-room band.
@@ -151,49 +181,88 @@ export function glassMaterial(env: EnvUniforms): MeshStandardMaterial {
 
   vec3 glassBody = vTint * 0.05;
   vec3 spandrelCol = vTint * 0.22 + 0.012;
-  vec3 mullionCol = vec3(0.36, 0.38, 0.41);
-  vec3 louvreCol = mix(vec3(0.05, 0.055, 0.06), vec3(0.16, 0.17, 0.18), slat);
+  vec3 mullionCol = vec3(0.2, 0.21, 0.23); // metal: most of its look is the sky it reflects
+  vec3 louvreCol = mix(vec3(0.06, 0.065, 0.07), vec3(0.24, 0.25, 0.26), slat);
   diffuseColor.rgb = mix(mix(glassBody, spandrelCol, sp), louvreCol, louvre * (1.0 - mull));
   diffuseColor.rgb = mix(diffuseColor.rgb, mullionCol, mull);`,
       )
       .replace(
         "#include <roughnessmap_fragment>",
         /* glsl */ `#include <roughnessmap_fragment>
-  roughnessFactor = mix(mix(mix(0.04, 0.35, sp), 0.55, louvre), 0.4, mull);`,
+  roughnessFactor = mix(mix(mix(0.04, 0.35, sp), 0.55, louvre), 0.35, mull);`,
       )
       .replace(
         "#include <opaque_fragment>",
         /* glsl */ `{
     vec3 V = normalize(cameraPosition - vWPos);
     vec3 N0 = normalize(vWNormal);
-    // Panes are never perfectly coplanar: each tilts a hair, so reflections break up per panel.
-    vec3 jitter = vec3(gHash(cellId + 3.1) - 0.5, (gHash(cellId + 7.7) - 0.5) * 0.5, gHash(cellId + 5.3) - 0.5);
-    vec3 N = normalize(N0 + jitter * 0.018 * (1.0 - fade));
-    vec3 R = reflect(-V, N);
-    vec3 env = sampleEnv(vWPos, R);
-    vec3 tintN = vTint / max(max(vTint.r, vTint.g), vTint.b);
-    // Coated curtain-wall glass: reflections pick up a little of the coating colour.
-    env *= mix(vec3(1.0), tintN, 0.22);
-
-    float F0 = mix(0.28, 0.5, vFinish.x);
-    float F = F0 + (1.0 - F0) * pow(1.0 - max(dot(N, V), 0.0), 5.0);
-
-    // Rooms two panels wide, one floor tall, 7 m deep (the lobby is double height and deeper).
     vec3 T = normalize(vec3(N0.z, 0.0, -N0.x));
-    vec3 d = -V;
-    vec3 rd = normalize(vec3(dot(d, T), d.y, -dot(d, N0)));
-    vec2 roomLc = vec2(fract(vFacade.x * 0.5), lc.y);
-    vec2 roomSize = vec2(panelW * 2.0, rowH);
-    vec3 inside = room(roomLc, roomSize, lobby ? 12.0 : 7.0, rd, h1, gHash(cellId + 9.2), lobby);
-    // Some offices have their blinds down.
-    float blindLine = 1.0 - (gHash(cellId + 2.4) * 0.8 + 0.2);
-    if (!lobby && h1 > 0.45 && h1 < 0.72 && lc.y > blindLine) inside = vec3(0.13, 0.13, 0.12);
-    inside = mix(inside, vec3(0.045), fade);
-    inside *= mix(vec3(1.0), tintN, 0.6);
+    vec3 UPW = vec3(0.0, 1.0, 0.0);
+    // Panes are never perfectly coplanar: each tilts a hair, and is bowed a little (some in,
+    // some out), so reflections break up per panel and bend across it.
+    vec3 jitter = vec3(gHash(cellId + 3.1) - 0.5, (gHash(cellId + 7.7) - 0.5) * 0.5, gHash(cellId + 5.3) - 0.5);
+    float bow = (gHash(cellId + 4.6) - 0.5) * 0.05;
+    float paneY = sp > 0.5 ? 0.5 : (lc.y - vGrid.z) / max(1.0 - vGrid.z, 0.05);
+    vec3 pillow = (T * (fract(vFacade.x) - 0.5) + UPW * (paneY - 0.5) * 0.6) * bow;
+    vec3 N = normalize(N0 + (jitter * 0.018 + pillow) * (1.0 - fade));
+    vec3 R = reflect(-V, N);
+    // One reflection lookup serves the vision glass and the spandrels (which are opaque glass:
+    // the same mirror, a little softer, over a dark body).
+    float spAmt = sp * (1.0 - louvre) * (1.0 - mull);
+    vec3 env = sampleEnv(vWPos, R, spAmt > glassAmt ? 1.5 : 0.0);
+    vec3 tintN = vTint / max(max(vTint.r, vTint.g), vTint.b);
+    // Coated curtain-wall glass: reflections pick up a little of the coating colour, and the
+    // coating varies a touch from pane to pane.
+    env *= mix(vec3(1.0), tintN, 0.3) * (0.94 + 0.12 * gHash(cellId + 8.3) * (1.0 - fade));
 
-    outgoingLight = outgoingLight * (1.0 - F * glassAmt)
-                  + (env * F + inside * (1.0 - F)) * glassAmt
-                  + env * 0.06 * (sp + louvre * 0.5) * (1.0 - mull);
+    float F0 = mix(0.24, 0.48, vFinish.x);
+    float F = F0 + (1.0 - F0) * pow(1.0 - max(dot(N, V), 0.0), 5.0);
+    float Fs = F * 0.85;
+
+    // Each layer below is only worked out where it shows (whole panels at a time, so the
+    // branches stay coherent).
+    vec3 lit = outgoingLight * (1.0 - F * glassAmt) * (1.0 - Fs * spAmt) * (1.0 - 0.45 * mull)
+             + env * mix(vec3(1.0), tintN, 0.3) * Fs * spAmt;
+
+    if (glassAmt > 0.001) {
+      // Rooms two panels wide, one floor tall, 7 m deep (the lobby is double height and deeper).
+      vec3 d = -V;
+      vec3 rd = normalize(vec3(dot(d, T), d.y, -dot(d, N0)));
+      vec2 roomLc = vec2(fract(vFacade.x * 0.5), lc.y);
+      vec2 roomSize = vec2(panelW * 2.0, rowH);
+      vec3 inside = room(roomLc, roomSize, lobby ? 12.0 : 7.0, rd, h1, gHash(cellId + 9.2), lobby);
+      // Some offices have their blinds down.
+      float blindLine = 1.0 - (gHash(cellId + 2.4) * 0.8 + 0.2);
+      if (!lobby && h1 > 0.45 && h1 < 0.72 && lc.y > blindLine) inside = vec3(0.13, 0.13, 0.12);
+      inside = mix(inside, vec3(0.045), fade);
+      inside *= mix(vec3(1.0), tintN, 0.6);
+      lit += (env * F + inside * (1.0 - F)) * glassAmt;
+    }
+
+    if (mull > 0.001) {
+      // Mullions and sills: aluminium with rounded edges. The profile tilts the normal across
+      // the bar, so its top edges mirror the sky and the sun leaves a thin glint along it.
+      float prof = sign(across) * smoothstep(0.35, 1.0, abs(across));
+      vec3 Nm = normalize(N0 + (alongWall > 0.5 ? T : UPW) * prof * 0.9 * (1.0 - fade));
+      vec3 Rm = reflect(-V, Nm);
+      vec3 mEnv = uSkyEnvReady > 0.5 ? skyEnv(Rm, 0.32) : skyGradient(normalize(vec3(Rm.x, max(Rm.y, 0.02), Rm.z)));
+      mEnv = tameGround(mEnv, -Rm.y);
+      float Fm = 0.5 + 0.5 * pow(1.0 - max(dot(Nm, V), 0.0), 5.0);
+      float glint = pow(max(dot(Rm, uSunDir), 0.0), 220.0) * (1.0 - fade);
+      // Seen from afar the bars blur into the glass: less mirror, so the lattice doesn't wash it out.
+      vec3 metal = mEnv * Fm * vec3(0.8, 0.82, 0.85) * (1.0 - 0.6 * fade) + uSunColor * glint * 5.0;
+      lit += metal * mull * 0.55;
+    }
+
+    float lAmt = louvre * (1.0 - mull);
+    if (lAmt > 0.001) {
+      // Louvre slats: metal blades angled up, their tops mirroring the sky.
+      vec3 Nl = normalize(N0 + UPW * (slat - 0.4) * 1.3 * (1.0 - fade));
+      vec3 Rl = reflect(-V, Nl);
+      vec3 lEnv = uSkyEnvReady > 0.5 ? skyEnv(Rl, 0.45) : skyGradient(normalize(vec3(Rl.x, max(Rl.y, 0.02), Rl.z)));
+      lit += tameGround(lEnv, -Rl.y) * 0.4 * (0.3 + 0.7 * slat) * lAmt;
+    }
+    outgoingLight = lit;
   }
   #include <opaque_fragment>`,
       );
