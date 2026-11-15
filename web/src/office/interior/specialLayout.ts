@@ -11,7 +11,7 @@ import { furnitureBlockers, place, type Rot } from "./furniture";
 import { growRect, insideOctagon, rectContains, rectInsideOctagon, rectsOverlap } from "./geom";
 import { liftFrame } from "./liftFrame";
 import { wallLineCorners } from "./panelPosts";
-import { clearHeight, coreBlockers } from "./shell";
+import { clearHeight, columnBlockers, coreBlockers } from "./shell";
 import { AMENITY_LEVEL, CEO_LEVEL, isSpecialLevel, plateFor, PLATES, type SpecialLevel } from "./specialFloors";
 import type { Blocker, CellId, FloorLayout, Placement, Rect, SpecialZoneId } from "./types";
 
@@ -204,7 +204,7 @@ export function specialLayout(level: SpecialLevel): FloorLayout {
     furniture,
     desks: [],
     walkable: {
-      blockers: [...coreBlockers(lift, clearHeight(level)), ...(amenity ? amenityPartitions() : []), ...furnitureBlockers(furniture)],
+      blockers: [...coreBlockers(lift, clearHeight(level)), ...columnBlockers(plateFor(level), clearHeight(level)), ...(amenity ? amenityPartitions() : []), ...furnitureBlockers(furniture)],
       extensions: [],
     },
     liftLobby: { ...lift.liftLobby },

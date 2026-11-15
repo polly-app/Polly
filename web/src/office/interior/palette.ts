@@ -48,7 +48,10 @@ export type SurfaceRole =
   | "lamp"
   | "booth"
   | "book"
-  | "glass";
+  | "glass"
+  | "panelDark"
+  | "bronze"
+  | "frost";
 
 export type Palette = Record<SurfaceRole, Color>;
 
@@ -105,14 +108,17 @@ export function buildPalette(theme: Theme): Palette {
       booth: hex("#2a1a38"),
       book: hex("#5a2a20"),
       glass: mix(brand.purple, brand.white, 0.4),
+      panelDark: hex("#120e16"),
+      bronze: pumpkin().multiplyScalar(0.45),
+      frost: mix(brand.purple, brand.white, 0.25),
     };
   }
   return {
     floor: hex("#938e87"), // warm grey carpet tiles
     floorStone: hex("#e2ddd3"), // pale limestone
-    wall: hex("#ece8e1"),
-    ceiling: hex("#f3f1ec"),
-    core: hex("#d8d0c3"), // stone cladding
+    wall: hex("#e9e4dc"), // warm white plaster
+    ceiling: hex("#f4f2ed"),
+    core: hex("#e2dcd2"), // plaster on the Core
     mullion: hex("#3a3b40"),
     sill: hex("#d9d3c8"),
     deskTop: hex("#d2b48c"), // light oak
@@ -147,6 +153,9 @@ export function buildPalette(theme: Theme): Palette {
     booth: hex("#4a5052"),
     book: hex("#8a5a4a"),
     glass: hex("#d7e8ee"),
+    panelDark: hex("#2a2622"), // charcoal felt behind the slats, the door recess
+    bronze: hex("#6e5a44"), // dark bronze portal frames
+    frost: hex("#f4f6f6"), // frosted manifestation on the glass
   };
 }
 

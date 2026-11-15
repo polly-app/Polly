@@ -1,53 +1,39 @@
-// The fixed shell of one floor, drawn for the plate of its level: floor and ceiling caps, the
-// Core blocks (with the cabin walls), instanced posts on the panel boundaries, sills and the
-// merged partition walls of a special floor. Colours come from the palette of the theme, and all
-// geometry is cached for the session (see shellGeometry.ts), so mounting a floor allocates only
-// the post instance buffer.
+// The fixed shell of one floor, drawn for the plate of its level: the floor cap and its zone
+// patches (wood, terrazzo), the ceiling (acoustic tiles, linear lights, a soffit along the glass,
+// wood slat rafts over the social zones), the corner columns, the Core in plaster with its
+// cladding (oak slats, a dark door recess, a bronze portal frame, skirting), instanced posts on
+// the panel boundaries, sills and the glass partitions. Materials come from the theme; all
+// geometry is cached for the session (see shellGeometry.ts and shellFinish.ts), so mounting a
+// floor allocates only the post instance buffer.
 //
 // Everything is in HQ-local coordinates with y up from the HQ base (the parent group sits there).
-// The CEO office has a Big_Window on its back face: no posts inside the span and no sill.
+// The CEO office has a Big_Window on its front face: no posts inside the span and no sill.
 
 import { useLayoutEffect, useMemo, useRef } from "react";
 import { Object3D, type InstancedMesh } from "three";
 import { ENTRANCE, ceilingY, floorY } from "./dimensions";
-import { liftFrameFor } from "./liftFrame";
-import { finishFor, floorMaterial } from "./floorTextures";
-import { growRect, insideOctagon, rectContains } from "./geom";
+import { floorMaterial, patchMaterial } from "./floorTextures";
+import { baseFinish } from "./floorZones";
+import { LEAF_H } from "./Lift";
 import { panelPosts, wallLineCorners } from "./panelPosts";
 import { octagonPlate, partitionGeometry, POST_SIZE, sillGeometry } from "./shellGeometry";
-import { glassMaterial, glowMaterial, themedMaterial, UNIT_BOX } from "./sharedGfx";
+import { columnGeometry, coreCladding, fixtureGeometry, patchGeometry, raftGeometry, soffitGeometry } from "./shellFinish";
+import { shellMaterial } from "./shellMaterials";
+import { themedMaterial, UNIT_BOX } from "./sharedGfx";
 import { CEO_LEVEL, type Plate } from "./specialFloors";
 import type { Theme } from "./themes";
 import type { FloorLayout } from "./types";
 
-/** Ceiling light panels: size, and the grid they sit on. */
-const PANEL = { w: 1.2, d: 0.6, t: 0.03, step: 3.6 } as const;
-
-/** Centres of the ceiling light panels of a plate: a regular grid, clear of the Core and the glass. */
-export function lightPanels(plate: Plate): [number, number][] {
-  const out: [number, number][] = [];
-  const core = growRect(liftFrameFor(plate).core, 0.9);
-  const n = Math.floor(plate.half / PANEL.step);
-  for (let i = -n; i <= n; i++) {
-    for (let j = -n; j <= n; j++) {
-      const x = i * PANEL.step;
-      const z = j * PANEL.step + PANEL.step / 2;
-      if (rectContains(core, x, z)) continue;
-      if (!insideOctagon(x, z, 1.4, plate)) continue;
-      out.push([x, z]);
-    }
-  }
-  return out;
-}
-
 /** Name of the ceiling cap, so the Dollhouse can hide it. */
 export const CEILING_PLATE_NAME = "ceiling-plate";
+/** How far the floor patches sit above the cap (they also win the depth test by an offset). */
+const PATCH_LIFT = 0.004;
 
 type Props = {
   plate: Plate;
   layout: FloorLayout;
   theme: Theme;
-  /** False hides the ceiling cap (the Dollhouse). */
+  /** False hides the ceiling and everything hung from it (the Dollhouse). */
   ceilingVisible?: boolean;
 };
 
@@ -69,21 +55,12 @@ export function FloorShell({ plate, layout, theme, ceilingVisible = true }: Prop
   const sills = useMemo(() => (lobby ? null : sillGeometry(plate, bigWindow)), [plate, bigWindow, lobby]);
   const partitions = useMemo(() => partitionGeometry(layout), [layout]);
   const core = useMemo(() => layout.walkable.blockers.filter((b) => b.kind === "core"), [layout]);
-
-  const panels = useMemo(() => lightPanels(plate), [plate]);
-  const panelMesh = useRef<InstancedMesh>(null);
-  useLayoutEffect(() => {
-    const mesh = panelMesh.current;
-    if (!mesh) return;
-    const dummy = new Object3D();
-    panels.forEach(([x, z], i) => {
-      dummy.position.set(x, floor + height - PANEL.t / 2, z);
-      dummy.scale.set(PANEL.w, PANEL.t, PANEL.d);
-      dummy.updateMatrix();
-      mesh.setMatrixAt(i, dummy.matrix);
-    });
-    mesh.instanceMatrix.needsUpdate = true;
-  }, [panels, floor, height]);
+  const patches = useMemo(() => patchGeometry(layout), [layout]);
+  const fixtures = useMemo(() => fixtureGeometry(layout, height), [layout, height]);
+  const rafts = useMemo(() => raftGeometry(layout, height), [layout, height]);
+  const soffit = useMemo(() => soffitGeometry(plate, height), [plate, height]);
+  const columns = useMemo(() => columnGeometry(plate, height), [plate, height]);
+  const clad = useMemo(() => coreCladding(plate, height, LEAF_H), [plate, height]);
 
   const postMesh = useRef<InstancedMesh>(null);
   useLayoutEffect(() => {
@@ -99,45 +76,49 @@ export function FloorShell({ plate, layout, theme, ceilingVisible = true }: Prop
     mesh.instanceMatrix.needsUpdate = true;
   }, [posts, floor, height]);
 
+  const plaster = shellMaterial(theme, "plaster");
   return (
     <group>
-      <mesh geometry={octagonPlate(plate, "up")} material={floorMaterial(finishFor(level), theme)} position={[0, floor, 0]} receiveShadow />
-      <mesh
-        name={CEILING_PLATE_NAME}
-        geometry={octagonPlate(plate, "down")}
-        material={themedMaterial(theme, "ceiling")}
-        position={[0, floor + height, 0]}
-        visible={ceilingVisible}
-        receiveShadow
-      />
+      {/* Floor: the base finish, and the zone patches over it. */}
+      <mesh geometry={octagonPlate(plate, "up")} material={floorMaterial(baseFinish(level), theme)} position={[0, floor, 0]} receiveShadow />
+      {Object.entries(patches).map(([finish, g]) => (
+        <mesh key={finish} geometry={g} material={patchMaterial(finish as keyof typeof patches, theme)} position={[0, floor + PATCH_LIFT, 0]} receiveShadow />
+      ))}
+
+      {/* Ceiling and what hangs from it. */}
+      <group visible={ceilingVisible}>
+        <mesh name={CEILING_PLATE_NAME} geometry={octagonPlate(plate, "down")} material={shellMaterial(theme, "ceiling")} position={[0, floor + height, 0]} />
+        <mesh geometry={soffit} material={shellMaterial(theme, "soffit")} position={[0, floor, 0]} />
+        {fixtures && <mesh geometry={fixtures} material={shellMaterial(theme, "glow")} position={[0, floor, 0]} />}
+        {rafts.slats && <mesh geometry={rafts.slats} material={shellMaterial(theme, "slats")} position={[0, floor, 0]} />}
+        {rafts.glow && <mesh geometry={rafts.glow} material={shellMaterial(theme, "glow")} position={[0, floor, 0]} />}
+      </group>
+
+      {/* Structure: corner columns, the Core in plaster and its cladding. */}
+      <mesh geometry={columns} material={shellMaterial(theme, "column")} position={[0, floor, 0]} receiveShadow />
       {core.map((b, i) => (
         <mesh
           key={`core-${i}`}
           geometry={UNIT_BOX}
-          material={themedMaterial(theme, "core")}
+          material={plaster}
           position={[(b.rect.x0 + b.rect.x1) / 2, floor + b.height / 2, (b.rect.z0 + b.rect.z1) / 2]}
           scale={[b.rect.x1 - b.rect.x0, b.height, b.rect.z1 - b.rect.z0]}
           receiveShadow
         />
       ))}
-      <instancedMesh
-        key={posts.length}
-        ref={postMesh}
-        args={[UNIT_BOX, themedMaterial(theme, "mullion"), posts.length]}
-        frustumCulled={false}
-      />
-      <instancedMesh
-        key={`panels-${panels.length}`}
-        ref={panelMesh}
-        name={CEILING_PLATE_NAME}
-        args={[UNIT_BOX, glowMaterial(theme, "lamp"), panels.length]}
-        visible={ceilingVisible}
-        frustumCulled={false}
-      />
+      <mesh geometry={clad.slats} material={shellMaterial(theme, "slats")} position={[0, floor, 0]} />
+      <mesh geometry={clad.dark} material={shellMaterial(theme, "dark")} position={[0, floor, 0]} />
+      <mesh geometry={clad.frame} material={shellMaterial(theme, "bronze")} position={[0, floor, 0]} />
+
+      {/* Curtain wall: posts and sills. */}
+      <instancedMesh key={posts.length} ref={postMesh} args={[UNIT_BOX, themedMaterial(theme, "mullion"), posts.length]} frustumCulled={false} />
       {sills && <mesh geometry={sills} material={themedMaterial(theme, "sill")} position={[0, floor, 0]} receiveShadow />}
-      {partitions.solid && <mesh geometry={partitions.solid} material={themedMaterial(theme, "wall")} position={[0, floor, 0]} receiveShadow />}
+
+      {/* Partitions: glass with aluminium frames and frosted bands. */}
+      {partitions.solid && <mesh geometry={partitions.solid} material={plaster} position={[0, floor, 0]} receiveShadow />}
       {partitions.frame && <mesh geometry={partitions.frame} material={themedMaterial(theme, "mullion")} position={[0, floor, 0]} />}
-      {partitions.glass && <mesh geometry={partitions.glass} material={glassMaterial(theme)} position={[0, floor, 0]} renderOrder={2} />}
+      {partitions.frost && <mesh geometry={partitions.frost} material={shellMaterial(theme, "frost")} position={[0, floor, 0]} renderOrder={2} />}
+      {partitions.glass && <mesh geometry={partitions.glass} material={shellMaterial(theme, "glass")} position={[0, floor, 0]} renderOrder={2} />}
     </group>
   );
 }

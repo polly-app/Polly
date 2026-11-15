@@ -15,6 +15,12 @@ Sketchfab (CC Attribution 4.0):
 - desk_sitstand: "(CS) Ascend - Sit-stand, Workstation, Black" by chairsolutions,
   https://sketchfab.com/3d-models/b7341ee22ddd43efaef9ad3016a224f3
 
+ambientCG (CC0, no attribution required), https://ambientcg.com, converted to WebP (≤ 1024 px)
+in `public/textures/interior/`:
+- carpet_loop: "Carpet012" (its normal map gives the carpet tiles their pile).
+- oak_planks: "WoodFloor051".
+- terrazzo_white: "Terrazzo013".
+
 All files were simplified and recompressed (meshopt geometry, WebP textures) for the app; the
 desk's ground plane was removed and its top retextured in oak.
 

@@ -37,3 +37,36 @@ export function rectInsideOctagon(r: Rect, shrink = 0, plate: Plate = PLATES[0])
     insideOctagon(r.x0, r.z1, shrink, plate)
   );
 }
+
+/**
+ * The part of a rectangle inside the wall octagon of `plate` shrunk by `shrink`, as a convex
+ * polygon (counter-clockwise seen from above, [x, z] points). Empty when they do not meet.
+ * Sutherland-Hodgman against the eight edge half-planes.
+ */
+export function clipRectToOctagon(r: Rect, shrink = 0, plate: Plate = PLATES[0]): [number, number][] {
+  const half = plate.half - WALL_INSET - shrink;
+  const diag = plate.diag - (WALL_INSET + shrink) * SQRT2;
+  // Half-planes nx * x + nz * z <= d.
+  const planes: [number, number, number][] = [
+    [1, 0, half], [-1, 0, half], [0, 1, half], [0, -1, half],
+    [1, 1, diag], [1, -1, diag], [-1, 1, diag], [-1, -1, diag],
+  ];
+  let poly: [number, number][] = [[r.x0, r.z0], [r.x0, r.z1], [r.x1, r.z1], [r.x1, r.z0]];
+  for (const [nx, nz, d] of planes) {
+    if (poly.length === 0) break;
+    const out: [number, number][] = [];
+    for (let i = 0; i < poly.length; i++) {
+      const a = poly[i];
+      const b = poly[(i + 1) % poly.length];
+      const da = nx * a[0] + nz * a[1] - d;
+      const db = nx * b[0] + nz * b[1] - d;
+      if (da <= 0) out.push(a);
+      if ((da < 0 && db > 0) || (da > 0 && db < 0)) {
+        const t = da / (da - db);
+        out.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]);
+      }
+    }
+    poly = out;
+  }
+  return poly;
+}

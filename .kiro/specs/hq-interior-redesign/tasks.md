@@ -28,18 +28,18 @@ All code is TypeScript in `web/src/office/interior/`; assets go to `web/public/m
   - [x] 2.5 Update the tests that pinned the old Core: `layout.floor`, `lobby.layout`, `special.shell`, `special.content`, `special.layout`, `special.walkable`, `panelPosts`, `dressing`
     - _Requirements: 1.6, 2.3, 2.4, 2.5_
 
-- [ ] 3. Glass partitions
-  - [ ] 3.1 Glass on every partition (Amenity walls), mullions, head rail, base shoe and manifestation in `shellGeometry.ts`; glass and frost materials with the environment map
+- [x] 3. Glass partitions
+  - [x] 3.1 Glass on every partition (Amenity walls), mullions, head rail, base shoe and manifestation in `shellGeometry.ts`; glass and frost materials with the environment map
     - _Requirements: 3.1, 3.2, 3.3, 3.4_
-  - [ ] 3.2 Glass-fronted focus booths in `furnitureKit.ts`
+  - [x] 3.2 Glass-fronted focus booths in `furnitureKit.ts`
     - _Requirements: 3.5_
   - [ ]* 3.3 Write `__tests__/glass.partitions.test.ts`
     - _Requirements: 3.1, 3.2_
 
 - [ ] 4. Shell_Finish and lighting
-  - [ ] 4.1 `shellFinish.ts`: Core cladding (portal, slats, plaster, skirting), zone floor patches, acoustic ceiling, linear lights, soffit, slat rafts, corner columns, head band
+  - [x] 4.1 `shellFinish.ts`: Core cladding (portal, slats, plaster, skirting), zone floor patches, acoustic ceiling, linear lights, soffit, slat rafts, corner columns, head band
     - _Requirements: 4.1, 4.2, 4.3, 4.4, 7.2_
-  - [ ] 4.2 Floor and wall textures (ambientCG `Carpet012`, `WoodFloor051`, `Terrazzo013`; existing Poly Haven maps) as WebP ≤ 1024 px
+  - [x] 4.2 Floor and wall textures (ambientCG `Carpet012`, `WoodFloor051`, `Terrazzo013`; existing Poly Haven maps) as WebP ≤ 1024 px
     - _Requirements: 4.2, 6.3, 6.4_
   - [ ] 4.3 Lighting: environment map on shell materials, hemisphere ground colour while inside, warm fixtures, daylight band in `FloorShade`
     - _Requirements: 5.1, 5.2, 5.3, 5.4, 5.5_

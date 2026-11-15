@@ -9,7 +9,8 @@
 import { ENTRANCE, ENTRANCE_CORRIDOR } from "./dimensions";
 import { furnitureBlockers, type Rot, place } from "./furniture";
 import { liftFrame } from "./liftFrame";
-import { CELL_IDS, CELL_RECTS, clearHeight, coreBlockers } from "./shell";
+import { CELL_IDS, CELL_RECTS, clearHeight, columnBlockers, coreBlockers } from "./shell";
+import { plateFor } from "./specialFloors";
 import type { Blocker, FloorLayout, Placement, Rect } from "./types";
 
 /** Thickness of the jamb blockers on the facade and porch lines. */
@@ -120,7 +121,7 @@ export function lobbyLayout(): FloorLayout {
     furniture,
     desks: [],
     walkable: {
-      blockers: [...coreBlockers(lift, clearHeight(0)), ...entranceJambs(), ...furnitureBlockers(furniture)],
+      blockers: [...coreBlockers(lift, clearHeight(0)), ...columnBlockers(plateFor(0), clearHeight(0)), ...entranceJambs(), ...furnitureBlockers(furniture)],
       extensions: [ENTRANCE_CORRIDOR],
     },
     liftLobby: { ...lift.liftLobby },

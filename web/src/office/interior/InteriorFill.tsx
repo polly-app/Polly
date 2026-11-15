@@ -7,9 +7,9 @@
 // outdoors), so the light count never changes and no material recompiles when the player walks in
 // or the theme changes.
 
-import { useFrame } from "@react-three/fiber";
+import { useFrame, useThree } from "@react-three/fiber";
 import { useRef } from "react";
-import type { AmbientLight, DirectionalLight } from "three";
+import { type AmbientLight, Color, type DirectionalLight, type HemisphereLight } from "three";
 import { CAMERA_BLEND_TIME } from "./dimensions";
 import { interiorSession } from "./interiorStore";
 import { paletteFor } from "./palette";
@@ -23,8 +23,16 @@ const LEVELS: Record<Theme, { ambient: number; key: number }> = {
 };
 /** Direction the key light comes from (it is a directional light, so only the direction matters). */
 const KEY_FROM: [number, number, number] = [6, 20, 9];
+/**
+ * The scene's sky light has a grass-green ground colour: indoors that green lit every surface
+ * facing down (the ceiling looked olive). While inside, its ground colour eases to the warm
+ * bounce of a lit office floor; only the colour changes, so no shader recompiles.
+ */
+const INDOOR_GROUND: Record<Theme, Color> = { default: new Color("#d9cfc2"), halloween: new Color("#3a2c3e") };
 
 export function InteriorFill() {
+  const scene = useThree((s) => s.scene);
+  const hemi = useRef<{ light: HemisphereLight; outdoor: Color; k: number } | null>(null);
   const theme = useTheme();
   const { ambient: AMBIENT, key: KEY } = LEVELS[theme];
   const palette = paletteFor(theme);
@@ -41,6 +49,23 @@ export function InteriorFill() {
     };
     ramp(ambient.current, AMBIENT);
     ramp(key.current, KEY);
+    // The sky light's ground colour, eased with the same ramp.
+    if (!hemi.current) {
+      let found: HemisphereLight | null = null;
+      scene.traverse((o) => {
+        if (!found && (o as HemisphereLight).isHemisphereLight) found = o as HemisphereLight;
+      });
+      if (found) hemi.current = { light: found, outdoor: (found as HemisphereLight).groundColor.clone(), k: 0 };
+    }
+    const h = hemi.current;
+    if (h) {
+      const target = interiorSession.active ? 1 : 0;
+      const next = h.k < target ? Math.min(h.k + k, target) : Math.max(h.k - k, target);
+      if (next !== h.k || next > 0) {
+        h.k = next;
+        h.light.groundColor.copy(h.outdoor).lerp(INDOOR_GROUND[theme], next);
+      }
+    }
   });
   return (
     <>

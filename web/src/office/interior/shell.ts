@@ -3,6 +3,8 @@
 
 import { CELL_LINES, clearHeight as levelClearHeight } from "./dimensions";
 import type { LiftFrame } from "./liftFrame";
+import { wallLineCorners } from "./panelPosts";
+import type { Plate } from "./specialFloors";
 import type { Blocker, GridCellId, Rect } from "./types";
 
 export const CELL_IDS: readonly GridCellId[] = ["c00", "c10", "c20", "c01", "c11", "c21", "c02", "c12", "c22"];
@@ -51,4 +53,27 @@ export function coreBlockers(frame: LiftFrame, height: number): Blocker[] {
     block(a, cabin.z1, -doorHalf, cabinFrontZ, height), // cabin front wall, west of the door
     block(doorHalf, cabin.z1, b, cabinFrontZ, height), // and east of it
   ];
+}
+
+/** Corner columns: square, 0.5 m, on the bisector of each corner of the wall line. */
+export const COLUMN = { size: 0.5 } as const;
+
+/**
+ * Where the corner columns stand: one per corner of the wall line, its centre on the corner's
+ * bisector so that one corner of the square points into the glass corner. `yaw` turns the square.
+ */
+export function columnCentres(plate: Plate): { x: number; z: number; yaw: number }[] {
+  return wallLineCorners(plate).map(([x, z]) => {
+    const l = Math.hypot(x, z);
+    const ux = -x / l;
+    const uz = -z / l;
+    const c = COLUMN.size / Math.SQRT2;
+    return { x: x + ux * c, z: z + uz * c, yaw: Math.atan2(ux, uz) + Math.PI / 4 };
+  });
+}
+
+/** The corner columns as wall blockers up to the ceiling, turned with the columns. */
+export function columnBlockers(plate: Plate, height: number): Blocker[] {
+  const h = COLUMN.size / 2;
+  return columnCentres(plate).map(({ x, z, yaw }) => ({ rect: { x0: x - h, z0: z - h, x1: x + h, z1: z + h }, height, kind: "wall", angle: yaw }));
 }

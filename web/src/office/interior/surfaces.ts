@@ -49,7 +49,7 @@ const MAPS: Partial<Record<Surface, MapSet>> = {
 };
 
 const base = (import.meta.env?.BASE_URL ?? "./").replace(/\/?$/, "/");
-export const textureUrl = (name: string, map: "diff" | "nor" | "rough") => `${base}textures/interior/${name}_${map}.jpg`;
+export const textureUrl = (name: string, map: "diff" | "nor" | "rough", ext: "jpg" | "webp" = "jpg") => `${base}textures/interior/${name}_${map}.${ext}`;
 
 const loader = typeof document === "undefined" ? null : new TextureLoader();
 const textures = new Map<string, Texture>();

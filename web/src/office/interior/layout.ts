@@ -27,7 +27,7 @@ import { insideOctagon, rectInsideOctagon, rectsOverlap } from "./geom";
 import { boundsOf } from "./footprint";
 import { isWalkableIn } from "./interiorWalkable";
 import { centreOf, liftFrame } from "./liftFrame";
-import { CELL_IDS, CELL_RECTS, clearHeight, coreBlockers } from "./shell";
+import { CELL_IDS, CELL_RECTS, clearHeight, columnBlockers, coreBlockers } from "./shell";
 import { PLATES } from "./specialFloors";
 import type { Blocker, Desk, DeskId, FloorLayout, FurnitureType, GridCellId, Placement, Rect, Spot, ZoneType } from "./types";
 
@@ -509,7 +509,7 @@ export function layoutFloor(seed: number, level: number): FloorLayout {
     }),
     furniture,
     desks: [],
-    walkable: { blockers: [...coreBlockers(LIFT, height), ...walls, ...furnitureBlockers(furniture)], extensions: [] },
+    walkable: { blockers: [...coreBlockers(LIFT, height), ...columnBlockers(PLATES[0], height), ...walls, ...furnitureBlockers(furniture)], extensions: [] },
     liftLobby: { ...LIFT.liftLobby },
   };
 

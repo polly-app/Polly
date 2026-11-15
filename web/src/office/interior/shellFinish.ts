@@ -1,0 +1,273 @@
+// The finishes of a floor's shell, as merged geometries: the linear light fixtures, the soffit
+// along the glass, wood slat rafts over the social zones, the corner columns, the Core's cladding
+// (wood slats on its front flanks, a dark lining in the door recess, skirting) and the floor
+// patches. Imports three but no React, so Node can build them and count triangles. Cached for the
+// session per plate and height, or per layout; never disposed (a handful of shapes).
+//
+// Everything rests on y = 0 (the floor of the level) in HQ-local x, z; the caller lifts it.
+
+import { BoxGeometry, BufferGeometry, Float32BufferAttribute, Shape, ShapeGeometry } from "three";
+import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
+import { floorPatches, type Finish } from "./floorZones";
+import { growRect, insideOctagon, rectContains } from "./geom";
+import { type LiftFrame, liftFrameFor } from "./liftFrame";
+import { COLUMN, columnCentres } from "./shell";
+import { wallLineCorners } from "./panelPosts";
+import { plateFor, type Plate } from "./specialFloors";
+import { boxUV } from "./surfaces";
+import type { FloorLayout, Rect } from "./types";
+
+/** The soffit along the glass: how deep it reaches in and how far it drops. */
+export const SOFFIT = { depth: 0.8, drop: 0.32 } as const;
+/** Linear light fixtures: size and the grid they hang on. */
+export const FIXTURE = { length: 1.8, width: 0.07, thickness: 0.03, pitchX: 2.4, pitchZ: 2.4 } as const;
+/** Wood slats: width, depth and pitch, for the ceiling rafts and the Core flanks. */
+export const SLAT = { width: 0.04, depth: 0.09, pitch: 0.1 } as const;
+const SKIRT = { height: 0.1, proud: 0.012 } as const;
+
+const merge = (parts: BufferGeometry[]): BufferGeometry | null => {
+  if (parts.length === 0) return null;
+  const soup = parts.map((g) => {
+    const s = g.index ? g.toNonIndexed() : g;
+    if (s !== g) g.dispose();
+    return s;
+  });
+  const out = mergeGeometries(soup);
+  soup.forEach((g) => g.dispose());
+  return out;
+};
+
+const box = (x0: number, x1: number, y0: number, y1: number, z0: number, z1: number): BufferGeometry =>
+  new BoxGeometry(x1 - x0, y1 - y0, z1 - z0).translate((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2);
+
+/** Rectangles under the slat rafts (no light fixtures there: the rafts carry their own glow). */
+export function raftRects(layout: FloorLayout): Rect[] {
+  const lift = liftFrameFor(plateOf(layout));
+  if (layout.level === 0) return [{ x0: -3.2, z0: lift.core.z1 + 0.6, x1: 3.2, z1: 13.5 }];
+  if (layout.level === 27) return [{ x0: -3.0, z0: 4.0, x1: 3.0, z1: 8.6 }];
+  if (layout.level === 26) return [{ x0: -3.4, z0: -2.6, x1: 3.4, z1: 4.0 }];
+  return [
+    { x0: -3.6, z0: lift.core.z1 + 0.5, x1: 3.6, z1: -6.8 },
+    { x0: -3.8, z0: -3.8, x1: 3.8, z1: 3.8 },
+  ];
+}
+
+const plateOf = (layout: FloorLayout): Plate => plateFor(layout.level);
+
+const lights = new Map<string, BufferGeometry | null>();
+
+/**
+ * The light fixtures of a floor: slim linear lights in rows across the ceiling, clear of the
+ * Core, the soffit and the rafts. One merged geometry, its bottom face at y = height.
+ */
+export function fixtureGeometry(layout: FloorLayout, height: number): BufferGeometry | null {
+  const key = `${layout.level}:${layout.seed}:${height}`;
+  if (lights.has(key)) return lights.get(key) ?? null;
+  const plate = plateOf(layout);
+  const core = growRect(liftFrameFor(plate).core, 0.7);
+  const rafts = raftRects(layout).map((r) => growRect(r, 0.4));
+  const parts: BufferGeometry[] = [];
+  const n = Math.ceil(plate.half / FIXTURE.pitchX);
+  const L = FIXTURE.length / 2;
+  for (let i = -n; i <= n; i++)
+    for (let j = -n; j <= n; j++) {
+      const x = i * FIXTURE.pitchX;
+      const z = j * FIXTURE.pitchZ + FIXTURE.pitchZ / 2;
+      const ends: [number, number][] = [[x - L, z], [x + L, z]];
+      if (ends.some(([ex, ez]) => !insideOctagon(ex, ez, SOFFIT.depth + 0.5, plate))) continue;
+      if (ends.some(([ex, ez]) => rectContains(core, ex, ez)) || rectContains(core, x, z)) continue;
+      if (rafts.some((r) => rectContains(r, x, z) || ends.some(([ex, ez]) => rectContains(r, ex, ez)))) continue;
+      parts.push(box(x - L, x + L, height - FIXTURE.thickness, height - 0.002, z - FIXTURE.width / 2, z + FIXTURE.width / 2));
+    }
+  const g = merge(parts);
+  lights.set(key, g);
+  return g;
+}
+
+const soffits = new Map<string, BufferGeometry>();
+
+/** The soffit: a dropped band along the glass with a fascia on its inner edge. */
+export function soffitGeometry(plate: Plate, height: number): BufferGeometry {
+  const key = `${plate.index}:${height}`;
+  const hit = soffits.get(key);
+  if (hit) return hit;
+  const outer = wallLineCorners(plate);
+  // The inner edge: each straight face moves in by the depth; the corners follow (same octagon,
+  // shrunk), built from the wall line corners scaled about the centre per edge pair.
+  const inner = shrinkOctagon(outer, SOFFIT.depth);
+  // Shape coordinates are (x, z): a ShapeGeometry (always facing +z) turned by +90 degrees about x
+  // lies at y = 0 with its face down and z unchanged.
+  const shape = new Shape();
+  shape.moveTo(outer[0][0], outer[0][1]);
+  for (const p of outer.slice(1)) shape.lineTo(p[0], p[1]);
+  shape.closePath();
+  const hole = new Shape();
+  hole.moveTo(inner[0][0], inner[0][1]);
+  for (const p of inner.slice(1)) hole.lineTo(p[0], p[1]);
+  hole.closePath();
+  shape.holes.push(hole);
+  const y = height - SOFFIT.drop;
+  const under = new ShapeGeometry(shape).rotateX(Math.PI / 2).translate(0, y, 0);
+  const parts: BufferGeometry[] = [under];
+  for (let k = 0; k < 8; k++) {
+    const [ax, az] = inner[k];
+    const [bx, bz] = inner[(k + 1) % 8];
+    const len = Math.hypot(bx - ax, bz - az);
+    parts.push(new BoxGeometry(len, SOFFIT.drop, 0.02).rotateY(-Math.atan2(bz - az, bx - ax)).translate((ax + bx) / 2, y + SOFFIT.drop / 2, (az + bz) / 2));
+  }
+  const g = merge(parts)!;
+  soffits.set(key, g);
+  return g;
+}
+
+/** The octagon `corners` moved in by `d` on every edge. */
+export function shrinkOctagon(corners: [number, number][], d: number): [number, number][] {
+  // Each corner sits where its two edges, each moved in by d, meet.
+  const n = corners.length;
+  const out: [number, number][] = [];
+  for (let k = 0; k < n; k++) {
+    const p = corners[(k + n - 1) % n];
+    const c = corners[k];
+    const q = corners[(k + 1) % n];
+    const inward = (a: [number, number], b: [number, number]): [number, number] => {
+      const dx = b[0] - a[0];
+      const dz = b[1] - a[1];
+      const l = Math.hypot(dx, dz);
+      return [-dz / l, dx / l];
+    };
+    const n1 = inward(p, c);
+    const n2 = inward(c, q);
+    // Intersection of the two moved lines through c: c + t*(n1 + n2) with t such that the
+    // distance to each line is d: t = d / (1 + n1 . n2).
+    const t = d / (1 + n1[0] * n2[0] + n1[1] * n2[1]);
+    out.push([c[0] + (n1[0] + n2[0]) * t, c[1] + (n1[1] + n2[1]) * t]);
+  }
+  return out;
+}
+
+const raftCache = new WeakMap<FloorLayout, { slats: BufferGeometry | null; glow: BufferGeometry | null }>();
+
+/**
+ * Wood slat rafts hung under the ceiling over the social zones: slats along z on a dark backing,
+ * with a slim warm glow strip along each long edge. Slats carry UVs in metres (oak veneer).
+ */
+export function raftGeometry(layout: FloorLayout, height: number): { slats: BufferGeometry | null; glow: BufferGeometry | null } {
+  const hit = raftCache.get(layout);
+  if (hit) return hit;
+  const slats: BufferGeometry[] = [];
+  const glow: BufferGeometry[] = [];
+  const y1 = height - 0.12;
+  const y0 = y1 - SLAT.depth;
+  for (const r of raftRects(layout)) {
+    for (let x = r.x0 + SLAT.width / 2; x <= r.x1 - SLAT.width / 2 + 1e-9; x += SLAT.pitch) {
+      slats.push(box(x - SLAT.width / 2, x + SLAT.width / 2, y0, y1, r.z0, r.z1));
+    }
+    // Two cross battens tying the slats, and the glow strips along the long edges.
+    for (const z of [r.z0 + 0.3, r.z1 - 0.3]) slats.push(box(r.x0, r.x1, y1, y1 + 0.04, z - 0.03, z + 0.03));
+    for (const x of [r.x0 - 0.06, r.x1 + 0.06]) glow.push(box(x - 0.02, x + 0.02, height - 0.02, height - 0.002, r.z0, r.z1));
+  }
+  const out = { slats: slats.length ? boxUV(merge(slats)!) : null, glow: merge(glow) };
+  raftCache.set(layout, out);
+  return out;
+}
+
+const columns = new Map<string, BufferGeometry>();
+
+export function columnGeometry(plate: Plate, height: number): BufferGeometry {
+  const key = `${plate.index}:${height}`;
+  const hit = columns.get(key);
+  if (hit) return hit;
+  const parts = columnCentres(plate).map(({ x, z, yaw }) =>
+    new BoxGeometry(COLUMN.size, height, COLUMN.size).rotateY(yaw).translate(x, height / 2, z),
+  );
+  const g = merge(parts)!;
+  columns.set(key, g);
+  return g;
+}
+
+export type CoreCladding = {
+  /** Vertical oak slats on the two front flanks of the Core. */
+  slats: BufferGeometry;
+  /** Dark parts: the slat backing, the door recess lining, the bulkhead over the recess, skirting. */
+  dark: BufferGeometry;
+  /** The metal portal frame round the recess. */
+  frame: BufferGeometry;
+};
+
+const cladding = new Map<string, CoreCladding>();
+
+/** The Core's cladding for a plate and a clear height. */
+export function coreCladding(plate: Plate, height: number, doorTop: number): CoreCladding {
+  const key = `${plate.index}:${height}:${doorTop}`;
+  const hit = cladding.get(key);
+  if (hit) return hit;
+  const f: LiftFrame = liftFrameFor(plate);
+  const { core, recess, cabinFrontZ, doorHalf } = f;
+  const front = core.z1;
+  const slats: BufferGeometry[] = [];
+  const dark: BufferGeometry[] = [];
+  const frame: BufferGeometry[] = [];
+  const top = height - 0.002;
+  for (const s of [-1, 1]) {
+    // Flank from the recess edge to the Core's side.
+    const a = s < 0 ? core.x0 : recess.x1 + 0.14;
+    const b = s < 0 ? recess.x0 - 0.14 : core.x1;
+    dark.push(box(a, b, SKIRT.height, top, front, front + 0.012));
+    for (let x = a + SLAT.width / 2 + 0.02; x <= b - SLAT.width / 2 - 0.02 + 1e-9; x += SLAT.pitch * 0.8) {
+      slats.push(box(x - SLAT.width / 2, x + SLAT.width / 2, SKIRT.height + 0.02, top, front + 0.012, front + 0.05));
+    }
+    // Skirting along the flank front and the Core's side face.
+    dark.push(box(a, b, 0, SKIRT.height, front, front + 0.05));
+    const sx = s < 0 ? core.x0 - SKIRT.proud : core.x1;
+    dark.push(box(sx, sx + SKIRT.proud, 0, SKIRT.height, core.z0, front + 0.05));
+    // The portal frame: a jamb on each side of the recess, proud of the slats.
+    const jx = s < 0 ? recess.x0 : recess.x1;
+    frame.push(box(jx - 0.14 * (s < 0 ? 1 : 0), jx + 0.14 * (s < 0 ? 0 : 1), 0, top, front - 0.02, front + 0.07));
+    // Recess side wall lining.
+    const lx = s < 0 ? recess.x0 : recess.x1 - 0.015;
+    dark.push(box(lx, lx + 0.015, 0, top, cabinFrontZ, front));
+    // Recess back wall lining, either side of the doors.
+    const d0 = s < 0 ? recess.x0 + 0.015 : doorHalf + 0.08;
+    const d1 = s < 0 ? -doorHalf - 0.08 : recess.x1 - 0.015;
+    dark.push(box(d0, d1, 0, top, cabinFrontZ, cabinFrontZ + 0.015));
+  }
+  // The bulkhead over the recess, from the top of the doors to the ceiling, and the frame's head.
+  dark.push(box(recess.x0, recess.x1, doorTop + 0.35, top, front - 0.18, front - 0.02));
+  dark.push(box(-doorHalf - 0.08, doorHalf + 0.08, doorTop, top, cabinFrontZ, cabinFrontZ + 0.015));
+  frame.push(box(recess.x0 - 0.14, recess.x1 + 0.14, doorTop + 0.35, doorTop + 0.45, front - 0.02, front + 0.07));
+  const out = { slats: boxUV(merge(slats)!), dark: merge(dark)!, frame: merge(frame)! };
+  cladding.set(key, out);
+  return out;
+}
+
+const patches = new WeakMap<FloorLayout, Partial<Record<Finish, BufferGeometry>>>();
+
+/**
+ * The floor patches of a layout, one merged geometry per finish, facing up at y = 0 with UVs in
+ * metres (x, -z).
+ */
+export function patchGeometry(layout: FloorLayout): Partial<Record<Finish, BufferGeometry>> {
+  const hit = patches.get(layout);
+  if (hit) return hit;
+  const by = new Map<Finish, BufferGeometry[]>();
+  for (const p of floorPatches(layout)) {
+    const shape = new Shape();
+    shape.moveTo(p.polygon[0][0], -p.polygon[0][1]);
+    for (const q of p.polygon.slice(1)) shape.lineTo(q[0], -q[1]);
+    shape.closePath();
+    const g = new ShapeGeometry(shape).rotateX(-Math.PI / 2);
+    const list = by.get(p.finish) ?? [];
+    list.push(g);
+    by.set(p.finish, list);
+  }
+  const out: Partial<Record<Finish, BufferGeometry>> = {};
+  for (const [finish, list] of by) {
+    const g = merge(list);
+    if (g) out[finish] = g;
+  }
+  patches.set(layout, out);
+  return out;
+}
+
+/** A plain quad helper for tests and callers that need an empty geometry. */
+export const EMPTY = new BufferGeometry().setAttribute("position", new Float32BufferAttribute([], 3));
