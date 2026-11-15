@@ -141,7 +141,7 @@ function FloorInterior({ level, seed, theme, dollhouse, shown }: FloorProps) {
       <Decor layout={layout} theme={theme} dollhouse={dollhouse} />
       {level === CEO_LEVEL && <WallScreen layout={layout} theme={theme} />}
       {level === 0 && shown && <Directory layout={layout} theme={theme} />}
-      <Lift level={level} theme={theme} shown={shown} />
+      <Lift level={level} theme={theme} shown={shown} dollhouse={dollhouse} />
       <Suspense fallback={null}>
         {level === 0 && <LobbyDecor theme={theme} />}
         {(level === 0 || !isSpecialLevel(level)) && <InteriorAgents layout={layout} shown={shown} onFail={() => interiorStore.markReady(level)} />}

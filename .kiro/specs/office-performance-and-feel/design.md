@@ -880,3 +880,14 @@ Profiling the first ride showed three costs, none of them React itself:
 - Furniture and decor model programs were compiled during the ride (the startup prewarm covered shell and kit materials only). `interior/ModelPrewarm.tsx` prepares every model (one per frame) and compiles it instanced, with uploads sliced, 7 s after load. The clock's glass no longer uses physical transmission, which forced an extra opaque-scene pass every frame it was in view.
 
 Headless benchmark, ride-1: longest frame 393 → 44–115 ms, frames over 50 ms 15 → 0–3, programs compiled during the ride 4 → 0. The remaining 70–100 ms frames show up in every segment, the outdoor one included, so they are headless scheduling noise, not ride work.
+
+### Lift cabin
+
+The cabin is lined in the style of a hotel lift (`interior/liftCabin.ts`):
+- **Walls:** oak veneer panels, with a fluted walnut side wall.
+- **Panels:** a brushed-steel strip on the back wall carries a lit floor display and backlit dot buttons. A smaller operating panel sits beside the doors.
+- **Ceiling and floor:** a stone floor in a bronze border, and an oak ceiling floating in a lit cove (hidden in the Dollhouse).
+- **Doors:** oak leaves.
+- **Doorway:** bronze face frames with dark reveals through the wall. A dark pocket skin sits in front of the plaster jamb; the leaves slide 1.5 cm past it, so no plaster edge or z-fighting shows in the doorway.
+
+It reuses the existing surface textures (CC0 oak and walnut veneer, marble). Each plate and height builds its geometry once, merged per material: +2 draw calls and about 3k triangles per floor, no new lights, and no programs compiled during rides.
