@@ -4,7 +4,8 @@
 // mode (UASTC or ETC1S), transfer function, quality, RDO and Zstandard supercompression. An encoder
 // turns those settings into its own options. Each encoder is { name, require(), encode(png, out, s) }:
 // `require()` checks the tool is usable (exits 1 with an install hint if not) and returns a version
-// string; `encode` writes one KTX2 file with a full mip chain.
+// string; `available()` returns that version or null without exiting; `encode` writes one KTX2
+// file with a full mip chain.
 //
 // Only `toktx` (KTX-Software >= 4.3) is implemented. A WebAssembly encoder (for example the
 // `ktx2-encoder` package: isUASTC, qualityLevel, compressionLevel, uastcLDRQualityLevel, enableRDO,

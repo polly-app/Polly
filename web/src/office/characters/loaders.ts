@@ -20,6 +20,21 @@ const BASE = import.meta.env.BASE_URL;
 /** Loads give up waiting for `configureLoaders` after this long and use the Source_Assets. */
 const CONFIGURE_TIMEOUT_MS = 4000;
 
+/**
+ * The optimized files that exist, from `models-opt/index.json` (written by the pipeline), fetched
+ * once. Null when there is no index (the pipeline did not run, e.g. toktx was missing at build
+ * time): then every model loads from its source with no failed request.
+ */
+let index: Promise<Set<string> | null> | null = null;
+function optimizedIndex(): Promise<Set<string> | null> {
+  index ??= fetch(`${BASE}models-opt/index.json`)
+    .then((r) => (r.ok ? r.json() : null))
+    .then((j: { files?: unknown } | null) => (j && Array.isArray(j.files) ? new Set(j.files.filter((f): f is string => typeof f === "string")) : null))
+    .catch(() => null);
+  return index;
+}
+const optimizedPath = (url: string) => url.slice(url.lastIndexOf("models-opt/") + "models-opt/".length);
+
 /** `…/models/x.glb` → `…/models-opt/x.glb`. */
 export const optimizedUrl = (url: string) => url.replace(/(^|\/)models\//, "$1models-opt/");
 /** `…/models-opt/x.glb` → `…/models/x.glb`. */
@@ -123,8 +138,9 @@ const parsed = new Map<string, Promise<GLTF>>();
 
 /**
  * GLTFLoader for R3F's `useLoader` (`useLoader(AssetGLTFLoader, url)`). An optimized URL waits for
- * the decoders; when they are unusable, or the optimized file fails to load, it loads the
- * Source_Asset instead and logs once.
+ * the decoders and the index; when the decoders are unusable or the file is not in the index it
+ * loads the Source_Asset directly, and when a listed file fails to load it falls back once and
+ * logs once. Pass `models-opt/` URLs (see `optimizedUrl`); the choice is made per file.
  *
  * Results are cached per URL: R3F caches by the whole input array, so a preload of many URLs and
  * a Character's single-URL load would otherwise parse the same file twice, with two sets of
@@ -154,8 +170,8 @@ export class AssetGLTFLoader extends GLTFLoader {
       onLoad(gltf);
     };
     if (!optimized) return super.load(url, done, onProgress, onError);
-    void decodersReady().then((ok) => {
-      if (!ok) return super.load(sourceUrl(url), done, onProgress, onError);
+    void Promise.all([decodersReady(), optimizedIndex()]).then(([ok, files]) => {
+      if (!ok || !files?.has(optimizedPath(url))) return super.load(sourceUrl(url), done, onProgress, onError);
       super.load(url, done, onProgress, (error) => {
         warnOnce(`could not load ${url}`, error);
         super.load(sourceUrl(url), done, onProgress, onError);

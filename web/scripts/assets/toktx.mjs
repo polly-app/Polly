@@ -69,6 +69,11 @@ export function flagsFor(settings) {
 export const toktxEncoder = {
   name: "toktx",
   require: requireToktx,
+  /** The version text when a usable toktx (>= 4.3.0) is found, else null. Never exits. */
+  async available() {
+    const text = await toktxVersion();
+    return versionOk(parseVersion(text)) ? text : null;
+  },
   /** Encodes one PNG to KTX2. */
   async encode(pngPath, ktx2Path, settings) {
     await run(toktxBin(), [...flagsFor(settings), ktx2Path, pngPath], { maxBuffer: 1 << 26 });

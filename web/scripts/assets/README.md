@@ -4,6 +4,21 @@
 `public/models-opt/`: LOD1 with `MSFT_lod`, KTX2 textures, meshopt geometry. See the header of
 `optimize.mjs` for the steps and options, and `encoders.mjs` for the texture settings per role.
 
+## Generated at build time, not committed
+
+`public/models-opt/` is git-ignored. `pnpm build` (and so `make web-build` and `make build`) runs
+the pipeline before `vite build` with `--if-available`:
+
+- with toktx available, it encodes what changed since the last run and Vite copies the result
+  into `dist/` (the app bundle). `.cache.json` in the output folder holds one key per asset (source
+  hash, manifest entry, encoder version, pipeline code), so a run with nothing to do takes seconds.
+  The first full run takes about 20 minutes on an M-series Mac; `--force` redoes everything.
+- without toktx, it prints one warning and the build continues with the source models.
+
+At run time `characters/loaders.ts` reads `models-opt/index.json` once and loads, per file, the
+optimized model when it is listed and the source model otherwise, so a partial or missing output
+folder still works. The source models stay in the bundle as that fallback.
+
 ## toktx (KTX-Software >= 4.3)
 
 The KTX2 encoder is `toktx`. The pipeline uses `$TOKTX` if it is set, else `toktx` on `PATH`.
@@ -20,7 +35,7 @@ The KTX2 encoder is `toktx`. The pipeline uses `$TOKTX` if it is set, else `tokt
   3. Put `toktx` and the `libktx*.dylib` files side by side as `<tools>/bin/toktx` and
      `<tools>/lib/` (toktx finds libktx through `@executable_path/../lib`; the notarized binary
      ignores `DYLD_LIBRARY_PATH`).
-  4. `TOKTX=<tools>/bin/toktx pnpm assets`
+  4. `TOKTX=<tools>/bin/toktx pnpm assets` (or `TOKTX=… make web-build`)
 
 Never commit the binary or the library.
 

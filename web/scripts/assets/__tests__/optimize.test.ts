@@ -4,7 +4,7 @@
 
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { delimiter, dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -55,8 +55,8 @@ async function fixture(path: string, seed: number) {
   writeFileSync(path, await new NodeIO().writeBinary(doc));
 }
 
-function run(out: string, version = "4.3.2") {
-  return spawnSync(process.execPath, [SCRIPT, "--src", join(dir, "src"), "--out", out, "--manifest", join(dir, "manifest.json"), "--no-decoders"], {
+function run(out: string, version = "4.3.2", extra: string[] = [], manifest = join(dir, "manifest.json")) {
+  return spawnSync(process.execPath, [SCRIPT, "--src", join(dir, "src"), "--out", out, "--manifest", manifest, "--no-decoders", ...extra], {
     env: { ...process.env, TOKTX: "", PATH: `${FAKE_BIN}${delimiter}${process.env.PATH}`, FAKE_TOKTX_VERSION: version },
     encoding: "utf8",
   });
@@ -86,9 +86,10 @@ describe("asset pipeline", () => {
     expect(first.status, first.stderr).toBe(0);
     const second = run(join(dir, "out2"));
     expect(second.status, second.stderr).toBe(0);
-    const a = hashes(join(dir, "out1"));
+    const glbs = (d: string) => Object.fromEntries(Object.entries(hashes(d)).filter(([k]) => k.endsWith(".glb")));
+    const a = glbs(join(dir, "out1"));
     expect(Object.keys(a).sort()).toEqual(["props/a.glb", "trees/b.glb"]);
-    expect(hashes(join(dir, "out2"))).toEqual(a);
+    expect(glbs(join(dir, "out2"))).toEqual(a);
     expect(hashes(join(dir, "src"))).toEqual(sources);
     expect(first.stdout).toMatch(/props\/a\.glb\s+file .* textures .* -> /);
   });
@@ -102,6 +103,32 @@ describe("asset pipeline", () => {
     // LOD1 and the impostor for vegetation.
     expect(root.extensions.MSFT_lod.ids).toHaveLength(2);
     expect(json.nodes[root.extensions.MSFT_lod.ids[1]].extras.impostor.views).toBe(8);
+  });
+
+  it("re-encodes only what changed, and lists the outputs in index.json", () => {
+    const out = join(dir, "out-inc");
+    expect(run(out).status).toBe(0);
+    const index = JSON.parse(readFileSync(join(out, "index.json"), "utf8"));
+    expect(index.files).toEqual(["props/a.glb", "trees/b.glb"]);
+    const again = run(out);
+    expect(again.status).toBe(0);
+    expect(again.stdout).toContain("2 unchanged (cached), 0 encoded");
+    // A changed manifest entry re-encodes that asset only.
+    const m = JSON.parse(readFileSync(join(dir, "manifest.json"), "utf8"));
+    m.assets[0].textures.color = 16;
+    writeFileSync(join(dir, "manifest2.json"), JSON.stringify(m));
+    const changed = run(out, "4.3.2", [], join(dir, "manifest2.json"));
+    expect(changed.stdout).toContain("1 unchanged (cached), 1 encoded");
+    expect(changed.stdout).toMatch(/props\/a\.glb\s+file/);
+    // --force re-encodes everything.
+    expect(run(out, "4.3.2", ["--force"]).stdout).not.toContain("unchanged");
+  });
+
+  it("warns and exits 0 in build mode (--if-available) when toktx is missing or old", () => {
+    const r = run(join(dir, "out-build"), "4.2.1", ["--if-available"]);
+    expect(r.status).toBe(0);
+    expect(r.stderr).toContain("not found; the build uses the source models");
+    expect(existsSync(join(dir, "out-build"))).toBe(false);
   });
 
   it("stops with exit code 1 and the install hint when toktx is older than 4.3.0", () => {

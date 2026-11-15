@@ -5,6 +5,13 @@
 //   -> impostor quad + metadata (vegetation and city)  ->  KTX2 textures per role (encoders.mjs)
 //   -> EXT_meshopt_compression (level medium)  ->  deterministic GLB (sorted JSON keys)
 //
+// Incremental: `<out>/.cache.json` keeps, per asset, a key made of the source file's hash, its
+// manifest entry, the encoder and its version, and the pipeline's own code. An asset whose key is
+// unchanged and whose output exists is skipped, so a run with nothing to do takes seconds;
+// `--force` re-encodes everything. `<out>/index.json` lists the optimized files, for the runtime.
+// `--if-available` (used by `pnpm build`) prints one warning and exits 0 when toktx is missing, so
+// the build goes on with the source models.
+//
 // Run with `pnpm assets` from web/. Options: `--only <substring>` limits the run to matching
 // assets; `--src`, `--out` and `--manifest` override the folders (used by the tests); `--encoder`
 // picks the KTX2 encoder (default and only one so far: toktx).
@@ -14,6 +21,7 @@
 // versions give byte-identical outputs (constant generator, fixed texture order, `--threads 1`).
 
 import { createHash } from "node:crypto";
+import { existsSync } from "node:fs";
 import { copyFile, mkdir, mkdtemp, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { cpus, tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
@@ -298,7 +306,7 @@ export function sortGlbJson(glb) {
 // ---------------------------------------------------------------------------------------------
 
 function parseArgs(argv) {
-  const opts = { encoder: "toktx", skipTextures: false, only: null, src: join(WEB, "public/models"), out: join(WEB, "public/models-opt"), manifest: join(HERE, "manifest.json"), decoders: true };
+  const opts = { force: false, ifAvailable: false, encoder: "toktx", skipTextures: false, only: null, src: join(WEB, "public/models"), out: join(WEB, "public/models-opt"), manifest: join(HERE, "manifest.json"), decoders: true };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === "--only") opts.only = argv[++i];
@@ -307,6 +315,8 @@ function parseArgs(argv) {
     else if (a === "--manifest") opts.manifest = resolve(argv[++i]);
     else if (a === "--no-decoders") opts.decoders = false;
     else if (a === "--encoder") opts.encoder = argv[++i];
+    else if (a === "--force") opts.force = true;
+    else if (a === "--if-available") opts.ifAvailable = true;
     // Debug only: geometry steps without KTX2 (WebP kept) to check quantization and LODs while
     // toktx is unavailable. Its output must never be committed to models-opt/.
     else if (a === "--skip-textures") opts.skipTextures = true;
@@ -331,9 +341,26 @@ async function writeAtomic(path, bytes) {
 
 const mb = (n) => `${(n / 1048576).toFixed(2)} MB`;
 
-async function optimizeOne(io, entry, opts, work, encoder) {
-  const srcPath = join(opts.src, entry.src);
-  const srcBytes = await readFile(srcPath);
+/** Hash of the pipeline's own code: a change to any step re-encodes everything. */
+async function pipelineHash() {
+  const h = createHash("sha256").update(GENERATOR);
+  for (const f of ["optimize.mjs", "encoders.mjs", "toktx.mjs"]) h.update(await readFile(join(HERE, f)));
+  return h.digest("hex");
+}
+
+function sortedJson(v) {
+  return JSON.stringify(sortKeys(v));
+}
+
+async function readJson(path, fallback) {
+  try {
+    return JSON.parse(await readFile(path, "utf8"));
+  } catch {
+    return fallback;
+  }
+}
+
+async function optimizeOne(io, entry, opts, work, encoder, srcBytes) {
   const doc = await io.readBinary(new Uint8Array(srcBytes));
   doc.getRoot().getAsset().generator = GENERATOR;
   const before = { size: srcBytes.length, tex: textureMemory(doc), tris: triangles(doc) };
@@ -372,6 +399,10 @@ export async function main(argv = process.argv.slice(2)) {
     process.exit(1);
   }
   const encoder = encoderNamed(opts.encoder);
+  if (opts.ifAvailable && !opts.skipTextures && !(await encoder.available())) {
+    console.warn(`[assets] warning: ${opts.encoder} >= 4.3.0 not found; the build uses the source models. See web/scripts/assets/README.md.`);
+    return [];
+  }
   const toktx = opts.skipTextures ? "textures skipped (debug)" : await encoder.require();
   await MeshoptEncoder.ready;
   await MeshoptDecoder.ready;
@@ -385,12 +416,33 @@ export async function main(argv = process.argv.slice(2)) {
   if (opts.decoders) await copyDecoders();
   console.log(`${toktx}; ${entries.length} assets -> ${opts.out}`);
 
+  const cachePath = join(opts.out, ".cache.json");
+  const cache = opts.force ? {} : await readJson(cachePath, {});
+  const codeHash = await pipelineHash();
+  const keyOf = (entry, bytes) =>
+    createHash("sha256").update(codeHash).update(toktx).update(opts.encoder).update(String(opts.skipTextures)).update(sortedJson(entry)).update(bytes).digest("hex");
+  /** Saves the cache and the index after every asset, so an interrupted run keeps its progress. */
+  const save = async () => {
+    await writeAtomic(cachePath, `${sortedJson(cache)}\n`);
+    const index = manifest.assets.map((a) => a.src).filter((src) => cache[src] && existsSync(join(opts.out, src))).sort();
+    await writeAtomic(join(opts.out, "index.json"), `${JSON.stringify({ generator: GENERATOR, files: index })}\n`);
+  };
+
   const work = await mkdtemp(join(tmpdir(), "polly-assets-"));
   const rows = [];
+  let skipped = 0;
   try {
     for (const entry of entries) {
       try {
-        const r = await optimizeOne(io, entry, opts, work, encoder);
+        const srcBytes = await readFile(join(opts.src, entry.src));
+        const key = keyOf(entry, srcBytes);
+        if (cache[entry.src] === key && existsSync(join(opts.out, entry.src))) {
+          skipped++;
+          continue;
+        }
+        const r = await optimizeOne(io, entry, opts, work, encoder, srcBytes);
+        cache[entry.src] = key;
+        await save();
         rows.push(r);
         console.log(
           `${r.src.padEnd(44)} file ${mb(r.before.size).padStart(9)} -> ${mb(r.after.size).padStart(9)}   textures ${mb(r.before.tex).padStart(9)} -> ${mb(r.after.tex).padStart(9)}   tris ${r.before.tris} (LOD1 ${r.after.lod1 || "-"})`,
@@ -400,9 +452,11 @@ export async function main(argv = process.argv.slice(2)) {
         process.exit(1);
       }
     }
+    await save();
   } finally {
     await rm(work, { recursive: true, force: true });
   }
+  if (skipped) console.log(`${skipped} unchanged (cached), ${rows.length} encoded`);
   const sum = (k, f) => rows.reduce((a, r) => a + r[k][f], 0);
   console.log(`total: file ${mb(sum("before", "size"))} -> ${mb(sum("after", "size"))}, texture memory ${mb(sum("before", "tex"))} -> ${mb(sum("after", "tex"))}`);
   return rows;
