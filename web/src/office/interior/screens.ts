@@ -3,6 +3,7 @@
 // screens glow in any light. One material per (variant, theme), kept for the session.
 
 import { CanvasTexture, MeshBasicMaterial, SRGBColorSpace } from "three";
+import { brand } from "../../shared/brand";
 import { mulberry32 } from "../world/noise";
 import type { Theme } from "./themes";
 
@@ -13,8 +14,8 @@ const H = 400; // about the shape of a 21:9 ultrawide
 type Colors = { bg: string; panel: string; text: string; dim: string; accents: string[] };
 
 const COLORS: Record<Theme, Colors> = {
-  default: { bg: "#14131b", panel: "#1d1c27", text: "#e8e6f0", dim: "#6d6a80", accents: ["#7717ef", "#4da7e2", "#f01b79", "#feeb30", "#3ecf8e"] },
-  halloween: { bg: "#120a14", panel: "#1c1020", text: "#f3e6d8", dim: "#7a5f6e", accents: ["#ff8a1f", "#b14cff", "#feeb30", "#ff5a5a", "#7ad14a"] },
+  default: { bg: "#14131b", panel: "#1d1c27", text: "#e8e6f0", dim: "#6d6a80", accents: [brand.purple, brand.blue, brand.pink, brand.yellow, "#3ecf8e"] },
+  halloween: { bg: "#120a14", panel: "#1c1020", text: "#f3e6d8", dim: "#7a5f6e", accents: ["#ff8a1f", "#b14cff", brand.yellow, "#ff5a5a", "#7ad14a"] },
 };
 
 function editor(ctx: CanvasRenderingContext2D, c: Colors, rand: () => number) {

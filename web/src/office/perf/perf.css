@@ -1,0 +1,88 @@
+/* Perf overlay: a compact dark panel, top right, with brand-token accents. */
+.perf-overlay {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  z-index: 40;
+  width: 300px;
+  max-height: calc(100% - 24px);
+  overflow: auto;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--polly-purple) 10%, rgba(12, 10, 20, 0.86));
+  border: 1px solid color-mix(in srgb, var(--polly-white) 14%, transparent);
+  color: var(--polly-white);
+  font: 500 12px/1.35 ui-monospace, "SF Mono", Menlo, monospace;
+  pointer-events: auto;
+  user-select: text;
+  -webkit-user-select: text;
+}
+.perf-title {
+  font-weight: 700;
+  color: var(--polly-yellow);
+  margin-bottom: 6px;
+}
+.perf-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+.perf-row span {
+  opacity: 0.75;
+}
+.perf-overlay [data-warn] {
+  color: var(--polly-pink);
+}
+.perf-bench {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+}
+.perf-bench input {
+  width: 56px;
+}
+.perf-overlay input,
+.perf-overlay textarea {
+  background: rgba(0, 0, 0, 0.35);
+  color: var(--polly-white);
+  border: 1px solid color-mix(in srgb, var(--polly-white) 20%, transparent);
+  border-radius: 6px;
+  font: inherit;
+}
+.perf-overlay button {
+  background: var(--polly-purple);
+  color: var(--polly-white);
+  border: 0;
+  border-radius: 6px;
+  padding: 4px 10px;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+.perf-note {
+  margin-top: 6px;
+  opacity: 0.85;
+}
+.perf-report {
+  margin-top: 10px;
+}
+.perf-report table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 11px;
+}
+.perf-report th,
+.perf-report td {
+  text-align: right;
+  padding: 1px 3px;
+}
+.perf-report th:first-child,
+.perf-report td:first-child {
+  text-align: left;
+}
+.perf-report textarea {
+  width: 100%;
+  margin-top: 6px;
+  box-sizing: border-box;
+}

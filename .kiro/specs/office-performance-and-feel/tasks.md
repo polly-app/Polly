@@ -17,74 +17,74 @@ Language: TypeScript (vitest + fast-check) for `web/`, Swift for `apps/macos`. E
 
 ### Phase 1: Measurement overlay and benchmark
 
-- [ ] 1. Test tooling and brand gate
-  - [ ] 1.1 Add vitest, fast-check and the test script
+- [x] 1. Test tooling and brand gate
+  - [x] 1.1 Add vitest, fast-check and the test script
     - Add `vitest`, `fast-check` and `@vitest/coverage-v8` to `web/package.json` devDependencies, with the script `"test": "vitest --run"`
     - Add `web/vitest.config.ts` (Node environment, `src/**/__tests__/**/*.test.ts`)
     - _Requirements: 25.4_
-  - [ ] 1.2 Add the brand hex grep test
+  - [x] 1.2 Add the brand hex grep test
     - `web/src/__tests__/brandHex.test.ts` fails if any brand hex from `brand.ts` appears in `web/src` or `web/scripts` outside `brand.ts` and `base.css`
     - _Requirements: 25.3, 1.7, 13.4_
 
-- [ ] 2. Group A: frame and render statistics
-  - [ ] 2.1 Implement `perf/frameStats.ts`
+- [x] 2. Group A: frame and render statistics
+  - [x] 2.1 Implement `perf/frameStats.ts`
     - `RingBuffer`, nearest-rank `p95`, `displayRate` (1000 / median), `frameBudget` (≥ 90 Hz gives 8.3, else 16.6)
     - No React or three.js import
     - _Requirements: 1.2, 1.8, 4.5_
-  - [ ]* 2.2 Write property test for frame statistics
+  - [x]* 2.2 Write property test for frame statistics
     - File `perf/__tests__/frameStats.property.test.ts`
     - **Property 1: P95 and display rate over the window**
     - **Validates: Requirements 1.2, 1.8, 4.5**
-  - [ ] 2.3 Implement `perf/textureMemory.ts` and `perf/renderStats.ts`
+  - [x] 2.3 Implement `perf/textureMemory.ts` and `perf/renderStats.ts`
     - Pure `textureBytes(width, height, format, mips)` with a 4/3 mip factor and the per-format bytes from the design
     - `readRenderStats` reads `renderer.info` with `autoReset = false` while stats are on and resets once per frame after all passes, so shadow passes count
     - Export `registerTexture` / `unregisterTexture` for the Texture_Memory_Estimate registry, used later by Group C loaders and warmup
     - _Requirements: 1.1, 5.3, 16.3_
-  - [ ]* 2.4 Write unit tests for `textureBytes`
+  - [x]* 2.4 Write unit tests for `textureBytes`
     - File `perf/__tests__/textureMemory.test.ts`; BC7/ASTC, ETC2 RGB and RGBA8 cases, with and without mips
     - _Requirements: 1.1_
-  - [ ] 2.5 Implement `perf/enabled.ts`
+  - [x] 2.5 Implement `perf/enabled.ts`
     - `perfEnabled()` reads `?perf` and the `polly.perf` `localStorage` flag; default off
     - ⌃⌥⌘P toggles the stored flag and the overlay at once; session-only toggle when `localStorage` is unavailable
     - _Requirements: 1.3, 1.4, 1.5, 25.5_
-  - [ ]* 2.6 Write unit tests for `perfEnabled`
+  - [x]* 2.6 Write unit tests for `perfEnabled`
     - File `perf/__tests__/enabled.test.ts`; with and without `?perf`, stored flag, chord toggle, missing `localStorage`
     - _Requirements: 1.3, 1.4, 1.5_
 
-- [ ] 3. Group A: overlay, benchmark runner and mount
-  - [ ] 3.1 Implement `perf/PerfOverlay.tsx`
+- [x] 3. Group A: overlay, benchmark runner and mount
+  - [x] 3.1 Implement `perf/PerfOverlay.tsx`
     - DOM overlay in a portal outside the canvas, refreshed every 250 ms with `setInterval`
     - Shows Render_Stats and Display_Rate; colors only through `var(--polly-*)`; readable in both Themes
     - Report table with a Start button, a JSON `<textarea>` and a "Copy JSON" button (`navigator.clipboard.writeText` when available)
     - _Requirements: 1.1, 1.7, 1.8, 2.4, 25.1, 25.2_
-  - [ ] 3.2 Implement `perf/benchmarkPath.ts`
+  - [x] 3.2 Implement `perf/benchmarkPath.ts`
     - `benchmarkSegments(activeFloors)`: 12 s outdoor loop, walk-in through the Entrance, one Ride per unvisited Active_Floor, returning through the Lobby
     - `samplePath(seed, t, segments)` driven by Benchmark_Path time (fixed 1/120 s per tick), not wall time
     - _Requirements: 2.1, 2.2_
-  - [ ]* 3.3 Write property test for benchmark path determinism
+  - [x]* 3.3 Write property test for benchmark path determinism
     - File `perf/__tests__/benchmarkPath.property.test.ts`
     - **Property 2: Benchmark path determinism**
     - **Validates: Requirements 2.1, 2.2**
-  - [ ] 3.4 Implement `perf/report.ts`
+  - [x] 3.4 Implement `perf/report.ts`
     - `BenchmarkReport` and `SegmentReport` types, `buildReport`, `serializeReport` (sorted keys), `parseReport`
     - Include `dprChanges` and an optional `spans` map of per-segment CPU spans (culling, labels) recorded through an exported `recordSpan(name, ms)`
     - _Requirements: 2.3, 2.4, 6.4, 10.4, 14.5_
-  - [ ]* 3.5 Write property test for report round trip
+  - [x]* 3.5 Write property test for report round trip
     - File `perf/__tests__/report.property.test.ts`
     - **Property 3: Benchmark report round trip**
     - **Validates: Requirements 2.3, 2.4**
-  - [ ] 3.6 Implement `perf/BenchmarkRunner.tsx`
+  - [x] 3.6 Implement `perf/BenchmarkRunner.tsx`
     - Drives the player only through `playerControl` and the `interiorStore` ride action; collects per-segment stats with `readRenderStats`
     - Sets `playerControl.locked` and `exploreInput.suspended` during a run; if either flag does not exist yet, add it in `explore/` as part of this task (the only phase 1 edit there)
     - Capture-phase Escape listener stops the run, restores both flags and shows the partial report; no backend or bridge use
     - _Requirements: 2.2, 2.3, 2.5, 2.6, 2.7, 25.5_
-  - [ ]* 3.7 Write unit test for benchmark Escape handling
+  - [x]* 3.7 Write unit test for benchmark Escape handling
     - File `perf/__tests__/benchmarkRunner.test.ts`; fake input target, Escape restores both flags and yields a partial report
     - _Requirements: 2.6, 2.7_
-  - [ ] 3.8 Implement `perf/PerfRoot.tsx`
+  - [x] 3.8 Implement `perf/PerfRoot.tsx`
     - Mounts the overlay and the runner only when `perfEnabled()` or a run is active; mounts no stats `useFrame` and leaves `autoReset` untouched otherwise
     - _Requirements: 1.3, 1.6, 2.4_
-  - [ ] 3.9 Mount phase 1 components in `OfficeScene.tsx`
+  - [x] 3.9 Mount phase 1 components in `OfficeScene.tsx`
     - One-line mount of `<PerfRoot />`; no logic in `OfficeScene.tsx`
     - _Requirements: 1.1, 1.6, 2.5_
 
@@ -184,15 +184,15 @@ Language: TypeScript (vitest + fast-check) for `web/`, Swift for `apps/macos`. E
     - In `characters/Character.tsx`, register position with the blob shadow registry and bump the dynamic-caster dirty counter on move
     - _Requirements: 13.1, 13.2, 13.3, 13.4, 11.5, 25.1_
 
-- [ ] 9. Group A: adaptive DPR
-  - [ ] 9.1 Implement `perf/dprController.ts`
+- [x] 9. Group A: adaptive DPR
+  - [x] 9.1 Implement `perf/dprController.ts`
     - `initDpr`, `stepDpr` with 2-window lower, 3-window raise, 0.25 steps, `[1, Max_DPR]` and a 2 s hold
     - _Requirements: 14.1, 14.2, 14.3, 14.4, 14.6_
-  - [ ]* 9.2 Write property test for Adaptive_DPR
+  - [x]* 9.2 Write property test for Adaptive_DPR
     - File `perf/__tests__/dprController.property.test.ts`
     - **Property 11: Adaptive_DPR bounds and hysteresis**
     - **Validates: Requirements 14.1, 14.2, 14.3, 14.4, 14.6**
-  - [ ] 9.3 Implement `perf/AdaptiveDpr.tsx` and mount it from `PerfRoot.tsx`
+  - [x] 9.3 Implement `perf/AdaptiveDpr.tsx` and mount it from `PerfRoot.tsx`
     - Always-on 1 s Frame_Time ring buffer, budget from `frameBudget(displayRate)`, R3F `setDpr`; append `{ pathTime, from, to }` to the report while a run is active
     - Mount unconditionally inside `PerfRoot` so no `OfficeScene.tsx` edit is needed
     - _Requirements: 4.5, 14.1, 14.5_

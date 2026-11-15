@@ -720,3 +720,21 @@ For any sequence of floor visits, sizes and budget, after `evict` the total byte
 ## Decisions recorded during implementation
 
 Filled during implementation: the 120 Hz investigation result, whether cascaded shadow maps were needed and why, and any regression with its cause.
+
+### Group A (perf/), 2026-11-15
+
+- **Two mounts instead of one `PerfRoot`.** R3F's reconciler can't render DOM elements, and a portal from inside `<Canvas>` doesn't reach the DOM. So `PerfRoot` (DOM: overlay + ⌃⌥⌘P chord) mounts next to the canvas, and `PerfProbe` (in-canvas: Adaptive_DPR, frame/render sampling, the benchmark tick) mounts inside it. Both are one-line mounts in `OfficeScene.tsx`.
+- **Adaptive_DPR owns the Canvas `dpr` prop.** R3F re-applies its `dpr` prop on every Canvas render (`configure`), so a ratio set with `setDpr` alone gets reset. `perf/dprStore.ts` holds the ratio, the Canvas takes `dpr={useAdaptiveDpr()}`, and `AdaptiveDpr` is the only writer. A fixed ratio stops R3F following display changes, so `AdaptiveDpr` watches `(resolution: Ndppx)` itself and starts again at the new Max_DPR.
+- **Frame_Budget comes from the refresh rate, not the frame rate.** Under GPU load the rAF rate drops while the screen still refreshes at 120 Hz. `refreshEstimate` snaps each stall-free window's median rate to 60 or 120 Hz, and the session keeps the highest seen. Taking the fastest 10% of frames instead read 95 Hz on a 60 Hz pane (timing jitter), so it was dropped. Frames over 250 ms (loading stalls, a hidden window) are left out of the DPR windows: resolution can't fix them.
+- **Benchmark runner.** The run logic is `perf/benchmarkRun.ts` (no React or three.js, dependencies injected, so the Escape test runs in Node). `perf/BenchmarkRunner.ts` wires it to `playerControl`, `exploreInput.suspended` (added in `explore/input.ts`), `interiorStore` and `hqFrame`. Outdoors the player glides between path samples 0.25 path-seconds apart, with glide durations scaled by the measured wall-time per path-time, so positions follow path time at any frame rate. A ride segment rides up, waits, rides back to the lobby, and holds the path clock at its end until the lift is back (20 s cap). The runner must start outdoors.
+- **`readRenderStats(frames, last, programs)`.** It takes the program count instead of the renderer, so the overlay can read stats without holding the renderer. Texture_Memory_Estimate = textures of visible materials (incl. shader uniforms and `scene.environment`) found by a 1 Hz scan, plus the `registerTexture` registry.
+- **Brand gate.** `src/__tests__/brandHex.test.ts` reads sources through `import.meta.glob(..., { query: "?raw" })`, so no `@types/node` is needed. White is excluded: it is a brand token but also plain neutral white (material defaults, text). `interior/screens.ts` now takes its accent colors from `brand`.
+- **Dev_Server benchmark, seed 1 (2026-11-15, built-in browser pane 894×922, 60 Hz).** The GPU was shared with four other dev sessions, so fps/p95 are pessimistic; counts are exact. The ~1 s long frames outdoors are pane throttling, not the app.
+
+  | Segment | fps | p95 ms | longest ms | draw calls | triangles | texture MB | programs |
+  | --- | --- | --- | --- | --- | --- | --- | --- |
+  | outdoor | 32 | 35.0 | 1035* | 122 | 29.2M | 141 | 62→62 |
+  | walk-in | 36 | 33.4 | 2503 | 194 | 29.2M | 494 | 62→98 |
+  | ride-1 | 44 | 18.0 | 3083 | 148 | 4.6M | 1303 | 98→103 |
+  | ride-26 | 52 | 17.7 | 1033* | 102 | 3.5M | 494 | 103→103 |
+  | ride-27 | 52 | 17.9 | 1017* | 102 | 3.0M | 494 | 103→103 |
