@@ -1,4 +1,4 @@
-// The inside of the HQ, mounted only while the player is in the building: the lobby (0), the
+// The inside of the HQ: the lobby (0), the
 // office floors (1 to 25), the Amenity floor (26) and the CEO office (27). Everything is drawn in
 // HQ-local coordinates inside one group placed at the tower's base.
 //
@@ -6,6 +6,8 @@
 // furniture kit of its layout, its baked contact shadows, the lift, and what only some floors
 // have: the lobby's wordmark, directory and receptionist, the agents of an office floor, the
 // CEO office's Wall_Screen. The special floors have no agents.
+//
+// Outdoors only the lobby is mounted, hidden and warmed, so the walk-in builds nothing.
 //
 // Floor_Cache: floors stay mounted (hidden) after a ride leaves them, within a texture-memory
 // budget (floorCache.ts), so arriving at a visited floor builds nothing. A ride's destination is
@@ -64,6 +66,8 @@ class InteriorBoundary extends Component<{ children: ReactNode }, { failed: bool
   }
   componentDidCatch(error: unknown) {
     console.error("[interior] failed while mounted; leaving the building", error);
+    // Outdoors only the hidden lobby is mounted: nothing to undo, nobody to move.
+    if (!interiorStore.get().active) return;
     interiorStore.exit();
     if (modeStore.get() === "world") modeStore.set("explore");
     const spawn = findSpawn();
@@ -154,19 +158,23 @@ export function Interior() {
   const cache = useRef<CacheState>(EMPTY_CACHE);
   const keys = useMemo(() => {
     if (!active) {
+      // Outdoors the lobby stays mounted, hidden and warmed, so walking in builds and compiles
+      // nothing: entering keeps the same key, and React keeps the same floor.
       cache.current = EMPTY_CACHE;
-      return [];
+      return [floorKey(0, seed, theme)];
     }
     cache.current = cachedFloors(cache.current, { level, seed, theme, pending, listed: (l) => l !== AMENITY_LEVEL || amenityListed(amenity, level) });
     return cache.current.order;
   }, [active, level, seed, theme, pending, amenity]);
-  if (!active) return null;
-  const current = floorKey(level, seed, theme);
+  const current = active ? floorKey(level, seed, theme) : null;
   return (
     <InteriorBoundary>
       <group name={INTERIOR_ROOT} position={[HQ.x, HQ.baseY, HQ.z]} rotation-y={HQ.ry}>
         {keys.map((k) => (
-          <FloorInterior key={k} level={levelOfKey(k)} seed={seed} theme={theme} dollhouse={dollhouse && k === current} shown={k === current} />
+          // One boundary per floor: a floor still loading never blanks the one being shown.
+          <Suspense key={k} fallback={null}>
+            <FloorInterior level={levelOfKey(k)} seed={seed} theme={theme} dollhouse={dollhouse && k === current} shown={k === current} />
+          </Suspense>
         ))}
       </group>
     </InteriorBoundary>

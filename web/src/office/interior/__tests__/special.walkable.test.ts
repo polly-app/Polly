@@ -1,6 +1,6 @@
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
-import { BODY_MARGIN, WALL_INSET } from "../dimensions";
+import { BODY_RADIUS, WALL_INSET } from "../dimensions";
 import { insideOctagon } from "../geom";
 import { interiorCast } from "../interiorRay";
 import { isInteriorWalkable, nearestWalkable } from "../interiorWalkable";
@@ -10,18 +10,31 @@ import { plateFor } from "../specialFloors";
 
 // Feature: hq-ceo-office-dollhouse-amenity, Property 4: Walkability and the camera ray follow the plate of the level
 
-/** The walkable test written out from the plate numbers and the layout data only. */
+/**
+ * The walkable test written out from the plate numbers and the layout data only: the body is a
+ * circle of BODY_RADIUS, kept that far inside the wall octagon and that far from every blocker.
+ * A blocker is its rect, turned by `angle` (radians) about the rect's centre when it has one.
+ */
 function oracle(x: number, z: number, level: number, seed: number): boolean {
   const plate = plateFor(level);
   const layout = layoutFor(level, seed);
-  const half = plate.half - WALL_INSET - BODY_MARGIN;
-  const diag = plate.diag - (WALL_INSET + BODY_MARGIN) * Math.SQRT2;
+  const half = plate.half - WALL_INSET - BODY_RADIUS;
+  const diag = plate.diag - (WALL_INSET + BODY_RADIUS) * Math.SQRT2;
   const inPlate = Math.abs(x) <= half && Math.abs(z) <= half && Math.abs(x) + Math.abs(z) <= diag;
   const inExtension = layout.walkable.extensions.some((r) => x >= r.x0 && x <= r.x1 && z >= r.z0 && z <= r.z1);
   if (!inPlate && !inExtension) return false;
-  return !layout.walkable.blockers.some(
-    ({ rect: r }) => x >= r.x0 - BODY_MARGIN && x <= r.x1 + BODY_MARGIN && z >= r.z0 - BODY_MARGIN && z <= r.z1 + BODY_MARGIN,
-  );
+  return !layout.walkable.blockers.some(({ rect: r, angle = 0 }) => {
+    const cx = (r.x0 + r.x1) / 2;
+    const cz = (r.z0 + r.z1) / 2;
+    // The point in the blocker's own frame (turned back by its angle).
+    const c = Math.cos(angle);
+    const s = Math.sin(angle);
+    const lx = c * (x - cx) - s * (z - cz);
+    const lz = s * (x - cx) + c * (z - cz);
+    const ox = Math.max(Math.abs(lx) - (r.x1 - r.x0) / 2, 0);
+    const oz = Math.max(Math.abs(lz) - (r.z1 - r.z0) / 2, 0);
+    return Math.hypot(ox, oz) < BODY_RADIUS;
+  });
 }
 
 describe("plate-aware walkability", () => {
