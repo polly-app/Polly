@@ -1,0 +1,46 @@
+// Compiles the interior's shader programs before anyone walks in, so the first step through the
+// doors does not stall on shader compilation. A hidden-from-view group with one mesh per interior
+// material (plain and instanced, as the floors draw them) is added to the real scene, so the
+// programs are built with the scene's actual lights, then removed again.
+
+import { type Camera, Group, InstancedMesh, Mesh, MeshBasicMaterial, type Scene, type WebGLRenderer } from "three";
+import { floorMaterial } from "./floorTextures";
+import { kitFor } from "./furnitureKit";
+import { glassMaterial, glowMaterial, themedMaterial, UNIT_BOX } from "./sharedGfx";
+import type { Theme } from "./themes";
+
+export async function prewarmInterior(gl: WebGLRenderer, scene: Scene, camera: Camera, theme: Theme): Promise<void> {
+  const kit = kitFor(theme);
+  const group = new Group();
+  // Far below the island: compiled, never seen.
+  group.position.set(0, -5000, 0);
+  const shade = new MeshBasicMaterial({ transparent: true, depthWrite: false, toneMapped: false });
+  const plain = [
+    floorMaterial("stone", theme),
+    floorMaterial("carpet", theme),
+    floorMaterial("wood", theme),
+    themedMaterial(theme, "core"),
+    themedMaterial(theme, "wall"),
+    themedMaterial(theme, "ceiling"),
+    themedMaterial(theme, "liftTrim"),
+    glassMaterial(theme),
+    shade,
+  ];
+  for (const m of plain) group.add(new Mesh(UNIT_BOX, m));
+  const instanced = [
+    new InstancedMesh(kit.geometries.desk, kit.material, 1),
+    new InstancedMesh(UNIT_BOX, themedMaterial(theme, "mullion"), 1),
+    new InstancedMesh(UNIT_BOX, glowMaterial(theme, "lamp"), 1),
+  ];
+  for (const m of instanced) group.add(m);
+  scene.add(group);
+  try {
+    await gl.compileAsync(scene, camera);
+  } catch {
+    // A failed prewarm only means the first entry compiles on demand.
+  } finally {
+    scene.remove(group);
+    for (const m of instanced) m.dispose();
+    shade.dispose();
+  }
+}

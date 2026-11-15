@@ -23,7 +23,9 @@ import { rectContains } from "./geom";
 import { HQ, localToWorld, localYawToWorld, worldToLocal } from "./hqFrame";
 import { interiorSession, interiorStore, type RideInfo, useInterior } from "./interiorStore";
 import { nearestWalkable, isInteriorWalkable } from "./interiorWalkable";
+import { prewarmInterior } from "./prewarm";
 import { RIDE, rideAdvance, rideSample } from "./ride";
+import { themeStore } from "./themeStore";
 import { startStatusTicker } from "./roster";
 
 /** Seconds the player takes to walk to the stand point when a ride starts (before the doors close at 0.5 s). */
@@ -45,6 +47,7 @@ function standPoint() {
 export function InteriorRuntime() {
   const gl = useThree((s) => s.gl);
   const scene = useThree((s) => s.scene);
+  const camera = useThree((s) => s.camera);
   const { active, seed } = useInterior();
   const prev = useRef<[number, number] | null>(null);
   const inZone = useRef(false);
@@ -63,6 +66,13 @@ export function InteriorRuntime() {
       CUT_PLANE.constant = CUT_OFF;
     };
   }, []);
+
+  // Compile the interior's shaders a few seconds after load (once the city is up), so the first
+  // walk through the doors does not stall.
+  useEffect(() => {
+    const timer = setTimeout(() => void prewarmInterior(gl, scene, camera, themeStore.get()), 4000);
+    return () => clearTimeout(timer);
+  }, [gl, scene, camera]);
 
   // Desks follow the roster, the seed and the player's floor for as long as the scene is up, and
   // the demo agents now and then start or finish a piece of work.

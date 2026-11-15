@@ -451,12 +451,12 @@ Notes on the order:
     - Wrap in `<Suspense>` with `ReadyProbe` in the same boundary, and an error boundary that calls `markReady`.
     - _Requirements: 17.1, 17.2, 17.3, 17.8, 17.9, 7.8_
 
-- [ ] 21. Finish the dev controls and prewarm
+- [x] 21. Finish the dev controls and prewarm
   - [x] 21.1 Add agent controls to `interior/DevPanel.tsx`
     - Add and remove demo agent buttons, per-agent status buttons, and a "Building full" note when an agent cannot be assigned.
     - _Requirements: 12.6, 13.8_
 
-  - [ ] 21.2 Prewarm shaders in `interior/InteriorRuntime.tsx`
+  - [x] 21.2 Prewarm shaders in `interior/InteriorRuntime.tsx`
     - After `Explorer` is ready, mount a hidden lobby once, call `gl.compileAsync` with the group visible, then unmount it, so the first entry has no visible stall.
     - _Requirements: 1.1, 3.6_
 
