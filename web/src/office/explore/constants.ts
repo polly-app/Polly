@@ -20,8 +20,10 @@ export const MAX_DT = 0.1;
 export const SUBSTEP = 0.05;
 /** Ground at or below this height counts as water. */
 export const WATER_MARGIN = 0.3;
-/** Keep this far from tower walls. */
+/** Keep this far from tower walls (walkability only; movement slides at BODY_RADIUS). */
 export const TOWER_MARGIN = 0.4;
+/** The character's body is a circle of this radius: how close its centre gets to anything solid. */
+export const BODY_RADIUS = 0.3;
 /** Steepest rise over run the character can climb. */
 export const MAX_SLOPE = 1.0;
 /** Tallest step (kerb, forecourt edge) the character walks up without jumping. */
@@ -56,8 +58,6 @@ export const CAM = {
   /** Seconds. The orbit point trails the character by this time constant (vertical is slower, so jumps don't jolt). */
   followTime: 0.05,
   followTimeVertical: 0.16,
-  /** Seconds for the camera to ease back out after an obstruction clears (it snaps in at once). */
-  unblockTime: 0.3,
   /** Radians per pixel of mouse movement. */
   lookSpeed: 0.0024,
   /** Seconds without mouse input before the camera starts drifting back behind a moving character. */

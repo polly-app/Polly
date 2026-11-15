@@ -14,6 +14,7 @@ import { CAM, FLIGHT, JUMP_SPEED, LANDING_TIME, RUN_SPEED, SOFT_LANDING } from "
 import {
   backDirection,
   clearDistance,
+  clearSpan,
   damp,
   defaultRig,
   easeInOut,
@@ -24,15 +25,16 @@ import {
   shoulderPivot,
   wrapAngle,
 } from "./followCamera";
-import { armMouseLook, attachMouseLook, exploreInput } from "./input";
+import { armMouseLook, attachMouseLook, exploreInput, lookMotion } from "./input";
+import { interiorCameraWorld } from "./interiorCamera";
+import { interiorSlideWorld } from "./interiorObstacles";
 import { modeStore } from "./mode";
+import { initialOcclusion, OCCLUSION, stepOcclusion } from "./occlusionEase";
 import { createPlayer, type Locomotion, locomotionFor, NO_INPUT, realWorld, stepPlayer } from "./movement";
 import { findSpawn, surfaceHeight } from "./walkable";
 import { CAMERA_BLEND_TIME, INTERIOR_CAM, RIDE_CAM } from "../interior/dimensions";
 import { DOLLHOUSE, dollhouseCenter } from "../interior/dollhouse";
-import { interiorRayWorld } from "../interior/interiorRayWorld";
 import { type CameraTarget, interiorSession } from "../interior/interiorStore";
-import { interiorWorld } from "../interior/interiorWorld";
 import { LOTS, lotPoint } from "../world/city";
 import { raycastBuildings } from "../world/colliders";
 
@@ -117,10 +119,12 @@ export function Explorer() {
     [],
   );
   const follow = useRef({ dist: CAM.defaultDist as number, lastLookInput: -Infinity, initialised: false });
+  /** The camera distance easing in and out around whatever gets between it and the character. */
+  const occlusion = useRef(initialOcclusion(CAM.defaultDist));
   /** The explore camera easing between outdoor, interior and ride settings (distance and pitch). */
   const blend = useRef({ target: "outdoor" as CameraTarget, t: 1, fromDist: CAM.defaultDist as number, fromPitch: CAM.defaultPitch as number });
   const glide = useRef<Glide | null>(null);
-  const rayWorld = useRef<{ key: string; world: ReturnType<typeof interiorRayWorld> } | null>(null);
+  const rayWorld = useRef<{ key: string; world: ReturnType<typeof interiorCameraWorld> } | null>(null);
   const flight = useRef<Flight | null>(null);
   /** Who has the camera when no flight is running. It starts on the world-view overview. */
   const settled = useRef<"follow" | "orbit">("orbit");
@@ -144,6 +148,7 @@ export function Explorer() {
       // Arrive behind the character, looking where it faces.
       rig.current = { ...defaultRig(player.current.yaw), dist: rig.current.dist };
       follow.current.dist = rig.current.dist;
+      occlusion.current = initialOcclusion(rig.current.dist);
       v.head.copy(head);
     }
     flight.current = { kind, t: 0, duration: flightTime(from.dist, to), from, fromLook };
@@ -195,7 +200,9 @@ export function Explorer() {
         gl.domElement,
         () => modeStore.get() === "explore" && !modeStore.flying() && !playerControl.locked,
         (dx, dy) => {
-          rig.current = lookRig(rig.current, dx, dy);
+          // Applied once per frame, smoothed (see useFrame).
+          lookMotion.dx += dx;
+          lookMotion.dy += dy;
           follow.current.lastLookInput = performance.now() / 1000;
         },
       ),
@@ -207,9 +214,15 @@ export function Explorer() {
     const exploring = modeStore.get() === "explore";
     const s = player.current;
 
+    // Mouse look: everything the hand moved since the last frame, lightly smoothed.
+    if (exploring && !modeStore.flying() && !playerControl.locked) {
+      const [lx, ly] = lookMotion.take(rawDt);
+      if (lx !== 0 || ly !== 0) rig.current = lookRig(rig.current, lx, ly);
+    } else lookMotion.clear();
+
     // --- Character ---------------------------------------------------------------------------
     // Inside the HQ the player walks the interior; outdoors, the island.
-    const world = interiorSession.active ? interiorWorld : realWorld;
+    const world = interiorSession.active ? interiorSlideWorld : realWorld;
     const control = playerControl;
     const placed = control.place;
     if (placed) {
@@ -220,6 +233,7 @@ export function Explorer() {
       s.yaw = placed.yaw;
       s.y = world.groundHeight(s.x, s.z);
       s.speed = 0;
+      s.moved = 0;
       s.vy = 0;
       s.grounded = true;
       visualY.current = s.y;
@@ -249,6 +263,7 @@ export function Explorer() {
       rig.current.yaw = wrapAngle(gd.fcam + wrapAngle(gd.tyaw - gd.fcam) * k);
       s.y = world.groundHeight(s.x, s.z);
       s.speed = gd.t < 1 ? Math.min(Math.hypot(s.x - px, s.z - pz) / Math.max(dt, 1e-3), RUN_SPEED) : 0;
+      s.moved = s.speed;
       s.grounded = true;
       if (gd.t >= 1) glide.current = null;
     }
@@ -263,7 +278,7 @@ export function Explorer() {
     const p = land.t / land.duration;
     m.crouch = p >= 1 ? 0 : land.strength * (p < 0.3 ? p / 0.3 : 1 - (p - 0.3) / 0.7);
     m.air += ((s.grounded ? 0 : s.vy > 0 ? 1 : 0.6) - m.air) * damp(dt, 0.07);
-    m.speed = s.grounded ? s.speed : Math.hypot(s.airVx, s.airVz);
+    m.speed = s.grounded ? Math.min(s.speed, s.moved) : Math.hypot(s.airVx, s.airVz);
 
     if (s.grounded) locomotion.current = locomotionFor(s, locomotion.current);
     const nextClip: ClipName = locomotion.current;
@@ -294,6 +309,7 @@ export function Explorer() {
     if (!follow.current.initialised) {
       v.head.copy(target);
       follow.current.initialised = true;
+      occlusion.current = initialOcclusion(rig.current.dist);
     }
     const kh = damp(dt, CAM.followTime);
     v.head.x += (target.x - v.head.x) * kh;
@@ -303,7 +319,7 @@ export function Explorer() {
     // Drift back behind a moving character once the mouse has been left alone.
     const r = rig.current;
     const idleMouse = performance.now() / 1000 - follow.current.lastLookInput > CAM.recentreDelay;
-    if (!f && s.grounded && s.speed > 1 && idleMouse) {
+    if (!f && s.grounded && s.moved > 1 && idleMouse) {
       const diff = wrapAngle(s.yaw - r.yaw);
       if (Math.abs(diff) < 2.3) r.yaw = wrapAngle(r.yaw + diff * damp(dt, 1 / (CAM.recentreRate * Math.min(s.speed / RUN_SPEED, 1) + 1e-3)));
     }
@@ -321,19 +337,21 @@ export function Explorer() {
     }
 
     // Inside the HQ the camera collides with the interior, not with the island.
-    let rw: ReturnType<typeof interiorRayWorld> | undefined;
+    let rw: ReturnType<typeof interiorCameraWorld> | undefined;
     if (interiorSession.active) {
       const key = `${interiorSession.level}:${interiorSession.seed}`;
-      if (rayWorld.current?.key !== key) rayWorld.current = { key, world: interiorRayWorld(interiorSession.level, interiorSession.seed) };
+      if (rayWorld.current?.key !== key) rayWorld.current = { key, world: interiorCameraWorld(interiorSession.level, interiorSession.seed) };
       rw = rayWorld.current.world;
     }
 
     shoulderPivot(v.head, r.yaw, v.pivot, rw?.cast);
     backDirection(r.yaw, r.pitch, v.back);
-    const clear = clearDistance(v.pivot, v.back, r.dist, rw);
+    const span = clearSpan(v.pivot, v.back, r.dist, rw);
     const fl = follow.current;
-    // Snap in when something gets in the way; ease back out once it's gone.
-    fl.dist = clear < fl.dist ? clear : fl.dist + (Math.min(r.dist, clear) - fl.dist) * damp(dt, CAM.unblockTime);
+    // Ease in when something gets in the way (never through it), ease back out once it's gone.
+    const blocked = span.distance < r.dist - 1e-3 || span.limit < r.dist;
+    occlusion.current = stepOcclusion(occlusion.current, blocked ? span : null, dt, { defaultDistance: r.dist, ...OCCLUSION });
+    fl.dist = occlusion.current.distance;
 
     if (!f) {
       camera.position.copy(v.pivot).addScaledVector(v.back, fl.dist);

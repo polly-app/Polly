@@ -1,6 +1,7 @@
 // Keyboard and mouse input for explore mode. Keys are tracked by physical position (KeyboardEvent.code).
 import { useSyncExternalStore } from "react";
-import { isNative, send } from "../../shared/bridge";
+import { isNative, send, subscribe } from "../../shared/bridge";
+import { filterDelta, initialMouse, noteWarp, smooth } from "./mouseFilter";
 import type { MoveInput } from "./movement";
 
 const FORWARD = ["KeyW", "ArrowUp"];
@@ -170,18 +171,59 @@ export function releaseMouse(disarm = false) {
   if (document.pointerLockElement) document.exitPointerLock();
 }
 
-/** Ignore single events bigger than this: a recentre jump or a stray spike, not a hand movement. */
-const MAX_STEP_PX = 300;
 /** Recentre once the cursor is this far (fraction of the view) from the middle. */
 const EDGE = 0.18;
+/** Ask again if the app has not answered a recentre request within this long (ms). */
+const RECENTER_TIMEOUT_MS = 250;
+
+/**
+ * Mouse look motion waiting to be applied. Pointer events add to it (minus any cursor warp they
+ * carry, see `mouseFilter.ts`); the camera takes it once per frame through light smoothing.
+ * Nothing is dropped: every pixel the hand moves turns the camera by the same amount.
+ */
+export const lookMotion = {
+  state: initialMouse(),
+  /** Motion that arrived since the last frame. */
+  dx: 0,
+  dy: 0,
+  /** The smoothed motion to apply this frame, pixels. Call once per frame. */
+  take(dt: number): [number, number] {
+    const r = smooth(this.state, this.dx, this.dy, dt);
+    this.state = r.state;
+    this.dx = 0;
+    this.dy = 0;
+    return [r.outDx, r.outDy];
+  },
+  /** Forget pending motion (look stopped). */
+  clear() {
+    this.state = { ...this.state, smoothX: 0, smoothY: 0 };
+    this.dx = 0;
+    this.dy = 0;
+  },
+};
 
 /**
  * Pointer events on the canvas while `active()` is true: `onLook(dx, dy)` for mouse look. The
  * follow camera keeps a fixed distance, so the wheel does nothing here. Returns a cleanup function.
  */
 export function attachMouseLook(el: HTMLElement, active: () => boolean, onLook: (dx: number, dy: number) => void): () => void {
-  let recentring = false;
+  /** When the last recentre request went out (ms), while the app has not answered it. */
+  let recentringSince = -Infinity;
   const root = document.documentElement;
+  const now = () => performance.now() / 1000;
+
+  // The app answers each recentre with the offset it moved the cursor by (CSS pixels), so the
+  // jump can be taken out of the pointer event that carries it.
+  const offWarp = subscribe((msg) => {
+    if (msg.type !== "office.recenterMouse") return;
+    recentringSince = -Infinity;
+    const w = msg.warp as { dx?: unknown; dy?: unknown } | undefined;
+    const wx = typeof w?.dx === "number" ? w.dx : 0;
+    const wy = typeof w?.dy === "number" ? w.dy : 0;
+    const r = noteWarp(lookMotion.state, wx, wy, now());
+    lookMotion.state = r.state;
+    if ((r.correctX !== 0 || r.correctY !== 0) && active()) onLook(r.correctX, r.correctY);
+  });
 
   // While looking: no cursor anywhere in the view, and the HUD ignores the mouse (so the hidden
   // cursor can't hover or click it, and movement over it still turns the camera).
@@ -204,20 +246,19 @@ export function attachMouseLook(el: HTMLElement, active: () => boolean, onLook: 
     if (!look.looking) setLook({ looking: true });
     setCursor();
 
-    const dx = e.movementX;
-    const dy = e.movementY;
-    if (Math.abs(dx) < MAX_STEP_PX && Math.abs(dy) < MAX_STEP_PX) onLook(dx, dy);
+    const f = filterDelta(lookMotion.state, { dx: e.movementX, dy: e.movementY }, now());
+    lookMotion.state = f.state;
+    onLook(f.userDx, f.userDy);
 
     // Keep the hidden cursor near the middle so it never runs out of room (the app moves it).
-    if (look.native && !recentring) {
+    // One request at a time: the next waits for the app's answer (or a timeout).
+    if (look.native && performance.now() - recentringSince > RECENTER_TIMEOUT_MS) {
       const r = el.getBoundingClientRect();
       const fx = (e.clientX - r.left) / r.width - 0.5;
       const fy = (e.clientY - r.top) / r.height - 0.5;
       if (Math.abs(fx) > EDGE || Math.abs(fy) > EDGE) {
-        recentring = true;
+        recentringSince = performance.now();
         send({ type: "office.recenterMouse", x: r.left + r.width / 2, y: r.top + r.height / 2 });
-        // At most one request per frame.
-        requestAnimationFrame(() => (recentring = false));
       }
     }
   };
@@ -267,6 +308,7 @@ export function attachMouseLook(el: HTMLElement, active: () => boolean, onLook: 
   document.addEventListener("pointerlockchange", lockChange);
   return () => {
     offLook();
+    offWarp();
     el.style.cursor = "";
     root.classList.remove("is-mouse-looking");
     window.removeEventListener("pointermove", move);

@@ -341,46 +341,46 @@ Language: TypeScript (vitest + fast-check) for `web/`, Swift for `apps/macos`. E
     - **Property 17: Seats and Lift_Lobby stay reachable**
     - **Validates: Requirements 20.6, 20.7**
 
-- [ ] 20. Group D: slide movement
-  - [ ] 20.1 Implement `explore/slide.ts`
+- [x] 20. Group D: slide movement
+  - [x] 20.1 Implement `explore/slide.ts`
     - `slideStep` over boxes, segments and circles; substeps of at most 0.15 m; up to 3 iterations; concave corners cancel the remainder
     - _Requirements: 21.1, 21.2, 21.3, 21.4, 21.5_
-  - [ ]* 20.2 Write property test for sliding
+  - [x]* 20.2 Write property test for sliding
     - File `explore/__tests__/slide.property.test.ts`; wall angles 5° to 85°, convex and concave corners, both obstacle sets
     - **Property 18: Slide along walls and corners**
     - **Validates: Requirements 21.1, 21.2, 21.3, 21.4, 21.6**
-  - [ ] 20.3 Use `slideStep` in `explore/movement.ts`
+  - [x] 20.3 Use `slideStep` in `explore/movement.ts`
     - `stepPlayer` calls `slideStep` with the interior obstacle set while Interior_Active and the outdoor set (collider walls as segments, tower footprints) otherwise
     - _Requirements: 20.3, 20.4, 20.5, 21.5, 21.6_
-  - [ ]* 20.4 Write property test for no penetration and no hidden margin
+  - [x]* 20.4 Write property test for no penetration and no hidden margin
     - File `explore/__tests__/penetration.property.test.ts`; up to 10,000 steps of up to 0.1 s per run
     - **Property 16: No penetration and no hidden margin**
     - **Validates: Requirements 20.3, 20.4, 20.5, 21.5**
 
-- [ ] 21. Group D: camera occlusion
-  - [ ] 21.1 Implement `explore/occlusionEase.ts`
+- [x] 21. Group D: camera occlusion
+  - [x] 21.1 Implement `explore/occlusionEase.ts`
     - `stepOcclusion` (0.15 s critically damped ease in, non-increasing while obstructed, near-plane margin snap, 0.25 s clear hold, 0.6 s smootherstep ease out) and `isCameraOccluder`
     - _Requirements: 22.2, 22.3, 22.4, 22.5, 22.6, 22.7_
-  - [ ]* 21.2 Write property test for occlusion easing
+  - [x]* 21.2 Write property test for occlusion easing
     - File `explore/__tests__/occlusionEase.property.test.ts`
     - **Property 19: Occlusion easing is smooth and monotone**
     - **Validates: Requirements 22.1, 22.2, 22.3, 22.4, 22.5, 22.6, 22.7**
-  - [ ] 21.3 Use occlusion easing in `explore/followCamera.ts`
+  - [x] 21.3 Use occlusion easing in `explore/followCamera.ts`
     - Ray test against BVH geometry of real height, filter with `isCameraOccluder`, apply `stepOcclusion`
     - _Requirements: 22.1, 22.2, 22.3_
 
-- [ ] 22. Group D: mouse look
-  - [ ] 22.1 Implement `explore/mouseFilter.ts`
+- [x] 22. Group D: mouse look
+  - [x] 22.1 Implement `explore/mouseFilter.ts`
     - `filterDelta` subtracts outstanding warp offsets and never drops an event; `smooth` exponential filter with `tau = 16.7` ms
     - _Requirements: 23.1, 23.2, 23.3_
-  - [ ]* 22.2 Write property test for the mouse filter
+  - [x]* 22.2 Write property test for the mouse filter
     - File `explore/__tests__/mouseFilter.property.test.ts`; event streams with random warp insertion
     - **Property 20: Mouse filter conserves user motion**
     - **Validates: Requirements 23.1, 23.2, 23.3**
   - [x] 22.3 Remove warp suppression in `apps/macos/Polly/Features/Office/MouseRecenter.swift`
     - Use `CGEventSource(stateID: .combinedSessionState)` with `localEventsSuppressionInterval = 0` before `CGWarpMouseCursorPosition`; report the warp offset `{dx, dy}` as a field on the existing recentre message (no new message type)
     - _Requirements: 23.1, 23.4, 25.5_
-  - [ ] 22.4 Feed `mouseFilter` from `explore/input.ts`
+  - [x] 22.4 Feed `mouseFilter` from `explore/input.ts`
     - Pass native warp offsets into `filterDelta` and apply `smooth` per frame; identity under pointer lock in a Plain_Browser
     - _Requirements: 23.1, 23.2, 23.3, 23.4_
 
