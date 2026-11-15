@@ -1,0 +1,75 @@
+// The Interior_Agent roster: who works in the HQ and whether they are busy. A small demo store
+// until agents come from the backend. The Wall_Screen and (later) the desk assignment read it.
+// No timers here: a status changes only through `setStatus`.
+
+import { useSyncExternalStore } from "react";
+import type { Harness } from "../characters/appearance";
+
+export type AgentStatus = "busy" | "idle";
+export type OfficeDepartment = "support" | "inbox" | "marketing" | "research" | "design";
+export type AgentSpec = { id: string; name: string; department: OfficeDepartment; harness: Harness; status: AgentStatus };
+
+/** Eight demo agents. The ids match the plaza crowd, so each keeps the same character. */
+export const DEMO_ROSTER: readonly AgentSpec[] = [
+  { id: "agent-ava", name: "Ava", department: "support", harness: "kiro", status: "busy" },
+  { id: "agent-ben", name: "Ben", department: "support", harness: "claude-code", status: "idle" },
+  { id: "agent-cleo", name: "Cleo", department: "marketing", harness: "codex", status: "busy" },
+  { id: "agent-dev", name: "Dev", department: "research", harness: "kiro", status: "idle" },
+  { id: "agent-eli", name: "Eli", department: "design", harness: "gemini-cli", status: "busy" },
+  { id: "agent-fay", name: "Fay", department: "inbox", harness: "opencode", status: "idle" },
+  { id: "agent-gus", name: "Gus", department: "marketing", harness: "claude-code", status: "busy" },
+  { id: "agent-hal", name: "Hal", department: "research", harness: "goose", status: "idle" },
+];
+
+/** The part of the store a reader needs. Tests pass a fake of this shape. */
+export type RosterSource = {
+  get(): readonly AgentSpec[];
+  subscribe(listener: () => void): () => void;
+};
+
+let roster: readonly AgentSpec[] = DEMO_ROSTER;
+const listeners = new Set<() => void>();
+const emit = () => listeners.forEach((l) => l());
+
+let nextId = 1;
+
+export const rosterStore = {
+  get: (): readonly AgentSpec[] => roster,
+  subscribe(listener: () => void): () => void {
+    listeners.add(listener);
+    return () => {
+      listeners.delete(listener);
+    };
+  },
+  /** Adds an agent at the end of the roster. */
+  add(spec?: Partial<Omit<AgentSpec, "id">>): AgentSpec {
+    const agent: AgentSpec = {
+      id: `agent-extra-${nextId}`,
+      name: spec?.name ?? `Agent ${nextId}`,
+      department: spec?.department ?? "support",
+      harness: spec?.harness ?? "kiro",
+      status: spec?.status ?? "idle",
+    };
+    nextId += 1;
+    roster = [...roster, agent];
+    emit();
+    return agent;
+  },
+  /** Removes the last agent. Does nothing on an empty roster. */
+  removeLast(): void {
+    if (roster.length === 0) return;
+    roster = roster.slice(0, -1);
+    emit();
+  },
+  /** Sets one agent's status. Does nothing when the id is unknown or the status is unchanged. */
+  setStatus(id: string, status: AgentStatus): void {
+    const i = roster.findIndex((a) => a.id === id);
+    if (i < 0 || roster[i].status === status) return;
+    roster = roster.map((a, k) => (k === i ? { ...a, status } : a));
+    emit();
+  },
+};
+
+export function useRoster(): readonly AgentSpec[] {
+  return useSyncExternalStore(rosterStore.subscribe, rosterStore.get);
+}

@@ -126,27 +126,27 @@ Notes on the order:
   - Ensure all tests pass, ask the user if questions arise.
 
 - [ ] 5. CEO office and amenity floor layouts, furniture and Wall_Screen
-  - [ ] 5.1 Create `interior/specialLayout.ts` (pure)
+  - [x] 5.1 Create `interior/specialLayout.ts` (pure)
     - `specialLayout(level)` returns the two hand-authored layouts of the design, with an empty `desks` list, the Core, cabin walls, partition walls (`kind: "wall"`, `partition: true`, height 2.7) and furniture footprints in `walkable.blockers`, and the named zones with `approach` points. The result is equal for equal arguments and independent of any seed.
     - `validateSpecialLayout(layout)` returns violations for: footprints outside the plate octagon inset by `WALL_INSET`, footprints in the Core, overlapping footprints, anything in `LIFT_AISLE`, unreachable zone or Executive_Desk approach points (0.1 m flood fill from the Lift_Lobby centre with blockers grown by 0.42), overlapping zones, missing partitions, the content counts of Requirements 9 and 11, and a non-empty `desks` list.
     - No React, Three.js or browser imports.
     - _Requirements: 8.1, 8.2, 8.3, 8.4, 8.5, 8.10, 9.1, 9.2, 9.3, 9.4, 9.5, 9.6, 11.1, 11.2, 11.3, 11.4, 11.5, 11.6, 11.7_
 
-  - [ ] 5.2 Wire `layoutFor` and `validateLayout` to the special layouts
+  - [x] 5.2 Wire `layoutFor` and `validateLayout` to the special layouts
     - `layoutFor(level, seed)` returns `lobbyLayout()` for 0, `layoutFloor(HQ_SEED + level, level)` for 1 to 25, `specialLayout(level)` for 26 and 27 for every seed (memo key `level` for special levels), and throws `RangeError` otherwise. `layoutFloor` is never called for 26 or 27.
     - `validateLayout(layout)` calls `validateSpecialLayout` when `isSpecialLevel(layout.level)`. In development, run `validateLayout` on each Special_Layout when it mounts and `console.error` every violation.
     - _Requirements: 4.9, 8.6, 8.7_
 
-  - [ ] 5.3 Extend the furniture kit with six types and per-theme caches
+  - [x] 5.3 Extend the furniture kit with six types and per-theme caches
     - In `furnitureKit.ts` add merged vertex-coloured geometries for `executiveDesk`, `wallScreen`, `coffeeTable`, `diningTable`, `gameTable` and `arcadeCabinet` (sizes from the design, each at most 200 triangles). Add `kitFor(theme)` that builds from `paletteFor(theme)` on first use and caches per theme (never disposed).
     - In `FurnitureKit.tsx` render one instanced mesh per type through `buildInstanceGroups`, taking the kit for the current theme.
     - _Requirements: 8.8, 13.1, 15.3_
 
-  - [ ] 5.4 Create `interior/screenRows.ts` (pure)
+  - [x] 5.4 Create `interior/screenRows.ts` (pure)
     - `SCREEN_CAPACITY = 24`, the `ScreenRow` and `ScreenView` types and `screenRows(roster, capacity = SCREEN_CAPACITY)`: the first `min(n, capacity)` agents in roster order with name, Department, status and the text `"Busy"` or `"Idle"`, `more = max(0, n - capacity)` and `empty = n === 0`.
     - _Requirements: 10.1, 10.2, 10.3, 10.5, 10.6, 10.9_
 
-  - [ ] 5.5 Create `interior/WallScreen.tsx`
+  - [x] 5.5 Create `interior/WallScreen.tsx`
     - Read the `wallScreen` placement from the layout. Draw a 2048 x 1024 `CanvasTexture` on a `MeshBasicMaterial({ map, toneMapped: false })` plane (3.0 x 1.5 m). Two columns of 12 rows with name, Department, status text and a swatch from the `statusBusy` and `statusIdle` roles, a "+N more" line, and "No agents" when empty. Colour strings come from `Color.getStyle()` of the Palette roles.
     - Draw once on mount and again on each `rosterStore` change, never per frame. Subscribe on mount and unsubscribe on unmount, and dispose the texture and material. A null 2D context leaves the plane blank without throwing. Make no backend call.
     - _Requirements: 10.2, 10.3, 10.4, 10.5, 10.6, 10.7, 10.8, 10.10_
@@ -156,32 +156,32 @@ Notes on the order:
     - The Amenity_Floor mounts only while `amenityListed(setting, level)` holds: with the setting off it is kept while the player is on it and removed after the player leaves by a Ride, and a floor selection for it is ignored when it is off and the player is elsewhere. Report readiness through the same `ReadyProbe` and 5 s fallback as every floor.
     - _Requirements: 2.7, 2.8, 2.9, 4.5, 4.6, 4.7, 9.5, 11.6_
 
-  - [ ]* 5.7 Write property test for the shell on every level
+  - [x]* 5.7 Write property test for the shell on every level
     - Create `interior/__tests__/special.shell.test.ts`.
     - **Property 3: The shell, the Core and the lift are the same on every level**
     - **Validates: Requirements 1.7, 4.9, 8.6**
 
-  - [ ]* 5.8 Write property test for plate-aware walkability and ray cast
+  - [x]* 5.8 Write property test for plate-aware walkability and ray cast
     - Create `interior/__tests__/special.walkable.test.ts`.
     - **Property 4: Walkability and the camera ray follow the plate of the level**
     - **Validates: Requirements 1.8**
 
-  - [ ]* 5.9 Write property test for special layout validity
+  - [x]* 5.9 Write property test for special layout validity
     - Create `interior/__tests__/special.layout.test.ts`, including the injected faults.
     - **Property 6: Special layouts are valid, and the validator catches faults**
     - **Validates: Requirements 8.1, 8.3, 8.4, 8.5, 9.6, 11.1, 11.5, 11.7**
 
-  - [ ]* 5.10 Write property test for the Wall_Screen rows
+  - [x]* 5.10 Write property test for the Wall_Screen rows
     - Create `interior/__tests__/screenRows.test.ts`.
     - **Property 18: The Wall_Screen rows list the roster in order up to the capacity**
     - **Validates: Requirements 10.1, 10.2, 10.3, 10.5, 10.6, 10.9**
 
-  - [ ]* 5.11 Write unit tests for the fixed layout contents
+  - [x]* 5.11 Write unit tests for the fixed layout contents
     - Create `interior/__tests__/special.content.test.ts`.
     - CEO_Office: one Executive_Desk and chair, a sofa and a coffee table, one screen wall, a window span of at least 6.0 m. Amenity_Floor: at least 3 dining tables and 12 cafeteria chairs, 2 meeting rooms each with a table, 4 or more chairs and a 1.6 m doorway, a game table, 4 arcade cabinets and a sofa. Spy that `layoutFloor` is never called for 26 or 27.
     - _Requirements: 8.6, 9.1, 9.2, 9.3, 9.4, 11.2, 11.3, 11.4_
 
-  - [ ]* 5.12 Write unit tests for the Wall_Screen subscription
+  - [x]* 5.12 Write unit tests for the Wall_Screen subscription
     - Create `interior/__tests__/wallscreen.test.ts` with a fake roster and a fake canvas.
     - The screen subscribes once on mount, redraws once per roster change, unsubscribes on unmount, and does not throw when the 2D context is null.
     - _Requirements: 10.4, 10.7, 10.8_
