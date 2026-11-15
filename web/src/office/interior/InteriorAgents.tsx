@@ -1,0 +1,192 @@
+// The agents of the mounted floor, plus the receptionist in the lobby. Each agent is a Rocketbox
+// character driven by its `AgentBrain` (agentBehavior.ts): positions are written to the group
+// every frame without re-rendering, and React only hears about a change of clip.
+//
+// Everything is in HQ-local coordinates with y up from the HQ base (the parent group sits there).
+
+import { useFrame } from "@react-three/fiber";
+import { Component, type ReactNode, useEffect, useMemo, useRef, useState } from "react";
+import type { Group } from "three";
+import { type Appearance, assignAgentAvatars, HARNESS_COLORS } from "../characters/appearance";
+import { Character } from "../characters/Character";
+import { useCharacterState } from "../characters/store";
+import { playerPose } from "../explore/Explorer";
+import { mulberry32 } from "../world/noise";
+import { AgentBrain, type AgentClip, createClaims } from "./agentBehavior";
+import { agentLevel, useDeskState } from "./deskStore";
+import { floorY } from "./dimensions";
+import { worldToLocal } from "./hqFrame";
+import { RECEPTIONIST } from "./lobby";
+import { type AgentSpec, rosterStore, useRoster } from "./roster";
+import type { FloorLayout } from "./types";
+import "./agents.css";
+
+/**
+ * Height of the hips above the root in the sit clip is that of a seat about this high: a seated
+ * agent's root is lowered or raised by the difference to sit on the actual seat.
+ */
+const CLIP_SEAT_Y = 0.47;
+/** The sit clip leans the pelvis back a little; this pulls the body onto the seat. */
+const SIT_FORWARD = 0.06;
+
+function hash(s: string): number {
+  let h = 2166136261;
+  for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619);
+  return h >>> 0;
+}
+
+function Tag({ agent }: { agent: AgentSpec }) {
+  return (
+    <div className="agent-tag" data-status={agent.status}>
+      <span className="agent-tag-harness" style={{ background: HARNESS_COLORS[agent.harness] }} />
+      {agent.name}
+      <span className="agent-tag-status">{agent.status === "busy" ? "Working" : "Idle"}</span>
+    </div>
+  );
+}
+
+type AgentProps = { agent: AgentSpec; appearance: Appearance; brain: AgentBrain; floor: number };
+
+function Agent({ agent, appearance, brain, floor }: AgentProps) {
+  const group = useRef<Group>(null);
+  const [clip, setClip] = useState<AgentClip>(brain.clip);
+
+  useEffect(() => brain.setBusy(agent.status === "busy"), [brain, agent.status]);
+
+  useFrame((_, rawDt) => {
+    brain.update(Math.min(rawDt, 0.1));
+    const g = group.current;
+    if (g) {
+      const p = brain.pose;
+      const sitting = brain.clip === "sit";
+      const fx = sitting ? Math.sin(p.yaw) * SIT_FORWARD : 0;
+      const fz = sitting ? Math.cos(p.yaw) * SIT_FORWARD : 0;
+      g.position.set(p.x + fx, floor + (p.y > 0 ? p.y - CLIP_SEAT_Y : 0), p.z + fz);
+      g.rotation.y = p.yaw;
+    }
+    if (brain.clip !== clip) setClip(brain.clip);
+  });
+
+  return (
+    <Character
+      groupRef={group}
+      appearance={appearance}
+      action={clip}
+      phase={(hash(agent.id) % 1000) / 1000}
+      label={<Tag agent={agent} />}
+    />
+  );
+}
+
+/** Renders nothing if a character fails to load, so the floor still works. */
+class AgentsBoundary extends Component<{ children: ReactNode; onFail(): void }, { failed: boolean }> {
+  state = { failed: false };
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+  componentDidCatch(error: unknown) {
+    console.error("[interior] agents failed to load", error);
+    this.props.onFail();
+  }
+  render() {
+    return this.state.failed ? null : this.props.children;
+  }
+}
+
+function FloorAgents({ layout }: { layout: FloorLayout }) {
+  const roster = useRoster();
+  const desks = useDeskState();
+  const { user, agentSalt } = useCharacterState();
+  const level = layout.level;
+  const floor = floorY(level, 0);
+
+  const here = useMemo(() => roster.filter((a) => agentLevel(desks, a.id) === level), [roster, desks, level]);
+  const avatars = useMemo(() => assignAgentAvatars(roster.map((a) => a.id), user.avatar, agentSalt), [roster, user.avatar, agentSalt]);
+
+  // One brain per agent for as long as the agent stays on this floor at the same desk.
+  const claims = useMemo(() => createClaims(), [layout]);
+  const brains = useRef(new Map<string, { desk: string; brain: AgentBrain }>());
+  const current = new Map<string, AgentBrain>();
+  for (const agent of here) {
+    const deskId = desks.assignment[agent.id];
+    let entry = brains.current.get(agent.id);
+    if (!entry || entry.desk !== deskId) {
+      entry?.brain.dispose();
+      const desk = layout.desks.find((d) => d.id === deskId) ?? null;
+      const rng = mulberry32(hash(`${agent.id}:${level}`));
+      entry = { desk: deskId, brain: new AgentBrain(agent.id, { layout, ...claims }, desk, agent.status === "busy", rng) };
+      brains.current.set(agent.id, entry);
+    }
+    current.set(agent.id, entry.brain);
+  }
+  for (const [id, entry] of brains.current)
+    if (!current.has(id)) {
+      entry.brain.dispose();
+      brains.current.delete(id);
+    }
+  useEffect(
+    () => () => {
+      for (const entry of brains.current.values()) entry.brain.dispose();
+      brains.current.clear();
+    },
+    [],
+  );
+
+  return (
+    <group>
+      {here.map((agent) => (
+        <Agent
+          key={agent.id}
+          agent={agent}
+          brain={current.get(agent.id)!}
+          floor={floor}
+          appearance={{ avatar: avatars.get(agent.id)!, badge: HARNESS_COLORS[agent.harness] }}
+        />
+      ))}
+    </group>
+  );
+}
+
+/** The receptionist: behind the desk, facing the doors, waving when the player comes close. */
+function Receptionist() {
+  const { user, agentSalt } = useCharacterState();
+  const avatar = useMemo(() => assignAgentAvatars([...rosterStore.get().map((a) => a.id), "reception"], user.avatar, agentSalt).get("reception")!, [user.avatar, agentSalt]);
+  const [clip, setClip] = useState<AgentClip | "wave">("idle");
+  const greeted = useRef(false);
+  const since = useRef(0);
+  useFrame((_, dt) => {
+    since.current += dt;
+    const [lx, lz] = worldToLocal(playerPose.x, playerPose.z);
+    const near = Math.hypot(lx - RECEPTIONIST.x, lz - RECEPTIONIST.z) < 5.5;
+    if (near && !greeted.current) {
+      greeted.current = true;
+      since.current = 0;
+      setClip("wave");
+    } else if (!near && greeted.current && since.current > 3) {
+      greeted.current = false;
+    }
+    if (clip === "wave" && since.current > 2.6) setClip(near ? "talk" : "idle");
+    if (clip === "talk" && !near) setClip("idle");
+  });
+  return (
+    <Character
+      appearance={{ avatar, badge: null }}
+      action={clip}
+      position={[RECEPTIONIST.x, floorY(0, 0), RECEPTIONIST.z]}
+      rotationY={RECEPTIONIST.yaw}
+      label={
+        <div className="agent-tag">
+          Reception<span className="agent-tag-status">Welcome to Polly</span>
+        </div>
+      }
+    />
+  );
+}
+
+export function InteriorAgents({ layout, onFail }: { layout: FloorLayout; onFail(): void }) {
+  return (
+    <AgentsBoundary onFail={onFail}>
+      {layout.level === 0 ? <Receptionist /> : layout.desks.length > 0 ? <FloorAgents layout={layout} /> : null}
+    </AgentsBoundary>
+  );
+}

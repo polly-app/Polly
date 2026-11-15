@@ -1,6 +1,7 @@
 // The Interior_Agent roster: who works in the HQ and whether they are busy. A small demo store
 // until agents come from the backend. The Wall_Screen and (later) the desk assignment read it.
-// No timers here: a status changes only through `setStatus`.
+// Statuses change through `setStatus`; `startStatusTicker` flips one now and then so the demo
+// office looks alive until real agent sessions drive it.
 
 import { useSyncExternalStore } from "react";
 import type { Harness } from "../characters/appearance";
@@ -69,6 +70,30 @@ export const rosterStore = {
     emit();
   },
 };
+
+/**
+ * Flips one random agent between busy and idle every 20 to 40 seconds while the page is visible.
+ * Returns the function that stops it.
+ */
+export function startStatusTicker(random: () => number = Math.random): () => void {
+  let timer: ReturnType<typeof setTimeout> | null = null;
+  const schedule = () => {
+    timer = setTimeout(tick, 20000 + random() * 20000);
+  };
+  const tick = () => {
+    const list = rosterStore.get();
+    const visible = typeof document === "undefined" || document.visibilityState !== "hidden";
+    if (visible && list.length > 0) {
+      const a = list[Math.floor(random() * list.length) % list.length];
+      rosterStore.setStatus(a.id, a.status === "busy" ? "idle" : "busy");
+    }
+    schedule();
+  };
+  schedule();
+  return () => {
+    if (timer !== null) clearTimeout(timer);
+  };
+}
 
 export function useRoster(): readonly AgentSpec[] {
   return useSyncExternalStore(rosterStore.subscribe, rosterStore.get);

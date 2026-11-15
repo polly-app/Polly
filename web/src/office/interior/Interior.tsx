@@ -4,9 +4,9 @@
 // base.
 //
 // Each floor is `FloorInterior key={floorKey(level, seed, theme)}`: the shell of its plate, the
-// furniture kit of its layout, the lift, and (on the CEO office) the Wall_Screen. Office floors 1
-// to 25 are empty shells for now: `layoutFloor` and the interior agents come later. The special
-// floors have no agents, ever.
+// furniture kit of its layout, its baked contact shadows, the lift, and what only some floors
+// have: the lobby's wordmark, directory and receptionist, the agents of an office floor, the
+// CEO office's Wall_Screen. The special floors have no agents.
 
 import { Component, type ReactNode, Suspense, useEffect, useMemo } from "react";
 import { findSpawn } from "../explore/walkable";
@@ -26,9 +26,10 @@ import { interiorStore, useInterior } from "./interiorStore";
 import { layoutFor, reportLayoutViolations } from "./layouts";
 import { Lift } from "./Lift";
 import { Directory } from "./Directory";
+import { InteriorAgents } from "./InteriorAgents";
 import { LobbyDecor } from "./LobbyDecor";
 import { FloorShade } from "./FloorShade";
-import { AMENITY_LEVEL, CEO_LEVEL, plateFor } from "./specialFloors";
+import { AMENITY_LEVEL, CEO_LEVEL, isSpecialLevel, plateFor } from "./specialFloors";
 import type { Theme } from "./themes";
 import { useTheme } from "./themeStore";
 import { WallScreen } from "./WallScreen";
@@ -92,6 +93,7 @@ function FloorInterior({ level, seed, theme }: { level: number; seed: number; th
       <Lift level={level} theme={theme} />
       <Suspense fallback={null}>
         {level === 0 && <LobbyDecor theme={theme} />}
+        {(level === 0 || !isSpecialLevel(level)) && <InteriorAgents layout={layout} onFail={() => interiorStore.markReady(level)} />}
         {/* The interior agents of office floors mount here once they exist (never on levels 26 and 27). */}
         <ReadyProbe level={level} />
       </Suspense>

@@ -23,6 +23,7 @@ import { localToWorld, localYawToWorld, worldToLocal } from "./hqFrame";
 import { interiorSession, interiorStore, type RideInfo, useInterior } from "./interiorStore";
 import { nearestWalkable, isInteriorWalkable } from "./interiorWalkable";
 import { RIDE, rideAdvance, rideSample } from "./ride";
+import { startStatusTicker } from "./roster";
 
 /** Seconds the player takes to walk to the stand point when a ride starts (before the doors close at 0.5 s). */
 const GLIDE_TIME = 0.35;
@@ -49,8 +50,10 @@ export function InteriorRuntime() {
   const run = useRef<RideRun | null>(null);
   const lastSeed = useRef(seed);
 
-  // Desks follow the roster, the seed and the player's floor for as long as the scene is up.
+  // Desks follow the roster, the seed and the player's floor for as long as the scene is up, and
+  // the demo agents now and then start or finish a piece of work.
   useEffect(() => deskStore.connect(), []);
+  useEffect(() => startStatusTicker(), []);
 
   // Development: let the dev panel count GPU resources.
   useEffect(() => {

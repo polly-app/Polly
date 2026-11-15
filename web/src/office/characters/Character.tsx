@@ -113,7 +113,20 @@ export function Character({ appearance, action, position, rotationY = 0, phase =
     return { root, mounts, mixer, playable, speeds, bones: findBones(root) };
   }, [gltf, clips]);
 
-  useEffect(() => () => void rig.mixer.stopAllAction(), [rig]);
+  // On unmount: stop the mixer and free the materials cloned for this copy (the textures and the
+  // geometry belong to the cached GLB and stay). Floors mount and unmount agents on every ride.
+  useEffect(
+    () => () => {
+      rig.mixer.stopAllAction();
+      rig.mixer.uncacheRoot(rig.root);
+      rig.root.traverse((o) => {
+        const mesh = o as Mesh;
+        if (!mesh.isMesh) return;
+        for (const m of Array.isArray(mesh.material) ? mesh.material : [mesh.material]) m.dispose();
+      });
+    },
+    [rig],
+  );
 
   // Agent badge on the chest mount.
   useLayoutEffect(() => {
