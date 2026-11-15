@@ -212,20 +212,20 @@ Language: TypeScript (vitest + fast-check) for `web/`, Swift for `apps/macos`. E
 ### Phase 3: Asset pipeline, character detail, warmup, floor caching and BVH off the hot path
 
 - [ ] 12. Group C: asset pipeline
-  - [ ] 12.1 Add pipeline dependencies and the `toktx` check
+  - [x] 12.1 Add pipeline dependencies and the `toktx` check
     - Add `@gltf-transform/core`, `@gltf-transform/functions`, `@gltf-transform/extensions` and `meshoptimizer` to `web/package.json` devDependencies, and the script `"assets": "node scripts/assets/optimize.mjs"`
     - `web/scripts/assets/toktx.mjs`: require KTX-Software ≥ 4.3.0; otherwise print `toktx >= 4.3.0 required. Install: brew install ktx-software` and exit 1
     - _Requirements: 15.1, 15.2, 15.3_
-  - [ ] 12.2 Write `web/scripts/assets/manifest.json`
+  - [x] 12.2 Write `web/scripts/assets/manifest.json`
     - One entry per Source_Asset under `web/public/models/` with `kind`, `hero` and texture sizes per role; 2048² only for Hero_Assets
     - _Requirements: 15.5_
-  - [ ] 12.3 Implement `web/scripts/assets/optimize.mjs`
+  - [x] 12.3 Implement `web/scripts/assets/optimize.mjs`
     - `NodeIO` with no network IO; `dedup`, `prune`, `weld`; resize by manifest; `toktx` per role with the design's ETC1S/UASTC flags and `--threads 1`
     - LOD1 via `simplify` + `MeshoptSimplifier` (ratio 0.25, error 0.01) stored with `MSFT_lod`, skipped for skinned meshes; impostor quad and atlas metadata for vegetation and city
     - `EXT_meshopt_compression` level medium; constant `asset.generator`; sorted keys; temp-file-then-rename writes into `web/public/models-opt/`; never write sources or `web/scripts/characters/`
     - Print per-asset file size and Texture_Memory_Estimate before and after
     - _Requirements: 15.4, 15.6, 15.7, 15.8, 15.9, 15.10, 15.11, 15.12_
-  - [ ]* 12.4 Write unit tests for the asset pipeline
+  - [x]* 12.4 Write unit tests for the asset pipeline
     - File `web/scripts/assets/__tests__/optimize.test.ts`; two runs on a two-asset fixture give equal SHA-256; fake old `toktx` on `PATH` exits 1; source hashes unchanged
     - _Requirements: 15.3, 15.9, 15.10_
   - [ ] 12.5 Generate the Optimized_Assets
