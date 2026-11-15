@@ -123,6 +123,8 @@ export function Explorer() {
   const occlusion = useRef(initialOcclusion(CAM.defaultDist));
   /** The explore camera easing between outdoor, interior and ride settings (distance and pitch). */
   const blend = useRef({ target: "outdoor" as CameraTarget, t: 1, fromDist: CAM.defaultDist as number, fromPitch: CAM.defaultPitch as number });
+  /** The rig at the start of a lift ride, while a ride runs; `peaked` once the ride rig was reached. */
+  const rideCam = useRef<{ fromDist: number; fromPitch: number; peaked: boolean } | null>(null);
   const glide = useRef<Glide | null>(null);
   const rayWorld = useRef<{ key: string; world: ReturnType<typeof interiorCameraWorld> } | null>(null);
   const flight = useRef<Flight | null>(null);
@@ -325,6 +327,21 @@ export function Explorer() {
     }
 
     // Ease distance and pitch toward the settings of the current place (outdoors, inside, in the lift).
+    // During a ride the interior drives the blend from the ride clock (`rideBlend`: in while the doors
+    // close, held, out while they open), so the camera moves with the doors, never ahead of a stall.
+    const ride = rideCam.current;
+    if (interiorSession.ride) {
+      const rc = ride ?? (rideCam.current = { fromDist: r.dist, fromPitch: r.pitch, peaked: false });
+      const w = interiorSession.rideBlend;
+      if (w >= 1) rc.peaked = true;
+      const base = rc.peaked ? INTERIOR_CAM : { dist: rc.fromDist, pitch: rc.fromPitch };
+      r.dist = base.dist + (RIDE_CAM.dist - base.dist) * w;
+      r.pitch = base.pitch + (RIDE_CAM.pitch - base.pitch) * w;
+      // Keep the place blend settled on the current target, so it doesn't move again after the ride.
+      blend.current = { target: interiorSession.cameraTarget, t: 1, fromDist: r.dist, fromPitch: r.pitch };
+    } else if (ride) {
+      rideCam.current = null;
+    }
     const bl = blend.current;
     if (interiorSession.cameraTarget !== bl.target) {
       blend.current = { target: interiorSession.cameraTarget, t: 0, fromDist: r.dist, fromPitch: r.pitch };

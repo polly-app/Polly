@@ -170,9 +170,8 @@ export function InteriorRuntime() {
     }
     const sample = rideSample(ride.from, ride.path, r.t, r.reduce);
     interiorSession.door = sample.door;
-    // integration: Explorer reads `rideBlend` to place the camera between INTERIOR_CAM and
-    // RIDE_CAM (smootherstep of the ride time, continuous position and speed) instead of its own
-    // fixed-time blend while a ride runs.
+    // Explorer reads `rideBlend` to place the camera between INTERIOR_CAM and RIDE_CAM
+    // (smootherstep of the ride time, continuous position and speed) while a ride runs.
     interiorSession.rideBlend = rideCameraWeight(r.t, r.reduce);
     interiorSession.counter = sample.counter;
     interiorSession.ticks = sample.ticks;

@@ -8,8 +8,11 @@ import { displayRate, frameBudget, p95, percentile } from "./frameStats";
 import { perfState } from "./state";
 
 const WINDOW_MS = 1000;
-/** Frames longer than this are stalls (loading, a hidden window): resolution can't fix them. */
-const STALL_MS = 250;
+/**
+ * A frame longer than this is a stall (loading, compiling, a hidden window), not fill-rate: the
+ * window it falls in is thrown away, since resolution can't fix it. GPU-bound frames are 20-40 ms.
+ */
+const STALL_MS = 100;
 
 /**
  * The display's refresh rate for one window: its median frame rate, snapped to 60 or 120 Hz. The
