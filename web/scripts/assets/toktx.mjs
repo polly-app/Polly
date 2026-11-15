@@ -1,4 +1,4 @@
-// `toktx` from KTX-Software: the version gate and the per-role encode flags of the Asset_Pipeline.
+// `toktx` from KTX-Software: the version gate and the encoder for the Asset_Pipeline (see encoders.mjs).
 //
 // Flags follow design.md "Asset_Pipeline", with one change: `--normal_mode` is left out. It stores
 // a normal map as two channels (X in RGB, Y in A), which three.js's normal-map shader does not read,
@@ -49,22 +49,22 @@ export async function requireToktx() {
   return text;
 }
 
-/**
- * Encode flags per texture role. `color` covers base colour and emissive (sRGB); `normal` and
- * `data` (metallic-roughness, occlusion) are linear. Hero colour uses UASTC so faces and cloth keep
- * their detail; other colour textures use the smaller ETC1S.
- */
-export function flagsFor(role, hero) {
-  const common = ["--t2", "--genmipmap", "--threads", "1"];
-  if (role === "color") {
-    return hero
-      ? [...common, "--encode", "uastc", "--uastc_quality", "2", "--zcmp", "19", "--assign_oetf", "srgb"]
-      : [...common, "--encode", "etc1s", "--clevel", "4", "--qlevel", "192", "--assign_oetf", "srgb"];
+/** toktx flags for the tool-independent settings of encoders.mjs. Always single-threaded (determinism). */
+export function flagsFor(settings) {
+  const common = ["--t2", "--genmipmap", "--threads", "1", "--assign_oetf", settings.srgb ? "srgb" : "linear"];
+  if (settings.mode === "etc1s") {
+    return [...common, "--encode", "etc1s", "--clevel", String(settings.etc1sEffort), "--qlevel", String(settings.etc1sQuality)];
   }
-  return [...common, "--encode", "uastc", "--uastc_quality", "2", "--uastc_rdo_l", "1", "--zcmp", "19", "--assign_oetf", "linear"];
+  const rdo = settings.rdo == null ? [] : ["--uastc_rdo_l", String(settings.rdo)];
+  const zstd = settings.zstd == null ? [] : ["--zcmp", String(settings.zstd)];
+  return [...common, "--encode", "uastc", "--uastc_quality", String(settings.uastcQuality), ...rdo, ...zstd];
 }
 
-/** Encodes one PNG to KTX2. */
-export async function encode(pngPath, ktx2Path, role, hero) {
-  await run("toktx", [...flagsFor(role, hero), ktx2Path, pngPath], { maxBuffer: 1 << 26 });
-}
+export const toktxEncoder = {
+  name: "toktx",
+  require: requireToktx,
+  /** Encodes one PNG to KTX2. */
+  async encode(pngPath, ktx2Path, settings) {
+    await run("toktx", [...flagsFor(settings), ktx2Path, pngPath], { maxBuffer: 1 << 26 });
+  },
+};

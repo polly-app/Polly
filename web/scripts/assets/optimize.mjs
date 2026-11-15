@@ -2,11 +2,12 @@
 // Optimized_Asset in web/public/models-opt/ with the same relative path:
 //
 //   dequantize, dedup, prune, weld  ->  LOD1 (meshopt simplify, MSFT_lod; not for skinned meshes)
-//   -> impostor quad + metadata (vegetation and city)  ->  KTX2 textures per role (toktx)
+//   -> impostor quad + metadata (vegetation and city)  ->  KTX2 textures per role (encoders.mjs)
 //   -> EXT_meshopt_compression (level medium)  ->  deterministic GLB (sorted JSON keys)
 //
 // Run with `pnpm assets` from web/. Options: `--only <substring>` limits the run to matching
-// assets; `--src`, `--out` and `--manifest` override the folders (used by the tests).
+// assets; `--src`, `--out` and `--manifest` override the folders (used by the tests); `--encoder`
+// picks the KTX2 encoder (default and only one so far: toktx).
 //
 // Rules (Requirement 15): no network IO (NodeIO's network access stays off), source files are only
 // read, every write goes to a temp file that is then renamed, and the same inputs with the same tool
@@ -22,7 +23,7 @@ import { ALL_EXTENSIONS, EXTMeshoptCompression, KHRTextureBasisu } from "@gltf-t
 import { dedup, dequantize, getBounds, listTextureSlots, meshopt, prune, quantize, reorder, simplifyPrimitive, weld } from "@gltf-transform/functions";
 import { MeshoptDecoder, MeshoptEncoder, MeshoptSimplifier } from "meshoptimizer";
 import sharp from "sharp";
-import { encode, requireToktx } from "./toktx.mjs";
+import { encoderNamed, textureSettings } from "./encoders.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const WEB = resolve(HERE, "../..");
@@ -113,7 +114,7 @@ export function targetSize([w, h], max) {
   return [floorPow2(Math.round(w * scale)), floorPow2(Math.round(h * scale))];
 }
 
-async function convertTexture(texture, role, maxSize, hero, work) {
+async function convertTexture(texture, role, maxSize, hero, work, encoder) {
   const src = texture.getImage();
   const size = texture.getSize();
   const [w, h] = targetSize(size, maxSize);
@@ -128,10 +129,11 @@ async function convertTexture(texture, role, maxSize, hero, work) {
   const pngPath = join(work, `${id}.png`);
   const ktxPath = join(work, `${id}.ktx2`);
   await writeFile(pngPath, png);
-  await encode(pngPath, ktxPath, role, hero);
+  const settings = textureSettings(role, hero);
+  await encoder.encode(pngPath, ktxPath, settings);
   const ktx = await readFile(ktxPath);
   texture.setImage(new Uint8Array(ktx)).setMimeType("image/ktx2").setURI("");
-  return { mode: role === "color" && !hero ? "etc1s" : "uastc", alpha };
+  return { mode: settings.mode, alpha };
 }
 
 /** Runs async jobs with at most `limit` in flight; results keep the input order. */
@@ -292,7 +294,7 @@ export function sortGlbJson(glb) {
 // ---------------------------------------------------------------------------------------------
 
 function parseArgs(argv) {
-  const opts = { skipTextures: false, only: null, src: join(WEB, "public/models"), out: join(WEB, "public/models-opt"), manifest: join(HERE, "manifest.json"), decoders: true };
+  const opts = { encoder: "toktx", skipTextures: false, only: null, src: join(WEB, "public/models"), out: join(WEB, "public/models-opt"), manifest: join(HERE, "manifest.json"), decoders: true };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === "--only") opts.only = argv[++i];
@@ -300,6 +302,7 @@ function parseArgs(argv) {
     else if (a === "--out") opts.out = resolve(argv[++i]);
     else if (a === "--manifest") opts.manifest = resolve(argv[++i]);
     else if (a === "--no-decoders") opts.decoders = false;
+    else if (a === "--encoder") opts.encoder = argv[++i];
     // Debug only: geometry steps without KTX2 (WebP kept) to check quantization and LODs while
     // toktx is unavailable. Its output must never be committed to models-opt/.
     else if (a === "--skip-textures") opts.skipTextures = true;
@@ -324,7 +327,7 @@ async function writeAtomic(path, bytes) {
 
 const mb = (n) => `${(n / 1048576).toFixed(2)} MB`;
 
-async function optimizeOne(io, entry, opts, work) {
+async function optimizeOne(io, entry, opts, work, encoder) {
   const srcPath = join(opts.src, entry.src);
   const srcBytes = await readFile(srcPath);
   const doc = await io.readBinary(new Uint8Array(srcBytes));
@@ -344,7 +347,7 @@ async function optimizeOne(io, entry, opts, work) {
   const results = await pool(textures, Math.max(1, cpus().length - 1), (t) => {
     const role = roleOf(listTextureSlots(t));
     const max = entry.textures?.[role] ?? 1024;
-    return convertTexture(t, role, max, entry.hero === true, work);
+    return convertTexture(t, role, max, entry.hero === true, work, encoder);
   });
   textures.forEach((t, i) => infos.set(t, results[i]));
   if (textures.length) for (const ext of doc.getRoot().listExtensionsUsed()) if (ext.extensionName === "EXT_texture_webp") ext.dispose();
@@ -364,7 +367,8 @@ export async function main(argv = process.argv.slice(2)) {
     console.error("--skip-textures output must not go to public/models-opt; pass --out");
     process.exit(1);
   }
-  const toktx = opts.skipTextures ? "textures skipped (debug)" : await requireToktx();
+  const encoder = encoderNamed(opts.encoder);
+  const toktx = opts.skipTextures ? "textures skipped (debug)" : await encoder.require();
   await MeshoptEncoder.ready;
   await MeshoptDecoder.ready;
   await MeshoptSimplifier.ready;
@@ -382,7 +386,7 @@ export async function main(argv = process.argv.slice(2)) {
   try {
     for (const entry of entries) {
       try {
-        const r = await optimizeOne(io, entry, opts, work);
+        const r = await optimizeOne(io, entry, opts, work, encoder);
         rows.push(r);
         console.log(
           `${r.src.padEnd(44)} file ${mb(r.before.size).padStart(9)} -> ${mb(r.after.size).padStart(9)}   textures ${mb(r.before.tex).padStart(9)} -> ${mb(r.after.tex).padStart(9)}   tris ${r.before.tris} (LOD1 ${r.after.lod1 || "-"})`,
