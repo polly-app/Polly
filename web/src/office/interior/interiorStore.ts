@@ -28,6 +28,11 @@ export type InteriorState = {
   level: number;
   seed: number;
   ride: RideInfo | null;
+  /**
+   * True while the Dollhouse is active (the world view inside the HQ). It mirrors a value that the
+   * runtime derives from the mode store, so this file never has to import `explore/mode.ts`.
+   */
+  dollhouse: boolean;
   tablet: TabletState;
   /** Levels whose floor has finished mounting (and loading). Reset when a level is mounted. */
   ready: Record<number, boolean>;
@@ -51,6 +56,8 @@ export const interiorSession = {
   cameraTarget: "outdoor" as CameraTarget,
   /** True while a ride runs. */
   ride: false,
+  /** True while the Dollhouse is active. */
+  dollhouse: false,
   /** The lift doors, 0 closed to 1 open, and the level the counter shows. Driven by the runtime. */
   door: 1,
   counter: 0,
@@ -64,6 +71,7 @@ const initial = (seed: number): InteriorState => ({
   level: 0,
   seed,
   ride: null,
+  dollhouse: false,
   tablet: INITIAL_TABLET,
   ready: {},
   top: PLACEHOLDER_TOP,
@@ -81,6 +89,7 @@ function commit(next: InteriorState) {
   interiorSession.level = next.level;
   interiorSession.seed = next.seed;
   interiorSession.ride = next.ride !== null;
+  interiorSession.dollhouse = next.dollhouse;
   if (next.ride === null) {
     interiorSession.door = 1;
     interiorSession.counter = next.level;
@@ -98,11 +107,15 @@ export const interiorStore = {
   },
   /** The player walked in: lobby, level 0. */
   enter() {
-    commit({ ...state, active: true, level: 0, ride: null, tablet: INITIAL_TABLET, ready: {} });
+    commit({ ...state, active: true, level: 0, ride: null, dollhouse: false, tablet: INITIAL_TABLET, ready: {} });
   },
-  /** The player walked out, or the interior failed. Any ride in progress is dropped. */
+  /** The player walked out, or the interior failed. Any ride or Dollhouse in progress is dropped. */
   exit() {
-    commit({ ...state, active: false, level: 0, ride: null, tablet: INITIAL_TABLET, ready: {} });
+    commit({ ...state, active: false, level: 0, ride: null, dollhouse: false, tablet: INITIAL_TABLET, ready: {} });
+  },
+  /** The runtime says whether the Dollhouse is active (world mode while inside). */
+  setDollhouse(dollhouse: boolean) {
+    commit({ ...state, dollhouse });
   },
   /** Swaps the mounted floor. The new floor is not ready until it says so. */
   setLevel(level: number) {
@@ -129,14 +142,15 @@ export const interiorStore = {
     commit({ ...state, top, newFloors: [...newFloors] });
   },
   /**
-   * Starts a ride to `to`. Refused (returns false) when not inside, while a ride runs, for the
+   * Starts a ride to `to`. Refused (returns false) when not inside, while a ride runs, while the
+   * Dollhouse is active, for the
    * current level, for a level outside 0 to 27, and for the Amenity floor when it is not listed
    * (setting off and the player is elsewhere). The path is fixed here from the tablet list at this
    * moment, so a setting that changes during the ride cannot change it.
    */
   startRide(to: number): boolean {
     const s = state;
-    if (!s.active || s.ride !== null || !Number.isInteger(to) || to < 0 || to > CEO_LEVEL || to === s.level) return false;
+    if (!s.active || s.ride !== null || s.dollhouse || !Number.isInteger(to) || to < 0 || to > CEO_LEVEL || to === s.level) return false;
     const setting = amenityStore.get();
     if (to === AMENITY_LEVEL && !amenityListed(setting, s.level)) return false;
     const path = ridePath(entryLevels(s.top, setting, s.level), s.level, to);

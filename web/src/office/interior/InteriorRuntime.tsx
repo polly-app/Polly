@@ -59,14 +59,12 @@ export function InteriorRuntime() {
   // it (the doorway, or the error boundary leaving the building).
   useEffect(() => {
     if (!active) return;
-    modeStore.lockExplore(true);
     // Freeze the sun's shadow map: the city does not change while the player is inside.
     gl.shadowMap.autoUpdate = false;
     detailCull.apply(playerPose.x, playerPose.z);
     interiorStore.setCameraTarget("interior");
     inZone.current = false;
     return () => {
-      modeStore.lockExplore(false);
       gl.shadowMap.autoUpdate = true;
       gl.shadowMap.needsUpdate = true; // one refresh, so the city is lit right on the next frame
       detailCull.restore();
@@ -130,8 +128,6 @@ export function InteriorRuntime() {
     if (last && ready) {
       const crossing = entranceCrossing(last, cur, state.active, state.level);
       if (crossing === "enter") {
-        // Lock at once, so a press of C in the same frame cannot start the fly-out.
-        modeStore.lockExplore(true);
         interiorStore.enter();
       } else if (crossing === "exit") {
         interiorStore.exit();

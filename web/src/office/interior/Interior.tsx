@@ -36,7 +36,8 @@ const READY_FALLBACK_MS = 5000;
 
 /**
  * If anything in the interior throws, leave the building: log it, mark the interior inactive,
- * unlock the camera mode and put the player back on the plaza, so nobody is ever stuck inside.
+ * leave the Dollhouse (the mode goes back to explore) and put the player back on the plaza, so
+ * nobody is ever stuck inside.
  */
 class InteriorBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
   state = { failed: false };
@@ -46,7 +47,7 @@ class InteriorBoundary extends Component<{ children: ReactNode }, { failed: bool
   componentDidCatch(error: unknown) {
     console.error("[interior] failed while mounted; leaving the building", error);
     interiorStore.exit();
-    modeStore.lockExplore(false);
+    if (modeStore.get() === "world") modeStore.set("explore");
     const spawn = findSpawn();
     playerControl.locked = false;
     playerControl.place = { x: spawn.x, z: spawn.z, yaw: spawn.yaw };

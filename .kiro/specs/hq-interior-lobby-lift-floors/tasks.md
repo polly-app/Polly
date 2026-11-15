@@ -5,7 +5,7 @@
 The plan follows the build order of the HQ interior plan. Language is TypeScript, in `web/` only. No Swift, backend route or `/ws` message is added.
 
 1. Tooling and requirement fix: add `vitest` and `fast-check`, then update requirements 3.4 and 18.6 for the HQ entrance geometry.
-2. Lobby and walk-in entrance: doorway geometry, lobby layout, walkability, threshold crossing, mode lock, interior camera, detail culling and shadow freeze.
+2. Lobby and walk-in entrance: doorway geometry, lobby layout, walkability, threshold crossing, interior camera, detail culling and shadow freeze.
 3. Lift, tablet and floor swap with a placeholder floor: ride timeline, tablet logic and UI, lift visuals, floor mount and unmount.
 4. Furniture kit, floor shell, `layoutFloor` and the dev seed slider: the placeholder floor is replaced.
 5. Desk assignment, automatic floors and agents: roster, desk store, floor labels, agent behaviour and the remaining dev controls.
@@ -111,16 +111,6 @@ Notes on the order:
     - _Requirements: 1.3, 1.7_
 
 - [x] 7. Integrate with the explore code
-  - [x] 7.1 Add the explore lock to `explore/mode.ts` and `explore/Hud.tsx`
-    - Add `lockExplore(locked)` and `isLocked()`. While locked, `set("world")` returns without changing state, calling `onChange` or calling `send`. `setAvailability("failed")` clears the lock first. Add `useModeLocked()`.
-    - Disable the World radio in `Hud.tsx` while locked. With the lock unused, behaviour is unchanged.
-    - _Requirements: 2.1, 2.2, 2.4_
-
-  - [x]* 7.2 Write property test for the mode lock
-    - Create `explore/__tests__/mode.lock.test.ts`.
-    - **Property 20: The mode lock blocks only the world request**
-    - **Validates: Requirements 2.1, 2.2, 2.4**
-
   - [x] 7.3 Create `interior/interiorRay.ts` and add `RayWorld` to `explore/followCamera.ts`
     - `interiorCast(layout, ox, oy, oz, dx, dy, dz, maxDist)` with slab tests for the wall octagon, floor, ceiling and blocker boxes. `interiorRayWorld(level, seed)` adapts it and converts world rays to HQ-local.
     - `clearDistance` and `shoulderPivot` take an optional `RayWorld`. Default behaviour is unchanged.
@@ -157,16 +147,16 @@ Notes on the order:
 
 - [x] 9. Add the lobby scene and the runtime
   - [x] 9.1 Create `interior/Interior.tsx`, `interior/LobbyScene.tsx` and `interior/InteriorFill.tsx`
-    - `Interior` renders nothing unless active, inside a `<group>` at the HQ position and rotation, with an error boundary that calls `interiorStore.exit()`, unlocks the mode and places the player at `findSpawn()`.
+    - `Interior` renders nothing unless active, inside a `<group>` at the HQ position and rotation, with an error boundary that calls `interiorStore.exit()` and places the player at `findSpawn()`.
     - `LobbyScene`: lobby floor, 7 m ceiling, Core, jambs and a simple reception, sofas and plants drawn as palette boxes (replaced in task 16.2). No glass pane.
     - `InteriorFill`: an always-mounted ambient light, intensity 0 outdoors, tweened to 0.8 indoors.
     - _Requirements: 1.5, 1.7, 3.1, 8.1, 8.5_
 
   - [x] 9.2 Create `interior/InteriorRuntime.tsx` and mount it in `OfficeScene.tsx`
-    - Per frame: read `playerPose`, run `entranceCrossing`, and on `"enter"` or `"exit"` toggle `active`, `level`, the mode lock, `gl.shadowMap.autoUpdate = !active`, `needsUpdate = true` on exit, `detailCull.apply` or `restore`, and the camera target. Call `detailCull.update` while active.
+    - Per frame: read `playerPose`, run `entranceCrossing`, and on `"enter"` or `"exit"` toggle `active`, `level`, `gl.shadowMap.autoUpdate = !active`, `needsUpdate = true` on exit, `detailCull.apply` or `restore`, and the camera target. Call `detailCull.update` while active.
     - Mount `<InteriorRuntime/>`, `<Interior/>` and `<InteriorFill/>` inside `IslandWorld`.
     - Unmount the lobby on exit within 1 s (design choice for Requirement 8.5).
-    - _Requirements: 1.1, 1.2, 2.1, 2.2, 3.2, 3.4, 8.5_
+    - _Requirements: 1.1, 1.2, 3.2, 3.4, 8.5_
 
 - [x] 10. Checkpoint - Lobby and walk-in entrance
   - Ensure all tests pass, ask the user if questions arise.
@@ -480,6 +470,7 @@ Notes on the order:
 - Property tests validate the 32 correctness properties from the design. Unit tests cover specific examples and edge cases.
 - Not covered by automated tests, and checked by hand as listed in the design's Testing Strategy: frame rate (3.6), resource growth over 20 rides (8.3), shadow freeze and cull draw calls, lighting, door animation, Reduce Motion and keyboard-only use of the tablet.
 - Run `make web-build` after the last task to confirm the dev panel is absent from `web/dist` (Requirement 12.2).
+- The explore lock (former tasks 7.1 and 7.2) was replaced by the Dollhouse of `hq-ceo-office-dollhouse-amenity`. The mode store has no `lockExplore`, and Property 20 is covered by Property 11 of that spec.
 
 ## Task Dependency Graph
 
@@ -487,8 +478,8 @@ Notes on the order:
 {
   "waves": [
     { "id": 0, "tasks": ["1.1", "2.1", "3.1", "3.2", "3.3", "4.1"] },
-    { "id": 1, "tasks": ["3.4", "4.2", "4.3", "5.1", "5.3", "7.1", "8.1"] },
-    { "id": 2, "tasks": ["4.4", "5.2", "5.4", "5.5", "7.2", "8.2", "8.3", "8.4"] },
+    { "id": 1, "tasks": ["3.4", "4.2", "4.3", "5.1", "5.3", "8.1"] },
+    { "id": 2, "tasks": ["4.4", "5.2", "5.4", "5.5", "8.2", "8.3", "8.4"] },
     { "id": 3, "tasks": ["6.1", "7.3"] },
     { "id": 4, "tasks": ["6.2", "9.1"] },
     { "id": 5, "tasks": ["7.4", "7.5"] },

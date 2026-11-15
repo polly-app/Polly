@@ -4,7 +4,7 @@
 
 This design lets the player walk through the HQ front entrance into a lobby, ride a lift, and visit generated office floors. All new code is TypeScript under `web/src/office/interior/`, plus agent behaviour under `web/src/office/characters/`. No native Swift, backend route or `/ws` message is added.
 
-The design keeps the logic that needs testing in pure modules with no React, Three.js or DOM imports (layout, walkability, camera ray test, desk assignment, floor labels, ride timeline, tablet keys, agent behaviour, path finding, detail culling selection). Thin React Three Fiber components render those results. The existing explore code is reused through three narrow hooks: a `World` object passed to `stepPlayer`, a pluggable ray cast for the follow camera, and a lock on the world-view mode.
+The design keeps the logic that needs testing in pure modules with no React, Three.js or DOM imports (layout, walkability, camera ray test, desk assignment, floor labels, ride timeline, tablet keys, agent behaviour, path finding, detail culling selection). Thin React Three Fiber components render those results. The existing explore code is reused through two narrow hooks: a `World` object passed to `stepPlayer` and a pluggable ray cast for the follow camera. (An earlier version had a third hook, a lock on the world-view mode. It was replaced by the Dollhouse of `hq-ceo-office-dollhouse-amenity`.)
 
 The values the requirements left to design are resolved in the "Resolved values" table. The code differs from the plan in several places; those are listed first because they change what has to be built.
 
@@ -131,7 +131,7 @@ flowchart LR
 
 `InteriorRuntime` is mounted inside the Canvas next to `Explorer`. It reads `playerPose` (already exported from `Explorer.tsx`) and keeps its own previous position, so its frame order relative to `Explorer` does not matter.
 
-1. **Threshold.** If Explore_Mode is active and no flight runs, `entranceCrossing(prev, cur, active, level)` returns `"enter"`, `"exit"` or `null`. On `"enter"`: set `active = true`, `level = 0`, lock the mode (`modeStore.lockExplore(true)`), freeze shadows, apply the detail cull, start the camera tween to the interior settings. On `"exit"` (only from level 0): reverse all of that.
+1. **Threshold.** If Explore_Mode is active and no flight runs, `entranceCrossing(prev, cur, active, level)` returns `"enter"`, `"exit"` or `null`. On `"enter"`: set `active = true`, `level = 0`, freeze shadows, apply the detail cull, start the camera tween to the interior settings. On `"exit"` (only from level 0): reverse all of that.
 2. **Cabin zone.** If active and no ride runs, test `(lx, lz)` against `LIFT_CABIN_ZONE`. The tablet opens when the player is inside and not dismissed. It closes when the player leaves.
 3. **Ride.** If a ride runs, advance its clock by `dt`, sample `rideSample`, drive the door and the counter, swap the level at the start of the travel phase, hold at 2.5 s until the destination is ready, then complete.
 4. **Cull.** While active, call `detailCull.update(px, pz)`.
@@ -178,8 +178,7 @@ Only additions and narrow hooks. Outdoor output is unchanged except the HQ doorw
 | `world/Trees.tsx`, `world/Vegetation.tsx` | One call to `useDetailCull(ref, items, radius)` in the instance components. |
 | `world/Roads.tsx` | Each road mesh registers with `detailCull.registerObject` using its bounding sphere. |
 | `world/detailCull.ts` (new) | Registry plus `useDetailCull`. Wraps `detailCullCore.ts`. |
-| `explore/mode.ts` | `lockExplore(locked)`, `isLocked()`. While locked, `set("world")` returns before changing state, calling `onChange` or calling `send`. `setAvailability("failed")` clears the lock first. |
-| `explore/Hud.tsx` | The World radio is `disabled` while `useModeLocked()` is true. |
+| `explore/mode.ts`, `explore/Hud.tsx` | No change in this spec. A request for the world view inside the HQ is the Dollhouse, defined in `hq-ceo-office-dollhouse-amenity`. |
 | `explore/followCamera.ts` | `clearDistance(from, d, maxDist, world?)` and `shoulderPivot(head, yaw, out, cast?)` take an optional `RayWorld = { cast(ox, oy, oz, dx, dy, dz, maxDist): number; terrain: boolean; towers: boolean }`. Default is the current behaviour (BVH cast, tower prisms, terrain march). |
 | `explore/Explorer.tsx` | (a) `const world = interiorSession.active ? interiorWorld : realWorld` passed to `stepPlayer`. (b) `input = NO_INPUT` while `playerControl.locked`. (c) Consume `playerControl.place` (teleport) and `playerControl.glide` (move to a point over a given time). (d) Camera rig tween between outdoor, interior and ride targets; `clearDistance` uses the interior `RayWorld` while active. (e) `onFocus` resets to `interiorRig(yaw)` when active. (f) Mouse look is inactive while `playerControl.locked`. Export `playerControl`. |
 | `explore/walkable.ts`, `explore/movement.ts`, `explore/input.ts` | No change. |
@@ -417,7 +416,7 @@ export type DeskState = {
 | Audio blocked or unavailable | `ding()` catches everything. The ride continues silently. |
 | Avatar model fails to load | The agents error boundary renders nothing and calls `markReady`. The floor shows furniture without agents. |
 | Destination floor not ready at 2.5 s | The ride clock holds at 2.5 s with the doors closed (`rideAdvance(t, dt, ready = false)`) until `ready[level]`. A 5 s timer in `FloorInterior` marks it ready. |
-| The interior throws while mounted | An error boundary around `<Interior/>` logs the error, calls `interiorStore.exit()`, unlocks the mode, and places the player at `findSpawn()` outdoors, so the player is never stuck. |
+| The interior throws while mounted | An error boundary around `<Interior/>` logs the error, calls `interiorStore.exit()`, and places the player at `findSpawn()` outdoors, so the player is never stuck. |
 | Roster add when every floor to `MAX_LEVEL` is full | The agent stays unassigned; it is not rendered; the Dev_Panel shows a "Building full" note. |
 | Seed change leaves the player on a non-walkable point | The runtime places the player at `nearestWalkable` (Requirement 12.4). |
 | Tablet open while the mode is flying or the window loses focus | `exploreInput.reset()` already clears held keys on blur; the tablet stays as it is. |
@@ -543,9 +542,9 @@ For any current level `a` and selected level `b`, the decision is "dismiss only"
 
 **Validates: Requirements 6.7, 6.8, 7.11, 15.4**
 
-### Property 20: The mode lock blocks only the world request
+### Property 20: Replaced by Property 11 of `hq-ceo-office-dollhouse-amenity`
 
-For any sequence of `set("world")`, `set("explore")`, `toggle()`, `lockExplore(true)` and `lockExplore(false)` calls, while the lock is on the mode is never `"world"` and no `office.mode` message is sent for a world request; with the lock never used, the resulting modes and sent messages equal those of the original store on the same sequence.
+The explore lock was removed. Whether the mode store accepts a world request, and what it sends, is Property 11 of `hq-ceo-office-dollhouse-amenity` (the Ride_Gate model). This property keeps its number so that the numbering of the other properties does not change.
 
 **Validates: Requirements 2.1, 2.2, 2.4**
 

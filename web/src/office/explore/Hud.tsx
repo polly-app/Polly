@@ -3,7 +3,8 @@
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import "./hud.css";
 import { type HudKey, onShortcut, useHeldKeys, useLook } from "./input";
-import { type Mode, modeStore, useAvailability, useFlying, useMode, useModeLocked } from "./mode";
+import { useInterior } from "../interior/interiorStore";
+import { type Mode, modeStore, useAvailability, useFlying, useMode } from "./mode";
 
 const PREF_KEY = "polly.hud.controls";
 type Pref = "open" | "closed" | null;
@@ -41,8 +42,8 @@ export function Hud() {
 // --- Mode switch ---------------------------------------------------------------------------------
 
 function ModeSwitch({ mode, disabled }: { mode: Mode; disabled: boolean }) {
-  // Inside the HQ the camera stays in explore mode, so the World option is off.
-  const locked = useModeLocked();
+  // Inside the HQ the World option means the Dollhouse. Only a lift ride turns it off.
+  const ride = useInterior().ride !== null;
   const pick = (m: Mode) => (e: React.MouseEvent<HTMLButtonElement>) => {
     modeStore.set(m);
     e.currentTarget.blur();
@@ -61,7 +62,7 @@ function ModeSwitch({ mode, disabled }: { mode: Mode; disabled: boolean }) {
         >
           <WalkIcon /> Explore
         </button>
-        <button type="button" role="radio" aria-checked={mode === "world"} tabIndex={-1} disabled={locked} onClick={pick("world")}>
+        <button type="button" role="radio" aria-checked={mode === "world"} tabIndex={-1} disabled={ride} onClick={pick("world")}>
           <GlobeIcon /> World
         </button>
       </div>
@@ -76,6 +77,9 @@ function ModeSwitch({ mode, disabled }: { mode: Mode; disabled: boolean }) {
 
 function ControlsCard({ mode }: { mode: Mode }) {
   const keys = useHeldKeys();
+  // World view while inside the HQ is the Dollhouse: no panning there.
+  const insideHq = useInterior().active;
+  const dollhouse = mode === "world" && insideHq;
   const [pref, setPref] = useState<Pref>(readPref);
   const [autoClosed, setAutoClosed] = useState(false);
   const timer = useRef<number | null>(null);
@@ -151,13 +155,15 @@ function ControlsCard({ mode }: { mode: Mode }) {
             <MouseIcon />
             <span>Drag to orbit</span>
           </li>
-          <li>
-            <MouseIcon right />
-            <span>Right-drag to pan</span>
-          </li>
+          {!dollhouse && (
+            <li>
+              <MouseIcon right />
+              <span>Right-drag to pan</span>
+            </li>
+          )}
           <li>
             <ScrollIcon />
-            <span>Zoom</span>
+            <span>{dollhouse ? "Scroll to zoom" : "Zoom"}</span>
           </li>
           <li>
             <Key>C</Key>

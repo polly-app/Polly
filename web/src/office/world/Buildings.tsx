@@ -40,6 +40,7 @@ import { detailCull } from "./detailCull";
 import { type EnvUniforms, glassMaterial } from "./glass";
 import { HQ_DOORWAY, HQ_PORCH_OPENINGS, hqPorch, hqPorchRoof } from "./hqEntrance";
 import { HQ_GRID } from "./hqGrid";
+import { CUT_OFF, CUT_PLANE } from "../interior/cutPlane";
 import { checkHqTiers } from "../interior/specialFloors";
 import { mulberry32 } from "./noise";
 import { pavingTexture } from "./textures";
@@ -502,7 +503,14 @@ function useProbes(towers: { probe: WebGLCubeRenderTarget; env: EnvUniforms; at:
     cubeCamera.renderTarget = tower.probe;
     cubeCamera.position.copy(tower.at);
     cubeCamera.updateMatrixWorld();
-    cubeCamera.update(gl, scene);
+    // The Dollhouse cut must not be baked into the reflections of the other towers.
+    const cut = CUT_PLANE.constant;
+    CUT_PLANE.constant = CUT_OFF;
+    try {
+      cubeCamera.update(gl, scene);
+    } finally {
+      CUT_PLANE.constant = cut;
+    }
     gl.shadowMap.autoUpdate = autoShadow;
     group.visible = true;
     tower.env.uEnvReady.value = 1;
@@ -529,23 +537,47 @@ const collideAndCull = (lot: Lot) => (mesh: Mesh | null) => {
 const cullOnly = (lot: Lot) => (mesh: Mesh | null) =>
   mesh && lot.style !== "hq" ? detailCull.registerObject(mesh, lot.x, lot.z, Math.max(lot.clear, lot.radius) + 4) : undefined;
 
+/** The parameters of the shared solid and light materials, so the HQ copies cannot drift from them. */
+const makeSolidMaterial = () => new MeshStandardMaterial({ vertexColors: true, roughness: 0.6, metalness: 0.1 });
+const makeLightMaterial = () => new MeshBasicMaterial({ vertexColors: true });
+
 export function Buildings() {
-  const { towers, paving, pavingMaterial, solidMaterial, lightMaterial } = useMemo(() => {
+  const { towers, paving, pavingMaterial } = useMemo(() => {
     const pavingMesh = new Mesher({ uv: 2, color: 3 });
+    const solidMaterial = makeSolidMaterial();
+    const lightMaterial = makeLightMaterial();
+    // The HQ has its own copies that the Dollhouse cut clips (CUT_PLANE). With the plane at
+    // CUT_OFF they draw exactly as the shared ones. Other lots keep the shared materials.
+    const hqSolidMaterial = makeSolidMaterial();
+    hqSolidMaterial.clippingPlanes = [CUT_PLANE];
+    const hqLightMaterial = makeLightMaterial();
+    hqLightMaterial.clippingPlanes = [CUT_PLANE];
     const towers = LOTS.map((lot) => {
+      const hq = lot.style === "hq";
       const parts = buildTower(lot, pavingMesh);
       const probe = new WebGLCubeRenderTarget(PROBE_SIZE, { type: HalfFloatType, generateMipmaps: true, minFilter: LinearMipmapLinearFilter });
       const at = new Vector3(lot.x, lot.baseY + lot.height * 0.45, lot.z);
       const env: EnvUniforms = { uEnv: { value: probe.texture }, uEnvPos: { value: at }, uEnvReady: { value: 0 } };
-      return { key: lot.seed, ...parts, material: glassMaterial(env), probe, env, at, solidRef: collideAndCull(lot), lightsRef: cullOnly(lot) };
+      const material = glassMaterial(env);
+      if (hq) material.clippingPlanes = [CUT_PLANE];
+      return {
+        key: lot.seed,
+        ...parts,
+        material,
+        solidMaterial: hq ? hqSolidMaterial : solidMaterial,
+        lightMaterial: hq ? hqLightMaterial : lightMaterial,
+        probe,
+        env,
+        at,
+        solidRef: collideAndCull(lot),
+        lightsRef: cullOnly(lot),
+      };
     });
     const map = pavingTexture();
     return {
       towers,
       paving: pavingMesh.geometry(),
       pavingMaterial: new MeshStandardMaterial({ map, vertexColors: true, roughness: 0.9 }),
-      lightMaterial: new MeshBasicMaterial({ vertexColors: true }),
-      solidMaterial: new MeshStandardMaterial({ vertexColors: true, roughness: 0.6, metalness: 0.1 }),
     };
   }, []);
   const groups = useRef<(Group | null)[]>([]);
@@ -556,8 +588,8 @@ export function Buildings() {
       {towers.map((t, i) => (
         <group key={t.key} ref={(g) => void (groups.current[i] = g)}>
           <mesh geometry={t.glass} material={t.material} castShadow receiveShadow ref={collide} />
-          <mesh geometry={t.solid} material={solidMaterial} castShadow receiveShadow ref={t.solidRef} />
-          {t.lights && <mesh geometry={t.lights} material={lightMaterial} ref={t.lightsRef} />}
+          <mesh geometry={t.solid} material={t.solidMaterial} castShadow receiveShadow ref={t.solidRef} />
+          {t.lights && <mesh geometry={t.lights} material={t.lightMaterial} ref={t.lightsRef} />}
         </group>
       ))}
       <mesh geometry={paving} material={pavingMaterial} receiveShadow />

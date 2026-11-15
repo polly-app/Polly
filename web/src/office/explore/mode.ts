@@ -1,6 +1,7 @@
 // Explore / world camera mode, shared between the scene, the toggle button and the native app.
 import { useSyncExternalStore } from "react";
 import { send, subscribe as bridgeSubscribe, type BridgeMessage } from "../../shared/bridge";
+import { interiorSession } from "../interior/interiorStore";
 import { exploreInput, releaseMouse } from "./input";
 
 export type Mode = "explore" | "world";
@@ -12,28 +13,36 @@ export function parseSetMode(msg: BridgeMessage): Mode | null {
   return msg.mode === "explore" || msg.mode === "world" ? msg.mode : null;
 }
 
-type Deps = { send(msg: BridgeMessage): void; onChange?(mode: Mode): void };
+type Deps = {
+  send(msg: BridgeMessage): void;
+  onChange?(mode: Mode): void;
+  /**
+   * True while a request for the world view must be ignored: the lift ride inside the HQ. Outside
+   * a ride (and inside the HQ otherwise) the world view means the Dollhouse.
+   */
+  worldBlocked?(): boolean;
+};
 
 export function createModeStore(deps: Deps) {
   let mode: Mode = "explore";
   let availability: Availability = "loading";
   /** True while the camera flies between the two modes; the world-view orbit waits for it. */
   let flying = false;
-  /** While true, requests for world view are ignored (the player is inside the HQ). */
-  let locked = false;
   const listeners = new Set<() => void>();
   const emit = () => listeners.forEach((l) => l());
+  const setMode = (next: Mode, bypassGate: boolean) => {
+    if (next === mode) return;
+    // The Ride_Gate: nothing changes, nothing is sent (`toggle` and `office.setMode` end up here).
+    if (next === "world" && !bypassGate && deps.worldBlocked?.()) return;
+    mode = next;
+    deps.onChange?.(next);
+    deps.send({ type: "office.mode", mode: next });
+    emit();
+  };
   const store = {
     get: () => mode,
     availability: () => availability,
     flying: () => flying,
-    isLocked: () => locked,
-    /** Keeps explore mode: `set("world")` (and so `toggle` and `office.setMode`) does nothing while locked. */
-    lockExplore(next: boolean) {
-      if (next === locked) return;
-      locked = next;
-      emit();
-    },
     setFlying(next: boolean) {
       if (next === flying) return;
       flying = next;
@@ -44,12 +53,7 @@ export function createModeStore(deps: Deps) {
       return () => listeners.delete(l);
     },
     set(next: Mode) {
-      if (next === mode) return;
-      if (next === "world" && locked) return;
-      mode = next;
-      deps.onChange?.(next);
-      deps.send({ type: "office.mode", mode: next });
-      emit();
+      setMode(next, false);
     },
     toggle() {
       if (availability === "failed") return;
@@ -58,9 +62,8 @@ export function createModeStore(deps: Deps) {
     setAvailability(a: Availability) {
       availability = a;
       if (a === "failed") {
-        // World view is the only mode left, so a lock must not hold the player in a broken explore.
-        locked = false;
-        store.set("world");
+        // World view is the only mode left, so the Ride_Gate must not hold the player in a broken explore.
+        setMode("world", true);
       }
       emit();
     },
@@ -70,6 +73,7 @@ export function createModeStore(deps: Deps) {
 
 export const modeStore = createModeStore({
   send,
+  worldBlocked: () => interiorSession.active && interiorSession.ride,
   onChange(mode) {
     exploreInput.enabled = mode === "explore";
     exploreInput.reset();
@@ -80,7 +84,6 @@ export const modeStore = createModeStore({
 export const useMode = () => useSyncExternalStore(modeStore.subscribe, modeStore.get);
 export const useAvailability = () => useSyncExternalStore(modeStore.subscribe, modeStore.availability);
 export const useFlying = () => useSyncExternalStore(modeStore.subscribe, modeStore.flying);
-export const useModeLocked = () => useSyncExternalStore(modeStore.subscribe, modeStore.isLocked);
 
 /** Listens for `office.setMode` from the native app, then says the page is ready for it. */
 export function wireBridge(store = modeStore): () => void {

@@ -247,27 +247,27 @@ Notes on the order:
   - Ensure all tests pass, ask the user if questions arise.
 
 - [ ] 8. Replace the explore lock with the Dollhouse state machine
-  - [ ] 8.1 Update the First_Spec documents affected by the replacement
+  - [x] 8.1 Update the First_Spec documents affected by the replacement
     - `hq-interior-lobby-lift-floors/requirements.md`: replace criteria 2.1 and 2.2 with a pointer to the Dollhouse of this spec (World requests are accepted inside the HQ and mean Dollhouse, except during a Ride). Amend criterion 2.3 for the `FOCUS_EVENT` exception while Dollhouse_Active. Update the "Future work" paragraph and the scope line that says the World_View is not available inside the HQ.
     - `hq-interior-lobby-lift-floors/design.md`: remove `lockExplore`, `isLocked`, `useModeLocked` and the disabled World radio from the `explore/mode.ts` and `explore/Hud.tsx` rows and from step 1 of the `InteriorRuntime` frame flow. Remove the error-boundary "unlock" wording. Replace Property 20 with a pointer to Property 11 of this spec and drop the `mode.lock.test.ts` entry from the Testing Strategy.
     - `hq-interior-lobby-lift-floors/tasks.md`: delete tasks 7.1 and 7.2 (leave 7.3 to 7.5 numbered as they are) and remove 7.1 and 7.2 from the Task Dependency Graph. Remove "mode lock" from the Overview phase 2 line, remove the unlock call from task 9.1 and the mode lock calls from task 9.2. Add a Notes line that the explore lock was replaced by `hq-ceo-office-dollhouse-amenity`.
     - Run `validate_spec_format` on each of the three edited files and fix any error.
     - _Requirements: 5.1, 17.3_
 
-  - [ ] 8.2 Create `interior/dollhouseState.ts` (pure)
+  - [x] 8.2 Create `interior/dollhouseState.ts` (pure)
     - `ModeCtx`, `isDollhouse`, `worldRequestAllowed`, `rideStartAllowed`, `DollEvent` and the reducer `step(ctx, event)` for `worldRequest`, `exploreRequest`, `focus`, `enter`, `exit`, `rideStart`, `rideEnd` and `errorExit`, with the rules and the invariant `ride => interiorActive && mode === "explore"` from the design. With `interiorActive` false it reproduces the original `modeStore` transitions.
     - _Requirements: 5.4, 5.5, 5.7, 5.9, 6.11, 6.13, 6.16_
 
-  - [ ] 8.3 Add the world gate to `explore/mode.ts` and the Dollhouse mirror to `interior/interiorStore.ts`
+  - [x] 8.3 Add the world gate to `explore/mode.ts` and the Dollhouse mirror to `interior/interiorStore.ts`
     - `mode.ts`: add `Deps.worldBlocked?(): boolean`. `set("world")` returns before changing state, calling `onChange` or calling `send` when it is true. `setAvailability("failed")` bypasses the gate. The singleton passes `worldBlocked: () => interiorSession.active && interiorSession.ride`. Provide no `lockExplore`, `isLocked` or `useModeLocked`. The `office.mode` and `office.setMode` shapes do not change.
     - `interiorStore.ts`: add `dollhouse: boolean` and the action `setDollhouse`, expose both on `interiorSession`, and refuse `startRide` while `dollhouse` is true. `mode.ts` imports `interiorSession`, never the reverse.
     - _Requirements: 5.1, 5.2, 5.3, 5.4, 5.5, 5.8, 5.10, 6.11_
 
-  - [ ] 8.4 Enable the HUD World radio inside the HQ in `explore/Hud.tsx`
+  - [x] 8.4 Enable the HUD World radio inside the HQ in `explore/Hud.tsx`
     - Set `disabled={ride}` on the World radio, with `ride` from `useInterior()`. Keep the label "World". While Dollhouse_Active, the controls card shows "Drag to orbit", "Scroll to zoom" and "C walk around as you" instead of the pan hint.
     - _Requirements: 5.2, 5.6_
 
-  - [ ]* 8.5 Write property test for the Dollhouse state machine
+  - [x]* 8.5 Write property test for the Dollhouse state machine
     - Create `interior/__tests__/dollhouse.state.test.ts`.
     - **Property 10: The Dollhouse state machine keeps its invariants**
     - **Validates: Requirements 5.7, 5.9, 6.11, 6.13, 6.16**
@@ -277,20 +277,20 @@ Notes on the order:
     - **Property 11: The mode store follows the Ride_Gate model**
     - **Validates: Requirements 5.3, 5.4, 5.5, 5.8, 5.10, 17.3**
 
-- [ ] 9. Cut plane and HQ-only clipping materials
-  - [ ] 9.1 Create `interior/cutPlane.ts`
+- [x] 9. Cut plane and HQ-only clipping materials
+  - [x] 9.1 Create `interior/cutPlane.ts`
     - Export `CUT_OFF = 1e6`, `CUT_PLANE = new Plane(new Vector3(0, -1, 0), CUT_OFF)` and the pure `cutConstant(dollhouse, level, baseY)` (`baseY + ceilingY(level, 0)` when true, else `CUT_OFF`). Import `three`, not React.
     - _Requirements: 6.2, 6.3, 6.4, 6.5_
 
-  - [ ] 9.2 Give the HQ its own clipping materials in `world/Buildings.tsx`
+  - [x] 9.2 Give the HQ its own clipping materials in `world/Buildings.tsx`
     - For `lot.style === "hq"` only: build `hqSolidMaterial` and `hqLightMaterial` as copies of the shared `solidMaterial` and `lightMaterial` (same parameters) plus `clippingPlanes = [CUT_PLANE]`, and use them for tower 0. Set `clippingPlanes = [CUT_PLANE]` on the glass material of tower 0. Other lots keep the shared materials. With `CUT_PLANE.constant` at `CUT_OFF` the output is unchanged.
     - _Requirements: 6.2, 6.5, 6.7, 16.3_
 
-  - [ ] 9.3 Disable the cut around reflection probe renders in `world/Buildings.tsx`
+  - [x] 9.3 Disable the cut around reflection probe renders in `world/Buildings.tsx`
     - In `useProbes`, set `CUT_PLANE.constant = CUT_OFF` before each probe render and restore the previous value after it, so a clipped HQ is never baked into other towers' reflections (design finding D13).
     - _Requirements: 6.5, 6.7, 16.3_
 
-  - [ ]* 9.4 Write property test for the cut plane
+  - [x]* 9.4 Write property test for the cut plane
     - Create `interior/__tests__/cutPlane.test.ts`.
     - **Property 13: The cut plane keeps exactly the geometry at and below the current ceiling**
     - **Validates: Requirements 6.2, 6.3, 6.4, 6.5**

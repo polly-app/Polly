@@ -11,7 +11,7 @@ This feature lets the user walk into the HQ tower (`LOTS[0]` in `web/src/office/
 
 The interior is driven by about 8 local demo agents. Each demo agent has a department and a busy or idle status. Each agent's `deskId` is persisted in `localStorage`, following the pattern of `web/src/office/characters/store.ts`. This feature adds no backend routes and no `/ws` messages.
 
-**Future work (separate spec, not in this document):** the CEO office and its tablet entry, the dollhouse view, the amenity floor, and Halloween dressing of the interior. The Lift_Tablet entry list and the Palette in this feature are designed as data, so that the CEO entry and a Halloween re-skin can be added later. This document defines no behavior for those items.
+**Separate spec (`hq-ceo-office-dollhouse-amenity`, not in this document):** the CEO office and its tablet entry, the dollhouse view, the amenity floor, and Halloween dressing of the interior. The Lift_Tablet entry list and the Palette in this feature are designed as data, so that the CEO entry and a Halloween re-skin are added there. This document defines no behavior for those items, except that the Dollhouse replaces the explore lock that an earlier version of Requirement 2 described.
 
 **Boundary with `character-explore-and-ui-revamp`.** That spec owns Explore_Mode, the Player_Character, the movement controller, the outdoor Follow_Camera, the Mode_Toggle, the `office.mode` / `office.setMode` bridge messages, and the native shell. This feature reuses them and adds interior behavior that is active only while the Player_Character is inside the HQ. This feature does not change outdoor behavior, native Swift code, or those bridge messages.
 
@@ -21,7 +21,7 @@ Assumptions made in this document, to be confirmed in design:
 
 - Level 0 is the lobby. Office floors are levels 1 and higher. `layoutFloor` applies to levels 1 and higher only. The lobby is a hand-authored interior.
 - Every floor, including the lobby, has the lift in the same horizontal position (the fixed core).
-- While inside the HQ, the Office_Scene stays in Explore_Mode. The World_View, which would show the interior from outside through walls, is not available until the dollhouse view exists.
+- While inside the HQ, a request for the World_View is accepted and shows the Dollhouse of `hq-ceo-office-dollhouse-amenity`, except during a Ride, when it is ignored.
 - A development-only panel is needed for the seed slider and for adding and removing demo agents, because 8 demo agents fit on one floor and cannot otherwise exercise automatic floor addition and removal.
 
 ## Glossary
@@ -99,9 +99,9 @@ Assumptions made in this document, to be confirmed in design:
 
 #### Acceptance Criteria
 
-1. WHILE Interior_Active is true, THE Office_Scene SHALL keep Explore_Mode active.
-2. WHILE Interior_Active is true, WHEN the user presses `C`, activates the Mode_Toggle, or the native app sends an `office.setMode` message with `mode` equal to `"world"`, THE Office_Scene SHALL keep Explore_Mode, SHALL NOT call the Bridge `send` function for that request, and SHALL leave the current mode unchanged.
-3. WHILE Interior_Active is true, WHEN the `FOCUS_EVENT` fires, THE Office_Scene SHALL keep the Follow_Camera behind the Player_Character inside the Interior.
+1. WHILE Interior_Active is true, WHEN the user presses `C`, activates the Mode_Toggle, or the native app sends an `office.setMode` message with `mode` equal to `"world"`, THE Office_Scene SHALL accept the request and treat it as a request for the Dollhouse defined in `hq-ceo-office-dollhouse-amenity` (Requirement 5), with the same `office.mode` message as outdoors. This criterion replaces the explore lock that an earlier version of this document required here.
+2. WHILE Interior_Active is true and a Ride is in progress, WHEN a request for the World_View arrives as in criterion 1, THE Office_Scene SHALL keep Explore_Mode, SHALL NOT call the Bridge `send` function for that request, and SHALL leave the current mode unchanged (the Ride_Gate of `hq-ceo-office-dollhouse-amenity`, Requirement 5).
+3. WHILE Interior_Active is true and the Dollhouse is not active, WHEN the `FOCUS_EVENT` fires, THE Office_Scene SHALL keep the Follow_Camera behind the Player_Character inside the Interior. WHILE the Dollhouse is active, WHEN the `FOCUS_EVENT` fires, THE Office_Scene SHALL instead set the mode to `"explore"` (`hq-ceo-office-dollhouse-amenity`, Requirement 5.7).
 4. WHILE Interior_Active is false, THE Office_Scene SHALL apply the outdoor behavior of `character-explore-and-ui-revamp` without change, including the mode toggle, the Follow_Camera defaults and the `office.mode` / `office.setMode` messages.
 5. THE Office_Scene SHALL load the HQ interior code and data without adding any native Swift change, any backend route, or any `/ws` message type.
 
