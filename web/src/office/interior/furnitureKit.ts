@@ -55,6 +55,7 @@ export const FURNITURE_TYPES: readonly FurnitureType[] = [
   "credenza",
   "bookcase",
   "sideTable",
+  "rugLarge",
 ];
 
 /** A monitor stands on a desk: its geometry starts at this height (the desk top). */
@@ -193,6 +194,11 @@ const BUILDERS: Record<FurnitureType, Builder> = {
   },
   rug: (p, w, d, h) => [cube(p.rug, [-w / 2, w / 2], [0, h], [-d / 2, d / 2])],
   rugAlt: (p, w, d, h) => [cube(p.rugAlt, [-w / 2, w / 2], [0, h], [-d / 2, d / 2])],
+  // A large wool rug with a border in the darker tone.
+  rugLarge: (p, w, d, h) => [
+    cube(p.rugAlt, [-w / 2, w / 2], [0, h - 0.002], [-d / 2, d / 2]),
+    cube(p.rug, [-w / 2 + 0.18, w / 2 - 0.18], [0, h], [-d / 2 + 0.18, d / 2 - 0.18]),
+  ],
   armchair: (p, w, d, h) => [
     cube(p.sofaAlt, [-w / 2, w / 2], [0.1, 0.42], [-d / 2, d / 2]),
     cube(p.sofaAlt, [-w / 2, w / 2], [0.42, h], [-d / 2, -d / 2 + 0.18]),

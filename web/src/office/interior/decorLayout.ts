@@ -69,7 +69,7 @@ export function selectDecor(layout: FloorLayout): { props: DecorProp[]; cords: C
     }
   }
 
-  if (layout.level === CEO_LEVEL) ceoDecor(layout, props);
+  if (layout.level === CEO_LEVEL) ceoDecor(layout, props, cords, ceiling);
   const off = 0.02;
   const { core } = liftFrame(layout.level);
   const sideZ = (core.z0 + core.z1) / 2;
@@ -92,11 +92,12 @@ function on(p: FloorLayout["furniture"][number], name: DecorName, a: number, b: 
 }
 
 /**
- * The CEO suite's styling: a lamp on the desk, objects and books on the credenzas, art leaning on
- * the library credenza, books and vases in the bookcases, plants on the side and coffee tables,
- * floor lamps by the sofa and the reading chair.
+ * The CEO suite's styling: lamps on the desks and the credenza behind the CEO, objects and books
+ * on the credenzas with art leaning on them, books and vases in the bookcases, art on the Core's
+ * side faces above the bookcases, plants on the side and coffee tables, floor lamps by the sofas
+ * and the reading chairs, pendants over the coffee bar.
  */
-function ceoDecor(layout: FloorLayout, props: DecorProp[]): void {
+function ceoDecor(layout: FloorLayout, props: DecorProp[], cords: Cord[], ceiling: number): void {
   const shelves = [0.47, 0.92, 1.37];
   let k = 0;
   for (const p of layout.furniture) {
@@ -105,11 +106,23 @@ function ceoDecor(layout: FloorLayout, props: DecorProp[]): void {
         props.push(on(p, "desk_lamp", -1.2, 0.75, p.height, 0.5));
         props.push(on(p, "books", -0.75, 0.85, p.height, 0.15));
         break;
+      case "desk":
+        props.push(on(p, "desk_lamp", -0.62, 0.2, p.height, 0.4));
+        props.push(on(p, "plant_pot", 0.62, 0.22, p.height));
+        break;
       case "credenza":
+        if (p.cell === "executive") {
+          // Behind the CEO: a lamp at each end, art leaning in the middle, a vase.
+          props.push(on(p, "desk_lamp", -0.78, 0.02, p.height, Math.PI));
+          props.push(on(p, "desk_lamp", 0.78, 0.02, p.height, Math.PI));
+          props.push(on(p, "art_2", 0, -0.1, p.height));
+          props.push(on(p, "vase_brass", 0.42, 0.05, p.height));
+          break;
+        }
         props.push(on(p, "bust", -0.62, 0, p.height, 0.4));
         props.push(on(p, "books", 0.05, 0.02, p.height));
         props.push(on(p, "vase_brass", 0.68, 0, p.height));
-        if (p.cell === "library") props.push(on(p, "art_2", 0.05, -0.12, p.height, 0));
+        if (p.cell === "library" || p.cell === "boardroom") props.push(on(p, "art_2", 0.05, -0.12, p.height, 0));
         break;
       case "bookcase": {
         // Books in two cubes and a vase in a third, a different pick per bookcase.
@@ -122,7 +135,7 @@ function ceoDecor(layout: FloorLayout, props: DecorProp[]): void {
       }
       case "sideTable":
         props.push(on(p, p.cell === "lounge" ? "plant_pot" : "vase_2", 0, 0, p.height));
-        if (p.cell === "library") props.push(on(p, "floor_lamp", 0.5, 0.45, 0));
+        if (p.cell !== "lounge") props.push(on(p, "floor_lamp", 0.1, 0.55, 0));
         break;
       case "coffeeTable":
         props.push(on(p, "plant_pot", 0.25, 0, p.height));
@@ -131,6 +144,21 @@ function ceoDecor(layout: FloorLayout, props: DecorProp[]): void {
       case "leatherSofa":
         props.push(on(p, "floor_lamp", 1.32, 0.1, 0));
         break;
+      case "kitchenCounter":
+        if (p.cell !== "bar") break;
+        props.push(on(p, "vase_brass", -0.8, 0, p.height));
+        props.push(on(p, "plant_pot", 0.85, 0, p.height));
+        for (const a of [-0.7, 0.7]) {
+          const lamp = on(p, "pendant", a, 0, PENDANT_LOW);
+          props.push(lamp);
+          cords.push({ x: lamp.x, z: lamp.z, y0: PENDANT_LOW + PENDANT_H, y1: ceiling });
+        }
+        break;
     }
   }
+  // Art on the Core's side faces, above the bookcases.
+  const { core } = liftFrame(layout.level);
+  const z = core.z0 + 1.85;
+  props.push({ name: "art_2", x: core.x1 + 0.02, y: 1.95, z, yaw: Math.PI / 2 });
+  props.push({ name: "art_2", x: core.x0 - 0.02, y: 1.95, z, yaw: -Math.PI / 2 });
 }

@@ -10,7 +10,18 @@ export type Rect = { x0: number; z0: number; x1: number; z1: number };
  */
 export type GridCellId = "c00" | "c10" | "c20" | "c01" | "c11" | "c21" | "c02" | "c12" | "c22";
 /** The named zones of the two special floors (the Amenity floor and the CEO office). */
-export type SpecialZoneId = "cafeteria" | "meetingA" | "meetingB" | "gameRoom" | "executive" | "lounge" | "boardroom" | "library" | "common";
+export type SpecialZoneId =
+  | "cafeteria"
+  | "meetingA"
+  | "meetingB"
+  | "gameRoom"
+  | "executive"
+  | "lounge"
+  | "boardroom"
+  | "library"
+  | "assistant"
+  | "bar"
+  | "common";
 export type CellId = GridCellId | SpecialZoneId;
 export type ZoneType =
   | "open"
@@ -25,7 +36,8 @@ export type ZoneType =
   | "focus"
   | "library"
   | "arrival"
-  | "commons";
+  | "commons"
+  | "bar";
 export type FurnitureType =
   | "desk"
   | "chair"
@@ -58,7 +70,8 @@ export type FurnitureType =
   | "guestChair"
   | "credenza"
   | "bookcase"
-  | "sideTable";
+  | "sideTable"
+  | "rugLarge";
 
 /** `L{level}-D{ordinal padded to two digits}`, for example "L3-D07". */
 export type DeskId = `L${number}-D${string}`;

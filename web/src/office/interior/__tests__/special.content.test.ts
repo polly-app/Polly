@@ -16,9 +16,13 @@ describe("CEO office content", () => {
     expect(count(ceo, "executiveDesk")).toBe(1);
     expect(count(ceo, "executiveChair")).toBe(1);
     expect(count(ceo, "guestChair", "executive")).toBe(2);
-    expect(count(ceo, "leatherSofa", "lounge")).toBe(1);
-    expect(count(ceo, "loungeChair", "lounge")).toBe(2);
+    expect(count(ceo, "leatherSofa", "lounge")).toBe(2);
+    expect(count(ceo, "loungeChair")).toBeGreaterThanOrEqual(2);
     expect(count(ceo, "coffeeTable", "lounge")).toBe(1);
+    expect(count(ceo, "rugLarge", "lounge")).toBe(1);
+    expect(count(ceo, "desk", "assistant")).toBe(1);
+    expect(count(ceo, "kitchenCounter", "bar")).toBe(1);
+    expect(count(ceo, "stool", "bar")).toBe(3);
     expect(count(ceo, "meetingTable", "boardroom")).toBe(1);
     expect(count(ceo, "chair", "boardroom")).toBe(8);
     expect(count(ceo, "bookcase")).toBeGreaterThanOrEqual(4);
@@ -83,7 +87,7 @@ describe("special layouts", () => {
   it("use the footprint sizes of the furniture module", () => {
     for (const level of [26, 27] as const) {
       for (const p of specialLayout(level).furniture) {
-        if (p.type === "monitor" || p.type === "executiveChair" || p.type === "rug" || p.type === "rugAlt") expect(p.footprint).toBeNull();
+        if (["monitor", "executiveChair", "rug", "rugAlt", "rugLarge"].includes(p.type)) expect(p.footprint).toBeNull();
         else expect(p.footprint).toEqual(footprintOf(p.type, p.x, p.z, p.rot, p.yaw));
       }
     }

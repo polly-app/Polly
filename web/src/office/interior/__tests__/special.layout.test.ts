@@ -131,7 +131,10 @@ describe("special layouts", () => {
       expect(p.partition).toBe(true);
       expect(p.height).toBe(2.7);
     }
-    expect(specialLayout(27).walkable.blockers.filter((b) => b.partition)).toHaveLength(0);
+    // The CEO suite's glass meeting room: three glass walls (the facade closes the fourth side).
+    const ceo = specialLayout(27).walkable.blockers.filter((b) => b.partition);
+    expect(ceo).toHaveLength(3);
+    for (const p of ceo) expect(p.glass).toBe(true);
   });
 
   it("catch every injected fault", () => {

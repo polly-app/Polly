@@ -44,14 +44,17 @@ export function bigWindowSpan(): { x0: number; x1: number; z: number } {
 // --- CEO office (level 27) -------------------------------------------------------------------
 
 /**
- * The CEO suite. The lift opens on the back face; across the room the CEO sits at the L-desk with
- * the Big_Window and the city behind, facing the lift, two leather guest chairs in front. West: a
- * lounge facing the Wall_Screen (leather sofa, two lounge chairs angled in, a rug, a coffee table,
- * a side table). East: a meeting table for six with a credenza against the glass. Bookcases on
- * both side faces of the Core, a reading chair and a credenza in the back corners, plants.
+ * The CEO suite, zoned so that no stretch of floor is left bare. Out of the lift (back face): the
+ * assistant's desk on one side of the aisle and a waiting bench on the other. Across the room the
+ * CEO sits at the L-desk facing the lift, with a library wall of bookcases and a credenza in front
+ * of the Big_Window behind. West: a large lounge (two leather sofas face to face on a big rug,
+ * a lounge chair, side tables, lamps) facing the media wall, and a reading nook by the window.
+ * East: a glass-walled meeting room, a coffee bar with stools by the window, and a credenza that
+ * divides the meeting room from the library corner. Bookcases line both side faces of the Core.
  */
 function ceoFurniture(): Placement[] {
   const p = (type: Placement["type"], x: number, z: number, rot: Rot, cell: CellId, yaw?: number) => place(type, x, z, rot, cell, yaw);
+  const Q = Math.PI / 2;
   const out: Placement[] = [
     // Executive desk, the CEO facing -z (the room and the lift) with the window behind.
     p("rug", 0, 5.4, 0, "executive"),
@@ -60,28 +63,55 @@ function ceoFurniture(): Placement[] {
     p("monitor", -0.15, 6.02, 0, "executive"),
     p("guestChair", -0.78, 4.5, 0, "executive", 0.2),
     p("guestChair", 0.78, 4.5, 0, "executive", -0.2),
-    p("tallPlant", -5.2, 8.6, 0, "executive"),
-    p("tallPlant", 5.2, 8.6, 0, "executive"),
-    // The walk from the lift to the desk: a rug, planters either side, plants at the Core.
-    p("rug", 0, 1.6, 1, "common"),
-    p("planter", -2.4, 1.6, 1, "common"),
-    p("planter", 2.4, 1.6, 1, "common"),
+    // The library wall behind the desk: a low credenza in the middle (the view stays open) between
+    // two bookcases, tall plants at the ends.
+    p("credenza", 0, 9.6, 2, "executive"),
+    p("bookcase", -2.3, 9.62, 2, "executive"),
+    p("bookcase", 2.3, 9.62, 2, "executive"),
+    p("tallPlant", -3.6, 9.0, 0, "executive"),
+    p("tallPlant", 3.6, 9.0, 0, "executive"),
+    // Arrival: the assistant's desk east of the aisle, a waiting bench west of it, plants at the Core.
+    p("desk", 3.3, -3.3, 3, "assistant"),
+    p("monitor", 3.12, -3.3, 1, "assistant"),
+    p("chair", 4.12, -3.3, 3, "assistant"),
+    p("sofa", -3.3, -3.3, 1, "assistant"),
     p("tallPlant", -3.3, -5.2, 0, "common"),
     p("tallPlant", 3.3, -5.2, 0, "common"),
-    // Lounge, facing the screen wall in front of the west glass.
+    // On the walk from the lift to the desk: a sitting group on a big rug, framed by two planters.
+    p("rugLarge", 0, 1.4, 0, "common"),
+    p("coffeeTable", 0, 1.4, 0, "common"),
+    p("armchair", -1.35, 1.4, 1, "common"),
+    p("armchair", 1.35, 1.4, 3, "common"),
+    p("planter", -2.4, 1.4, 1, "common"),
+    p("planter", 2.4, 1.4, 1, "common"),
+    // Lounge: two leather sofas face to face on a big rug, a lounge chair closing the group, side
+    // tables at the sofa ends, all facing the media wall in front of the west glass.
     p("wallScreen", -10.03, 0, 1, "lounge"),
-    p("rug", -7.3, 0, 1, "lounge"),
-    p("leatherSofa", -5.6, 0, 3, "lounge"),
-    p("coffeeTable", -7.4, 0, 1, "lounge"),
-    p("loungeChair", -7.7, -2.15, 0, "lounge", -0.35),
-    p("loungeChair", -7.7, 2.15, 2, "lounge", Math.PI + 0.35),
-    p("sideTable", -5.6, 1.6, 0, "lounge"),
-    p("plant", -9.0, -3.3, 0, "lounge"),
-    // Meeting table for six, a credenza against the east glass.
-    p("rugAlt", 6.6, 1.0, 1, "boardroom"),
-    p("meetingTable", 6.6, 1.0, 1, "boardroom"),
-    p("credenza", 9.6, 1.0, 3, "boardroom"),
-    p("plant", 9.0, -2.4, 0, "boardroom"),
+    p("rugLarge", -6.5, 0, 1, "lounge"),
+    p("leatherSofa", -6.4, -1.75, 0, "lounge"),
+    p("leatherSofa", -6.4, 1.75, 2, "lounge"),
+    p("coffeeTable", -6.4, 0, 1, "lounge"),
+    p("loungeChair", -4.15, 0, 3, "lounge", -Q),
+    p("sideTable", -7.85, -1.75, 0, "lounge"),
+    p("sideTable", -7.85, 1.75, 0, "lounge"),
+    p("plant", -9.2, -3.2, 0, "lounge"),
+    p("plant", -9.2, 3.2, 0, "lounge"),
+    // A planter dividing the lounge from the reading nook, and the nook by the window.
+    p("planter", -6.2, 3.7, 0, "common"),
+    p("rugAlt", -5.8, 6.1, 0, "common"),
+    p("loungeChair", -6.9, 6.1, 1, "common", Q),
+    p("loungeChair", -4.7, 6.1, 3, "common", -Q),
+    p("sideTable", -5.8, 6.1, 0, "common"),
+    p("tallPlant", -6.4, 8.2, 0, "common"),
+    // The glass meeting room on the east side (its walls come from ceoPartitions).
+    p("rugAlt", 7.45, 0.9, 1, "boardroom"),
+    p("meetingTable", 7.45, 0.9, 1, "boardroom"),
+    p("credenza", 9.62, 0.9, 3, "boardroom"),
+    // Coffee bar by the east window: a counter with three stools and a fridge.
+    p("kitchenCounter", 6.6, 6.4, 3, "bar"),
+    p("fridge", 6.6, 8.15, 3, "bar"),
+    // A low credenza dividing the meeting room from the library corner.
+    p("credenza", 6.8, -3.4, 0, "common"),
     // The library either side of the Core.
     p("bookcase", -4.23, -8.9, 3, "library"),
     p("bookcase", -4.23, -7.6, 3, "library"),
@@ -93,20 +123,35 @@ function ceoFurniture(): Placement[] {
     p("sideTable", 7.4, -7.9, 0, "library"),
     p("tallPlant", 5.4, -9.2, 0, "library"),
   ];
-  for (const z of [0.2, 1.0, 1.8]) {
-    out.push(p("chair", 5.62, z, 1, "boardroom"));
-    out.push(p("chair", 7.58, z, 3, "boardroom"));
+  for (const z of [0.1, 0.9, 1.7]) {
+    out.push(p("chair", 6.47, z, 1, "boardroom"));
+    out.push(p("chair", 8.43, z, 3, "boardroom"));
   }
-  out.push(p("chair", 6.6, -0.6, 0, "boardroom"));
-  out.push(p("chair", 6.6, 2.6, 2, "boardroom"));
+  out.push(p("chair", 7.45, -0.7, 0, "boardroom"));
+  out.push(p("chair", 7.45, 2.5, 2, "boardroom"));
+  for (const z of [5.6, 6.4, 7.2]) out.push(p("stool", 5.75, z, 1, "bar"));
   return out;
+}
+
+/** The glass meeting room: north and south walls to the facade, a west wall with a 1.6 m door. */
+function ceoPartitions(): Blocker[] {
+  const t = PARTITION_THICKNESS / 2;
+  const west = 5.0;
+  const east = 9.9;
+  return [
+    wall(west - t, -1.8 - t, east, -1.8 + t),
+    wall(west - t, 3.6 - t, east, 3.6 + t),
+    wall(west - t, -1.8 - t, west + t, 1.95),
+  ];
 }
 
 const ceoZones = (): Zone[] => [
   { cell: "executive", type: "executive", rect: rect(-3.2, 3.6, 3.2, 9.8), approach: [1.9, 3.9] },
-  { cell: "lounge", type: "lounge", rect: rect(-10.0, -3.4, -4.6, 3.4), approach: [-4.9, -2.4] },
-  { cell: "boardroom", type: "meetingRoom", rect: rect(4.6, -1.4, 9.95, 3.4), approach: [4.95, -1.0] },
+  { cell: "lounge", type: "lounge", rect: rect(-10.0, -3.4, -3.6, 3.0), approach: [-4.6, -2.7] },
+  { cell: "boardroom", type: "meetingRoom", rect: rect(5.06, -1.74, 9.9, 3.54), approach: [5.6, 2.9] },
   { cell: "library", type: "library", rect: rect(4.0, -10.0, 8.2, -5.9), approach: [5.0, -6.2] },
+  { cell: "assistant", type: "arrival", rect: rect(1.6, -4.0, 4.8, -1.6), approach: [2.3, -1.7] },
+  { cell: "bar", type: "bar", rect: rect(4.6, 4.8, 7.4, 8.9), approach: [5.0, 4.95] },
 ];
 
 // --- Amenity floor (level 26) ----------------------------------------------------------------
@@ -210,7 +255,7 @@ export function specialLayout(level: SpecialLevel): FloorLayout {
     furniture,
     desks: [],
     walkable: {
-      blockers: [...coreBlockers(lift, clearHeight(level)), ...columnBlockers(plateFor(level), clearHeight(level)), ...(amenity ? amenityPartitions() : []), ...furnitureBlockers(furniture)],
+      blockers: [...coreBlockers(lift, clearHeight(level)), ...columnBlockers(plateFor(level), clearHeight(level)), ...(amenity ? amenityPartitions() : ceoPartitions()), ...furnitureBlockers(furniture)],
       extensions: [],
     },
     liftLobby: { ...lift.liftLobby },
@@ -369,7 +414,10 @@ export function validateSpecialLayout(layout: FloorLayout): string[] {
     need(count("executiveChair", "executive") === 1, "the CEO office needs one executive chair");
     need(count("guestChair", "executive") >= 2, "the CEO office needs two guest chairs");
     need(count("sofa") + count("leatherSofa") >= 1, "the CEO office needs a sofa");
-    need(count("loungeChair", "lounge") >= 2, "the CEO lounge needs two lounge chairs");
+    need(count("leatherSofa", "lounge") >= 2 && count("loungeChair") >= 2, "the CEO lounge needs two sofas and the floor two lounge chairs");
+    need(count("kitchenCounter", "bar") >= 1 && count("stool", "bar") >= 2, "the CEO office needs a coffee bar with stools");
+    need(count("desk", "assistant") >= 1, "the CEO office needs the assistant's desk");
+    need(layout.walkable.blockers.filter((b) => b.partition && b.glass).length >= 3, "the CEO meeting room needs its glass walls");
     need(count("bookcase") >= 2 && count("credenza") >= 1, "the CEO office needs bookcases and a credenza");
     need(count("meetingTable") >= 1 && count("chair", "boardroom") >= 6, "the CEO office needs a meeting table for six");
     need(count("coffeeTable") >= 1, "the CEO office needs a coffee table");
