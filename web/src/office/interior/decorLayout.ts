@@ -18,12 +18,13 @@ export type Cord = { x: number; z: number; y0: number; y1: number };
 export const PENDANT_LOW = 1.95;
 export const PENDANT_H = 0.62;
 
-/** Pendants over each kind of table, along its length (local x, metres from its centre). */
-const PENDANTS: Partial<Record<FurnitureType, number[]>> = {
-  meetingTable: [-0.6, 0.6],
-  diningTable: [0],
-  receptionDesk: [-0.8, 0.8],
-  executiveDesk: [0],
+/** Pendants over each kind of table, at (x, z) in its own frame, metres from its centre. */
+const PENDANTS: Partial<Record<FurnitureType, [number, number][]>> = {
+  meetingTable: [[-0.6, 0], [0.6, 0]],
+  diningTable: [[0, 0]],
+  receptionDesk: [[-0.8, 0], [0.8, 0]],
+  // Over the main run of the L-desk.
+  executiveDesk: [[-0.7, 0.62], [0.7, 0.62]],
 };
 
 const COS = [1, 0, -1, 0] as const;
@@ -36,9 +37,9 @@ export function selectDecor(layout: FloorLayout): { props: DecorProp[]; cords: C
   const low = layout.level === 0 ? 2.6 : PENDANT_LOW;
 
   for (const p of layout.furniture) {
-    for (const a of PENDANTS[p.type] ?? []) {
-      const x = p.x + COS[p.rot] * a;
-      const z = p.z - SIN[p.rot] * a;
+    for (const [a, b] of PENDANTS[p.type] ?? []) {
+      const x = p.x + COS[p.rot] * a + SIN[p.rot] * b;
+      const z = p.z - SIN[p.rot] * a + COS[p.rot] * b;
       props.push({ name: "pendant", x, y: low, z, yaw: 0 });
       cords.push({ x, z, y0: low + PENDANT_H, y1: ceiling });
     }
@@ -51,7 +52,9 @@ export function selectDecor(layout: FloorLayout): { props: DecorProp[]; cords: C
       }
     }
     if (p.type === "executiveDesk") {
-      props.push({ name: "laptop", x: p.x + COS[p.rot] * 0.45, y: p.height, z: p.z - SIN[p.rot] * 0.45, yaw: (p.rot * Math.PI) / 2 + Math.PI });
+      // On the main run, right of the monitor, open toward the CEO.
+      const [lx, lz] = [0.95, 0.5];
+      props.push({ name: "laptop", x: p.x + COS[p.rot] * lx + SIN[p.rot] * lz, y: p.height, z: p.z - SIN[p.rot] * lx + COS[p.rot] * lz, yaw: (p.rot * Math.PI) / 2 + Math.PI });
     }
     if (p.type === "sofa") {
       // A floor lamp just past one end of every sofa.

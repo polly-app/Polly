@@ -27,7 +27,8 @@ export type DressingProp = {
 const ON_TOP: Partial<Record<FurnitureType, { dx: number; dz: number; scale: number }>> = {
   // A desk's person sits on its -z side and the monitor stands at +0.18: the pumpkin goes to the side.
   desk: { dx: 0.58, dz: 0.12, scale: 1 },
-  executiveDesk: { dx: 0.62, dz: 0.15, scale: 1.15 },
+  // On the L's return, away from the monitor.
+  executiveDesk: { dx: -1.12, dz: -0.55, scale: 1.15 },
   receptionDesk: { dx: 1.05, dz: 0, scale: 1.3 },
 };
 /** A floor pumpkin beside each tall plant. */

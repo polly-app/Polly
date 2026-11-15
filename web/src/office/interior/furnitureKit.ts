@@ -47,6 +47,7 @@ export const FURNITURE_TYPES: readonly FurnitureType[] = [
   "whiteboard",
   "stool",
   "kiosk",
+  "executiveChair",
 ];
 
 /** A monitor stands on a desk: its geometry starts at this height (the desk top). */
@@ -267,6 +268,8 @@ const BUILDERS: Record<FurnitureType, Builder> = {
     paint(new CylinderGeometry(0.025, 0.025, h - 0.06, 6, 1).translate(0, (h - 0.06) / 2, 0), p.metal),
     paint(new CylinderGeometry(w / 2 - 0.04, w / 2 - 0.02, 0.03, 10, 1).translate(0, 0.015, 0), p.metal),
   ],
+  // Only drawn while the leather chair's model loads: an office chair, taller.
+  executiveChair: (p, w, d, h) => BUILDERS.chair(p, w * 0.8, d * 0.8, h),
   // The lobby directory: a slim totem whose screen (drawn separately) faces +z.
   kiosk: (p, w, d, h) => [
     cube(p.metal, [-w / 2, w / 2], [0, 0.08], [-d / 2, d / 2]),

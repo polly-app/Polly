@@ -42,9 +42,10 @@ export function bigWindowSpan(): { x0: number; x1: number; z: number } {
 function ceoFurniture(): Placement[] {
   const p = (type: Placement["type"], x: number, z: number, rot: Rot, cell: CellId) => place(type, x, z, rot, cell);
   return [
-    p("executiveDesk", 0, -7.4, 2, "executive"),
-    p("monitor", 0, -7.55, 0, "executive"),
-    p("chair", 0, -6.5, 2, "executive"),
+    // The CEO sits with the Big_Window and the city behind, facing the room.
+    p("executiveDesk", 0, -7.6, 0, "executive"),
+    p("executiveChair", 0, -8.07, 0, "executive"),
+    p("monitor", 0.15, -6.92, 2, "executive"),
     p("sofa", -5.45, 0, 3, "lounge"),
     p("sofa", -7.6, 2.4, 2, "lounge"),
     p("coffeeTable", -7.6, 0, 1, "lounge"),
@@ -290,7 +291,7 @@ export function validateSpecialLayout(layout: FloorLayout): string[] {
 
   if (level === CEO_LEVEL) {
     need(count("executiveDesk") === 1, "the CEO office needs exactly one Executive_Desk");
-    need(count("chair", "executive") === 1, "the CEO office needs one executive chair");
+    need(count("executiveChair", "executive") === 1, "the CEO office needs one executive chair");
     need(count("sofa") >= 1, "the CEO office needs a sofa");
     need(count("coffeeTable") >= 1, "the CEO office needs a coffee table");
     need(count("wallScreen") === 1, "the CEO office needs exactly one screen wall");

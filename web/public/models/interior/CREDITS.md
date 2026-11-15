@@ -23,3 +23,5 @@ Supplied by the project owner (converted in Blender, simplified and recompressed
 - floor_lamp: the "Theia" floor lamp from the same set.
 - laptop: "thin_laptop" (FBX).
 Check each source's licence before shipping outside the hackathon.
+- exec_desk, exec_chair: the executive L-desk and leather chair from "office_desk" (FBX); the desk's
+  missing wood texture is replaced by the walnut veneer above.

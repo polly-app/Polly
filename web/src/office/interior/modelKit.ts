@@ -11,7 +11,7 @@ import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js
 import { FURNITURE_SIZE } from "./furniture";
 import { MONITOR_BASE_Y } from "./furnitureKit";
 import { paletteFor } from "./palette";
-import { onInteriorEnvMap, solidSurface, surfaceMaterial } from "./surfaces";
+import { boxUV, onInteriorEnvMap, solidSurface, surfaceMaterial } from "./surfaces";
 import type { Theme } from "./themes";
 import type { FurnitureType } from "./types";
 
@@ -69,6 +69,17 @@ export const MODEL_SPECS: Partial<Record<FurnitureType, ModelSpec>> = {
           ? solidSurface(theme, "brass", paletteFor(theme).liftTrim)
           : null,
   },
+  // The CEO's L-desk and leather chair: in the file the person faces -x; a quarter turn faces them +z.
+  executiveDesk: {
+    file: "exec_desk",
+    fit: "box",
+    yaw: Q,
+    // The file's materials lost their textures: the body, top and drawers become walnut, and the
+    // panel that was walnut becomes a dark accent.
+    material: (name, _m, theme) =>
+      name === "Material.002" ? solidSurface(theme, "metal", paletteFor(theme).monitor) : surfaceMaterial(theme, "walnut"),
+  },
+  executiveChair: { file: "exec_chair", fit: "height", yaw: Q },
   planter: {
     file: "plant_calathea",
     fit: "height",
@@ -189,12 +200,17 @@ export function prepareModel(key0: string, spec: ModelSpec, theme: Theme, scene:
 
   // Materials: the file's own, tweaked, or a replacement; all get the room environment map.
   const materials = new Map<Material, Material>();
+  /** Materials swapped for an interior surface: their parts get UVs in metres. */
+  const surfaced = new Set<Material>();
   const materialOf = (src: Material): Material => {
     let m = materials.get(src);
     if (m) return m;
     const std = src as MeshStandardMaterial;
     const replaced = spec.material?.(src.name, std, theme) ?? null;
-    if (replaced) m = replaced;
+    if (replaced) {
+      m = replaced;
+      if ((replaced as MeshStandardMaterial).map) surfaced.add(replaced);
+    }
     else {
       const c = std.clone();
       if (theme === "halloween" && c.color) c.color.multiplyScalar(0.55);
@@ -254,6 +270,7 @@ export function prepareModel(key0: string, spec: ModelSpec, theme: Theme, scene:
       continue;
     }
     if (merged !== list[0]) list.forEach((g) => g.dispose());
+    if (surfaced.has(material)) boxUV(merged); // parts are non-indexed (see above)
     merged.computeBoundingSphere();
     parts.push({ geometry: merged, material, screen: material.name === screenName });
   }

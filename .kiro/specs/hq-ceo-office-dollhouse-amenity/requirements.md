@@ -253,7 +253,7 @@ The values below come from the clarify phase and from reading `world/Buildings.t
 
 #### Acceptance Criteria
 
-1. THE CEO_Office SHALL contain exactly one Executive_Desk with one chair, placed between the Core and the Big_Window and facing the Big_Window.
+1. THE CEO_Office SHALL contain exactly one Executive_Desk (an L-desk) with one executive chair in its notch, placed between the Core and the Big_Window, the chair facing the room with the Big_Window behind it.
 2. THE CEO_Office SHALL contain one Big_Window that spans at least 6.0 m of the outer wall opposite the Lift_Lobby, floor to ceiling, with no interior mullion and no sill across that span.
 3. THE CEO_Office SHALL contain one Couch_Area with at least one sofa and one coffee table, inside the Plate_2 octagon and clear of the aisle in front of the Lift_Lobby.
 4. THE CEO_Office SHALL contain one Wall_Screen on a wall other than the Big_Window wall, facing the Couch_Area.

@@ -13,7 +13,8 @@ export const FURNITURE_SIZE: Record<FurnitureType, { w: number; d: number; h: nu
   kitchenCounter: { w: 2.4, d: 0.7, h: 0.9 },
   plant: { w: 0.56, d: 0.56, h: 1.2 },
   receptionDesk: { w: 3.0, d: 0.9, h: 1.1 },
-  executiveDesk: { w: 1.8, d: 0.9, h: 0.75 },
+  // An L: a 2.96 m main run along the front, a return on the sitter's left; the chair sits in the notch.
+  executiveDesk: { w: 2.96, d: 2.29, h: 0.78 },
   wallScreen: { w: 3.2, d: 0.12, h: 2.7 },
   coffeeTable: { w: 1.2, d: 0.6, h: 0.45 },
   diningTable: { w: 1.6, d: 0.9, h: 0.75 },
@@ -30,6 +31,7 @@ export const FURNITURE_SIZE: Record<FurnitureType, { w: number; d: number; h: nu
   whiteboard: { w: 1.8, d: 0.5, h: 1.9 },
   stool: { w: 0.4, d: 0.4, h: 0.75 },
   kiosk: { w: 1.0, d: 0.4, h: 2.1 },
+  executiveChair: { w: 0.77, d: 0.79, h: 1.16 },
 };
 
 /** Triangle budget per type for the code-built kit pieces (rounded edges included). */
@@ -45,6 +47,7 @@ export const FURNITURE_TRIANGLES: Record<FurnitureType, number> = {
   fridge: 450,
   gameTable: 3400,
   kiosk: 1150,
+  executiveChair: 1950,
   kitchenCounter: 1200,
   meetingTable: 1900,
   monitor: 800,
@@ -61,8 +64,11 @@ export const FURNITURE_TRIANGLES: Record<FurnitureType, number> = {
   whiteboard: 2700,
 };
 
-/** A monitor stands on a desk and a rug lies flat under other pieces: neither blocks anyone. */
-const NO_FOOTPRINT: ReadonlySet<FurnitureType> = new Set(["monitor", "rug", "rugAlt"]);
+/**
+ * A monitor stands on a desk, a rug lies flat under other pieces, and the executive chair sits in
+ * the notch of its L-desk (whose footprint already covers it): none of them blocks anyone.
+ */
+const NO_FOOTPRINT: ReadonlySet<FurnitureType> = new Set(["monitor", "rug", "rugAlt", "executiveChair"]);
 
 export type Rot = 0 | 1 | 2 | 3;
 
