@@ -24,7 +24,8 @@ describe("selectDressing", () => {
         const plants = layout.furniture.filter((p) => p.type === "tallPlant");
         expect(props.filter((p) => p.kind === "pumpkin")).toHaveLength(onTop.length + plants.length);
         const webs = props.filter((p) => p.kind === "cobweb");
-        expect(webs).toHaveLength(12);
+        // Eight ceiling corners of the curtain wall and the two front corners of the Core.
+        expect(webs).toHaveLength(10);
         for (const w of webs) expect(w.y).toBeCloseTo(clearHeight(level));
         // Desk pumpkins sit on the desk top, within its footprint.
         for (const d of onTop) {

@@ -28,8 +28,8 @@ export function panelCount(plate: Plate, k: number): number {
 }
 
 export type PostOptions = {
-  /** On the back edge, keep only the two end posts of this span (a Big_Window has no posts). */
-  skipSpan?: { edge: "back"; x0: number; x1: number };
+  /** On the back or front edge, keep only the two end posts of this span (a Big_Window has no posts). */
+  skipSpan?: { edge: "back" | "front"; x0: number; x1: number };
 };
 
 /**
@@ -49,7 +49,8 @@ export function panelPosts(plate: Plate, opts: PostOptions = {}): [number, numbe
       const x = ax + ((bx - ax) * i) / n;
       const z = az + ((bz - az) * i) / n;
       const span = opts.skipSpan;
-      if (span && k === 0 && x > Math.min(span.x0, span.x1) + eps && x < Math.max(span.x0, span.x1) - eps) continue;
+      const edge = span?.edge === "front" ? 4 : 0; // edge 4 is the front face (+z)
+      if (span && k === edge && x > Math.min(span.x0, span.x1) + eps && x < Math.max(span.x0, span.x1) - eps) continue;
       out.push([x, z]);
     }
   }

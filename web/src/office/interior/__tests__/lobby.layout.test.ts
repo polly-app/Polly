@@ -1,9 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { ENTRANCE_CORRIDOR, LIFT_CABIN_ZONE, RIDE_STAND } from "../dimensions";
-import { insideOctagon, rectCenter, rectContains, rectInsideOctagon } from "../geom";
+import { ENTRANCE_CORRIDOR } from "../dimensions";
+import { insideOctagon, rectCenter, rectContains, rectInsideOctagon, rectsOverlap } from "../geom";
 import { isInteriorWalkable, nearestWalkable } from "../interiorWalkable";
 import { layoutFor } from "../layouts";
-import { lobbyLayout } from "../lobby";
+import { centreOf, liftFrame } from "../liftFrame";
+import { LOBBY_WALKWAY, lobbyLayout } from "../lobby";
 import { findPathBfs } from "./helpers/flood";
 
 describe("lobbyLayout", () => {
@@ -12,17 +13,24 @@ describe("lobbyLayout", () => {
   it("is deterministic and level 0", () => {
     expect(lobbyLayout()).toEqual(lobby);
     expect(lobby.level).toBe(0);
-    expect(lobby.zones).toHaveLength(8);
+    expect(lobby.zones).toHaveLength(9);
     expect(lobby.desks).toHaveLength(0);
   });
 
-  it("holds a reception, a waiting lounge, reading corners and plants", () => {
+  it("holds a reception, a waiting lounge, a reading lounge, a coffee point, window lounges and plants", () => {
     const count = (type: string) => lobby.furniture.filter((p) => p.type === type).length;
     expect(count("receptionDesk")).toBe(1);
-    expect(count("sofa")).toBe(2);
+    expect(count("sofa")).toBe(4);
     expect(count("shelf")).toBe(6);
+    expect(count("kitchenCounter")).toBe(1);
+    expect(count("stool")).toBe(3);
     expect(count("tallPlant")).toBeGreaterThanOrEqual(4);
     expect(lobby.furniture.find((p) => p.type === "receptionDesk")).toMatchObject({ x: -9, z: 10.5 });
+  });
+
+  it("keeps the walkway from the doorway to the lift clear", () => {
+    for (const p of lobby.furniture) if (p.footprint) expect(rectsOverlap(p.footprint, LOBBY_WALKWAY)).toBe(false);
+    for (let z = LOBBY_WALKWAY.z0; z <= 16.5; z += 0.25) expect(isInteriorWalkable(0, z, 0, 0)).toBe(true);
   });
 
   it("lays rugs flat: they have no footprint and block nobody", () => {
@@ -50,30 +58,32 @@ describe("lobbyLayout", () => {
 
   it("has a 4 m doorway: walkable on the centre line, blocked beside it", () => {
     for (let z = 16; z <= 20.3; z += 0.1) expect(isInteriorWalkable(0, z, 0, 0)).toBe(true);
-    // The jamb lines at z = 17 and z = 19.3 stop a body at |x| >= 1.6.
+    // The jamb lines at z = 17 and z = 19.3 stop a body (radius 0.3) at |x| > 1.7.
     for (const z of [17, 19.3]) {
-      expect(isInteriorWalkable(1.5, z, 0, 0)).toBe(true);
-      expect(isInteriorWalkable(1.7, z, 0, 0)).toBe(false);
-      expect(isInteriorWalkable(-1.7, z, 0, 0)).toBe(false);
+      expect(isInteriorWalkable(1.6, z, 0, 0)).toBe(true);
+      expect(isInteriorWalkable(1.75, z, 0, 0)).toBe(false);
+      expect(isInteriorWalkable(-1.75, z, 0, 0)).toBe(false);
     }
   });
 
-  it("blocks the Core and the partition, and opens the cabin through its door", () => {
-    expect(isInteriorWalkable(3.5, 0, 0, 0)).toBe(false);
-    expect(isInteriorWalkable(0, -3, 0, 0)).toBe(false);
-    expect(isInteriorWalkable(0, -8, 0, 0)).toBe(false);
-    expect(isInteriorWalkable(0, 3.1, 0, 0)).toBe(true); // alcove
-    expect(isInteriorWalkable(0, 0.5, 0, 0)).toBe(true); // ride stand point
-    expect(rectContains(LIFT_CABIN_ZONE, RIDE_STAND[0], RIDE_STAND[1])).toBe(true);
+  it("blocks the Core, opens the cabin through its door, and leaves the centre open", () => {
+    const f = liftFrame(0);
+    expect(isInteriorWalkable(3.5, -14, 0, 0)).toBe(false); // Core mass beside the cabin
+    expect(isInteriorWalkable(0, f.core.z0 + 0.1, 0, 0)).toBe(false); // shaft wall on the facade
+    expect(isInteriorWalkable(...centreOf(f.liftLobby), 0, 0)).toBe(true);
+    expect(isInteriorWalkable(f.rideStand[0], f.rideStand[1], 0, 0)).toBe(true);
+    expect(rectContains(f.cabinZone, f.rideStand[0], f.rideStand[1])).toBe(true);
+    // Where the old Core stood, the lobby is open floor.
+    expect(isInteriorWalkable(0, 0, 0, 0)).toBe(true);
   });
 
   it("has a walkable route from the entrance corridor to the lift cabin", () => {
     const from: [number, number] = rectCenter(ENTRANCE_CORRIDOR);
-    expect(findPathBfs(lobby, from, [0, 0.5])).toBe(true);
+    expect(findPathBfs(lobby, from, liftFrame(0).rideStand)).toBe(true);
   });
 
   it("recovers an unwalkable point to a walkable one", () => {
-    for (const [x, z] of [[3.5, 0], [0, -8], [-9, 10.5], [40, 40]] as const) {
+    for (const [x, z] of [[3.5, -14], [0, -16.8], [-9, 10.5], [40, 40]] as const) {
       const [nx, nz] = nearestWalkable(x, z, 0, 0);
       expect(isInteriorWalkable(nx, nz, 0, 0)).toBe(true);
     }

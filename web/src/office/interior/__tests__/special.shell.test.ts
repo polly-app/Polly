@@ -1,34 +1,36 @@
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
-import { CABIN, CABIN_FRONT_Z, CORE, DOOR_HALF, LIFT_LOBBY } from "../dimensions";
 import { layoutFor } from "../layouts";
-import { lobbyLayout } from "../lobby";
+import { backLine, liftFrame } from "../liftFrame";
 import { clearHeight, coreBlockers } from "../shell";
+import { plateFor } from "../specialFloors";
 import { specialLayout } from "../specialLayout";
 
-// Feature: hq-ceo-office-dollhouse-amenity, Property 3: The shell, the Core and the lift are the same on every level
+// Feature: hq-interior-redesign (amends hq-ceo-office-dollhouse-amenity Property 3): the Core and
+// the lift sit on the back edge of the plate of every level, with the same offsets on every plate.
 
 describe("the shell on every level", () => {
   const level = fc.integer({ min: 0, max: 27 });
   const seed = fc.integer({ min: -1000, max: 9999 });
-  const lobbyCore = lobbyLayout().walkable.blockers.filter((b) => b.kind === "core");
 
-  it("has the same Lift_Lobby, Core blocks and cabin walls", () => {
+  it("has the Lift_Lobby, Core blocks and cabin walls of its plate's Lift_Frame", () => {
     fc.assert(
       fc.property(level, seed, (L, s) => {
         const layout = layoutFor(L, s);
+        const frame = liftFrame(L);
         expect(layout.level).toBe(L);
-        expect(layout.liftLobby).toEqual(LIFT_LOBBY);
+        expect(layout.liftLobby).toEqual(frame.liftLobby);
         const core = layout.walkable.blockers.filter((b) => b.kind === "core");
-        // The same blocks as the lobby (the Core, the alcove sides and the cabin walls), as rectangles...
-        expect(core.map((b) => b.rect)).toEqual(lobbyCore.map((b) => b.rect));
-        // ...as high as the level's ceiling.
+        // The Core blocks of the frame, as high as the level's ceiling.
+        expect(core).toEqual(coreBlockers(frame, clearHeight(L)));
         for (const b of core) expect(b.height).toBeCloseTo(clearHeight(L), 9);
-        expect(core).toEqual(coreBlockers(clearHeight(L)));
-        // Spot checks against the constants: the Core mass and the cabin walls.
-        expect(core.some((b) => b.rect.x0 === CORE.x0 && b.rect.z0 === CORE.z0)).toBe(true);
-        expect(core.some((b) => b.rect.x0 === CABIN.x1 && b.rect.z0 === CABIN.z0)).toBe(true);
-        expect(core.some((b) => b.rect.x1 === -DOOR_HALF && b.rect.z1 === CABIN_FRONT_Z)).toBe(true);
+        // The Core stands on the back face of the plate, centred on x = 0.
+        expect(frame.core.z0).toBeCloseTo(backLine(plateFor(L)), 9);
+        expect(frame.core.x0 + frame.core.x1).toBeCloseTo(0, 9);
+        // Spot checks: the Core mass, a cabin wall and the door jamb.
+        expect(core.some((b) => b.rect.x0 === frame.core.x0 && b.rect.z0 === frame.core.z0)).toBe(true);
+        expect(core.some((b) => b.rect.x0 === frame.cabin.x1 && b.rect.z0 === frame.cabin.z0)).toBe(true);
+        expect(core.some((b) => b.rect.x1 === -frame.doorHalf && b.rect.z1 === frame.cabinFrontZ)).toBe(true);
       }),
       { numRuns: 100 },
     );

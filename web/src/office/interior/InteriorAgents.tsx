@@ -45,9 +45,9 @@ function Tag({ agent }: { agent: AgentSpec }) {
   );
 }
 
-type AgentProps = { agent: AgentSpec; appearance: Appearance; brain: AgentBrain; floor: number };
+type AgentProps = { agent: AgentSpec; appearance: Appearance; brain: AgentBrain; floor: number; shown: boolean };
 
-function Agent({ agent, appearance, brain, floor }: AgentProps) {
+function Agent({ agent, appearance, brain, floor, shown }: AgentProps) {
   const group = useRef<Group>(null);
   const [clip, setClip] = useState<AgentClip>(brain.clip);
 
@@ -73,7 +73,7 @@ function Agent({ agent, appearance, brain, floor }: AgentProps) {
       appearance={appearance}
       action={clip}
       phase={(hash(agent.id) % 1000) / 1000}
-      label={<Tag agent={agent} />}
+      label={shown ? <Tag agent={agent} /> : undefined}
     />
   );
 }
@@ -93,7 +93,7 @@ class AgentsBoundary extends Component<{ children: ReactNode; onFail(): void }, 
   }
 }
 
-function FloorAgents({ layout }: { layout: FloorLayout }) {
+function FloorAgents({ layout, shown }: { layout: FloorLayout; shown: boolean }) {
   const roster = useRoster();
   const desks = useDeskState();
   const { user, agentSalt } = useCharacterState();
@@ -140,6 +140,7 @@ function FloorAgents({ layout }: { layout: FloorLayout }) {
           agent={agent}
           brain={current.get(agent.id)!}
           floor={floor}
+          shown={shown}
           appearance={{ avatar: avatars.get(agent.id)!, badge: HARNESS_COLORS[agent.harness] }}
         />
       ))}
@@ -148,7 +149,7 @@ function FloorAgents({ layout }: { layout: FloorLayout }) {
 }
 
 /** The receptionist: behind the desk, facing the doors, waving when the player comes close. */
-function Receptionist() {
+function Receptionist({ shown }: { shown: boolean }) {
   const { user, agentSalt } = useCharacterState();
   const avatar = useMemo(() => assignAgentAvatars([...rosterStore.get().map((a) => a.id), "reception"], user.avatar, agentSalt).get("reception")!, [user.avatar, agentSalt]);
   const [clip, setClip] = useState<AgentClip | "wave">("idle");
@@ -175,18 +176,24 @@ function Receptionist() {
       position={[RECEPTIONIST.x, floorY(0, 0), RECEPTIONIST.z]}
       rotationY={RECEPTIONIST.yaw}
       label={
-        <div className="agent-tag">
-          Reception<span className="agent-tag-status">Welcome to Polly</span>
-        </div>
+        shown ? (
+          <div className="agent-tag">
+            Reception<span className="agent-tag-status">Welcome to Polly</span>
+          </div>
+        ) : undefined
       }
     />
   );
 }
 
-export function InteriorAgents({ layout, onFail }: { layout: FloorLayout; onFail(): void }) {
+/**
+ * The agents of a floor. A floor kept hidden in the Floor_Cache keeps its agents (they go on with
+ * their day, so they are where they should be on arrival) but shows no labels (`shown` false).
+ */
+export function InteriorAgents({ layout, onFail, shown = true }: { layout: FloorLayout; onFail(): void; shown?: boolean }) {
   return (
     <AgentsBoundary onFail={onFail}>
-      {layout.level === 0 ? <Receptionist /> : layout.desks.length > 0 ? <FloorAgents layout={layout} /> : null}
+      {layout.level === 0 ? <Receptionist shown={shown} /> : layout.desks.length > 0 ? <FloorAgents layout={layout} shown={shown} /> : null}
     </AgentsBoundary>
   );
 }

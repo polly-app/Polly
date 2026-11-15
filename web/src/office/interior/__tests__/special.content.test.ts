@@ -12,33 +12,40 @@ const count = (l: FloorLayout, type: Placement["type"], cell?: string) =>
 describe("CEO office content", () => {
   const ceo = specialLayout(27);
 
-  it("has one executive desk with its chair, a sofa and a coffee table, and one screen wall", () => {
+  it("is an executive suite: desk, chair, guest chairs, a lounge, a meeting table, bookcases, a credenza, one screen wall", () => {
     expect(count(ceo, "executiveDesk")).toBe(1);
     expect(count(ceo, "executiveChair")).toBe(1);
-    expect(count(ceo, "chair")).toBe(0);
-    expect(count(ceo, "sofa")).toBeGreaterThanOrEqual(1);
-    expect(count(ceo, "coffeeTable")).toBe(1);
+    expect(count(ceo, "guestChair", "executive")).toBe(2);
+    expect(count(ceo, "leatherSofa", "lounge")).toBe(1);
+    expect(count(ceo, "loungeChair", "lounge")).toBe(2);
+    expect(count(ceo, "coffeeTable", "lounge")).toBe(1);
+    expect(count(ceo, "meetingTable", "boardroom")).toBe(1);
+    expect(count(ceo, "chair", "boardroom")).toBe(8);
+    expect(count(ceo, "bookcase")).toBeGreaterThanOrEqual(4);
+    expect(count(ceo, "credenza")).toBeGreaterThanOrEqual(2);
     expect(count(ceo, "wallScreen")).toBe(1);
+    expect(count(ceo, "tallPlant") + count(ceo, "plant")).toBeGreaterThanOrEqual(4);
     expect(ceo.desks).toHaveLength(0);
   });
 
-  it("puts the executive desk at the back, the CEO facing the room with the Big_Window behind", () => {
+  it("puts the executive desk at the front, the CEO facing the lift with the Big_Window behind", () => {
     const desk = ceo.furniture.find((p) => p.type === "executiveDesk")!;
     const chair = ceo.furniture.find((p) => p.type === "executiveChair")!;
-    expect(desk).toMatchObject({ x: 0, z: -7.6, rot: 0 });
+    expect(desk).toMatchObject({ x: 0, z: 6.7, rot: 2 });
     // The chair sits in the L's notch: inside the desk's footprint, between the desk and the window.
-    expect(chair).toMatchObject({ rot: 0 });
-    expect(chair.z).toBeLessThan(desk.z);
-    expect(chair.z).toBeGreaterThan(desk.footprint!.z0);
-    expect(ceo.zones.find((z) => z.cell === "executive")?.approach).toEqual([0, -5.4]);
+    expect(chair).toMatchObject({ rot: 2 });
+    expect(chair.z).toBeGreaterThan(desk.z);
+    expect(chair.z).toBeLessThan(desk.footprint!.z1);
+    expect(chair.z).toBeLessThan(bigWindowSpan().z);
   });
 
-  it("has a Big_Window of at least 6 m with no posts inside the span", () => {
+  it("has a Big_Window of at least 6 m on the front face with no posts inside the span", () => {
     const span = bigWindowSpan();
+    expect(span.z).toBeGreaterThan(0);
     expect(span.x1 - span.x0).toBeGreaterThanOrEqual(6.0);
-    const posts = panelPosts(PLATES[2], { skipSpan: { edge: "back", ...span } });
-    const onBack = posts.filter(([, z]) => Math.abs(z - span.z) < 1e-9);
-    expect(onBack).toHaveLength(2); // the two end posts
+    const posts = panelPosts(PLATES[2], { skipSpan: { edge: "front", ...span } });
+    const onFront = posts.filter(([, z]) => Math.abs(z - span.z) < 1e-9);
+    expect(onFront).toHaveLength(2); // the two end posts
     expect(posts.some(([x, z]) => Math.abs(z - span.z) < 1e-9 && x > span.x0 + 1e-6 && x < span.x1 - 1e-6)).toBe(false);
   });
 });
@@ -76,8 +83,8 @@ describe("special layouts", () => {
   it("use the footprint sizes of the furniture module", () => {
     for (const level of [26, 27] as const) {
       for (const p of specialLayout(level).furniture) {
-        if (p.type === "monitor" || p.type === "executiveChair") expect(p.footprint).toBeNull();
-        else expect(p.footprint).toEqual(footprintOf(p.type, p.x, p.z, p.rot));
+        if (p.type === "monitor" || p.type === "executiveChair" || p.type === "rug" || p.type === "rugAlt") expect(p.footprint).toBeNull();
+        else expect(p.footprint).toEqual(footprintOf(p.type, p.x, p.z, p.rot, p.yaw));
       }
     }
   });

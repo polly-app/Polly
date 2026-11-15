@@ -7,7 +7,8 @@
 // shade always matches what is there. One texture per mounted floor, freed on unmount.
 
 import { useEffect, useMemo } from "react";
-import { CanvasTexture, MeshBasicMaterial, PlaneGeometry } from "three";
+import { AdditiveBlending, CanvasTexture, MeshBasicMaterial, PlaneGeometry } from "three";
+import { visualBlocker } from "./furniture";
 import { floorY } from "./dimensions";
 import { wallLineCorners } from "./panelPosts";
 import { type Plate } from "./specialFloors";
@@ -20,6 +21,12 @@ export const SHADE_LIFT = 0.016;
 
 /** How dark (alpha) and how soft (metres of blur) the patch under each type is. */
 const SHADE: Partial<Record<FurnitureType, { a: number; blur: number; grow: number }>> = {
+  leatherSofa: { a: 0.55, blur: 0.2, grow: 0.0 },
+  loungeChair: { a: 0.45, blur: 0.16, grow: -0.05 },
+  guestChair: { a: 0.4, blur: 0.14, grow: -0.04 },
+  credenza: { a: 0.5, blur: 0.18, grow: 0.02 },
+  bookcase: { a: 0.5, blur: 0.2, grow: 0.02 },
+  sideTable: { a: 0.3, blur: 0.12, grow: -0.05 },
   desk: { a: 0.32, blur: 0.18, grow: -0.05 },
   chair: { a: 0.3, blur: 0.12, grow: -0.06 },
   sofa: { a: 0.55, blur: 0.2, grow: 0.02 },
@@ -92,11 +99,26 @@ function drawShade(layout: FloorLayout, plate: Plate): HTMLCanvasElement {
   ctx.stroke();
   ctx.restore();
 
-  // The Core, the partition walls and the porch jambs: ambient occlusion at their base.
+  /** A rectangle turned by `angle` about its centre, grown by `g` metres. */
+  const turned = (r: { x0: number; z0: number; x1: number; z1: number }, angle: number, g = 0) => () => {
+    const cx = X((r.x0 + r.x1) / 2);
+    const cz = Z((r.z0 + r.z1) / 2);
+    const hw = ((r.x1 - r.x0) / 2 + g) * px;
+    const hd = ((r.z1 - r.z0) / 2 + g) * px;
+    // Canvas x and y are HQ x and z, so the turn is the same as `turn` in footprint.ts.
+    const c = Math.cos(angle);
+    const sn = Math.sin(angle);
+    const pt = (x: number, z: number): [number, number] => [cx + c * x + sn * z, cz - sn * x + c * z];
+    const corners = [pt(-hw, -hd), pt(hw, -hd), pt(hw, hd), pt(-hw, hd)];
+    ctx.moveTo(...corners[0]);
+    for (const q of corners.slice(1)) ctx.lineTo(...q);
+    ctx.closePath();
+  };
+
+  // The Core, the columns, the partition walls and the porch jambs: ambient occlusion at their base.
   for (const b of layout.walkable.blockers) {
     if (b.kind === "furniture") continue;
-    const r = b.rect;
-    shadowFill(ctx, () => ctx.rect(X(r.x0), Z(r.z0), (r.x1 - r.x0) * px, (r.z1 - r.z0) * px), b.glass ? 0.12 : 0.38, (b.glass ? 0.15 : 0.45) * px);
+    shadowFill(ctx, turned(b.rect, b.angle ?? 0), b.glass ? 0.12 : 0.38, (b.glass ? 0.15 : 0.45) * px);
   }
 
   // Furniture.
@@ -111,21 +133,65 @@ function drawShade(layout: FloorLayout, plate: Plate): HTMLCanvasElement {
       shadowFill(ctx, () => ctx.arc(cx, cz, Math.max(rad, 1), 0, Math.PI * 2), s.a, s.blur * px);
       continue;
     }
-    const g = s.grow;
-    shadowFill(
-      ctx,
-      () => ctx.rect(X(f.x0 - g), Z(f.z0 - g), (f.x1 - f.x0 + 2 * g) * px, (f.z1 - f.z0 + 2 * g) * px),
-      s.a,
-      s.blur * px,
-    );
+    const v = visualBlocker(p);
+    shadowFill(ctx, turned(v?.rect ?? f, v?.angle ?? 0, s.grow), s.a, s.blur * px);
   }
   ctx.restore();
   return canvas;
 }
 
-type Props = { layout: FloorLayout; plate: Plate };
+/**
+ * Daylight on the floor near the glass: a soft bright band along the wall line, drawn once per
+ * plate and added over the floor (additive), fading out about 2.5 m in.
+ */
+function drawDaylight(plate: Plate): HTMLCanvasElement {
+  const res = 512;
+  const canvas = document.createElement("canvas");
+  canvas.width = res;
+  canvas.height = res;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return canvas;
+  const px = res / (plate.half * 2);
+  const P = (v: number) => (v + plate.half) * px;
+  const corners = wallLineCorners(plate);
+  const outline = () => {
+    ctx.beginPath();
+    ctx.moveTo(P(corners[0][0]), P(corners[0][1]));
+    for (const [x, z] of corners.slice(1)) ctx.lineTo(P(x), P(z));
+    ctx.closePath();
+  };
+  ctx.save();
+  outline();
+  ctx.clip();
+  for (const [w, a] of [[5.0, 0.05], [3.0, 0.06], [1.4, 0.08]] as const) {
+    ctx.lineWidth = w * px;
+    ctx.strokeStyle = `rgba(255, 244, 226, ${a})`;
+    ctx.filter = `blur(${0.6 * px}px)`;
+    outline();
+    ctx.stroke();
+  }
+  ctx.restore();
+  return canvas;
+}
 
-export function FloorShade({ layout, plate }: Props) {
+const daylight = new Map<number, { texture: CanvasTexture; material: MeshBasicMaterial; geometry: PlaneGeometry }>();
+
+/** The daylight band of a plate: built once and kept for the session. */
+function daylightOf(plate: Plate) {
+  let d = daylight.get(plate.index);
+  if (!d) {
+    const texture = new CanvasTexture(drawDaylight(plate));
+    const material = new MeshBasicMaterial({ map: texture, transparent: true, depthWrite: false, toneMapped: false, blending: AdditiveBlending });
+    const geometry = new PlaneGeometry(plate.half * 2, plate.half * 2).rotateX(-Math.PI / 2);
+    d = { texture, material, geometry };
+    daylight.set(plate.index, d);
+  }
+  return d;
+}
+
+type Props = { layout: FloorLayout; plate: Plate; theme?: "default" | "halloween" };
+
+export function FloorShade({ layout, plate, theme = "default" }: Props) {
   const gfx = useMemo(() => {
     const texture = new CanvasTexture(drawShade(layout, plate));
     texture.anisotropy = 4;
@@ -141,5 +207,12 @@ export function FloorShade({ layout, plate }: Props) {
     },
     [gfx],
   );
-  return <mesh geometry={gfx.geometry} material={gfx.material} position={[0, floorY(layout.level, 0) + SHADE_LIFT, 0]} renderOrder={1} />;
+  const y = floorY(layout.level, 0) + SHADE_LIFT;
+  const day = theme === "default" ? daylightOf(plate) : null;
+  return (
+    <>
+      <mesh geometry={gfx.geometry} material={gfx.material} position={[0, y, 0]} renderOrder={1} />
+      {day && <mesh geometry={day.geometry} material={day.material} position={[0, y + 0.001, 0]} renderOrder={1} />}
+    </>
+  );
 }

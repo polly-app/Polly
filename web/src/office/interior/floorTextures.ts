@@ -12,7 +12,8 @@ import { AMENITY_LEVEL, CEO_LEVEL } from "./specialFloors";
 import { onInteriorEnvMap, textureUrl, tilingTexture } from "./surfaces";
 import type { Theme } from "./themes";
 
-export type FloorFinish = "stone" | "carpet" | "wood" | "terrazzo";
+/** The floor finishes: the base cap of each floor and the zone patches laid over it. */
+export type FloorFinish = "stone" | "carpet" | "wood" | "terrazzo" | "planks" | "carpetDrawn";
 
 /** Metres covered by one repeat of the texture. */
 const TILE_M = 4.8;
@@ -21,11 +22,17 @@ const RES = 512;
 export const finishFor = (level: number): FloorFinish =>
   level === 0 ? "stone" : level === AMENITY_LEVEL ? "terrazzo" : level === CEO_LEVEL ? "wood" : "carpet";
 
-/** Photographed finishes (Poly Haven, CC0) and the metres one repeat covers; carpet stays drawn. */
-const SCANNED: Partial<Record<FloorFinish, { name: string; tile: number; roughness: number }>> = {
-  stone: { name: "marble_01", tile: 2.4, roughness: 1 },
-  wood: { name: "herringbone_parquet", tile: 1.8, roughness: 1 },
-  terrazzo: { name: "terrazzo_tiles", tile: 2.0, roughness: 1 },
+/**
+ * Photographed finishes (Poly Haven and ambientCG, CC0), the metres one repeat covers and how
+ * bright the scan is drawn (the scans are bright; the interior lights would make them glare).
+ */
+type Scan = { name: string; tile: number; roughness: number; ext?: "webp"; tint: number; halloween: number };
+const SCANNED: Record<Exclude<FloorFinish, "carpetDrawn">, Scan> = {
+  stone: { name: "marble_01", tile: 2.4, roughness: 1, tint: 0.62, halloween: 0.35 },
+  wood: { name: "herringbone_parquet", tile: 1.8, roughness: 1, tint: 0.85, halloween: 0.35 },
+  terrazzo: { name: "terrazzo_white", tile: 0.8, roughness: 1, ext: "webp", tint: 0.74, halloween: 0.3 },
+  carpet: { name: "carpet_loop", tile: 1.2, roughness: 1, ext: "webp", tint: 1.0, halloween: 0.45 },
+  planks: { name: "oak_planks", tile: 2.0, roughness: 1, ext: "webp", tint: 0.92, halloween: 0.35 },
 };
 
 const css = (c: Color) => `#${c.getHexString()}`;
@@ -43,7 +50,7 @@ function draw(finish: FloorFinish, theme: Theme): HTMLCanvasElement {
   canvas.height = RES;
   const ctx = canvas.getContext("2d");
   if (!ctx) return canvas;
-  const rand = mulberry32(finish === "stone" ? 11 : finish === "carpet" ? 23 : 37);
+  const rand = mulberry32(finish === "stone" ? 11 : finish === "carpetDrawn" ? 23 : 37);
   const px = RES / TILE_M;
 
   if (finish === "stone") {
@@ -81,7 +88,7 @@ function draw(finish: FloorFinish, theme: Theme): HTMLCanvasElement {
       ctx.lineTo(RES, k * s);
       ctx.stroke();
     }
-  } else if (finish === "carpet") {
+  } else if (finish === "carpetDrawn") {
     // 0.6 m carpet tiles laid quarter-turned: a faint stripe that changes direction tile by tile.
     const n = Math.round(TILE_M / 0.6);
     const s = RES / n;
@@ -140,18 +147,40 @@ const materials = new Map<string, MeshStandardMaterial>();
 export function floorMaterial(finish: FloorFinish, theme: Theme): MeshStandardMaterial {
   const key = `${finish}:${theme}`;
   let m = materials.get(key);
-  const scanned = SCANNED[finish];
-  if (!m && scanned && typeof document !== "undefined") {
-    m = new MeshStandardMaterial({
-      map: tilingTexture(textureUrl(scanned.name, "diff"), scanned.tile, true),
-      normalMap: tilingTexture(textureUrl(scanned.name, "nor"), scanned.tile, false),
-      roughnessMap: tilingTexture(textureUrl(scanned.name, "rough"), scanned.tile, false),
-      roughness: scanned.roughness,
-      metalness: 0,
-      envMapIntensity: 0.6,
+  const scanned = finish === "carpetDrawn" ? undefined : SCANNED[finish];
+  if (!m && finish === "carpet" && typeof document !== "undefined") {
+    // Carpet tiles: the drawn quarter-turned tile pattern in the palette's warm grey, with the
+    // scanned loop pile as its normal map, so it reads as fibre up close.
+    const map = new CanvasTexture(draw("carpetDrawn", theme));
+    map.colorSpace = SRGBColorSpace;
+    map.wrapS = RepeatWrapping;
+    map.wrapT = RepeatWrapping;
+    map.repeat.set(1 / TILE_M, 1 / TILE_M);
+    map.anisotropy = 8;
+    m = new MeshStandardMaterial({ map, roughness: 1, metalness: 0, envMapIntensity: 0.25 });
+    m.normalMap = tilingTexture(textureUrl(SCANNED.carpet.name, "nor", "webp"), SCANNED.carpet.tile, false);
+    m.normalScale.set(0.8, 0.8);
+    const mat = m;
+    onInteriorEnvMap((t) => {
+      mat.envMap = t;
+      mat.needsUpdate = true;
     });
-    // The scans are bright; the lobby marble especially would glare under the interior lights.
-    m.color.setScalar(theme === "halloween" ? 0.35 : finish === "stone" ? 0.6 : 0.85);
+    materials.set(key, m);
+  } else if (!m && scanned && typeof document !== "undefined") {
+    const glossy = finish === "stone" || finish === "terrazzo";
+    m = new MeshStandardMaterial({
+      map: tilingTexture(textureUrl(scanned.name, "diff", scanned.ext), scanned.tile, true),
+      normalMap: tilingTexture(textureUrl(scanned.name, "nor", scanned.ext), scanned.tile, false),
+      // Wood is satin: its scanned roughness reads as a wet glare under the key light.
+      roughnessMap: glossy ? tilingTexture(textureUrl(scanned.name, "rough", scanned.ext), scanned.tile, false) : null,
+      roughness: glossy ? scanned.roughness : 0.68,
+      metalness: 0,
+      envMapIntensity: glossy ? 0.55 : 0.35,
+    });
+    if (theme === "halloween") m.color.setScalar(scanned.halloween);
+    // The parquet scan is a saturated orange oak: drawn as a calmer, darker smoked oak.
+    else if (finish === "wood") m.color.setRGB(0.66, 0.6, 0.55);
+    else m.color.setScalar(scanned.tint);
     const mat = m;
     onInteriorEnvMap((t) => {
       mat.envMap = t;
@@ -160,7 +189,7 @@ export function floorMaterial(finish: FloorFinish, theme: Theme): MeshStandardMa
     materials.set(key, m);
   }
   if (!m) {
-    const map = new CanvasTexture(draw(finish === "terrazzo" ? "stone" : finish, theme));
+    const map = new CanvasTexture(draw(finish === "terrazzo" ? "stone" : finish === "carpet" ? "carpetDrawn" : finish === "planks" ? "wood" : finish, theme));
     map.colorSpace = SRGBColorSpace;
     map.wrapS = RepeatWrapping;
     map.wrapT = RepeatWrapping;
@@ -168,10 +197,34 @@ export function floorMaterial(finish: FloorFinish, theme: Theme): MeshStandardMa
     map.anisotropy = 8;
     m = new MeshStandardMaterial({
       map,
-      roughness: finish === "stone" ? 0.45 : finish === "wood" ? 0.6 : 0.95,
+      roughness: finish === "stone" ? 0.45 : finish === "wood" || finish === "planks" ? 0.6 : 0.95,
       metalness: 0,
     });
     materials.set(key, m);
+  }
+  return m;
+}
+
+const patchMaterials = new Map<string, MeshStandardMaterial>();
+
+/**
+ * The material of a floor patch laid over the cap: the finish's material, pulled toward the camera
+ * in the depth test so it never fights with the cap under it.
+ */
+export function patchMaterial(finish: FloorFinish, theme: Theme): MeshStandardMaterial {
+  const key = `${finish}:${theme}`;
+  let m = patchMaterials.get(key);
+  if (!m) {
+    m = floorMaterial(finish, theme).clone();
+    m.polygonOffset = true;
+    m.polygonOffsetFactor = -2;
+    m.polygonOffsetUnits = -2;
+    const mat = m;
+    onInteriorEnvMap((t) => {
+      mat.envMap = t;
+      mat.needsUpdate = true;
+    });
+    patchMaterials.set(key, m);
   }
   return m;
 }

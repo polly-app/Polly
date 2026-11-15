@@ -4,6 +4,7 @@ import { buildInstanceGroups } from "../furnitureKit";
 import { ARRIVAL_AISLE, layoutFloor, moduleAssignment, floorRng, validateOfficeLayout } from "../layout";
 import { layoutFor } from "../layouts";
 import { coreBlockers, clearHeight } from "../shell";
+import { liftFrame } from "../liftFrame";
 import { isWalkableIn } from "../interiorWalkable";
 import { rectsOverlap } from "../geom";
 
@@ -32,10 +33,12 @@ describe("layoutFloor", () => {
     fc.assert(
       fc.property(seeds, levels, (seed, level) => {
         const l = layoutFloor(seed, level);
-        expect(l.walkable.blockers.filter((b) => b.kind === "core")).toEqual(coreBlockers(clearHeight(level)));
+        expect(l.walkable.blockers.filter((b) => b.kind === "core")).toEqual(coreBlockers(liftFrame(level), clearHeight(level)));
         expect(l.liftLobby).toEqual(layoutFor(0, 0).liftLobby);
         expect(l.zones.map((z) => z.cell)).toEqual(layoutFor(0, 0).zones.map((z) => z.cell));
-        expect(l.zones.find((z) => z.cell === "c12")!.type).toBe("arrival");
+        // The arrival lounge is in front of the lift on the back edge; the Commons in the centre.
+        expect(l.zones.find((z) => z.cell === "c10")!.type).toBe("arrival");
+        expect(l.zones.find((z) => z.cell === "c11")!.type).toBe("commons");
       }),
       { numRuns: 15 },
     );

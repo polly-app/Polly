@@ -14,7 +14,6 @@ import { useEffect, useRef } from "react";
 import { playerControl, playerPose } from "../explore/Explorer";
 import { modeStore } from "../explore/mode";
 import { detailCull } from "../world/detailCull";
-import { LIFT_CABIN_ZONE, RIDE_STAND } from "./dimensions";
 import { CUT_OFF, CUT_PLANE, cutConstant } from "./cutPlane";
 import { deskStore } from "./deskStore";
 import { devRenderer } from "./devRenderer";
@@ -23,12 +22,13 @@ import { rectContains } from "./geom";
 import { HQ, localToWorld, localYawToWorld, worldToLocal } from "./hqFrame";
 import { interiorSession, interiorStore, type RideInfo, useInterior } from "./interiorStore";
 import { nearestWalkable, isInteriorWalkable } from "./interiorWalkable";
+import { liftFrame } from "./liftFrame";
 import { PMREMGenerator } from "three";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { preloadModels } from "./FurnitureKit.tsx";
 import { prewarmInterior } from "./prewarm";
 import { setInteriorEnvMap } from "./surfaces";
-import { RIDE, rideAdvance, rideSample } from "./ride";
+import { RIDE, rideAdvance, rideCameraWeight, rideSample } from "./ride";
 import { themeStore } from "./themeStore";
 import { startStatusTicker } from "./roster";
 
@@ -42,9 +42,13 @@ const prefersReducedMotion = (): boolean =>
 
 type RideRun = { ride: RideInfo; t: number; swapped: boolean; reduce: boolean };
 
-/** The stand point in the lift cabin, facing out through the doors, in world coordinates. */
-function standPoint() {
-  const [x, z] = localToWorld(RIDE_STAND[0], RIDE_STAND[1]);
+/**
+ * The stand point in the lift cabin of `level`, facing out through the doors, in world
+ * coordinates. Each plate has its own Core position, so the stand point depends on the level.
+ */
+function standPoint(level: number) {
+  const [sx, sz] = liftFrame(level).rideStand;
+  const [x, z] = localToWorld(sx, sz);
   return { x, z, yaw: localYawToWorld(0) };
 }
 
@@ -81,6 +85,10 @@ export function InteriorRuntime() {
     return () => clearTimeout(timer);
   }, [gl, scene, camera]);
 
+  // Theme_Switch: the new theme's interior materials are built and compiled off-screen before the
+  // store commits it, so its first frame has every program (Requirement 17.3 of the performance spec).
+  useEffect(() => themeStore.beforeThemeSwitch((theme) => prewarmInterior(gl, scene, camera, theme)), [gl, scene, camera]);
+
   // A soft studio-like room for interior reflections (wood, metal, stone, the models), generated
   // in code. Only interior materials use it; the city keeps its own probes.
   useEffect(() => {
@@ -106,7 +114,8 @@ export function InteriorRuntime() {
     if (!import.meta.env.DEV) return;
     devRenderer.gl = gl;
     devRenderer.scene = scene;
-  }, [gl, scene]);
+    devRenderer.camera = camera;
+  }, [gl, scene, camera]);
 
   // What changes when the interior turns on or off. Runs on every `active` change, whoever caused
   // it (the doorway, or the error boundary leaving the building).
@@ -148,18 +157,23 @@ export function InteriorRuntime() {
       r = { ride, t: 0, swapped: false, reduce: prefersReducedMotion() };
       run.current = r;
       playerControl.locked = true;
-      playerControl.glide = { ...standPoint(), duration: GLIDE_TIME };
+      playerControl.glide = { ...standPoint(ride.from), duration: GLIDE_TIME };
       interiorStore.setCameraTarget("ride");
     }
     r.t = rideAdvance(r.t, dt, interiorStore.get().ready[ride.to] === true);
     if (!r.swapped && r.t >= RIDE.close) {
-      // The doors are fully closed: swap the floor and stand the player in the new cabin.
+      // The doors are fully closed: swap the floor and stand the player in the new cabin (on
+      // another plate it is somewhere else, which nobody can see with the doors shut).
       r.swapped = true;
       interiorStore.setLevel(ride.to);
-      playerControl.place = standPoint();
+      playerControl.place = standPoint(ride.to);
     }
     const sample = rideSample(ride.from, ride.path, r.t, r.reduce);
     interiorSession.door = sample.door;
+    // integration: Explorer reads `rideBlend` to place the camera between INTERIOR_CAM and
+    // RIDE_CAM (smootherstep of the ride time, continuous position and speed) instead of its own
+    // fixed-time blend while a ride runs.
+    interiorSession.rideBlend = rideCameraWeight(r.t, r.reduce);
     interiorSession.counter = sample.counter;
     interiorSession.ticks = sample.ticks;
     if (r.t >= RIDE.duration) {
@@ -197,7 +211,7 @@ export function InteriorRuntime() {
     } else {
       run.current = null;
       // The tablet follows the lift cabin zone.
-      const inside = rectContains(LIFT_CABIN_ZONE, cur[0], cur[1]);
+      const inside = rectContains(liftFrame(state.level).cabinZone, cur[0], cur[1]);
       if (inside !== inZone.current) {
         inZone.current = inside;
         interiorStore.tabletEvent(inside ? "enterZone" : "leaveZone");

@@ -5,6 +5,7 @@
 // Coordinates are HQ-local, with y measured up from the floor surface of the level.
 
 import { ENTRANCE, WALL_INSET } from "./dimensions";
+import { turn } from "./footprint";
 import { insideOctagon } from "./geom";
 import { clearHeight } from "./shell";
 import { PLATES, plateFor, type Plate } from "./specialFloors";
@@ -72,8 +73,21 @@ export function interiorCast(
     if (t < best && insideOctagon(ox + dx * t, oz + dz * t, 0, plate)) best = t;
   }
 
-  // Blockers: boxes from the floor up to their height.
-  for (const { rect, height: top } of layout.walkable.blockers) {
+  // Blockers: boxes from the floor up to their height. A turned blocker is tested in its own
+  // frame: the ray is turned about the blocker's centre by minus its angle.
+  for (const { rect, height: top, angle } of layout.walkable.blockers) {
+    let px = ox;
+    let pz = oz;
+    let qx = dx;
+    let qz = dz;
+    if (angle) {
+      const cx = (rect.x0 + rect.x1) / 2;
+      const cz = (rect.z0 + rect.z1) / 2;
+      [px, pz] = turn(ox - cx, oz - cz, -angle);
+      [qx, qz] = turn(dx, dz, -angle);
+      px += cx;
+      pz += cz;
+    }
     let t0 = 0;
     let t1 = best;
     const slab = (o: number, d: number, lo: number, hi: number): boolean => {
@@ -85,7 +99,7 @@ export function interiorCast(
       t1 = Math.min(t1, b);
       return t0 <= t1;
     };
-    if (slab(ox, dx, rect.x0, rect.x1) && slab(oy, dy, 0, top) && slab(oz, dz, rect.z0, rect.z1) && t0 < best) best = t0;
+    if (slab(px, qx, rect.x0, rect.x1) && slab(oy, dy, 0, top) && slab(pz, qz, rect.z0, rect.z1) && t0 < best) best = t0;
   }
   return Math.max(Math.min(best, maxDist), 0);
 }

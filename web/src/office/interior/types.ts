@@ -4,10 +4,13 @@
 
 export type Rect = { x0: number; z0: number; x1: number; z1: number };
 
-/** Cell `c{col}{row}`: col 0 is -x, row 0 is -z (the back), row 2 is +z (the front). */
-export type GridCellId = "c00" | "c10" | "c20" | "c01" | "c21" | "c02" | "c12" | "c22";
+/**
+ * Cell `c{col}{row}`: col 0 is -x, row 0 is -z (the back, where the lift is), row 2 is +z (the
+ * front). `c10` holds the Core and the lift lobby; `c11` is the centre square.
+ */
+export type GridCellId = "c00" | "c10" | "c20" | "c01" | "c11" | "c21" | "c02" | "c12" | "c22";
 /** The named zones of the two special floors (the Amenity floor and the CEO office). */
-export type SpecialZoneId = "cafeteria" | "meetingA" | "meetingB" | "gameRoom" | "executive" | "lounge" | "common";
+export type SpecialZoneId = "cafeteria" | "meetingA" | "meetingB" | "gameRoom" | "executive" | "lounge" | "boardroom" | "library" | "common";
 export type CellId = GridCellId | SpecialZoneId;
 export type ZoneType =
   | "open"
@@ -21,7 +24,8 @@ export type ZoneType =
   | "lounge"
   | "focus"
   | "library"
-  | "arrival";
+  | "arrival"
+  | "commons";
 export type FurnitureType =
   | "desk"
   | "chair"
@@ -48,7 +52,13 @@ export type FurnitureType =
   | "whiteboard"
   | "stool"
   | "kiosk"
-  | "executiveChair";
+  | "executiveChair"
+  | "leatherSofa"
+  | "loungeChair"
+  | "guestChair"
+  | "credenza"
+  | "bookcase"
+  | "sideTable";
 
 /** `L{level}-D{ordinal padded to two digits}`, for example "L3-D07". */
 export type DeskId = `L${number}-D${string}`;
@@ -59,6 +69,8 @@ export type Placement = {
   z: number;
   /** Quarter turns about +y: yaw = rot * PI / 2. */
   rot: 0 | 1 | 2 | 3;
+  /** A free turn about +y in radians, used instead of `rot` when set (an armchair angled in). */
+  yaw?: number;
   cell: CellId;
   /** Null for items that sit on another item (a monitor on a desk). */
   footprint: Rect | null;
@@ -81,10 +93,14 @@ export type Desk = {
 };
 
 /**
+ * Something the body and the camera cannot pass: an axis-aligned `rect` from the floor up to
+ * `height`. With `angle` (radians about +y, counter-clockwise seen from above as for a yaw) the
+ * rectangle is turned about its own centre: its unturned size is `rect`'s.
+ *
  * `partition` marks an interior wall that the shell draws as one merged mesh; `glass` draws it as
- * a framed glass wall instead of a solid one (the meeting rooms of the office floors).
+ * a framed glass wall (every partition is glass).
  */
-export type Blocker = { rect: Rect; height: number; kind: "wall" | "core" | "furniture"; partition?: true; glass?: true };
+export type Blocker = { rect: Rect; height: number; kind: "wall" | "core" | "furniture"; partition?: true; glass?: true; angle?: number };
 
 /**
  * A place where an agent can spend time away from their desk: a seat on a sofa, an armchair or a

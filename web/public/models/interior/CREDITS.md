@@ -7,6 +7,12 @@ art_1, art_2, vase_1, vase_2, clock, notepads; and the textures in `public/textu
 (oak_veneer_01, walnut_veneer, fabric_pattern_07, marble_01, terrazzo_tiles, herringbone_parquet,
 plaster_grey_04). https://polyhaven.com
 
+Poly Haven (CC0) for the CEO suite, converted with gltf-transform (meshopt, WebP ≤ 1024 px,
+decor ≤ 512 px and simplified): sofa_leather ("sofa_02"), lounge_mid ("mid_century_lounge_chair"),
+guest_chair ("modern_arm_chair_01"), books ("book_encyclopedia_set_01"), bust ("marble_bust_01"),
+vase_brass ("brass_vase_01"), plant_pot ("potted_plant_04"). The CEO bookcases use shelf_cubes
+("wooden_display_shelves_01") and the credenzas credenza ("modern_wooden_cabinet").
+
 Sketchfab (CC Attribution 4.0):
 - monitor_ultrawide: "Ultrawide Monitor" by dylanheyes,
   https://sketchfab.com/3d-models/f84d24b6df3648d884fd9be9c8007dd4
@@ -14,6 +20,12 @@ Sketchfab (CC Attribution 4.0):
   https://sketchfab.com/3d-models/cd5ef0305d8545dd8cd934ebb99cf7d5
 - desk_sitstand: "(CS) Ascend - Sit-stand, Workstation, Black" by chairsolutions,
   https://sketchfab.com/3d-models/b7341ee22ddd43efaef9ad3016a224f3
+
+ambientCG (CC0, no attribution required), https://ambientcg.com, converted to WebP (≤ 1024 px)
+in `public/textures/interior/`:
+- carpet_loop: "Carpet012" (its normal map gives the carpet tiles their pile).
+- oak_planks: "WoodFloor051".
+- terrazzo_white: "Terrazzo013".
 
 All files were simplified and recompressed (meshopt geometry, WebP textures) for the app; the
 desk's ground plane was removed and its top retextured in oak.

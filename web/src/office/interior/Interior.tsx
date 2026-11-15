@@ -1,14 +1,20 @@
-// The inside of the HQ, mounted only while the player is in the building. One floor at a time,
-// chosen by level: the lobby (0), the office floors (1 to 25), the Amenity floor (26) and the CEO
-// office (27). Everything is drawn in HQ-local coordinates inside one group placed at the tower's
-// base.
+// The inside of the HQ, mounted only while the player is in the building: the lobby (0), the
+// office floors (1 to 25), the Amenity floor (26) and the CEO office (27). Everything is drawn in
+// HQ-local coordinates inside one group placed at the tower's base.
 //
 // Each floor is `FloorInterior key={floorKey(level, seed, theme)}`: the shell of its plate, the
 // furniture kit of its layout, its baked contact shadows, the lift, and what only some floors
 // have: the lobby's wordmark, directory and receptionist, the agents of an office floor, the
 // CEO office's Wall_Screen. The special floors have no agents.
+//
+// Floor_Cache: floors stay mounted (hidden) after a ride leaves them, within a texture-memory
+// budget (floorCache.ts), so arriving at a visited floor builds nothing. A ride's destination is
+// mounted hidden the moment the ride starts and warmed (programs compiled, textures uploaded); it
+// reports Destination_Ready only when that is done, and the lift doors wait for it.
 
-import { Component, type ReactNode, Suspense, useEffect, useMemo } from "react";
+import { useThree } from "@react-three/fiber";
+import { Component, type ReactNode, Suspense, useEffect, useMemo, useRef, useState } from "react";
+import type { Group } from "three";
 import { findSpawn } from "../explore/walkable";
 import { playerControl } from "../explore/Explorer";
 import { modeStore } from "../explore/mode";
@@ -16,7 +22,11 @@ import { amenityListed } from "./amenity";
 import { useAmenity } from "./amenityStore";
 import { floorY } from "./dimensions";
 import { FloorShell } from "./FloorShell";
+import { cachedFloors, EMPTY_CACHE, levelOfKey, type CacheState } from "./floorCache";
 import { floorKey } from "./floorKey";
+import { collidersBuiltFor, warmupFloor } from "./floorWarmup";
+import { NOT_READY, type ReadyParts } from "./destinationReady";
+import { rideReady } from "./rideGate";
 import { buildInstanceGroups } from "./furnitureKit";
 // The extension is explicit: `furnitureKit.ts` and `FurnitureKit.tsx` differ only in case, so on a
 // case-insensitive file system a bare "./FurnitureKit" would resolve to the wrong file.
@@ -35,6 +45,9 @@ import { AMENITY_LEVEL, CEO_LEVEL, isSpecialLevel, plateFor } from "./specialFlo
 import type { Theme } from "./themes";
 import { useTheme } from "./themeStore";
 import { WallScreen } from "./WallScreen";
+
+/** Name of the group that holds the interior (the dev panel counts its draw calls). */
+export const INTERIOR_ROOT = "hq-interior";
 
 /** A floor that has not said it is ready after this long counts as ready, so a ride never hangs. */
 const READY_FALLBACK_MS = 5000;
@@ -63,21 +76,51 @@ class InteriorBoundary extends Component<{ children: ReactNode }, { failed: bool
 }
 
 /** Says the floor has mounted: it renders inside the same Suspense boundary as anything that loads. */
-function ReadyProbe({ level }: { level: number }) {
-  useEffect(() => {
-    interiorStore.markReady(level);
-  }, [level]);
+function ReadyProbe({ onMounted }: { onMounted(): void }) {
+  useEffect(() => onMounted(), [onMounted]);
   return null;
 }
 
-function FloorInterior({ level, seed, theme, dollhouse }: { level: number; seed: number; theme: Theme; dollhouse: boolean }) {
+type FloorProps = { level: number; seed: number; theme: Theme; dollhouse: boolean; shown: boolean };
+
+function FloorInterior({ level, seed, theme, dollhouse, shown }: FloorProps) {
   const layout = useMemo(() => layoutFor(level, seed), [level, seed]);
   const groups = useMemo(() => buildInstanceGroups(layout), [layout]);
+  const root = useRef<Group>(null);
+  const gl = useThree((s) => s.gl);
+  const scene = useThree((s) => s.scene);
+  const camera = useThree((s) => s.camera);
+  const [parts, setParts] = useState<ReadyParts>(NOT_READY);
 
   // Development: a special layout is checked when its floor mounts.
   useEffect(() => {
     if (import.meta.env.DEV) reportLayoutViolations(layout);
   }, [layout]);
+
+  // Destination_Ready: mounted (the probe below, after everything in the Suspense boundary has
+  // loaded), then warmed (programs compiled, textures uploaded), and the colliders built.
+  const onMounted = useMemo(() => () => setParts((p) => (p.mounted ? p : { ...p, mounted: true })), []);
+  useEffect(() => {
+    if (!parts.mounted || parts.compiled) return;
+    let live = true;
+    const g = root.current;
+    const done = () => {
+      if (live) setParts((p) => ({ ...p, compiled: true, texturesUploaded: true, collidersBuilt: collidersBuiltFor(level) }));
+    };
+    if (!g) done();
+    else warmupFloor(gl, scene, camera, g).then(done, (e) => {
+      console.error("[interior] floor warm-up failed; opening anyway", e);
+      done();
+    });
+    return () => {
+      live = false;
+    };
+  }, [parts.mounted, parts.compiled, gl, scene, camera, level]);
+  useEffect(() => {
+    if (rideReady(parts, false)) interiorStore.markReady(level);
+  }, [parts, level]);
+  // Leaving the cache: the next visit has to report again.
+  useEffect(() => () => interiorStore.markUnready(level), [level]);
 
   // A floor that never reports (a failed load) must not hold the lift doors shut.
   useEffect(() => {
@@ -86,37 +129,45 @@ function FloorInterior({ level, seed, theme, dollhouse }: { level: number; seed:
   }, [level]);
 
   return (
-    <group>
+    <group ref={root} visible={shown}>
       <FloorShell plate={plateFor(level)} layout={layout} theme={theme} ceilingVisible={!dollhouse} />
       <FurnitureKit groups={groups} theme={theme} floor={floorY(level, 0)} />
-      <FloorShade layout={layout} plate={plateFor(level)} />
+      <FloorShade layout={layout} plate={plateFor(level)} theme={theme} />
       <DressingLayer layout={layout} theme={theme} />
       <Decor layout={layout} theme={theme} dollhouse={dollhouse} />
       {level === CEO_LEVEL && <WallScreen layout={layout} theme={theme} />}
-      {level === 0 && <Directory layout={layout} theme={theme} />}
-      <Lift level={level} theme={theme} />
+      {level === 0 && shown && <Directory layout={layout} theme={theme} />}
+      <Lift level={level} theme={theme} shown={shown} />
       <Suspense fallback={null}>
         {level === 0 && <LobbyDecor theme={theme} />}
-        {(level === 0 || !isSpecialLevel(level)) && <InteriorAgents layout={layout} onFail={() => interiorStore.markReady(level)} />}
-        {/* The interior agents of office floors mount here once they exist (never on levels 26 and 27). */}
-        <ReadyProbe level={level} />
+        {(level === 0 || !isSpecialLevel(level)) && <InteriorAgents layout={layout} shown={shown} onFail={() => interiorStore.markReady(level)} />}
+        <ReadyProbe onMounted={onMounted} />
       </Suspense>
     </group>
   );
 }
 
 export function Interior() {
-  const { active, level, seed, dollhouse } = useInterior();
+  const { active, level, seed, dollhouse, pending } = useInterior();
   const theme = useTheme();
   const amenity = useAmenity();
+  const cache = useRef<CacheState>(EMPTY_CACHE);
+  const keys = useMemo(() => {
+    if (!active) {
+      cache.current = EMPTY_CACHE;
+      return [];
+    }
+    cache.current = cachedFloors(cache.current, { level, seed, theme, pending, listed: (l) => l !== AMENITY_LEVEL || amenityListed(amenity, level) });
+    return cache.current.order;
+  }, [active, level, seed, theme, pending, amenity]);
   if (!active) return null;
-  // The Amenity floor is mounted only while it is listed: with the setting off it stays while the
-  // player is on it, and goes once they have left by a ride.
-  if (level === AMENITY_LEVEL && !amenityListed(amenity, level)) return null;
+  const current = floorKey(level, seed, theme);
   return (
     <InteriorBoundary>
-      <group position={[HQ.x, HQ.baseY, HQ.z]} rotation-y={HQ.ry}>
-        <FloorInterior key={floorKey(level, seed, theme)} level={level} seed={seed} theme={theme} dollhouse={dollhouse} />
+      <group name={INTERIOR_ROOT} position={[HQ.x, HQ.baseY, HQ.z]} rotation-y={HQ.ry}>
+        {keys.map((k) => (
+          <FloorInterior key={k} level={levelOfKey(k)} seed={seed} theme={theme} dollhouse={dollhouse && k === current} shown={k === current} />
+        ))}
       </group>
     </InteriorBoundary>
   );

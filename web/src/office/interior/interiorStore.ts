@@ -34,8 +34,14 @@ export type InteriorState = {
    */
   dollhouse: boolean;
   tablet: TabletState;
-  /** Levels whose floor has finished mounting (and loading). Reset when a level is mounted. */
+  /**
+   * Levels whose mounted floor is Destination_Ready (mounted, compiled, textures uploaded,
+   * colliders built). Cleared for a level when its floor unmounts (Floor_Cache eviction, a seed or
+   * theme change), and for all on entering or leaving the building.
+   */
   ready: Record<number, boolean>;
+  /** The destination of the ride in progress, mounted (hidden) and warmed from the moment it starts. */
+  pending: number | null;
   /** The highest office floor listed in the tablet. */
   top: number;
   /** Office floors that show a New badge. */
@@ -59,6 +65,11 @@ export const interiorSession = {
   /** Ticks passed in the current ride, and the direction of travel (1 up, -1 down, 0 at rest). */
   ticks: 0,
   direction: 0 as -1 | 0 | 1,
+  /**
+   * The ride camera's blend toward `RIDE_CAM` (0 interior settings, 1 the ride rig), from the ride
+   * time (see `rideCameraWeight` in ride.ts). 0 outside rides. Written by InteriorRuntime.
+   */
+  rideBlend: 0,
 };
 
 const initial = (seed: number): InteriorState => ({
@@ -69,6 +80,7 @@ const initial = (seed: number): InteriorState => ({
   dollhouse: false,
   tablet: INITIAL_TABLET,
   ready: {},
+  pending: null,
   top: 1,
   newFloors: [],
 });
@@ -86,6 +98,7 @@ function commit(next: InteriorState) {
   interiorSession.ride = next.ride !== null;
   interiorSession.dollhouse = next.dollhouse;
   if (next.ride === null) {
+    interiorSession.rideBlend = 0;
     interiorSession.door = 1;
     interiorSession.counter = next.level;
     interiorSession.ticks = 0;
@@ -102,19 +115,22 @@ export const interiorStore = {
   },
   /** The player walked in: lobby, level 0. */
   enter() {
-    commit({ ...state, active: true, level: 0, ride: null, dollhouse: false, tablet: INITIAL_TABLET, ready: {} });
+    commit({ ...state, active: true, level: 0, ride: null, dollhouse: false, tablet: INITIAL_TABLET, ready: {}, pending: null });
   },
   /** The player walked out, or the interior failed. Any ride or Dollhouse in progress is dropped. */
   exit() {
-    commit({ ...state, active: false, level: 0, ride: null, dollhouse: false, tablet: INITIAL_TABLET, ready: {} });
+    commit({ ...state, active: false, level: 0, ride: null, dollhouse: false, tablet: INITIAL_TABLET, ready: {}, pending: null });
   },
   /** The runtime says whether the Dollhouse is active (world mode while inside). */
   setDollhouse(dollhouse: boolean) {
     commit({ ...state, dollhouse });
   },
-  /** Swaps the mounted floor. The new floor is not ready until it says so. */
+  /**
+   * Shows another floor. A floor kept in the Floor_Cache (or warmed since the ride started) keeps
+   * its readiness; one that is not mounted yet is not ready until it says so.
+   */
   setLevel(level: number) {
-    commit({ ...state, level, ready: { ...state.ready, [level]: false } });
+    commit({ ...state, level, ready: state.ready[level] ? state.ready : { ...state.ready, [level]: false } });
   },
   setSeed(seed: number) {
     commit({ ...state, seed: clampSeed(seed) });
@@ -123,10 +139,15 @@ export const interiorStore = {
   setCameraTarget(target: CameraTarget) {
     interiorSession.cameraTarget = target;
   },
-  /** A floor has mounted and loaded. */
+  /** A floor is Destination_Ready (see destinationReady.ts), or its 5 s fallback has passed. */
   markReady(level: number) {
     if (state.ready[level]) return;
     commit({ ...state, ready: { ...state.ready, [level]: true } });
+  },
+  /** A floor has unmounted: it must report again before the doors open on it. */
+  markUnready(level: number) {
+    if (!state.ready[level]) return;
+    commit({ ...state, ready: { ...state.ready, [level]: false } });
   },
   /** Feeds a tablet event (cabin zone, dismiss) to the tablet reducer. */
   tabletEvent(event: TabletEvent) {
@@ -153,7 +174,8 @@ export const interiorStore = {
     interiorSession.counter = s.level;
     interiorSession.ticks = 0;
     interiorSession.direction = to > s.level ? 1 : -1;
-    commit({ ...s, ride: { from: s.level, to, path }, tablet: tabletReduce(s.tablet, "rideStart") });
+    // The destination is mounted hidden and starts warming in this same call (Floor_Cache).
+    commit({ ...s, ride: { from: s.level, to, path }, pending: to, tablet: tabletReduce(s.tablet, "rideStart") });
     return true;
   },
   /** The ride is over: the doors are open on the destination, its New badge is gone. */
@@ -162,7 +184,7 @@ export const interiorStore = {
     if (s.ride === null) return;
     // Special floors never carry a badge, so there is nothing to clear for them.
     const newFloors = s.level >= 1 && s.level <= 25 ? s.newFloors.filter((l) => l !== s.level) : s.newFloors;
-    commit({ ...s, ride: null, tablet: tabletReduce(s.tablet, "rideDone"), newFloors: newFloors.length === s.newFloors.length ? s.newFloors : newFloors });
+    commit({ ...s, ride: null, pending: null, tablet: tabletReduce(s.tablet, "rideDone"), newFloors: newFloors.length === s.newFloors.length ? s.newFloors : newFloors });
   },
   /** For tests: back to the initial state. */
   reset() {

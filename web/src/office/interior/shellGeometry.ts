@@ -36,16 +36,16 @@ export function octagonPlate(plate: Plate, facing: "up" | "down"): ShapeGeometry
 const sills = new Map<string, BufferGeometry | null>();
 
 /**
- * The sill bands of a plate as one merged geometry, resting on y = 0. With `skipBack` the back
+ * The sill bands of a plate as one merged geometry, resting on y = 0. With `skipFront` the front
  * face (the CEO office's Big_Window) has no sill. Returns null when there is nothing to draw.
  */
-export function sillGeometry(plate: Plate, skipBack: boolean): BufferGeometry | null {
-  const key = `${plate.index}:${skipBack}`;
+export function sillGeometry(plate: Plate, skipFront: boolean): BufferGeometry | null {
+  const key = `${plate.index}:${skipFront}`;
   if (sills.has(key)) return sills.get(key) ?? null;
   const corners = wallLineCorners(plate);
   const parts: BufferGeometry[] = [];
   for (let k = 0; k < 8; k++) {
-    if (skipBack && k === 0) continue;
+    if (skipFront && k === 4) continue;
     const [ax, az] = corners[k];
     const [bx, bz] = corners[(k + 1) % 8];
     const dx = bx - ax;
@@ -67,41 +67,82 @@ export function sillGeometry(plate: Plate, skipBack: boolean): BufferGeometry | 
   return merged;
 }
 
-const partitions = new WeakMap<FloorLayout, { solid: BufferGeometry | null; glass: BufferGeometry | null; frame: BufferGeometry | null }>();
+/** Glass partitions: mullion spacing limit, frame sizes and the frosted bands at eye height. */
+export const GLASS_FRAME = { maxSpan: 1.5, post: 0.04, depth: 0.06, head: 0.05, shoe: 0.07 } as const;
+export const FROST_BANDS: readonly [number, number][] = [[1.0, 1.12], [1.42, 1.48]];
 
-/** A thin glass wall's frame: a head rail, a base strip and a post at each end. */
-function glassFrame(rect: { x0: number; z0: number; x1: number; z1: number }, height: number): BoxGeometry[] {
+export type PartitionGeometry = {
+  solid: BufferGeometry | null;
+  glass: BufferGeometry | null;
+  frame: BufferGeometry | null;
+  frost: BufferGeometry | null;
+};
+
+const partitions = new WeakMap<FloorLayout, PartitionGeometry>();
+
+type R = { x0: number; z0: number; x1: number; z1: number };
+
+/** Mullion positions along a glass wall of `len` metres: both ends and every <= maxSpan between. */
+export function mullionOffsets(len: number): number[] {
+  const n = Math.max(1, Math.ceil(len / GLASS_FRAME.maxSpan - 1e-9));
+  return Array.from({ length: n + 1 }, (_, i) => -len / 2 + (len * i) / n);
+}
+
+/** A thin glass wall's aluminium frame: a head rail, a base shoe and the mullions. */
+function glassFrame(rect: R, height: number): BoxGeometry[] {
   const alongX = rect.x1 - rect.x0 >= rect.z1 - rect.z0;
   const len = alongX ? rect.x1 - rect.x0 : rect.z1 - rect.z0;
   const cx = (rect.x0 + rect.x1) / 2;
   const cz = (rect.z0 + rect.z1) / 2;
-  const t = 0.06;
-  const bar = (h: number, y: number) =>
-    (alongX ? new BoxGeometry(len, h, t) : new BoxGeometry(t, h, len)).translate(cx, y, cz);
-  const post = (s: number) =>
-    new BoxGeometry(t, height, t).translate(alongX ? cx + (s * len) / 2 : cx, height / 2, alongX ? cz : cz + (s * len) / 2);
-  return [bar(0.06, height - 0.03), bar(0.08, 0.04), post(-1), post(1)];
+  const { post, depth, head, shoe } = GLASS_FRAME;
+  const bar = (h: number, y: number) => (alongX ? new BoxGeometry(len, h, depth) : new BoxGeometry(depth, h, len)).translate(cx, y, cz);
+  const mullion = (o: number) => new BoxGeometry(alongX ? post : depth, height, alongX ? depth : post).translate(alongX ? cx + o : cx, height / 2, alongX ? cz : cz + o);
+  return [bar(head, height - head / 2), bar(shoe, shoe / 2), ...mullionOffsets(len).map(mullion)];
+}
+
+/** The frosted manifestation bands of a glass wall. */
+function frostBands(rect: R): BoxGeometry[] {
+  const alongX = rect.x1 - rect.x0 >= rect.z1 - rect.z0;
+  const len = alongX ? rect.x1 - rect.x0 : rect.z1 - rect.z0;
+  const cx = (rect.x0 + rect.x1) / 2;
+  const cz = (rect.z0 + rect.z1) / 2;
+  const t = 0.014;
+  return FROST_BANDS.map(([y0, y1]) => (alongX ? new BoxGeometry(len, y1 - y0, t) : new BoxGeometry(t, y1 - y0, len)).translate(cx, (y0 + y1) / 2, cz));
+}
+
+/** The pane of a glass wall: 12 mm thick, between the shoe and the head rail. */
+function pane(rect: R, height: number): BoxGeometry {
+  const alongX = rect.x1 - rect.x0 >= rect.z1 - rect.z0;
+  const len = alongX ? rect.x1 - rect.x0 : rect.z1 - rect.z0;
+  const h = height - GLASS_FRAME.head - GLASS_FRAME.shoe;
+  const y = GLASS_FRAME.shoe + h / 2;
+  const t = 0.012;
+  return (alongX ? new BoxGeometry(len, h, t) : new BoxGeometry(t, h, len)).translate((rect.x0 + rect.x1) / 2, y, (rect.z0 + rect.z1) / 2);
 }
 
 /**
- * The layout's partition walls as merged geometries resting on y = 0: the solid walls, the glass
- * panes and the frames of the glass walls. Each is null when there is none.
+ * The layout's partition walls as merged geometries resting on y = 0: any solid walls (none in
+ * the current layouts), the glass panes, the frames of the glass walls and their frosted bands.
+ * Each is null when there is none.
  */
-export function partitionGeometry(layout: FloorLayout): { solid: BufferGeometry | null; glass: BufferGeometry | null; frame: BufferGeometry | null } {
+export function partitionGeometry(layout: FloorLayout): PartitionGeometry {
   const hit = partitions.get(layout);
   if (hit) return hit;
-  const box = ({ rect, height }: { rect: { x0: number; z0: number; x1: number; z1: number }; height: number }) =>
+  const box = ({ rect, height }: { rect: R; height: number }) =>
     new BoxGeometry(rect.x1 - rect.x0, height, rect.z1 - rect.z0).translate((rect.x0 + rect.x1) / 2, height / 2, (rect.z0 + rect.z1) / 2);
   const walls = layout.walkable.blockers.filter((b) => b.partition);
-  const solidParts = walls.filter((b) => !b.glass).map(box);
-  const glassParts = walls.filter((b) => b.glass).map(box);
-  const frameParts = walls.filter((b) => b.glass).flatMap((b) => glassFrame(b.rect, b.height));
+  const glassWalls = walls.filter((b) => b.glass);
   const merge = (parts: BufferGeometry[]) => {
     const merged = parts.length ? mergeGeometries(parts) : null;
     for (const p of parts) p.dispose();
     return merged;
   };
-  const out = { solid: merge(solidParts), glass: merge(glassParts), frame: merge(frameParts) };
+  const out = {
+    solid: merge(walls.filter((b) => !b.glass).map(box)),
+    glass: merge(glassWalls.map((b) => pane(b.rect, b.height))),
+    frame: merge(glassWalls.flatMap((b) => glassFrame(b.rect, b.height))),
+    frost: merge(glassWalls.flatMap((b) => frostBands(b.rect))),
+  };
   partitions.set(layout, out);
   return out;
 }

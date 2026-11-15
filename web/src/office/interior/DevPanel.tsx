@@ -6,11 +6,13 @@
 // that mounting floors and switching themes does not leak.
 
 import { type ChangeEvent, useEffect, useState } from "react";
-import type { Material } from "three";
+import { type Material, type PerspectiveCamera, Vector3 } from "three";
+import { floorY } from "./dimensions";
+import { measuredBounds } from "./modelKit";
 import { playerControl } from "../explore/Explorer";
 import { useAmenity, amenityStore } from "./amenityStore";
 import { useDeskState } from "./deskStore";
-import { localToWorld, localYawToWorld } from "./hqFrame";
+import { HQ, localToWorld, localYawToWorld } from "./hqFrame";
 import { devRenderer } from "./devRenderer";
 import { interiorStore, useInterior } from "./interiorStore";
 import { rosterStore, useRoster } from "./roster";
@@ -52,6 +54,73 @@ export function counts(): InteriorCounts {
   };
 }
 
+/** The Visual_Bounds measured so far (floors visited), as source text for `visualBounds.ts`. */
+export function dumpBounds(): string {
+  return [...measuredBounds].map(([type, b]) => `  ${type}: { minX: ${b.minX}, maxX: ${b.maxX}, minZ: ${b.minZ}, maxZ: ${b.maxZ}, h: ${b.h} },`).join("\n");
+}
+
+/** Draw calls and triangles of the last rendered frame. */
+export function renderStats(): { calls: number; triangles: number; programs: number; interiorMeshes: number; interiorTriangles: number } {
+  const info = devRenderer.gl?.info;
+  // The interior's own share: visible meshes under its root (one draw call each, about) and their
+  // triangles (instanced meshes count every instance).
+  let meshes = 0;
+  let tris = 0;
+  const root = devRenderer.scene?.getObjectByName("hq-interior");
+  root?.traverseVisible((o) => {
+    const m = o as unknown as { isMesh?: boolean; geometry?: { index: { count: number } | null; getAttribute(n: string): { count: number } | undefined }; count?: number; isInstancedMesh?: boolean };
+    if (!m.isMesh || !m.geometry) return;
+    meshes += 1;
+    const n = (m.geometry.index ? m.geometry.index.count : (m.geometry.getAttribute("position")?.count ?? 0)) / 3;
+    tris += n * (m.isInstancedMesh ? (m.count ?? 1) : 1);
+  });
+  return { calls: info?.render.calls ?? 0, triangles: info?.render.triangles ?? 0, programs: info?.programs?.length ?? 0, interiorMeshes: meshes, interiorTriangles: Math.round(tris) };
+}
+
+type PhotoView = { x: number; y: number; z: number; tx: number; ty: number; tz: number; fov?: number };
+let pinned: PhotoView | null = null;
+let restore: (() => void) | null = null;
+
+/**
+ * Development: pins the camera at an HQ-local viewpoint (y in metres above the current floor),
+ * looking at (tx, ty, tz), for repeatable screenshots. `null` releases it. The follow camera keeps
+ * running underneath; the pin is applied when the renderer updates the camera's matrices.
+ */
+export function photo(view: PhotoView | null): void {
+  pinned = view;
+  const cam = devRenderer.camera as PerspectiveCamera | null;
+  if (!cam) return;
+  if (!view) {
+    restore?.();
+    restore = null;
+    return;
+  }
+  if (restore) return;
+  const original = cam.updateMatrixWorld.bind(cam);
+  const fov0 = cam.fov;
+  const at = new Vector3();
+  cam.updateMatrixWorld = (force?: boolean) => {
+    const v = pinned;
+    if (v) {
+      const base = floorY(interiorStore.get().level, HQ.baseY);
+      const [x, z] = localToWorld(v.x, v.z);
+      const [tx, tz] = localToWorld(v.tx, v.tz);
+      cam.position.set(x, base + v.y, z);
+      cam.lookAt(at.set(tx, base + v.ty, tz));
+      if (v.fov && cam.fov !== v.fov) {
+        cam.fov = v.fov;
+        cam.updateProjectionMatrix();
+      }
+    }
+    original(force);
+  };
+  restore = () => {
+    cam.updateMatrixWorld = original;
+    cam.fov = fov0;
+    cam.updateProjectionMatrix();
+  };
+}
+
 /** Puts the player on the plaza in front of the HQ and walks them in through the doors. */
 export function walkIn(): void {
   if (interiorStore.get().active) return;
@@ -88,7 +157,7 @@ export default function DevPanel() {
 
   useEffect(() => {
     const w = window as unknown as { __interior?: unknown };
-    w.__interior = { counts, store: interiorStore, walkIn, goTo, player: playerControl };
+    w.__interior = { counts, store: interiorStore, walkIn, goTo, player: playerControl, photo, renderStats, theme: themeStore, dumpBounds };
     return () => {
       delete w.__interior;
     };

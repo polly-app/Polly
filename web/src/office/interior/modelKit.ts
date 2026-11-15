@@ -80,6 +80,14 @@ export const MODEL_SPECS: Partial<Record<FurnitureType, ModelSpec>> = {
       name === "Material.002" ? solidSurface(theme, "metal", paletteFor(theme).monitor) : surfaceMaterial(theme, "walnut"),
   },
   executiveChair: { file: "exec_chair", fit: "height", yaw: Q },
+  // The CEO suite (Poly Haven, CC0): a tufted leather sofa, a mid-century leather lounge chair,
+  // leather and oak guest chairs, a walnut credenza, cube bookcases and a round side table.
+  leatherSofa: { file: "sofa_leather", fit: "height" },
+  loungeChair: { file: "lounge_mid", fit: "height" },
+  guestChair: { file: "guest_chair", fit: "height" },
+  credenza: { file: "credenza", fit: "box" },
+  bookcase: { file: "shelf_cubes", fit: "height", yaw: -Q },
+  sideTable: { file: "side_table", fit: "height" },
   planter: {
     file: "plant_calathea",
     fit: "height",
@@ -280,8 +288,39 @@ export function prepareModel(key0: string, spec: ModelSpec, theme: Theme, scene:
 
 export const MODEL_TYPES = Object.keys(MODEL_SPECS) as FurnitureType[];
 
+/**
+ * The Visual_Bounds of prepared parts (they are already in the placement frame): x and z extents
+ * and the height, rounded to the centimetre. Used to fill `visualBounds.ts` and, in development,
+ * to check it.
+ */
+export function partsBounds(parts: readonly ModelPart[]): { minX: number; maxX: number; minZ: number; maxZ: number; h: number } {
+  const b = new Box3();
+  for (const p of parts) {
+    p.geometry.computeBoundingBox();
+    if (p.geometry.boundingBox) b.union(p.geometry.boundingBox);
+  }
+  const r = (v: number) => Math.round(v * 100) / 100;
+  return { minX: r(b.min.x), maxX: r(b.max.x), minZ: r(b.min.z), maxZ: r(b.max.z), h: r(b.max.y) };
+}
+
+/** Development: the bounds measured for each model type as it loads (see `__interior.dumpBounds`). */
+export const measuredBounds = new Map<FurnitureType, ReturnType<typeof partsBounds>>();
+
 /** Props that are not furniture: they block nobody and come from `decorLayout.ts`. */
-export type DecorName = "pendant" | "art_1" | "art_2" | "clock" | "vase_1" | "vase_2" | "desk_lamp" | "floor_lamp" | "laptop";
+export type DecorName =
+  | "pendant"
+  | "art_1"
+  | "art_2"
+  | "clock"
+  | "vase_1"
+  | "vase_2"
+  | "desk_lamp"
+  | "floor_lamp"
+  | "laptop"
+  | "books"
+  | "bust"
+  | "vase_brass"
+  | "plant_pot";
 
 export const DECOR_SPECS: Record<DecorName, ModelSpec> = {
   pendant: {
@@ -317,6 +356,10 @@ export const DECOR_SPECS: Record<DecorName, ModelSpec> = {
       return c;
     },
   },
+  books: { file: "books", fit: "width", size: { w: 0.34 } },
+  bust: { file: "bust", fit: "height", size: { h: 0.42 } },
+  vase_brass: { file: "vase_brass", fit: "height", size: { h: 0.38 } },
+  plant_pot: { file: "plant_pot", fit: "height", size: { h: 0.32 } },
   laptop: {
     file: "laptop",
     fit: "width",
