@@ -7,6 +7,9 @@ import { attachWindowKeys, exploreInput } from "./explore/input";
 import { ExploreBoundary, Explorer } from "./explore/Explorer";
 import { Hud } from "./explore/Hud";
 import { modeStore, useAvailability, useFlying, useMode, wireBridge } from "./explore/mode";
+import { Interior } from "./interior/Interior";
+import { InteriorFill } from "./interior/InteriorFill";
+import { InteriorRuntime } from "./interior/InteriorRuntime";
 import { SUN_POSITION } from "./world/atmosphere";
 import { EXPOSURE, TONE_MAPPING } from "./world/grade";
 import { Buildings } from "./world/Buildings";
@@ -98,6 +101,9 @@ function IslandWorld() {
           <Explorer />
         </ExploreBoundary>
       </Suspense>
+      <InteriorRuntime />
+      <Interior />
+      <InteriorFill />
       <OrbitControls
             ref={controls}
             makeDefault

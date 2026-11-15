@@ -1,0 +1,62 @@
+// Sizes of the furniture kit and how a placement is built from them. Pure.
+
+import { cellAt } from "./shell";
+import type { Blocker, CellId, FurnitureType, Placement, Rect } from "./types";
+
+/** Footprint (w along x, d along z, before rotation) and height of each type, in metres. */
+export const FURNITURE_SIZE: Record<FurnitureType, { w: number; d: number; h: number }> = {
+  desk: { w: 1.6, d: 0.8, h: 0.75 },
+  chair: { w: 0.55, d: 0.55, h: 0.9 },
+  monitor: { w: 0.5, d: 0.2, h: 0.45 },
+  meetingTable: { w: 2.4, d: 1.2, h: 0.75 },
+  sofa: { w: 2.0, d: 0.9, h: 0.8 },
+  kitchenCounter: { w: 2.4, d: 0.7, h: 0.9 },
+  plant: { w: 0.5, d: 0.5, h: 1.2 },
+  receptionDesk: { w: 3.0, d: 0.9, h: 1.1 },
+};
+
+/** Triangle budget per type (the kit's geometries must stay at or below these). */
+export const FURNITURE_TRIANGLES: Record<FurnitureType, number> = {
+  desk: 120,
+  chair: 150,
+  monitor: 80,
+  meetingTable: 100,
+  sofa: 200,
+  kitchenCounter: 100,
+  plant: 200,
+  receptionDesk: 150,
+};
+
+/** A monitor stands on a desk and has no footprint of its own. */
+const NO_FOOTPRINT: ReadonlySet<FurnitureType> = new Set(["monitor"]);
+
+export type Rot = 0 | 1 | 2 | 3;
+
+/** Footprint of a type centred on (x, z) and turned by `rot` quarter turns. */
+export function footprintOf(type: FurnitureType, x: number, z: number, rot: Rot): Rect {
+  const { w, d } = FURNITURE_SIZE[type];
+  const [hw, hd] = rot % 2 === 0 ? [w / 2, d / 2] : [d / 2, w / 2];
+  return { x0: x - hw, z0: z - hd, x1: x + hw, z1: z + hd };
+}
+
+/** Builds a placement. `cell` defaults to the cell containing the position. */
+export function place(type: FurnitureType, x: number, z: number, rot: Rot, cell?: CellId): Placement {
+  const found = cell ?? cellAt(x, z);
+  if (!found) throw new RangeError(`furniture at (${x}, ${z}) is not in a cell`);
+  return {
+    type,
+    x,
+    z,
+    rot,
+    cell: found,
+    footprint: NO_FOOTPRINT.has(type) ? null : footprintOf(type, x, z, rot),
+    height: FURNITURE_SIZE[type].h,
+  };
+}
+
+/** Collision blocks for the placements that have a footprint, in placement order. */
+export function furnitureBlockers(placements: readonly Placement[]): Blocker[] {
+  const out: Blocker[] = [];
+  for (const p of placements) if (p.footprint) out.push({ rect: p.footprint, height: p.height, kind: "furniture" });
+  return out;
+}

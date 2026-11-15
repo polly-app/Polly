@@ -36,7 +36,10 @@ import {
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { courtLayout, DRIVEWAY_WIDTH, LOTS, type Lot } from "./city";
 import { addCollider } from "./colliders";
+import { detailCull } from "./detailCull";
 import { type EnvUniforms, glassMaterial } from "./glass";
+import { HQ_DOORWAY, HQ_PORCH_OPENINGS, hqPorch, hqPorchRoof } from "./hqEntrance";
+import { HQ_GRID } from "./hqGrid";
 import { mulberry32 } from "./noise";
 import { pavingTexture } from "./textures";
 import { block, bounds, cap, chamfer, circle, edgeNormal, fin, Frame, Kit, Mesher, offset, parapet, type Pt, rect, type Values, walls } from "./towerKit";
@@ -140,10 +143,16 @@ function buildSite({ lot, f, k, glass, solid, paving, r, facade }: Build) {
   if (lot.drive) cap(paving, f, rect(DRIVEWAY_WIDTH + 4.4, z1 - apron0, 0, (z1 + apron0) / 2), 0.03, pave(0.48));
   cap(paving, f, rect(9, 4.2, 0, half + 2.5), 0.02, pave(0.8));
 
-  // Main entrance: a glass vestibule with the doors, under a canopy on two columns.
-  walls(glass, f, rect(6.4, 3.3, 0, half + 0.65), 0, 3.4, false, 1.6, facade(0));
-  block(solid, f, rect(6.8, 3.7, 0, half + 0.65), 3.4, 3.64, COL.dark);
-  k.box(0, 2.3, half + 2.32, 6.4, 0.14, 0.08, COL.dark);
+  // Main entrance: a glass vestibule with the doors, under a canopy on two columns. The HQ's is an
+  // open porch flush with the facade, with a 4 m doorway at both ends, so the player can walk in.
+  if (hq) {
+    walls(glass, f, hqPorch(half), 0, 3.4, false, 1.6, facade(0), false, HQ_PORCH_OPENINGS);
+    block(solid, f, hqPorchRoof(half), 3.4, 3.64, COL.dark);
+  } else {
+    walls(glass, f, rect(6.4, 3.3, 0, half + 0.65), 0, 3.4, false, 1.6, facade(0));
+    block(solid, f, rect(6.8, 3.7, 0, half + 0.65), 3.4, 3.64, COL.dark);
+    k.box(0, 2.3, half + 2.32, 6.4, 0.14, 0.08, COL.dark);
+  }
   k.at(0, 0, half, 0, () => canopy(k, 12, 4.6));
 
   if (lot.drive) {
@@ -193,7 +202,13 @@ function buildSite({ lot, f, k, glass, solid, paving, r, facade }: Build) {
 
 /** Granite base course, stone piers and a head band around the lobby glazing. */
 function buildLobby({ lot, f, solid, panelW }: Build, t: Tier) {
-  block(solid, f, offset(t.poly, 0.1), 0, 0.55, COL.graniteDark, COL.graniteDark, t.smooth);
+  if (lot.style === "hq") {
+    // Walls only (a cap at 0.55 m would cover the lobby floor), with the doorway cut through.
+    const base = colorOf(COL.graniteDark);
+    walls(solid, f, offset(t.poly, 0.1), 0, 0.55, t.smooth, 1e6, () => base, false, [HQ_DOORWAY]);
+  } else {
+    block(solid, f, offset(t.poly, 0.1), 0, 0.55, COL.graniteDark, COL.graniteDark, t.smooth);
+  }
   block(solid, f, offset(t.poly, 0.22), LOBBY - 0.15, LOBBY + 0.45, COL.stone, COL.stone, t.smooth);
   const n = t.poly.length;
   // Piers stay clear of the main entrance, the side doors and the loading dock.
@@ -429,6 +444,9 @@ function buildTower(lot: Lot, paving: Mesher) {
   const finEvery = hq ? 2 : r() < 0.7 ? 2 + Math.floor(r() * 2) : 0;
   const finDepth = 0.35 + r() * 0.35;
   const grid = [panelW, floorH, spandrel, seed];
+  if (hq && import.meta.env.DEV && (floorH !== HQ_GRID.floorH || spandrel !== HQ_GRID.spandrel)) {
+    console.warn("HQ facade grid drifted from hqGrid.ts: interior floors will not line up with the spandrels.");
+  }
   const facade = (mode: number) => (u: number, y: number) => ({ aFacade: [u, y], aTint: tint, aGrid: grid, aFinish: [reflectivity, mode, mechEvery] });
   const tiers = tiersFor(lot, r);
   const build: Build = { lot, f, k, glass, solid, paving, r, facade, panelW };
@@ -436,7 +454,7 @@ function buildTower(lot: Lot, paving: Mesher) {
   buildSite(build);
   buildLobby(build, tiers[0]);
   tiers.forEach((t, i) => {
-    walls(glass, f, t.poly, t.y0, t.y1, t.smooth, panelW, facade(0));
+    walls(glass, f, t.poly, t.y0, t.y1, t.smooth, panelW, facade(0), false, hq && i === 0 ? [HQ_DOORWAY] : undefined);
     buildFins(build, t, finEvery, finDepth);
     if (i < tiers.length - 1) buildTerrace(build, t, tiers[i + 1]);
     else buildCrown(build, t);
@@ -485,6 +503,23 @@ function useProbes(towers: { probe: WebGLCubeRenderTarget; env: EnvUniforms; at:
 /** Walls, canopies and street furniture block the player and the follow camera. */
 const collide = (mesh: Mesh | null) => (mesh ? addCollider(mesh) : undefined);
 
+/**
+ * The street furniture, roofs and fins of a lot other than the HQ are far city detail: hidden
+ * while the player is inside the HQ (their colliders stay). The glass shells and the HQ are not.
+ */
+const collideAndCull = (lot: Lot) => (mesh: Mesh | null) => {
+  if (!mesh) return undefined;
+  const off = addCollider(mesh);
+  // The meshes are built in world coordinates; a lot's detail lies within its site circle.
+  const hide = lot.style === "hq" ? undefined : detailCull.registerObject(mesh, lot.x, lot.z, Math.max(lot.clear, lot.radius) + 4);
+  return () => {
+    off?.();
+    hide?.();
+  };
+};
+const cullOnly = (lot: Lot) => (mesh: Mesh | null) =>
+  mesh && lot.style !== "hq" ? detailCull.registerObject(mesh, lot.x, lot.z, Math.max(lot.clear, lot.radius) + 4) : undefined;
+
 export function Buildings() {
   const { towers, paving, pavingMaterial, solidMaterial, lightMaterial } = useMemo(() => {
     const pavingMesh = new Mesher({ uv: 2, color: 3 });
@@ -493,7 +528,7 @@ export function Buildings() {
       const probe = new WebGLCubeRenderTarget(PROBE_SIZE, { type: HalfFloatType, generateMipmaps: true, minFilter: LinearMipmapLinearFilter });
       const at = new Vector3(lot.x, lot.baseY + lot.height * 0.45, lot.z);
       const env: EnvUniforms = { uEnv: { value: probe.texture }, uEnvPos: { value: at }, uEnvReady: { value: 0 } };
-      return { key: lot.seed, ...parts, material: glassMaterial(env), probe, env, at };
+      return { key: lot.seed, ...parts, material: glassMaterial(env), probe, env, at, solidRef: collideAndCull(lot), lightsRef: cullOnly(lot) };
     });
     const map = pavingTexture();
     return {
@@ -512,8 +547,8 @@ export function Buildings() {
       {towers.map((t, i) => (
         <group key={t.key} ref={(g) => void (groups.current[i] = g)}>
           <mesh geometry={t.glass} material={t.material} castShadow receiveShadow ref={collide} />
-          <mesh geometry={t.solid} material={solidMaterial} castShadow receiveShadow ref={collide} />
-          {t.lights && <mesh geometry={t.lights} material={lightMaterial} />}
+          <mesh geometry={t.solid} material={solidMaterial} castShadow receiveShadow ref={t.solidRef} />
+          {t.lights && <mesh geometry={t.lights} material={lightMaterial} ref={t.lightsRef} />}
         </group>
       ))}
       <mesh geometry={paving} material={pavingMaterial} receiveShadow />

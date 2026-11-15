@@ -23,6 +23,7 @@ import {
   roadTangent,
   SIDEWALK,
 } from "./island";
+import { HQ_SEED } from "./hqGrid";
 import { lerp, mulberry32 } from "./noise";
 
 export type TowerStyle = "setback" | "tiers" | "chamfer" | "round" | "hq";
@@ -132,7 +133,7 @@ const HQ: Lot = {
   plazaW: 30,
   clear: 0,
   drive: false,
-  seed: 31337,
+  seed: HQ_SEED,
 };
 HQ.clear = siteRadius(HQ);
 

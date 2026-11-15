@@ -25,6 +25,7 @@ import {
 } from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { nearLot, STREET_TREES } from "./city";
+import { useDetailCull } from "./detailCull";
 import { mulberry32, smoothstep } from "./noise";
 import { forestAmount, groundHeight, ISLAND_RADIUS, nearestRoad, PLAZA_RADIUS, ROAD_WIDTH } from "./island";
 
@@ -173,7 +174,7 @@ function makeMaterials(look: Look, textures: Record<string, Texture>, time: { va
 // ---------------------------------------------------------------------------
 // Rendering
 
-function TreeInstances({ geometry, material, depth, items }: { geometry: BufferGeometry; material: MeshStandardMaterial; depth?: MeshDepthMaterial; items: Instance[] }) {
+function TreeInstances({ geometry, material, depth, items, radius }: { geometry: BufferGeometry; material: MeshStandardMaterial; depth?: MeshDepthMaterial; items: Instance[]; radius: number }) {
   const ref = useRef<InstancedMesh>(null);
   useLayoutEffect(() => {
     const mesh = ref.current;
@@ -194,6 +195,8 @@ function TreeInstances({ geometry, material, depth, items }: { geometry: BufferG
     mesh.computeBoundingSphere();
     if (depth) mesh.customDepthMaterial = depth;
   }, [items, depth]);
+  // Far trees are hidden while the player is inside the HQ.
+  useDetailCull(ref, items, radius);
   return <instancedMesh ref={ref} args={[geometry, material, items.length]} castShadow receiveShadow />;
 }
 
@@ -212,14 +215,15 @@ export function Trees() {
       if (items.length === 0) return [];
       const scene = gltfs[gi].scene;
       scene.updateMatrixWorld(true);
-      const parts: { key: string; geometry: BufferGeometry; material: MeshStandardMaterial; depth?: MeshDepthMaterial; items: Instance[] }[] = [];
+      const parts: { key: string; geometry: BufferGeometry; material: MeshStandardMaterial; depth?: MeshDepthMaterial; items: Instance[]; radius: number }[] = [];
       scene.traverse((obj) => {
         if (!(obj instanceof Mesh)) return;
         const part = (Array.isArray(obj.material) ? obj.material[0] : obj.material).name as string;
         const look = (MODELS[id].parts as Record<string, Look>)[part];
         if (!look) return;
         const geometry = (obj.geometry as BufferGeometry).clone().applyMatrix4(obj.matrixWorld);
-        parts.push({ key: `${id}-${part}-${parts.length}`, geometry, ...makeMaterials(look, textures, time), items });
+        // Largest canopy: model radius at the biggest scale placed (1.3 x 1.3 for beach palms).
+        parts.push({ key: `${id}-${part}-${parts.length}`, geometry, ...makeMaterials(look, textures, time), items, radius: MODELS[id].radius * 1.7 });
       });
       return parts;
     });
@@ -232,7 +236,7 @@ export function Trees() {
   return (
     <group>
       {groups.map((g) => (
-        <TreeInstances key={g.key} geometry={g.geometry} material={g.material} depth={g.depth} items={g.items} />
+        <TreeInstances key={g.key} geometry={g.geometry} material={g.material} depth={g.depth} items={g.items} radius={g.radius} />
       ))}
     </group>
   );

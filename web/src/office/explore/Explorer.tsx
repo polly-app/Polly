@@ -26,13 +26,37 @@ import {
 } from "./followCamera";
 import { armMouseLook, attachMouseLook, exploreInput } from "./input";
 import { modeStore } from "./mode";
-import { createPlayer, type Locomotion, locomotionFor, NO_INPUT, stepPlayer } from "./movement";
+import { createPlayer, type Locomotion, locomotionFor, NO_INPUT, realWorld, stepPlayer } from "./movement";
 import { findSpawn, surfaceHeight } from "./walkable";
+import { CAMERA_BLEND_TIME, INTERIOR_CAM, RIDE_CAM } from "../interior/dimensions";
+import { interiorRayWorld } from "../interior/interiorRayWorld";
+import { type CameraTarget, interiorSession } from "../interior/interiorStore";
+import { interiorWorld } from "../interior/interiorWorld";
 import { LOTS, lotPoint } from "../world/city";
 import { raycastBuildings } from "../world/colliders";
 
 /** Where the player stands, shared with the world-view orbit target. */
 export const playerPose = { x: 0, y: 0, z: 0 };
+
+/**
+ * Lets other code take hold of the player: the HQ interior locks input during a lift ride, moves
+ * the player to a point (`glide`) and puts it down somewhere else (`place`). World coordinates.
+ * Requests are consumed on the next frame.
+ */
+export const playerControl: {
+  /** True: keyboard input and mouse look are ignored. */
+  locked: boolean;
+  place: { x: number; z: number; yaw: number } | null;
+  glide: { x: number; z: number; yaw: number; duration: number } | null;
+} = { locked: false, place: null, glide: null };
+
+type Glide = { fx: number; fz: number; fyaw: number; tx: number; tz: number; tyaw: number; t: number; duration: number };
+
+/** Camera distance and pitch that go with each camera target. */
+const settingsFor = (target: CameraTarget) =>
+  target === "interior" ? INTERIOR_CAM : target === "ride" ? RIDE_CAM : { dist: CAM.defaultDist, pitch: CAM.defaultPitch };
+
+const smooth = (t: number) => t * t * (3 - 2 * t);
 
 type OrbitLike = { target: Vector3; update(): void };
 
@@ -81,6 +105,10 @@ export function Explorer() {
     [],
   );
   const follow = useRef({ dist: CAM.defaultDist as number, lastLookInput: -Infinity, initialised: false });
+  /** The explore camera easing between outdoor, interior and ride settings (distance and pitch). */
+  const blend = useRef({ target: "outdoor" as CameraTarget, t: 1, fromDist: CAM.defaultDist as number, fromPitch: CAM.defaultPitch as number });
+  const glide = useRef<Glide | null>(null);
+  const rayWorld = useRef<{ key: string; world: ReturnType<typeof interiorRayWorld> } | null>(null);
   const flight = useRef<Flight | null>(null);
   /** Who has the camera when no flight is running. It starts on the world-view overview. */
   const settled = useRef<"follow" | "orbit">("orbit");
@@ -137,8 +165,12 @@ export function Explorer() {
   // "Focus characters" from the native app or the avatar panel: back to explore, behind the player.
   useEffect(() => {
     const onFocus = () => {
-      if (modeStore.get() === "explore") rig.current = defaultRig(player.current.yaw);
-      else modeStore.set("explore");
+      if (modeStore.get() === "explore") {
+        // Behind the player, at whatever distance and pitch the current place calls for.
+        const here = settingsFor(interiorSession.cameraTarget);
+        rig.current = { yaw: player.current.yaw, pitch: here.pitch, dist: here.dist };
+        blend.current = { target: interiorSession.cameraTarget, t: 1, fromDist: here.dist, fromPitch: here.pitch };
+      } else modeStore.set("explore");
     };
     window.addEventListener(FOCUS_EVENT, onFocus);
     return () => window.removeEventListener(FOCUS_EVENT, onFocus);
@@ -149,7 +181,7 @@ export function Explorer() {
     () =>
       attachMouseLook(
         gl.domElement,
-        () => modeStore.get() === "explore" && !modeStore.flying(),
+        () => modeStore.get() === "explore" && !modeStore.flying() && !playerControl.locked,
         (dx, dy) => {
           rig.current = lookRig(rig.current, dx, dy);
           follow.current.lastLookInput = performance.now() / 1000;
@@ -164,10 +196,48 @@ export function Explorer() {
     const s = player.current;
 
     // --- Character ---------------------------------------------------------------------------
-    const input = exploring ? exploreInput.snapshot() : { ...NO_INPUT };
+    // Inside the HQ the player walks the interior; outdoors, the island.
+    const world = interiorSession.active ? interiorWorld : realWorld;
+    const control = playerControl;
+    const placed = control.place;
+    if (placed) {
+      control.place = null;
+      glide.current = null;
+      s.x = placed.x;
+      s.z = placed.z;
+      s.yaw = placed.yaw;
+      s.y = world.groundHeight(s.x, s.z);
+      s.speed = 0;
+      s.vy = 0;
+      s.grounded = true;
+      visualY.current = s.y;
+      rig.current = { ...rig.current, yaw: placed.yaw };
+      follow.current.initialised = false; // snap the camera, don't sweep it across the room
+    }
+    const asked = control.glide;
+    if (asked) {
+      control.glide = null;
+      glide.current = { fx: s.x, fz: s.z, fyaw: s.yaw, tx: asked.x, tz: asked.z, tyaw: asked.yaw, t: 0, duration: Math.max(asked.duration, 1e-3) };
+    }
+    const input = exploring && !control.locked ? exploreInput.snapshot() : { ...NO_INPUT };
     const jump = exploreInput.takeJump();
-    if (exploring && s.grounded && !flight.current) input.jump = jump;
-    const events = stepPlayer(s, input, dt, rig.current.yaw);
+    if (exploring && !control.locked && s.grounded && !flight.current) input.jump = jump;
+    const events = stepPlayer(s, input, dt, rig.current.yaw, world);
+    const gd = glide.current;
+    if (gd) {
+      // Moved by hand: no collision, the caller picked a free point. Walks, so the legs move.
+      gd.t = Math.min(gd.t + dt / gd.duration, 1);
+      const k = smooth(gd.t);
+      const px = s.x;
+      const pz = s.z;
+      s.x = gd.fx + (gd.tx - gd.fx) * k;
+      s.z = gd.fz + (gd.tz - gd.fz) * k;
+      s.yaw = wrapAngle(gd.fyaw + wrapAngle(gd.tyaw - gd.fyaw) * k);
+      s.y = world.groundHeight(s.x, s.z);
+      s.speed = gd.t < 1 ? Math.min(Math.hypot(s.x - px, s.z - pz) / Math.max(dt, 1e-3), RUN_SPEED) : 0;
+      s.grounded = true;
+      if (gd.t >= 1) glide.current = null;
+    }
 
     const m = motion.current;
     if (events.landed && events.impact > SOFT_LANDING) {
@@ -224,9 +294,29 @@ export function Explorer() {
       if (Math.abs(diff) < 2.3) r.yaw = wrapAngle(r.yaw + diff * damp(dt, 1 / (CAM.recentreRate * Math.min(s.speed / RUN_SPEED, 1) + 1e-3)));
     }
 
-    shoulderPivot(v.head, r.yaw, v.pivot);
+    // Ease distance and pitch toward the settings of the current place (outdoors, inside, in the lift).
+    const bl = blend.current;
+    if (interiorSession.cameraTarget !== bl.target) {
+      blend.current = { target: interiorSession.cameraTarget, t: 0, fromDist: r.dist, fromPitch: r.pitch };
+    } else if (bl.t < 1) {
+      bl.t = Math.min(bl.t + dt / CAMERA_BLEND_TIME, 1);
+      const to = settingsFor(bl.target);
+      const k = smooth(bl.t);
+      r.dist = bl.fromDist + (to.dist - bl.fromDist) * k;
+      r.pitch = bl.fromPitch + (to.pitch - bl.fromPitch) * k;
+    }
+
+    // Inside the HQ the camera collides with the interior, not with the island.
+    let rw: ReturnType<typeof interiorRayWorld> | undefined;
+    if (interiorSession.active) {
+      const key = `${interiorSession.level}:${interiorSession.seed}`;
+      if (rayWorld.current?.key !== key) rayWorld.current = { key, world: interiorRayWorld(interiorSession.level, interiorSession.seed) };
+      rw = rayWorld.current.world;
+    }
+
+    shoulderPivot(v.head, r.yaw, v.pivot, rw?.cast);
     backDirection(r.yaw, r.pitch, v.back);
-    const clear = clearDistance(v.pivot, v.back, r.dist);
+    const clear = clearDistance(v.pivot, v.back, r.dist, rw);
     const fl = follow.current;
     // Snap in when something gets in the way; ease back out once it's gone.
     fl.dist = clear < fl.dist ? clear : fl.dist + (Math.min(r.dist, clear) - fl.dist) * damp(dt, CAM.unblockTime);

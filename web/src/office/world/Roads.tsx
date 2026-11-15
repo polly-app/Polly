@@ -6,8 +6,9 @@
 // exact ties, so marked asphalt never overlaps marked asphalt: a side road stops short of the road
 // it joins, and the junction mouth (a few centimetres proud) bridges the gap.
 
-import { useMemo } from "react";
-import { BufferGeometry, Float32BufferAttribute, MeshStandardMaterial, ShapeUtils, Vector2, Vector3 } from "three";
+import { useLayoutEffect, useMemo, useRef } from "react";
+import { BufferGeometry, Float32BufferAttribute, type Material, type Mesh, MeshStandardMaterial, ShapeUtils, Vector2, Vector3 } from "three";
+import { detailCull } from "./detailCull";
 import { asphaltPlainTexture, asphaltTexture, pavingTexture, sidewalkTexture } from "./textures";
 import { groundHeight, type Junction, junctionCuts, JUNCTIONS, PLAZA_HEIGHT, PLAZA_RADIUS, ROAD_WIDTH, ROADS, type Road, SIDEWALK } from "./island";
 
@@ -148,6 +149,21 @@ function mouth(j: Junction): { asphalt: BufferGeometry; stop: BufferGeometry } {
   return { asphalt: flatShape(outline, surface(MOUTH_LIFT), ROAD_WIDTH), stop: flatShape(stop, surface(MOUTH_LIFT + PAINT_LIFT), 1) };
 }
 
+/** A road mesh that is hidden, as far city detail, while the player is inside the HQ. */
+function RoadMesh({ geometry, material }: { geometry: BufferGeometry; material: Material }) {
+  const ref = useRef<Mesh>(null);
+  useLayoutEffect(() => {
+    const mesh = ref.current;
+    if (!mesh) return;
+    // The ribbons are built in world coordinates, so the bounding sphere is in world space.
+    if (!geometry.boundingSphere) geometry.computeBoundingSphere();
+    const sphere = geometry.boundingSphere;
+    if (!sphere) return;
+    return detailCull.registerObject(mesh, sphere.center.x, sphere.center.z, sphere.radius);
+  }, [geometry]);
+  return <mesh ref={ref} geometry={geometry} material={material} receiveShadow />;
+}
+
 export function Roads() {
   const { meshes, plazaMaterial } = useMemo(() => {
     const asphalt = asphaltTexture();
@@ -186,7 +202,7 @@ export function Roads() {
   return (
     <group>
       {meshes.map((m) => (
-        <mesh key={m.key} geometry={m.geometry} material={m.material} receiveShadow />
+        <RoadMesh key={m.key} geometry={m.geometry} material={m.material} />
       ))}
       <mesh position={[0, PLAZA_HEIGHT + 0.16, 0]} rotation={[-Math.PI / 2, 0, 0]} material={plazaMaterial} receiveShadow>
         <circleGeometry args={[PLAZA_RADIUS, 96]} />

@@ -30,6 +30,18 @@ export function damp(dt: number, tau: number): number {
 
 const dir = new Vector3();
 
+/**
+ * What the camera collides with. The default (no `RayWorld`) is the outdoor world: the building
+ * colliders, the coarse tower prisms and the terrain. The HQ interior passes its own: a ray
+ * cast against the floor's layout, with no towers and no terrain.
+ */
+export type RayWorld = {
+  /** Distance along a unit ray to the first obstacle, or `maxDist` when there is none. */
+  cast(ox: number, oy: number, oz: number, dx: number, dy: number, dz: number, maxDist: number): number;
+  terrain: boolean;
+  towers: boolean;
+};
+
 /** Unit vector from the orbit point towards the camera. */
 export function backDirection(yaw: number, pitch: number, out: Vector3): Vector3 {
   const h = Math.cos(pitch);
@@ -50,7 +62,8 @@ const SURFACE_GAP = 0.3;
  * under the ground. A bundle of five parallel rays (so the near plane doesn't slice into a wall at
  * a grazing angle); the second-nearest hit counts, so one thin lamp post doesn't yank the camera in.
  */
-export function clearDistance(from: Vector3, d: Vector3, maxDist: number): number {
+export function clearDistance(from: Vector3, d: Vector3, maxDist: number, world?: RayWorld): number {
+  const cast = world ? world.cast : raycastBuildings;
   side.set(-d.z, 0, d.x);
   if (side.lengthSq() < 1e-6) side.set(1, 0, 0);
   side.normalize();
@@ -60,13 +73,14 @@ export function clearDistance(from: Vector3, d: Vector3, maxDist: number): numbe
     const ox = from.x + (side.x * a + up.x * b) * BUNDLE;
     const oy = from.y + (side.y * a + up.y * b) * BUNDLE;
     const oz = from.z + (side.z * a + up.z * b) * BUNDLE;
-    hits[i] = raycastBuildings(ox, oy, oz, d.x, d.y, d.z, maxDist + SURFACE_GAP);
+    hits[i] = cast(ox, oy, oz, d.x, d.y, d.z, maxDist + SURFACE_GAP);
   }
   hits.sort((x, y) => x - y);
   let dist = Math.min(hits[1] - SURFACE_GAP, hits[0] < 0.2 ? hits[0] : Infinity, maxDist);
   // Coarse tower prisms too, in case a tower's mesh is still being indexed.
-  dist = Math.min(dist, rayToTowers(from.x, from.y, from.z, d.x, d.y, d.z, maxDist, 0.2));
+  if (!world || world.towers) dist = Math.min(dist, rayToTowers(from.x, from.y, from.z, d.x, d.y, d.z, maxDist, 0.2));
   dist = Math.max(dist, 0);
+  if (world && !world.terrain) return dist;
   // Terrain: march the ray and stop before it goes under the ground.
   const steps = Math.ceil(dist / 0.5);
   for (let i = 1; i <= steps; i++) {
@@ -85,9 +99,9 @@ export function clearDistance(from: Vector3, d: Vector3, maxDist: number): numbe
  * The shoulder pivot: the orbit point moved to the camera's right, but never through a wall
  * (hugging a tower on the right pulls the shoulder offset in).
  */
-export function shoulderPivot(head: Vector3, yaw: number, out: Vector3): Vector3 {
+export function shoulderPivot(head: Vector3, yaw: number, out: Vector3, cast: RayWorld["cast"] = raycastBuildings): Vector3 {
   dir.set(-Math.cos(yaw), 0, Math.sin(yaw));
-  const room = raycastBuildings(head.x, head.y, head.z, dir.x, dir.y, dir.z, CAM.shoulder + 0.5);
+  const room = cast(head.x, head.y, head.z, dir.x, dir.y, dir.z, CAM.shoulder + 0.5);
   const offset = Math.max(Math.min(CAM.shoulder, room - 0.4), 0);
   return out.copy(head).addScaledVector(dir, offset);
 }

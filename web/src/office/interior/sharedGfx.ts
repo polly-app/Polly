@@ -1,0 +1,48 @@
+// GPU resources shared by every interior mount: unit primitives, the octagon plates and one
+// material per palette role. They live for the whole session and are never disposed, so mounting
+// or unmounting a floor only creates and frees per-mount buffers (see Requirement 8).
+
+import { BoxGeometry, CylinderGeometry, MeshStandardMaterial, Shape, ShapeGeometry, SphereGeometry } from "three";
+import { GLASS_DIAG, GLASS_HALF, WALL_INSET } from "./dimensions";
+import { Palette, type SurfaceRole } from "./palette";
+
+/** Unit box centred on the origin: scale it to size. */
+export const UNIT_BOX = new BoxGeometry(1, 1, 1);
+export const UNIT_SPHERE = new SphereGeometry(0.5, 12, 8);
+export const UNIT_CYLINDER = new CylinderGeometry(0.5, 0.5, 1, 12);
+
+/** Corner points of the wall octagon (HQ-local x, z), counter-clockwise seen from above. */
+export function octagonPoints(): [number, number][] {
+  const half = GLASS_HALF - WALL_INSET;
+  const cut = GLASS_DIAG - WALL_INSET * Math.SQRT2 - half; // where a diagonal meets a straight face
+  return [
+    [-cut, -half], [cut, -half], [half, -cut], [half, cut],
+    [cut, half], [-cut, half], [-half, cut], [-half, -cut],
+  ];
+}
+
+function octagonShape(): Shape {
+  const pts = octagonPoints();
+  const shape = new Shape();
+  shape.moveTo(pts[0][0], pts[0][1]);
+  for (const p of pts.slice(1)) shape.lineTo(p[0], p[1]);
+  shape.closePath();
+  return shape;
+}
+
+/** The floor plate, facing up, in the plane y = 0. */
+export const OCTAGON_FLOOR = new ShapeGeometry(octagonShape()).rotateX(-Math.PI / 2);
+/** The ceiling plate, facing down, in the plane y = 0. */
+export const OCTAGON_CEILING = new ShapeGeometry(octagonShape()).rotateX(Math.PI / 2);
+
+const materials = new Map<SurfaceRole, MeshStandardMaterial>();
+
+/** The shared material for a palette role, created on first use. */
+export function roleMaterial(role: SurfaceRole): MeshStandardMaterial {
+  let m = materials.get(role);
+  if (!m) {
+    m = new MeshStandardMaterial({ color: Palette[role], roughness: 0.85, metalness: 0 });
+    materials.set(role, m);
+  }
+  return m;
+}

@@ -3,7 +3,7 @@
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import "./hud.css";
 import { type HudKey, onShortcut, useHeldKeys, useLook } from "./input";
-import { type Mode, modeStore, useAvailability, useFlying, useMode } from "./mode";
+import { type Mode, modeStore, useAvailability, useFlying, useMode, useModeLocked } from "./mode";
 
 const PREF_KEY = "polly.hud.controls";
 type Pref = "open" | "closed" | null;
@@ -41,6 +41,8 @@ export function Hud() {
 // --- Mode switch ---------------------------------------------------------------------------------
 
 function ModeSwitch({ mode, disabled }: { mode: Mode; disabled: boolean }) {
+  // Inside the HQ the camera stays in explore mode, so the World option is off.
+  const locked = useModeLocked();
   const pick = (m: Mode) => (e: React.MouseEvent<HTMLButtonElement>) => {
     modeStore.set(m);
     e.currentTarget.blur();
@@ -59,7 +61,7 @@ function ModeSwitch({ mode, disabled }: { mode: Mode; disabled: boolean }) {
         >
           <WalkIcon /> Explore
         </button>
-        <button type="button" role="radio" aria-checked={mode === "world"} tabIndex={-1} onClick={pick("world")}>
+        <button type="button" role="radio" aria-checked={mode === "world"} tabIndex={-1} disabled={locked} onClick={pick("world")}>
           <GlobeIcon /> World
         </button>
       </div>

@@ -20,6 +20,7 @@ import {
 } from "three";
 import { mergeGeometries, mergeVertices } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { nearLot } from "./city";
+import { useDetailCull } from "./detailCull";
 import { createNoise2D, mulberry32, smoothstep } from "./noise";
 import { forestAmount, groundHeight, ISLAND_RADIUS, nearestRoad, PLAZA_RADIUS, ROAD_WIDTH } from "./island";
 
@@ -166,6 +167,8 @@ function Instances({ geometry, material, items }: { geometry: BufferGeometry; ma
     if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
     mesh.computeBoundingSphere();
   }, [items]);
+  // Far bushes and rocks are hidden while the player is inside the HQ (rocks reach about 3 m).
+  useDetailCull(ref, items, 6);
   if (items.length === 0) return null;
   return <instancedMesh ref={ref} args={[geometry, material, items.length]} castShadow receiveShadow />;
 }

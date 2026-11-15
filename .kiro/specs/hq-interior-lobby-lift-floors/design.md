@@ -1,0 +1,653 @@
+# Design Document
+
+## Overview
+
+This design lets the player walk through the HQ front entrance into a lobby, ride a lift, and visit generated office floors. All new code is TypeScript under `web/src/office/interior/`, plus agent behaviour under `web/src/office/characters/`. No native Swift, backend route or `/ws` message is added.
+
+The design keeps the logic that needs testing in pure modules with no React, Three.js or DOM imports (layout, walkability, camera ray test, desk assignment, floor labels, ride timeline, tablet keys, agent behaviour, path finding, detail culling selection). Thin React Three Fiber components render those results. The existing explore code is reused through three narrow hooks: a `World` object passed to `stepPlayer`, a pluggable ray cast for the follow camera, and a lock on the world-view mode.
+
+The values the requirements left to design are resolved in the "Resolved values" table. The code differs from the plan in several places; those are listed first because they change what has to be built.
+
+## Findings in the code
+
+These come from reading `world/city.ts`, `world/colliders.ts`, `world/Buildings.tsx`, `world/towerKit.ts`, `world/glass.ts`, `explore/*` and `characters/*`.
+
+| # | Plan or requirement says | Code says | Effect on the design |
+| --- | --- | --- | --- |
+| F1 | HQ is 34 × 34 m | `HQ_SIZE = 34`, `w = d = 34`, but the lowest tier is `chamfer(34, 34, 7)`: an octagon with 7 m corner cuts. Straight faces are 20 m, diagonal faces 9.9 m, area 1058 m² instead of 1156 m². | The floor shell is an octagon. Corner zone cells lose a triangle of about 6.7 m legs. |
+| F2 | 7 m glass lobby | `LOBBY = 7` in `Buildings.tsx` and `const float LOBBY = 7.0` in `glass.ts` are the **height** of a double-height glazed band. It is not a footprint size. | Lobby ceiling is 7.0 m above the forecourt. Office level 1 starts at 7.0 m. |
+| F3 | Floor height unspecified | The facade grid is `floorH = 3.7 + r() * 0.5` with `r = mulberry32(31337)`, which is 4.0472 m for the HQ. The spandrel is 0.12 × floorH = 0.486 m. | Office floors are placed on the facade grid so slab edges line up with the spandrel bands seen from outside. |
+| F4 | Entrance exists | `buildSite` builds the "vestibule" as a closed glass box (`walls(glass, rect(6.4, 3.3, 0, half + 0.65), 0, 3.4, ...)`) with no opening. It reaches 1 m **inside** the tower (z 16.0 to 19.3, the wall is at z = 17). The tier wall, the 0.55 m granite base course and its top cap are continuous across the front. | The HQ geometry must be changed to create a doorway. This is the one place where outdoor output changes. See F9. |
+| F5 | Lobby floor | `buildLobby` emits a closed granite block `0 to 0.55` **with a top cap over the whole footprint**, and a head band block at `6.85 to 7.45` with a cap. The cap at 0.55 m would cover an interior floor. | For the HQ the base course is emitted as walls only (no cap), with the doorway cut. The head band cap sits inside the level 1 slab and is harmless. |
+| F6 | Tower collision | `Buildings.tsx` registers the merged `glass` and `solid` meshes with `addCollider`. `movement.ts` probes them with `raycastBuildings` at 0.4 m and 1.3 m. `walkable.ts` rejects `\|lx\| < w/2 + 0.4` and `\|lz\| < d/2 + 0.4` (17.4 m). | The porch (z 17 to 19.3) is **outside** the outdoor footprint test, so the outdoor rules need no exemption. The glass mesh blocks the porch until the doorway is cut. Indoors, movement uses an interior `World` with no ray probes. |
+| F7 | Glass seen from inside | `glass.ts` has no `side` setting, so the curtain wall is front-face only and is invisible from inside. | Windows need no pane geometry. The shell only draws mullions and sills. The city, fins and spire stay visible. |
+| F8 | Shadows | `<Canvas shadows="soft">` with one 4096² directional light. `Buildings.tsx` already toggles `gl.shadowMap.autoUpdate` around probe renders and restores the previous value. Tier caps and the head band cast shadows over the whole footprint. | Freezing the map while inside is one assignment. The frozen map puts the whole interior in sun shadow, so interior surfaces, agents and the player are shaded consistently. |
+| F9 | Requirements 3.4 and 18.6: outdoor output unchanged while inactive | The entrance requires new geometry in `towerKit.ts` and `Buildings.tsx`, so the outdoor view of the HQ front changes (a doorway appears). | Requirements 3.4 and 18.6 need a one-line exception for the HQ entrance geometry. Every other added hook leaves outdoor output unchanged. |
+| F10 | `Department` has five values | `appearance.ts` has `Department = ceo \| support \| inbox \| marketing \| research \| design \| engineering`. `Crowd.tsx` demo agents include `engineering`. | The interior defines `OfficeDepartment` as the five product departments and does not import `Crowd`. |
+| F11 | Agents change status | Nothing in the code or the requirements says what changes a status. Requirement 17.5 and 17.6 need a trigger. | The Agent_Roster gets a small demo ticker and the Dev_Panel gets per-agent status buttons. |
+| F12 | `Character` | `Character.tsx` clones materials with `prepareMaterial` and never disposes them. It sets `castShadow` and `receiveShadow` on every mesh. | Requirement 8.3 needs `Character` to dispose its cloned materials on unmount (see Components). |
+| F13 | Mouse look | `attachMouseLook` hides the cursor and disables HUD pointer events while looking, and claims `Escape`. | The tablet calls `releaseMouse(true)` when it opens and `armMouseLook()` when it closes without `Escape`. |
+| F14 | Entrance threshold | Requirements define it on the facade. | The threshold is the plane `z = 19.0` in HQ-local coordinates, inside the front opening of the porch. See "Resolved values". |
+
+## Resolved values
+
+| Item | Value | Reason |
+| --- | --- | --- |
+| Entrance clear width | **4.0 m** (`\|x\| <= 2.0`), clear height 3.4 m | The body radius is 0.32 m and the walkability margin is 0.4 m, so the centre path is 3.2 m wide. That is 5 body widths, enough to pass without sliding and to keep the 5-ray camera bundle (±0.24 m) clear. The porch glass is 6.4 m wide, so 1.2 m sidelights remain on each side. |
+| Entrance_Threshold | Plane `z = 19.0`, `\|x\| < 2.0` (HQ-local, +z toward the plaza) | 0.3 m inside the porch front opening. The tower footprint test ends at 17.4 m, so both the outdoor and the interior world accept positions around this plane. |
+| Detail_Cull_Distance | **110 m** from the Player_Character | The plaza radius is 50 m and the first ring of lots starts at `INNER = 70` m. 110 m keeps the plaza trees, the plaza and the near lot sites. The player stays within 17 m of the HQ centre, so the cull circle is about 93 to 127 m from the HQ centre. |
+| Cull update rule | Recompute when the player has moved more than 5 m since the last pass | Avoids per-frame work. Positions inside the HQ change by at most 34 m. |
+| Furniture triangle budget | Each furniture type ≤ **200** triangles (desk 120, chair 150, monitor 80, meeting table 100, sofa 200, kitchen counter 100, plant 200, reception desk 150). Floor shell and core ≤ **2,000** rendered triangles. One floor in total ≤ **12,000**. | Worst case: 12 desks, 12 desk chairs, 12 monitors, 12 meeting chairs, 4 sofas, 4 counters, 12 plants, 2 tables is about 9.8k, plus 1.3k for the shell. |
+| Interior_Camera_Settings | distance **3.0 m**, pitch **22°** (outdoor 4.4 m, 11°) | Camera height is 1.55 + 3.0 sin 22° = 2.67 m. Ceiling clear height is 3.56 m, so the 0.24 m bundle plus the 0.3 m gap fit. |
+| Camera blend | **0.6 s**, smoothstep on distance and pitch | Requirement 4.5. |
+| Ride_Duration | 3.0 s: close 0 to 0.5, travel 0.5 to 2.5, open 2.5 to 3.0 | Requirement 7. |
+| Ride camera | distance 1.9 m, pitch 14° | Keeps the player in view inside the 3.0 m cabin. |
+| `HQ_SEED_DEFAULT` | 1000 | Any integer. Slider range 0 to 9999. |
+| `MAX_LEVEL` | 25 | Floor 25's ceiling is at 108.2 m, below the first setback at 0.58 × 190 = 110.2 m, so every floor uses the same octagon. |
+| Lobby choice (Req 8.5) | **Unmount** on exit, with shared GPU resources cached | Shell and kit geometries and materials are module-level and shared, so a mount only allocates instance buffers. That keeps entry within one frame and makes disposal safe. |
+| Modules | `web/src/office/interior/*` (see Components) and `web/src/office/characters/{agentBehavior.ts, InteriorAgents.tsx}` | Requirement 18.3. |
+
+## Architecture
+
+### Coordinate frames and heights
+
+Interior code works in **HQ-local** coordinates: origin at the tower centre, +z toward the plaza (the front), +x to the right when facing -z. `toLocal` and `lotPoint` in `explore/walkable.ts` and `world/city.ts` convert from and to world coordinates using `LOTS[0].ry` (1.2208 rad, so the front faces avenue 0 at 0.35 rad).
+
+The whole interior is a single `<group position={[hq.x, 0, hq.z]} rotation-y={hq.ry}>`, so shell, furniture and agents are authored in local coordinates. The player stays in world coordinates; helpers convert.
+
+Heights above `baseY = LOTS[0].baseY` (4.25 m):
+
+| Level | Floor surface | Ceiling underside | Clear height |
+| --- | --- | --- | --- |
+| 0 (Lobby) | `baseY + 0.02` | `baseY + 7.0` | 6.98 m |
+| n ≥ 1 | `baseY + 7.0 + (n - 1) * 4.0472 + 0.4857` | `baseY + 7.0 + n * 4.0472` | 3.56 m |
+
+The 0.02 m skin keeps the lobby floor above the forecourt paving at `baseY` (no z-fighting) and is below the 0.32 m step limit. Office floors start 0.4857 m above each row start because the facade shader draws an opaque spandrel of that height there.
+
+### Module map
+
+```mermaid
+flowchart LR
+  subgraph pure[Pure modules, Node-testable]
+    layout[layout.ts layoutFloor]
+    lobby[lobby.ts lobbyLayout]
+    walk[interiorWalkable.ts]
+    ray[interiorRay.ts]
+    nav[nav.ts findPath]
+    assign[assignment.ts]
+    label[floorLabel.ts]
+    ride[ride.ts]
+    tkeys[tabletKeys.ts]
+    cross[entrance.ts]
+    behave[characters/agentBehavior.ts]
+    cull[world/detailCullCore.ts]
+  end
+  subgraph stores[Stores with useSyncExternalStore]
+    istore[interiorStore.ts]
+    dstore[deskStore.ts]
+    roster[roster.ts]
+  end
+  subgraph r3f[React and R3F]
+    runtime[InteriorRuntime.tsx]
+    floor[FloorInterior.tsx]
+    kit[FurnitureKit.tsx]
+    shell[FloorShell.tsx]
+    lift[Lift.tsx]
+    agents[characters/InteriorAgents.tsx]
+    tablet[Tablet.tsx]
+    dev[DevPanel.tsx dev only]
+  end
+  subgraph existing[Existing explore code]
+    explorer[Explorer.tsx]
+    mode[mode.ts]
+    fcam[followCamera.ts]
+    mov[movement.ts stepPlayer]
+  end
+  layout --> walk
+  lobby --> walk
+  layout --> ray
+  walk --> nav
+  nav --> behave
+  assign --> dstore
+  roster --> dstore
+  label --> tablet
+  ride --> runtime
+  tkeys --> tablet
+  cross --> runtime
+  istore --> runtime
+  dstore --> floor
+  floor --> kit
+  floor --> shell
+  floor --> lift
+  floor --> agents
+  runtime --> explorer
+  runtime --> mode
+  walk --> explorer
+  ray --> fcam
+  explorer --> mov
+```
+
+### Per-frame flow
+
+`InteriorRuntime` is mounted inside the Canvas next to `Explorer`. It reads `playerPose` (already exported from `Explorer.tsx`) and keeps its own previous position, so its frame order relative to `Explorer` does not matter.
+
+1. **Threshold.** If Explore_Mode is active and no flight runs, `entranceCrossing(prev, cur, active, level)` returns `"enter"`, `"exit"` or `null`. On `"enter"`: set `active = true`, `level = 0`, lock the mode (`modeStore.lockExplore(true)`), freeze shadows, apply the detail cull, start the camera tween to the interior settings. On `"exit"` (only from level 0): reverse all of that.
+2. **Cabin zone.** If active and no ride runs, test `(lx, lz)` against `LIFT_CABIN_ZONE`. The tablet opens when the player is inside and not dismissed. It closes when the player leaves.
+3. **Ride.** If a ride runs, advance its clock by `dt`, sample `rideSample`, drive the door and the counter, swap the level at the start of the travel phase, hold at 2.5 s until the destination is ready, then complete.
+4. **Cull.** While active, call `detailCull.update(px, pz)`.
+
+`Explorer.tsx` then reads the shared session on its next frame: which `World` to step (`realWorld` or the interior world), whether input is locked, a pending `place` or `glide` request, and which camera target to tween to.
+
+### Ride sequence
+
+```mermaid
+sequenceDiagram
+  participant U as User
+  participant T as Tablet
+  participant S as interiorStore
+  participant R as InteriorRuntime
+  participant E as Explorer
+  participant F as FloorInterior
+  U->>T: select floor 5 (click or key 5)
+  T->>S: startRide(5)
+  S-->>T: tablet hidden
+  R->>E: lock input, glide to stand point, camera to ride rig
+  Note over R: 0.0 to 0.5 s doors close
+  R->>S: setLevel(5) at 0.5 s
+  S->>F: unmount level 2, mount level 5
+  R->>E: place player at stand point on floor 5
+  Note over R: 0.5 to 2.5 s counter ticks, ding per tick
+  R->>S: wait here until floor 5 is ready
+  Note over R: 2.5 to 3.0 s doors open
+  R->>S: complete, clear New badge, dismiss tablet
+  R->>E: unlock input, camera to interior settings
+```
+
+## Components and Interfaces
+
+### Changes to existing files
+
+Only additions and narrow hooks. Outdoor output is unchanged except the HQ doorway (F9).
+
+| File | Change |
+| --- | --- |
+| `world/hqGrid.ts` (new) | `HQ_SEED = 31337`, `HQ_GRID = { lobbyH: 7, floorH, spandrel, slab }`, computed by replaying `mulberry32(HQ_SEED)` twice exactly as `buildTower` does. Imports only `noise.ts`, so Node can load it. |
+| `world/city.ts` | `seed: HQ_SEED` instead of the literal 31337. |
+| `world/towerKit.ts` | `walls(...)` gets an optional last parameter `openings?: WallOpening[]` with `WallOpening = { edge: number; center: number; width: number; top: number }` (`center` is a fraction along the edge, `width` in metres, `top` the opening height). For an opened edge it emits the left piece, the right piece and a header from `top` to `y1` (none when `top >= y1`). `u` stays continuous along the edge. With no openings the output is byte-identical. |
+| `world/Buildings.tsx` | For `hq` only: (1) vestibule is `rect(6.4, 2.3, 0, half + 1.15)` (flush with the facade at z = 17) with openings `{edge: 0, center: .5, width: 7, top: 3.4}` (removes the back edge) and `{edge: 2, center: .5, width: 4, top: 3.4}` (front doorway); the roof block becomes `rect(6.8, 2.5, 0, half + 1.25)`; the header bar `k.box(0, 2.3, half + 2.32, 6.4, ...)` is skipped. (2) Tier 0 `walls(...)` gets `{edge: 4, center: .5, width: 4, top: 3.4}` (edge 4 is the +z face of `chamfer`). (3) `buildLobby` emits the base course as `walls(...)` only, with the same opening on edge 4. (4) A dev-only warning if the drawn `floorH` or `spandrel` differ from `HQ_GRID`. (5) Each non-HQ lot's `solid` and `lights` meshes register with `detailCull`. |
+| `world/Trees.tsx`, `world/Vegetation.tsx` | One call to `useDetailCull(ref, items, radius)` in the instance components. |
+| `world/Roads.tsx` | Each road mesh registers with `detailCull.registerObject` using its bounding sphere. |
+| `world/detailCull.ts` (new) | Registry plus `useDetailCull`. Wraps `detailCullCore.ts`. |
+| `explore/mode.ts` | `lockExplore(locked)`, `isLocked()`. While locked, `set("world")` returns before changing state, calling `onChange` or calling `send`. `setAvailability("failed")` clears the lock first. |
+| `explore/Hud.tsx` | The World radio is `disabled` while `useModeLocked()` is true. |
+| `explore/followCamera.ts` | `clearDistance(from, d, maxDist, world?)` and `shoulderPivot(head, yaw, out, cast?)` take an optional `RayWorld = { cast(ox, oy, oz, dx, dy, dz, maxDist): number; terrain: boolean; towers: boolean }`. Default is the current behaviour (BVH cast, tower prisms, terrain march). |
+| `explore/Explorer.tsx` | (a) `const world = interiorSession.active ? interiorWorld : realWorld` passed to `stepPlayer`. (b) `input = NO_INPUT` while `playerControl.locked`. (c) Consume `playerControl.place` (teleport) and `playerControl.glide` (move to a point over a given time). (d) Camera rig tween between outdoor, interior and ride targets; `clearDistance` uses the interior `RayWorld` while active. (e) `onFocus` resets to `interiorRig(yaw)` when active. (f) Mouse look is inactive while `playerControl.locked`. Export `playerControl`. |
+| `explore/walkable.ts`, `explore/movement.ts`, `explore/input.ts` | No change. |
+| `characters/Character.tsx` | Add a cleanup effect that disposes the materials cloned in `rig` (not textures; the glTF cache owns them). |
+| `OfficeScene.tsx` | Mount `<InteriorRuntime/>`, `<Interior/>` and an always-present `<InteriorFill/>` ambient light (intensity 0 outdoors) inside `IslandWorld`. Mount `<Tablet/>` after `<Hud/>`. Mount `<DevPanel/>` only in dev. |
+| `web/package.json` | Dev dependencies `vitest` and `fast-check`; script `"test": "vitest --run"`. |
+
+### New modules under `web/src/office/interior/`
+
+**`dimensions.ts`** (pure). All numbers in the tables above: `GLASS_HALF = 17`, `GLASS_DIAG = 27`, `WALL_INSET = 0.1`, `BODY_MARGIN = 0.4`, `CELL_LINES = [-16.9, -4.5, 4.5, 16.9]`, `CORE`, `LIFT_LOBBY`, `LIFT_CABIN_ZONE`, `ENTRANCE`, `ENTRANCE_THRESHOLD_Z = 19.0`, `FLOOR_H`, `LOBBY_H`, `MAX_LEVEL`, `floorY(level, baseY)`, `ceilingY(level, baseY)`, `INTERIOR_CAM`, `RIDE_CAM`, `HQ_SEED_DEFAULT`, `DETAIL_CULL_DISTANCE`.
+
+**`layout.ts`** (pure). `layoutFloor(seed: number, level: number): FloorLayout`. Throws `RangeError` if `level < 1` or either argument is not an integer. The generator is `mulberry32(Math.imul(seed, 0x9e3779b1) ^ Math.imul(level, 0x85ebca6b))`.
+
+Algorithm:
+
+1. Cells `c{col}{row}`, col 0 = -x, row 2 = +z (front). The 8 cell rectangles come from `CELL_LINES` and are the same for every seed and level. The centre cell is the Core.
+2. `c12` (front middle, shares its back edge with the Lift_Lobby) is `open`.
+3. Shuffle the other seven cells with the generator. Pick `P` desk pod cells (`P = 2` or `3`), then one `kitchen`, then one `meeting`. Each remaining cell is `open` or `meeting`, chosen by the generator.
+4. Each cell has a **usable rectangle** that keeps furniture inside the walls and clear of the corner chamfer: corner cells `[5.5, 12.9]²` mirrored; `c01` and `c21` `x in ±[5.5, 15.5]`, `z in [-3.5, 3.5]`; `c10` and `c12` `x in [-3.5, 3.5]`, `z in ±[5.5, 15.5]`.
+5. Desk pod: one island of desks facing each other (see `Data Models`) with 4 desks, or 3 when `P = 3` and the generator says so. `P = 2` always uses 4, so capacity is 8, or 9 to 12 when `P = 3`. The island turns by a quarter-turn multiple and shifts by at most 0.5 m. Each desk gets a chair and a monitor (the monitor has no footprint of its own).
+6. Kitchen: two counter runs along the cell's outer sides and one plant. Meeting: one table with six chairs and an optional plant. Open: two or three items from fixed slots (sofa or plant) that keep the 3 m wide aisle in front of the Lift_Lobby clear.
+7. Build `walkable.blockers` from the Core pieces, the cabin walls and every furniture footprint, in the order they are generated, so equal input gives equal output.
+
+`validateLayout(layout)` (same file) returns a list of violations. It is the oracle for the layout properties and runs as a development assertion.
+
+**`lobby.ts`** (pure). `lobbyLayout(): FloorLayout` with `level: 0`: one reception desk at `(-9.2, 11.0)`, two sofas in `c22`, four plants, a partition wall at `z = -4.5` that closes the three back cells, the Core, and `walkable.extensions` for the entrance corridor `x in [-2.4, 2.4]`, `z in [16.0, 20.3]` with jamb blockers at `\|x\| in [2.0, 3.2]` on the facade line `z = 17` and on the porch front line `z = 19.3`.
+
+**`interiorWalkable.ts`** (pure). `isInteriorWalkable(x, z, level, seed, margin = BODY_MARGIN): boolean`. Inside the wall octagon (inset 0.1 m) shrunk by `margin`, or inside an extension rectangle, and outside every blocker grown by `margin`. Layouts come from a memo keyed `(seed, level)`; this is not an observable side effect. `nearestWalkable(x, z, level, seed)` spirals outward on a 0.25 m grid up to 10 m and falls back to the Lift_Lobby centre.
+
+**`interiorRay.ts`** (pure). `interiorCast(layout, ox, oy, oz, dx, dy, dz, maxDist): number` returns the distance to the first of: wall octagon (vertical planes), floor plane, ceiling plane, or any blocker box (`rect` extruded to `height`). Slab tests only, no Three.js. `interiorRayWorld(level, seed)` adapts it to `RayWorld` and transforms world rays into HQ-local space.
+
+**`entrance.ts`** (pure). `entranceCrossing(prev, cur, active, level): "enter" | "exit" | null` where `prev` and `cur` are HQ-local `[x, z]`. `"enter"` when `!active`, the segment crosses `z = 19.0` toward -z and the crossing point has `\|x\| < 2.0`. `"exit"` when `active`, `level === 0`, and the segment crosses toward +z at `\|x\| < 2.0`.
+
+**`nav.ts`** (pure). `findPath(layout, from, to): [number, number][] | null`: A* on a 0.3 m grid, 8 neighbours, no corner cutting, cells free when `isInteriorWalkable(..., margin = 0.65)`. With 0.3 m cells the half diagonal is 0.21 m, so every point on a segment between two free cell centres keeps at least 0.44 m clearance and passes the 0.4 m test.
+
+**`ride.ts`** (pure).
+
+```ts
+export const RIDE = { duration: 3.0, close: 0.5, travelEnd: 2.5 } as const;
+export const tickTimes = (from: number, to: number): number[] =>
+  Array.from({ length: Math.abs(to - from) }, (_, i) => 0.5 + (2.0 * (i + 0.5)) / Math.abs(to - from));
+export type RideSample = {
+  phase: "closing" | "travel" | "opening" | "done";
+  door: number;        // 0 closed .. 1 open
+  counter: number;     // level shown
+  ticks: number;       // ticks passed so far
+};
+export function rideSample(from: number, to: number, t: number, reduceMotion: boolean): RideSample;
+/** Advances a ride clock. Holds at 2.5 s while `ready` is false. */
+export function rideAdvance(t: number, dt: number, ready: boolean): number;
+```
+
+With `reduceMotion`, `door` is 0 for `t < 2.5` and 1 afterwards (instant close and open); phases and ticks are unchanged.
+
+**`tabletKeys.ts`** (pure). `tabletKey(ev, entries, editableFocus): TabletAction | null` where `TabletAction = { kind: "select"; level: number } | { kind: "close" } | { kind: "ignore-handled" }`. Digits `0` to `9` select the entry with that level, or return `null` when none exists or an editable element has focus. `Escape` closes.
+
+**`tabletState.ts`** (pure). Reducer for `{ inZone, dismissed, ride, shown }` with events `enterZone`, `leaveZone`, `dismiss`, `rideStart`, `rideDone`. Rule: `shown = inZone && !dismissed && !ride`; `dismissed` is set by `dismiss` and `rideDone`, and cleared by `leaveZone`.
+
+**`assignment.ts`** (pure). See Data Models for types.
+
+```ts
+export function assignDesks(
+  prev: DeskState, roster: readonly AgentSpec[],
+  layoutOf: (level: number) => FloorLayout, pinLevel: number,
+): DeskState;
+export function topFloor(assignment: Record<string, DeskId>): number;       // 1 if empty
+export function activeFloors(state: DeskState, pinLevel: number): number[]; // [1 .. max(top, pin, 1)]
+```
+
+`assignDesks` runs, in order:
+
+1. **Normalise.** Drop entries for agents not in the roster. Drop entries whose Desk_Id does not parse, is above `MAX_LEVEL`, or has an ordinal outside `layoutOf(level).desks`. For duplicates keep the earlier agent in roster order.
+2. **Place unassigned agents** in roster order, using the rule in Requirement 14.1:
+   a. Among Active_Floors from the lowest, among desk pod cells (in cell order) that already hold an agent of the same department, the free desk with the lowest ordinal.
+   b. Else the free desk with the lowest ordinal on the lowest Active_Floor that has one.
+   c. Else the lowest ordinal desk on floor `top + 1` (if `top + 1 <= MAX_LEVEL`); mark the floor in `newFloors`. If the building is full the agent stays unassigned.
+3. **Prune.** Remove levels above `max(top, pinLevel, 1)` from `newFloors`.
+
+`pinLevel` is the player's current office level (0 if none); it keeps a floor the player stands on (Requirement 15.8) and the store re-runs when it changes.
+
+**`floorLabel.ts`** (pure). `floorLabel(level, roster, assignment): string`. Level 0 gives `"Lobby"`. Otherwise the department with the most occupants, ties broken by `DEPARTMENT_ORDER = [support, inbox, marketing, research, design]`, or `"Vacant"`.
+
+**`roster.ts`**. `OfficeDepartment`, `AgentSpec = { id, name, department, harness, status }`, the 8 demo agents (ids reuse `agent-ava` to `agent-hal` so `assignAgentAvatars` gives the same characters; departments: support ×2, marketing ×2, research ×2, inbox, design; four busy, four idle), `rosterStore` with `add`, `removeLast`, `setStatus`, and a ticker that flips one random agent's status every 20 to 40 s while `document.hidden` is false (F11).
+
+**`deskStore.ts`**. Store with `get`, `subscribe`, `useDeskState()` using `useSyncExternalStore`, following `characters/store.ts`. State `DeskState` is read from `localStorage["polly.interior.desks.v1"]` through `parseDeskState` (pure, total) and written synchronously on every change inside `try/catch`. It subscribes to `rosterStore`, `interiorStore.seed` and `interiorStore.level` and re-runs `assignDesks` on each change. `clearBadge(level)`.
+
+**`interiorStore.ts`**. `{ active, level, seed, ride: { from, to } | null, tablet: TabletState, ready: Record<number, boolean> }` with `get`, `subscribe`, `useInterior()`, and actions `enter`, `exit`, `setLevel`, `startRide`, `finishRide`, `markReady`, `setSeed`. A separate mutable `interiorSession = { active, level, seed, cameraTarget }` mirrors the fields the per-frame code reads, to avoid allocations.
+
+**`palette.ts`**. The only file that maps surface roles to `brand` tokens. `Palette = Record<SurfaceRole, Color>` built from `brand.*` with `Color.lerp`, `multiplyScalar` and `offsetHSL` on token colours only, so there is no colour literal. Roles: `floor`, `wall`, `ceiling`, `core`, `mullion`, `sill`, `deskTop`, `deskLeg`, `chair`, `monitor`, `screen`, `sofa`, `counter`, `tableTop`, `pot`, `leaf`, `reception`, `doorLeaf`, `liftTrim`, `fill`. Example: `floor = white.lerp(purple, 0.06)`, `core = purple.multiplyScalar(0.35)`, `screen = blue`, `sofa = pink.lerp(white, 0.35)`, `leaf = blue.lerp(yellow, 0.45)`. `setPalette(spec)` replaces the mapping for a later theme.
+
+**`furnitureKit.ts`**. One merged `BufferGeometry` per `FurnitureType`, parts coloured with vertex colours from `Palette`, so one shared `MeshStandardMaterial({ vertexColors: true })` serves every type. Geometries and the material are module-level and never disposed. `buildInstanceGroups(layout): { type; matrices: number[][] }[]` is pure and groups placements by type.
+
+**`FurnitureKit.tsx`**. Renders one `<instancedMesh>` per entry of `buildInstanceGroups`, sets matrices in a layout effect and calls `dispose()` on unmount (instance buffers only).
+
+**`FloorShell.tsx`**. Shared geometries built once: floor plate and ceiling plate (octagon caps), Core blocks, cabin walls, and an instanced mullion post every 1.8 m along the glass line (matches `panelW = 1.8` for the HQ), 0.12 m sills. No glass pane (F7). The lobby variant uses the 7 m ceiling and adds the porch jambs.
+
+**`Lift.tsx`**. Cabin trim, two door leaves that slide into the jambs (`door` from `interiorSession`), and a counter label rendered with drei `Html` above the doors (`▲ 3`, styled with `var(--polly-*)`). Calls `ding()` on each tick.
+
+**`ding.ts`**. Lazily creates one `AudioContext` on the first call (always inside a user gesture: a tablet click or key), plays a 0.12 s decaying 880 Hz tone, and swallows every error including a suspended or blocked context.
+
+**`Interior.tsx`** and **`FloorInterior.tsx`**. `Interior` renders nothing unless `active`. `FloorInterior key={level:seed}` mounts shell, kit, lift and `<InteriorAgents/>`. A `ReadyProbe` sits in the same `<Suspense>` boundary as the agents and calls `markReady(level)` from an effect, so it only runs after the agents have loaded. An error boundary around the agents also calls `markReady`, and a 5 s timer does too, so a failed model load cannot hold the doors shut.
+
+**`InteriorRuntime.tsx`**. The per-frame logic above. Also: `useEffect` on `active` sets `gl.shadowMap.autoUpdate = !active` and, when leaving, `gl.shadowMap.needsUpdate = true`; enables the fill light; calls `detailCull.apply/restore`.
+
+**`InteriorFill.tsx`**. `<ambientLight>` always mounted, colour `Palette.fill`, intensity tweened between 0 (outdoors) and 0.8 (indoors) with the camera blend. The light count never changes, so no material recompiles on entry.
+
+**`Tablet.tsx`** and **`tablet.css`**. Rendered after `<Hud/>`. Shows when `tablet.shown`. Lists one `<button>` per entry (highest first, Lobby last). Accessible name `Floor 3, Research`, plus `, new` and `, current floor` when they apply. The current floor also shows the text "You are here" and a filled marker. A "New" badge shows on flagged floors. Colours: `var(--polly-purple)` background, `var(--polly-white)` text, `var(--polly-yellow)` focus ring and current marker, `var(--polly-pink)` for the badge, with transparency by `color-mix(in srgb, var(--polly-purple) 88%, transparent)`. No hex, RGB or HSL literals. On open it calls `releaseMouse(true)`; on close without `Escape` it calls `armMouseLook()`. A capture-phase `keydown` handler on `window` runs `tabletKey`, calls `preventDefault()` for the digit, `Enter` and `Escape` keys it handles, and also blocks `Space` on a focused tablet button so a jump cannot activate it. Buttons call `blur()` after a pointer click.
+
+**`DevPanel.tsx`** (dev only). Loaded with `const DevPanel = import.meta.env.DEV ? lazy(() => import("./DevPanel")) : null`, so the production build drops it. Seed slider 0 to 9999, add and remove agent buttons, per-agent status buttons. Inputs are normal `<input>` elements, so `isEditable` in `input.ts` already makes explore ignore movement keys for them (Requirement 12.8). It also exposes `window.__interior` with `renderer.info.memory` counts for the resource check.
+
+### New modules under `web/src/office/characters/`
+
+**`agentBehavior.ts`** (pure). One agent's state machine.
+
+```ts
+export type AgentPhase = "seated" | "standing" | "wandering" | "pausing" | "toDesk" | "sitting";
+export type AgentState = { phase: AgentPhase; x: number; z: number; yaw: number; clip: ClipName;
+  path: [number, number][]; timer: number; };
+export function initialAgent(id: string, level: number, status: AgentStatus, desk: Desk | undefined, layout: FloorLayout): AgentState;
+export function stepAgent(s: AgentState, ctx: { dt: number; status: AgentStatus; desk: Desk | undefined;
+  layout: FloorLayout; rng: () => number }): AgentState;
+```
+
+Rules: busy and at the desk gives `clip = "sit"` and `yaw = desk.facing`. Busy and away: `findPath` to `desk.approach`, walk at `WALK_SPEED`, then snap to the seat and sit. Idle and seated: stand and start walking within 1 s. Idle: choose a random walkable target, `findPath`, walk, then pause 2 to 8 s (`idle` or `talk`), repeat. No desk: behave as idle. `initialAgent` uses `mulberry32(hash(id, level))`, so a remount starts from the same pose.
+
+**`InteriorAgents.tsx`**. For each roster agent whose Desk_Id is on this level, renders `<Character>` inside the HQ-local group with `motion` set so the walk clip plays at `WALK_SPEED`, a harness `ring` and the harness badge. Appearances come from `assignAgentAvatars` and `HARNESS_COLORS`. The player's `Character` and the existing `Crowd` are not touched.
+
+### World objects passed to existing code
+
+```ts
+// interior/interiorWorld.ts
+export const interiorWorld: World = {
+  isWalkable: (x, z) => { const [lx, lz] = toLocal(x, z); return isInteriorWalkable(lx, lz, interiorSession.level, interiorSession.seed); },
+  groundHeight: () => floorY(interiorSession.level, HQ.baseY),
+  // no `blocked`: furniture and walls are already in isWalkable
+};
+```
+
+`stepPlayer(s, input, dt, yaw, interiorWorld)` then needs no change. The step rise is always 0, so the 0.32 m step rule never triggers.
+
+### Detail culling
+
+`world/detailCullCore.ts` (pure): `selectVisible(centers: Float32Array, n: number, px, pz, dist, radius): Uint32Array` returns the indices to keep (those with `max(0, hypot(x - px, z - pz) - radius) <= dist`). `world/detailCull.ts` holds the registry:
+
+- `registerObject(object, x, z, radius)` toggles `object.visible`.
+- `registerInstances(mesh, xz, radius)` keeps a master copy of `instanceMatrix` and `instanceColor` on first apply, writes the kept instances to the front of the buffers, sets `mesh.count`, and flags the attributes for upload. `restore()` copies the master back, sets `count = N` and shows every object.
+- `apply(px, pz)`, `update(px, pz)` (5 m rule), `restore()`.
+
+Terrain, water, sky, the HQ and every lot's glass shell are never registered, so the skyline and ground stay visible. For non-HQ lots only the `solid` and `lights` meshes (street furniture, roofs, fins) are registered. All sit inside `DETAIL_CULL_DISTANCE = 110`.
+
+### Prewarm
+
+After `Explorer` reports ready, `InteriorRuntime` mounts a hidden lobby once, calls `gl.compileAsync(group, camera)` with the group visible for that call, then unmounts it. This compiles the shader programs for the kit material, the shell material and `Character` materials before the first entry. If `compileAsync` skips hidden objects on some three.js versions, the manual performance check in the Testing Strategy catches a first-entry hitch.
+
+## Data Models
+
+```ts
+export type Rect = { x0: number; z0: number; x1: number; z1: number };         // HQ-local metres
+export type CellId = "c00" | "c10" | "c20" | "c01" | "c21" | "c02" | "c12" | "c22";
+export type ZoneType = "open" | "kitchen" | "meeting" | "deskPod";
+export type FurnitureType =
+  | "desk" | "chair" | "monitor" | "meetingTable" | "sofa" | "kitchenCounter" | "plant" | "receptionDesk";
+export type DeskId = `L${number}-D${string}`;                                     // "L3-D07"
+
+export type Placement = {
+  type: FurnitureType;
+  x: number; z: number;
+  rot: 0 | 1 | 2 | 3;            // quarter turns about +y; yaw = rot * PI / 2
+  cell: CellId;
+  footprint: Rect | null;        // null for items that sit on another item (monitor)
+  height: number;
+};
+
+export type Desk = {
+  id: DeskId; ordinal: number; cell: CellId;
+  x: number; z: number; rot: 0 | 1 | 2 | 3;
+  seat: [number, number];        // chair centre
+  approach: [number, number];    // 0.9 m behind the chair
+  facing: number;                // yaw of a seated person, radians
+};
+
+export type Blocker = { rect: Rect; height: number; kind: "wall" | "core" | "furniture" };
+export type WalkableData = { blockers: Blocker[]; extensions: Rect[] };
+
+export type FloorLayout = {       // the Layout_Result
+  level: number; seed: number;
+  zones: { cell: CellId; type: ZoneType; rect: Rect }[];   // always 8
+  furniture: Placement[];
+  desks: Desk[];
+  walkable: WalkableData;
+  liftLobby: Rect;
+};
+```
+
+**Core, lift and entrance numbers** (HQ-local, metres):
+
+| Item | Value |
+| --- | --- |
+| Core | `x, z in [-4.5, 4.5]`, solid except the cabin and the alcove |
+| Lift_Lobby (alcove) | `x in [-2.5, 2.5]`, `z in [1.7, 4.5]`, open toward +z |
+| Cabin interior | `x, z in [-1.5, 1.5]`, 3.0 × 3.0 m |
+| Cabin front wall | `z in [1.5, 1.7]`, door opening `x in [-0.9, 0.9]`, jambs `0.9 <= \|x\| <= 1.7` |
+| Lift_Cabin_Zone | `x, z in [-1.0, 1.0]` |
+| Ride stand point | `(0, 0.5)`, facing +z (world yaw `hq.ry`) |
+| Door leaves | slide in x from closed (`\|x\| <= 0.9`) into the jambs |
+| Porch | `x in [-3.2, 3.2]`, `z in [17.0, 19.3]`, glass sides and 1.2 m sidelights |
+| Entrance opening | `\|x\| <= 2.0`, `y <= 3.4`, in the porch front (`z = 19.3`) and in the facade (`z = 17`) |
+
+**Desk pod island** (pod-local, before the quarter turn): row A desks at `x = ±0.9`, `z = -0.4`, chairs at `z = -1.25`, facing +z; row B desks at `x = ±0.9`, `z = +0.4`, chairs at `z = +1.25`, facing -z; approach points 0.9 m beyond each chair. Desk 1.6 × 0.8 m, chair 0.55 × 0.55 m. A 3-desk pod omits the second desk of row B.
+
+**Desk_Id** is `L{level}-D{ordinal}` with the ordinal zero-padded to two digits, ordered by cell (`c00` first, row-major) and then by position inside the island. This makes the id stable for a given `(seed, level)`.
+
+```ts
+export type AgentStatus = "busy" | "idle";
+export type OfficeDepartment = "support" | "inbox" | "marketing" | "research" | "design";
+export type AgentSpec = { id: string; name: string; department: OfficeDepartment; harness: Harness; status: AgentStatus };
+
+export type DeskState = {
+  assignment: Record<string, DeskId>;   // agent id -> desk
+  newFloors: number[];                  // levels with a New badge
+};
+
+// localStorage["polly.interior.desks.v1"] = { v: 1, assignment: {...}, newFloors: [...] }
+```
+
+`parseDeskState(raw: unknown): DeskState` is total. Anything that is not exactly `{ v: 1, assignment: Record<string, string>, newFloors: number[] }` with parseable ids and integer levels in `1..MAX_LEVEL` returns the empty state.
+
+## Error Handling
+
+| Situation | Behaviour |
+| --- | --- |
+| `layoutFloor` with `level < 1` or a non-integer | `RangeError`. All callers pass `level >= 1`. |
+| `validateLayout` finds a violation in development | `console.error` with the seed and level; the layout is still used. A violation would be a bug in the generator, found by the property tests. |
+| `localStorage` unavailable, throws on write, or holds corrupt data | In-memory state keeps working. `parseDeskState` returns the empty state and every agent is assigned by the normal rule. Write errors are swallowed. |
+| Audio blocked or unavailable | `ding()` catches everything. The ride continues silently. |
+| Avatar model fails to load | The agents error boundary renders nothing and calls `markReady`. The floor shows furniture without agents. |
+| Destination floor not ready at 2.5 s | The ride clock holds at 2.5 s with the doors closed (`rideAdvance(t, dt, ready = false)`) until `ready[level]`. A 5 s timer in `FloorInterior` marks it ready. |
+| The interior throws while mounted | An error boundary around `<Interior/>` logs the error, calls `interiorStore.exit()`, unlocks the mode, and places the player at `findSpawn()` outdoors, so the player is never stuck. |
+| Roster add when every floor to `MAX_LEVEL` is full | The agent stays unassigned; it is not rendered; the Dev_Panel shows a "Building full" note. |
+| Seed change leaves the player on a non-walkable point | The runtime places the player at `nearestWalkable` (Requirement 12.4). |
+| Tablet open while the mode is flying or the window loses focus | `exploreInput.reset()` already clears held keys on blur; the tablet stays as it is. |
+| Plain browser (no native bridge) | Nothing in the interior uses the bridge except the existing `send`, which logs. Reduced motion uses `matchMedia`, which exists in browsers. |
+
+## Correctness Properties
+
+*A property is a characteristic or behavior that should hold true across all valid executions of a system-essentially, a formal statement about what the system should do. Properties serve as the bridge between human-readable specifications and machine-verifiable correctness guarantees.*
+
+Reflection: 9.3 and 8.4 share one determinism property. 10.1 to 10.4 and 9.6 share one zone-rules property. 5.2 to 5.5, 5.8 and 7.10 are all views of one tablet reducer, so they share one model-based property. 6.4, 6.5, 6.9 and 6.10 are all behaviours of `tabletKey`. 7.1, 7.2, 7.4, 7.7 and 7.12 are facets of the ride timeline. 7.11 and 15.4 are the same badge rule. 14.3 to 14.7, 12.5 and 13.5 share one assignment-invariant property, while 14.1 and 14.2 stay separate because they compare against an oracle. 1.3, 1.8 and 10.8 share one walkability property. Criteria that are layout, rendering, timing or build facts are covered by the example, smoke and integration checks in the Testing Strategy.
+
+### Property 1: Layout is deterministic
+
+For any integers `seed` and `level >= 1`, two calls `layoutFloor(seed, level)` return values that are deeply equal, and `buildInstanceGroups` applied to each gives equal groups and matrices.
+
+**Validates: Requirements 9.3, 8.4**
+
+### Property 2: Invalid arguments throw RangeError
+
+For any integer `level < 1` and any non-integer `level` or `seed`, `layoutFloor` throws a `RangeError`.
+
+**Validates: Requirements 9.10**
+
+### Property 3: The shell, the cells and the lift never change
+
+For any integers `seed` and `level >= 1`, the 8 zone rectangles, the Core blockers, the cabin and alcove rectangles and `liftLobby` equal the constants in `dimensions.ts`, and they equal the same data in `lobbyLayout()`.
+
+**Validates: Requirements 9.5, 5.1**
+
+### Property 4: Zone rules hold
+
+For any integers `seed` and `level >= 1`, the layout has exactly 8 zones with 8 distinct cell ids and one zone type each; the zone of `c12` is `open` and its rectangle shares an edge with `liftLobby`; exactly one zone is `kitchen`; at least one zone is `meeting`; the number of `deskPod` zones is 2 or 3.
+
+**Validates: Requirements 9.6, 10.1, 10.2, 10.3, 10.4**
+
+### Property 5: Desks are well formed
+
+For any integers `seed` and `level >= 1`, `8 <= desks.length <= 12`, ordinals are `0 .. n-1` in order, every Desk_Id equals `L{level}-D{ordinal padded to 2}`, ids are unique, and every desk has a seat, an approach point, a facing and a cell that contains its seat.
+
+**Validates: Requirements 9.7, 9.8, 9.9**
+
+### Property 6: Furniture placement is valid
+
+For any integers `seed` and `level >= 1`, every footprint lies inside the wall octagon (inset 0.1 m), does not intersect the Core rectangles, and does not overlap any other footprint; every placement's position lies in the cell it names; the total triangle count of all placements, using the per-type counts of the kit, is at most 12,000.
+
+**Validates: Requirements 10.5, 9.6, 11.5**
+
+### Property 7: Every desk and zone is reachable
+
+For any integers `seed` and `level >= 1`, a flood fill from the centre of `liftLobby` over a 0.1 m grid, with every blocker grown by 0.42 m (collision width 0.64 m plus 0.2 m, halved) and the wall octagon shrunk by the same amount, reaches every desk approach point and the usable centre of every zone cell.
+
+**Validates: Requirements 10.6**
+
+### Property 8: Layouts vary with the seed
+
+For any `level` in `1 .. MAX_LEVEL`, the set `{ layoutFloor(s, level) : s in 0..99 }` contains more than one distinct value.
+
+**Validates: Requirements 10.7**
+
+### Property 9: Walkability equals the layout data
+
+For any integers `seed` and `level` in `0 .. MAX_LEVEL`, and any point `(x, z)` in the bounding box of the shell plus the entrance corridor, `isInteriorWalkable(x, z, level, seed)` is true exactly when an independent oracle built only from `layout.walkable` says the point is inside the shrunken octagon or an extension rectangle and outside every blocker grown by 0.4 m. Equal arguments give equal results.
+
+**Validates: Requirements 1.3, 1.8, 10.8**
+
+### Property 10: The player never leaves the walkable area
+
+For any sequence of up to 10,000 steps from the lobby side of the entrance, with any forward and right input, run flag, jump press, camera yaw and `dt` in `[1/240, 0.1]`, stepping with `stepPlayer(..., interiorWorld)` at level 0 gives positions that all satisfy `isInteriorWalkable(x, z, 0, seed, 0)`, and every grounded state has `|y - floorY(0)| <= 0.01`.
+
+**Validates: Requirements 1.9, 1.7**
+
+### Property 11: Crossing the threshold toggles the interior exactly once
+
+For any pair of HQ-local points `prev` and `cur`, any `active` flag and any level, `entranceCrossing` returns `"enter"` exactly when `!active`, the segment crosses `z = 19.0` toward -z and the crossing has `|x| < 2.0`; it returns `"exit"` exactly when `active`, `level === 0`, the segment crosses toward +z and `|x| < 2.0`; otherwise `null`. Over any walk that stays in the doorway, the sequence of results alternates between `"enter"` and `"exit"`.
+
+**Validates: Requirements 1.1, 1.2**
+
+### Property 12: The interior camera stays on the near side of every collider
+
+For any layout, any origin inside the walkable area at head height, any unit direction and any `maxDist`, `interiorCast` returns a value in `[0, maxDist]`; the point at that distance lies on or inside the first blocker, wall or plane that the ray meets in a brute-force reference test; and the camera distance derived from it (`max(hit - 0.3, 0)`) is at least 0.2 m shorter than the hit when a hit occurs and leaves no blocker or wall between the origin and the camera point.
+
+**Validates: Requirements 4.2, 4.3, 4.4**
+
+### Property 13: The ride camera keeps the player in view
+
+For the stand point `(0, 0.5)`, facing +z, the ride rig and any pitch in `[minPitch, maxPitch]`, the interior clear distance is at least 0.9 m and the camera point lies inside the cabin rectangle.
+
+**Validates: Requirements 4.6**
+
+### Property 14: The ride timeline is the same shape for every trip
+
+For any levels `from != to` in `0 .. MAX_LEVEL` and any `reduceMotion` flag: the ride lasts 3.0 s; `tickTimes` has `|to - from|` strictly increasing, evenly spaced values inside `(0.5, 2.5)`; the counter starts at `from`, changes by exactly one level at each tick in the direction of `to`, and equals `to` after the last tick; the phases occur in the order closing, travel, opening, done; the door value is 0 throughout `[0.5, 2.5]`, and is 1 only at or after 3.0; with `reduceMotion` the ticks and phases are unchanged and the door takes only the values 0 and 1.
+
+**Validates: Requirements 7.1, 7.2, 7.4, 7.7, 7.12**
+
+### Property 15: The ride waits for the destination
+
+For any readiness time `r >= 0` and any sequence of frame times, `rideAdvance` never moves the clock past 2.5 s while the destination is not ready, and the clock reaches 3.0 s no earlier than `max(3.0, r + 0.5)`.
+
+**Validates: Requirements 7.8**
+
+### Property 16: The tablet follows the cabin zone
+
+For any sequence of events from `enterZone`, `leaveZone`, `dismiss`, `rideStart`, `rideDone`, and movement-key events, the reducer matches a reference model: `shown` is true exactly when the player is in the zone, has not dismissed since entering, and no ride is running; `dismiss` and `rideDone` set the dismissed flag; `leaveZone` clears it; movement events never change `shown`; while a ride is running `shown` is false and `startRide` is refused.
+
+**Validates: Requirements 5.2, 5.3, 5.4, 5.5, 5.8, 7.10**
+
+### Property 17: The tablet lists the floors correctly
+
+For any `top` in `1 .. MAX_LEVEL`, any pin level, any set of badge levels, any current level in `0 .. top` and any roster and assignment, the entries are `[top .. 1, 0]` in strictly descending order, exactly one entry is current and its accessible name contains "current floor", every accessible name contains the floor number and the floor label, and an entry is marked new exactly when its level is in `newFloors`.
+
+**Validates: Requirements 6.1, 6.2, 6.3, 5.7**
+
+### Property 18: Tablet keys select the right floor and are handled correctly
+
+For any entry list, any key event and any `editableFocus` flag, `tabletKey` returns a select action for level `d` exactly when the key is the digit `d`, an entry with level `d` exists, `editableFocus` is false and no modifier is held; returns a close action for `Escape`; returns `null` for a digit with no entry and for every key when `editableFocus` is true; and its `handled` flag is true exactly for the digits that select, `Enter` on an entry and `Escape`.
+
+**Validates: Requirements 6.4, 6.5, 6.9, 6.10**
+
+### Property 19: Selecting a floor starts a ride or does nothing, and arrival clears the badge
+
+For any current level `a` and selected level `b`, the decision is "dismiss only" when `a == b` and "start ride" otherwise. For any `DeskState` and level `l`, `finishRide(l)` removes `l` from `newFloors` and leaves every other level unchanged.
+
+**Validates: Requirements 6.7, 6.8, 7.11, 15.4**
+
+### Property 20: The mode lock blocks only the world request
+
+For any sequence of `set("world")`, `set("explore")`, `toggle()`, `lockExplore(true)` and `lockExplore(false)` calls, while the lock is on the mode is never `"world"` and no `office.mode` message is sent for a world request; with the lock never used, the resulting modes and sent messages equal those of the original store on the same sequence.
+
+**Validates: Requirements 2.1, 2.2, 2.4**
+
+### Property 21: Detail culling keeps exactly the near instances and restores everything
+
+For any instance set with positions, matrices and colours, any player position, distance and radius, `selectVisible` returns exactly the indices with `max(0, hypot(dx, dz) - radius) <= dist`, kept instances keep their matrices and colours, `apply` followed by `restore` returns the buffers and `count` to their original values, and applying twice equals applying once.
+
+**Validates: Requirements 3.3, 3.4, 3.5**
+
+### Property 22: Desk assignment keeps its invariants
+
+For any roster, any starting state (valid, partly invalid, duplicated or empty), any sequence of joins, leaves and seed changes (a different `layoutOf`), after every step: no two agents share a Desk_Id; every Desk_Id exists in its level's layout; every agent that was in the roster before and after the step, and whose desk still exists, has the same desk as before; and `assignDesks` called twice with equal inputs returns equal states.
+
+**Validates: Requirements 14.3, 14.4, 14.5, 14.6, 14.7, 13.5, 12.5**
+
+### Property 23: A new agent gets the desk the placement rule names
+
+For any valid state, roster and new agent, the assigned Desk_Id equals the one chosen by a brute-force oracle: the lowest-ordinal free desk in the lowest-level desk pod that already holds the same department; otherwise the lowest-ordinal free desk on the lowest Active_Floor with one; otherwise the lowest-ordinal desk on `top + 1`.
+
+**Validates: Requirements 14.1, 14.2**
+
+### Property 24: Floors appear and disappear with the occupants
+
+For any sequence of joins and leaves and any pin level: `activeFloors` is the contiguous range `1 .. max(top, pin, 1)`; level 1 is always present; a floor above the highest occupied level is removed unless it is the pin level; middle floors with no occupant stay; a new floor is added exactly when every desk on every Active_Floor is taken, it is `top + 1`, and it is in `newFloors`; when a floor is removed it is not in `newFloors`.
+
+**Validates: Requirements 15.1, 15.2, 15.3, 15.5, 15.6, 15.7, 15.8, 15.9**
+
+### Property 25: Desk state survives storage and bad data never breaks it
+
+For any valid `DeskState`, `parseDeskState(JSON.parse(JSON.stringify(serialize(s))))` equals `s`. For any arbitrary JSON value, `parseDeskState` does not throw and returns a state that passes validation; for a storage object whose `getItem` or `setItem` throws, the store keeps working in memory.
+
+**Validates: Requirements 13.4, 13.6**
+
+### Property 26: Floor labels follow the occupants
+
+For any roster and assignment and any office level, `floorLabel` equals the department with the most occupants on that level, ties broken by `support, inbox, marketing, research, design`, or `"Vacant"` with no occupant; `floorLabel(0, ...)` equals `"Lobby"`.
+
+**Validates: Requirements 16.1, 16.2, 16.3, 16.4**
+
+### Property 27: Instancing and mounts are bounded by the layout
+
+For any layout, `buildInstanceGroups` returns one group per distinct furniture type present, no type appears twice, and the instance counts add up to the number of placements.
+
+**Validates: Requirements 11.2, 11.3**
+
+### Property 28: Agents only walk where the floor is walkable
+
+For any layout, any agent, any sequence of status changes and frame times, every position of an agent in a walking phase satisfies `isInteriorWalkable` at margin 0.4; every point of every path returned by `findPath` satisfies it; per-step displacement is at most `WALK_SPEED * dt` plus a small epsilon; and the clip is `walk` while moving.
+
+**Validates: Requirements 17.7, 17.3**
+
+### Property 29: Agents sit when busy and wander when idle
+
+For any desk and any layout: a busy agent that is seated stays at the seat with `yaw = desk.facing` and clip `sit`; an idle agent leaves the seat and is in a walking phase within 1 s of simulated time; every pause between walks lasts 2 to 8 s with clip `idle` or `talk`; an agent that turns busy ends seated at the seat with clip `sit`, after passing through the approach point; an agent with no desk behaves as idle.
+
+**Validates: Requirements 17.2, 17.4, 17.5, 17.6, 17.10**
+
+### Property 30: Mounting a floor places agents the same way every time
+
+For any agent id, level, status and layout, `initialAgent` called twice returns equal states; a busy agent starts at its seat; an idle agent starts at a walkable point; and the set of rendered agents on a level equals the agents whose Desk_Id has that level.
+
+**Validates: Requirements 17.8, 17.1**
+
+### Property 31: Seed input and recovery positions are always valid
+
+For any number, `clampSeed` returns an integer in `0..9999`. For any point and any layout, `nearestWalkable` returns a point that passes `isInteriorWalkable`.
+
+**Validates: Requirements 12.3, 12.4**
+
+### Property 32: The wall builder is unchanged without openings
+
+For any convex polygon, heights, panel width and attribute function, `walls(...)` with no `openings` argument writes the same vertices, normals, attributes and indices as the original implementation; with an opening of `top >= y1` and a width at least the edge length, the result equals the original with that edge removed.
+
+**Validates: Requirements 18.6**
+
+## Testing Strategy
+
+**Tools.** The repository has no test runner. Add `vitest` and `fast-check` as dev dependencies of `web` and a script `"test": "vitest --run"`. Tests live next to the code in `web/src/office/interior/__tests__/`, `web/src/office/characters/__tests__/` and `web/src/office/world/__tests__/`, run in the Node environment (no DOM, which also proves Requirement 18.5), and are included by `tsc --noEmit`. Pure modules never read `import.meta.env`; the few tests that load `world/city.ts` or `explore/movement.ts` rely on vitest's Vite environment.
+
+**Property tests.** Each of the 32 properties is one `fast-check` test with at least 100 runs (`numRuns: 100`; Properties 7, 10 and 28 use 100 runs of shorter walks plus one long run). Each test carries the tag `Feature: hq-interior-lobby-lift-floors, Property N: <title>`. Generators:
+
+- `seed`: `fc.integer({ min: 0, max: 9999 })` plus the level offset; `level`: `fc.integer({ min: 1, max: 25 })`.
+- Desk assignment: sequences of `join(department)` and `leave(index)` over a roster of up to 60 agents, so several floors fill.
+- Agent steps: `dt` in `[1/120, 0.1]`, status flips at random steps.
+- Storage: `fc.anything()` and `fc.jsonValue()` for `parseDeskState`.
+
+Property 10 builds a `World` from `interiorWorld` with the session fields set directly. If importing `explore/movement.ts` pulls in too much of `city.ts` for the Node run, the test copies the `World` contract and imports `stepPlayer` only; the property statement does not change.
+
+**Unit and example tests.** Few and specific: entrance geometry (4.0 m gap at every `z` from 16 to 20.3, and `insideTowerFootprint` true at `z = 17`, false at `z = 19`), `lobbyLayout` contents, `INTERIOR_CAM` against `CAM`, the eight kit types and the triangle count of each geometry against its budget, `HQ_GRID` against a replay of `mulberry32(31337)` and `LOTS[0]` (`w = d = 34`), `layoutOf(level)` uses `HQ_Seed + level`, the roster shape, the throwing-`localStorage` store, and the throwing `AudioContext`.
+
+**Smoke tests.** A scan test that fails on any `#hex`, `rgb(`, `rgba(` or `hsl(` in `interior/**`, `characters/InteriorAgents.tsx`, `tablet.css`; a scan that only `palette.ts` imports `brand.ts`; a scan that the pure modules import no `react`, `three` or `@react-three/*`; `pnpm typecheck`; `make web-build`, then a search of `web/dist` for a marker string that exists only in `DevPanel.tsx`.
+
+**Integration and manual checks** (run in `make web-dev` in a browser, then in the app with `make run`). These cover what cannot run in Node:
+
+1. Walk in through the doorway, ride to level 1, to the top level and back, walk out. Check the camera never pops, the doors close and open, the counter steps and dings.
+2. With the Dev_Panel add agents until a new floor appears and a "New" badge shows; remove them and watch the floor go; change the seed and watch the floor remount.
+3. Resource check: `window.__interior.counts()` (reads `renderer.info.memory`). Take the counts after the first ride, run 20 rides between random floors, and compare geometries, textures and programs.
+4. Shadow and cull check: while inside, `renderer.shadowMap.autoUpdate` is false and the draw call count is lower than outdoors; after leaving, both return to the outdoor numbers.
+5. Performance: with one full floor and its agents visible, record frames for 60 s on the reference Mac. The average must be at least 30 fps with no 1 s interval below 20 fps. If it is not, the first levers are the cull distance, the `Character` count per floor, and the shadow resolution of the character meshes (already frozen).
+6. First entry hitch: enter the lobby for the first time after load and confirm there is no visible stall (prewarm).
+7. Visual pass on lighting. The interior sits in frozen sun shadow plus the hemisphere light and the ambient fill, so adjust `Palette.fill` and the fill intensity if it looks flat. Tune the `SEAT_OFFSET` constant so seated avatars sit on the chair.
+8. Reduce Motion on and off in macOS accessibility settings.
+9. Keyboard only: `Tab` into the tablet, `Enter`, digit keys, `Escape`; confirm `Space` does not trigger a focused tablet button.
+
+**Not tested by property.** The tablet markup and CSS, the lift visuals, the fill light and door animation, and the HUD change are covered by the manual checks above because they are rendering, not logic.

@@ -158,10 +158,20 @@ export class Mesher {
 }
 
 /**
+ * A gap cut in one edge of `walls(...)`. `center` is a fraction along the edge (0 to 1), `width`
+ * is in metres, and `top` is the height of the gap above the base (the wall continues above it
+ * as a header when `top` is below the wall's top).
+ */
+export type WallOpening = { edge: number; center: number; width: number; top: number };
+
+/**
  * Vertical walls of an extruded footprint. `values(u, y)` gives the extra attributes per vertex.
  * u runs along the wall in whole panels (every wall starts and ends on a mullion) and always
  * increases along cross(up, normal), which the glass shader relies on to orient the rooms
  * behind. `inward` makes the walls face into the footprint (the inside of a parapet).
+ * `openings` cut gaps in edges: the piece left of the gap, the piece right of it and a header
+ * above it, with u still running continuously along the edge. Without openings the output is
+ * exactly what it was before openings existed.
  */
 export function walls(
   m: Mesher,
@@ -173,6 +183,7 @@ export function walls(
   panelW: number,
   values: (u: number, y: number) => Values,
   inward = false,
+  openings?: WallOpening[],
 ) {
   const n = poly.length;
   const lens = poly.map((p, i) => Math.hypot(poly[(i + 1) % n][0] - p[0], poly[(i + 1) % n][1] - p[1]));
@@ -202,6 +213,32 @@ export function walls(
       ub = forward ? panels : 0;
     }
     run += len;
+    const opening = openings?.find((o) => o.edge === i);
+    if (opening) {
+      // An edge with a gap: the same quad, in up to three pieces.
+      const s0 = Math.min(Math.max(opening.center * len - opening.width / 2, 0), len);
+      const s1 = Math.min(Math.max(opening.center * len + opening.width / 2, 0), len);
+      const piece = (sa: number, sb: number, ya: number, yb: number) => {
+        const ta = len > 0 ? sa / len : 0;
+        const tb = len > 0 ? sb / len : 0;
+        const pa: Pt = [a[0] + (b[0] - a[0]) * ta, a[1] + (b[1] - a[1]) * ta];
+        const pb: Pt = [a[0] + (b[0] - a[0]) * tb, a[1] + (b[1] - a[1]) * tb];
+        const ca = smooth ? f.dir((pa[0] - c[0]) * sign, 0, (pa[1] - c[1]) * sign) : facing;
+        const cb = smooth ? f.dir((pb[0] - c[0]) * sign, 0, (pb[1] - c[1]) * sign) : facing;
+        const pua = ua + (ub - ua) * ta;
+        const pub = ua + (ub - ua) * tb;
+        const q00 = m.vert(f.point(pa[0], ya, pa[1]), ca, values(pua, ya));
+        const q10 = m.vert(f.point(pb[0], ya, pb[1]), cb, values(pub, ya));
+        const q11 = m.vert(f.point(pb[0], yb, pb[1]), cb, values(pub, yb));
+        const q01 = m.vert(f.point(pa[0], yb, pa[1]), ca, values(pua, yb));
+        m.tri(q00, q10, q11, facing);
+        m.tri(q00, q11, q01, facing);
+      };
+      if (s0 > 0) piece(0, s0, y0, y1);
+      if (s1 < len) piece(s1, len, y0, y1);
+      if (s1 > s0 && opening.top < y1) piece(s0, s1, Math.max(opening.top, y0), y1);
+      continue;
+    }
     const na = smooth ? f.dir((a[0] - c[0]) * sign, 0, (a[1] - c[1]) * sign) : facing;
     const nb = smooth ? f.dir((b[0] - c[0]) * sign, 0, (b[1] - c[1]) * sign) : facing;
     const v00 = m.vert(f.point(a[0], y0, a[1]), na, values(ua, y0));
