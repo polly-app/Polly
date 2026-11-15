@@ -26,6 +26,7 @@ import { interiorStore, useInterior } from "./interiorStore";
 import { layoutFor, reportLayoutViolations } from "./layouts";
 import { Lift } from "./Lift";
 import { Directory } from "./Directory";
+import { DressingLayer } from "./DressingLayer";
 import { InteriorAgents } from "./InteriorAgents";
 import { LobbyDecor } from "./LobbyDecor";
 import { FloorShade } from "./FloorShade";
@@ -88,6 +89,7 @@ function FloorInterior({ level, seed, theme, dollhouse }: { level: number; seed:
       <FloorShell plate={plateFor(level)} layout={layout} theme={theme} ceilingVisible={!dollhouse} />
       <FurnitureKit groups={groups} theme={theme} floor={floorY(level, 0)} />
       <FloorShade layout={layout} plate={plateFor(level)} />
+      <DressingLayer layout={layout} theme={theme} />
       {level === CEO_LEVEL && <WallScreen layout={layout} theme={theme} />}
       {level === 0 && <Directory layout={layout} theme={theme} />}
       <Lift level={level} theme={theme} />

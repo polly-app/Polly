@@ -61,13 +61,16 @@ export function buildPalette(theme: Theme): Palette {
   const pumpkin = () => mix(brand.pink, brand.yellow, 0.62);
   const cobweb = () => new Color(brand.white).multiplyScalar(0.8);
   if (theme === "halloween") {
+    // Near-black aubergine: the brand purple's hue, very dark and quiet, so the pumpkins and the
+    // warm lamps carry the mood.
+    const dusk = (k: number) => new Color(brand.purple).lerp(new Color("#1a1620"), 0.82).multiplyScalar(k);
     const purple = (k: number) => new Color(brand.purple).multiplyScalar(k);
     return {
-      floor: purple(0.26),
-      floorStone: purple(0.32),
-      wall: purple(0.4),
-      ceiling: purple(0.2),
-      core: purple(0.14),
+      floor: dusk(0.9),
+      floorStone: dusk(1.15),
+      wall: dusk(1.4),
+      ceiling: dusk(0.7),
+      core: dusk(1.0),
       mullion: hex("#1a1420"),
       sill: purple(0.3),
       deskTop: hex("#3b2a22"),
