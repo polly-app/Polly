@@ -870,3 +870,13 @@ Headless Chrome on the M5 (ANGLE Metal), 1440×813 CSS px at device scale 2, Dev
 Ranges are across three runs; the first ride's worst frame varies the most (96-393 ms). It is the React mount of the destination floor's furniture groups, before the warm-up starts. Next step if it matters: mount the most likely next floor hidden while idle in the lobby, the same way the lobby is pre-mounted outdoors.
 
 - **Adaptive_DPR startup grace.** No decisions in the first 20 s: startup work (impostor rows, collider slices, texture slices) otherwise lowered the ratio before anyone moved. Windows containing a frame over 4 refresh intervals (at least 33 ms, at most 100 ms) are discarded as loading, not fill rate.
+
+### First-ride hitch (after the final benchmark)
+
+Profiling the first ride showed three costs, none of them React itself:
+
+- Creating the lift tick's `AudioContext` on the floor pick (~94 ms, the audio device opening). `prepareDing` now creates it at startup, suspended; the pick only resumes it.
+- Each arriving agent walked its skeleton by name for every clip track and raycast its skinned body for the badge (~30 ms per agent, all in the mount frame). `characters/rigTemplate.ts` measures bounds, chest mount and trimmed clips once per avatar (the preload does the page's avatars during loading); copies only clone.
+- Furniture and decor model programs were compiled during the ride (the startup prewarm covered shell and kit materials only). `interior/ModelPrewarm.tsx` prepares every model (one per frame) and compiles it instanced, with uploads sliced, 7 s after load. The clock's glass no longer uses physical transmission, which forced an extra opaque-scene pass every frame it was in view.
+
+Headless benchmark, ride-1: longest frame 393 → 44–115 ms, frames over 50 ms 15 → 0–3, programs compiled during the ride 4 → 0. The remaining 70–100 ms frames show up in every segment, the outdoor one included, so they are headless scheduling noise, not ride work.

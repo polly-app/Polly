@@ -15,14 +15,15 @@
 
 import { useLoader, useThree } from "@react-three/fiber";
 import { Component, type ReactNode, use, useState } from "react";
-import { type Camera, Group, type Mesh, type Scene, type WebGLRenderer } from "three";
+import { type AnimationClip, type Camera, Group, type Mesh, type Scene, type WebGLRenderer } from "three";
 import { clone as cloneSkinned } from "three/examples/jsm/utils/SkeletonUtils.js";
 import type { GLTF } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { rosterStore } from "../interior/roster";
-import { avatarById, avatarUrl, CLIP_NAMES, clipUrl, type Gender } from "./catalog";
+import { avatarById, avatarUrl, CLIP_NAMES, type ClipName, clipUrl, type Gender } from "./catalog";
 import { avatarsInUse } from "./appearance";
 import { AssetGLTFLoader, configureLoaders } from "./loaders";
 import { prepareAvatar } from "./materials";
+import { rigTemplate } from "./rigTemplate";
 import { characterStore } from "./store";
 import { warmup } from "./warmup";
 
@@ -67,6 +68,30 @@ function warmOnce(key: string, gl: WebGLRenderer, scene: Scene, camera: Camera, 
   return p;
 }
 
+const measured = new Set<string>();
+
+/**
+ * Measures each avatar's rig template (rigTemplate.ts) now, during loading, so the agents a ride
+ * mounts later only clone. `gltfs` are the avatars, then each gender's clips in CLIP_NAMES order.
+ */
+function measureOnce(key: string, avatars: string[], genders: Gender[], gltfs: GLTF[]) {
+  if (measured.has(key)) return;
+  measured.add(key);
+  const clips = new Map<Gender, Record<ClipName, AnimationClip>>();
+  genders.forEach((g, gi) => {
+    const set = {} as Record<ClipName, AnimationClip>;
+    CLIP_NAMES.forEach((name, ci) => (set[name] = gltfs[avatars.length + gi * CLIP_NAMES.length + ci].animations[0]));
+    clips.set(g, set);
+  });
+  avatars.forEach((id, i) => {
+    try {
+      rigTemplate(gltfs[i].scene, clips.get(avatarById(id).gender)!);
+    } catch (e) {
+      console.warn("[preload] could not measure avatar; it is measured when it first mounts", id, e);
+    }
+  });
+}
+
 function Preload() {
   const gl = useThree((s) => s.gl);
   const scene = useThree((s) => s.scene);
@@ -80,6 +105,7 @@ function Preload() {
   const genders = [...new Set(avatars.map((id) => avatarById(id).gender))] as Gender[];
   const urls = [...avatars.map(avatarUrl), ...genders.flatMap((g) => CLIP_NAMES.map((c) => clipUrl(g, c)))];
   const gltfs = useLoader(AssetGLTFLoader, urls);
+  measureOnce(urls.join("|"), avatars, genders, gltfs);
   use(warmOnce(urls.join("|"), gl, scene, camera, gltfs.slice(0, avatars.length)));
   return null;
 }

@@ -15,6 +15,7 @@ import { Interior } from "./interior/Interior";
 import { interiorSession, useInterior } from "./interior/interiorStore";
 import { InteriorFill } from "./interior/InteriorFill";
 import { InteriorRuntime } from "./interior/InteriorRuntime";
+import { ModelPrewarm } from "./interior/ModelPrewarm";
 import { Tablet } from "./interior/Tablet";
 import { useAdaptiveDpr } from "./perf/dprStore";
 import { PerfProbe } from "./perf/PerfProbe";
@@ -125,6 +126,7 @@ function IslandWorld() {
       </Suspense>
       <InteriorRuntime />
       <Interior />
+      <ModelPrewarm />
       <InteriorFill />
       <OrbitControls
             ref={controls}

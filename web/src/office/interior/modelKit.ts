@@ -6,7 +6,7 @@
 //
 // Sources: Poly Haven (CC0) and Sketchfab (CC-BY, credited in public/models/interior/CREDITS.md).
 
-import { Box3, BufferGeometry, Float32BufferAttribute, Matrix4, type Material, type Mesh, type MeshStandardMaterial, type Object3D, Vector3 } from "three";
+import { Box3, BufferGeometry, Float32BufferAttribute, Matrix4, type Material, type Mesh, type MeshPhysicalMaterial, type MeshStandardMaterial, type Object3D, Vector3 } from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { FURNITURE_SIZE } from "./furniture";
 import { MONITOR_BASE_Y } from "./furnitureKit";
@@ -222,6 +222,16 @@ export function prepareModel(key0: string, spec: ModelSpec, theme: Theme, scene:
     else {
       const c = std.clone();
       if (theme === "halloween" && c.color) c.color.multiplyScalar(0.55);
+      // Physical transmission (the clock's glass) makes three.js render the opaque scene a second
+      // time, into a transmission buffer, every frame it is in view. At prop scale plain alpha
+      // reads the same.
+      const glass = c as MeshPhysicalMaterial;
+      if (glass.isMeshPhysicalMaterial && glass.transmission > 0) {
+        glass.opacity = Math.min(glass.opacity, 1 - 0.85 * glass.transmission);
+        glass.transmission = 0;
+        glass.transparent = true;
+        glass.depthWrite = false;
+      }
       onInteriorEnvMap((t) => {
         c.envMap = t;
         c.needsUpdate = true;

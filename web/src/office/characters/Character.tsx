@@ -13,22 +13,19 @@ import { type ReactNode, type Ref, useCallback, useEffect, useId, useLayoutEffec
 import {
   AnimationClip,
   AnimationMixer,
-  Box3,
   Frustum,
   type Group,
   Matrix4,
-  type KeyframeTrack,
   LoopRepeat,
   type Mesh,
   type Object3D,
-  type SkinnedMesh,
   Sphere,
   Vector3,
-  VectorKeyframeTrack,
 } from "three";
 import { clone as cloneSkinned } from "three/examples/jsm/utils/SkeletonUtils.js";
 import type { Appearance } from "./appearance";
-import { createMounts, disposeGroup, makeBadge } from "./accessories";
+import { disposeGroup, makeBadge } from "./accessories";
+import { mountChest, rigTemplate } from "./rigTemplate";
 import { avatarById, avatarUrl, CLIP_NAMES, type ClipName, clipUrl, type Gender, LOCOMOTION } from "./catalog";
 import { createCadence, stepCadence, type Tier, tierFor } from "./detailTier";
 import { registerLabel, unregisterLabel } from "./LabelLayer";
@@ -36,28 +33,6 @@ import { AssetGLTFLoader, configureLoaders } from "./loaders";
 import { prepareAvatar } from "./materials";
 import { applyPose, findBones, type Motion } from "./pose";
 import { registerBlob, unregisterBlob } from "../world/shadows/BlobShadows";
-
-/** Ground speed (m/s) the clip's root moves at, measured before the root is pinned. */
-function rootSpeed(track: KeyframeTrack | undefined, scale: number, duration: number): number {
-  if (!track || duration <= 0) return 0;
-  const v = track.values;
-  const n = v.length / 3;
-  return (Math.hypot(v[(n - 1) * 3] - v[0], v[(n - 1) * 3 + 2] - v[2]) * scale) / duration;
-}
-
-/**
- * Rocketbox walk clips still move the root bone forward (~1.2 m per cycle) and snap back on loop.
- * We move characters ourselves, so pin the root's horizontal position and keep only its bob.
- */
-function inPlace(track: KeyframeTrack): KeyframeTrack {
-  if (track.name !== "Bip01.position") return track;
-  const v = track.values.slice();
-  for (let i = 0; i < v.length; i += 3) {
-    v[i] = v[0];
-    v[i + 2] = v[2];
-  }
-  return new VectorKeyframeTrack(track.name, Array.from(track.times), Array.from(v));
-}
 
 function useClips(gender: Gender): Record<ClipName, AnimationClip> {
   const gltfs = useLoader(AssetGLTFLoader, CLIP_NAMES.map((c) => clipUrl(gender, c)));
@@ -87,9 +62,6 @@ type Props = {
 
 const LOCOMOTION_FADE = 0.22;
 const ACTION_FADE = 0.35;
-/** Margin added to the bind-pose bounds for the frustum test (arms swing out, clips lean). */
-const BOUNDS_MARGIN = 0.3;
-
 // One frustum per frame, shared by every character.
 const frustum = new Frustum();
 const viewProj = new Matrix4();
@@ -104,23 +76,6 @@ function frameFrustum(camera: { matrixWorldInverse: Matrix4; projectionMatrix: M
 }
 const sphere = new Sphere();
 
-/** Bind-pose bounds of the avatar in its root's frame, as a sphere (centre height and radius). */
-function boundsOf(root: Object3D): { centerY: number; radius: number } {
-  root.updateMatrixWorld(true);
-  const box = new Box3();
-  const part = new Box3();
-  root.traverse((o) => {
-    const mesh = o as Mesh;
-    if (!mesh.isMesh) return;
-    if (!mesh.geometry.boundingBox) mesh.geometry.computeBoundingBox();
-    box.union(part.copy(mesh.geometry.boundingBox!).applyMatrix4(mesh.matrixWorld));
-  });
-  if (box.isEmpty()) return { centerY: 0.9, radius: 1.2 };
-  const size = box.getSize(new Vector3());
-  const c = box.getCenter(new Vector3());
-  return { centerY: c.y, radius: size.length() / 2 + Math.hypot(c.x, c.z) + BOUNDS_MARGIN };
-}
-
 export function Character({ appearance, action, position, rotationY = 0, phase = 0, ring, label, groupRef, motion }: Props) {
   const entry = avatarById(appearance.avatar);
   configureLoaders(useThree((s) => s.gl));
@@ -128,32 +83,14 @@ export function Character({ appearance, action, position, rotationY = 0, phase =
   const clips = useClips(entry.gender);
 
   const rig = useMemo(() => {
+    // Bounds, chest mount and trimmed clips are measured once per avatar (rigTemplate.ts); a copy
+    // only clones, prepares its materials and hangs its mount.
+    const t = rigTemplate(gltf.scene, clips);
     const root = cloneSkinned(gltf.scene); // Rocketbox avatars face +Z after export.
     const meshes = prepareAvatar(root);
-    let body: SkinnedMesh | null = null;
-    for (const { mesh } of meshes) {
-      // The loader splits the avatar into one mesh per material; the clothing ("_body") one is the body.
-      const list = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
-      const isBody = list.some((m) => m.name.toLowerCase().endsWith("_body"));
-      if ((mesh as SkinnedMesh).isSkinnedMesh && (isBody || !body)) body = mesh as SkinnedMesh;
-    }
-    const bounds = boundsOf(root);
-    const mounts = createMounts(root, body!);
+    const mounts = mountChest(root, t);
     const mixer = new AnimationMixer(root);
-    // Root-bone units to metres (the armature may be scaled, e.g. exported in centimetres).
-    root.updateMatrixWorld(true);
-    const hips = root.getObjectByName("Bip01");
-    const unit = hips?.parent ? hips.parent.getWorldScale(new Vector3()).x : 1;
-    // Animation files carry extra finger/face bones; keep only tracks this avatar can play.
-    const playable = {} as Record<ClipName, AnimationClip>;
-    const speeds = {} as Record<ClipName, number>;
-    for (const name of CLIP_NAMES) {
-      const src = clips[name];
-      const kept = src.tracks.filter((t) => root.getObjectByName(t.name.slice(0, t.name.lastIndexOf("."))));
-      speeds[name] = rootSpeed(kept.find((t) => t.name === "Bip01.position"), unit, src.duration);
-      playable[name] = new AnimationClip(name, src.duration, kept.map(inPlace));
-    }
-    return { root, meshes, bounds, mixer, mounts, playable, speeds, bones: findBones(root) };
+    return { root, meshes, bounds: t.bounds, mixer, mounts, playable: t.playable, speeds: t.speeds, bones: findBones(root) };
   }, [gltf, clips]);
 
   // On unmount: stop the mixer and free the materials cloned for this copy (the textures and the

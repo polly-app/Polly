@@ -11,6 +11,7 @@
 
 import { useFrame, useThree } from "@react-three/fiber";
 import { useEffect, useRef } from "react";
+import { prepareDing } from "./ding";
 import { playerControl, playerPose } from "../explore/Explorer";
 import { modeStore } from "../explore/mode";
 import { detailCull } from "../world/detailCull";
@@ -84,6 +85,10 @@ export function InteriorRuntime() {
     }, 4000);
     return () => clearTimeout(timer);
   }, [gl, scene, camera]);
+
+  // The lift tick's audio context opens the audio device (up to ~100 ms): do it now, at startup,
+  // not on the floor pick that starts a ride.
+  useEffect(() => prepareDing(), []);
 
   // Theme_Switch: the new theme's interior materials are built and compiled off-screen before the
   // store commits it, so its first frame has every program (Requirement 17.3 of the performance spec).

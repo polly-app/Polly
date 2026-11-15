@@ -1,6 +1,9 @@
-// The lift's counter tick: a 0.12 s decaying 880 Hz tone. The audio context is created on first
-// use, which is always inside a user gesture (a tablet click or key), and every error is swallowed,
-// so a blocked or missing audio device never stops a ride.
+// The lift's counter tick: a 0.12 s decaying 880 Hz tone. Every error is swallowed, so a blocked or
+// missing audio device never stops a ride.
+//
+// Creating an AudioContext opens the audio device, which takes up to ~100 ms. Done on the floor
+// pick, that stalled the first frame of the first ride, so `prepareDing` creates it while the page
+// loads (suspended: nothing can play before a user gesture) and the floor pick only resumes it.
 
 type AudioContextCtor = new () => AudioContext;
 
@@ -24,6 +27,13 @@ function context(): AudioContext | null {
     broken = true;
     return null;
   }
+}
+
+/** Creates the audio context when the page is next idle (during loading), without playing anything. */
+export function prepareDing(): void {
+  const g = globalThis as unknown as { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number };
+  if (g.requestIdleCallback) g.requestIdleCallback(() => void context(), { timeout: 2000 });
+  else setTimeout(() => void context(), 0);
 }
 
 /** Creates (and resumes) the audio context without playing anything. Call it from a user gesture. */
