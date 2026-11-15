@@ -3,14 +3,13 @@
 // forest edges. Placement is seeded, so the island looks the same on every launch.
 
 import { useFrame, useLoader } from "@react-three/fiber";
-import { useLayoutEffect, useMemo, useRef } from "react";
+import { useMemo } from "react";
 import {
+  BufferAttribute,
   BufferGeometry,
-  Color,
   DoubleSide,
   Euler,
   FrontSide,
-  InstancedMesh,
   Matrix4,
   Mesh,
   MeshDepthMaterial,
@@ -25,7 +24,13 @@ import {
 } from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { nearLot, STREET_TREES } from "./city";
-import { useDetailCull } from "./detailCull";
+import { singleUnits } from "./cull/chunks";
+import { type LodBands, NEAR_ZONE } from "./cull/lodSelect";
+import { type CullModelBuild, CullModelView } from "./cull/CullModelView";
+import type { LodPart } from "./cull/registry";
+import { clusterVertices, type IndexedMesh, pruneClusters } from "./cull/simplify";
+import { partsSphere } from "./impostors/bakeImpostor";
+import { createImpostor } from "./impostors/impostorBaker";
 import { mulberry32, smoothstep } from "./noise";
 import { forestAmount, groundHeight, ISLAND_RADIUS, nearestRoad, PLAZA_RADIUS, ROAD_WIDTH } from "./island";
 
@@ -172,32 +177,83 @@ function makeMaterials(look: Look, textures: Record<string, Texture>, time: { va
 }
 
 // ---------------------------------------------------------------------------
+// Levels of detail
+//
+// LOD0 is the model as loaded. LOD1 is made here once at load: foliage by stochastic pruning
+// (keep a seeded share of the leaf clusters, scaled up so the canopy keeps its coverage), bark
+// and other solid parts by vertex clustering. LOD2 is a baked impostor. See cull/simplify.ts.
+
+/** Share of leaf clusters LOD1 keeps, and the bark clustering cell (m). */
+const LOD1_KEEP = 0.3;
+const LOD1_CELL = 0.15;
+/** LOD0 inside 25 m, LOD1 to `far`, impostors beyond. */
+const BANDS: LodBands = { near: NEAR_ZONE, far: 150, band: 2, hysteresis: 1 };
+
+function withPositionsAndIndex(src: BufferGeometry, mesh: IndexedMesh): BufferGeometry {
+  const g = new BufferGeometry();
+  for (const [k, a] of Object.entries(src.attributes)) g.setAttribute(k, a);
+  g.setAttribute("position", new BufferAttribute(mesh.positions, 3));
+  g.setIndex(new BufferAttribute(mesh.index, 1));
+  g.computeBoundingSphere();
+  return g;
+}
+
+function indexed(g: BufferGeometry): IndexedMesh {
+  const pos = g.getAttribute("position").array as Float32Array;
+  const index = g.index ? Uint32Array.from(g.index.array) : Uint32Array.from({ length: pos.length / 3 }, (_, i) => i);
+  return { positions: Float32Array.from(pos), index };
+}
+
+function lod1Part(part: LodPart, leaf: boolean, seed: number): LodPart {
+  const src = indexed(part.geometry);
+  const mesh = leaf ? pruneClusters(src, LOD1_KEEP, seed) : clusterVertices(src, LOD1_CELL);
+  return { ...part, geometry: withPositionsAndIndex(part.geometry, mesh) };
+}
+
+// ---------------------------------------------------------------------------
 // Rendering
 
-function TreeInstances({ geometry, material, depth, items, radius }: { geometry: BufferGeometry; material: MeshStandardMaterial; depth?: MeshDepthMaterial; items: Instance[]; radius: number }) {
-  const ref = useRef<InstancedMesh>(null);
-  useLayoutEffect(() => {
-    const mesh = ref.current;
-    if (!mesh) return;
-    const m = new Matrix4();
-    const q = new Quaternion();
-    const e = new Euler();
-    const p = new Vector3();
-    const s = new Vector3();
-    const c = new Color();
-    items.forEach((it, i) => {
-      m.compose(p.set(it.x, it.y, it.z), q.setFromEuler(e.set(0, it.ry, 0)), s.setScalar(it.s));
-      mesh.setMatrixAt(i, m);
-      mesh.setColorAt(i, c.setScalar(it.tint));
-    });
-    mesh.instanceMatrix.needsUpdate = true;
-    if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
-    mesh.computeBoundingSphere();
-    if (depth) mesh.customDepthMaterial = depth;
-  }, [items, depth]);
-  // Far trees are hidden while the player is inside the HQ.
-  useDetailCull(ref, items, radius);
-  return <instancedMesh ref={ref} args={[geometry, material, items.length]} castShadow receiveShadow />;
+type ModelGroup = { id: ModelId; lod0: LodPart[]; lod1: LodPart[]; items: Instance[] };
+
+function instanceData(items: Instance[], center: Vector3, radius: number) {
+  const matrices = new Float32Array(items.length * 16);
+  const colors = new Float32Array(items.length * 3);
+  const m = new Matrix4();
+  const q = new Quaternion();
+  const e = new Euler();
+  const p = new Vector3();
+  const s = new Vector3();
+  const c = new Vector3();
+  const spheres = items.map((it, i) => {
+    m.compose(p.set(it.x, it.y, it.z), q.setFromEuler(e.set(0, it.ry, 0)), s.setScalar(it.s));
+    m.toArray(matrices, i * 16);
+    colors.set([it.tint, it.tint, it.tint], i * 3);
+    c.copy(center).applyMatrix4(m);
+    return { x: c.x, y: c.y, z: c.z, r: radius * it.s };
+  });
+  return { matrices, colors, units: singleUnits(spheres) };
+}
+
+/** One species: its instances culled, LOD-selected and crossfaded by the CullSystem. */
+function treeBuild(group: ModelGroup): CullModelBuild {
+  return () => {
+    const { center, radius } = partsSphere(group.lod0);
+    const impostor = createImpostor(group.lod0);
+    const { matrices, colors, units } = instanceData(group.items, center, radius);
+    return {
+      spec: {
+        name: group.id,
+        levels: [group.lod0, group.lod1, [impostor.part]],
+        bands: BANDS,
+        units,
+        matrices,
+        colors,
+        castShadow: true,
+        lod2Ready: impostor.ready,
+      },
+      dispose: impostor.dispose,
+    };
+  };
 }
 
 export function Trees() {
@@ -210,22 +266,26 @@ export function Trees() {
     const textures: Record<string, Texture> = {};
     texNames.forEach((n, i) => (textures[n] = prep(texList[i], !n.includes("mask"))));
     const placed = placeTrees();
-    return IDS.flatMap((id, gi) => {
+    return IDS.flatMap((id, gi): (ModelGroup & { build: CullModelBuild })[] => {
       const items = placed[id];
       if (items.length === 0) return [];
       const scene = gltfs[gi].scene;
       scene.updateMatrixWorld(true);
-      const parts: { key: string; geometry: BufferGeometry; material: MeshStandardMaterial; depth?: MeshDepthMaterial; items: Instance[]; radius: number }[] = [];
+      const lod0: LodPart[] = [];
+      const lod1: LodPart[] = [];
       scene.traverse((obj) => {
         if (!(obj instanceof Mesh)) return;
         const part = (Array.isArray(obj.material) ? obj.material[0] : obj.material).name as string;
         const look = (MODELS[id].parts as Record<string, Look>)[part];
         if (!look) return;
         const geometry = (obj.geometry as BufferGeometry).clone().applyMatrix4(obj.matrixWorld);
-        // Largest canopy: model radius at the biggest scale placed (1.3 x 1.3 for beach palms).
-        parts.push({ key: `${id}-${part}-${parts.length}`, geometry, ...makeMaterials(look, textures, time), items, radius: MODELS[id].radius * 1.7 });
+        const { material, depth } = makeMaterials(look, textures, time);
+        const p: LodPart = { geometry, material, depthMaterial: depth };
+        lod0.push(p);
+        lod1.push(lod1Part(p, !!look.leaf, 7919 * (gi + 1) + lod0.length));
       });
-      return parts;
+      const group = { id, lod0, lod1, items };
+      return [{ ...group, build: treeBuild(group) }];
     });
   }, [gltfs, texList, texNames, time]);
 
@@ -236,7 +296,7 @@ export function Trees() {
   return (
     <group>
       {groups.map((g) => (
-        <TreeInstances key={g.key} geometry={g.geometry} material={g.material} depth={g.depth} items={g.items} radius={g.radius} />
+        <CullModelView key={g.id} build={g.build} />
       ))}
     </group>
   );

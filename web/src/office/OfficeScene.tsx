@@ -13,12 +13,13 @@ import { interiorSession, useInterior } from "./interior/interiorStore";
 import { InteriorFill } from "./interior/InteriorFill";
 import { InteriorRuntime } from "./interior/InteriorRuntime";
 import { Tablet } from "./interior/Tablet";
-import { SUN_POSITION } from "./world/atmosphere";
 import { EXPOSURE, TONE_MAPPING } from "./world/grade";
 import { Buildings } from "./world/Buildings";
+import { CullSystem } from "./world/cull/CullSystem";
 import { pushOutOfTowers } from "./world/city";
 import { groundHeight } from "./world/island";
 import { Roads } from "./world/Roads";
+import { ShadowSystem } from "./world/shadows/ShadowSystem";
 import { SkyDome } from "./world/Sky";
 import { Terrain } from "./world/Terrain";
 import { Trees } from "./world/Trees";
@@ -29,7 +30,6 @@ import { Water } from "./world/Water";
 // is false at build time, so the dynamic import and the module are dropped.
 const DevPanel = import.meta.env.DEV ? lazy(() => import("./interior/DevPanel")) : null;
 
-const SHADOW_EXTENT = 330;
 type OrbitControlsImpl = ComponentRef<typeof OrbitControls>;
 // Haze colour picked to match the sky just above the horizon, so the sea fades into it seamlessly.
 const HAZE = "#d3e3ec";
@@ -99,20 +99,7 @@ function IslandWorld() {
           it are lit by the sky alone, so the sky fill is strong; the bounce below is the pale paving
           and grass, so it's lighter than plain green. */}
       <hemisphereLight args={["#dde8f4", "#8f9670", 1.5]} />
-      <directionalLight
-        position={SUN_POSITION}
-        intensity={2.7}
-        color="#fff3dc"
-        castShadow
-        shadow-mapSize={[4096, 4096]}
-        shadow-bias={-0.0003}
-        shadow-normalBias={0.15}
-      >
-        <orthographicCamera
-          attach="shadow-camera"
-          args={[-SHADOW_EXTENT, SHADOW_EXTENT, SHADOW_EXTENT, -SHADOW_EXTENT, 1, 1400]}
-        />
-      </directionalLight>
+      <ShadowSystem />
       <Terrain />
       <Roads />
       <Buildings />
@@ -121,6 +108,7 @@ function IslandWorld() {
         <Trees />
       </Suspense>
       <Water />
+      <CullSystem />
       <Suspense fallback={null}>
         <ExploreBoundary>
           <Explorer />

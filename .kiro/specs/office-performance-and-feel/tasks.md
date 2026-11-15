@@ -132,20 +132,20 @@ Language: TypeScript (vitest + fast-check) for `web/`, Swift for `apps/macos`. E
   - [x]* 6.7 Write unit tests for chunking
     - File `world/cull/__tests__/chunks.test.ts`; every instance lies inside its chunk sphere
     - _Requirements: 6.1_
-  - [ ] 6.8 Implement `world/cull/ditherMaterial.ts`
+  - [x] 6.8 Implement `world/cull/ditherMaterial.ts`
     - `onBeforeCompile` patch with a 4×4 Bayer screen-door dither driven by a per-instance fade attribute; one program per material
     - _Requirements: 7.3_
-  - [ ] 6.9 Implement `world/cull/registry.ts` and `world/cull/CullSystem.tsx`
+  - [x] 6.9 Implement `world/cull/registry.ts` and `world/cull/CullSystem.tsx`
     - Exported registry for Cull_Units (used by world components and later by `Character.tsx`)
     - One `useFrame`: `detailCull` gate first while Interior_Active, then `selectAll`; compact visible instances per LOD into the InstancedMesh buffers and set `count`; `frustumCulled = false`
     - Shadow-only LOD1 instanced mesh on layer `SHADOW_DYNAMIC` for units in the cascade but outside the camera frustum
     - Record culling CPU time with `recordSpan("cull", ms)` while a benchmark runs
     - _Requirements: 6.1, 6.2, 6.3, 6.4, 8.2, 8.3_
-  - [ ] 6.10 Implement `world/impostors/bakeImpostor.ts` and `world/impostors/ImpostorMesh.tsx`
+  - [x] 6.10 Implement `world/impostors/bakeImpostor.ts` and `world/impostors/ImpostorMesh.tsx`
     - 8-view octahedral atlas (256² per view) baked with the live sun direction and current Theme materials during the Loading_State
     - Subscribe to the Theme store; rebake one model per frame after a Theme_Switch and swap the atlas in one frame when done; on bake failure keep LOD1
     - _Requirements: 7.5, 7.6, 25.1_
-  - [ ] 6.11 Register Vegetation and city detail as Cull_Units
+  - [x] 6.11 Register Vegetation and city detail as Cull_Units
     - `world/Trees.tsx`, `world/Vegetation.tsx`, `world/Buildings.tsx` register with the cull registry instead of drawing one whole InstancedMesh
     - LOD1 reads the model's `MSFT_lod` mesh when present; until phase 3 provides it, LOD1 uses the LOD0 geometry (record this in the phase 2 measurements); LOD2 uses `ImpostorMesh`
     - Apply `ditherMaterial` to every LOD material
@@ -170,7 +170,7 @@ Language: TypeScript (vitest + fast-check) for `web/`, Swift for `apps/macos`. E
     - File `world/shadows/__tests__/sceneChange.property.test.ts`
     - **Property 10: Static shadow renders only on Scene_Change**
     - **Validates: Requirements 8.5, 12.1, 12.2, 12.3**
-  - [ ] 7.6 Implement `world/shadows/ShadowSystem.tsx`
+  - [x] 7.6 Implement `world/shadows/ShadowSystem.tsx`
     - Sun light; Shadow_Cascade 2048² rendering only layer `SHADOW_DYNAMIC`, skipped by `cascadeNeedsRender`; Static_Shadow_Map 4096² over the existing ±330 m camera on layer `SHADOW_STATIC`; both `autoUpdate = false`
     - Shared dynamic-caster dirty counter exported for characters
     - Patched `lights_fragment` chunk that blends cascade and static map by `cascadeBlend`

@@ -2,16 +2,14 @@
 // Each species has a few seeded variants so repeats are hard to spot.
 
 import { useFrame } from "@react-three/fiber";
-import { useLayoutEffect, useMemo, useRef } from "react";
+import { useMemo } from "react";
 import {
   BufferAttribute,
   BufferGeometry,
   Color,
   DodecahedronGeometry,
-  DoubleSide,
   Euler,
   IcosahedronGeometry,
-  InstancedMesh,
   Matrix4,
   MeshStandardMaterial,
   Quaternion,
@@ -20,7 +18,10 @@ import {
 } from "three";
 import { mergeGeometries, mergeVertices } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { nearLot } from "./city";
-import { useDetailCull } from "./detailCull";
+import { buildChunks } from "./cull/chunks";
+import { type CullModelBuild, CullModelView } from "./cull/CullModelView";
+import { type LodBands, NEAR_ZONE } from "./cull/lodSelect";
+import type { LodPart } from "./cull/registry";
 import { createNoise2D, mulberry32, smoothstep } from "./noise";
 import { forestAmount, groundHeight, ISLAND_RADIUS, nearestRoad, PLAZA_RADIUS, ROAD_WIDTH } from "./island";
 
@@ -51,9 +52,9 @@ function paint(g: BufferGeometry, color: Color, shade: (y: number) => number = (
   return g;
 }
 
-function blob(radius: number, seed: number, amount: number): BufferGeometry {
+function blob(radius: number, seed: number, amount: number, detail: number): BufferGeometry {
   const noise = createNoise2D(seed);
-  const g = weld(new IcosahedronGeometry(radius, 2));
+  const g = weld(new IcosahedronGeometry(radius, detail));
   const pos = g.attributes.position;
   const v = new Vector3();
   for (let i = 0; i < pos.count; i++) {
@@ -69,12 +70,13 @@ function blob(radius: number, seed: number, amount: number): BufferGeometry {
 const LEAVES = ["#4c7a2c", "#5d8a32", "#6b9437", "#3f6d2a"].map((c) => new Color(c));
 const ROCK = new Color("#8b867c");
 
-function bush(seed: number): BufferGeometry {
+/** A bush: four noisy blobs. `detail` is the icosahedron subdivision (2 for LOD0, less for LODs). */
+function bush(seed: number, detail = 2): BufferGeometry {
   const r = mulberry32(seed);
   const leaf = LEAVES[Math.floor(r() * LEAVES.length)];
   const parts: BufferGeometry[] = [];
   for (let i = 0; i < 4; i++) {
-    const g = blob(0.6 + r() * 0.5, seed * 7 + i, 0.25);
+    const g = blob(0.6 + r() * 0.5, seed * 7 + i, 0.25, detail);
     const a = r() * TAU;
     g.translate(Math.cos(a) * 0.6, 0.45 + r() * 0.3, Math.sin(a) * 0.6);
     paint(g, leaf, (y) => 0.6 + 0.4 * smoothstep(0, 1.4, y));
@@ -83,9 +85,9 @@ function bush(seed: number): BufferGeometry {
   return mergeGeometries(parts);
 }
 
-function rock(seed: number): BufferGeometry {
+function rock(seed: number, detail = 1): BufferGeometry {
   const noise = createNoise2D(seed);
-  const g = weld(new DodecahedronGeometry(1, 1));
+  const g = weld(new DodecahedronGeometry(1, detail));
   const pos = g.attributes.position;
   const v = new Vector3();
   for (let i = 0; i < pos.count; i++) {
@@ -146,36 +148,52 @@ function placeVegetation(): Record<Species, Instance[][]> {
 
 // ---------------------------------------------------------------------------
 // Rendering
+//
+// Bushes and rocks are small and many, so they are culled in 16 m chunks (one Cull_Unit each).
+// Their lower levels are the same procedural shapes at lower subdivision: the same seeds and noise
+// field, so the silhouette and colours match, at a quarter (LOD1) and a sixteenth (LOD2, bushes)
+// of the triangles. That is cheaper than an impostor and follows the materials automatically.
 
-function Instances({ geometry, material, items }: { geometry: BufferGeometry; material: Material; items: Instance[] }) {
-  const ref = useRef<InstancedMesh>(null);
-  useLayoutEffect(() => {
-    const mesh = ref.current;
-    if (!mesh) return;
+const BANDS: LodBands = { near: NEAR_ZONE, far: 90, band: 2, hysteresis: 1 };
+
+function vegetationBuild(key: string, levels: BufferGeometry[], material: Material, items: Instance[]): CullModelBuild {
+  return () => {
+    const geometry = levels[0];
+    if (!geometry.boundingSphere) geometry.computeBoundingSphere();
+    const bs = geometry.boundingSphere!;
+    const matrices = new Float32Array(items.length * 16);
+    const colors = new Float32Array(items.length * 3);
     const m = new Matrix4();
     const q = new Quaternion();
     const e = new Euler();
     const p = new Vector3();
     const s = new Vector3();
-    const c = new Color();
-    items.forEach((it, i) => {
+    const c = new Vector3();
+    const spheres = items.map((it, i) => {
       m.compose(p.set(it.x, it.y, it.z), q.setFromEuler(e.set(0, it.ry, 0)), s.setScalar(it.s));
-      mesh.setMatrixAt(i, m);
-      mesh.setColorAt(i, c.setRGB(it.tint * (1 + it.hue), it.tint, it.tint * (1 - it.hue)));
+      m.toArray(matrices, i * 16);
+      colors.set([it.tint * (1 + it.hue), it.tint, it.tint * (1 - it.hue)], i * 3);
+      c.copy(bs.center).applyMatrix4(m);
+      return { x: c.x, y: c.y, z: c.z, r: bs.radius * it.s };
     });
-    mesh.instanceMatrix.needsUpdate = true;
-    if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
-    mesh.computeBoundingSphere();
-  }, [items]);
-  // Far bushes and rocks are hidden while the player is inside the HQ (rocks reach about 3 m).
-  useDetailCull(ref, items, 6);
-  if (items.length === 0) return null;
-  return <instancedMesh ref={ref} args={[geometry, material, items.length]} castShadow receiveShadow />;
+    const part = (g: BufferGeometry): LodPart[] => [{ geometry: g, material }];
+    return {
+      spec: {
+        name: key,
+        levels: [part(levels[0]), part(levels[1]), levels[2] ? part(levels[2]) : []],
+        bands: BANDS,
+        units: buildChunks(spheres),
+        matrices,
+        colors,
+        castShadow: true,
+      },
+    };
+  };
 }
 
 /** Foliage material with a gentle wind sway that grows with height above the ground. */
-function foliageMaterial(time: { value: number }, doubleSided = false): MeshStandardMaterial {
-  const mat = new MeshStandardMaterial({ vertexColors: true, roughness: 0.85, side: doubleSided ? DoubleSide : undefined });
+function foliageMaterial(time: { value: number }): MeshStandardMaterial {
+  const mat = new MeshStandardMaterial({ vertexColors: true, roughness: 0.85 });
   mat.onBeforeCompile = (shader) => {
     shader.uniforms.uTime = time;
     shader.vertexShader = "uniform float uTime;\n" + shader.vertexShader.replace(
@@ -198,17 +216,17 @@ export function Vegetation() {
     const placed = placeVegetation();
     const foliage = foliageMaterial(time);
     const stone = new MeshStandardMaterial({ vertexColors: true, roughness: 0.9 });
-    const build: Record<Species, { make: (seed: number) => BufferGeometry; material: Material }> = {
-      bush: { make: bush, material: foliage },
-      rock: { make: rock, material: stone },
+    const build: Record<Species, { make: (seed: number) => BufferGeometry[]; material: Material }> = {
+      bush: { make: (seed) => [bush(seed, 2), bush(seed, 1), bush(seed, 0)], material: foliage },
+      rock: { make: (seed) => [rock(seed, 1), rock(seed, 0)], material: stone },
     };
     return (Object.keys(placed) as Species[]).flatMap((sp) =>
-      placed[sp].map((items, v) => ({
-        key: `${sp}-${v}`,
-        geometry: build[sp].make(1000 + v * 37 + sp.length),
-        material: build[sp].material,
-        items,
-      })),
+      placed[sp].flatMap((items, v) => {
+        if (items.length === 0) return [];
+        const key = `${sp}-${v}`;
+        const levels = build[sp].make(1000 + v * 37 + sp.length);
+        return [{ key, build: vegetationBuild(key, levels, build[sp].material, items) }];
+      }),
     );
   }, [time]);
 
@@ -219,7 +237,7 @@ export function Vegetation() {
   return (
     <group>
       {groups.map((g) => (
-        <Instances key={g.key} geometry={g.geometry} material={g.material} items={g.items} />
+        <CullModelView key={g.key} build={g.build} />
       ))}
     </group>
   );

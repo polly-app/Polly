@@ -43,6 +43,7 @@ import { HQ_GRID } from "./hqGrid";
 import { CUT_OFF, CUT_PLANE } from "../interior/cutPlane";
 import { checkHqTiers } from "../interior/specialFloors";
 import { mulberry32 } from "./noise";
+import { SHADOW_STATIC } from "./shadows/layers";
 import { pavingTexture } from "./textures";
 import { block, bounds, cap, chamfer, circle, edgeNormal, fin, Frame, Kit, Mesher, offset, parapet, type Pt, rect, type Values, walls } from "./towerKit";
 import {
@@ -517,8 +518,15 @@ function useProbes(towers: { probe: WebGLCubeRenderTarget; env: EnvUniforms; at:
   });
 }
 
-/** Walls, canopies and street furniture block the player and the follow camera. */
-const collide = (mesh: Mesh | null) => (mesh ? addCollider(mesh) : undefined);
+/**
+ * Walls, canopies and street furniture block the player and the follow camera. Towers are static
+ * shadow casters: they draw into the Static_Shadow_Map as well as the cascade (layer 0).
+ */
+const collide = (mesh: Mesh | null) => {
+  if (!mesh) return undefined;
+  mesh.layers.enable(SHADOW_STATIC);
+  return addCollider(mesh);
+};
 
 /**
  * The street furniture, roofs and fins of a lot other than the HQ are far city detail: hidden
@@ -526,6 +534,7 @@ const collide = (mesh: Mesh | null) => (mesh ? addCollider(mesh) : undefined);
  */
 const collideAndCull = (lot: Lot) => (mesh: Mesh | null) => {
   if (!mesh) return undefined;
+  mesh.layers.enable(SHADOW_STATIC);
   const off = addCollider(mesh);
   // The meshes are built in world coordinates; a lot's detail lies within its site circle.
   const hide = lot.style === "hq" ? undefined : detailCull.registerObject(mesh, lot.x, lot.z, Math.max(lot.clear, lot.radius) + 4);

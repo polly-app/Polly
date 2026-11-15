@@ -71,6 +71,9 @@ export function createDetailCull(distance = DETAIL_CULL_DISTANCE, step = DETAIL_
     /** True between `apply` and `restore`. */
     isApplied: () => applied,
 
+    /** Where the last pass was centred and the cull distance (CullSystem applies the same gate). */
+    anchor: () => ({ x: at[0], z: at[1], dist: distance }),
+
     /** Registers a whole object. Returns a function that unregisters it (and shows it again). */
     registerObject(object: Object3D, x: number, z: number, radius: number): () => void {
       const e: ObjectEntry = { object, x, z, radius, wasVisible: object.visible };
