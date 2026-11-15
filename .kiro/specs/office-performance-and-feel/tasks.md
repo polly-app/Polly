@@ -198,7 +198,7 @@ Language: TypeScript (vitest + fast-check) for `web/`, Swift for `apps/macos`. E
     - _Requirements: 4.5, 14.1, 14.5_
 
 - [ ] 10. Mount phase 2 components
-  - [ ] 10.1 Mount phase 2 components in `OfficeScene.tsx`
+  - [x] 10.1 Mount phase 2 components in `OfficeScene.tsx`
     - Add `<CullSystem />` and `<BlobShadows />`; replace the inline `directionalLight` shadow block with `<ShadowSystem />`
     - _Requirements: 6.2, 11.1, 12.1, 13.1_
 

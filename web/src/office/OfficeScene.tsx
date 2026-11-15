@@ -19,6 +19,7 @@ import { CullSystem } from "./world/cull/CullSystem";
 import { pushOutOfTowers } from "./world/city";
 import { groundHeight } from "./world/island";
 import { Roads } from "./world/Roads";
+import { BlobShadows } from "./world/shadows/BlobShadows";
 import { ShadowSystem } from "./world/shadows/ShadowSystem";
 import { SkyDome } from "./world/Sky";
 import { Terrain } from "./world/Terrain";
@@ -109,6 +110,7 @@ function IslandWorld() {
       </Suspense>
       <Water />
       <CullSystem />
+      <BlobShadows />
       <Suspense fallback={null}>
         <ExploreBoundary>
           <Explorer />
