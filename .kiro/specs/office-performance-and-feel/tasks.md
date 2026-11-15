@@ -232,8 +232,8 @@ Language: TypeScript (vitest + fast-check) for `web/`, Swift for `apps/macos`. E
     - Run `pnpm assets` and add the output in `web/public/models-opt/`
     - _Requirements: 15.4, 15.7, 15.8_
 
-- [ ] 13. Group C: loaders, warmup and preload
-  - [ ] 13.1 Implement `characters/loaders.ts` and bundle decoders
+- [x] 13. Group C: loaders, warmup and preload
+  - [x] 13.1 Implement `characters/loaders.ts` and bundle decoders
     - Copy the BasisU transcoder and meshopt decoder from `three/examples/jsm/libs` into `web/public/basis/` and `web/public/meshopt/`
     - Idempotent `configureLoaders(gl)` with `KTX2Loader.setTranscoderPath("./basis/").detectSupport(gl)` and `MeshoptDecoder`; `extendGltf` for `useGLTF`; RGBA32 fallback; on decoder failure load the Source_Asset URL and log once
     - Point `avatarUrl` and catalog URLs at `models-opt/` when the optimized file exists; register loaded textures with the perf texture registry
