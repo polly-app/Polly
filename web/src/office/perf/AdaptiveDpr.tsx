@@ -9,8 +9,13 @@ import { perfState } from "./state";
 
 const WINDOW_MS = 1000;
 /**
- * A frame longer than this is a stall (loading, compiling, a hidden window), not fill-rate: the
- * window it falls in is thrown away, since resolution can't fix it. GPU-bound frames are 20-40 ms.
+ * No decisions for this long after the scene starts: startup work (impostor bakes, collider builds,
+ * texture uploads) runs in slices for the first seconds and says nothing about the resolution.
+ */
+const STARTUP_GRACE_MS = 20_000;
+/**
+ * Upper bound for the stall test below (4 refresh intervals, at least 33 ms): a longer frame is
+ * loading, compiling or a hidden window, not fill rate, and resolution can't fix it.
  */
 const STALL_MS = 100;
 
@@ -31,6 +36,7 @@ export function AdaptiveDpr() {
   const win = useRef<number[]>([]);
   const acc = useRef(0);
   const last = useRef(0);
+  const started = useRef(0);
 
   // Start at full resolution for this screen, and start again when the window moves to another one.
   useEffect(() => {
@@ -60,8 +66,12 @@ export function AdaptiveDpr() {
     const now = performance.now();
     const ms = last.current ? now - last.current : 0;
     last.current = now;
-    if (ms <= 0) return;
-    if (ms > STALL_MS) {
+    if (!started.current) started.current = now;
+    if (ms <= 0 || now - started.current < STARTUP_GRACE_MS) return;
+    // A spike of 4+ refresh intervals is loading (a floor mounting, uploads), not fill rate: a GPU
+    // that is too slow for the resolution misses by one or two. Throw that window away.
+    const refresh = perfState.refreshRate > 0 ? 1000 / perfState.refreshRate : 16.7;
+    if (ms > Math.min(STALL_MS, Math.max(4 * refresh, 33))) {
       win.current = [];
       acc.current = 0;
       return;

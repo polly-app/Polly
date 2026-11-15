@@ -852,3 +852,21 @@ The walk-in peak of 192 calls is at the doorway, where the outdoor scene and the
 - **Theme-switch warm-up** is registered once, by `InteriorRuntime`. The character preload's copy was dropped, since both registered the same `prewarmInterior`.
 - **Manifest:** entries added for the seven CEO-suite models from the interior redesign (books, bust, guest_chair, lounge_mid, plant_pot, sofa_leather, vase_brass). Until the next `pnpm build` with toktx, they load from source.
 
+
+### Final benchmark, 2026-11-15 (integrated `perf-overhaul`)
+
+Headless Chrome on the M5 (ANGLE Metal), 1440×813 CSS px at device scale 2, Dev_Server, seed 1, benchmark started after 40 s of settling. "Before" is `19bb333` (perf tools only, the original scene); its old Adaptive_DPR rule had already dropped it to DPR 1, so it rendered about a quarter of the pixels of a DPR 2 run. Headless Chrome has no real vsync: its frame intervals jitter around 17-19 ms, so P95 sits at the edge of the 60 Hz budget and Adaptive_DPR is more cautious there than on a real display. The Release_App rows of the Measurements table still need a ProMotion Mac.
+
+| Segment | Draw calls | Triangles | Longest frame (ms) | Frames > 50 ms | Texture MB | Programs compiled in segment |
+| --- | --- | --- | --- | --- | --- | --- |
+| outdoor | 133 → 94 | 29.22M → 0.98M | 53 → 26 | 1 → 0 | 141 → 659* | 0 → 0 |
+| walk-in | 226 → 135 | 29.22M → 1.26M | 418 → 35-156 | 3 → 0-2 | 494 → 662* | 32 → 1 |
+| ride-1 (first visit) | 311 → 178 | 8.59M → 2.78M | 1135 → 96-393 | 3 → 3-15 | 1303 → 676 | 8 → 4 |
+| ride-26 | 111 → 131 | 3.40M → 1.26M | 80 → 28-47 | 9 → 0 | 494 → 676 | 0 → 0 |
+| ride-27 | 111 → 131 | 2.91M → 1.26M | 72 → 23-60 | 2 → 0-1 | 494 → 676 | 0 → 0 |
+
+\* The "after" texture figure includes everything preloaded and warmed up front (all characters in KTX2, the hidden lobby, impostor atlases, shadow maps), so it no longer grows during the run. Peak texture memory fell from 1303 MB to 676 MB, and character textures from 1152 MB to 288 MB.
+
+Ranges are across three runs; the first ride's worst frame varies the most (96-393 ms). It is the React mount of the destination floor's furniture groups, before the warm-up starts. Next step if it matters: mount the most likely next floor hidden while idle in the lobby, the same way the lobby is pre-mounted outdoors.
+
+- **Adaptive_DPR startup grace.** No decisions in the first 20 s: startup work (impostor rows, collider slices, texture slices) otherwise lowered the ratio before anyone moved. Windows containing a frame over 4 refresh intervals (at least 33 ms, at most 100 ms) are discarded as loading, not fill rate.
