@@ -11,6 +11,7 @@ import {
   RGBA_BPTC_Format,
   RGBA_ETC2_EAC_Format,
   RGBA_S3TC_DXT5_Format,
+  RGBAFormat,
   type Texture,
   type WebGLRenderer,
 } from "three";
@@ -29,7 +30,9 @@ export type RenderStats = {
 };
 
 function formatOf(t: Texture): GpuFormat {
-  if ((t as { isCompressedTexture?: boolean }).isCompressedTexture) {
+  // A CompressedTexture holding plain RGBA (KTX2Loader without GPU support for any compressed
+  // format, or an interior texture's fallback) is stored uncompressed.
+  if ((t as { isCompressedTexture?: boolean }).isCompressedTexture && (t.format as number) !== RGBAFormat) {
     switch (t.format as number) {
       case RGBA_BPTC_Format:
       case RGBA_S3TC_DXT5_Format:
@@ -59,7 +62,7 @@ export function estimateTextureBytes(t: Texture): number {
   const w = base.width ?? 0;
   const h = base.height ?? 0;
   const compressed = (t as { isCompressedTexture?: boolean }).isCompressedTexture;
-  const mips = compressed ? (t.mipmaps?.length ?? 0) > 1 : t.generateMipmaps;
+  const mips = compressed ? (t.mipmaps?.length ?? 0) > 1 || t.generateMipmaps : t.generateMipmaps;
   return textureBytes(w, h, formatOf(t), mips) * Math.max(faces, 1);
 }
 

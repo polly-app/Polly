@@ -1,12 +1,19 @@
 // Physical surfaces of the interior: what the furniture and the shell are made of. Each surface is
 // one PBR material per theme, built on first use and kept for the session: oak and walnut veneer,
-// marble, white lacquer, brushed metal, brass, woven fabric, ceramic, leaves. Textured surfaces
-// take Poly Haven maps (CC0) from `public/textures/interior/`; every material also gets the room
-// environment map once it exists (see InteriorEnvironment.tsx), so wood, metal and stone pick up
-// soft reflections instead of looking flat.
+// marble, white lacquer, a matte white table top, brushed steel, black powder-coated steel, brass,
+// woven fabric, leather, ceramic, leaves, slatted oak panels and polished concrete. Textured
+// surfaces take CC0 maps (Poly Haven, ambientCG) from `public/textures/interior/`, as KTX2 (see
+// interiorTextures.ts); every material also gets the room environment map once it exists (see
+// InteriorEnvironment.tsx), so wood, metal and stone pick up soft reflections instead of looking flat.
+//
+// Matte and gloss are set apart on purpose, as in an architectural render: walls, ceilings and
+// fabric are fully matte; wood is satin; lacquer, the white table tops, marble and ceramic are low
+// roughness with clear environment reflections; metals are metallic with strong reflections.
+// Roughness maps multiply `roughness`, so the values below are scaled to each map's mean (noted).
 //
 // Geometry drawn with these materials carries UVs in metres (see `boxUV`), so a texture's
-// `repeat` is simply one over the size of one tile in metres.
+// `repeat` is simply one over the size of one tile in metres. Maps read UV channel 0, so a baked
+// light map or AO map on a second UV set can be added to any of these materials.
 
 import {
   BufferGeometry,
@@ -14,11 +21,10 @@ import {
   Float32BufferAttribute,
   MeshStandardMaterial,
   RepeatWrapping,
-  SRGBColorSpace,
   type Texture,
-  TextureLoader,
   Vector3,
 } from "three";
+import { interiorTexture } from "./interiorTextures";
 import { paletteFor, type Palette } from "./palette";
 import type { Theme } from "./themes";
 
@@ -26,94 +32,164 @@ export type Surface =
   | "oak"
   | "walnut"
   | "lacquer"
+  | "whiteTop"
   | "stone"
   | "metal"
+  | "powder"
   | "brass"
   | "fabric"
+  | "leather"
   | "ceramic"
   | "leaf"
   | "painted"
   | "glow"
   | "plaster"
+  | "slats"
+  | "concrete"
   | "glass";
 
-type MapSet = { diff?: string; nor?: string; rough?: string; tile: number };
+/** Every surface, for the prewarm (each one's shader program is compiled before anyone walks in). */
+export const SURFACES: readonly Surface[] = [
+  "oak",
+  "walnut",
+  "lacquer",
+  "whiteTop",
+  "stone",
+  "metal",
+  "powder",
+  "brass",
+  "fabric",
+  "leather",
+  "ceramic",
+  "leaf",
+  "painted",
+  "glow",
+  "plaster",
+  "slats",
+  "concrete",
+  "glass",
+];
+
+type MapSet = { diff?: string; nor?: string; rough?: string; tile: number; ext?: "jpg" | "webp" };
 
 /** Texture maps per surface, and the size in metres of one repeat. */
-const MAPS: Partial<Record<Surface, MapSet>> = {
+export const SURFACE_MAPS: Partial<Record<Surface, MapSet>> = {
   oak: { diff: "oak_veneer_01", nor: "oak_veneer_01", rough: "oak_veneer_01", tile: 1.2 },
   walnut: { diff: "walnut_veneer", nor: "walnut_veneer", rough: "walnut_veneer", tile: 1.2 },
   stone: { diff: "marble_01", nor: "marble_01", rough: "marble_01", tile: 1.6 },
-  fabric: { nor: "fabric_pattern_07", rough: "fabric_pattern_07", tile: 0.45 },
+  fabric: { diff: "fabric_weave", nor: "fabric_weave", rough: "fabric_weave", tile: 0.35, ext: "webp" },
+  leather: { diff: "leather", nor: "leather", rough: "leather", tile: 0.6, ext: "webp" },
   plaster: { diff: "plaster_grey_04", nor: "plaster_grey_04", rough: "plaster_grey_04", tile: 2.5 },
+  // 16 slats per repeat: a 44 mm pitch.
+  slats: { diff: "slats_oak", nor: "slats_oak", rough: "slats_oak", tile: 0.704, ext: "webp" },
+  concrete: { diff: "concrete_polished", nor: "concrete_polished", rough: "concrete_polished", tile: 2.0, ext: "webp" },
 };
+
+/**
+ * Colour maps made neutral by the texture pipeline (grey, linear mean 0.5) so the palette colour
+ * tints them: the material's colour is doubled to keep the palette colour as the mean.
+ */
+const COLOR_GAIN: Partial<Record<Surface, number>> = { fabric: 2, leather: 2 };
 
 const base = (import.meta.env?.BASE_URL ?? "./").replace(/\/?$/, "/");
 export const textureUrl = (name: string, map: "diff" | "nor" | "rough", ext: "jpg" | "webp" = "jpg") => `${base}textures/interior/${name}_${map}.${ext}`;
 
-const loader = typeof document === "undefined" ? null : new TextureLoader();
 const textures = new Map<string, Texture>();
 
-/** A tiling texture, loaded once and shared. Null in Node (tests). */
+/**
+ * A tiling texture, loaded once and shared: its KTX2 version when there is one (see
+ * interiorTextures.ts), else the image at `url`. Null in Node (tests).
+ */
 export function tilingTexture(url: string, tile: number, color: boolean): Texture | null {
-  if (!loader) return null;
+  if (typeof document === "undefined") return null;
   const key = `${url}|${tile}`;
   let t = textures.get(key);
   if (!t) {
-    t = loader.load(url);
+    t = interiorTexture(url, color);
     t.wrapS = RepeatWrapping;
     t.wrapT = RepeatWrapping;
     t.repeat.set(1 / tile, 1 / tile);
     t.anisotropy = 8;
-    if (color) t.colorSpace = SRGBColorSpace;
     textures.set(key, t);
   }
   return t;
 }
 
-/** Whether a surface takes its colour from the vertices (fabric, ceramic) or only from its map. */
-export const TINTED: ReadonlySet<Surface> = new Set(["fabric", "ceramic", "leaf", "painted", "metal", "lacquer", "plaster", "brass", "glass"]);
+/** Whether a surface takes its colour from the vertices (the palette) or only from its map. */
+export const TINTED: ReadonlySet<Surface> = new Set(["fabric", "leather", "ceramic", "leaf", "painted", "metal", "powder", "lacquer", "plaster", "brass", "glass"]);
+
+/** The matte white of the table tops (a satin laminate): a fixed finish, like a veneer's map. */
+const WHITE_TOP = new Color("#dddbd5");
 
 function build(theme: Theme, s: Surface): MeshStandardMaterial {
   const m = new MeshStandardMaterial({ vertexColors: TINTED.has(s), roughness: 0.8, metalness: 0 });
-  const maps = MAPS[s];
+  const maps = SURFACE_MAPS[s];
   if (maps) {
-    if (maps.diff) m.map = tilingTexture(textureUrl(maps.diff, "diff"), maps.tile, true);
-    if (maps.nor) m.normalMap = tilingTexture(textureUrl(maps.nor, "nor"), maps.tile, false);
-    if (maps.rough) m.roughnessMap = tilingTexture(textureUrl(maps.rough, "rough"), maps.tile, false);
+    if (maps.diff) m.map = tilingTexture(textureUrl(maps.diff, "diff", maps.ext), maps.tile, true);
+    if (maps.nor) m.normalMap = tilingTexture(textureUrl(maps.nor, "nor", maps.ext), maps.tile, false);
+    if (maps.rough) m.roughnessMap = tilingTexture(textureUrl(maps.rough, "rough", maps.ext), maps.tile, false);
   }
   switch (s) {
     case "oak":
+      // Satin lacquered veneer: about 0.45 (map mean 0.53).
+      m.roughness = 0.85;
+      m.envMapIntensity = 0.9;
+      break;
     case "walnut":
-      m.roughness = 1; // the map holds it; a satin finish
-      m.envMapIntensity = 0.7;
+      // Satin: about 0.46 (map mean 0.58).
+      m.roughness = 0.8;
+      m.envMapIntensity = 0.9;
       break;
     case "stone":
-      m.roughness = 0.6;
+      // Polished marble counters: about 0.23 (map mean 0.51).
+      m.roughness = 0.45;
       m.envMapIntensity = 1;
       break;
     case "lacquer":
-      m.roughness = 0.3;
-      m.envMapIntensity = 0.8;
+      // High-gloss white lacquer cabinets.
+      m.roughness = 0.18;
+      m.envMapIntensity = 1;
+      break;
+    case "whiteTop":
+      // A satin white laminate: matte at a glance, with a soft sheen of the lights and windows.
+      m.color.copy(WHITE_TOP);
+      m.roughness = 0.26;
+      m.envMapIntensity = 1;
       break;
     case "metal":
-      m.metalness = 0.7;
-      m.roughness = 0.38;
+      // Brushed steel: fully metallic, the colour is its reflectance.
+      m.metalness = 1;
+      m.roughness = 0.32;
+      m.envMapIntensity = 1;
+      break;
+    case "powder":
+      // Black powder-coated steel (desk frames, plinths, shelving): a satin paint, not a metal.
+      m.roughness = 0.5;
+      m.envMapIntensity = 0.8;
       break;
     case "brass":
-      m.metalness = 0.9;
-      m.roughness = 0.3;
+      m.metalness = 1;
+      m.roughness = 0.25;
+      m.envMapIntensity = 1.2;
       break;
     case "fabric":
+      // Matte woven upholstery: about 0.73 from the map alone.
       m.roughness = 1;
-      m.envMapIntensity = 0.25;
+      m.envMapIntensity = 0.3;
+      if (m.normalMap) m.normalScale.set(0.8, 0.8);
+      break;
+    case "leather":
+      // Soft aniline leather: about 0.5 (map mean 0.62).
+      m.roughness = 0.8;
+      m.envMapIntensity = 0.7;
       if (m.normalMap) m.normalScale.set(0.6, 0.6);
       break;
     case "ceramic":
-      m.roughness = 0.35;
+      m.roughness = 0.3;
+      m.envMapIntensity = 1;
       break;
     case "leaf":
-      m.roughness = 0.6;
+      m.roughness = 0.55;
       break;
     case "glow":
       m.emissive = new Color(1, 1, 1);
@@ -122,11 +198,23 @@ function build(theme: Theme, s: Surface): MeshStandardMaterial {
       m.vertexColors = true;
       break;
     case "plaster":
+      // Matte walls: about 0.83 from the map, with little reflection.
       m.roughness = 1;
       m.envMapIntensity = 0.3;
       break;
+    case "slats":
+      // Satin oak slats (about 0.45) on black felt (about 0.9).
+      m.roughness = 0.9;
+      m.envMapIntensity = 0.6;
+      break;
+    case "concrete":
+      // Polished concrete: about 0.27 (map mean 0.54), the scan lifted to a light warm grey.
+      m.roughness = 0.5;
+      m.envMapIntensity = 0.9;
+      m.color.setRGB(1.55, 1.52, 1.5);
+      break;
     case "painted":
-      m.roughness = 0.7;
+      m.roughness = 0.75;
       break;
     case "glass":
       // Clear glass: mostly reflection. No transmission pass, so it stays cheap.
@@ -137,8 +225,11 @@ function build(theme: Theme, s: Surface): MeshStandardMaterial {
       m.depthWrite = false;
       break;
   }
-  // Halloween: the same materials, darker, so the shell and the pumpkins carry the mood.
-  if (theme === "halloween" && !TINTED.has(s)) m.color.setScalar(0.45);
+  const gain = COLOR_GAIN[s];
+  if (gain) m.color.multiplyScalar(gain);
+  // Halloween: the same materials, darker, so the shell and the pumpkins carry the mood. The white
+  // tops become a charcoal laminate: pale grey would glow against the purple.
+  if (theme === "halloween" && !TINTED.has(s)) m.color.multiplyScalar(s === "whiteTop" ? 0.12 : 0.45);
   if (s === "glow") m.emissive.copy(paletteFor(theme).screen);
   return m;
 }
@@ -182,18 +273,18 @@ export function surfaceOfRole(p: Palette): Map<Color, Surface> {
   const m = new Map<Color, Surface>();
   const set = (c: Color, s: Surface) => m.set(c, s);
   set(p.deskTop, "oak");
-  set(p.tableTop, "oak");
+  set(p.tableTop, "whiteTop");
   set(p.wood, "oak");
-  set(p.reception, "walnut");
+  set(p.reception, "slats");
   set(p.cabinet, "walnut");
   set(p.counter, "lacquer");
   set(p.floorStone, "stone");
-  set(p.deskLeg, "metal");
-  set(p.metal, "metal");
-  set(p.monitor, "metal");
+  set(p.deskLeg, "powder");
+  set(p.metal, "powder");
+  set(p.monitor, "powder");
   set(p.doorLeaf, "metal");
   set(p.liftTrim, "brass");
-  set(p.chair, "fabric");
+  set(p.chair, "leather");
   set(p.sofa, "fabric");
   set(p.sofaAlt, "fabric");
   set(p.booth, "fabric");
@@ -252,7 +343,7 @@ export function solidSurface(theme: Theme, s: Surface, color: Color): MeshStanda
   if (!m) {
     m = surfaceMaterial(theme, s).clone();
     m.vertexColors = false;
-    m.color.copy(color);
+    m.color.copy(color).multiplyScalar(COLOR_GAIN[s] ?? 1);
     if (envMap) m.envMap = envMap;
     const mat = m;
     envListeners.add((t) => {

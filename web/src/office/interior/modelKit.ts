@@ -77,7 +77,7 @@ export const MODEL_SPECS: Partial<Record<FurnitureType, ModelSpec>> = {
     // The file's materials lost their textures: the body, top and drawers become walnut, and the
     // panel that was walnut becomes a dark accent.
     material: (name, _m, theme) =>
-      name === "Material.002" ? solidSurface(theme, "metal", paletteFor(theme).monitor) : surfaceMaterial(theme, "walnut"),
+      name === "Material.002" ? solidSurface(theme, "powder", paletteFor(theme).monitor) : surfaceMaterial(theme, "walnut"),
   },
   executiveChair: { file: "exec_chair", fit: "height", yaw: Q },
   // The CEO suite (Poly Haven, CC0): a tufted leather sofa, a mid-century leather lounge chair,
