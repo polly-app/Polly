@@ -104,7 +104,7 @@ Language: TypeScript (vitest + fast-check) for `web/`, Swift for `apps/macos`. E
 
 ### Phase 2: World culling, LOD, shadows and adaptive DPR
 
-- [ ] 6. Group B: culling, LOD and impostors
+- [x] 6. Group B: culling, LOD and impostors
   - [x] 6.1 Implement `world/cull/lodSelect.ts`
     - `sphereInFrustum`, `selectLod` with 1 m hysteresis and a 2 m crossfade band outside 25 m, allocation-free `selectAll` over typed arrays
     - `selectShadowCasters(cascadePlanes, units, out)` that keeps every unit intersecting the cascade volume
@@ -151,7 +151,7 @@ Language: TypeScript (vitest + fast-check) for `web/`, Swift for `apps/macos`. E
     - Apply `ditherMaterial` to every LOD material
     - _Requirements: 6.1, 6.2, 7.1, 7.2, 7.3, 8.4_
 
-- [ ] 7. Group B: shadow system
+- [x] 7. Group B: shadow system
   - [x] 7.1 Implement `world/shadows/cascadeFit.ts`
     - `fitCascade` (25 m Near_Zone around the camera-player midpoint, `texel <= 0.08`, player-centred fallback), `snapToTexel`, `cascadeBlend` (2.5 m band), `cascadeNeedsRender`
     - _Requirements: 11.1, 11.2, 11.3, 11.5, 11.6, 11.7_
@@ -197,7 +197,7 @@ Language: TypeScript (vitest + fast-check) for `web/`, Swift for `apps/macos`. E
     - Mount unconditionally inside `PerfRoot` so no `OfficeScene.tsx` edit is needed
     - _Requirements: 4.5, 14.1, 14.5_
 
-- [ ] 10. Mount phase 2 components
+- [x] 10. Mount phase 2 components
   - [x] 10.1 Mount phase 2 components in `OfficeScene.tsx`
     - Add `<CullSystem />` and `<BlobShadows />`; replace the inline `directionalLight` shadow block with `<ShadowSystem />`
     - _Requirements: 6.2, 11.1, 12.1, 13.1_
@@ -271,19 +271,19 @@ Language: TypeScript (vitest + fast-check) for `web/`, Swift for `apps/macos`. E
     - Bounding sphere from bind-pose bounds + 0.3 m; group `visible` from tier; replace drei `<Html>` with `registerLabel`, keeping text, font and Brand_Token colors
     - _Requirements: 9.1, 9.2, 9.3, 9.4, 9.5, 10.1, 10.5_
 
-- [ ] 15. Group B: collider builds off the hot path
-  - [ ] 15.1 Extract `world/bvhBuild.ts`
+- [x] 15. Group B: collider builds off the hot path
+  - [x] 15.1 Extract `world/bvhBuild.ts`
     - Move the existing median-split `build` (leaf size 6) into a module with no three.js import, reused unchanged by `colliders.ts`
     - _Requirements: 19.4_
-  - [ ] 15.2 Implement `world/colliderQueue.ts` and its Worker
+  - [x] 15.2 Implement `world/colliderQueue.ts` and its Worker
     - `enqueue(c, priority)`, `drainSync()`, `startBackground()` with `MessageChannel` tasks of at most 4 ms (`requestIdleCallback` when present), `isBuilt(mesh)`
     - Meshes over 20,000 triangles go to a Worker running `bvhBuild.ts` on a transferred `Float32Array`; main-thread sliced fallback when Workers are unavailable
     - Export a per-floor "colliders built" query for Group D
     - _Requirements: 19.1, 19.2_
-  - [ ] 15.3 Update `world/colliders.ts`
+  - [x] 15.3 Update `world/colliders.ts`
     - `addCollider` enqueues; `ensureBuilt` no longer builds after the Loading_State; unbuilt colliders answer from the world box (ray-AABB, box-circle) and move to the queue front
     - _Requirements: 19.2, 19.3_
-  - [ ]* 15.4 Write property test for BVH equivalence
+  - [x]* 15.4 Write property test for BVH equivalence
     - File `world/__tests__/bvh.property.test.ts`
     - **Property 14: BVH equivalence**
     - **Validates: Requirements 19.3, 19.4**
