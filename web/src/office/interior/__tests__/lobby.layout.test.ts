@@ -16,16 +16,24 @@ describe("lobbyLayout", () => {
     expect(lobby.desks).toHaveLength(0);
   });
 
-  it("holds one reception desk, two sofas and four plants", () => {
+  it("holds a reception, a waiting lounge, reading corners and plants", () => {
     const count = (type: string) => lobby.furniture.filter((p) => p.type === type).length;
     expect(count("receptionDesk")).toBe(1);
     expect(count("sofa")).toBe(2);
-    expect(count("plant")).toBe(4);
-    expect(lobby.furniture.find((p) => p.type === "receptionDesk")).toMatchObject({ x: -9.2, z: 11.0 });
+    expect(count("shelf")).toBe(6);
+    expect(count("tallPlant")).toBeGreaterThanOrEqual(4);
+    expect(lobby.furniture.find((p) => p.type === "receptionDesk")).toMatchObject({ x: -9, z: 10.5 });
+  });
+
+  it("lays rugs flat: they have no footprint and block nobody", () => {
+    const rugs = lobby.furniture.filter((p) => p.type === "rug" || p.type === "rugAlt");
+    expect(rugs.length).toBeGreaterThan(0);
+    for (const r of rugs) expect(r.footprint).toBeNull();
+    expect(isInteriorWalkable(0, 13.2, 0, 0)).toBe(true);
   });
 
   it("keeps all furniture inside the walls and clear of each other", () => {
-    const rects = lobby.furniture.map((p) => p.footprint!);
+    const rects = lobby.furniture.flatMap((p) => (p.footprint ? [p.footprint] : []));
     for (const r of rects) expect(rectInsideOctagon(r)).toBe(true);
     for (let i = 0; i < rects.length; i++)
       for (let j = i + 1; j < rects.length; j++) {
@@ -65,7 +73,7 @@ describe("lobbyLayout", () => {
   });
 
   it("recovers an unwalkable point to a walkable one", () => {
-    for (const [x, z] of [[3.5, 0], [0, -8], [-9.2, 11.0], [40, 40]] as const) {
+    for (const [x, z] of [[3.5, 0], [0, -8], [-9, 10.5], [40, 40]] as const) {
       const [nx, nz] = nearestWalkable(x, z, 0, 0);
       expect(isInteriorWalkable(nx, nz, 0, 0)).toBe(true);
     }

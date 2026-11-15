@@ -6,7 +6,7 @@
 // sofa's seat, a screen, an arcade cabinet's screen; a desk's modesty panel and a chair's open
 // side). Sizes come from `FURNITURE_SIZE` and triangle limits from `FURNITURE_TRIANGLES`.
 
-import { BoxGeometry, BufferGeometry, CylinderGeometry, Float32BufferAttribute, MeshStandardMaterial, SphereGeometry, type Color } from "three";
+import { BoxGeometry, BufferGeometry, CylinderGeometry, Float32BufferAttribute, IcosahedronGeometry, MeshStandardMaterial, type Color } from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { FURNITURE_SIZE } from "./furniture";
 import { paletteFor, type Palette } from "./palette";
@@ -32,6 +32,16 @@ export const FURNITURE_TYPES: readonly FurnitureType[] = [
   "diningTable",
   "gameTable",
   "arcadeCabinet",
+  "rug",
+  "rugAlt",
+  "armchair",
+  "planter",
+  "tallPlant",
+  "shelf",
+  "booth",
+  "fridge",
+  "whiteboard",
+  "stool",
 ];
 
 /** A monitor stands on a desk: its geometry starts at this height (the desk top). */
@@ -78,10 +88,14 @@ const BUILDERS: Record<FurnitureType, Builder> = {
     ...legs(p.deskLeg, w, d, h - 0.04, 0.05, 0.04),
     cube(p.deskLeg, [-w / 2 + 0.1, w / 2 - 0.1], [0.25, h - 0.04], [d / 2 - 0.1, d / 2 - 0.08]),
   ],
+  // An office chair: a padded seat and back on a gas lift over a star base.
   chair: (p, w, d, h) => [
-    cube(p.chair, [-w / 2, w / 2], [0.42, 0.47], [-d / 2, d / 2]),
-    cube(p.chair, [-w / 2, w / 2], [0.47, h], [-d / 2, -d / 2 + 0.05]),
-    ...legs(p.deskLeg, w, d, 0.42, 0.04, 0.03),
+    cube(p.chair, [-w / 2 + 0.02, w / 2 - 0.02], [0.42, 0.5], [-d / 2 + 0.06, d / 2 - 0.02]),
+    cube(p.chair, [-w / 2 + 0.04, w / 2 - 0.04], [0.56, h], [-d / 2, -d / 2 + 0.07]),
+    cube(p.deskLeg, [-0.03, 0.03], [0.5, 0.6], [-d / 2 + 0.03, -d / 2 + 0.07]),
+    paint(new CylinderGeometry(0.025, 0.025, 0.36, 6, 1).translate(0, 0.24, 0), p.deskLeg),
+    cube(p.deskLeg, [-w / 2 + 0.02, w / 2 - 0.02], [0.04, 0.07], [-0.03, 0.03]),
+    cube(p.deskLeg, [-0.03, 0.03], [0.04, 0.07], [-d / 2 + 0.02, d / 2 - 0.02]),
   ],
   monitor: (p, w, d) => [
     cube(p.monitor, [-0.12, 0.12], [MONITOR_BASE_Y, MONITOR_BASE_Y + 0.02], [-d / 2 + 0.02, 0.06]),
@@ -106,9 +120,10 @@ const BUILDERS: Record<FurnitureType, Builder> = {
     cube(p.cabinet, [-w / 2 + 0.1, w / 2 - 0.1], [0.1, h - 0.1], [d / 2 - 0.01, d / 2]),
   ],
   plant: (p) => [
-    paint(new CylinderGeometry(0.2, 0.16, 0.4, 8, 1).translate(0, 0.2, 0), p.pot),
-    paint(new SphereGeometry(0.24, 8, 4).scale(1, 1.4, 1).translate(0, 0.75, 0), p.leaf),
-    paint(new SphereGeometry(0.17, 8, 4).scale(1, 1.2, 1).translate(0, 0.98, 0), p.leaf),
+    paint(new CylinderGeometry(0.21, 0.16, 0.42, 8, 1).translate(0, 0.21, 0), p.pot),
+    paint(new IcosahedronGeometry(0.26, 0).scale(1, 1.3, 1).translate(0, 0.74, 0), p.leaf),
+    paint(new IcosahedronGeometry(0.19, 0).scale(1, 1.2, 1).translate(0.09, 0.98, -0.05), p.leaf),
+    paint(new IcosahedronGeometry(0.16, 0).translate(-0.12, 0.62, 0.1), p.leaf),
   ],
   receptionDesk: (p, w, d, h) => [
     cube(p.reception, [-w / 2, w / 2], [0, h - 0.1], [-d / 2, d / 2]),
@@ -148,6 +163,90 @@ const BUILDERS: Record<FurnitureType, Builder> = {
       ...legs(p.deskLeg, w, d, 0.2, 0.1, 0.02),
     ];
   },
+  rug: (p, w, d, h) => [cube(p.rug, [-w / 2, w / 2], [0, h], [-d / 2, d / 2])],
+  rugAlt: (p, w, d, h) => [cube(p.rugAlt, [-w / 2, w / 2], [0, h], [-d / 2, d / 2])],
+  armchair: (p, w, d, h) => [
+    cube(p.sofaAlt, [-w / 2, w / 2], [0.1, 0.42], [-d / 2, d / 2]),
+    cube(p.sofaAlt, [-w / 2, w / 2], [0.42, h], [-d / 2, -d / 2 + 0.18]),
+    cube(p.sofaAlt, [-w / 2, -w / 2 + 0.14], [0.42, 0.62], [-d / 2 + 0.18, d / 2]),
+    cube(p.sofaAlt, [w / 2 - 0.14, w / 2], [0.42, 0.62], [-d / 2 + 0.18, d / 2]),
+    ...legs(p.wood, w, d, 0.1, 0.05, 0.05),
+  ],
+  planter: (p, w, d) => {
+    const out = [cube(p.wood, [-w / 2, w / 2], [0, 0.45], [-d / 2, d / 2])];
+    for (let i = 0; i < 4; i++) {
+      const x = -w / 2 + 0.22 + i * ((w - 0.44) / 3);
+      const r = i % 2 === 0 ? 0.24 : 0.2;
+      out.push(paint(new IcosahedronGeometry(r, 0).scale(1, 1.25, 0.9).translate(x, 0.45 + r * 1.1, 0), p.leaf));
+    }
+    return out;
+  },
+  tallPlant: (p, _w, _d, h) => [
+    paint(new CylinderGeometry(0.3, 0.24, 0.5, 8, 1).translate(0, 0.25, 0), p.pot),
+    paint(new CylinderGeometry(0.03, 0.035, 0.9, 5, 1).translate(0, 0.9, 0), p.wood),
+    paint(new IcosahedronGeometry(0.36, 0).scale(1, 1.2, 1).translate(0, 1.45, 0), p.leaf),
+    paint(new IcosahedronGeometry(0.26, 0).translate(0.18, 1.72, 0.08), p.leaf),
+    paint(new IcosahedronGeometry(0.24, 0).translate(-0.17, 1.2, -0.06), p.leaf),
+    paint(new IcosahedronGeometry(0.2, 0).translate(0.05, h - 0.2, -0.1), p.leaf),
+  ],
+  shelf: (p, w, d, h) => {
+    const t = 0.03;
+    const out = [
+      cube(p.wood, [-w / 2, -w / 2 + t], [0, h], [-d / 2, d / 2]),
+      cube(p.wood, [w / 2 - t, w / 2], [0, h], [-d / 2, d / 2]),
+      cube(p.wood, [-w / 2, w / 2], [0, h], [-d / 2, -d / 2 + 0.02]),
+    ];
+    const rows = 5;
+    for (let r = 0; r <= rows; r++) {
+      const y = (r * (h - t)) / rows;
+      out.push(cube(p.wood, [-w / 2 + t, w / 2 - t], [y, y + t], [-d / 2, d / 2]));
+      if (r === rows) continue;
+      // A run of books on each shelf, leaving a gap at one end that moves from shelf to shelf.
+      const gap = 0.25 + ((r * 0.37) % 0.5);
+      const x0 = r % 2 === 0 ? -w / 2 + t + 0.02 : -w / 2 + t + gap;
+      const x1 = r % 2 === 0 ? w / 2 - t - gap : w / 2 - t - 0.02;
+      const bookH = 0.22 + (r % 3) * 0.03;
+      out.push(cube(r % 2 ? p.book : r % 3 ? p.rugAlt : p.felt, [x0, x1], [y + t, y + t + bookH], [-d / 2 + 0.06, d / 2 - 0.05]));
+    }
+    return out;
+  },
+  booth: (p, w, d, h) => {
+    const t = 0.06;
+    return [
+      cube(p.booth, [-w / 2, w / 2], [0, h], [-d / 2, -d / 2 + t]),
+      cube(p.booth, [-w / 2, -w / 2 + t], [0, h], [-d / 2 + t, d / 2]),
+      cube(p.booth, [w / 2 - t, w / 2], [0, h], [-d / 2 + t, d / 2]),
+      cube(p.booth, [-w / 2, w / 2], [h - 0.12, h], [-d / 2 + t, d / 2]),
+      cube(p.booth, [-w / 2, w / 2], [0, 0.04], [-d / 2 + t, d / 2]),
+      // The glass door: dark and set back a little in its frame.
+      cube(p.monitor, [-w / 2 + t, w / 2 - t], [0.04, h - 0.12], [d / 2 - 0.05, d / 2 - 0.03]),
+      cube(p.liftTrim, [w / 2 - t - 0.12, w / 2 - t - 0.09], [0.95, 1.25], [d / 2 - 0.03, d / 2]),
+      cube(p.counter, [-w / 2 + t, w / 2 - t], [0.95, 1.0], [-d / 2 + t, -d / 2 + 0.4]),
+    ];
+  },
+  fridge: (p, w, d, h) => [
+    cube(p.counter, [-w / 2, w / 2], [0, h], [-d / 2, d / 2 - 0.02]),
+    cube(p.doorLeaf, [-w / 2 + 0.02, w / 2 - 0.02], [0.02, h - 0.02], [d / 2 - 0.02, d / 2]),
+    cube(p.metal, [w / 2 - 0.1, w / 2 - 0.07], [0.9, 1.5], [d / 2 - 0.02, d / 2]),
+  ],
+  whiteboard: (p, w, d, h) => [
+    cube(p.counter, [-w / 2 + 0.05, w / 2 - 0.05], [0.8, h - 0.05], [-0.02, 0.02]),
+    cube(p.metal, [-w / 2, w / 2], [h - 0.05, h], [-0.03, 0.03]),
+    cube(p.metal, [-w / 2, w / 2], [0.75, 0.8], [-0.03, 0.06]),
+    cube(p.metal, [-w / 2, -w / 2 + 0.05], [0, h], [-0.03, 0.03]),
+    cube(p.metal, [w / 2 - 0.05, w / 2], [0, h], [-0.03, 0.03]),
+    cube(p.metal, [-w / 2, -w / 2 + 0.05], [0, 0.04], [-d / 2, d / 2]),
+    cube(p.metal, [w / 2 - 0.05, w / 2], [0, 0.04], [-d / 2, d / 2]),
+    // A few strokes of marker.
+    cube(p.sofa, [-w / 2 + 0.2, -0.1], [1.45, 1.48], [0.02, 0.025]),
+    cube(p.screen, [-w / 2 + 0.2, 0.3], [1.3, 1.33], [0.02, 0.025]),
+    cube(p.book, [-w / 2 + 0.2, -0.3], [1.15, 1.18], [0.02, 0.025]),
+  ],
+  stool: (p, w, _d, h) => [
+    paint(new CylinderGeometry(w / 2, w / 2, 0.06, 10, 1).translate(0, h - 0.03, 0), p.chair),
+    paint(new CylinderGeometry(0.025, 0.025, h - 0.06, 6, 1).translate(0, (h - 0.06) / 2, 0), p.metal),
+    paint(new CylinderGeometry(w / 2 - 0.04, w / 2 - 0.02, 0.03, 10, 1).translate(0, 0.015, 0), p.metal),
+  ],
   arcadeCabinet: (p, w, d, h) => [
     cube(p.cabinet, [-w / 2, w / 2], [0, 0.95], [-d / 2, d / 2]),
     cube(p.monitor, [-w / 2, w / 2], [0.95, 1.05], [-d / 2, d / 2]),
@@ -166,9 +265,11 @@ function buildKit(theme: Theme): Kit {
   const geometries = {} as Record<FurnitureType, BufferGeometry>;
   for (const type of FURNITURE_TYPES) {
     const { w, d, h } = FURNITURE_SIZE[type];
-    const parts = BUILDERS[type](palette, w, d, h);
+    const built = BUILDERS[type](palette, w, d, h);
+    // Boxes and cylinders are indexed, icosahedrons are not: merge them all as triangle soup.
+    const parts = built.map((g) => (g.index ? g.toNonIndexed() : g));
     const merged = mergeGeometries(parts);
-    for (const part of parts) part.dispose();
+    for (const part of new Set([...built, ...parts])) part.dispose();
     if (!merged) throw new Error(`furnitureKit: could not merge the parts of ${type}`);
     geometries[type] = merged;
   }

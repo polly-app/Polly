@@ -25,7 +25,8 @@ import { HQ } from "./hqFrame";
 import { interiorStore, useInterior } from "./interiorStore";
 import { layoutFor, reportLayoutViolations } from "./layouts";
 import { Lift } from "./Lift";
-import { LobbyScene } from "./LobbyScene";
+import { LobbyDecor } from "./LobbyDecor";
+import { FloorShade } from "./FloorShade";
 import { AMENITY_LEVEL, CEO_LEVEL, plateFor } from "./specialFloors";
 import type { Theme } from "./themes";
 import { useTheme } from "./themeStore";
@@ -82,17 +83,13 @@ function FloorInterior({ level, seed, theme }: { level: number; seed: number; th
 
   return (
     <group>
-      {level === 0 ? (
-        <LobbyScene />
-      ) : (
-        <>
-          <FloorShell plate={plateFor(level)} layout={layout} theme={theme} />
-          <FurnitureKit groups={groups} theme={theme} floor={floorY(level, 0)} />
-          {level === CEO_LEVEL && <WallScreen layout={layout} theme={theme} />}
-        </>
-      )}
+      <FloorShell plate={plateFor(level)} layout={layout} theme={theme} />
+      <FurnitureKit groups={groups} theme={theme} floor={floorY(level, 0)} />
+      <FloorShade layout={layout} plate={plateFor(level)} />
+      {level === CEO_LEVEL && <WallScreen layout={layout} theme={theme} />}
       <Lift level={level} theme={theme} />
       <Suspense fallback={null}>
+        {level === 0 && <LobbyDecor theme={theme} />}
         {/* The interior agents of office floors mount here once they exist (never on levels 26 and 27). */}
         <ReadyProbe level={level} />
       </Suspense>

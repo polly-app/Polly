@@ -1,28 +1,43 @@
-// A soft ambient fill for the inside of the HQ. The sun's shadow map is frozen while inside, and
-// it puts the whole interior in shadow, so the hemisphere light alone would look flat and dark.
+// Office lighting for the inside of the HQ. The tower's own glass shades the whole interior from
+// the sun, so without help the floor is lit by the sky alone and everything looks flat. Two lights
+// stand in for the ceiling panels: a warm ambient fill, and a soft key light from almost straight
+// above (no shadows) that gives desks, sofas and people a lit top and darker sides.
 //
-// The light is mounted for the whole session and only its intensity changes (0 outdoors), so the
-// light count never changes and no material recompiles when the player walks in.
+// Both lights are mounted for the whole session and only their intensity changes (0 outdoors), so
+// the light count never changes and no material recompiles when the player walks in.
 
 import { useFrame } from "@react-three/fiber";
 import { useRef } from "react";
-import type { AmbientLight } from "three";
+import type { AmbientLight, DirectionalLight } from "three";
 import { CAMERA_BLEND_TIME } from "./dimensions";
 import { interiorSession } from "./interiorStore";
 import { Palette } from "./palette";
 
-/** Ambient intensity inside. */
-const INDOOR_INTENSITY = 0.8;
+/** Intensities inside. */
+const AMBIENT = 0.3;
+const KEY = 0.9;
+/** Direction the key light comes from (it is a directional light, so only the direction matters). */
+const KEY_FROM: [number, number, number] = [6, 20, 9];
 
 export function InteriorFill() {
-  const light = useRef<AmbientLight>(null);
+  const ambient = useRef<AmbientLight>(null);
+  const key = useRef<DirectionalLight>(null);
   useFrame((_, dt) => {
-    const l = light.current;
-    if (!l) return;
     // Linear ramp over the same time as the camera blend.
-    const target = interiorSession.active ? INDOOR_INTENSITY : 0;
-    const step = (INDOOR_INTENSITY * Math.min(dt, 0.1)) / CAMERA_BLEND_TIME;
-    l.intensity = l.intensity < target ? Math.min(l.intensity + step, target) : Math.max(l.intensity - step, target);
+    const k = Math.min(dt, 0.1) / CAMERA_BLEND_TIME;
+    const ramp = (l: AmbientLight | DirectionalLight | null, full: number) => {
+      if (!l) return;
+      const target = interiorSession.active ? full : 0;
+      const step = full * k;
+      l.intensity = l.intensity < target ? Math.min(l.intensity + step, target) : Math.max(l.intensity - step, target);
+    };
+    ramp(ambient.current, AMBIENT);
+    ramp(key.current, KEY);
   });
-  return <ambientLight ref={light} color={Palette.fill} intensity={0} />;
+  return (
+    <>
+      <ambientLight ref={ambient} color={Palette.fill} intensity={0} />
+      <directionalLight ref={key} color={Palette.lamp} position={KEY_FROM} intensity={0} />
+    </>
+  );
 }

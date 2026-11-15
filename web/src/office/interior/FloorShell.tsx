@@ -9,13 +9,35 @@
 
 import { useLayoutEffect, useMemo, useRef } from "react";
 import { Object3D, type InstancedMesh } from "three";
-import { ceilingY, floorY } from "./dimensions";
+import { CORE, ENTRANCE, ceilingY, floorY } from "./dimensions";
+import { finishFor, floorMaterial } from "./floorTextures";
+import { growRect, insideOctagon, rectContains } from "./geom";
 import { panelPosts, wallLineCorners } from "./panelPosts";
 import { octagonPlate, partitionGeometry, POST_SIZE, sillGeometry } from "./shellGeometry";
-import { themedMaterial, UNIT_BOX } from "./sharedGfx";
+import { glowMaterial, themedMaterial, UNIT_BOX } from "./sharedGfx";
 import { CEO_LEVEL, type Plate } from "./specialFloors";
 import type { Theme } from "./themes";
 import type { FloorLayout } from "./types";
+
+/** Ceiling light panels: size, and the grid they sit on. */
+const PANEL = { w: 1.2, d: 0.6, t: 0.03, step: 3.6 } as const;
+
+/** Centres of the ceiling light panels of a plate: a regular grid, clear of the Core and the glass. */
+export function lightPanels(plate: Plate): [number, number][] {
+  const out: [number, number][] = [];
+  const core = growRect(CORE, 0.9);
+  const n = Math.floor(plate.half / PANEL.step);
+  for (let i = -n; i <= n; i++) {
+    for (let j = -n; j <= n; j++) {
+      const x = i * PANEL.step;
+      const z = j * PANEL.step + PANEL.step / 2;
+      if (rectContains(core, x, z)) continue;
+      if (!insideOctagon(x, z, 1.4, plate)) continue;
+      out.push([x, z]);
+    }
+  }
+  return out;
+}
 
 /** Name of the ceiling cap, so the Dollhouse can hide it. */
 export const CEILING_PLATE_NAME = "ceiling-plate";
@@ -34,14 +56,33 @@ export function FloorShell({ plate, layout, theme, ceilingVisible = true }: Prop
   const height = ceilingY(level, 0) - floor;
   const bigWindow = level === CEO_LEVEL;
 
+  const lobby = level === 0;
   const posts = useMemo(() => {
+    // The lobby keeps its doorway clear of posts.
+    if (lobby) return panelPosts(plate).filter(([x, z]) => !(z > 0 && Math.abs(x) < ENTRANCE.porchHalf));
     if (!bigWindow) return panelPosts(plate);
     const [a, b] = wallLineCorners(plate);
     return panelPosts(plate, { skipSpan: { edge: "back", x0: a[0], x1: b[0] } });
-  }, [plate, bigWindow]);
-  const sills = useMemo(() => sillGeometry(plate, bigWindow), [plate, bigWindow]);
+  }, [plate, bigWindow, lobby]);
+  // The lobby has the granite base course outside instead of sills, and a doorway in front.
+  const sills = useMemo(() => (lobby ? null : sillGeometry(plate, bigWindow)), [plate, bigWindow, lobby]);
   const partitions = useMemo(() => partitionGeometry(layout), [layout]);
   const core = useMemo(() => layout.walkable.blockers.filter((b) => b.kind === "core"), [layout]);
+
+  const panels = useMemo(() => lightPanels(plate), [plate]);
+  const panelMesh = useRef<InstancedMesh>(null);
+  useLayoutEffect(() => {
+    const mesh = panelMesh.current;
+    if (!mesh) return;
+    const dummy = new Object3D();
+    panels.forEach(([x, z], i) => {
+      dummy.position.set(x, floor + height - PANEL.t / 2, z);
+      dummy.scale.set(PANEL.w, PANEL.t, PANEL.d);
+      dummy.updateMatrix();
+      mesh.setMatrixAt(i, dummy.matrix);
+    });
+    mesh.instanceMatrix.needsUpdate = true;
+  }, [panels, floor, height]);
 
   const postMesh = useRef<InstancedMesh>(null);
   useLayoutEffect(() => {
@@ -59,7 +100,7 @@ export function FloorShell({ plate, layout, theme, ceilingVisible = true }: Prop
 
   return (
     <group>
-      <mesh geometry={octagonPlate(plate, "up")} material={themedMaterial(theme, "floor")} position={[0, floor, 0]} receiveShadow />
+      <mesh geometry={octagonPlate(plate, "up")} material={floorMaterial(finishFor(level), theme)} position={[0, floor, 0]} receiveShadow />
       <mesh
         name={CEILING_PLATE_NAME}
         geometry={octagonPlate(plate, "down")}
@@ -82,6 +123,14 @@ export function FloorShell({ plate, layout, theme, ceilingVisible = true }: Prop
         key={posts.length}
         ref={postMesh}
         args={[UNIT_BOX, themedMaterial(theme, "mullion"), posts.length]}
+        frustumCulled={false}
+      />
+      <instancedMesh
+        key={`panels-${panels.length}`}
+        ref={panelMesh}
+        name={CEILING_PLATE_NAME}
+        args={[UNIT_BOX, glowMaterial(theme, "lamp"), panels.length]}
+        visible={ceilingVisible}
         frustumCulled={false}
       />
       {sills && <mesh geometry={sills} material={themedMaterial(theme, "sill")} position={[0, floor, 0]} receiveShadow />}

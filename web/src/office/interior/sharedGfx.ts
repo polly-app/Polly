@@ -2,7 +2,7 @@
 // material per palette role. They live for the whole session and are never disposed, so mounting
 // or unmounting a floor only creates and frees per-mount buffers (see Requirement 8).
 
-import { BoxGeometry, CylinderGeometry, MeshStandardMaterial, Shape, ShapeGeometry, SphereGeometry } from "three";
+import { BoxGeometry, CylinderGeometry, MeshBasicMaterial, MeshStandardMaterial, Shape, ShapeGeometry, SphereGeometry } from "three";
 import { GLASS_DIAG, GLASS_HALF, WALL_INSET } from "./dimensions";
 import { Palette, paletteFor, type SurfaceRole } from "./palette";
 import type { Theme } from "./themes";
@@ -61,6 +61,22 @@ export function themedMaterial(theme: Theme, role: SurfaceRole): MeshStandardMat
   if (!m) {
     m = new MeshStandardMaterial({ color: paletteFor(theme)[role], roughness: 0.85, metalness: 0 });
     themed.set(key, m);
+  }
+  return m;
+}
+
+const glowing = new Map<string, MeshBasicMaterial>();
+
+/**
+ * An unlit material for a palette role in a theme: light panels and screens, which should look
+ * like they glow whatever the lighting. One per (theme, role), kept for the session.
+ */
+export function glowMaterial(theme: Theme, role: SurfaceRole): MeshBasicMaterial {
+  const key = `${theme}:${role}`;
+  let m = glowing.get(key);
+  if (!m) {
+    m = new MeshBasicMaterial({ color: paletteFor(theme)[role], toneMapped: false });
+    glowing.set(key, m);
   }
   return m;
 }

@@ -11,7 +11,7 @@ export const FURNITURE_SIZE: Record<FurnitureType, { w: number; d: number; h: nu
   meetingTable: { w: 2.4, d: 1.2, h: 0.75 },
   sofa: { w: 2.0, d: 0.9, h: 0.8 },
   kitchenCounter: { w: 2.4, d: 0.7, h: 0.9 },
-  plant: { w: 0.5, d: 0.5, h: 1.2 },
+  plant: { w: 0.56, d: 0.56, h: 1.2 },
   receptionDesk: { w: 3.0, d: 0.9, h: 1.1 },
   executiveDesk: { w: 1.8, d: 0.9, h: 0.75 },
   wallScreen: { w: 3.2, d: 0.12, h: 2.7 },
@@ -19,6 +19,16 @@ export const FURNITURE_SIZE: Record<FurnitureType, { w: number; d: number; h: nu
   diningTable: { w: 1.6, d: 0.9, h: 0.75 },
   gameTable: { w: 2.4, d: 1.2, h: 0.8 },
   arcadeCabinet: { w: 0.8, d: 0.8, h: 1.8 },
+  rug: { w: 3.2, d: 2.2, h: 0.012 },
+  rugAlt: { w: 3.2, d: 2.2, h: 0.012 },
+  armchair: { w: 0.85, d: 0.85, h: 0.8 },
+  planter: { w: 1.6, d: 0.5, h: 1.0 },
+  tallPlant: { w: 0.82, d: 0.82, h: 2.0 },
+  shelf: { w: 1.8, d: 0.4, h: 1.9 },
+  booth: { w: 1.2, d: 1.2, h: 2.3 },
+  fridge: { w: 0.75, d: 0.7, h: 1.9 },
+  whiteboard: { w: 1.8, d: 0.5, h: 1.9 },
+  stool: { w: 0.4, d: 0.4, h: 0.75 },
 };
 
 /** Triangle budget per type (the kit's geometries must stay at or below these). */
@@ -37,10 +47,20 @@ export const FURNITURE_TRIANGLES: Record<FurnitureType, number> = {
   diningTable: 100,
   gameTable: 200,
   arcadeCabinet: 200,
+  rug: 12,
+  rugAlt: 12,
+  armchair: 120,
+  planter: 200,
+  tallPlant: 200,
+  shelf: 200,
+  booth: 150,
+  fridge: 60,
+  whiteboard: 140,
+  stool: 110,
 };
 
-/** A monitor stands on a desk and has no footprint of its own. */
-const NO_FOOTPRINT: ReadonlySet<FurnitureType> = new Set(["monitor"]);
+/** A monitor stands on a desk and a rug lies flat under other pieces: neither blocks anyone. */
+const NO_FOOTPRINT: ReadonlySet<FurnitureType> = new Set(["monitor", "rug", "rugAlt"]);
 
 export type Rot = 0 | 1 | 2 | 3;
 

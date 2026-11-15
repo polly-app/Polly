@@ -1,6 +1,9 @@
-// The one place that maps interior surface roles to brand tokens. Every colour is built from
-// `brand` with lerp, scale and hue/lightness offsets, so a theme replaces the mapping here and
-// nowhere else. No colour literals.
+// The one place that maps interior surface roles to colours. Everything else asks for a role.
+//
+// The default theme is a calm, modern office: pale stone and warm oak, charcoal metal, off-white
+// walls, with the brand colours kept for accents (sofas, rugs, lift trim, status lights) so the
+// building reads as Polly's without turning every surface purple. The Halloween theme takes the
+// same roles into a dark purple shell lit by pumpkin orange.
 
 import { Color } from "three";
 import { brand } from "../../shared/brand";
@@ -8,6 +11,7 @@ import type { Theme } from "./themes";
 
 export type SurfaceRole =
   | "floor"
+  | "floorStone"
   | "wall"
   | "ceiling"
   | "core"
@@ -19,6 +23,7 @@ export type SurfaceRole =
   | "monitor"
   | "screen"
   | "sofa"
+  | "sofaAlt"
   | "counter"
   | "tableTop"
   | "pot"
@@ -35,89 +40,107 @@ export type SurfaceRole =
   | "pumpkinStem"
   | "cobweb"
   | "cabinet"
-  | "felt";
+  | "felt"
+  | "rug"
+  | "rugAlt"
+  | "wood"
+  | "metal"
+  | "lamp"
+  | "booth"
+  | "book";
 
 export type Palette = Record<SurfaceRole, Color>;
 
-/** Fresh copies of the brand colours, so a role can be mixed without touching another. */
-const tokens = () => ({
-  pink: new Color(brand.pink),
-  yellow: new Color(brand.yellow),
-  white: new Color(brand.white),
-  blue: new Color(brand.blue),
-  purple: new Color(brand.purple),
-});
+const hex = (h: string) => new Color(h);
+const mix = (a: string, b: string, t: number) => new Color(a).lerp(new Color(b), t);
 
 /** The role mapping of a theme. Builds fresh colours each call; `paletteFor` memoises. */
 export function buildPalette(theme: Theme): Palette {
-  const t = tokens;
   // Orange is not a brand token: it sits between pink and yellow. Cobweb is a dimmed white.
-  const pumpkin = () => t().pink.lerp(t().yellow, 0.62);
-  const cobweb = () => t().white.multiplyScalar(0.8);
+  const pumpkin = () => mix(brand.pink, brand.yellow, 0.62);
+  const cobweb = () => new Color(brand.white).multiplyScalar(0.8);
   if (theme === "halloween") {
-    // A dark purple shell: the same hue as the brand purple, lower lightness.
+    const purple = (k: number) => new Color(brand.purple).multiplyScalar(k);
     return {
-      floor: t().purple.multiplyScalar(0.3),
-      wall: t().purple.multiplyScalar(0.4),
-      ceiling: t().purple.multiplyScalar(0.22),
-      core: t().purple.multiplyScalar(0.12),
-      mullion: t().purple.multiplyScalar(0.25),
-      sill: t().purple.multiplyScalar(0.45),
-      deskTop: t().white.lerp(t().yellow, 0.25).multiplyScalar(0.55),
-      deskLeg: t().purple.multiplyScalar(0.25),
-      chair: t().purple.lerp(t().blue, 0.3).multiplyScalar(0.6),
-      monitor: t().purple.multiplyScalar(0.12),
-      screen: t().blue.multiplyScalar(0.8),
-      sofa: t().pink.lerp(t().purple, 0.4).multiplyScalar(0.6),
-      counter: t().white.lerp(t().purple, 0.3).multiplyScalar(0.5),
-      tableTop: t().white.lerp(t().yellow, 0.4).multiplyScalar(0.5),
-      pot: t().purple.multiplyScalar(0.35),
-      leaf: t().blue.lerp(t().yellow, 0.45).multiplyScalar(0.6),
-      reception: t().purple.lerp(t().white, 0.15).multiplyScalar(0.6),
-      doorLeaf: t().purple.multiplyScalar(0.5),
+      floor: purple(0.26),
+      floorStone: purple(0.32),
+      wall: purple(0.4),
+      ceiling: purple(0.2),
+      core: purple(0.14),
+      mullion: hex("#1a1420"),
+      sill: purple(0.3),
+      deskTop: hex("#3b2a22"),
+      deskLeg: hex("#141118"),
+      chair: hex("#231a2e"),
+      monitor: hex("#0d0b10"),
+      screen: mix(brand.purple, brand.white, 0.15),
+      sofa: hex("#4a1630"),
+      sofaAlt: hex("#2a1640"),
+      counter: hex("#2d2433"),
+      tableTop: hex("#46332a"),
+      pot: hex("#1e1a22"),
+      leaf: hex("#2f3a1c"),
+      reception: hex("#2b1d18"),
+      doorLeaf: hex("#2a2530"),
       liftTrim: pumpkin().multiplyScalar(0.9),
-      fill: t().purple.lerp(t().white, 0.45),
+      fill: mix(brand.purple, brand.white, 0.55),
       statusBusy: pumpkin(),
-      statusIdle: t().blue.lerp(t().purple, 0.3),
-      screenBackground: t().purple.multiplyScalar(0.08),
-      screenText: t().white.lerp(t().yellow, 0.2),
+      statusIdle: mix(brand.blue, brand.purple, 0.3),
+      screenBackground: purple(0.08),
+      screenText: mix(brand.white, brand.yellow, 0.2),
       pumpkin: pumpkin(),
-      pumpkinStem: t().blue.lerp(t().yellow, 0.45).multiplyScalar(0.5),
+      pumpkinStem: hex("#3d4a1e"),
       cobweb: cobweb(),
-      cabinet: t().purple.lerp(t().pink, 0.25).multiplyScalar(0.45),
-      felt: t().blue.lerp(t().purple, 0.4).multiplyScalar(0.5),
+      cabinet: hex("#2a1e1a"),
+      felt: hex("#1f3a2a"),
+      rug: hex("#3a1030"),
+      rugAlt: pumpkin().multiplyScalar(0.35),
+      wood: hex("#33241c"),
+      metal: hex("#2a2730"),
+      lamp: pumpkin().lerp(new Color(brand.yellow), 0.3),
+      booth: hex("#2a1a38"),
+      book: hex("#5a2a20"),
     };
   }
   return {
-    floor: t().white.lerp(t().purple, 0.06),
-    wall: t().white.lerp(t().purple, 0.03),
-    ceiling: t().white,
-    core: t().purple.multiplyScalar(0.35),
-    mullion: t().purple.multiplyScalar(0.5),
-    sill: t().white.lerp(t().purple, 0.15),
-    deskTop: t().white.lerp(t().yellow, 0.25),
-    deskLeg: t().purple.multiplyScalar(0.4),
-    chair: t().purple.lerp(t().blue, 0.3),
-    monitor: t().purple.multiplyScalar(0.2),
-    screen: t().blue,
-    sofa: t().pink.lerp(t().white, 0.35),
-    counter: t().white.lerp(t().blue, 0.2),
-    tableTop: t().white.lerp(t().yellow, 0.4),
-    pot: t().purple.multiplyScalar(0.55),
-    leaf: t().blue.lerp(t().yellow, 0.45),
-    reception: t().purple.lerp(t().white, 0.25),
-    doorLeaf: t().white.lerp(t().purple, 0.2),
-    liftTrim: t().yellow.lerp(t().white, 0.2),
-    fill: t().white.lerp(t().blue, 0.25),
-    statusBusy: t().pink,
-    statusIdle: t().blue,
-    screenBackground: t().purple.multiplyScalar(0.2),
-    screenText: t().white,
+    floor: hex("#a9a49c"), // warm grey carpet tiles
+    floorStone: hex("#e2ddd3"), // pale limestone
+    wall: hex("#ece8e1"),
+    ceiling: hex("#f3f1ec"),
+    core: hex("#d8d0c3"), // stone cladding
+    mullion: hex("#3a3b40"),
+    sill: hex("#d9d3c8"),
+    deskTop: hex("#d2b48c"), // light oak
+    deskLeg: hex("#2f3034"),
+    chair: hex("#34363c"),
+    monitor: hex("#1c1d21"),
+    screen: mix(brand.blue, brand.white, 0.15),
+    sofa: mix(brand.purple, "#4a4a55", 0.55),
+    sofaAlt: hex("#c9b9a0"),
+    counter: hex("#f1eee8"),
+    tableTop: hex("#c8a578"),
+    pot: hex("#3b3c40"),
+    leaf: hex("#4f7a3a"),
+    reception: hex("#6b4c36"), // walnut
+    doorLeaf: hex("#a7abb0"), // brushed steel
+    liftTrim: hex("#c6a15b"), // brass
+    fill: hex("#fff6ea"),
+    statusBusy: new Color(brand.pink),
+    statusIdle: new Color(brand.blue),
+    screenBackground: hex("#17141f"),
+    screenText: new Color(brand.white),
     pumpkin: pumpkin(),
-    pumpkinStem: t().blue.lerp(t().yellow, 0.45).multiplyScalar(0.5),
+    pumpkinStem: hex("#3d4a1e"),
     cobweb: cobweb(),
-    cabinet: t().purple.lerp(t().pink, 0.25).multiplyScalar(0.6),
-    felt: t().blue.lerp(t().purple, 0.4).multiplyScalar(0.7),
+    cabinet: hex("#8b6a4a"),
+    felt: hex("#2f6b4f"),
+    rug: mix(brand.purple, "#5c5966", 0.7),
+    rugAlt: mix(brand.blue, "#8d8a84", 0.7),
+    wood: hex("#a57c55"),
+    metal: hex("#2b2c30"),
+    lamp: hex("#fffaf0"),
+    booth: mix(brand.purple, "#3f3d48", 0.7),
+    book: hex("#8a5a4a"),
   };
 }
 

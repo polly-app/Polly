@@ -1,5 +1,7 @@
-// The hand-authored lobby (level 0): reception, two sofas, four plants, the Core with the lift,
-// a partition closing the three back cells, and the entrance corridor out through the porch.
+// The hand-authored lobby (level 0). Walking in from the plaza: a welcome rug, the lift straight
+// ahead under the lit Polly wordmark with a tall plant on each side, the walnut reception on the
+// left with its receptionist, a waiting lounge on the right, and a reading corner in front of a
+// wall of bookshelves on each side of the Core. A partition closes the three back cells.
 // Pure and deterministic: no seed.
 
 import { ENTRANCE, ENTRANCE_CORRIDOR, LIFT_LOBBY } from "./dimensions";
@@ -12,17 +14,47 @@ const THIN = 0.2;
 
 const wall = (rect: Rect): Blocker => ({ rect, height: clearHeight(0), kind: "wall" });
 
+/** Where the receptionist stands, behind the reception desk, facing the entrance. */
+export const RECEPTIONIST: { x: number; z: number; yaw: number } = { x: -9, z: 9.45, yaw: 0 };
+
 /** Placements of the lobby, in the order they are generated. */
 function lobbyFurniture(): Placement[] {
-  const sofa = (x: number, z: number, rot: Rot) => place("sofa", x, z, rot);
+  const p = (type: Placement["type"], x: number, z: number, rot: Rot = 0) => place(type, x, z, rot);
   return [
-    place("receptionDesk", -9.2, 11.0, 0),
-    sofa(9.0, 13.0, 0),
-    sofa(13.0, 9.0, 1),
-    place("plant", -6.2, 6.2, 0),
-    place("plant", 6.2, 6.2, 0),
-    place("plant", -12.5, 12.5, 0),
-    place("plant", 12.5, 12.5, 0),
+    // Arrival: a rug inside the doors, planters along the glass, plants either side of the lift.
+    p("rug", 0, 13.2),
+    p("planter", -6.5, 15.9),
+    p("planter", 6.5, 15.9),
+    p("tallPlant", -3.45, 5.45),
+    p("tallPlant", 3.45, 5.45),
+    // Reception, on the left.
+    p("receptionDesk", -9, 10.5),
+    p("tallPlant", -11.4, 10.6),
+    p("plant", -6.4, 10.5),
+    // Waiting lounge, on the right.
+    p("rugAlt", 9.4, 10.6),
+    p("sofa", 9.4, 12.15, 2),
+    p("armchair", 7.45, 10.4, 1),
+    p("armchair", 11.35, 10.4, 3),
+    p("coffeeTable", 9.4, 10.5),
+    p("tallPlant", 13.6, 7.2),
+    // Reading corners in front of the bookshelves on the partition, either side of the Core.
+    p("shelf", -7, -4.29),
+    p("shelf", -9, -4.29),
+    p("shelf", -11, -4.29),
+    p("shelf", 7, -4.29),
+    p("shelf", 9, -4.29),
+    p("shelf", 11, -4.29),
+    p("rug", -10, -0.4, 1),
+    p("sofa", -10, -2.45),
+    p("armchair", -12.2, 0.2, 1),
+    p("armchair", -7.8, 0.2, 3),
+    p("coffeeTable", -10, -0.6),
+    p("armchair", 8.6, 0.6, 1),
+    p("armchair", 11.4, 0.6, 3),
+    p("coffeeTable", 10, 0.6, 1),
+    p("tallPlant", 14.4, -2.6),
+    p("tallPlant", -14.4, 4.2),
   ];
 }
 

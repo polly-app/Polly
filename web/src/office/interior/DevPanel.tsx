@@ -7,7 +7,9 @@
 
 import { type ChangeEvent, useEffect, useState } from "react";
 import type { Material } from "three";
+import { playerControl } from "../explore/Explorer";
 import { useAmenity, amenityStore } from "./amenityStore";
+import { localToWorld, localYawToWorld } from "./hqFrame";
 import { devRenderer } from "./devRenderer";
 import { interiorStore, useInterior } from "./interiorStore";
 import { rosterStore, useRoster } from "./roster";
@@ -49,6 +51,31 @@ export function counts(): InteriorCounts {
   };
 }
 
+/** Puts the player on the plaza in front of the HQ and walks them in through the doors. */
+export function walkIn(): void {
+  if (interiorStore.get().active) return;
+  const facing = localYawToWorld(Math.PI);
+  const [ox, oz] = localToWorld(0, 22);
+  const [ix, iz] = localToWorld(0, 14.5);
+  playerControl.place = { x: ox, z: oz, yaw: facing };
+  window.setTimeout(() => (playerControl.glide = { x: ix, z: iz, yaw: facing, duration: 1.6 }), 120);
+}
+
+/** Walks in if needed, then rides the lift to `level`. */
+export function goTo(level: number): void {
+  if (interiorStore.get().active) {
+    interiorStore.startRide(level);
+    return;
+  }
+  walkIn();
+  const started = performance.now();
+  const wait = () => {
+    if (interiorStore.get().active) interiorStore.startRide(level);
+    else if (performance.now() - started < 5000) window.setTimeout(wait, 100);
+  };
+  window.setTimeout(wait, 200);
+}
+
 export default function DevPanel() {
   const { seed } = useInterior();
   const roster = useRoster();
@@ -58,7 +85,7 @@ export default function DevPanel() {
 
   useEffect(() => {
     const w = window as unknown as { __interior?: unknown };
-    w.__interior = { counts, store: interiorStore };
+    w.__interior = { counts, store: interiorStore, walkIn, goTo, player: playerControl };
     return () => {
       delete w.__interior;
     };
@@ -67,6 +94,17 @@ export default function DevPanel() {
   return (
     <details className="dev-panel" open>
       <summary>Interior (dev)</summary>
+
+      <div className="dev-row">
+        <button type="button" onClick={walkIn}>
+          Walk in
+        </button>
+        {[1, 2, 27].map((l) => (
+          <button key={l} type="button" onClick={() => goTo(l)}>
+            {l === 27 ? "CEO" : `Floor ${l}`}
+          </button>
+        ))}
+      </div>
 
       <label className="dev-row">
         <span>Seed {seed}</span>

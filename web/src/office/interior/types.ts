@@ -33,7 +33,17 @@ export type FurnitureType =
   | "coffeeTable"
   | "diningTable"
   | "gameTable"
-  | "arcadeCabinet";
+  | "arcadeCabinet"
+  | "rug"
+  | "rugAlt"
+  | "armchair"
+  | "planter"
+  | "tallPlant"
+  | "shelf"
+  | "booth"
+  | "fridge"
+  | "whiteboard"
+  | "stool";
 
 /** `L{level}-D{ordinal padded to two digits}`, for example "L3-D07". */
 export type DeskId = `L${number}-D${string}`;

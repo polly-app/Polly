@@ -1,0 +1,144 @@
+// Baked contact shadows for one floor: a transparent plane just above the floor (and the rugs)
+// carrying a canvas of soft dark patches under every piece of furniture and along the foot of the
+// walls and the Core. Inside the HQ nothing casts a real shadow (the sun is blocked by the tower
+// and the interior lights cast none), so without this every desk and sofa seems to float.
+//
+// The canvas is drawn once per mount from the layout, the same data walkability uses, so the
+// shade always matches what is there. One texture per mounted floor, freed on unmount.
+
+import { useEffect, useMemo } from "react";
+import { CanvasTexture, MeshBasicMaterial, PlaneGeometry } from "three";
+import { floorY } from "./dimensions";
+import { wallLineCorners } from "./panelPosts";
+import { type Plate } from "./specialFloors";
+import type { FloorLayout, FurnitureType, Placement } from "./types";
+
+/** Pixels of the shade canvas along each side. */
+const RES = 1024;
+/** Height of the shade above the floor surface: above the rugs, below everything else. */
+export const SHADE_LIFT = 0.016;
+
+/** How dark (alpha) and how soft (metres of blur) the patch under each type is. */
+const SHADE: Partial<Record<FurnitureType, { a: number; blur: number; grow: number }>> = {
+  desk: { a: 0.32, blur: 0.18, grow: -0.05 },
+  chair: { a: 0.3, blur: 0.12, grow: -0.06 },
+  sofa: { a: 0.55, blur: 0.2, grow: 0.02 },
+  armchair: { a: 0.5, blur: 0.16, grow: 0 },
+  meetingTable: { a: 0.3, blur: 0.25, grow: -0.1 },
+  diningTable: { a: 0.3, blur: 0.2, grow: -0.1 },
+  coffeeTable: { a: 0.35, blur: 0.14, grow: -0.04 },
+  kitchenCounter: { a: 0.5, blur: 0.18, grow: 0.02 },
+  receptionDesk: { a: 0.55, blur: 0.25, grow: 0.04 },
+  executiveDesk: { a: 0.4, blur: 0.2, grow: -0.05 },
+  plant: { a: 0.45, blur: 0.14, grow: -0.05 },
+  planter: { a: 0.5, blur: 0.18, grow: 0 },
+  shelf: { a: 0.5, blur: 0.2, grow: 0.02 },
+  booth: { a: 0.55, blur: 0.25, grow: 0.04 },
+  gameTable: { a: 0.4, blur: 0.25, grow: -0.05 },
+  arcadeCabinet: { a: 0.5, blur: 0.18, grow: 0.02 },
+  wallScreen: { a: 0.35, blur: 0.2, grow: 0.05 },
+  fridge: { a: 0.5, blur: 0.16, grow: 0.02 },
+  whiteboard: { a: 0.25, blur: 0.15, grow: 0 },
+  stool: { a: 0.3, blur: 0.1, grow: -0.08 },
+};
+
+/** Draws only the blurred shadow of a path: the path itself is moved off the canvas. */
+function shadowFill(ctx: CanvasRenderingContext2D, path: () => void, alpha: number, blurPx: number) {
+  const off = RES * 4;
+  ctx.save();
+  ctx.shadowColor = `rgba(0, 0, 0, ${alpha})`;
+  ctx.shadowBlur = blurPx;
+  ctx.shadowOffsetX = off;
+  ctx.translate(-off, 0);
+  ctx.beginPath();
+  path();
+  ctx.fillStyle = "#000";
+  ctx.fill();
+  ctx.restore();
+}
+
+function drawShade(layout: FloorLayout, plate: Plate): HTMLCanvasElement {
+  const canvas = document.createElement("canvas");
+  canvas.width = RES;
+  canvas.height = RES;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return canvas;
+  const size = plate.half * 2;
+  const px = RES / size;
+  const X = (x: number) => (x + plate.half) * px;
+  const Z = (z: number) => (z + plate.half) * px;
+
+  // Keep everything inside the wall line, so nothing leaks onto the forecourt.
+  const corners = wallLineCorners(plate);
+  const outline = () => {
+    ctx.moveTo(X(corners[0][0]), Z(corners[0][1]));
+    for (const [x, z] of corners.slice(1)) ctx.lineTo(X(x), Z(z));
+    ctx.closePath();
+  };
+  ctx.save();
+  ctx.beginPath();
+  outline();
+  ctx.clip();
+
+  // Along the foot of the curtain wall: a soft band inside the outline.
+  ctx.save();
+  ctx.lineWidth = 0.5 * px;
+  ctx.strokeStyle = "rgba(0, 0, 0, 0.12)";
+  ctx.shadowColor = "rgba(0, 0, 0, 0.18)";
+  ctx.shadowBlur = 0.6 * px;
+  ctx.beginPath();
+  outline();
+  ctx.stroke();
+  ctx.restore();
+
+  // The Core, the partition walls and the porch jambs: ambient occlusion at their base.
+  for (const b of layout.walkable.blockers) {
+    if (b.kind === "furniture") continue;
+    const r = b.rect;
+    shadowFill(ctx, () => ctx.rect(X(r.x0), Z(r.z0), (r.x1 - r.x0) * px, (r.z1 - r.z0) * px), 0.38, 0.45 * px);
+  }
+
+  // Furniture.
+  for (const p of layout.furniture as Placement[]) {
+    const s = SHADE[p.type];
+    const f = p.footprint;
+    if (!s || !f) continue;
+    if (p.type === "plant" || p.type === "planter") {
+      const cx = X((f.x0 + f.x1) / 2);
+      const cz = Z((f.z0 + f.z1) / 2);
+      const rad = (Math.min(f.x1 - f.x0, f.z1 - f.z0) / 2 + s.grow) * px;
+      shadowFill(ctx, () => ctx.arc(cx, cz, Math.max(rad, 1), 0, Math.PI * 2), s.a, s.blur * px);
+      continue;
+    }
+    const g = s.grow;
+    shadowFill(
+      ctx,
+      () => ctx.rect(X(f.x0 - g), Z(f.z0 - g), (f.x1 - f.x0 + 2 * g) * px, (f.z1 - f.z0 + 2 * g) * px),
+      s.a,
+      s.blur * px,
+    );
+  }
+  ctx.restore();
+  return canvas;
+}
+
+type Props = { layout: FloorLayout; plate: Plate };
+
+export function FloorShade({ layout, plate }: Props) {
+  const gfx = useMemo(() => {
+    const texture = new CanvasTexture(drawShade(layout, plate));
+    texture.anisotropy = 4;
+    const material = new MeshBasicMaterial({ map: texture, transparent: true, depthWrite: false, toneMapped: false });
+    const geometry = new PlaneGeometry(plate.half * 2, plate.half * 2).rotateX(-Math.PI / 2);
+    return { texture, material, geometry };
+  }, [layout, plate]);
+  useEffect(
+    () => () => {
+      gfx.texture.dispose();
+      gfx.material.dispose();
+      gfx.geometry.dispose();
+    },
+    [gfx],
+  );
+  return <mesh geometry={gfx.geometry} material={gfx.material} position={[0, floorY(layout.level, 0) + SHADE_LIFT, 0]} renderOrder={1} />;
+}

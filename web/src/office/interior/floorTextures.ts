@@ -1,0 +1,150 @@
+// Procedural floor finishes, drawn once per theme on a canvas and kept for the session: large
+// stone tiles for the lobby and the Amenity floor, carpet tiles for the office floors and oak
+// planks for the CEO office. The floor caps' UVs are their HQ-local metres, so each texture
+// repeats every `TILE_M` metres.
+//
+// Small seeded variations (tile tone, plank length) keep a large floor from looking printed.
+
+import { CanvasTexture, Color, MeshStandardMaterial, RepeatWrapping, SRGBColorSpace } from "three";
+import { mulberry32 } from "../world/noise";
+import { paletteFor } from "./palette";
+import { AMENITY_LEVEL, CEO_LEVEL } from "./specialFloors";
+import type { Theme } from "./themes";
+
+export type FloorFinish = "stone" | "carpet" | "wood";
+
+/** Metres covered by one repeat of the texture. */
+const TILE_M = 4.8;
+const RES = 512;
+
+export const finishFor = (level: number): FloorFinish =>
+  level === 0 || level === AMENITY_LEVEL ? "stone" : level === CEO_LEVEL ? "wood" : "carpet";
+
+const css = (c: Color) => `#${c.getHexString()}`;
+/** The colour with its lightness moved by `dl` (-1 to 1). */
+const shade = (c: Color, dl: number) => {
+  const hsl = { h: 0, s: 0, l: 0 };
+  c.getHSL(hsl);
+  return new Color().setHSL(hsl.h, hsl.s, Math.min(Math.max(hsl.l + dl, 0), 1));
+};
+
+function draw(finish: FloorFinish, theme: Theme): HTMLCanvasElement {
+  const p = paletteFor(theme);
+  const canvas = document.createElement("canvas");
+  canvas.width = RES;
+  canvas.height = RES;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return canvas;
+  const rand = mulberry32(finish === "stone" ? 11 : finish === "carpet" ? 23 : 37);
+  const px = RES / TILE_M;
+
+  if (finish === "stone") {
+    // 1.2 m tiles, each a slightly different tone, with fine veins and a thin grout line.
+    const n = Math.round(TILE_M / 1.2);
+    const s = RES / n;
+    for (let i = 0; i < n; i++)
+      for (let j = 0; j < n; j++) {
+        ctx.fillStyle = css(shade(p.floorStone, (rand() - 0.5) * 0.04));
+        ctx.fillRect(i * s, j * s, s, s);
+        ctx.strokeStyle = css(shade(p.floorStone, -0.05));
+        ctx.globalAlpha = 0.35;
+        ctx.lineWidth = 1;
+        for (let v = 0; v < 2; v++) {
+          ctx.beginPath();
+          let x = i * s + rand() * s;
+          let y = j * s;
+          ctx.moveTo(x, y);
+          while (y < (j + 1) * s) {
+            y += 6 + rand() * 10;
+            x += (rand() - 0.5) * 8;
+            ctx.lineTo(x, y);
+          }
+          ctx.stroke();
+        }
+        ctx.globalAlpha = 1;
+      }
+    ctx.strokeStyle = css(shade(p.floorStone, -0.12));
+    ctx.lineWidth = 1.5;
+    for (let k = 0; k <= n; k++) {
+      ctx.beginPath();
+      ctx.moveTo(k * s, 0);
+      ctx.lineTo(k * s, RES);
+      ctx.moveTo(0, k * s);
+      ctx.lineTo(RES, k * s);
+      ctx.stroke();
+    }
+  } else if (finish === "carpet") {
+    // 0.6 m carpet tiles laid quarter-turned: a faint stripe that changes direction tile by tile.
+    const n = Math.round(TILE_M / 0.6);
+    const s = RES / n;
+    for (let i = 0; i < n; i++)
+      for (let j = 0; j < n; j++) {
+        const base = shade(p.floor, (rand() - 0.5) * 0.025);
+        ctx.fillStyle = css(base);
+        ctx.fillRect(i * s, j * s, s, s);
+        ctx.fillStyle = css(shade(base, -0.03));
+        const across = (i + j) % 2 === 0;
+        for (let k = 1; k < 8; k += 2) {
+          if (across) ctx.fillRect(i * s, j * s + (k * s) / 8, s, s / 16);
+          else ctx.fillRect(i * s + (k * s) / 8, j * s, s / 16, s);
+        }
+      }
+    // Speckle, so it reads as fibre up close.
+    for (let k = 0; k < 9000; k++) {
+      ctx.fillStyle = css(shade(p.floor, (rand() - 0.5) * 0.12));
+      ctx.fillRect(rand() * RES, rand() * RES, 1, 1);
+    }
+  } else {
+    // Oak planks 0.2 m wide, random lengths, staggered joints and a soft grain.
+    const w = 0.2 * px;
+    const rows = Math.round(RES / w);
+    for (let r = 0; r < rows; r++) {
+      let x = -rand() * 1.2 * px;
+      while (x < RES) {
+        const len = (0.9 + rand() * 1.1) * px;
+        const tone = shade(p.wood, (rand() - 0.5) * 0.08);
+        ctx.fillStyle = css(tone);
+        ctx.fillRect(x, r * w, len, w);
+        ctx.strokeStyle = css(shade(tone, -0.04));
+        ctx.globalAlpha = 0.5;
+        for (let g = 0; g < 3; g++) {
+          const y = r * w + 3 + rand() * (w - 6);
+          ctx.beginPath();
+          ctx.moveTo(x, y);
+          ctx.bezierCurveTo(x + len / 3, y + (rand() - 0.5) * 4, x + (2 * len) / 3, y + (rand() - 0.5) * 4, x + len, y);
+          ctx.stroke();
+        }
+        ctx.globalAlpha = 1;
+        ctx.fillStyle = css(shade(p.wood, -0.14));
+        ctx.fillRect(x, r * w, 1.5, w);
+        x += len;
+      }
+      ctx.fillStyle = css(shade(p.wood, -0.12));
+      ctx.fillRect(0, r * w, RES, 1);
+    }
+  }
+  return canvas;
+}
+
+const materials = new Map<string, MeshStandardMaterial>();
+
+/** The floor material of a finish in a theme: built on first use, kept for the session. */
+export function floorMaterial(finish: FloorFinish, theme: Theme): MeshStandardMaterial {
+  const key = `${finish}:${theme}`;
+  let m = materials.get(key);
+  if (!m) {
+    const map = new CanvasTexture(draw(finish, theme));
+    map.colorSpace = SRGBColorSpace;
+    map.wrapS = RepeatWrapping;
+    map.wrapT = RepeatWrapping;
+    map.repeat.set(1 / TILE_M, 1 / TILE_M);
+    map.anisotropy = 8;
+    m = new MeshStandardMaterial({
+      map,
+      roughness: finish === "stone" ? 0.45 : finish === "wood" ? 0.6 : 0.95,
+      metalness: 0,
+    });
+    materials.set(key, m);
+  }
+  return m;
+}

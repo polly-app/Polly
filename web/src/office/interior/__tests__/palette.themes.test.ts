@@ -2,7 +2,7 @@ import fc from "fast-check";
 import { Color } from "three";
 import { describe, expect, it } from "vitest";
 import { brand } from "../../../shared/brand";
-import { applyTheme, buildPalette, defaultPalette, Palette, paletteFor, type SurfaceRole } from "../palette";
+import { applyTheme, buildPalette, Palette, paletteFor, type SurfaceRole } from "../palette";
 import type { Theme } from "../themes";
 
 // Feature: hq-ceo-office-dollhouse-amenity, Property 21: Every theme maps every role, and the halloween shell is darker and purple
@@ -13,6 +13,7 @@ const ROLE_SET: Record<SurfaceRole, true> = {
   chair: true, monitor: true, screen: true, sofa: true, counter: true, tableTop: true, pot: true, leaf: true,
   reception: true, doorLeaf: true, liftTrim: true, fill: true, statusBusy: true, statusIdle: true,
   screenBackground: true, screenText: true, pumpkin: true, pumpkinStem: true, cobweb: true, cabinet: true, felt: true,
+  floorStone: true, sofaAlt: true, rug: true, rugAlt: true, wood: true, metal: true, lamp: true, booth: true, book: true,
 };
 const ROLES = Object.keys(ROLE_SET) as SurfaceRole[];
 const SHELL: SurfaceRole[] = ["floor", "wall", "ceiling", "core"];
@@ -42,13 +43,14 @@ describe("theme palettes", () => {
     for (const theme of THEMES) expect(Object.keys(paletteFor(theme)).sort()).toEqual([...ROLES].sort());
   });
 
-  it("keeps the default theme equal to the First_Spec default palette", () => {
-    const reference = defaultPalette();
-    const white = new Color(brand.white);
-    const purple = new Color(brand.purple);
-    for (const role of ROLES) expect(paletteFor("default")[role].equals(reference[role])).toBe(true);
-    expect(paletteFor("default").floor.equals(white.clone().lerp(purple, 0.06))).toBe(true);
-    expect(paletteFor("default").core.equals(purple.clone().multiplyScalar(0.35))).toBe(true);
+  it("keeps the default shell light and neutral, so the brand colours read as accents", () => {
+    const sat = (c: Color) => c.getHSL({ h: 0, s: 0, l: 0 }).s;
+    for (const role of ["floorStone", "wall", "ceiling", "core"] as SurfaceRole[]) {
+      expect(luminance(paletteFor("default")[role])).toBeGreaterThan(0.5);
+      expect(sat(paletteFor("default")[role])).toBeLessThan(0.3);
+    }
+    expect(paletteFor("default").statusBusy.equals(new Color(brand.pink))).toBe(true);
+    expect(paletteFor("default").statusIdle.equals(new Color(brand.blue))).toBe(true);
   });
 
   it("makes the halloween shell darker than the default and within 30 degrees of the brand purple", () => {
