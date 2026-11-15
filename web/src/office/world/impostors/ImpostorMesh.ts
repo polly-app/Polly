@@ -117,6 +117,15 @@ void tap(vec2 uv, vec2 cell, float w, inout vec4 albedo, inout vec4 nrm) {
   nrm += w * texture2D(uNormal, a);
 }
 
+vec3 octDecode(vec2 f) {
+  f = f * 2.0 - 1.0;
+  vec3 n = vec3(f.x, f.y, 1.0 - abs(f.x) - abs(f.y));
+  float t = clamp(-n.z, 0.0, 1.0);
+  n.x += n.x >= 0.0 ? -t : t;
+  n.y += n.y >= 0.0 ? -t : t;
+  return normalize(n);
+}
+
 void main() {
   vec4 albedo = vec4(0.0);
   vec4 nrm = vec4(0.0);
@@ -131,11 +140,14 @@ void main() {
   if (albedo.a < mix(0.25, 0.75, noise)) discard;
   // Uncovered texels are zero in both atlases, so dividing by coverage un-premultiplies.
   vec3 base = albedo.rgb / albedo.a * vTint;
-  vec3 n = nrm.a > 0.0 ? normalize(vRot * (nrm.rgb / nrm.a * 2.0 - 1.0)) : vec3(0.0, 1.0, 0.0);
+  // Normal atlas: rg octahedral normal, b visibility from above, a coverage (all premultiplied).
+  float cover = max(nrm.a, 1e-3);
+  vec3 n = nrm.a > 0.0 ? normalize(vRot * octDecode(nrm.rg / cover)) : vec3(0.0, 1.0, 0.0);
+  float vis = nrm.a > 0.0 ? clamp(nrm.b / cover, 0.0, 1.0) : 1.0;
   // Lambert under the scene's sun and hemisphere light (three.js: irradiance x albedo / pi).
   float ndl = max(dot(n, uSunDir), 0.0);
-  vec3 sky = mix(uGround, uSky, 0.5 * n.y + 0.5);
-  vec3 outgoing = base * RECIPROCAL_PI * (uSun * ndl * uSunVisibility + sky);
+  vec3 sky = mix(uGround, uSky, 0.5 * n.y + 0.5) * mix(0.55, 1.0, vis);
+  vec3 outgoing = base * RECIPROCAL_PI * (uSun * ndl * vis * uSunVisibility + sky);
   gl_FragColor = vec4(outgoing, 1.0);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>

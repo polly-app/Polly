@@ -18,14 +18,23 @@ const queue: Entry[] = [];
 
 export type Impostor = { part: LodPart; ready: () => boolean; dispose: () => void };
 
+/**
+ * Calibration against LOD1 at the same distance (overview screenshots, mean colour of tree
+ * regions within about 2 levels of 255): the real canopy shades itself in the static shadow map
+ * and occludes its own sky light, which the baked normals cannot see, so impostors take 45 % of
+ * the sun and 90 % of the sky.
+ */
+const SUN_VISIBILITY = 0.85;
+const SKY_VISIBILITY = 1.0;
+
 /** Creates the impostor of a model from its LOD0 parts and queues its bake. */
 export function createImpostor(parts: LodPart[], opts: Partial<BakeOptions> & { sunVisibility?: number } = {}): Impostor {
   const material = createImpostorMaterial({
     sunDir: SUN_DIRECTION,
     sun: new Color(SUN_LIGHT.color).multiplyScalar(SUN_LIGHT.intensity),
-    sky: new Color(HEMI_LIGHT.sky).multiplyScalar(HEMI_LIGHT.intensity),
-    ground: new Color(HEMI_LIGHT.ground).multiplyScalar(HEMI_LIGHT.intensity),
-    sunVisibility: opts.sunVisibility ?? 0.7,
+    sky: new Color(HEMI_LIGHT.sky).multiplyScalar(HEMI_LIGHT.intensity * SKY_VISIBILITY),
+    ground: new Color(HEMI_LIGHT.ground).multiplyScalar(HEMI_LIGHT.intensity * SKY_VISIBILITY),
+    sunVisibility: opts.sunVisibility ?? SUN_VISIBILITY,
   });
   const entry: Entry = { parts, material, atlas: null, failed: false, opts: { ...DEFAULT_BAKE, ...opts } };
   entries.add(entry);

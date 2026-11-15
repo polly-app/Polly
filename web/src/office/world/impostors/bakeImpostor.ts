@@ -4,21 +4,28 @@
 // Two atlases per model:
 // - albedo (sRGB RGBA8): the unlit surface colour (material colour x map x vertex colour) with
 //   alpha 1 where the model covers the pixel, 0 elsewhere;
-// - normal (linear RGBA8, half resolution): the model-space normal, facing the viewer for
-//   double-sided leaves.
-// The impostor shader lights them with the live sun and sky, so every instance is lit correctly
-// whatever its yaw, and the result follows the Theme and the sun direction like the real model
-// (Requirement 7.5). The bake runs with the real materials' maps and cut-out settings, so the
-// silhouette is the model's own.
+// - normal (linear RGBA8, half resolution): rg the octahedral-encoded model-space normal (facing
+//   the viewer for double-sided leaves), b the texel's sky visibility, a coverage. Every channel
+//   is 0 where nothing is drawn, so filtered values divide back by coverage.
+// Sky visibility is a shadow test against a depth map of the model seen from straight above:
+// how much of the canopy above a leaf blocks the high sun and the sky. It does not depend on the
+// instance's yaw, so it stays right for every instance, and it gives the canopy the dark interior
+// the real model gets from its own shadows.
+// The impostor shader lights all this with the live sun and sky, so every instance is lit from
+// the right side whatever its yaw, and the result follows the Theme and the sun direction like the
+// real model (Requirement 7.5). The bake runs with the real materials' maps and cut-out settings,
+// so the silhouette is the model's own.
 
 import {
   BufferGeometry,
   Color,
+  DepthTexture,
   DoubleSide,
   FrontSide,
   LinearFilter,
   LinearMipmapLinearFilter,
   type Material,
+  Matrix4,
   Mesh,
   MeshBasicMaterial,
   type MeshStandardMaterial,
@@ -85,11 +92,15 @@ function albedoMaterial(src: Material): Material {
 }
 
 const normalVertex = /* glsl */ `
+uniform mat4 uTopMatrix;
 varying vec3 vNormalM;
 varying vec2 vUv;
+varying vec3 vTop;
 void main() {
   vNormalM = normal;
   vUv = uv;
+  vec4 t = uTopMatrix * vec4(position, 1.0);
+  vTop = t.xyz / t.w * 0.5 + 0.5;
   gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
 }`;
 const normalFragment = /* glsl */ `
@@ -98,18 +109,34 @@ uniform sampler2D uAlphaMap;
 uniform float uUseMap;
 uniform float uUseAlphaMap;
 uniform float uAlphaTest;
+uniform sampler2D uTopDepth;
+uniform float uTopBias;
 varying vec3 vNormalM;
 varying vec2 vUv;
+varying vec3 vTop;
+vec2 octWrap(vec2 v) { return (1.0 - abs(v.yx)) * vec2(v.x >= 0.0 ? 1.0 : -1.0, v.y >= 0.0 ? 1.0 : -1.0); }
+vec2 octEncode(vec3 n) {
+  n /= abs(n.x) + abs(n.y) + abs(n.z);
+  vec2 p = n.z >= 0.0 ? n.xy : octWrap(n.xy);
+  return p * 0.5 + 0.5;
+}
 void main() {
   float a = 1.0;
   if (uUseMap > 0.5) a *= texture2D(uMap, vUv).a;
   if (uUseAlphaMap > 0.5) a *= texture2D(uAlphaMap, vUv).g;
   if (a < uAlphaTest) discard;
   vec3 n = normalize(vNormalM) * (gl_FrontFacing ? 1.0 : -1.0);
-  gl_FragColor = vec4(n * 0.5 + 0.5, 1.0);
+  // Visibility from above: 3x3 PCF against the top-down depth map.
+  float vis = 0.0;
+  vec2 texel = vec2(1.0 / 512.0);
+  for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) {
+    float d = texture2D(uTopDepth, vTop.xy + vec2(float(x), float(y)) * texel * 1.5).r;
+    vis += vTop.z - uTopBias <= d ? 1.0 : 0.0;
+  }
+  gl_FragColor = vec4(octEncode(n), vis / 9.0, 1.0);
 }`;
 
-function normalMaterial(src: Material): Material {
+function normalMaterial(src: Material, top: { matrix: Matrix4; depth: Texture; bias: number }): Material {
   const s = src as Std;
   return new ShaderMaterial({
     vertexShader: normalVertex,
@@ -120,6 +147,9 @@ function normalMaterial(src: Material): Material {
       uUseMap: { value: s.map && s.alphaTest ? 1 : 0 },
       uUseAlphaMap: { value: s.alphaMap ? 1 : 0 },
       uAlphaTest: { value: s.alphaTest || (s.alphaMap ? 0.45 : 0) },
+      uTopMatrix: { value: top.matrix },
+      uTopDepth: { value: top.depth },
+      uTopBias: { value: top.bias },
     },
     side: s.side === DoubleSide ? DoubleSide : FrontSide,
     blending: NoBlending,
@@ -154,11 +184,26 @@ export function bakeImpostor(gl: WebGLRenderer, parts: LodPart[], opts: BakeOpti
     geometry.index = p.geometry.index;
     for (const [k, a] of Object.entries(p.geometry.attributes)) geometry.setAttribute(k, a);
     const m = new Mesh(geometry, albedoMaterial(p.material));
-    m.userData.normal = normalMaterial(p.material);
+    m.userData.source = p.material;
     m.frustumCulled = false;
     scene.add(m);
     return m;
   });
+
+  // Depth of the model seen from straight above, for the visibility term.
+  const topCam = new OrthographicCamera(-radius, radius, radius, -radius, 0.01, radius * 4);
+  topCam.up.set(0, 0, -1);
+  topCam.position.set(center.x, center.y + radius * 2, center.z);
+  topCam.lookAt(center);
+  topCam.updateMatrixWorld();
+  const topTarget = new WebGLRenderTarget(512, 512, { depthTexture: new DepthTexture(512, 512), depthBuffer: true });
+  const top = {
+    matrix: new Matrix4().multiplyMatrices(topCam.projectionMatrix, topCam.matrixWorldInverse),
+    depth: topTarget.depthTexture as Texture,
+    // About two leaf thicknesses, as a share of the camera's depth range.
+    bias: 0.04 / (radius * 4),
+  };
+  for (const m of meshes) m.userData.normal = normalMaterial(m.userData.source as Material, top);
 
   const cam = new OrthographicCamera(-radius, radius, radius, -radius, 0.01, radius * 4);
   const prevTarget = gl.getRenderTarget();
@@ -199,6 +244,9 @@ export function bakeImpostor(gl: WebGLRenderer, parts: LodPart[], opts: BakeOpti
   };
 
   try {
+    gl.setRenderTarget(topTarget);
+    gl.clear(true, true, true);
+    gl.render(scene, topCam);
     pass(albedo, opts.frameSize, false);
     pass(normal, opts.normalFrameSize, true);
   } finally {
@@ -206,6 +254,8 @@ export function bakeImpostor(gl: WebGLRenderer, parts: LodPart[], opts: BakeOpti
     gl.setClearColor(prevClear, prevAlpha);
     gl.autoClear = prevAutoClear;
     gl.shadowMap.enabled = prevShadow;
+    topTarget.depthTexture?.dispose();
+    topTarget.dispose();
     for (const m of meshes) {
       (m.userData.albedo as Material | undefined)?.dispose();
       (m.userData.normal as Material).dispose();
