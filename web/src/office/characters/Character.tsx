@@ -35,6 +35,7 @@ import { registerLabel, unregisterLabel } from "./LabelLayer";
 import { AssetGLTFLoader, configureLoaders } from "./loaders";
 import { prepareAvatar } from "./materials";
 import { applyPose, findBones, type Motion } from "./pose";
+import { registerBlob, unregisterBlob } from "../world/shadows/BlobShadows";
 
 /** Ground speed (m/s) the clip's root moves at, measured before the root is pinned. */
 function rootSpeed(track: KeyframeTrack | undefined, scale: number, duration: number): number {
@@ -217,11 +218,29 @@ export function Character({ appearance, action, position, rotationY = 0, phase =
   const shown = useRef<Tier>("near");
   const centre = useMemo(() => new Vector3(), []);
 
+  // The soft ground blob, which takes over from the real shadow outside the sun's cascade.
+  const blobId = useId();
+  useEffect(() => {
+    const feet = new Vector3();
+    registerBlob(
+      blobId,
+      () => {
+        outer.current?.getWorldPosition(feet);
+        return feet;
+      },
+      { radius: 0.45, visible: () => drawn(outer.current) },
+    );
+    return () => unregisterBlob(blobId);
+  }, [blobId]);
+
   useFrame((state, rawDt) => {
     const dt = Math.min(rawDt, 0.1);
     const g = outer.current;
     let tier: Tier = "near";
-    if (g && !motion) {
+    if (g && !drawn(g)) {
+      // On a floor the cache keeps mounted but hidden: nothing to see, nothing to animate.
+      tier = "offscreen";
+    } else if (g && !motion) {
       // The player (with `motion`) is always near the follow camera: it stays at full detail.
       g.getWorldPosition(centre);
       centre.y += rig.bounds.centerY * g.scale.y;
@@ -269,6 +288,13 @@ export function Character({ appearance, action, position, rotationY = 0, phase =
       </group>
     </group>
   );
+}
+
+/** True when the object and all its parents are visible (a hidden cached floor hides its people). */
+function drawn(o: Object3D | null): boolean {
+  if (!o) return false;
+  for (let p: Object3D | null = o; p; p = p.parent) if (!p.visible) return false;
+  return true;
 }
 
 function StatusRing({ color }: { color: string }) {

@@ -843,3 +843,12 @@ The walk-in peak of 192 calls is at the doorway, where the outdoor scene and the
 
   Labels: 0.01–0.03 ms per frame on average, at most 0.3 ms. The outdoor segment varied between runs in both builds (133 or 524 draw calls), so it is left out. Texture MB after is flat because the preload registers all 10 avatars at load.
 - **Earlier measurement (headless Chrome 157, ANGLE Metal on Apple M5, dpr 2, Dev_Server, source textures in both builds, base 3b2ad27 vs branch):** shader programs at ready 62 → 77 (character preload). Walk-in longest frame 5382/2022 ms → 728/864 ms (two runs each). First Ride longest frame 1599/1729 ms → 370/257 ms, with new programs 18/8 → 8/8. Second Ride programs −5/−4 (freed and later recompiled) → 0. Other sessions were running on the same machine, so frame times are noisy. These are not Release_App numbers.
+
+### Integration of the character branch, 2026-11-15
+
+- **Floor warm-up** now calls the shared `warmup()` (compileAsync, then texture uploads sliced at 4 ms per frame and registered with the perf overlay), showing the hidden floor only for the synchronous start of the call. `collidersBuiltFor` stays `true`: interior floors register no BVH colliders.
+- **Blob shadows:** every `Character` registers a blob (radius 0.45 m) whose position is its outer group's world position. A blob is skipped while the character isn't drawn. The detail tier also treats a character on a hidden cached floor as off-screen, so those characters neither animate nor cast a blob.
+- **Interior models** (`FurnitureKit`, `Decor`) load through `AssetGLTFLoader` with `optimizedUrl`, so furniture uses the KTX2/meshopt files when the index lists them and the source otherwise. Trees stay on the plain `GLTFLoader`: their textures are separate image files the pipeline doesn't touch, so the optimized tree GLBs would only save download size, not VRAM. The runtime LOD from Group B is already in place.
+- **Theme-switch warm-up** is registered once, by `InteriorRuntime`. The character preload's copy was dropped, since both registered the same `prewarmInterior`.
+- **Manifest:** entries added for the seven CEO-suite models from the interior redesign (books, bust, guest_chair, lounge_mid, plant_pot, sofa_leather, vase_brass). Until the next `pnpm build` with toktx, they load from source.
+

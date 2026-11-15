@@ -8,10 +8,11 @@
 // instance buffers, freed on unmount. `groups` come from `buildInstanceGroups(layout)`; `floor`
 // is the floor surface height in the parent group's frame.
 
-import { useGLTF } from "@react-three/drei";
+import { useLoader } from "@react-three/fiber";
 import { Component, type ReactNode, Suspense, useLayoutEffect, useMemo, useRef } from "react";
 import { BufferGeometry, Float32BufferAttribute, type InstancedMesh, type Material, Matrix4 } from "three";
 import { type InstanceGroup, kitFor } from "./furnitureKit";
+import { AssetGLTFLoader, optimizedUrl } from "../characters/loaders";
 import { DECOR_SPECS, measuredBounds, MODEL_SPECS, modelUrl, partsBounds, prepareModel } from "./modelKit";
 import { visualBoundsOf } from "./visualBounds";
 import { SCREEN_VARIANTS, screenMaterial } from "./screens";
@@ -66,7 +67,7 @@ export function withScreenUV(g: BufferGeometry): BufferGeometry {
 
 function ModelType({ group, theme }: { group: InstanceGroup; theme: Theme }) {
   const spec = MODEL_SPECS[group.type]!;
-  const gltf = useGLTF(modelUrl(spec.file));
+  const gltf = useLoader(AssetGLTFLoader, optimizedUrl(modelUrl(spec.file)));
   const parts = useMemo(() => prepareModel(group.type, spec, theme, gltf.scene), [group.type, spec, theme, gltf.scene]);
   // Development: measure the model as drawn and compare it with the collision table.
   useMemo(() => {
@@ -133,5 +134,5 @@ export function FurnitureKit({ groups, theme, floor = 0 }: Props) {
 
 /** Starts loading every model, so the first floor does not wait on them. */
 export function preloadModels(): void {
-  for (const spec of [...Object.values(MODEL_SPECS), ...Object.values(DECOR_SPECS)]) if (spec) useGLTF.preload(modelUrl(spec.file));
+  for (const spec of [...Object.values(MODEL_SPECS), ...Object.values(DECOR_SPECS)]) if (spec) useLoader.preload(AssetGLTFLoader, optimizedUrl(modelUrl(spec.file)));
 }

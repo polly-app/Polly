@@ -33,9 +33,11 @@ export type BlobOptions = {
   radius?: number;
   /** Where the ground is: "surface" (outdoor walkable surface, default) or "feet" (the given y). */
   ground?: "surface" | "feet";
+  /** False while the character isn't drawn (a cached floor kept hidden): no blob then. */
+  visible?: () => boolean;
 };
 
-type Blob = { get: () => BlobPosition; radius: number; ground: "surface" | "feet"; weight: number };
+type Blob = { get: () => BlobPosition; radius: number; ground: "surface" | "feet"; weight: number; visible?: () => boolean };
 
 const blobs = new Map<string, Blob>();
 const mat = new Matrix4();
@@ -46,7 +48,7 @@ export const BLOB_ALPHA = 0.35;
 /** Registers (or replaces) the blob of a character. `getPosition` returns its feet, world space. */
 export function registerBlob(id: string, getPosition: () => BlobPosition, opts: BlobOptions = {}): void {
   const prev = blobs.get(id);
-  blobs.set(id, { get: getPosition, radius: opts.radius ?? 0.5, ground: opts.ground ?? "surface", weight: prev?.weight ?? 1 });
+  blobs.set(id, { get: getPosition, radius: opts.radius ?? 0.5, ground: opts.ground ?? "surface", weight: prev?.weight ?? 1, visible: opts.visible });
 }
 
 export function unregisterBlob(id: string): void {
@@ -118,6 +120,7 @@ export function BlobShadows() {
     const a = alpha.array as Float32Array;
     let n = 0;
     for (const blob of blobs.values()) {
+      if (blob.visible && !blob.visible()) continue;
       const p = blob.get();
       const target = 1 - cascadeWeightAt(p);
       blob.weight = stepBlobWeight(blob.weight, target, step);

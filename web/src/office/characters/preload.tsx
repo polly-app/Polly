@@ -18,10 +18,7 @@ import { Component, type ReactNode, use, useState } from "react";
 import { type Camera, Group, type Mesh, type Scene, type WebGLRenderer } from "three";
 import { clone as cloneSkinned } from "three/examples/jsm/utils/SkeletonUtils.js";
 import type { GLTF } from "three/examples/jsm/loaders/GLTFLoader.js";
-import { prewarmInterior } from "../interior/prewarm";
 import { rosterStore } from "../interior/roster";
-import { themeStore } from "../interior/themeStore";
-import type { Theme } from "../interior/themes";
 import { avatarById, avatarUrl, CLIP_NAMES, clipUrl, type Gender } from "./catalog";
 import { avatarsInUse } from "./appearance";
 import { AssetGLTFLoader, configureLoaders } from "./loaders";
@@ -84,24 +81,10 @@ function Preload() {
   const urls = [...avatars.map(avatarUrl), ...genders.flatMap((g) => CLIP_NAMES.map((c) => clipUrl(g, c)))];
   const gltfs = useLoader(AssetGLTFLoader, urls);
   use(warmOnce(urls.join("|"), gl, scene, camera, gltfs.slice(0, avatars.length)));
-  registerThemeWarmup(gl, scene, camera);
   return null;
 }
 
-/**
- * Theme_Switch: warm the new Theme's interior materials before the store commits it, through the
- * `beforeThemeSwitch` hook of task 16.4 (interior group). Characters look the same in every Theme,
- * so their programs need nothing new. Registered only if the store has the hook.
- */
-let themeHooked = false;
-function registerThemeWarmup(gl: WebGLRenderer, scene: Scene, camera: Camera) {
-  if (themeHooked) return;
-  const store = themeStore as typeof themeStore & { beforeThemeSwitch?: (hook: (theme: Theme) => Promise<void>) => () => void };
-  if (!store.beforeThemeSwitch) return; // integration: present once task 16.4 lands.
-  themeHooked = true;
-  // Registered for the page's life, like the Explorer it loads with.
-  store.beforeThemeSwitch((theme) => prewarmInterior(gl, scene, camera, theme));
-}
+// Theme_Switch warm-up is registered once by interior/InteriorRuntime (beforeThemeSwitch).
 
 /** A failed preload only means characters load and compile on first use. */
 class PreloadBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {

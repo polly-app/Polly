@@ -4,13 +4,14 @@
 //
 // Coordinates are HQ-local with y up from the HQ base; the group lifts everything to the floor.
 
-import { useGLTF } from "@react-three/drei";
+import { useLoader } from "@react-three/fiber";
 import { Component, type ReactNode, Suspense, useMemo } from "react";
 import { CylinderGeometry, Matrix4, Quaternion, Vector3 } from "three";
 import { selectDecor } from "./decorLayout";
 import { floorY } from "./dimensions";
 import { Instances, withScreenUV } from "./FurnitureKit.tsx";
 import { screenMaterial } from "./screens";
+import { AssetGLTFLoader, optimizedUrl } from "../characters/loaders";
 import { DECOR_SPECS, type DecorName, modelUrl, prepareModel } from "./modelKit";
 import { surfaceMaterial } from "./surfaces";
 import type { Theme } from "./themes";
@@ -20,7 +21,7 @@ const CORD = new CylinderGeometry(0.006, 0.006, 1, 6, 1);
 
 function Kind({ name, matrices, theme }: { name: DecorName; matrices: number[][]; theme: Theme }) {
   const spec = DECOR_SPECS[name];
-  const gltf = useGLTF(modelUrl(spec.file));
+  const gltf = useLoader(AssetGLTFLoader, optimizedUrl(modelUrl(spec.file)));
   const parts = useMemo(() => prepareModel(`decor:${name}`, spec, theme, gltf.scene), [name, spec, theme, gltf.scene]);
   return (
     <>
