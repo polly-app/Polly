@@ -271,3 +271,15 @@ export function patchGeometry(layout: FloorLayout): Partial<Record<Finish, Buffe
 
 /** A plain quad helper for tests and callers that need an empty geometry. */
 export const EMPTY = new BufferGeometry().setAttribute("position", new Float32BufferAttribute([], 3));
+
+const coreBodies = new Map<string, BufferGeometry>();
+
+/** The Core's blocks (from `coreBlockers`) as one merged geometry, resting on y = 0. */
+export function coreGeometry(plate: Plate, blocks: readonly { rect: Rect; height: number }[]): BufferGeometry {
+  const key = `${plate.index}:${blocks[0]?.height ?? 0}`;
+  const hit = coreBodies.get(key);
+  if (hit) return hit;
+  const g = merge(blocks.map(({ rect, height }) => box(rect.x0, rect.x1, 0, height, rect.z0, rect.z1)))!;
+  coreBodies.set(key, g);
+  return g;
+}

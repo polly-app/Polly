@@ -36,6 +36,9 @@ import type { Theme } from "./themes";
 import { useTheme } from "./themeStore";
 import { WallScreen } from "./WallScreen";
 
+/** Name of the group that holds the interior (the dev panel counts its draw calls). */
+export const INTERIOR_ROOT = "hq-interior";
+
 /** A floor that has not said it is ready after this long counts as ready, so a ride never hangs. */
 const READY_FALLBACK_MS = 5000;
 
@@ -89,7 +92,7 @@ function FloorInterior({ level, seed, theme, dollhouse }: { level: number; seed:
     <group>
       <FloorShell plate={plateFor(level)} layout={layout} theme={theme} ceilingVisible={!dollhouse} />
       <FurnitureKit groups={groups} theme={theme} floor={floorY(level, 0)} />
-      <FloorShade layout={layout} plate={plateFor(level)} />
+      <FloorShade layout={layout} plate={plateFor(level)} theme={theme} />
       <DressingLayer layout={layout} theme={theme} />
       <Decor layout={layout} theme={theme} dollhouse={dollhouse} />
       {level === CEO_LEVEL && <WallScreen layout={layout} theme={theme} />}
@@ -115,7 +118,7 @@ export function Interior() {
   if (level === AMENITY_LEVEL && !amenityListed(amenity, level)) return null;
   return (
     <InteriorBoundary>
-      <group position={[HQ.x, HQ.baseY, HQ.z]} rotation-y={HQ.ry}>
+      <group name={INTERIOR_ROOT} position={[HQ.x, HQ.baseY, HQ.z]} rotation-y={HQ.ry}>
         <FloorInterior key={floorKey(level, seed, theme)} level={level} seed={seed} theme={theme} dollhouse={dollhouse} />
       </group>
     </InteriorBoundary>

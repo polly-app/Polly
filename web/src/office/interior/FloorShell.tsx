@@ -17,7 +17,7 @@ import { baseFinish } from "./floorZones";
 import { LEAF_H } from "./Lift";
 import { panelPosts, wallLineCorners } from "./panelPosts";
 import { octagonPlate, partitionGeometry, POST_SIZE, sillGeometry } from "./shellGeometry";
-import { columnGeometry, coreCladding, fixtureGeometry, patchGeometry, raftGeometry, soffitGeometry } from "./shellFinish";
+import { columnGeometry, coreCladding, coreGeometry, fixtureGeometry, patchGeometry, raftGeometry, soffitGeometry } from "./shellFinish";
 import { shellMaterial } from "./shellMaterials";
 import { themedMaterial, UNIT_BOX } from "./sharedGfx";
 import { CEO_LEVEL, type Plate } from "./specialFloors";
@@ -96,16 +96,7 @@ export function FloorShell({ plate, layout, theme, ceilingVisible = true }: Prop
 
       {/* Structure: corner columns, the Core in plaster and its cladding. */}
       <mesh geometry={columns} material={shellMaterial(theme, "column")} position={[0, floor, 0]} receiveShadow />
-      {core.map((b, i) => (
-        <mesh
-          key={`core-${i}`}
-          geometry={UNIT_BOX}
-          material={plaster}
-          position={[(b.rect.x0 + b.rect.x1) / 2, floor + b.height / 2, (b.rect.z0 + b.rect.z1) / 2]}
-          scale={[b.rect.x1 - b.rect.x0, b.height, b.rect.z1 - b.rect.z0]}
-          receiveShadow
-        />
-      ))}
+      <mesh geometry={coreGeometry(plate, core)} material={plaster} position={[0, floor, 0]} receiveShadow />
       <mesh geometry={clad.slats} material={shellMaterial(theme, "slats")} position={[0, floor, 0]} />
       <mesh geometry={clad.dark} material={shellMaterial(theme, "dark")} position={[0, floor, 0]} />
       <mesh geometry={clad.frame} material={shellMaterial(theme, "bronze")} position={[0, floor, 0]} />

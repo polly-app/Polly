@@ -60,9 +60,21 @@ export function dumpBounds(): string {
 }
 
 /** Draw calls and triangles of the last rendered frame. */
-export function renderStats(): { calls: number; triangles: number; programs: number } {
+export function renderStats(): { calls: number; triangles: number; programs: number; interiorMeshes: number; interiorTriangles: number } {
   const info = devRenderer.gl?.info;
-  return { calls: info?.render.calls ?? 0, triangles: info?.render.triangles ?? 0, programs: info?.programs?.length ?? 0 };
+  // The interior's own share: visible meshes under its root (one draw call each, about) and their
+  // triangles (instanced meshes count every instance).
+  let meshes = 0;
+  let tris = 0;
+  const root = devRenderer.scene?.getObjectByName("hq-interior");
+  root?.traverseVisible((o) => {
+    const m = o as unknown as { isMesh?: boolean; geometry?: { index: { count: number } | null; getAttribute(n: string): { count: number } | undefined }; count?: number; isInstancedMesh?: boolean };
+    if (!m.isMesh || !m.geometry) return;
+    meshes += 1;
+    const n = (m.geometry.index ? m.geometry.index.count : (m.geometry.getAttribute("position")?.count ?? 0)) / 3;
+    tris += n * (m.isInstancedMesh ? (m.count ?? 1) : 1);
+  });
+  return { calls: info?.render.calls ?? 0, triangles: info?.render.triangles ?? 0, programs: info?.programs?.length ?? 0, interiorMeshes: meshes, interiorTriangles: Math.round(tris) };
 }
 
 type PhotoView = { x: number; y: number; z: number; tx: number; ty: number; tz: number; fov?: number };

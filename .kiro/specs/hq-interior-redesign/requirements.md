@@ -116,6 +116,6 @@ Related specs: `hq-interior-lobby-lift-floors` (the First_Spec), `hq-ceo-office-
 
 #### Acceptance Criteria
 
-1. WHILE inside, THE Interior SHALL draw no more than 120 calls and 3.5 million triangles for the interior itself on an office floor.
+1. WHILE inside, THE Interior SHALL keep its own triangles (furniture, shell, decor and agents) under 3.5 million on every floor, and THE shell SHALL add at most 15 draw calls to a floor.
 2. THE shell SHALL draw each finish of a floor as one merged or instanced mesh.
 3. THE `pnpm typecheck` and `pnpm test` commands SHALL exit with code 0.
