@@ -88,8 +88,8 @@ Language: TypeScript (vitest + fast-check) for `web/`, Swift for `apps/macos`. E
     - One-line mount of `<PerfRoot />`; no logic in `OfficeScene.tsx`
     - _Requirements: 1.1, 1.6, 2.5_
 
-- [ ] 4. Group D: 120 Hz investigation
-  - [ ] 4.1 Add the public-API display rate method in `apps/macos/Polly/Web/WebSurface.swift`
+- [x] 4. Group D: 120 Hz investigation
+  - [x] 4.1 Add the public-API display rate method in `apps/macos/Polly/Web/WebSurface.swift`
     - While the office surface is visible on a screen with `NSScreen.maximumFramesPerSecond == 120`, run `NSView.displayLink(target:selector:)` with `preferredFrameRateRange` (min 80, max 120, preferred 120); stop it when hidden
     - Do not add private WebKit preferences; record any private method only in the design's "Decisions recorded during implementation"
     - _Requirements: 4.1, 4.2, 4.3, 4.4_
@@ -377,7 +377,7 @@ Language: TypeScript (vitest + fast-check) for `web/`, Swift for `apps/macos`. E
     - File `explore/__tests__/mouseFilter.property.test.ts`; event streams with random warp insertion
     - **Property 20: Mouse filter conserves user motion**
     - **Validates: Requirements 23.1, 23.2, 23.3**
-  - [ ] 22.3 Remove warp suppression in `apps/macos/Polly/Features/Office/MouseRecenter.swift`
+  - [x] 22.3 Remove warp suppression in `apps/macos/Polly/Features/Office/MouseRecenter.swift`
     - Use `CGEventSource(stateID: .combinedSessionState)` with `localEventsSuppressionInterval = 0` before `CGWarpMouseCursorPosition`; report the warp offset `{dx, dy}` as a field on the existing recentre message (no new message type)
     - _Requirements: 23.1, 23.4, 25.5_
   - [ ] 22.4 Feed `mouseFilter` from `explore/input.ts`

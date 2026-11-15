@@ -17,6 +17,8 @@ final class OfficeModel {
     func sendVisible(_ visible: Bool) {
         guard let webView else { return }
         WebSurfaces.send(["type": "office.setVisible", "visible": visible], to: webView)
+        // The scene animates while shown: let it run at the screen's full rate (120 Hz on ProMotion).
+        (webView as? SurfaceWebView)?.wantsHighFrameRate = visible
     }
 
     /// Hands keyboard focus back to the 3D view so WASD keeps working after a toolbar click.
