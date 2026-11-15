@@ -117,7 +117,7 @@ export function buildPalette(theme: Theme): Palette {
     chair: hex("#34363c"),
     monitor: hex("#1c1d21"),
     screen: mix(brand.blue, brand.white, 0.15),
-    sofa: mix(brand.purple, "#4a4a55", 0.78),
+    sofa: mix(brand.purple, "#56535f", 0.88),
     sofaAlt: hex("#c9b9a0"),
     counter: hex("#f1eee8"),
     tableTop: hex("#c8a578"),
@@ -141,7 +141,7 @@ export function buildPalette(theme: Theme): Palette {
     wood: hex("#a57c55"),
     metal: hex("#2b2c30"),
     lamp: hex("#fffaf0"),
-    booth: mix(brand.purple, "#3f3d48", 0.8),
+    booth: hex("#4a5052"),
     book: hex("#8a5a4a"),
     glass: hex("#d7e8ee"),
   };

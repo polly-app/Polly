@@ -68,7 +68,7 @@ function ReadyProbe({ level }: { level: number }) {
   return null;
 }
 
-function FloorInterior({ level, seed, theme }: { level: number; seed: number; theme: Theme }) {
+function FloorInterior({ level, seed, theme, dollhouse }: { level: number; seed: number; theme: Theme; dollhouse: boolean }) {
   const layout = useMemo(() => layoutFor(level, seed), [level, seed]);
   const groups = useMemo(() => buildInstanceGroups(layout), [layout]);
 
@@ -85,7 +85,7 @@ function FloorInterior({ level, seed, theme }: { level: number; seed: number; th
 
   return (
     <group>
-      <FloorShell plate={plateFor(level)} layout={layout} theme={theme} />
+      <FloorShell plate={plateFor(level)} layout={layout} theme={theme} ceilingVisible={!dollhouse} />
       <FurnitureKit groups={groups} theme={theme} floor={floorY(level, 0)} />
       <FloorShade layout={layout} plate={plateFor(level)} />
       {level === CEO_LEVEL && <WallScreen layout={layout} theme={theme} />}
@@ -102,7 +102,7 @@ function FloorInterior({ level, seed, theme }: { level: number; seed: number; th
 }
 
 export function Interior() {
-  const { active, level, seed } = useInterior();
+  const { active, level, seed, dollhouse } = useInterior();
   const theme = useTheme();
   const amenity = useAmenity();
   if (!active) return null;
@@ -112,7 +112,7 @@ export function Interior() {
   return (
     <InteriorBoundary>
       <group position={[HQ.x, HQ.baseY, HQ.z]} rotation-y={HQ.ry}>
-        <FloorInterior key={floorKey(level, seed, theme)} level={level} seed={seed} theme={theme} />
+        <FloorInterior key={floorKey(level, seed, theme)} level={level} seed={seed} theme={theme} dollhouse={dollhouse} />
       </group>
     </InteriorBoundary>
   );

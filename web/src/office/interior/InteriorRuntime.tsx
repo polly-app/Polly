@@ -15,11 +15,12 @@ import { playerControl, playerPose } from "../explore/Explorer";
 import { modeStore } from "../explore/mode";
 import { detailCull } from "../world/detailCull";
 import { LIFT_CABIN_ZONE, RIDE_STAND } from "./dimensions";
+import { CUT_OFF, CUT_PLANE, cutConstant } from "./cutPlane";
 import { deskStore } from "./deskStore";
 import { devRenderer } from "./devRenderer";
 import { entranceCrossing } from "./entrance";
 import { rectContains } from "./geom";
-import { localToWorld, localYawToWorld, worldToLocal } from "./hqFrame";
+import { HQ, localToWorld, localYawToWorld, worldToLocal } from "./hqFrame";
 import { interiorSession, interiorStore, type RideInfo, useInterior } from "./interiorStore";
 import { nearestWalkable, isInteriorWalkable } from "./interiorWalkable";
 import { RIDE, rideAdvance, rideSample } from "./ride";
@@ -49,6 +50,19 @@ export function InteriorRuntime() {
   const inZone = useRef(false);
   const run = useRef<RideRun | null>(null);
   const lastSeed = useRef(seed);
+
+  // The Dollhouse is the world view while inside: mirror it into the interior store.
+  useEffect(() => {
+    const sync = () => interiorStore.setDollhouse(interiorStore.get().active && modeStore.get() === "world");
+    sync();
+    const offMode = modeStore.subscribe(sync);
+    const offInterior = interiorStore.subscribe(sync);
+    return () => {
+      offMode();
+      offInterior();
+      CUT_PLANE.constant = CUT_OFF;
+    };
+  }, []);
 
   // Desks follow the roster, the seed and the player's floor for as long as the scene is up, and
   // the demo agents now and then start or finish a piece of work.
@@ -141,6 +155,8 @@ export function InteriorRuntime() {
         interiorStore.exit();
       }
     }
+    // The Dollhouse cut: the tower above the current floor's ceiling is clipped away.
+    CUT_PLANE.constant = cutConstant(state.active && state.dollhouse, state.level, HQ.baseY);
     if (!state.active) return;
     detailCull.update(playerPose.x, playerPose.z);
 

@@ -2,12 +2,14 @@ import { OrbitControls } from "@react-three/drei";
 import { Canvas, useFrame } from "@react-three/fiber";
 import { type ComponentRef, lazy, Suspense, useEffect, useRef, useState } from "react";
 import { subscribe as onBridge } from "../shared/bridge";
-import { MathUtils } from "three";
+import { MathUtils, Vector3 } from "three";
 import { attachWindowKeys, exploreInput } from "./explore/input";
 import { ExploreBoundary, Explorer } from "./explore/Explorer";
 import { Hud } from "./explore/Hud";
 import { modeStore, useAvailability, useFlying, useMode, wireBridge } from "./explore/mode";
+import { DOLLHOUSE, dollhouseCenter } from "./interior/dollhouse";
 import { Interior } from "./interior/Interior";
+import { interiorSession, useInterior } from "./interior/interiorStore";
 import { InteriorFill } from "./interior/InteriorFill";
 import { InteriorRuntime } from "./interior/InteriorRuntime";
 import { Tablet } from "./interior/Tablet";
@@ -39,12 +41,29 @@ const MAX_DISTANCE = 560;
 const PAN_RADIUS = 230;
 const INITIAL_TARGET: [number, number, number] = [0, 4, 0];
 
-/** Keeps the orbit target over the island and the camera above the ground and the sea. */
+/**
+ * Keeps the orbit target over the island and the camera above the ground and the sea. In the
+ * Dollhouse (world view inside the HQ) it keeps the target on the current floor instead.
+ */
 function CameraBounds({ controls }: { controls: React.RefObject<OrbitControlsImpl | null> }) {
+  const centre = useRef(new Vector3());
   useFrame(() => {
     const c = controls.current;
     if (!c || !c.enabled) return;
     const t = c.target;
+    if (interiorSession.active) {
+      dollhouseCenter(interiorSession.level, centre.current);
+      const dx = t.x - centre.current.x;
+      const dz = t.z - centre.current.z;
+      const d = Math.hypot(dx, dz);
+      if (d > DOLLHOUSE.targetRadius) {
+        const k = DOLLHOUSE.targetRadius / d;
+        t.x = centre.current.x + dx * k;
+        t.z = centre.current.z + dz * k;
+      }
+      t.y = centre.current.y;
+      return;
+    }
     const d = Math.hypot(t.x, t.z);
     if (d > PAN_RADIUS) {
       const k = PAN_RADIUS / d;
@@ -67,6 +86,7 @@ function IslandWorld() {
   const mode = useMode();
   const availability = useAvailability();
   const flying = useFlying();
+  const inside = useInterior().active;
   // The orbit camera runs in world view (once the fly-out has landed), and until the player has
   // loaded. It stays mounted so its state survives the trip; the explorer moves its target.
   const orbit = availability !== "ready" || (mode === "world" && !flying);
@@ -119,12 +139,13 @@ function IslandWorld() {
             rotateSpeed={0.55}
             zoomSpeed={0.8}
             panSpeed={0.8}
-            zoomToCursor
+            zoomToCursor={!inside}
             screenSpacePanning={false}
-            minDistance={MIN_DISTANCE}
-            maxDistance={MAX_DISTANCE}
-            minPolarAngle={0.12}
-            maxPolarAngle={1.52}
+            enablePan={!inside}
+            minDistance={inside ? DOLLHOUSE.minDistance : MIN_DISTANCE}
+            maxDistance={inside ? DOLLHOUSE.maxDistance : MAX_DISTANCE}
+            minPolarAngle={inside ? DOLLHOUSE.minPolarAngle : 0.12}
+            maxPolarAngle={inside ? DOLLHOUSE.maxPolarAngle : 1.52}
       />
       <CameraBounds controls={controls} />
     </>
@@ -154,7 +175,13 @@ export function OfficeScene() {
   }, []);
   return (
     <div style={{ position: "relative", width: "100%", height: "100%" }}>
-      <Canvas frameloop={visible ? "always" : "never"} shadows="soft" dpr={[1, 2]} gl={{ toneMapping: TONE_MAPPING, toneMappingExposure: EXPOSURE }} camera={{ position: [270, 170, 270], fov: 42, near: 0.3, far: 30000 }}>
+      <Canvas
+        onCreated={({ gl }) => {
+          // The HQ's materials clip against the Dollhouse cut plane.
+          gl.localClippingEnabled = true;
+        }}
+        frameloop={visible ? "always" : "never"}
+        shadows="soft" dpr={[1, 2]} gl={{ toneMapping: TONE_MAPPING, toneMappingExposure: EXPOSURE }} camera={{ position: [270, 170, 270], fov: 42, near: 0.3, far: 30000 }}>
         <IslandWorld />
       </Canvas>
       <Hud />

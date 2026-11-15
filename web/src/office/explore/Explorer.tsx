@@ -29,6 +29,7 @@ import { modeStore } from "./mode";
 import { createPlayer, type Locomotion, locomotionFor, NO_INPUT, realWorld, stepPlayer } from "./movement";
 import { findSpawn, surfaceHeight } from "./walkable";
 import { CAMERA_BLEND_TIME, INTERIOR_CAM, RIDE_CAM } from "../interior/dimensions";
+import { DOLLHOUSE, dollhouseCenter } from "../interior/dollhouse";
 import { interiorRayWorld } from "../interior/interiorRayWorld";
 import { type CameraTarget, interiorSession } from "../interior/interiorStore";
 import { interiorWorld } from "../interior/interiorWorld";
@@ -112,7 +113,7 @@ export function Explorer() {
   const controls = useThree((s) => s.controls) as unknown as OrbitLike | null;
 
   const v = useMemo(
-    () => ({ head: new Vector3(), pivot: new Vector3(), back: new Vector3(), look: new Vector3(), tmp: new Vector3() }),
+    () => ({ head: new Vector3(), pivot: new Vector3(), back: new Vector3(), look: new Vector3(), tmp: new Vector3(), doll: new Vector3() }),
     [],
   );
   const follow = useRef({ dist: CAM.defaultDist as number, lastLookInput: -Infinity, initialised: false });
@@ -138,7 +139,7 @@ export function Explorer() {
         ? controls.target.clone()
         : camera.getWorldDirection(new Vector3()).multiplyScalar(camera.position.distanceTo(head)).add(camera.position);
     const from = rigFrom(head, camera.position);
-    const to = kind === "in" ? rig.current.dist : FLIGHT.outDist;
+    const to = kind === "in" ? rig.current.dist : interiorSession.active ? DOLLHOUSE.dist : FLIGHT.outDist;
     if (kind === "in") {
       // Arrive behind the character, looking where it faces.
       rig.current = { ...defaultRig(player.current.yaw), dist: rig.current.dist };
@@ -354,9 +355,19 @@ export function Explorer() {
       const mid = mixRig(f.from, to, k);
       const base = v.tmp.copy(target).lerp(v.pivot, k);
       backDirection(mid.yaw, mid.pitch, v.back);
-      const d = Math.min(mid.dist, Math.max(clearDistance(base, v.back, mid.dist), fl.dist));
+      const d = Math.min(mid.dist, Math.max(clearDistance(base, v.back, mid.dist, rw), fl.dist));
       camera.position.copy(base).addScaledVector(v.back, d);
       v.look.copy(f.fromLook).lerp(v.pivot, kLook);
+    } else if (interiorSession.active) {
+      // Out to the Dollhouse: up over the current floor, looking down at its middle. The tower
+      // above the floor is clipped away, so nothing is in the way.
+      const centre = dollhouseCenter(interiorSession.level, v.doll);
+      const to: Rig = { yaw: r.yaw, pitch: DOLLHOUSE.pitch, dist: DOLLHOUSE.dist };
+      const mid = mixRig(f.from, to, k);
+      backDirection(mid.yaw, mid.pitch, v.back);
+      const base = v.tmp.copy(target).lerp(centre, k);
+      camera.position.copy(base).addScaledVector(v.back, mid.dist);
+      v.look.copy(f.fromLook).lerp(centre, kLook);
     } else {
       const to: Rig = { yaw: r.yaw, pitch: FLIGHT.outPitch, dist: FLIGHT.outDist };
       const mid = mixRig(f.from, to, k);
@@ -372,7 +383,7 @@ export function Explorer() {
       settled.current = f.kind === "in" ? "follow" : "orbit";
       if (f.kind === "in") armMouseLook();
       if (f.kind === "out" && controls) {
-        controls.target.copy(target);
+        controls.target.copy(interiorSession.active ? dollhouseCenter(interiorSession.level, v.doll) : target);
         controls.update();
         follow.current.initialised = false;
       }

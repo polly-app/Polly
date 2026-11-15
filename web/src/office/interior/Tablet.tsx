@@ -30,11 +30,12 @@ function focusedEntryLevel(): number | null {
 }
 
 export function Tablet() {
-  const { active, level, tablet, top, newFloors } = useInterior();
+  const { active, level, tablet, top, newFloors, dollhouse } = useInterior();
   const amenity = useAmenity();
   const roster = useRoster();
   const { assignment } = useDeskState();
-  const shown = active && tablet.shown;
+  // The Dollhouse looks down on the floor from outside the lift: no tablet there.
+  const shown = active && tablet.shown && !dollhouse;
 
   const entries = useMemo(
     () =>
