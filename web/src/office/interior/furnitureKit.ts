@@ -1,16 +1,20 @@
-// The furniture kit: one merged, vertex-coloured geometry per furniture type, built from the
-// palette of a theme and cached per theme for the whole session (never disposed), plus the pure
-// `buildInstanceGroups` that turns a layout into one instance list per type.
+// The furniture kit: every furniture type built from parts, grouped by the surface each part is
+// made of (oak, walnut, lacquer, metal, fabric, ... see surfaces.ts), one merged geometry per
+// surface with UVs in metres, cached per theme for the whole session (never disposed), plus the
+// pure `buildInstanceGroups` that turns a layout into one instance list per type. Larger parts
+// get rounded edges, so the pieces catch the light like real furniture.
 //
 // Every geometry is centred on its footprint with y = 0 on the floor, and faces its local +z (a
 // sofa's seat, a screen, an arcade cabinet's screen; a desk's modesty panel and a chair's open
 // side). Sizes come from `FURNITURE_SIZE` and triangle limits from `FURNITURE_TRIANGLES`.
 
-import { BoxGeometry, BufferGeometry, CylinderGeometry, Float32BufferAttribute, IcosahedronGeometry, MeshStandardMaterial, type Color } from "three";
+import { BoxGeometry, BufferGeometry, CylinderGeometry, Float32BufferAttribute, IcosahedronGeometry, type Color } from "three";
+import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { FURNITURE_SIZE } from "./furniture";
 import { paletteFor, type Palette } from "./palette";
 import { triangleCount } from "./shellGeometry";
+import { boxUV, type Surface, surfaceOfRole, TINTED } from "./surfaces";
 import type { Theme } from "./themes";
 import type { FloorLayout, FurnitureType } from "./types";
 
@@ -60,12 +64,21 @@ function paint(g: BufferGeometry, c: Color): BufferGeometry {
     colors[i * 3 + 2] = c.b;
   }
   g.setAttribute("color", new Float32BufferAttribute(colors, 3));
+  g.userData.color = c;
   return g;
 }
 
-/** A box given by its three extents (x, y, z ranges). 12 triangles. */
+/**
+ * A box given by its three extents (x, y, z ranges). Boxes at least 3 cm in every direction get
+ * rounded edges (a radius of up to 1.5 cm); thinner ones stay sharp (12 triangles).
+ */
 function cube(c: Color, [x0, x1]: Span, [y0, y1]: Span, [z0, z1]: Span): BufferGeometry {
-  return paint(new BoxGeometry(x1 - x0, y1 - y0, z1 - z0).translate((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2), c);
+  const w = x1 - x0;
+  const h = y1 - y0;
+  const d = z1 - z0;
+  const min = Math.min(w, h, d);
+  const g = min >= 0.03 ? new RoundedBoxGeometry(w, h, d, 2, Math.min(0.015, min * 0.3)) : new BoxGeometry(w, h, d);
+  return paint(g.translate((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2), c);
 }
 
 /** Four square legs at the corners of a w x d top, `inset` from the edge, `leg` wide, up to `top`. */
@@ -264,24 +277,53 @@ const BUILDERS: Record<FurnitureType, Builder> = {
   ],
 };
 
-export type Kit = { theme: Theme; geometries: Record<FurnitureType, BufferGeometry>; material: MeshStandardMaterial };
+/** One surface of a furniture type: a merged geometry drawn with that surface's material. */
+export type KitPart = { surface: Surface; geometry: BufferGeometry };
+
+export type Kit = {
+  theme: Theme;
+  /** The parts of each type, one per surface it uses. */
+  parts: Record<FurnitureType, KitPart[]>;
+  /** All the parts of each type merged into one (for measuring; not drawn). */
+  geometries: Record<FurnitureType, BufferGeometry>;
+};
 
 const kits = new Map<Theme, Kit>();
 
+const WHITE = { r: 1, g: 1, b: 1 } as Color;
+
 function buildKit(theme: Theme): Kit {
   const palette = paletteFor(theme);
+  const surfaceOf = surfaceOfRole(palette);
+  const parts = {} as Record<FurnitureType, KitPart[]>;
   const geometries = {} as Record<FurnitureType, BufferGeometry>;
   for (const type of FURNITURE_TYPES) {
     const { w, d, h } = FURNITURE_SIZE[type];
     const built = BUILDERS[type](palette, w, d, h);
-    // Boxes and cylinders are indexed, icosahedrons are not: merge them all as triangle soup.
-    const parts = built.map((g) => (g.index ? g.toNonIndexed() : g));
-    const merged = mergeGeometries(parts);
-    for (const part of new Set([...built, ...parts])) part.dispose();
-    if (!merged) throw new Error(`furnitureKit: could not merge the parts of ${type}`);
-    geometries[type] = merged;
+    const bySurface = new Map<Surface, BufferGeometry[]>();
+    for (const g of built) {
+      const surface = surfaceOf.get(g.userData.color as Color) ?? "painted";
+      // Textured surfaces take their colour from the map: their vertices go white.
+      if (!TINTED.has(surface)) paint(g, WHITE);
+      // Merge as triangle soup: boxes and cylinders are indexed, icosahedrons are not.
+      const soup = g.index ? g.toNonIndexed() : g;
+      if (soup !== g) g.dispose();
+      const list = bySurface.get(surface) ?? [];
+      list.push(soup);
+      bySurface.set(surface, list);
+    }
+    parts[type] = [];
+    for (const [surface, list] of bySurface) {
+      const merged = mergeGeometries(list);
+      list.forEach((g) => g.dispose());
+      if (!merged) throw new Error(`furnitureKit: could not merge the ${surface} parts of ${type}`);
+      parts[type].push({ surface, geometry: boxUV(merged) });
+    }
+    const all = mergeGeometries(parts[type].map((p) => p.geometry));
+    if (!all) throw new Error(`furnitureKit: could not merge the parts of ${type}`);
+    geometries[type] = all;
   }
-  return { theme, geometries, material: new MeshStandardMaterial({ vertexColors: true, roughness: 0.85, metalness: 0 }) };
+  return { theme, parts, geometries };
 }
 
 /**

@@ -7,6 +7,7 @@ import { type Camera, Group, InstancedMesh, Mesh, MeshBasicMaterial, type Scene,
 import { floorMaterial } from "./floorTextures";
 import { kitFor } from "./furnitureKit";
 import { glassMaterial, glowMaterial, themedMaterial, UNIT_BOX } from "./sharedGfx";
+import { surfaceMaterial, type Surface } from "./surfaces";
 import type { Theme } from "./themes";
 
 export async function prewarmInterior(gl: WebGLRenderer, scene: Scene, camera: Camera, theme: Theme): Promise<void> {
@@ -27,8 +28,9 @@ export async function prewarmInterior(gl: WebGLRenderer, scene: Scene, camera: C
     shade,
   ];
   for (const m of plain) group.add(new Mesh(UNIT_BOX, m));
+  const surfaces: Surface[] = ["oak", "walnut", "lacquer", "stone", "metal", "brass", "fabric", "ceramic", "leaf", "painted", "glow"];
   const instanced = [
-    new InstancedMesh(kit.geometries.desk, kit.material, 1),
+    ...surfaces.map((s) => new InstancedMesh(kit.geometries.desk, surfaceMaterial(theme, s), 1)),
     new InstancedMesh(UNIT_BOX, themedMaterial(theme, "mullion"), 1),
     new InstancedMesh(UNIT_BOX, glowMaterial(theme, "lamp"), 1),
   ];

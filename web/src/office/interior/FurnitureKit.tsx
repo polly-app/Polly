@@ -1,39 +1,127 @@
-// The furniture of one floor: one instanced mesh per furniture type, drawn with the kit of the
-// current theme. The geometries and the material are shared for the session; the only per-mount
-// resource is each mesh's instance buffer, which is freed on unmount.
+// The furniture of one floor. Every furniture type is drawn instanced: the code-built kit pieces
+// as one instanced mesh per surface (oak, metal, fabric, ...), and the types with a detailed
+// model (modelKit.ts) as one instanced mesh per model part. Monitors are split into three groups
+// so neighbouring desks show different screens. While a model loads, or if it fails, the type
+// falls back to its kit piece.
 //
-// `groups` come from `buildInstanceGroups(layout)`; `floor` is the floor surface height in the
-// parent group's frame (HQ-local, y up from the HQ base).
+// Geometries and materials are shared for the session; the only per-mount resources are the
+// instance buffers, freed on unmount. `groups` come from `buildInstanceGroups(layout)`; `floor`
+// is the floor surface height in the parent group's frame.
 
-import { useLayoutEffect, useRef } from "react";
-import { Matrix4, type InstancedMesh } from "three";
+import { useGLTF } from "@react-three/drei";
+import { Component, type ReactNode, Suspense, useLayoutEffect, useMemo, useRef } from "react";
+import { BufferGeometry, Float32BufferAttribute, type InstancedMesh, type Material, Matrix4 } from "three";
 import { type InstanceGroup, kitFor } from "./furnitureKit";
+import { MODEL_SPECS, modelUrl, prepareModel } from "./modelKit";
+import { SCREEN_VARIANTS, screenMaterial } from "./screens";
+import { surfaceMaterial } from "./surfaces";
 import type { Theme } from "./themes";
 
 type Props = { groups: readonly InstanceGroup[]; theme: Theme; floor?: number };
 
-function TypeMesh({ group, theme }: { group: InstanceGroup; theme: Theme }) {
+function Instances({ geometry, material, matrices }: { geometry: BufferGeometry; material: Material; matrices: readonly number[][] }) {
   const ref = useRef<InstancedMesh>(null);
-  const kit = kitFor(theme);
-
   useLayoutEffect(() => {
     const mesh = ref.current;
     if (!mesh) return;
     const m = new Matrix4();
-    group.matrices.forEach((elements, i) => mesh.setMatrixAt(i, m.fromArray(elements)));
+    matrices.forEach((elements, i) => mesh.setMatrixAt(i, m.fromArray(elements)));
     mesh.instanceMatrix.needsUpdate = true;
+    mesh.computeBoundingSphere();
     return () => mesh.dispose(); // the instance buffer only; geometry and material are shared
-  }, [group]);
+  }, [matrices]);
+  return <instancedMesh ref={ref} args={[geometry, material, matrices.length]} castShadow receiveShadow />;
+}
 
-  return <instancedMesh ref={ref} args={[kit.geometries[group.type], kit.material, group.matrices.length]} castShadow receiveShadow frustumCulled={false} />;
+function KitType({ group, theme }: { group: InstanceGroup; theme: Theme }) {
+  const parts = kitFor(theme).parts[group.type];
+  return (
+    <>
+      {parts.map((p) => (
+        <Instances key={`${p.surface}:${group.matrices.length}`} geometry={p.geometry} material={surfaceMaterial(theme, p.surface)} matrices={group.matrices} />
+      ))}
+    </>
+  );
+}
+
+/** Planar UVs across a screen's face (its x and y extent), so the canvas fills it edge to edge. */
+const screenUV = new WeakMap<BufferGeometry, BufferGeometry>();
+function withScreenUV(g: BufferGeometry): BufferGeometry {
+  let out = screenUV.get(g);
+  if (out) return out;
+  out = g.clone();
+  out.computeBoundingBox();
+  const b = out.boundingBox!;
+  const pos = out.getAttribute("position");
+  const uv = new Float32Array(pos.count * 2);
+  for (let i = 0; i < pos.count; i++) {
+    uv[i * 2] = (pos.getX(i) - b.min.x) / Math.max(b.max.x - b.min.x, 1e-6);
+    uv[i * 2 + 1] = (pos.getY(i) - b.min.y) / Math.max(b.max.y - b.min.y, 1e-6);
+  }
+  out.setAttribute("uv", new Float32BufferAttribute(uv, 2));
+  screenUV.set(g, out);
+  return out;
+}
+
+function ModelType({ group, theme }: { group: InstanceGroup; theme: Theme }) {
+  const spec = MODEL_SPECS[group.type]!;
+  const gltf = useGLTF(modelUrl(spec.file));
+  const parts = useMemo(() => prepareModel(group.type, theme, gltf.scene), [group.type, theme, gltf.scene]);
+  // Screens: one instanced mesh per variant, the placements dealt out in turn.
+  const variants = useMemo(() => {
+    const out: number[][][] = Array.from({ length: SCREEN_VARIANTS }, () => []);
+    group.matrices.forEach((m, i) => out[i % SCREEN_VARIANTS].push(m));
+    return out;
+  }, [group.matrices]);
+  return (
+    <>
+      {spec.keepKit && <KitType group={group} theme={theme} />}
+      {parts.map((p, i) =>
+        p.screen ? (
+          variants.map((list, v) =>
+            list.length ? <Instances key={`s${i}:${v}:${list.length}`} geometry={withScreenUV(p.geometry)} material={screenMaterial(v, theme)} matrices={list} /> : null,
+          )
+        ) : (
+          <Instances key={`${i}:${group.matrices.length}`} geometry={p.geometry} material={p.material} matrices={group.matrices} />
+        ),
+      )}
+    </>
+  );
+}
+
+/** Falls back to the kit piece if a model fails to load. */
+class ModelBoundary extends Component<{ fallback: ReactNode; children: ReactNode }, { failed: boolean }> {
+  state = { failed: false };
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+  componentDidCatch(error: unknown) {
+    console.error("[interior] a furniture model failed to load; using the kit piece", error);
+  }
+  render() {
+    return this.state.failed ? this.props.fallback : this.props.children;
+  }
 }
 
 export function FurnitureKit({ groups, theme, floor = 0 }: Props) {
   return (
     <group position={[0, floor, 0]}>
-      {groups.map((g) => (
-        <TypeMesh key={`${g.type}:${theme}:${g.matrices.length}`} group={g} theme={theme} />
-      ))}
+      {groups.map((g) => {
+        const kit = <KitType key={`k:${g.type}:${theme}`} group={g} theme={theme} />;
+        if (!MODEL_SPECS[g.type]) return kit;
+        return (
+          <ModelBoundary key={`m:${g.type}:${theme}`} fallback={kit}>
+            <Suspense fallback={kit}>
+              <ModelType group={g} theme={theme} />
+            </Suspense>
+          </ModelBoundary>
+        );
+      })}
     </group>
   );
+}
+
+/** Starts loading every model, so the first floor does not wait on them. */
+export function preloadModels(): void {
+  for (const spec of Object.values(MODEL_SPECS)) if (spec) useGLTF.preload(modelUrl(spec.file));
 }

@@ -2,12 +2,9 @@ import { describe, expect, it } from "vitest";
 import { FURNITURE_SIZE, FURNITURE_TRIANGLES } from "../furniture";
 import { buildInstanceGroups, FURNITURE_TYPES, kitFor, triangleCount } from "../furnitureKit";
 import { layoutFor } from "../layouts";
-import type { FurnitureType } from "../types";
-
-const NEW_TYPES: FurnitureType[] = ["executiveDesk", "wallScreen", "coffeeTable", "diningTable", "gameTable", "arcadeCabinet"];
 
 describe("furniture kit", () => {
-  it("has one geometry per furniture type within its triangle budget, and the six new types within 200", () => {
+  it("has one geometry per furniture type within its triangle budget", () => {
     for (const theme of ["default", "halloween"] as const) {
       const kit = kitFor(theme);
       for (const type of FURNITURE_TYPES) {
@@ -15,7 +12,6 @@ describe("furniture kit", () => {
         expect(tris, type).toBeGreaterThan(0);
         expect(tris, type).toBeLessThanOrEqual(FURNITURE_TRIANGLES[type]);
       }
-      for (const type of NEW_TYPES) expect(triangleCount(kit.geometries[type]), type).toBeLessThanOrEqual(200);
     }
     expect(Object.keys(FURNITURE_SIZE).sort()).toEqual([...FURNITURE_TYPES].sort());
   });

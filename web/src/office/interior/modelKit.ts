@@ -1,0 +1,248 @@
+// Detailed models for the furniture types that look best as real models: the sit-stand desks,
+// the ultrawide monitors, the mesh office chairs, the lounge chairs, coffee tables, plants and
+// shelving. Each model is turned so its front faces +z (the kit's convention), scaled into the
+// type's footprint from `FURNITURE_SIZE` (so layouts, collision and seating are unchanged), and
+// baked into parts: one geometry per material, ready to instance.
+//
+// Sources: Poly Haven (CC0) and Sketchfab (CC-BY, credited in public/models/interior/CREDITS.md).
+
+import { Box3, BufferGeometry, Float32BufferAttribute, Matrix4, type Material, type Mesh, type MeshStandardMaterial, type Object3D, Vector3 } from "three";
+import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
+import { FURNITURE_SIZE } from "./furniture";
+import { MONITOR_BASE_Y } from "./furnitureKit";
+import { onInteriorEnvMap, surfaceMaterial } from "./surfaces";
+import type { Theme } from "./themes";
+import type { FurnitureType } from "./types";
+
+const base = (import.meta.env?.BASE_URL ?? "./").replace(/\/?$/, "/");
+export const modelUrl = (name: string) => `${base}models/interior/${name}.glb`;
+
+export type ModelSpec = {
+  file: string;
+  /** "box" stretches the model into the footprint; "height" and "width" scale it uniformly. */
+  fit: "box" | "height" | "width";
+  /** Overrides of the footprint size from FURNITURE_SIZE. */
+  size?: { w?: number; h?: number; d?: number };
+  /** Turn about +y (radians) that makes the model face +z. */
+  yaw?: number;
+  /** Height above the floor (a monitor stands on its desk). */
+  y?: number;
+  /** Also draw the kit's own pieces (a planter box under model plants, a sofa under cushions). */
+  keepKit?: boolean;
+  /** Where copies of the model go relative to the placement, in its frame; one copy at the centre by default. */
+  copies?: { x: number; z: number; yaw?: number; scale?: number; y?: number }[];
+  /** Replaces or tweaks a material by its name in the file. */
+  material?: (name: string, m: MeshStandardMaterial, theme: Theme) => Material | null;
+};
+
+const Q = Math.PI / 2;
+
+/** Which types draw a model, and how. */
+export const MODEL_SPECS: Partial<Record<FurnitureType, ModelSpec>> = {
+  desk: {
+    file: "desk_sitstand",
+    fit: "box",
+    // The control panel is on the near edge (+z in the file); our desks put the person at -z.
+    yaw: Math.PI,
+    // The light laminate top becomes oak veneer.
+    material: (name, _m, theme) => (name === "wire_200200200" ? surfaceMaterial(theme, "oak") : null),
+  },
+  monitor: { file: "monitor_ultrawide", fit: "width", size: { w: 0.86 }, y: MONITOR_BASE_Y },
+  chair: { file: "office_chair", fit: "height", size: { h: 1.1 }, yaw: -Q },
+  armchair: { file: "lounge_chair", fit: "height", size: { h: 0.92 } },
+  coffeeTable: { file: "coffee_table", fit: "box", size: { h: 0.4 }, yaw: Q },
+  plant: { file: "plant_medium", fit: "height", size: { h: 1.0 } },
+  tallPlant: { file: "plant_large", fit: "height", size: { h: 1.85 } },
+  shelf: { file: "shelf_steel", fit: "box" },
+  planter: {
+    file: "plant_calathea",
+    fit: "height",
+    size: { h: 0.42 },
+    keepKit: true,
+    copies: [
+      { x: -0.5, z: 0, y: 0.45, yaw: 0.3 },
+      { x: 0, z: 0, y: 0.45, yaw: 2.1, scale: 1.15 },
+      { x: 0.5, z: 0, y: 0.45, yaw: 4.2 },
+    ],
+  },
+};
+
+/** One baked part of a model: geometry in the placement's frame and its material. */
+export type ModelPart = { geometry: BufferGeometry; material: Material; screen: boolean };
+
+/**
+ * A copy of a geometry with plain float attributes (position, normal, uv only). The compressed
+ * files store them as quantised integers, which would clamp anything baked into them.
+ */
+function floatCopy(src: BufferGeometry): BufferGeometry {
+  const g = new BufferGeometry();
+  for (const name of ["position", "normal", "uv"]) {
+    const a = src.getAttribute(name);
+    if (!a) continue;
+    const out = new Float32Array(a.count * a.itemSize);
+    for (let i = 0; i < a.count; i++) for (let k = 0; k < a.itemSize; k++) out[i * a.itemSize + k] = a.getComponent(i, k);
+    g.setAttribute(name, new Float32BufferAttribute(out, a.itemSize));
+  }
+  if (src.index) g.setIndex(src.index.clone());
+  return g;
+}
+
+/** Splits a non-indexed geometry into triangles facing +z (front) and the rest. */
+function splitByFacing(g: BufferGeometry): [BufferGeometry | null, BufferGeometry | null] {
+  const pos = g.getAttribute("position");
+  const names = ["position", "normal", "uv"].filter((n) => g.getAttribute(n));
+  const front: Record<string, number[]> = {};
+  const back: Record<string, number[]> = {};
+  for (const n of names) {
+    front[n] = [];
+    back[n] = [];
+  }
+  const a = new Vector3();
+  const b = new Vector3();
+  const c = new Vector3();
+  for (let i = 0; i + 2 < pos.count; i += 3) {
+    a.fromBufferAttribute(pos, i);
+    b.fromBufferAttribute(pos, i + 1);
+    c.fromBufferAttribute(pos, i + 2);
+    const nz = b.sub(a).cross(c.sub(a)).normalize().z;
+    const out = nz > 0.5 ? front : back;
+    for (const n of names) {
+      const attr = g.getAttribute(n);
+      for (let k = i; k < i + 3; k++) for (let j = 0; j < attr.itemSize; j++) out[n].push(attr.getComponent(k, j));
+    }
+  }
+  const make = (data: Record<string, number[]>) => {
+    if (data.position.length === 0) return null;
+    const out = new BufferGeometry();
+    for (const n of names) out.setAttribute(n, new Float32BufferAttribute(data[n], g.getAttribute(n).itemSize));
+    return out;
+  };
+  return [make(front), make(back)];
+}
+
+/** Strips lights, cameras and helpers, keeps meshes. */
+function meshesOf(root: Object3D): Mesh[] {
+  const out: Mesh[] = [];
+  root.updateMatrixWorld(true);
+  root.traverse((o) => {
+    if ((o as Mesh).isMesh) out.push(o as Mesh);
+  });
+  return out;
+}
+
+const prepared = new Map<string, ModelPart[]>();
+
+/**
+ * The parts of a type's model for a theme, from its loaded scene: turned, normalised to the
+ * footprint, with each copy baked in and parts sharing a material merged. Cached per (type, theme).
+ */
+export function prepareModel(type: FurnitureType, theme: Theme, scene: Object3D): ModelPart[] {
+  const key = `${type}:${theme}`;
+  const hit = prepared.get(key);
+  if (hit) return hit;
+  const spec = MODEL_SPECS[type]!;
+  const size = { ...FURNITURE_SIZE[type], ...spec.size };
+  const meshes = meshesOf(scene);
+
+  // Turn, then measure.
+  const turn = new Matrix4().makeRotationY(spec.yaw ?? 0);
+  const box = new Box3();
+  const v = new Vector3();
+  for (const mesh of meshes) {
+    const pos = mesh.geometry.getAttribute("position");
+    const m = new Matrix4().multiplyMatrices(turn, mesh.matrixWorld);
+    for (let i = 0; i < pos.count; i++) box.expandByPoint(v.fromBufferAttribute(pos, i).applyMatrix4(m));
+  }
+  const ext = box.getSize(new Vector3());
+  const centre = box.getCenter(new Vector3());
+  let sx: number;
+  let sy: number;
+  let sz: number;
+  if (spec.fit === "box") {
+    sx = size.w / ext.x;
+    sy = size.h / ext.y;
+    sz = size.d / ext.z;
+  } else {
+    const k = spec.fit === "height" ? size.h / ext.y : size.w / ext.x;
+    sx = sy = sz = k;
+  }
+  const normalise = new Matrix4()
+    .makeTranslation(0, spec.y ?? 0, 0)
+    .multiply(new Matrix4().makeScale(sx, sy, sz))
+    .multiply(new Matrix4().makeTranslation(-centre.x, -box.min.y, -centre.z))
+    .multiply(turn);
+
+  // Materials: the file's own, tweaked, or a replacement; all get the room environment map.
+  const materials = new Map<Material, Material>();
+  const materialOf = (src: Material): Material => {
+    let m = materials.get(src);
+    if (m) return m;
+    const std = src as MeshStandardMaterial;
+    const replaced = spec.material?.(src.name, std, theme) ?? null;
+    if (replaced) m = replaced;
+    else {
+      const c = std.clone();
+      if (theme === "halloween" && c.color) c.color.multiplyScalar(0.55);
+      onInteriorEnvMap((t) => {
+        c.envMap = t;
+        c.needsUpdate = true;
+      });
+      m = c;
+    }
+    materials.set(src, m);
+    return m;
+  };
+
+  const copies = spec.copies ?? [{ x: 0, z: 0 }];
+  const byMaterial = new Map<Material, BufferGeometry[]>();
+  for (const mesh of meshes) {
+    const src = Array.isArray(mesh.material) ? mesh.material[0] : mesh.material;
+    const mat = materialOf(src);
+    for (const c of copies) {
+      const place = new Matrix4()
+        .makeTranslation(c.x, c.y ?? 0, c.z)
+        .multiply(new Matrix4().makeRotationY(c.yaw ?? 0))
+        .multiply(new Matrix4().makeScale(c.scale ?? 1, c.scale ?? 1, c.scale ?? 1));
+      const g = floatCopy(mesh.geometry);
+      g.applyMatrix4(new Matrix4().multiplyMatrices(place, normalise).multiply(mesh.matrixWorld));
+      const list = byMaterial.get(mat) ?? [];
+      list.push(g.index ? g.toNonIndexed() : g);
+      byMaterial.set(mat, list);
+    }
+  }
+  // A screen mesh may wrap round the panel: only its forward-facing triangles (normal toward +z,
+  // the way the model faces) show the screen; the rest join the body.
+  const body = [...byMaterial.keys()].find((m) => m.name === "Body");
+  for (const [material, list] of [...byMaterial]) {
+    if (material.name !== "Screen") continue;
+    const front: BufferGeometry[] = [];
+    const back: BufferGeometry[] = [];
+    for (const g of list) {
+      const [f, b] = splitByFacing(g);
+      if (f) front.push(f);
+      if (b) back.push(b);
+      g.dispose();
+    }
+    byMaterial.set(material, front);
+    if (back.length) {
+      const target = body ?? material;
+      byMaterial.set(target, [...(target === material ? [] : (byMaterial.get(target) ?? [])), ...back]);
+    }
+  }
+  const parts: ModelPart[] = [];
+  for (const [material, list] of byMaterial) {
+    if (list.length === 0) continue;
+    const merged = list.length === 1 ? list[0] : mergeGeometries(list);
+    if (!merged) {
+      for (const g of list) parts.push({ geometry: g, material, screen: material.name === "Screen" });
+      continue;
+    }
+    if (merged !== list[0]) list.forEach((g) => g.dispose());
+    merged.computeBoundingSphere();
+    parts.push({ geometry: merged, material, screen: material.name === "Screen" });
+  }
+  prepared.set(key, parts);
+  return parts;
+}
+
+export const MODEL_TYPES = Object.keys(MODEL_SPECS) as FurnitureType[];
