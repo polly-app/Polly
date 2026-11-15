@@ -1,13 +1,13 @@
 // Hides far city detail while the player is inside the HQ.
 //
 // Meshes register themselves: whole objects (a road, a lot's street furniture) are shown or hidden
-// by `visible`; instanced meshes (trees, bushes) keep a master copy of their instance buffers and
-// have the kept instances written to the front with `count` cut down. `restore` puts every
+// by `visible`; instanced meshes keep a master copy of their instance buffers and have the kept
+// instances written to the front with `count` cut down. Trees and bushes are not registered here:
+// CullSystem applies the same gate (`anchor()`) to its own instance lists. `restore` puts every
 // buffer, count and flag back exactly. Terrain, water, sky, the HQ and every glass shell are never
 // registered, so the skyline and the ground stay.
 
 import { type InstancedMesh, type Object3D } from "three";
-import { type RefObject, useLayoutEffect } from "react";
 import { DETAIL_CULL_DISTANCE, DETAIL_CULL_STEP } from "../interior/dimensions";
 import { selectVisible } from "./detailCullCore";
 
@@ -122,17 +122,3 @@ export function createDetailCull(distance = DETAIL_CULL_DISTANCE, step = DETAIL_
 }
 
 export const detailCull = createDetailCull();
-
-/** Registers an instanced mesh (once its matrices are set) as culled city detail. */
-export function useDetailCull(ref: RefObject<InstancedMesh | null>, items: readonly { x: number; z: number }[], radius: number) {
-  useLayoutEffect(() => {
-    const mesh = ref.current;
-    if (!mesh || items.length === 0) return;
-    const xz = new Float32Array(items.length * 2);
-    items.forEach((it, i) => {
-      xz[i * 2] = it.x;
-      xz[i * 2 + 1] = it.z;
-    });
-    return detailCull.registerInstances(mesh, xz, radius);
-  }, [ref, items, radius]);
-}
