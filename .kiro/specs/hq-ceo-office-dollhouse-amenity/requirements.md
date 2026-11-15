@@ -35,7 +35,7 @@ First_Spec criteria are written as "First_Spec N.M" (requirement N, criterion M)
 | Amended | 6.9 (handled keys call `preventDefault`) | Also applies to the two Special_Floor keys. |
 | Amended | 7.4 (counter updates once per level between origin and destination) | The counter steps once per Floor_Entry between origin and destination (Requirement 4). The 3.0 s Ride_Duration is unchanged. |
 | Amended | 9.5, 11.6 (the 8-cell shell, `CELL_LINES`, `GLASS_HALF` and `CORE` fit every floor) | They fit Plate_0 only, which holds levels 0 to 25. Levels 26 and 27 have their own plates (Requirement 1). |
-| Amended | 11.7 (Palette is the only place that maps roles to Brand_Tokens) | The Palette holds one mapping per Theme. |
+| Amended | 11.4, 11.7, 18.1 (Palette colours from Brand_Tokens only) | The Palette holds one mapping per Theme and is the only place with colour values; material colours are defined there and the brand colours are accents. |
 | Amended | 12 (Dev_Panel) | Two controls are added: the Amenity_Setting toggle and the Theme switch. |
 | Amended | 16 (Floor_Label) | Special_Floor labels are fixed text. |
 | Amended | Design Properties 14, 17 and 18 and their test files | Updated for the entry-stepped counter and the Special_Floor keys (Requirement 17). |
@@ -317,13 +317,13 @@ The values below come from the clarify phase and from reading `world/Buildings.t
 #### Acceptance Criteria
 
 1. THE Palette module SHALL hold one mapping from every surface role to a colour for each Theme, and SHALL apply the mapping of the current Theme through `setPalette`.
-2. THE Palette mapping of the `default` Theme SHALL equal the Palette mapping of the First_Spec.
+2. THE Palette mapping of the `default` Theme SHALL keep the shell roles `floorStone`, `wall`, `ceiling` and `core` light (luminance above 0.5) and neutral (saturation below 0.3), so that the brand colours read as accents.
 3. THE Palette SHALL add the roles `statusBusy`, `statusIdle`, `screenBackground`, `screenText`, `pumpkin`, `pumpkinStem`, `cobweb` and the roles that the Special_Layout furniture needs, for both Themes.
-4. THE Palette SHALL build every colour of both Themes from Brand_Tokens only, with `Color.lerp`, `multiplyScalar` and `offsetHSL`, and with zero hex, RGB or HSL colour literals in any interior source file.
+4. THE Palette SHALL be the only interior TypeScript module that holds colour values. Brand colours come from Brand_Tokens; material colours (stone, oak, carpet, charcoal, glass) are defined in the Palette.
 5. THE halloween mapping SHALL give the roles `floor`, `wall`, `ceiling` and `core` a lower luminance than the `default` mapping gives the same roles.
 6. THE halloween mapping SHALL give the roles `floor`, `wall`, `ceiling` and `core` a hue within 30° of the hue of `brand.purple`.
 7. THE Palette module SHALL stay the only interior file that imports `shared/brand.ts`.
-8. WHILE Interior_Active is true, THE Fill_Light SHALL use the colour of the role `fill` of the current Theme and an intensity of 0.8 for `default` and 0.5 for `halloween`.
+8. WHILE Interior_Active is true, THE interior lights (an ambient fill and a soft key light from above, both always mounted so the light count never changes) SHALL use the colours of the roles `fill` and `lamp` of the current Theme, at intensities 0.3 and 0.9 for `default` and 0.16 and 0.45 for `halloween`.
 9. THE Fill_Light SHALL stay mounted for every Theme, so that the number of lights does not change when the Theme changes.
 10. THE Palette SHALL hold the status colours so that the Wall_Screen reads `statusBusy` and `statusIdle` from the Palette, and not from `brand.ts` directly.
 
@@ -334,8 +334,8 @@ The values below come from the clarify phase and from reading `world/Buildings.t
 #### Acceptance Criteria
 
 1. WHILE the Theme is `default`, THE Dressing_Selector SHALL return no Dressing_Prop.
-2. WHILE the Theme is `halloween`, THE Dressing_Selector SHALL return exactly one pumpkin for each furniture placement of type `desk`, `executiveDesk` or `receptionDesk` of the floor layout, positioned on the top surface of that placement.
-3. WHILE the Theme is `halloween`, THE Dressing_Selector SHALL return exactly one cobweb for each of the 8 vertices of the wall octagon of the Plate of the floor, placed at the ceiling height of the floor and turned toward the inside of the corner.
+2. WHILE the Theme is `halloween`, THE Dressing_Selector SHALL return exactly one pumpkin for each furniture placement of type `desk`, `executiveDesk` or `receptionDesk` of the floor layout, positioned on the top surface of that placement, and one larger pumpkin on the floor beside each `tallPlant`.
+3. WHILE the Theme is `halloween`, THE Dressing_Selector SHALL return exactly one cobweb for each of the 8 vertices of the wall octagon of the Plate of the floor and one for each of the 4 outer corners of the Core, placed at the ceiling height of the floor and turned into the room.
 4. THE Dressing_Selector SHALL be a pure function of the floor layout and the Theme, with no random source, no side effect and no import of React or Three.js, so that equal arguments give equal results.
 5. THE Dressing_Layer SHALL render all Dressing_Props of one type with one instanced mesh, with module-level shared geometry and material.
 6. THE pumpkin geometry SHALL have at most 64 triangles, THE cobweb geometry SHALL have at most 16 triangles, and THE Dressing_Layer of one floor SHALL have at most 900 triangles in total.
@@ -363,7 +363,7 @@ The values below come from the clarify phase and from reading `world/Buildings.t
 #### Acceptance Criteria
 
 1. THE feature SHALL add no Swift code, no backend route, no `/ws` message type and no Bridge message type, and SHALL leave the backend ready line, the `POLLY_*` environment variable names, the token check and the `127.0.0.1` binding unchanged.
-2. THE feature SHALL take every colour from Brand_Tokens (`brand` in TypeScript through the Palette, `var(--polly-*)` in CSS), with zero hex, RGB or HSL colour literals in the interior source files and styles, and SHALL change no Brand_Token value.
+2. THE feature SHALL take every brand colour from Brand_Tokens (`brand` in TypeScript through the Palette, `var(--polly-*)` in CSS), keep every other colour in the Palette (CSS may use neutral black or white with alpha for shadows), and SHALL change no Brand_Token value.
 3. THE feature SHALL place the new interior modules under `web/src/office/interior/`, and SHALL limit its changes under `web/src/office/world/` to the Upper_Geometry hook of the HQ exterior and the dev warning of Requirement 1.
 4. THE web project SHALL pass `pnpm typecheck` with strict TypeScript and zero errors after this feature is added.
 5. WHILE Interior_Active is true on the reference Mac for this project, THE Office_Scene SHALL sustain an average of at least 30 frames per second over a 60-second period, and SHALL NOT fall below 20 frames per second in any 1-second interval, for each of these views: the CEO_Office with the Wall_Screen, the Amenity_Floor, and the Dollhouse over a fully furnished Office_Floor with its Interior_Agents, each with the halloween Theme on.

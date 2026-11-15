@@ -246,7 +246,7 @@ Notes on the order:
 - [x] 7. Checkpoint - CEO office, amenity floor and tablet
   - Ensure all tests pass, ask the user if questions arise.
 
-- [ ] 8. Replace the explore lock with the Dollhouse state machine
+- [x] 8. Replace the explore lock with the Dollhouse state machine
   - [x] 8.1 Update the First_Spec documents affected by the replacement
     - `hq-interior-lobby-lift-floors/requirements.md`: replace criteria 2.1 and 2.2 with a pointer to the Dollhouse of this spec (World requests are accepted inside the HQ and mean Dollhouse, except during a Ride). Amend criterion 2.3 for the `FOCUS_EVENT` exception while Dollhouse_Active. Update the "Future work" paragraph and the scope line that says the World_View is not available inside the HQ.
     - `hq-interior-lobby-lift-floors/design.md`: remove `lockExplore`, `isLocked`, `useModeLocked` and the disabled World radio from the `explore/mode.ts` and `explore/Hud.tsx` rows and from step 1 of the `InteriorRuntime` frame flow. Remove the error-boundary "unlock" wording. Replace Property 20 with a pointer to Property 11 of this spec and drop the `mode.lock.test.ts` entry from the Testing Strategy.
@@ -295,86 +295,60 @@ Notes on the order:
     - **Property 13: The cut plane keeps exactly the geometry at and below the current ceiling**
     - **Validates: Requirements 6.2, 6.3, 6.4, 6.5**
 
-- [ ] 10. Dollhouse camera and tablet state
-  - [ ] 10.1 Create `interior/dollhouseCamera.ts` (pure, tuples only)
-    - `DollhouseView`, `DOLLHOUSE` constants (pitch 15 to 70 degrees, max radius 60, margin 1.5, start pitch 40 degrees, start radius factor 2.0, target height 1.5, blend 0.8 s), `minRadius(level)`, `clampDollhouseView(view, level)` (clamps pitch and radius only, leaves yaw alone, maps non-finite values to the start values), `initialView(followYaw, level)`, `dollhousePose(view, level, hq, baseY)` (horizontal radius, camera height `radius * tan(pitch)` above the target, target at `floorY(level) + 1.5`), `smoothstep`, `guardCamera(p, circles, groundAt)` and `wheelFactor(deltaY, deltaMode, ctrlKey)`.
-    - _Requirements: 7.2, 7.3, 7.4, 7.5, 7.6_
+- [x] 10. Dollhouse camera and tablet state
+  - [x] 10.1 Create `interior/dollhouse.ts`
+    - `DOLLHOUSE` (fly-out distance 44 m and pitch 54 degrees; orbit distance 12 to 85 m, polar angle 8 to 72 degrees, target radius 4 m) and `dollhouseCenter(level)`, the middle of the floor 0.8 m above it.
+    - The Dollhouse reuses the scene's `OrbitControls` instead of a second camera rig: the fly-out and fly-in are the existing explore flights, so the camera blends, `modeStore.flying` and mouse-look arming behave exactly as outdoors.
+    - _Requirements: 7.1, 7.2, 7.3, 7.4, 7.5, 7.6_
 
-  - [ ] 10.2 Create `interior/dollhouseRig.ts`
-    - `DollhouseRig` with `view`, `attach(el)` and `apply(camera, dt, ctx)`: phases `off`, `in`, `on`, `out`; each blend starts from the current camera pose, lasts 0.8 s with smoothstep (0 s with Reduce Motion read via `matchMedia` when a blend starts), and reports `modeStore.setFlying(true)` for its duration. The out blend targets the live `followPose`.
-    - Pointer drag (pointer capture, with a window-listener fallback) edits yaw and pitch and a non-passive wheel listener edits the radius, both through `clampDollhouseView`. The rig never calls `armMouseLook` while the Dollhouse is active, calls it once when a blend out finishes, and snaps to the target when `interiorSession.active` turns false. It uses `guardCamera` with `LOTS.slice(1)` as circles, skipping the HQ, and applies no Follow_Camera ray test.
-    - _Requirements: 7.1, 7.2, 7.5, 7.6, 7.7, 7.8, 7.9, 7.10, 7.11, 7.12_
+  - [x] 10.2 Fly out to the Dollhouse in `explore/Explorer.tsx`
+    - While `interiorSession.active`, the out flight goes up over the current floor to `DOLLHOUSE.dist` and `DOLLHOUSE.pitch`, looking at `dollhouseCenter`, with no tower ray test (the tower above the floor is clipped), and hands `OrbitControls` that target. The in flight collides with the interior (`interiorRayWorld`), not the city.
+    - _Requirements: 7.1, 7.7, 7.8, 7.9, 7.10, 7.11, 7.12_
 
-  - [ ] 10.3 Extend `interior/tabletState.ts` with the Dollhouse
-    - Add `dollhouse: boolean` and the events `dollhouseOn` and `dollhouseOff`. `shown = inZone && !dismissed && !ride && !dollhouse`. Neither event changes `dismissed`, and `rideStart` is refused while `dollhouse` is true.
+  - [x] 10.3 Hide the tablet in the Dollhouse
+    - `Tablet.tsx` shows only when `tablet.shown && !dollhouse`; the reducer is unchanged, so the tablet comes back when the Dollhouse ends if the player is still in the cabin and has not dismissed it. `startRide` is refused while the Dollhouse is active.
     - _Requirements: 6.10, 6.11, 6.12_
 
-  - [ ]* 10.4 Write property test for `clampDollhouseView`
-    - Create `interior/__tests__/dollhouse.clamp.test.ts`.
-    - **Property 14: clampDollhouseView keeps the camera in bounds and is idempotent**
-    - **Validates: Requirements 7.3, 7.4**
+  - [ ]* 10.4 Write a property test for the Dollhouse orbit bounds
+    - The `CameraBounds` step keeps the target within `DOLLHOUSE.targetRadius` of `dollhouseCenter` at its height.
+    - _Requirements: 7.3, 7.4_
 
-  - [ ]* 10.5 Write property test for the Dollhouse pose
-    - Create `interior/__tests__/dollhouse.pose.test.ts`.
-    - **Property 15: The Dollhouse pose has the view's radius and pitch and looks at the target**
-    - **Validates: Requirements 7.2, 7.5, 7.6**
-
-  - [ ]* 10.6 Write property test for the blend
-    - Create `interior/__tests__/dollhouse.blend.test.ts`.
-    - **Property 16: The blend is continuous, reaches its target and starts from the current pose**
-    - **Validates: Requirements 7.7, 7.8, 7.10**
-
-  - [ ]* 10.7 Write property test for the camera guard
-    - Create `interior/__tests__/dollhouse.guard.test.ts`.
-    - **Property 17: The camera guard keeps the Dollhouse camera clear of other towers and the ground**
-    - **Validates: Requirements 7.3**
-
-  - [ ]* 10.8 Write property test for the tablet reducer
-    - Rewrite `interior/__tests__/tablet.state.test.ts` (it replaces First_Spec Property 16; create it if the file does not exist yet).
-    - **Property 12: The tablet reducer follows the cabin zone and the Dollhouse**
-    - **Validates: Requirements 6.10, 6.11, 6.12**
-
-- [ ] 11. Wire the Dollhouse into the scene
-  - [ ] 11.1 Hide the ceiling in the Dollhouse
-    - Create `interior/useDollhouse.ts` (a `useSyncExternalStore` hook over the mode and interior stores, returning `isDollhouse(...)`). In `FloorShell.tsx` set `visible = !dollhouse` on the named ceiling plate, so a floor that mounts or remounts during the Dollhouse mounts with the ceiling already hidden.
+- [x] 11. Wire the Dollhouse into the scene
+  - [x] 11.1 Hide the ceiling in the Dollhouse
+    - `Interior.tsx` passes `ceilingVisible={!dollhouse}` to `FloorShell`, which hides the ceiling cap and the light panels, so a floor that mounts during the Dollhouse mounts with them hidden.
     - _Requirements: 6.2, 6.4, 6.14_
 
-  - [ ] 11.2 Add the Dollhouse step to `interior/InteriorRuntime.tsx`
-    - At the start of the frame callback compute `dollhouse = isDollhouse(...)`. When it changes, update the session, call `interiorStore.setDollhouse(dollhouse)` and dispatch `dollhouseOn` or `dollhouseOff` to the tablet reducer (the tablet hides within 200 ms and returns when the Dollhouse ends if it was not dismissed). Set `CUT_PLANE.constant = cutConstant(dollhouse, level, HQ.baseY)` in the same frame.
-    - While `dollhouse`, skip the threshold crossing and do not advance `prev`. Keep the shadow freeze, the detail cull and the Interior_Agents running. The error boundary also sets the mode to `"explore"` when it is `"world"` and places the player at the outdoor spawn point.
+  - [x] 11.2 Add the Dollhouse step to `interior/InteriorRuntime.tsx`
+    - Mirrors `active && mode === "world"` into `interiorStore.setDollhouse` on every mode or interior change, and sets `CUT_PLANE.constant = cutConstant(dollhouse, level, HQ.baseY)` every frame (back to `CUT_OFF` on unmount). The threshold crossing only counts in explore mode once the camera has landed. The shadow freeze, the detail cull and the agents keep running. The error boundary sets the mode back to `"explore"` and places the player at the outdoor spawn point.
     - _Requirements: 5.9, 6.1, 6.2, 6.3, 6.4, 6.6, 6.9, 6.10, 6.12, 6.13_
 
-  - [ ] 11.3 Hook `explore/Explorer.tsx` to the Dollhouse rig
-    - Export `followPose` and write it whenever the follow camera is computed. Wrap the frame callback so `dollhouseRig.apply(camera, rawDt, { level, follow: followPose })` runs at its end (no second `useFrame`, design finding D12). The mode subscription starts no outdoor flight while `interiorSession.active`. `onFocus` keeps its world branch, so `FOCUS_EVENT` returns the Dollhouse to explore. The player gets `NO_INPUT` while the mode is not `"explore"`, and mouse look stays inactive in the Dollhouse.
-    - _Requirements: 5.7, 6.8, 7.1, 7.9, 7.11, 7.12_
-
-  - [ ] 11.4 Update `OfficeScene.tsx` for clipping and orbit controls
-    - In the Canvas `onCreated` set `gl.localClippingEnabled = true`. Change the orbit condition to `availability !== "ready" || (mode === "world" && !flying && !dollhouse)` and pass `enabled={orbit && !dollhouse}` to `OrbitControls`.
+  - [x] 11.3 Update `OfficeScene.tsx` for clipping and orbit controls
+    - The Canvas `onCreated` sets `gl.localClippingEnabled = true`. While inside, `OrbitControls` gets the Dollhouse limits, no panning and no zoom to cursor, and `CameraBounds` holds the target on the floor instead of over the island.
     - _Requirements: 6.5, 7.1_
 
-  - [ ]* 11.5 Write unit test for `FOCUS_EVENT` in the Dollhouse
+  - [ ]* 11.4 Write unit test for `FOCUS_EVENT` in the Dollhouse
     - Create `explore/__tests__/focus.dollhouse.test.ts` with a fake store.
     - The `Explorer` focus handler sets the mode to `"explore"` while the mode is `"world"` and the interior is active.
     - _Requirements: 5.7_
 
-- [ ] 12. Checkpoint - Dollhouse
+- [x] 12. Checkpoint - Dollhouse
   - Ensure all tests pass, ask the user if questions arise.
 
-- [ ] 13. Halloween dressing layer
-  - [ ] 13.1 Create `interior/dressing.ts` (pure)
+- [x] 13. Halloween dressing layer
+  - [x] 13.1 Create `interior/dressing.ts` (pure)
     - `DressingProp`, `PUMPKIN_TOP_OFFSET`, `octagonVertices(plate, shrink?)` and `selectDressing(layout, theme)`. For `default` it returns `[]`. For `halloween` it returns one pumpkin per placement of type `desk`, `executiveDesk` or `receptionDesk` (position plus the type's local offset turned by `rot` quarter turns with an integer table, at `y = placement.height`) and one cobweb per plate octagon vertex at `y = clearHeight(level)` with `yaw = atan2(-x, -z)`.
     - No random source, no mutation of the layout, no React or Three.js imports.
     - _Requirements: 14.1, 14.2, 14.3, 14.4_
 
-  - [ ] 13.2 Create `interior/DressingLayer.tsx`
+  - [x] 13.2 Create `interior/DressingLayer.tsx`
     - Two instanced meshes (`pumpkin` at most 64 triangles, `cobweb` at most 16 triangles) from `selectDressing(layout, theme)`, with module-level geometries and one vertex-coloured `MeshStandardMaterial` per theme from `paletteFor(theme)` roles `pumpkin`, `pumpkinStem` and `cobweb`. Dispose the instance buffers on unmount. Add no `walkable.blockers` and take no part in the camera ray test.
     - _Requirements: 14.5, 14.6, 14.7, 14.8, 14.9_
 
-  - [ ] 13.3 Mount the Dressing_Layer in `interior/Interior.tsx`
+  - [x] 13.3 Mount the Dressing_Layer in `interior/Interior.tsx`
     - Mount `DressingLayer` in `FloorInterior` for every floor with the current theme. A Theme change remounts the floor through `floorKey` and keeps the player position, level, mode and tablet state, which live in stores. When the interior is not active, the new theme applies at the next floor mount and nothing is mounted for the change.
     - _Requirements: 15.1, 15.2, 15.5, 15.6_
 
-  - [ ] 13.4 Make `interior/InteriorFill.tsx` theme-aware
+  - [x] 13.4 Make `interior/InteriorFill.tsx` theme-aware
     - Read `useTheme()`. Use the colour `paletteFor(theme).fill` and the intensity target 0.8 for `default` and 0.5 for `halloween`. The light stays mounted for every theme so the light count never changes.
     - _Requirements: 13.8, 13.9_
 
@@ -382,7 +356,7 @@ Notes on the order:
     - Edit `interior/__tests__/scan.test.ts` (create it if the First_Spec task 17.4 has not landed). Cover the new interior files, `WallScreen.tsx`, `DressingLayer.tsx` and `tablet.css`: no `#hex`, `rgb(`, `rgba(` or `hsl(` literal, no `shared/brand.ts` import outside `palette.ts`, no `react`, `three`, `@react-three/*` or `window` import in the pure modules (`specialFloors`, `specialLayout`, `dollhouseState`, `dollhouseCamera`, `screenRows`, `themes`, `amenity`, `dressing`, `panelPosts`, `floorKey`), no `lockExplore`, `isLocked` or `useModeLocked` in `mode.ts`, and no `shared/bridge` import in new files except `mode.ts` and `Hud.tsx`.
     - _Requirements: 8.10, 12.11, 13.4, 13.7, 16.1, 16.2, 17.1, 17.5_
 
-  - [ ]* 13.6 Write property test for the Dressing selector
+  - [x]* 13.6 Write property test for the Dressing selector
     - Create `interior/__tests__/dressing.select.test.ts`.
     - **Property 22: The Dressing selector is deterministic and follows the layout**
     - **Validates: Requirements 14.1, 14.2, 14.3, 14.4, 14.8**

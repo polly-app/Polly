@@ -9,6 +9,7 @@ import { type ChangeEvent, useEffect, useState } from "react";
 import type { Material } from "three";
 import { playerControl } from "../explore/Explorer";
 import { useAmenity, amenityStore } from "./amenityStore";
+import { useDeskState } from "./deskStore";
 import { localToWorld, localYawToWorld } from "./hqFrame";
 import { devRenderer } from "./devRenderer";
 import { interiorStore, useInterior } from "./interiorStore";
@@ -79,6 +80,8 @@ export function goTo(level: number): void {
 export default function DevPanel() {
   const { seed } = useInterior();
   const roster = useRoster();
+  const desks = useDeskState();
+  const unseated = roster.filter((a) => desks.assignment[a.id] === undefined).length;
   const amenity = useAmenity();
   const theme = useTheme();
   const [shown, setShown] = useState<InteriorCounts | null>(null);
@@ -139,6 +142,7 @@ export default function DevPanel() {
           Remove last
         </button>
       </div>
+      {unseated > 0 && <p className="dev-note">Building full: {unseated} without a desk</p>}
       <ul className="dev-agents">
         {roster.map((a) => (
           <li key={a.id}>

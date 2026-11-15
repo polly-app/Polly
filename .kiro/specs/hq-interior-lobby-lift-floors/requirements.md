@@ -210,8 +210,8 @@ Assumptions made in this document, to be confirmed in design:
 6. THE Layout_Result SHALL assign exactly one Zone_Type to each of the 8 Zone_Cells and SHALL list every furniture placement with its type, position, rotation, and the Zone_Cell that contains the placement.
 7. THE Layout_Result SHALL list every Desk with its Desk_Id, position, seat position, facing direction, and Zone_Cell.
 8. THE Floor_Layout SHALL form each Desk_Id from the level and the Desk's ordinal index in the Layout_Result, so that the Desk_Id is the same for repeated calls with the same arguments.
-9. FOR ALL integer `seed` and `level >= 1`, THE Floor_Layout SHALL produce a Floor_Capacity between 8 and 12 inclusive.
-10. IF `level` is less than 1 or is not an integer, THEN THE Floor_Layout SHALL throw a `RangeError`.
+9. FOR ALL integer `seed` and `level >= 1`, THE Floor_Layout SHALL produce a Floor_Capacity between 12 and 18 inclusive (three desk pods of 4 or 6).
+10. IF `level` is outside 1 to 25, or `level` or `seed` is not an integer, THEN THE Floor_Layout SHALL throw a `RangeError`.
 11. THE exact dimensions of the Floor_Shell and the Zone_Cell grid SHALL be derived in design from the HQ footprint confirmed against `world/city.ts`.
 
 ### Requirement 10: Floor layout rules
@@ -220,12 +220,12 @@ Assumptions made in this document, to be confirmed in design:
 
 #### Acceptance Criteria
 
-1. FOR ALL integer `seed` and `level >= 1`, THE Floor_Layout SHALL assign the open Zone_Type to a Zone_Cell that shares an edge with the Lift_Lobby.
+1. FOR ALL integer `seed` and `level >= 1`, THE Floor_Layout SHALL make the Zone_Cell that shares an edge with the Lift_Lobby the arrival area, with an aisle at least 3 m wide from the lift to the glass that holds no furniture footprint.
 2. FOR ALL integer `seed` and `level >= 1`, THE Floor_Layout SHALL assign the kitchen Zone_Type to exactly one Zone_Cell.
 3. FOR ALL integer `seed` and `level >= 1`, THE Floor_Layout SHALL assign the meeting Zone_Type to at least one Zone_Cell.
-4. FOR ALL integer `seed` and `level >= 1`, THE Floor_Layout SHALL assign the desk pod Zone_Type to enough Zone_Cells that the Floor_Capacity is at least 8.
+4. FOR ALL integer `seed` and `level >= 1`, THE Floor_Layout SHALL assign the desk pod Zone_Type to exactly three Zone_Cells, and the remaining cells to the kitchen, the meeting room and two of lounge, focus, library or a second meeting room.
 5. FOR ALL integer `seed` and `level >= 1`, THE Floor_Layout SHALL place every furniture item and every Desk fully inside the Floor_Shell, outside the Core, and without overlapping another furniture item's footprint.
-6. FOR ALL integer `seed` and `level >= 1`, THE Floor_Layout SHALL leave a walkable route from the Lift_Lobby to every Desk seat approach point and to every Zone_Cell, with a clear width of at least the Player_Character's collision width plus 0.2 m.
+6. FOR ALL integer `seed` and `level >= 1`, THE Floor_Layout SHALL leave a walkable route from the Lift_Lobby to every Desk seat approach point and to the approach point of every seat or standing spot it lists for idle agents, with a clear width of at least the Player_Character's collision width plus 0.2 m.
 7. THE Floor_Layout SHALL vary the Zone_Type assignment of the 8 Zone_Cells and the furniture arrangement with the seed, so that at least two different seeds in the range 0 to 99 produce different Layout_Results for the same level.
 8. THE Layout_Result SHALL contain the walkable area as data, so that the Interior_Walkability and the interior camera ray test use the same source.
 
@@ -238,7 +238,7 @@ Assumptions made in this document, to be confirmed in design:
 1. THE Furniture_Kit SHALL include at least these types: desk, chair, monitor, meeting table, sofa, kitchen counter, plant, and reception desk.
 2. THE Furniture_Kit SHALL render all placements of one furniture type and material with a single instanced mesh.
 3. WHEN a Layout_Result is mounted, THE Furniture_Kit SHALL create one instanced mesh per furniture type and material present in that Layout_Result, regardless of the number of placements.
-4. THE Furniture_Kit SHALL take every color from the Palette, and THE Palette SHALL take every color from Brand_Tokens, with zero hex, RGB, or HSL color literals in the interior source files.
+4. THE Furniture_Kit SHALL take every color from the Palette. THE Palette SHALL be the only interior TypeScript module that holds color values: the material colors of the office (stone, oak, carpet, charcoal, glass) are defined there, and the brand colors come from Brand_Tokens and are used as accents (sofas, rugs, status lights, lift trim), so that the brand reads without tinting every surface.
 5. THE Furniture_Kit SHALL keep the triangle count of each furniture type at or below a budget set in design, so that one floor stays within the frame-rate target of Requirement 3.
 6. THE Floor_Shell SHALL render its floor slab, walls, ceiling, and Core with colors from the Palette and with windows or openings that show the city outside.
 7. THE Palette SHALL be the only place in the interior code that maps surface roles to Brand_Tokens, so that a later theme can replace the mapping in one place.
@@ -339,7 +339,7 @@ Assumptions made in this document, to be confirmed in design:
 
 #### Acceptance Criteria
 
-1. THE interior source files and styles SHALL take every color from Brand_Tokens (`brand` in TypeScript, `var(--polly-*)` in CSS), with zero hex, RGB, or HSL color literals for brand colors.
+1. THE interior source files and styles SHALL take every brand color from Brand_Tokens (`brand` in TypeScript through the Palette, `var(--polly-*)` in CSS). Non-brand material colors live only in the Palette; CSS may use neutral black or white with alpha for shadows and scrims.
 2. THE interior code SHALL add no change to the values of Brand_Tokens in `Brand.swift`, `base.css`, or `brand.ts`.
 3. THE interior code SHALL keep all 3D scenery in `web/src/office/world/` and all agent code in `web/src/office/characters/` where the project structure rules require it, and SHALL place the new interior modules under a folder `web/src/office/interior/`.
 4. THE web project SHALL pass `pnpm typecheck` with strict TypeScript and zero errors after this feature is added.
