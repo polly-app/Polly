@@ -47,7 +47,8 @@ export type SurfaceRole =
   | "metal"
   | "lamp"
   | "booth"
-  | "book";
+  | "book"
+  | "glass";
 
 export type Palette = Record<SurfaceRole, Color>;
 
@@ -100,10 +101,11 @@ export function buildPalette(theme: Theme): Palette {
       lamp: pumpkin().lerp(new Color(brand.yellow), 0.3),
       booth: hex("#2a1a38"),
       book: hex("#5a2a20"),
+      glass: mix(brand.purple, brand.white, 0.4),
     };
   }
   return {
-    floor: hex("#a9a49c"), // warm grey carpet tiles
+    floor: hex("#938e87"), // warm grey carpet tiles
     floorStone: hex("#e2ddd3"), // pale limestone
     wall: hex("#ece8e1"),
     ceiling: hex("#f3f1ec"),
@@ -115,7 +117,7 @@ export function buildPalette(theme: Theme): Palette {
     chair: hex("#34363c"),
     monitor: hex("#1c1d21"),
     screen: mix(brand.blue, brand.white, 0.15),
-    sofa: mix(brand.purple, "#4a4a55", 0.55),
+    sofa: mix(brand.purple, "#4a4a55", 0.78),
     sofaAlt: hex("#c9b9a0"),
     counter: hex("#f1eee8"),
     tableTop: hex("#c8a578"),
@@ -134,13 +136,14 @@ export function buildPalette(theme: Theme): Palette {
     cobweb: cobweb(),
     cabinet: hex("#8b6a4a"),
     felt: hex("#2f6b4f"),
-    rug: mix(brand.purple, "#5c5966", 0.7),
-    rugAlt: mix(brand.blue, "#8d8a84", 0.7),
+    rug: mix(brand.purple, "#6a6672", 0.84),
+    rugAlt: mix(brand.blue, "#8d8a84", 0.78),
     wood: hex("#a57c55"),
     metal: hex("#2b2c30"),
     lamp: hex("#fffaf0"),
-    booth: mix(brand.purple, "#3f3d48", 0.7),
+    booth: mix(brand.purple, "#3f3d48", 0.8),
     book: hex("#8a5a4a"),
+    glass: hex("#d7e8ee"),
   };
 }
 

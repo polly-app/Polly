@@ -67,18 +67,41 @@ export function sillGeometry(plate: Plate, skipBack: boolean): BufferGeometry | 
   return merged;
 }
 
-const partitions = new WeakMap<FloorLayout, BufferGeometry | null>();
+const partitions = new WeakMap<FloorLayout, { solid: BufferGeometry | null; glass: BufferGeometry | null; frame: BufferGeometry | null }>();
 
-/** The layout's partition walls as one merged geometry resting on y = 0, or null when it has none. */
-export function partitionGeometry(layout: FloorLayout): BufferGeometry | null {
-  if (partitions.has(layout)) return partitions.get(layout) ?? null;
-  const parts = layout.walkable.blockers
-    .filter((b) => b.partition)
-    .map(({ rect, height }) =>
-      new BoxGeometry(rect.x1 - rect.x0, height, rect.z1 - rect.z0).translate((rect.x0 + rect.x1) / 2, height / 2, (rect.z0 + rect.z1) / 2),
-    );
-  const merged = parts.length ? mergeGeometries(parts) : null;
-  for (const p of parts) p.dispose();
-  partitions.set(layout, merged);
-  return merged;
+/** A thin glass wall's frame: a head rail, a base strip and a post at each end. */
+function glassFrame(rect: { x0: number; z0: number; x1: number; z1: number }, height: number): BoxGeometry[] {
+  const alongX = rect.x1 - rect.x0 >= rect.z1 - rect.z0;
+  const len = alongX ? rect.x1 - rect.x0 : rect.z1 - rect.z0;
+  const cx = (rect.x0 + rect.x1) / 2;
+  const cz = (rect.z0 + rect.z1) / 2;
+  const t = 0.06;
+  const bar = (h: number, y: number) =>
+    (alongX ? new BoxGeometry(len, h, t) : new BoxGeometry(t, h, len)).translate(cx, y, cz);
+  const post = (s: number) =>
+    new BoxGeometry(t, height, t).translate(alongX ? cx + (s * len) / 2 : cx, height / 2, alongX ? cz : cz + (s * len) / 2);
+  return [bar(0.06, height - 0.03), bar(0.08, 0.04), post(-1), post(1)];
+}
+
+/**
+ * The layout's partition walls as merged geometries resting on y = 0: the solid walls, the glass
+ * panes and the frames of the glass walls. Each is null when there is none.
+ */
+export function partitionGeometry(layout: FloorLayout): { solid: BufferGeometry | null; glass: BufferGeometry | null; frame: BufferGeometry | null } {
+  const hit = partitions.get(layout);
+  if (hit) return hit;
+  const box = ({ rect, height }: { rect: { x0: number; z0: number; x1: number; z1: number }; height: number }) =>
+    new BoxGeometry(rect.x1 - rect.x0, height, rect.z1 - rect.z0).translate((rect.x0 + rect.x1) / 2, height / 2, (rect.z0 + rect.z1) / 2);
+  const walls = layout.walkable.blockers.filter((b) => b.partition);
+  const solidParts = walls.filter((b) => !b.glass).map(box);
+  const glassParts = walls.filter((b) => b.glass).map(box);
+  const frameParts = walls.filter((b) => b.glass).flatMap((b) => glassFrame(b.rect, b.height));
+  const merge = (parts: BufferGeometry[]) => {
+    const merged = parts.length ? mergeGeometries(parts) : null;
+    for (const p of parts) p.dispose();
+    return merged;
+  };
+  const out = { solid: merge(solidParts), glass: merge(glassParts), frame: merge(frameParts) };
+  partitions.set(layout, out);
+  return out;
 }

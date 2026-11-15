@@ -18,7 +18,10 @@ export type ZoneType =
   | "meetingRoom"
   | "gameRoom"
   | "executive"
-  | "lounge";
+  | "lounge"
+  | "focus"
+  | "library"
+  | "arrival";
 export type FurnitureType =
   | "desk"
   | "chair"
@@ -75,8 +78,27 @@ export type Desk = {
   facing: number;
 };
 
-/** `partition` marks an interior wall of a special floor that the shell draws as one merged mesh. */
-export type Blocker = { rect: Rect; height: number; kind: "wall" | "core" | "furniture"; partition?: true };
+/**
+ * `partition` marks an interior wall that the shell draws as one merged mesh; `glass` draws it as
+ * a framed glass wall instead of a solid one (the meeting rooms of the office floors).
+ */
+export type Blocker = { rect: Rect; height: number; kind: "wall" | "core" | "furniture"; partition?: true; glass?: true };
+
+/**
+ * A place where an agent can spend time away from their desk: a seat on a sofa, an armchair or a
+ * meeting chair (`sit`), or a spot at the kitchen counter or by a whiteboard (`stand`). `yaw` is
+ * the way the person faces; `seatY` is the seat height for `sit`.
+ */
+export type Spot = {
+  x: number;
+  z: number;
+  yaw: number;
+  pose: "sit" | "stand";
+  cell: CellId;
+  seatY?: number;
+  /** A walkable point next to the spot, where an agent's walk ends before it sits or stands. */
+  approach: [number, number];
+};
 
 export type WalkableData = {
   blockers: Blocker[];
@@ -94,4 +116,6 @@ export type FloorLayout = {
   desks: Desk[];
   walkable: WalkableData;
   liftLobby: Rect;
+  /** Where idle agents go: seats and standing spots, each reachable from the Lift_Lobby. */
+  spots?: Spot[];
 };

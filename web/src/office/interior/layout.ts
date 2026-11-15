@@ -1,0 +1,567 @@
+// The office floors (levels 1 to 25): `layoutFloor(seed, level)` arranges the same furniture kit
+// differently on every floor, inside fixed rules, so each floor looks like a new floor of the
+// same company. Pure: no React, Three.js or DOM imports.
+//
+// The fixed part, shared with the lobby: the Core with the lift, and the 8 cells around it.
+// A 1.8 m corridor runs all the way round the Core, and 2 m corridors run out to the glass
+// between the cells, so every module is reached the same way whatever the seed picks.
+//
+// The seeded part:
+//  - The front cell (c12, facing the lift doors) is always the arrival area: a clear aisle out of
+//    the lift with seating either side, in one of two arrangements.
+//  - The other 7 cells get 3 desk pods, the kitchen, a glass meeting room, and two of lounge,
+//    focus booths, a library corner or a second meeting room, shuffled.
+//  - Each module picks its own variant: pod size (4 or 6 desks) and direction, which nook sits by
+//    the window, where the doors and plants go, which rug.
+//
+// Every module is written once in a cell frame (u across the cell, v outward from the tower
+// centre) and turned into place by quarter turns about the tower centre, so the four edge cells
+// share one design and the four corner cells another.
+
+import { mulberry32 } from "../world/noise";
+import { BODY_MARGIN, CORE, LIFT_LOBBY, MAX_LEVEL } from "./dimensions";
+import { furnitureBlockers, place, type Rot } from "./furniture";
+import { insideOctagon, rectInsideOctagon, rectsOverlap } from "./geom";
+import { isWalkableIn } from "./interiorWalkable";
+import { CELL_IDS, CELL_RECTS, clearHeight, coreBlockers } from "./shell";
+import type { Blocker, Desk, DeskId, FloorLayout, FurnitureType, GridCellId, Placement, Rect, Spot, ZoneType } from "./types";
+
+type Q = 0 | 1 | 2 | 3;
+type Box = { u0: number; u1: number; v0: number; v1: number };
+type Rng = () => number;
+
+export type ModuleKind = "desks" | "kitchen" | "meeting" | "lounge" | "focus" | "library" | "arrival";
+
+/** Height of the glass walls of the meeting rooms. */
+export const GLASS_WALL_H = 2.6;
+const GLASS_T = 0.08;
+/** The corridor kept clear round the Core: everything starts this far from the tower centre. */
+const RING = 6.3;
+/** The 2 m corridors between cells: an edge module stays within |u| <= 4.3. */
+const EDGE_HALF = 4.3;
+/** Furniture stays this far from the glass line. */
+const OUTER = 16.3;
+/** Corner modules use the square [RING, CORNER_END]^2, which clears the chamfer. */
+const CORNER_END = 13.0;
+
+const EDGE_CELLS: readonly [GridCellId, Q][] = [["c12", 0], ["c21", 1], ["c10", 2], ["c01", 3]];
+const CORNER_CELLS: readonly [GridCellId, Q][] = [["c22", 0], ["c20", 1], ["c00", 2], ["c02", 3]];
+/** Desk ordinals run through the pods in this cell order: nearest the lift first. */
+const DESK_ORDER: readonly GridCellId[] = ["c21", "c01", "c22", "c02", "c20", "c00", "c10"];
+
+const COS = [1, 0, -1, 0] as const;
+const SIN = [0, 1, 0, -1] as const;
+/** Frame direction of a quarter turn: rot 0 faces +v, 1 faces +u, 2 faces -v, 3 faces -u. */
+const FWD: readonly [number, number][] = [[0, 1], [1, 0], [0, -1], [-1, 0]];
+
+const r4 = (n: number) => (((n % 4) + 4) % 4) as Rot;
+const yawOf = (rot: number) => (r4(rot) * Math.PI) / 2;
+const pick = <T,>(rng: Rng, list: readonly T[]): T => list[Math.floor(rng() * list.length) % list.length];
+
+/** One cell being filled: collects placements, walls, desks and spots in local coordinates. */
+class CellBuilder {
+  readonly items: Placement[] = [];
+  readonly walls: Blocker[] = [];
+  readonly desks: Omit<Desk, "id" | "ordinal">[] = [];
+  readonly spots: Omit<Spot, "approach">[] = [];
+  type: ZoneType = "open";
+  constructor(
+    readonly cell: GridCellId,
+    readonly q: Q,
+  ) {}
+
+  /** Cell frame (u, v) to HQ-local (x, z): a rotation by q quarter turns about the tower centre. */
+  at(u: number, v: number): [number, number] {
+    const c = COS[this.q];
+    const s = SIN[this.q];
+    return [c * u + s * v, -s * u + c * v];
+  }
+
+  put(type: FurnitureType, u: number, v: number, rot: number): void {
+    const [x, z] = this.at(u, v);
+    this.items.push(place(type, x, z, r4(rot + this.q), this.cell));
+  }
+
+  /** A desk with its chair and monitor; the person sits facing `rot` (frame quarter turns). */
+  workstation(u: number, v: number, rot: number): void {
+    const [fu, fv] = FWD[r4(rot)];
+    this.put("desk", u, v, rot);
+    this.put("monitor", u + fu * 0.18, v + fv * 0.18, rot + 2);
+    const cu = u - fu * 0.82;
+    const cv = v - fv * 0.82;
+    this.put("chair", cu, cv, rot);
+    const [dx, dz] = this.at(u, v);
+    this.desks.push({
+      cell: this.cell,
+      x: dx,
+      z: dz,
+      rot: r4(rot + this.q),
+      seat: this.at(cu, cv),
+      approach: this.at(cu - fu * 0.9, cv - fv * 0.9),
+      facing: yawOf(rot + this.q),
+    });
+  }
+
+  /** A seat facing `rot`: the spot sits `forward` metres in front of the piece's centre. */
+  seat(u: number, v: number, rot: number, seatY: number, forward = 0.08): void {
+    const [fu, fv] = FWD[r4(rot)];
+    const [x, z] = this.at(u + fu * forward, v + fv * forward);
+    this.spots.push({ x, z, yaw: yawOf(rot + this.q), pose: "sit", cell: this.cell, seatY });
+  }
+
+  stand(u: number, v: number, rot: number): void {
+    const [x, z] = this.at(u, v);
+    this.spots.push({ x, z, yaw: yawOf(rot + this.q), pose: "stand", cell: this.cell });
+  }
+
+  /** A glass wall from (u0, v0) to (u1, v1), axis-aligned in the frame. */
+  glass(u0: number, v0: number, u1: number, v1: number): void {
+    const [ax, az] = this.at(u0, v0);
+    const [bx, bz] = this.at(u1, v1);
+    const t = GLASS_T / 2;
+    const rect: Rect = { x0: Math.min(ax, bx) - t, z0: Math.min(az, bz) - t, x1: Math.max(ax, bx) + t, z1: Math.max(az, bz) + t };
+    this.walls.push({ rect, height: GLASS_WALL_H, kind: "wall", partition: true, glass: true });
+  }
+}
+
+// --- Modules -----------------------------------------------------------------------------------
+
+/** A sofa (2 seats) facing `rot`, centred at (u, v). */
+function sofa(b: CellBuilder, u: number, v: number, rot: number): void {
+  b.put("sofa", u, v, rot);
+  const [fu, fv] = FWD[r4(rot)];
+  // The two seats sit along the sofa's length, which runs across its facing direction.
+  const [au, av] = [fv, fu];
+  for (const s of [-0.5, 0.5]) b.seat(u + au * s, v + av * s, rot, 0.42, 0.1);
+}
+
+function armchair(b: CellBuilder, u: number, v: number, rot: number): void {
+  b.put("armchair", u, v, rot);
+  b.seat(u, v, rot, 0.44);
+}
+
+/** A pod of desks: `n` desks per row, two rows back to back, rows along u (`along`) or v. */
+function deskPod(b: CellBuilder, cu: number, cv: number, n: 2 | 3, along: "u" | "v"): void {
+  // A centimetre between neighbours, so touching desks never count as overlapping.
+  for (let i = 0; i < n; i++) {
+    const t = (i - (n - 1) / 2) * 1.61;
+    if (along === "u") {
+      b.workstation(cu + t, cv - 0.405, 0);
+      b.workstation(cu + t, cv + 0.405, 2);
+    } else {
+      b.workstation(cu - 0.405, cv + t, 1);
+      b.workstation(cu + 0.405, cv + t, 3);
+    }
+  }
+}
+
+/** A small nook by the window of an edge cell, in v from about 12.6 to OUTER. */
+function windowNook(b: CellBuilder, rng: Rng): void {
+  switch (pick(rng, ["chat", "booths", "reading"] as const)) {
+    case "chat":
+      b.put("rugAlt", 0, 14.7, 0);
+      armchair(b, -1.2, 14.7, 1);
+      armchair(b, 1.2, 14.7, 3);
+      b.put("coffeeTable", 0, 14.7, 1);
+      b.put("tallPlant", -3.5, 15.6, 0);
+      b.put("plant", 3.6, 15.7, 0);
+      break;
+    case "booths":
+      b.put("booth", -2.4, 15.5, 2);
+      b.put("booth", -1.0, 15.5, 2);
+      b.put("tallPlant", 1.0, 15.6, 0);
+      b.put("shelf", 3.0, 15.95, 2);
+      break;
+    case "reading":
+      b.put("shelf", -2.6, 15.95, 2);
+      b.put("shelf", -0.7, 15.95, 2);
+      armchair(b, 1.9, 14.6, 3);
+      b.put("plant", 3.6, 15.7, 0);
+      break;
+  }
+}
+
+function desks(b: CellBuilder, box: Box, edge: boolean, rng: Rng): void {
+  b.type = "deskPod";
+  const n: 2 | 3 = rng() < 0.6 ? 2 : 3;
+  if (edge) {
+    const along = rng() < 0.65 ? "u" : "v";
+    if (along === "u") {
+      deskPod(b, 0, box.v0 + 2.6, n, "u");
+      b.put("plant", n === 3 ? -3.9 : -3.0, box.v0 + 2.6, 0);
+      if (n === 2) b.put("plant", 3.0, box.v0 + 2.6, 0);
+      windowNook(b, rng);
+    } else {
+      const cv = box.v0 + 1.6 + n * 0.8;
+      deskPod(b, 0, cv, n, "v");
+      b.put("tallPlant", -3.4, box.v0 + 1.2, 0);
+      b.put("whiteboard", 3.0, cv, 3);
+      b.put("planter", 0, 15.95, 0);
+    }
+  } else {
+    const c = (box.v0 + box.v1) / 2;
+    deskPod(b, c, c, n, rng() < 0.5 ? "u" : "v");
+    b.put("tallPlant", 14.2, 10.6, 0);
+    b.put("plant", 10.9, 14.0, 0);
+  }
+}
+
+function meeting(b: CellBuilder, box: Box, edge: boolean, rng: Rng): void {
+  b.type = "meeting";
+  // A freestanding glass room with its door toward the Core.
+  const room: Box = edge ? { u0: -3.6, u1: 3.6, v0: box.v0 + 0.5, v1: box.v0 + 6.3 } : { u0: box.u0 + 0.3, u1: box.u1 - 0.3, v0: box.v0 + 0.3, v1: box.v1 - 0.3 };
+  const door = 1.4;
+  const shift = edge ? pick(rng, [-1.6, 0, 1.6]) : pick(rng, [-1.2, 0, 1.2]);
+  const cu = (room.u0 + room.u1) / 2;
+  const d0 = cu + shift - door / 2;
+  const d1 = cu + shift + door / 2;
+  b.glass(room.u0, room.v0, d0, room.v0);
+  b.glass(d1, room.v0, room.u1, room.v0);
+  b.glass(room.u0, room.v1, room.u1, room.v1);
+  b.glass(room.u0, room.v0, room.u0, room.v1);
+  b.glass(room.u1, room.v0, room.u1, room.v1);
+  // The table runs across the room, chairs round it, a whiteboard on the far wall.
+  const cv = (room.v0 + room.v1) / 2 - 0.2;
+  b.put("meetingTable", cu, cv, 0);
+  for (const du of [-0.8, 0, 0.8]) {
+    b.put("chair", cu + du, cv - 0.98, 0);
+    b.seat(cu + du, cv - 0.98, 0, 0.47, 0);
+    b.put("chair", cu + du, cv + 0.98, 2);
+    b.seat(cu + du, cv + 0.98, 2, 0.47, 0);
+  }
+  b.put("chair", cu - 1.6, cv, 1);
+  b.seat(cu - 1.6, cv, 1, 0.47, 0);
+  b.put("chair", cu + 1.6, cv, 3);
+  b.seat(cu + 1.6, cv, 3, 0.47, 0);
+  b.put("whiteboard", cu, room.v1 - 0.4, 2);
+  b.put("plant", room.u0 + 0.5, room.v1 - 0.5, 0);
+  if (edge) {
+    b.put("planter", -2.2, 15.95, 0);
+    b.put("planter", 2.2, 15.95, 0);
+  } else {
+    b.put("tallPlant", 14.2, 10.6, 0);
+  }
+}
+
+function kitchen(b: CellBuilder, box: Box, edge: boolean, rng: Rng): void {
+  b.type = "kitchen";
+  if (edge) {
+    // Counters and the fridge along the glass, an island with stools, two dining tables.
+    const v = OUTER - 0.35;
+    b.put("kitchenCounter", -1.2, v, 2);
+    b.put("kitchenCounter", 1.2, v, 2);
+    b.put("fridge", 2.85, v - 0.02, 2);
+    b.stand(-1.2, v - 0.85, 0);
+    b.stand(0.9, v - 0.85, 0);
+    b.put("kitchenCounter", 0, 12.9, 2);
+    for (const u of [-0.8, 0, 0.8]) b.put("stool", u, 12.15, 0);
+    b.stand(-1.8, 13.4, 1);
+    for (const u of [-1.9, 1.9]) {
+      const t = box.v0 + 2.6;
+      b.put("diningTable", u, t, 0);
+      for (const du of [-0.42, 0.42]) {
+        b.put("chair", u + du, t - 0.8, 0);
+        b.seat(u + du, t - 0.8, 0, 0.47, 0);
+        b.put("chair", u + du, t + 0.8, 2);
+        b.seat(u + du, t + 0.8, 2, 0.47, 0);
+      }
+    }
+    b.put(rng() < 0.5 ? "tallPlant" : "plant", -3.6, 15.6, 0);
+  } else {
+    const v = box.v1 - 0.35;
+    b.put("kitchenCounter", 7.6, v, 2);
+    b.put("kitchenCounter", 10.0, v, 2);
+    b.put("fridge", 11.65, v - 0.02, 2);
+    b.stand(7.6, v - 0.85, 0);
+    b.stand(10.0, v - 0.85, 0);
+    const c = 9.4;
+    b.put("diningTable", c, 9.0, 0);
+    for (const du of [-0.42, 0.42]) {
+      b.put("chair", c + du, 8.2, 0);
+      b.seat(c + du, 8.2, 0, 0.47, 0);
+      b.put("chair", c + du, 9.8, 2);
+      b.seat(c + du, 9.8, 2, 0.47, 0);
+    }
+    b.put("tallPlant", 14.2, 10.6, 0);
+  }
+}
+
+function lounge(b: CellBuilder, box: Box, edge: boolean, rng: Rng): void {
+  b.type = "lounge";
+  const c: [number, number] = edge ? [0, box.v0 + 4.0] : [(box.u0 + box.u1) / 2, (box.v0 + box.v1) / 2];
+  const [u, v] = c;
+  b.put(rng() < 0.5 ? "rug" : "rugAlt", u, v + 0.2, 0);
+  b.put("coffeeTable", u, v - 0.2, 0);
+  sofa(b, u, v + 1.5, 2);
+  armchair(b, u - 1.75, v - 0.1, 1);
+  armchair(b, u + 1.75, v - 0.1, 3);
+  if (edge) {
+    b.put("tallPlant", -3.5, box.v0 + 0.8, 0);
+    b.put("shelf", 3.95, v + 0.2, 3);
+    windowNook(b, rng);
+  } else {
+    b.put("tallPlant", 14.2, 10.6, 0);
+    b.put("plant", u - 2.6, v + 2.6, 0);
+  }
+}
+
+function focus(b: CellBuilder, box: Box, edge: boolean, rng: Rng): void {
+  b.type = "focus";
+  if (edge) {
+    const side = rng() < 0.5 ? -1 : 1;
+    for (let i = 0; i < 3; i++) b.put("booth", side * 3.6, box.v0 + 1.0 + i * 1.35, side > 0 ? 3 : 1);
+    b.put("shelf", -side * 3.95, box.v0 + 2.2, side > 0 ? 1 : 3);
+    armchair(b, -side * 1.0, box.v0 + 3.2, side > 0 ? 3 : 1);
+    b.put("plant", -side * 1.0, box.v0 + 4.2, 0);
+    b.put("rugAlt", 0, 14.3, 1);
+    sofa(b, 0, 15.75, 2);
+    b.put("tallPlant", -3.5, 15.6, 0);
+    b.put("tallPlant", 3.5, 15.6, 0);
+  } else {
+    for (let i = 0; i < 3; i++) b.put("booth", box.u0 + 0.8 + i * 1.35, box.v1 - 0.7, 2);
+    armchair(b, box.u0 + 1.2, box.v0 + 2.2, 1);
+    armchair(b, box.u0 + 1.2, box.v0 + 3.4, 1);
+    b.put("shelf", box.u1 - 0.4, (box.v0 + box.v1) / 2 - 0.6, 3);
+    b.put("tallPlant", 14.2, 10.6, 0);
+  }
+}
+
+function library(b: CellBuilder, box: Box, edge: boolean, rng: Rng): void {
+  b.type = "library";
+  if (edge) {
+    for (const u of [-2.85, -0.95, 0.95, 2.85]) b.put("shelf", u, OUTER - 0.35, 2);
+    b.put(rng() < 0.5 ? "rug" : "rugAlt", 0, 12.4, 0);
+    sofa(b, 0, 13.2, 2);
+    armchair(b, -1.9, 11.7, 1);
+    armchair(b, 1.9, 11.7, 3);
+    b.put("coffeeTable", 0, 11.9, 0);
+    b.put("planter", -2.6, box.v0 + 0.7, 0);
+    b.put("planter", 2.6, box.v0 + 0.7, 0);
+  } else {
+    b.put("shelf", box.u0 + 1.1, box.v1 - 0.35, 2);
+    b.put("shelf", box.u0 + 3.0, box.v1 - 0.35, 2);
+    b.put("shelf", box.u1 - 0.35, box.v0 + 1.4, 3);
+    b.put("rugAlt", 9.2, 9.4, 0);
+    armchair(b, 8.2, 9.2, 1);
+    armchair(b, 10.2, 9.2, 3);
+    b.put("coffeeTable", 9.2, 9.2, 1);
+    b.put("tallPlant", 14.2, 10.6, 0);
+  }
+}
+
+/** The arrival area in front of the lift doors (cell c12, the frame is the plain local frame). */
+function arrival(b: CellBuilder, rng: Rng): void {
+  b.type = "arrival";
+  // The aisle |u| < 1.6 stays clear from the lift all the way to the glass. A rug lies in it.
+  b.put("rugAlt", 0, 11.6, 1);
+  b.put("tallPlant", -3.4, 6.9, 0);
+  b.put("tallPlant", 3.4, 6.9, 0);
+  if (rng() < 0.5) {
+    sofa(b, -3.55, 10.2, 1);
+    sofa(b, 3.55, 10.2, 3);
+    b.put("planter", -3.6, 14.6, 1);
+    b.put("planter", 3.6, 14.6, 1);
+  } else {
+    armchair(b, -3.4, 9.4, 1);
+    armchair(b, -3.4, 10.7, 1);
+    armchair(b, 3.4, 9.4, 3);
+    armchair(b, 3.4, 10.7, 3);
+    b.put("shelf", -3.95, 13.4, 1);
+    b.put("shelf", 3.95, 13.4, 3);
+  }
+  b.put("plant", -3.6, 15.7, 0);
+  b.put("plant", 3.6, 15.7, 0);
+}
+
+type ModuleFn = (b: CellBuilder, box: Box, edge: boolean, rng: Rng) => void;
+const MODULES: Record<Exclude<ModuleKind, "arrival">, ModuleFn> = { desks, kitchen, meeting, lounge, focus, library };
+
+// --- The floor --------------------------------------------------------------------------------
+
+
+/** The seeded random source of a floor. */
+export const floorRng = (seed: number, level: number): Rng => mulberry32(Math.imul(seed, 0x9e3779b1) ^ Math.imul(level, 0x85ebca6b));
+
+/** Which module goes in which of the 7 cells around the arrival area, for a seed and level. */
+export function moduleAssignment(rng: Rng): Record<Exclude<GridCellId, "c12">, Exclude<ModuleKind, "arrival">> {
+  const extras = ["lounge", "focus", "library", "meeting"] as const;
+  const first = pick(rng, extras);
+  const second = pick(rng, extras.filter((e) => e !== first));
+  const kinds: Exclude<ModuleKind, "arrival">[] = ["desks", "desks", "desks", "kitchen", "meeting", first, second];
+  // Fisher-Yates with the floor's own random source.
+  for (let i = kinds.length - 1; i > 0; i--) {
+    const j = Math.floor(rng() * (i + 1));
+    [kinds[i], kinds[j]] = [kinds[j], kinds[i]];
+  }
+  const cells: Exclude<GridCellId, "c12">[] = ["c21", "c10", "c01", "c22", "c20", "c00", "c02"];
+  return Object.fromEntries(cells.map((c, i) => [c, kinds[i]])) as Record<Exclude<GridCellId, "c12">, Exclude<ModuleKind, "arrival">>;
+}
+
+/**
+ * The first point next to a spot that can be walked to from the lift: in front of it, then to
+ * either side, then behind. Null when there is none.
+ */
+function approachFor(ok: (x: number, z: number) => boolean, s: Omit<Spot, "approach">): [number, number] | null {
+  if (s.pose === "stand") return ok(s.x, s.z) ? [s.x, s.z] : null;
+  const f: [number, number] = [Math.sin(s.yaw), Math.cos(s.yaw)];
+  const side: [number, number] = [f[1], -f[0]];
+  const tries: [number, number, number][] = [];
+  for (const d of [0.75, 0.95, 1.2]) tries.push([f[0], f[1], d]);
+  for (const d of [0.75, 1.0]) tries.push([side[0], side[1], d], [-side[0], -side[1], d]);
+  tries.push([-f[0], -f[1], 0.8]);
+  for (const [dx, dz, d] of tries) {
+    const p: [number, number] = [s.x + dx * d, s.z + dz * d];
+    if (ok(p[0], p[1])) return p;
+  }
+  return null;
+}
+
+/**
+ * The layout of office floor `level` (1 to 25) at `seed`. Equal arguments give equal results.
+ * Throws `RangeError` for a level outside 1 to 25 or a seed that is not an integer.
+ */
+export function layoutFloor(seed: number, level: number): FloorLayout {
+  if (!Number.isInteger(seed)) throw new RangeError(`layoutFloor: seed ${seed} is not an integer`);
+  if (!Number.isInteger(level) || level < 1 || level > MAX_LEVEL) throw new RangeError(`layoutFloor: level ${level} is not an integer in 1..${MAX_LEVEL}`);
+  const rng = floorRng(seed, level);
+  const assignment = moduleAssignment(rng);
+  const builders: CellBuilder[] = [];
+
+  for (const [cell, q] of EDGE_CELLS) {
+    const b = new CellBuilder(cell, q);
+    if (cell === "c12") arrival(b, rng);
+    else MODULES[assignment[cell as Exclude<GridCellId, "c12">]](b, { u0: -EDGE_HALF, u1: EDGE_HALF, v0: RING, v1: OUTER }, true, rng);
+    builders.push(b);
+  }
+  for (const [cell, q] of CORNER_CELLS) {
+    const b = new CellBuilder(cell, q);
+    MODULES[assignment[cell as Exclude<GridCellId, "c12">]](b, { u0: RING, u1: CORNER_END, v0: RING, v1: CORNER_END }, false, rng);
+    builders.push(b);
+  }
+
+  const furniture = builders.flatMap((b) => b.items);
+  const walls = builders.flatMap((b) => b.walls);
+  const height = clearHeight(level);
+  const base: FloorLayout = {
+    level,
+    seed,
+    zones: CELL_IDS.map((cell) => {
+      const b = builders.find((x) => x.cell === cell)!;
+      return { cell, type: b.type, rect: CELL_RECTS[cell] };
+    }),
+    furniture,
+    desks: [],
+    walkable: { blockers: [...coreBlockers(height), ...walls, ...furnitureBlockers(furniture)], extensions: [] },
+    liftLobby: { ...LIFT_LOBBY },
+  };
+
+  // Desks, numbered through the pods nearest the lift first.
+  let ordinal = 0;
+  const deskList: Desk[] = [];
+  for (const cell of DESK_ORDER) {
+    const b = builders.find((x) => x.cell === cell)!;
+    for (const d of b.desks) {
+      ordinal += 1;
+      deskList.push({ ...d, ordinal, id: `L${level}-D${String(ordinal).padStart(2, "0")}` as DeskId });
+    }
+  }
+  // Spots, each with an approach point; a spot nobody can reach is dropped.
+  const reach = reachable(base);
+  const ok = (x: number, z: number) => isWalkableIn(base, x, z) && reach(x, z);
+  const spots: Spot[] = [];
+  for (const b of builders)
+    for (const s of b.spots) {
+      const approach = approachFor(ok, s);
+      if (approach) spots.push({ ...s, approach });
+    }
+  return { ...base, desks: deskList, spots };
+}
+
+// --- Checks -----------------------------------------------------------------------------------
+
+/** The aisle out of the lift that office floors keep clear of furniture. */
+export const ARRIVAL_AISLE: Rect = { x0: -1.6, z0: CORE.z1, x1: 1.6, z1: OUTER };
+const REACH_STEP = 0.2;
+
+/**
+ * Grid points reachable from the lift alcove, at body margin, as a lookup. The blockers are
+ * rasterised onto the grid once (instead of testing every blocker at every point), which keeps a
+ * whole floor's check to a couple of milliseconds.
+ */
+function reachable(layout: FloorLayout): (x: number, z: number) => boolean {
+  const o = -17.2;
+  const n = Math.ceil((2 * -o) / REACH_STEP) + 1;
+  const blocked = new Uint8Array(n * n);
+  for (let i = 0; i < n; i++)
+    for (let j = 0; j < n; j++) if (!insideOctagon(o + i * REACH_STEP, o + j * REACH_STEP, BODY_MARGIN)) blocked[i * n + j] = 1;
+  const clampI = (v: number) => Math.min(Math.max(v, 0), n - 1);
+  for (const { rect } of layout.walkable.blockers) {
+    const i0 = clampI(Math.ceil((rect.x0 - BODY_MARGIN - o) / REACH_STEP - 1e-9));
+    const i1 = clampI(Math.floor((rect.x1 + BODY_MARGIN - o) / REACH_STEP + 1e-9));
+    const j0 = clampI(Math.ceil((rect.z0 - BODY_MARGIN - o) / REACH_STEP - 1e-9));
+    const j1 = clampI(Math.floor((rect.z1 + BODY_MARGIN - o) / REACH_STEP + 1e-9));
+    for (let i = i0; i <= i1; i++) blocked.fill(1, i * n + j0, i * n + j1 + 1);
+  }
+  const seen = new Uint8Array(n * n);
+  const start = Math.round((0 - o) / REACH_STEP) * n + Math.round((3.1 - o) / REACH_STEP);
+  const stack = [start];
+  seen[start] = 1;
+  while (stack.length) {
+    const k = stack.pop()!;
+    const i = Math.floor(k / n);
+    const j = k % n;
+    for (const [ni, nj] of [[i + 1, j], [i - 1, j], [i, j + 1], [i, j - 1]]) {
+      if (ni < 0 || nj < 0 || ni >= n || nj >= n) continue;
+      const nk = ni * n + nj;
+      if (seen[nk] || blocked[nk]) continue;
+      seen[nk] = 1;
+      stack.push(nk);
+    }
+  }
+  // A point counts as reached when a grid point within one step of it is.
+  return (x, z) => {
+    const i0 = Math.floor((x - o) / REACH_STEP);
+    const j0 = Math.floor((z - o) / REACH_STEP);
+    for (const [di, dj] of [[0, 0], [1, 0], [0, 1], [1, 1]]) {
+      const i = i0 + di;
+      const j = j0 + dj;
+      if (i >= 0 && j >= 0 && i < n && j < n && seen[i * n + j]) return true;
+    }
+    return false;
+  };
+}
+
+const shrink = (r: Rect): Rect => ({ x0: r.x0 + 1e-6, z0: r.z0 + 1e-6, x1: r.x1 - 1e-6, z1: r.z1 - 1e-6 });
+
+/** Rule violations of an office floor layout, as readable messages. Empty when it is valid. */
+export function validateOfficeLayout(layout: FloorLayout): string[] {
+  const out: string[] = [];
+  const blocking = layout.furniture.filter((p) => p.footprint);
+  for (const p of layout.furniture) {
+    const f = p.footprint ?? { x0: p.x, z0: p.z, x1: p.x, z1: p.z };
+    if (!rectInsideOctagon(f)) out.push(`${p.type} at (${p.x}, ${p.z}) leaves the floor`);
+    if (p.footprint && rectsOverlap(p.footprint, CORE)) out.push(`${p.type} at (${p.x}, ${p.z}) overlaps the Core`);
+    if (p.footprint && rectsOverlap(p.footprint, ARRIVAL_AISLE)) out.push(`${p.type} at (${p.x}, ${p.z}) blocks the arrival aisle`);
+  }
+  for (let i = 0; i < blocking.length; i++)
+    for (let j = i + 1; j < blocking.length; j++) {
+      const a = blocking[i];
+      const b = blocking[j];
+      if (rectsOverlap(shrink(a.footprint!), shrink(b.footprint!))) out.push(`${a.type} at (${a.x}, ${a.z}) overlaps ${b.type} at (${b.x}, ${b.z})`);
+    }
+  const types = new Map<ZoneType, number>();
+  for (const z of layout.zones) types.set(z.type, (types.get(z.type) ?? 0) + 1);
+  if ((types.get("kitchen") ?? 0) !== 1) out.push("a floor needs exactly one kitchen");
+  if ((types.get("meeting") ?? 0) < 1) out.push("a floor needs a meeting room");
+  if ((types.get("deskPod") ?? 0) !== 3) out.push("a floor needs three desk pods");
+  if (layout.desks.length < 12 || layout.desks.length > 18) out.push(`a floor seats 12 to 18, not ${layout.desks.length}`);
+  const ids = new Set(layout.desks.map((d) => d.id));
+  if (ids.size !== layout.desks.length) out.push("desk ids repeat");
+  const reach = reachable(layout);
+  for (const d of layout.desks) {
+    if (!insideOctagon(d.seat[0], d.seat[1])) out.push(`desk ${d.id} seat leaves the floor`);
+    if (!reach(d.approach[0], d.approach[1])) out.push(`desk ${d.id} cannot be reached from the lift`);
+  }
+  for (const s of layout.spots ?? []) if (!reach(s.approach[0], s.approach[1])) out.push(`spot at (${s.x}, ${s.z}) cannot be reached from the lift`);
+  return out;
+}

@@ -14,7 +14,7 @@ import { finishFor, floorMaterial } from "./floorTextures";
 import { growRect, insideOctagon, rectContains } from "./geom";
 import { panelPosts, wallLineCorners } from "./panelPosts";
 import { octagonPlate, partitionGeometry, POST_SIZE, sillGeometry } from "./shellGeometry";
-import { glowMaterial, themedMaterial, UNIT_BOX } from "./sharedGfx";
+import { glassMaterial, glowMaterial, themedMaterial, UNIT_BOX } from "./sharedGfx";
 import { CEO_LEVEL, type Plate } from "./specialFloors";
 import type { Theme } from "./themes";
 import type { FloorLayout } from "./types";
@@ -134,7 +134,9 @@ export function FloorShell({ plate, layout, theme, ceilingVisible = true }: Prop
         frustumCulled={false}
       />
       {sills && <mesh geometry={sills} material={themedMaterial(theme, "sill")} position={[0, floor, 0]} receiveShadow />}
-      {partitions && <mesh geometry={partitions} material={themedMaterial(theme, "wall")} position={[0, floor, 0]} receiveShadow />}
+      {partitions.solid && <mesh geometry={partitions.solid} material={themedMaterial(theme, "wall")} position={[0, floor, 0]} receiveShadow />}
+      {partitions.frame && <mesh geometry={partitions.frame} material={themedMaterial(theme, "mullion")} position={[0, floor, 0]} />}
+      {partitions.glass && <mesh geometry={partitions.glass} material={glassMaterial(theme)} position={[0, floor, 0]} renderOrder={2} />}
     </group>
   );
 }

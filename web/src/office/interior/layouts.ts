@@ -1,31 +1,18 @@
 // One entry point for "the layout of level L at seed S", with a small memo. Pure.
 // Level 0 is the hand-authored lobby and levels 26 and 27 are the hand-authored special floors
-// (the Amenity floor and the CEO office): all three ignore the seed. Levels 1 to 25 are
-// shell-only for now: walls, Core and Lift_Lobby with no furniture and no desks; `layoutFloor`
-// replaces this later and is never used for levels 26 and 27.
+// (the Amenity floor and the CEO office): all three ignore the seed. Levels 1 to 25 are the
+// office floors, each `layoutFloor(seed + level, level)`, so one seed gives the whole building.
 
-import { LIFT_LOBBY } from "./dimensions";
+import { layoutFloor, validateOfficeLayout } from "./layout";
 import { lobbyLayout } from "./lobby";
-import { CELL_IDS, CELL_RECTS, clearHeight, coreBlockers } from "./shell";
 import { CEO_LEVEL, isSpecialLevel } from "./specialFloors";
 import { specialLayout, validateSpecialLayout } from "./specialLayout";
 import type { FloorLayout } from "./types";
 
-function shellOnlyLayout(level: number, seed: number): FloorLayout {
-  return {
-    level,
-    seed,
-    zones: CELL_IDS.map((cell) => ({ cell, type: "open" as const, rect: CELL_RECTS[cell] })),
-    furniture: [],
-    desks: [],
-    walkable: { blockers: coreBlockers(clearHeight(level)), extensions: [] },
-    liftLobby: { ...LIFT_LOBBY },
-  };
-}
-
-/** Violations of a layout, as readable messages. Only the special floors have rules so far. */
+/** Violations of a layout, as readable messages. The lobby is hand-checked by its tests. */
 export function validateLayout(layout: FloorLayout): string[] {
-  return isSpecialLevel(layout.level) ? validateSpecialLayout(layout) : [];
+  if (isSpecialLevel(layout.level)) return validateSpecialLayout(layout);
+  return layout.level >= 1 ? validateOfficeLayout(layout) : [];
 }
 
 /** Logs every violation of a layout with `console.error`. Returns the violations. */
@@ -62,7 +49,7 @@ export function layoutFor(level: number, seed: number): FloorLayout {
   const key = level === 0 ? "lobby" : `${seed}:${level}`;
   const hit = memo.get(key);
   if (hit) return hit;
-  const layout = level === 0 ? lobbyLayout() : shellOnlyLayout(level, seed);
+  const layout = level === 0 ? lobbyLayout() : layoutFloor(seed + level, level);
   if (memo.size >= MEMO_LIMIT) memo.clear();
   memo.set(key, layout);
   return layout;

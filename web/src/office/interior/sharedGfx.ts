@@ -80,3 +80,22 @@ export function glowMaterial(theme: Theme, role: SurfaceRole): MeshBasicMaterial
   }
   return m;
 }
+
+const glassPanes = new Map<Theme, MeshStandardMaterial>();
+
+/** Interior glass (meeting rooms): faintly tinted, glossy, see-through. One per theme. */
+export function glassMaterial(theme: Theme): MeshStandardMaterial {
+  let m = glassPanes.get(theme);
+  if (!m) {
+    m = new MeshStandardMaterial({
+      color: paletteFor(theme).glass,
+      transparent: true,
+      opacity: 0.2,
+      roughness: 0.05,
+      metalness: 0.1,
+      depthWrite: false,
+    });
+    glassPanes.set(theme, m);
+  }
+  return m;
+}

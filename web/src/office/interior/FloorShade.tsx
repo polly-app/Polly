@@ -95,7 +95,7 @@ function drawShade(layout: FloorLayout, plate: Plate): HTMLCanvasElement {
   for (const b of layout.walkable.blockers) {
     if (b.kind === "furniture") continue;
     const r = b.rect;
-    shadowFill(ctx, () => ctx.rect(X(r.x0), Z(r.z0), (r.x1 - r.x0) * px, (r.z1 - r.z0) * px), 0.38, 0.45 * px);
+    shadowFill(ctx, () => ctx.rect(X(r.x0), Z(r.z0), (r.x1 - r.x0) * px, (r.z1 - r.z0) * px), b.glass ? 0.12 : 0.38, (b.glass ? 0.15 : 0.45) * px);
   }
 
   // Furniture.
