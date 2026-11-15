@@ -720,3 +720,48 @@ For any sequence of floor visits, sizes and budget, after `evict` the total byte
 ## Decisions recorded during implementation
 
 Filled during implementation: the 120 Hz investigation result, whether cascaded shadow maps were needed and why, and any regression with its cause.
+
+### Group B: world culling, LOD, shadows and colliders (phase 2, task 15 of phase 3)
+
+**Measured before and after (2026-11-15).** Vite dev server, Chrome 157 headless on an Apple M5 (ANGLE Metal), canvas 2048×1536 at dpr 2, `renderer.info` summed over every pass of one frame (shadow maps included), steady state after the camera settled. "Before" is commit `3b2ad27`; the same viewpoints in the desktop app's browser pane gave the same numbers.
+
+| Viewpoint | Before: calls / triangles | After: calls / triangles |
+| --- | --- | --- |
+| Tree line: player at (215, 40), yaw −1.28 | 161 / 29.23M | 142 / 0.99M |
+| Woods: player at (135, 95), yaw 0.785 | 92 / 29.18M | 68 / 1.42M |
+| Next to a tree: player at (70, 60), yaw 3.64 | 145 / 29.22M | 130 / 1.29M |
+| World-view overview: camera (270, 170, 270) → (0, 4, 0) | 202 / 29.25M | 132 / 0.56M |
+| Inside the HQ, floor 2 at (8, 8), yaw 0.9, looking out | 102 / 5.10M | 103 / 2.80M |
+
+Outdoors every viewpoint is within Requirement 5.3 (≤ 1.5M triangles, ≤ 150 calls). Inside the HQ the outdoor share fell from about 2.4M to 0.16M triangles; the remaining 2.6M is the interior floor itself (Group C/D). Culling and LOD selection cost 0.2 ms median, 0.3 ms p95 per frame while walking through the woods (6.4). The cascade re-renders every frame for now (see the skip rule below): 33 calls and about 0.33M triangles of the totals above.
+
+**Screenshots** at the five viewpoints, before and after, in both Themes (the outdoor world does not change with the Theme): canopy, bushes and window composition match; tree region means differ by about one level of 255 between LOD1 and impostors; shadows next to the player are visibly sharper; the dappled shadows under trees within 40 m show more leaf detail than before.
+
+**LOD1 is generated at runtime, without meshoptimizer.** Adding `meshoptimizer` as a dependency was refused by this session's permission policy, and an edge-collapse simplifier cannot reduce foliage anyway: the leaves are thousands of disconnected two-triangle cards or 24-triangle clusters. `world/cull/simplify.ts` therefore does stochastic pruning for leaves (keep a seeded 30 % of the clusters, scale each by 1/√0.3 about its centre, so the canopy keeps its coverage) and vertex clustering on a 15 cm grid for bark and other solid parts. Result, LOD0 → LOD1: gleditsia leaves 34.5k → 10.5k and bark 5.0k → 1.1k–2.6k; leafy 17.9k → 5.3k and 10.0k → 1.4k; pine 5.0k → 1.5k and 19.9k → 1.8k; palm fronds 11.0k → 3.2k and trunk/crown 2.5k → 0.6k–0.9k. It costs about 77 ms once, when the tree models arrive. When phase 3's `MSFT_lod` meshes exist, Trees.tsx passes them as `levels[1]` instead.
+
+**LOD bands.** Trees: LOD0 below 25 m, LOD1 to 150 m, impostors beyond. Bushes and rocks: LOD0 below 25 m, LOD1 to 90 m, LOD2 beyond, in 16 m chunks. Their LOD1 and LOD2 are the same procedural shapes at lower icosahedron subdivision (a quarter and a sixteenth of the triangles), not impostors: cheaper than a billboard and they follow the material automatically. Distances are to the nearest point of the unit's bounding sphere, so any tree that reaches into the Near_Zone is LOD0.
+
+**Crossfade and hysteresis.** The drawn blend depends on distance only: inside the band [start, start + 2 m] both levels draw with complementary 4×4 Bayer dither codes (`ditherCode`), so nothing pops even when the held level flips. The held level, with 1 m hysteresis around the band's centre, drives the discrete choices: which mesh casts into the cascade (LOD0 or LOD1, no dither in shadow maps). The LOD0 band starts at 25 m, so everything nearer is pure LOD0 (7.1).
+
+**Impostors.** Hemi-octahedral, 8×8 views per model. Atlases: albedo 1024² sRGB, and a 512² atlas packing an octahedral normal, a visibility term and coverage. Lighting happens in the shader with the live sun and sky, so instances of any yaw are lit from the right side. Visibility is a shadow test against a depth map of the model seen from straight above; it does not depend on yaw and gives the canopy the dark interior the real model gets from its own shadows. The sun and sky factors (0.85 and 1.0) were calibrated against LOD1 at the same distance. The alpha test is stochastic, so sparse canopies stay see-through after mip averaging. Nine tree models use about 60 MB with mipmaps. Bakes run one row of views per frame. The first bake happens when the trees load, and after a Theme_Switch every model rebakes over about 150 frames with no frame above 28 ms in headless Chrome. Until a model's atlas exists it draws LOD1 at any distance.
+
+**Where culling runs.** `CullSystem` runs in `scene.onBeforeRender` (`world/renderHooks.ts`), not in `useFrame`: it sees this frame's camera after every camera mover ran, and before three.js culls objects and draws shadow maps. A tree entering the view at a turn is never a frame late. Renders by other cameras get every instance at its farthest level (`setFullView`). The towers' reflection probes are such renders: they used to draw 6 × 29M triangles in each probe frame at startup; they now draw impostors.
+
+**Single cascade, no CSM (11.8).** One 2048² cascade, 80 m square, gives 3.9 cm texels (before: 16 cm), within the 8 cm limit with room to spare, so three.js's CSM addon is not used. Three r187 also ships a `SunLight` addon with two view-split cascades. It re-renders both every frame and has no static map, so it does not meet Requirement 12. The ShadowSystem uses two directional lights instead, plus a patch of `lights_fragment_begin` (`shadows/shadowChunks.ts`):
+- light 0 carries the sun and its map is the cascade;
+- light 1 has intensity 0 and its map is the static island map;
+- the patch blends the two maps over the cascade's 2.5 m border, measured in the cascade's own shadow UV.
+
+The patch applies only when exactly two directional lights cast shadows. Any other count falls back to stock three.js. When the camera is more than 140 m from its focus (the world-view orbit), the cascade parks after one empty render, and the static map shades everything.
+
+**Cascade skip rule (11.5) depends on characters.** The cascade skips a render when its texel-snapped fit is unchanged and no Dynamic_Caster reported movement through `markDynamicCasterMoved()`. Until the first such call it re-renders every frame, because characters animate and nothing reports them yet. Group C's Character wiring turns the rule on.
+
+**Static map (12).** It renders once at start, then on each Scene_Change: Theme_Switch, cull model registered or removed, ShadowSystem mount (sun direction), and leaving the HQ. Several changes in one frame coalesce into one render, and nothing renders inside the HQ. Casters opt in with layer `SHADOW_STATIC`: the towers, plus every Vegetation instance at LOD1. Same ±330 m area as before (12.4).
+
+**Buildings.** Each lot's glass, solid and lights meshes were already culled per mesh by three.js, so each mesh is its own Cull_Unit (6.1). They get no LOD: towers are under 1 % of the triangles. They now cast into both maps.
+
+**Blob shadows (13)** live in `world/shadows/BlobShadows.tsx` with a registry (`registerBlob`, `unregisterBlob`, `blobWeight`), not in `characters/`, so Group B did not edit `Character.tsx`; the main session wires characters to it. Ground height outdoors comes from the explore walkable surface (`surfaceHeight`), because `groundHeight` alone misses the plaza, roads and forecourts. Indoors the blob sits at the character's feet.
+
+**Colliders (19).** `colliderQueue.ts` drains in MessageChannel tasks of 4 ms. `requestIdleCallback` is not used because WKWebView does not have it. Queries never build: an unbuilt collider answers with its box entry distance and jumps the queue. The Worker path (meshes over 20,000 triangles) is in place, but no current mesh is that large; the largest tower mesh is about 7k triangles.
+
+**Regressions.** None measured. The impostor colour difference stays within about one level of 255 in tree regions.
