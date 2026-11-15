@@ -238,34 +238,34 @@ Language: TypeScript (vitest + fast-check) for `web/`, Swift for `apps/macos`. E
     - Idempotent `configureLoaders(gl)` with `KTX2Loader.setTranscoderPath("./basis/").detectSupport(gl)` and `MeshoptDecoder`; `extendGltf` for `useGLTF`; RGBA32 fallback; on decoder failure load the Source_Asset URL and log once
     - Point `avatarUrl` and catalog URLs at `models-opt/` when the optimized file exists; register loaded textures with the perf texture registry
     - _Requirements: 16.1, 16.2, 16.3, 16.5_
-  - [ ] 13.2 Implement `characters/warmup.ts`
+  - [x] 13.2 Implement `characters/warmup.ts`
     - `warmup(gl, scene, camera, roots, { sliceMs })`: `compileAsync` (fallback to sliced `gl.compile`), then `initTexture` per texture in slices of at most 4 ms per frame after the Loading_State
     - _Requirements: 17.1, 17.4_
-  - [ ] 13.3 Implement `characters/preload.ts` and the Theme_Switch warmup hook
+  - [x] 13.3 Implement `characters/preload.ts` and the Theme_Switch warmup hook
     - During the Loading_State, `useGLTF.preload` every Benchmark_Path model in the current Theme, mount them hidden and run `warmup`
     - Register a `beforeThemeSwitch` hook (from task 16.4) that builds and warms the new Theme's materials before the store commits
     - _Requirements: 17.1, 17.2, 17.3, 17.5_
 
-- [ ] 14. Group C: character detail tiers and labels
-  - [ ] 14.1 Implement `characters/detailTier.ts`
+- [x] 14. Group C: character detail tiers and labels
+  - [x] 14.1 Implement `characters/detailTier.ts`
     - `tierFor(inFrustum, distance, 25)` and `shouldUpdateSkeleton(tier, sinceLastUpdate, 20)`
     - _Requirements: 9.1, 9.2, 9.3_
-  - [ ]* 14.2 Write property test for detail tiers
+  - [x]* 14.2 Write property test for detail tiers
     - File `characters/__tests__/detailTier.property.test.ts`
     - **Property 12: Character tier and skeleton cadence**
     - **Validates: Requirements 9.1, 9.2, 9.3, 9.4**
-  - [ ] 14.3 Implement `characters/labelVisibility.ts`
+  - [x] 14.3 Implement `characters/labelVisibility.ts`
     - `wantLabel(distance, inFrustum, 30)` and `stepLabel(state, wantShown, dt, 0.2)`
     - _Requirements: 10.1, 10.2, 10.3_
-  - [ ]* 14.4 Write property test for label visibility
+  - [x]* 14.4 Write property test for label visibility
     - File `characters/__tests__/labelVisibility.property.test.ts`
     - **Property 13: Label visibility and fade**
     - **Validates: Requirements 10.1, 10.2, 10.3**
-  - [ ] 14.5 Implement `characters/LabelLayer.tsx`
+  - [x] 14.5 Implement `characters/LabelLayer.tsx`
     - One container over the canvas, one `div` per label via portal, `registerLabel(id, node, anchor)`; one `useFrame` writing `transform` and `opacity` only on change above 0.5 px or 0.01 alpha; `display: none` once at alpha 0
     - Record label CPU time with `recordSpan("labels", ms)` while a benchmark runs
     - _Requirements: 10.1, 10.2, 10.3, 10.4, 10.5_
-  - [ ] 14.6 Wire tiers and labels into `characters/Character.tsx`
+  - [x] 14.6 Wire tiers and labels into `characters/Character.tsx`
     - Gate `mixer.update` by tier with accumulated animation time; `mixer.setTime(t)` on leaving `offscreen` in the same frame
     - Far tier uses a shared +1.5 mip-bias material variant compiled during Warmup
     - Bounding sphere from bind-pose bounds + 0.3 m; group `visible` from tier; replace drei `<Html>` with `registerLabel`, keeping text, font and Brand_Token colors
