@@ -720,3 +720,17 @@ For any sequence of floor visits, sizes and budget, after `evict` the total byte
 ## Decisions recorded during implementation
 
 Filled during implementation: the 120 Hz investigation result, whether cascaded shadow maps were needed and why, and any regression with its cause.
+
+### Group C: characters and asset pipeline (2026-11-15)
+
+- **toktx unavailable.** `brew install ktx-software` finds no formula (also after `brew update`), so no KTX2 output was generated and the Hero_Asset close-up comparison and the UASTC-versus-1024 decision are still open. `pnpm assets` exits 1 with the install hint, as specified. Until then the character catalog keeps the Source_Asset URLs.
+- **Texture plan (pending the comparison).** The manifest keeps character colour and normal at 2048 and roughness at 1024, all UASTC. The pipeline's estimate for one avatar is 117 MB → 29 MB, so 1.17 GB → 0.29 GB for the 10 avatars of the Benchmark_Path. That is an estimate, not a measurement. If 1024 colour shows no loss at 1–2 m, it saves a further 4× on colour.
+- **No `--normal_mode`.** It stores X in RGB and Y in alpha, which three.js's normal-map chunk does not read. Normal maps are plain linear UASTC.
+- **Vegetation keeps float positions.** `world/Trees.tsx` bakes `matrixWorld` into a clone of the raw geometry, and a normalized int16 position cannot hold metres. Normals and UVs are still quantized. Characters and props use meshopt `medium` (14-bit positions, 10-bit normals). At 0.9 m, side-by-side avatars showed no visible difference.
+- **MSFT_lod.** gltf-transform has no MSFT_lod support and three.js ignores it, so the pipeline writes it with a small extension. The Asset_Loader puts the levels on `userData.lods` (`[lod1]`, or `[lod1, impostor]` with `userData.impostor`).
+- **Meshopt decoder** is the three.js ES module (WebAssembly inlined) bundled by Vite, not a copy in `public/meshopt/`. The BasisU transcoder is in `public/basis/` (576 KB).
+- **One parse per URL.** R3F's `useLoader` caches by the whole input array. A preload of many URLs and a Character's single URL therefore parsed the same GLB twice, with two copies of its textures on the GPU. `AssetGLTFLoader` caches per URL.
+- **Warm materials are kept.** three.js frees a program when its last material is disposed, and floors dispose their agents on every Ride. The preload keeps one warmed material set per avatar, so character programs survive. After the Loading_State, walk-in and Rides compile **zero character programs**. The remaining compiles are interior model materials (35 at walk-in, 8 on the first Ride), which belong to the interior prewarm and Floor_Cache.
+- **Tier visibility on an inner group.** The tier hides an inner group, because `Explorer` already toggles the player's outer group during camera flights. The player is always `near`.
+- **Labels.** `LabelLayer` renders through one React root on a detached host. React clears a root's own container on first commit, which removed the label elements.
+- **Measured (headless Chrome 157, ANGLE Metal on Apple M5, dpr 2, Dev_Server, source textures in both builds, base 3b2ad27 vs branch):** shader programs at ready 62 → 77 (character preload). Walk-in longest frame 5382/2022 ms → 728/864 ms (two runs each). First Ride longest frame 1599/1729 ms → 370/257 ms, with new programs 18/8 → 8/8. Second Ride programs −5/−4 (freed and later recompiled) → 0. Other sessions were running on the same machine, so frame times are noisy. These are not Release_App numbers.
