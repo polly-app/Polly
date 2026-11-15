@@ -69,11 +69,17 @@ export function avatarById(id: string): AvatarEntry {
 }
 
 const BASE = `${import.meta.env.BASE_URL}models/characters/`;
-export const avatarUrl = (id: string) => `${BASE}${id}.glb`;
+/**
+ * Avatars and clips load from the Optimized_Assets (public/models-opt/, written by `pnpm assets`:
+ * KTX2 textures, meshopt geometry). The Asset_Loader falls back to the source in models/ if the
+ * decoders or the optimized file fail.
+ */
+const OPT = `${import.meta.env.BASE_URL}models-opt/characters/`;
+export const avatarUrl = (id: string) => `${OPT}${id}.glb`;
 export const thumbUrl = (id: string) => `${BASE}thumbs/${id}.jpg`;
 
 export const CLIP_NAMES = ["idle", "talk", "walk", "run", "wave", "phone", "sit"] as const;
 /** Clips that move the character over the ground; their playback rate follows the actual speed. */
 export const LOCOMOTION: readonly ClipName[] = ["walk", "run"];
 export type ClipName = (typeof CLIP_NAMES)[number];
-export const clipUrl = (gender: Gender, clip: ClipName) => `${BASE}anims/${gender}_${clip}.glb`;
+export const clipUrl = (gender: Gender, clip: ClipName) => `${OPT}anims/${gender}_${clip}.glb`;

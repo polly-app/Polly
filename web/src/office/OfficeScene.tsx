@@ -3,6 +3,9 @@ import { Canvas, useFrame } from "@react-three/fiber";
 import { type ComponentRef, lazy, Suspense, useEffect, useRef, useState } from "react";
 import { subscribe as onBridge } from "../shared/bridge";
 import { MathUtils, Vector3 } from "three";
+import { LabelLayer } from "./characters/LabelLayer";
+import { configureLoaders } from "./characters/loaders";
+import { CharacterPreload } from "./characters/preload";
 import { attachWindowKeys, exploreInput } from "./explore/input";
 import { ExploreBoundary, Explorer } from "./explore/Explorer";
 import { Hud } from "./explore/Hud";
@@ -117,6 +120,7 @@ function IslandWorld() {
       <Suspense fallback={null}>
         <ExploreBoundary>
           <Explorer />
+          <CharacterPreload />
         </ExploreBoundary>
       </Suspense>
       <InteriorRuntime />
@@ -141,6 +145,7 @@ function IslandWorld() {
             maxPolarAngle={inside ? DOLLHOUSE.maxPolarAngle : 1.52}
       />
       <CameraBounds controls={controls} />
+      <LabelLayer />
     </>
   );
 }
@@ -173,6 +178,7 @@ export function OfficeScene() {
         onCreated={({ gl }) => {
           // The HQ's materials clip against the Dollhouse cut plane.
           gl.localClippingEnabled = true;
+          configureLoaders(gl);
         }}
         frameloop={visible ? "always" : "never"}
         shadows="soft" dpr={dpr} gl={{ toneMapping: TONE_MAPPING, toneMappingExposure: EXPOSURE }} camera={{ position: [270, 170, 270], fov: 42, near: 0.3, far: 30000 }}>

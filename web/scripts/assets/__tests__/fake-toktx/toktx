@@ -1,0 +1,22 @@
+#!/usr/bin/env node
+// Test double for KTX-Software's toktx: `--version` prints FAKE_TOKTX_VERSION (default 4.3.2); an
+// encode call writes a valid KTX2 container holding the input PNG bytes, sized from the PNG header,
+// so the pipeline can be tested without the real encoder. Output is deterministic.
+import { readFileSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const args = process.argv.slice(2);
+if (args[0] === "--version") {
+  console.log(`toktx v${process.env.FAKE_TOKTX_VERSION ?? "4.3.2"}`);
+  process.exit(0);
+}
+const three = join(dirname(fileURLToPath(import.meta.url)), "../../../../node_modules/three/examples/jsm/libs/ktx-parse.module.js");
+const { createDefaultContainer, write } = await import(three);
+const [out, input] = args.slice(-2);
+const png = readFileSync(input);
+const c = createDefaultContainer();
+c.pixelWidth = png.readUInt32BE(16);
+c.pixelHeight = png.readUInt32BE(20);
+c.levels = [{ levelData: new Uint8Array(png), uncompressedByteLength: png.length }];
+writeFileSync(out, write(c, { keepWriter: true }));

@@ -59,3 +59,12 @@ export const DEFAULT_USER_APPEARANCE: Appearance = { avatar: "Business_Male_02",
 export function normalizeAppearance(a: Partial<Appearance> | null | undefined): Appearance {
   return { avatar: avatarById(a?.avatar ?? DEFAULT_USER_APPEARANCE.avatar).id, badge: null };
 }
+
+/**
+ * Every character on screen for this user and team: the user's, one per agent, and the
+ * receptionist's (assigned after the agents, as the lobby does). Distinct ids, user first.
+ */
+export function avatarsInUse(userAvatar: string, agentIds: readonly string[], salt = 0): string[] {
+  const assigned = assignAgentAvatars([...agentIds, "reception"], userAvatar, salt);
+  return [...new Set([avatarById(userAvatar).id, ...assigned.values()])];
+}
