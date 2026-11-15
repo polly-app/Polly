@@ -40,6 +40,7 @@ import { detailCull } from "./detailCull";
 import { type EnvUniforms, glassMaterial } from "./glass";
 import { HQ_DOORWAY, HQ_PORCH_OPENINGS, hqPorch, hqPorchRoof } from "./hqEntrance";
 import { HQ_GRID } from "./hqGrid";
+import { checkHqTiers } from "../interior/specialFloors";
 import { mulberry32 } from "./noise";
 import { pavingTexture } from "./textures";
 import { block, bounds, cap, chamfer, circle, edgeNormal, fin, Frame, Kit, Mesher, offset, parapet, type Pt, rect, type Values, walls } from "./towerKit";
@@ -405,10 +406,13 @@ function roofHQ({ k, y, b, corners }: Roof) {
 
 const ROOFS: Record<Lot["style"], (roof: Roof) => void> = { setback: roofSetback, tiers: roofTiers, chamfer: roofChamfer, round: roofRound, hq: roofHQ };
 
+/** Height of the HQ crown. The CEO office check in `buildTower` compares against this. */
+const HQ_CROWN_H = 5;
+
 /** Crown: a louvred screen around an open roof well, with the plant standing in it. */
 function buildCrown(build: Build, t: Tier) {
   const { lot, f, k, glass, solid, r, facade, panelW } = build;
-  const crownH = lot.style === "hq" ? 5 : 2.6 + r() * 1.4;
+  const crownH = lot.style === "hq" ? HQ_CROWN_H : 2.6 + r() * 1.4;
   const top = t.y1 + crownH;
   const deck = t.y1 + 0.3;
   const inner = offset(t.poly, -0.3);
@@ -449,6 +453,11 @@ function buildTower(lot: Lot, paving: Mesher) {
   }
   const facade = (mode: number) => (u: number, y: number) => ({ aFacade: [u, y], aTint: tint, aGrid: grid, aFinish: [reflectivity, mode, mechEvery] });
   const tiers = tiersFor(lot, r);
+  if (hq && import.meta.env.DEV) {
+    // The special floors sit on these tier boundaries and widths: warn when the drawing drifts.
+    const drawn = { tiers: tiers.map((t) => ({ y0: t.y0, y1: t.y1, width: bounds(t.poly).w })), crown: HQ_CROWN_H };
+    for (const message of checkHqTiers(drawn)) console.warn(message);
+  }
   const build: Build = { lot, f, k, glass, solid, paving, r, facade, panelW };
 
   buildSite(build);

@@ -1,0 +1,90 @@
+import fc from "fast-check";
+import { Color } from "three";
+import { describe, expect, it } from "vitest";
+import { brand } from "../../../shared/brand";
+import { applyTheme, buildPalette, defaultPalette, Palette, paletteFor, type SurfaceRole } from "../palette";
+import type { Theme } from "../themes";
+
+// Feature: hq-ceo-office-dollhouse-amenity, Property 21: Every theme maps every role, and the halloween shell is darker and purple
+
+// A record keyed by every role: adding a role to SurfaceRole without listing it here fails to compile.
+const ROLE_SET: Record<SurfaceRole, true> = {
+  floor: true, wall: true, ceiling: true, core: true, mullion: true, sill: true, deskTop: true, deskLeg: true,
+  chair: true, monitor: true, screen: true, sofa: true, counter: true, tableTop: true, pot: true, leaf: true,
+  reception: true, doorLeaf: true, liftTrim: true, fill: true, statusBusy: true, statusIdle: true,
+  screenBackground: true, screenText: true, pumpkin: true, pumpkinStem: true, cobweb: true, cabinet: true, felt: true,
+};
+const ROLES = Object.keys(ROLE_SET) as SurfaceRole[];
+const SHELL: SurfaceRole[] = ["floor", "wall", "ceiling", "core"];
+const THEMES: Theme[] = ["default", "halloween"];
+
+const luminance = (c: Color) => 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b;
+const hue360 = (c: Color) => c.getHSL({ h: 0, s: 0, l: 0 }).h * 360;
+const hueDistance = (a: number, b: number) => {
+  const d = Math.abs(a - b) % 360;
+  return Math.min(d, 360 - d);
+};
+
+describe("theme palettes", () => {
+  it("maps every role in every theme to a colour inside [0, 1]", () => {
+    fc.assert(
+      fc.property(fc.constantFrom(...THEMES), fc.constantFrom(...ROLES), (theme, role) => {
+        const c = paletteFor(theme)[role];
+        expect(c).toBeInstanceOf(Color);
+        for (const v of [c.r, c.g, c.b]) {
+          expect(Number.isFinite(v)).toBe(true);
+          expect(v).toBeGreaterThanOrEqual(0);
+          expect(v).toBeLessThanOrEqual(1);
+        }
+      }),
+      { numRuns: 100 },
+    );
+    for (const theme of THEMES) expect(Object.keys(paletteFor(theme)).sort()).toEqual([...ROLES].sort());
+  });
+
+  it("keeps the default theme equal to the First_Spec default palette", () => {
+    const reference = defaultPalette();
+    const white = new Color(brand.white);
+    const purple = new Color(brand.purple);
+    for (const role of ROLES) expect(paletteFor("default")[role].equals(reference[role])).toBe(true);
+    expect(paletteFor("default").floor.equals(white.clone().lerp(purple, 0.06))).toBe(true);
+    expect(paletteFor("default").core.equals(purple.clone().multiplyScalar(0.35))).toBe(true);
+  });
+
+  it("makes the halloween shell darker than the default and within 30 degrees of the brand purple", () => {
+    const purpleHue = hue360(new Color(brand.purple));
+    fc.assert(
+      fc.property(fc.constantFrom(...SHELL), (role) => {
+        const dark = paletteFor("halloween")[role];
+        expect(luminance(dark)).toBeLessThan(luminance(paletteFor("default")[role]));
+        expect(hueDistance(hue360(dark), purpleHue)).toBeLessThanOrEqual(30);
+      }),
+      { numRuns: 100 },
+    );
+  });
+
+  it("memoises: one palette object per theme", () => {
+    for (const theme of THEMES) expect(paletteFor(theme)).toBe(paletteFor(theme));
+    expect(buildPalette("halloween")).not.toBe(paletteFor("halloween"));
+  });
+
+  it("makes the live Palette follow applyTheme and leaves the cached palettes alone", () => {
+    const halloweenFloor = paletteFor("halloween").floor.clone();
+    applyTheme("halloween");
+    expect(Palette.floor.equals(halloweenFloor)).toBe(true);
+    expect(Palette.floor).not.toBe(paletteFor("halloween").floor);
+    applyTheme("default");
+    expect(Palette.floor.equals(paletteFor("default").floor)).toBe(true);
+    expect(paletteFor("halloween").floor.equals(halloweenFloor)).toBe(true);
+  });
+
+  it("builds pumpkin between pink and yellow and cobweb as a dimmed white", () => {
+    const pink = new Color(brand.pink);
+    const yellow = new Color(brand.yellow);
+    const white = new Color(brand.white);
+    for (const theme of THEMES) {
+      expect(paletteFor(theme).pumpkin.equals(pink.clone().lerp(yellow, 0.62))).toBe(true);
+      expect(paletteFor(theme).cobweb.equals(white.clone().multiplyScalar(0.8))).toBe(true);
+    }
+  });
+});

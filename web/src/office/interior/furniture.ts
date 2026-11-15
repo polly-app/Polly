@@ -13,6 +13,12 @@ export const FURNITURE_SIZE: Record<FurnitureType, { w: number; d: number; h: nu
   kitchenCounter: { w: 2.4, d: 0.7, h: 0.9 },
   plant: { w: 0.5, d: 0.5, h: 1.2 },
   receptionDesk: { w: 3.0, d: 0.9, h: 1.1 },
+  executiveDesk: { w: 1.8, d: 0.9, h: 0.75 },
+  wallScreen: { w: 3.2, d: 0.12, h: 2.7 },
+  coffeeTable: { w: 1.2, d: 0.6, h: 0.45 },
+  diningTable: { w: 1.6, d: 0.9, h: 0.75 },
+  gameTable: { w: 2.4, d: 1.2, h: 0.8 },
+  arcadeCabinet: { w: 0.8, d: 0.8, h: 1.8 },
 };
 
 /** Triangle budget per type (the kit's geometries must stay at or below these). */
@@ -25,6 +31,12 @@ export const FURNITURE_TRIANGLES: Record<FurnitureType, number> = {
   kitchenCounter: 100,
   plant: 200,
   receptionDesk: 150,
+  executiveDesk: 200,
+  wallScreen: 100,
+  coffeeTable: 100,
+  diningTable: 100,
+  gameTable: 200,
+  arcadeCabinet: 200,
 };
 
 /** A monitor stands on a desk and has no footprint of its own. */

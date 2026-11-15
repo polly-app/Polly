@@ -1,6 +1,7 @@
 // Small 2D helpers for the interior: rectangles and the wall octagon. Pure.
 
-import { GLASS_DIAG, GLASS_HALF, WALL_INSET } from "./dimensions";
+import { WALL_INSET } from "./dimensions";
+import { PLATES, type Plate } from "./specialFloors";
 import type { Rect } from "./types";
 
 export const rectContains = (r: Rect, x: number, z: number): boolean => x >= r.x0 && x <= r.x1 && z >= r.z0 && z <= r.z1;
@@ -14,25 +15,25 @@ export const rectCenter = (r: Rect): [number, number] => [(r.x0 + r.x1) / 2, (r.
 const SQRT2 = Math.SQRT2;
 
 /**
- * True when (x, z) is inside the wall octagon shrunk by `shrink` metres. The wall line is the
- * glass octagon inset by WALL_INSET: straight faces at +-(17 - inset), diagonals at
- * |x| + |z| = 27 - inset * sqrt(2).
+ * True when (x, z) is inside the wall octagon of `plate` (Plate_0 by default) shrunk by `shrink`
+ * metres. The wall line is the glass octagon inset by WALL_INSET: straight faces at
+ * +-(half - inset), diagonals at |x| + |z| = diag - inset * sqrt(2).
  */
-export function insideOctagon(x: number, z: number, shrink = 0): boolean {
-  const half = GLASS_HALF - WALL_INSET - shrink;
-  const diag = GLASS_DIAG - (WALL_INSET + shrink) * SQRT2;
+export function insideOctagon(x: number, z: number, shrink = 0, plate: Plate = PLATES[0]): boolean {
+  const half = plate.half - WALL_INSET - shrink;
+  const diag = plate.diag - (WALL_INSET + shrink) * SQRT2;
   const ax = Math.abs(x);
   const az = Math.abs(z);
   return ax <= half && az <= half && ax + az <= diag;
 }
 
 /** True when the whole rectangle lies inside the wall octagon shrunk by `shrink`. */
-export function rectInsideOctagon(r: Rect, shrink = 0): boolean {
+export function rectInsideOctagon(r: Rect, shrink = 0, plate: Plate = PLATES[0]): boolean {
   // The octagon is convex, so its corners decide it.
   return (
-    insideOctagon(r.x0, r.z0, shrink) &&
-    insideOctagon(r.x1, r.z0, shrink) &&
-    insideOctagon(r.x1, r.z1, shrink) &&
-    insideOctagon(r.x0, r.z1, shrink)
+    insideOctagon(r.x0, r.z0, shrink, plate) &&
+    insideOctagon(r.x1, r.z0, shrink, plate) &&
+    insideOctagon(r.x1, r.z1, shrink, plate) &&
+    insideOctagon(r.x0, r.z1, shrink, plate)
   );
 }

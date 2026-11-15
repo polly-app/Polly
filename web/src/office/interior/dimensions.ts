@@ -3,6 +3,7 @@
 // "Core, lift and entrance numbers" tables.
 
 import { HQ_GRID, HQ_SEED } from "../world/hqGrid";
+import { PLATES, rowStart } from "./specialFloors";
 import type { Rect } from "./types";
 
 const deg = (d: number) => (d * Math.PI) / 180;
@@ -10,8 +11,8 @@ const deg = (d: number) => (d * Math.PI) / 180;
 // --- Shell -----------------------------------------------------------------------------------
 
 /** The HQ's lowest tier is `chamfer(34, 34, 7)`: straight faces at +-17, diagonals at |x|+|z| = 27. */
-export const GLASS_HALF = 17;
-export const GLASS_DIAG = 27;
+export const GLASS_HALF = PLATES[0].half;
+export const GLASS_DIAG = PLATES[0].diag;
 /** The interior wall line sits this far inside the glass line. */
 export const WALL_INSET = 0.1;
 /** Distance kept between the body and any wall or furniture (the explore TOWER_MARGIN). */
@@ -59,16 +60,25 @@ export const FLOOR_H = HQ_GRID.floorH;
 export const LOBBY_H = HQ_GRID.lobbyH;
 export const MAX_LEVEL = 25;
 
-/** Floor surface height of a level. The lobby skin sits 0.02 m over the forecourt paving. */
+/**
+ * Floor surface height of a level. The lobby skin sits 0.02 m over the forecourt paving. Levels
+ * 1 to 27 sit on their facade row (`rowStart`), so the Amenity floor (26) and the CEO office (27)
+ * land in their own tiers.
+ */
 export function floorY(level: number, baseY: number): number {
   if (level <= 0) return baseY + 0.02;
-  return baseY + LOBBY_H + (level - 1) * FLOOR_H + HQ_GRID.slab;
+  return baseY + rowStart(level) + HQ_GRID.slab;
 }
 
-/** Underside of the ceiling of a level. */
+/** Underside of the ceiling of a level: the top of its row, where the next spandrel band starts. */
 export function ceilingY(level: number, baseY: number): number {
   if (level <= 0) return baseY + LOBBY_H;
-  return baseY + LOBBY_H + level * FLOOR_H;
+  return baseY + rowStart(level) + FLOOR_H;
+}
+
+/** Clear height between a level's floor surface and its ceiling underside. */
+export function clearHeight(level: number): number {
+  return ceilingY(level, 0) - floorY(level, 0);
 }
 
 // --- Camera ----------------------------------------------------------------------------------

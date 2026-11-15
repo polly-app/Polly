@@ -5,12 +5,13 @@
 import { BODY_MARGIN } from "./dimensions";
 import { growRect, insideOctagon, rectContains } from "./geom";
 import { layoutFor } from "./layouts";
+import { plateFor } from "./specialFloors";
 import type { FloorLayout } from "./types";
 
 /** Walkability of a point against a layout. */
 export function isWalkableIn(layout: FloorLayout, x: number, z: number, margin = BODY_MARGIN): boolean {
   const { blockers, extensions } = layout.walkable;
-  if (!insideOctagon(x, z, margin) && !extensions.some((r) => rectContains(r, x, z))) return false;
+  if (!insideOctagon(x, z, margin, plateFor(layout.level)) && !extensions.some((r) => rectContains(r, x, z))) return false;
   for (const b of blockers) if (rectContains(growRect(b.rect, margin), x, z)) return false;
   return true;
 }

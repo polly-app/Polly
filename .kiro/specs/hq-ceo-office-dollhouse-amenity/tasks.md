@@ -19,110 +19,110 @@ Notes on the order:
 
 ## Tasks
 
-- [ ] 1. Per-level row lookup and plate geometry
-  - [ ] 1.1 Create `interior/specialFloors.ts`
+- [x] 1. Per-level row lookup and plate geometry
+  - [x] 1.1 Create `interior/specialFloors.ts`
     - Export `AMENITY_LEVEL = 26`, `CEO_LEVEL = 27`, `SpecialLevel`, `isSpecialLevel`, the `Plate` type, `PLATES` (Plate_0 half 17, diag 27, chamfer 7; Plate_1 half 13.6, diag 21.7, chamfer 5.5; Plate_2 half 10.2, diag 16.4, chamfer 4.0, with `radius = hypot(half, half - chamfer)` and `y0`/`y1` of 0 to 110.2, 110.2 to 159.6, 159.6 to 190), `plateFor(level)` (`RangeError` unless an integer in 0..27), `slabRow(level)` (levels 1 to 25 give `level - 1`, 26 gives 26, 27 gives 38), `rowStart(level)` (`lobbyH + slabRow * floorH`), `specialLabel(level)` ("Amenity", "CEO Office", else null), `SPECIAL_KEY` (`KeyF`, `KeyP`), `LIFT_AISLE` (`x` -1.5 to 1.5, `z` 4.5 to 9.5) and `checkHqTiers(drawn)`.
     - `checkHqTiers` compares tier boundaries 110.2, 159.6 and 190, widths 34, 27.2 and 20.4, and crown height 5 with a 1e-6 tolerance, and returns one message per differing value that names the value.
     - Import only `../world/hqGrid`. No React, Three.js or browser API. Floor surface of a Special_Floor is `rowStart + HQ_GRID.slab` (design finding D1, which corrects the "spandrel" wording of Requirement 1.4).
     - _Requirements: 1.1, 1.2, 1.3, 1.4, 1.5, 1.6, 1.9, 1.10, 3.3_
 
-  - [ ] 1.2 Edit `interior/types.ts` (First_Spec edit 1 of 4)
+  - [x] 1.2 Edit `interior/types.ts` (First_Spec edit 1 of 4)
     - Rename the union `CellId` to `GridCellId` and add `SpecialZoneId` (`cafeteria`, `meetingA`, `meetingB`, `gameRoom`, `executive`, `lounge`, `common`), with `CellId = GridCellId | SpecialZoneId`.
     - Add to `ZoneType`: `cafeteria`, `meetingRoom`, `gameRoom`, `executive`, `lounge`. Add to `FurnitureType`: `executiveDesk`, `wallScreen`, `coffeeTable`, `diningTable`, `gameTable`, `arcadeCabinet`.
     - Add the optional `approach?: [number, number]` to `FloorLayout.zones[]` and the optional `partition?: true` to `Blocker`.
     - Update the code that needs the eight grid cells (`shell.ts` `CELL_IDS`, `CELL_RECTS`, `cellAt`, and the `layoutFloor` code if present) to use `GridCellId`. Edits are additive and every existing call keeps compiling.
     - _Requirements: 8.1, 8.2, 8.8_
 
-  - [ ] 1.3 Edit `interior/geom.ts` (First_Spec edit 2 of 4)
+  - [x] 1.3 Edit `interior/geom.ts` (First_Spec edit 2 of 4)
     - Change the signatures to `insideOctagon(x, z, shrink = 0, plate = PLATES[0])` and `rectInsideOctagon(r, shrink = 0, plate = PLATES[0])`, using `plate.half` and `plate.diag` in place of `GLASS_HALF` and `GLASS_DIAG`. Default arguments keep every Plate_0 call unchanged.
     - _Requirements: 1.8_
 
-  - [ ] 1.4 Edit `interior/dimensions.ts` and `interior/shell.ts` (First_Spec edit 3 of 4)
+  - [x] 1.4 Edit `interior/dimensions.ts` and `interior/shell.ts` (First_Spec edit 3 of 4)
     - `floorY` and `ceilingY` call `rowStart(level)` for `level >= 1`. Levels 1 to 25 must return today's numbers. Levels 26 and 27 give 112.7141 and 116.2756 m, and 161.2810 and 164.8425 m (above `baseY`).
     - Add `clearHeight(level) = ceilingY - floorY` to `dimensions.ts` and make `shell.ts` `clearHeight` delegate to it. Re-export `GLASS_HALF` and `GLASS_DIAG` as `PLATES[0].half` and `PLATES[0].diag`. `MAX_LEVEL` stays 25.
     - _Requirements: 1.1, 1.2, 1.3, 1.4, 1.5_
 
-  - [ ] 1.5 Make walkability and the camera ray test follow the plate of the level
+  - [x] 1.5 Make walkability and the camera ray test follow the plate of the level
     - In `interiorWalkable.ts` (`isWalkableIn`) and `interiorRay.ts` (`interiorCast`) take the wall octagon from `plateFor(layout.level)` and pass it to `insideOctagon` and the ray octagon test, so the player and the camera stay inside the plate of the current floor.
     - _Requirements: 1.8_
 
-  - [ ]* 1.6 Write property test for slab heights and tier fit
+  - [x]* 1.6 Write property test for slab heights and tier fit
     - Create `interior/__tests__/special.slabs.test.ts`.
     - **Property 1: Special slabs sit on the facade grid and inside their plate**
     - **Validates: Requirements 1.2, 1.3, 1.4, 1.5**
 
-  - [ ]* 1.7 Write property test for `plateFor`
+  - [x]* 1.7 Write property test for `plateFor`
     - Create `interior/__tests__/special.plate.test.ts`.
     - **Property 2: plateFor returns the right plate**
     - **Validates: Requirements 1.6**
 
-  - [ ]* 1.8 Write property test for the HQ tier check
+  - [x]* 1.8 Write property test for the HQ tier check
     - Create `interior/__tests__/hqTiers.check.test.ts`.
     - **Property 5: The HQ tier check names exactly the values that differ**
     - **Validates: Requirements 1.9**
 
-  - [ ]* 1.9 Write unit tests for plate and height constants
+  - [x]* 1.9 Write unit tests for plate and height constants
     - Create `interior/__tests__/special.constants.test.ts`.
     - Check `PLATES[0]` equals `GLASS_HALF` and `GLASS_DIAG`, the three radii are 19.72, 15.83 and 11.94 to two decimals, and the floor and ceiling of levels 26 and 27 equal 112.71 and 116.28, and 161.28 and 164.84, to two decimals.
     - _Requirements: 1.2, 1.3, 1.4, 1.6_
 
-- [ ] 2. Theme and amenity stores and per-theme palettes
-  - [ ] 2.1 Create `interior/themes.ts` and `interior/amenity.ts` (pure)
+- [x] 2. Theme and amenity stores and per-theme palettes
+  - [x] 2.1 Create `interior/themes.ts` and `interior/amenity.ts` (pure)
     - `themes.ts`: `Theme = "default" | "halloween"`, `THEME_KEY = "polly.interior.theme.v1"`, `parseTheme(raw)` (exactly the two strings, else null) and `resolveTheme(search, stored)` (first `theme` URL parameter if valid, else the stored value if valid, else `default`; never throws).
     - `amenity.ts`: `AMENITY_KEY = "polly.interior.amenity.v1"`, `parseAmenity(raw)` (`"on"` or `"off"`, else null), `serializeAmenity(on)` and `amenityListed(setting, currentLevel)` (`setting || currentLevel === AMENITY_LEVEL`).
     - No React, Three.js or DOM imports.
     - _Requirements: 2.1, 2.2, 2.6, 12.1, 12.2, 12.3, 12.5, 12.10_
 
-  - [ ] 2.2 Edit `interior/palette.ts` (First_Spec edit 4 of 4)
+  - [x] 2.2 Edit `interior/palette.ts` (First_Spec edit 4 of 4)
     - Add the roles `statusBusy`, `statusIdle`, `screenBackground`, `screenText`, `pumpkin`, `pumpkinStem`, `cobweb`, `cabinet` and `felt` to `SurfaceRole`.
     - Turn `defaultPalette()` into `buildPalette("default")` (same values as today for the existing roles) and add `buildPalette("halloween")`, a memoised `paletteFor(theme)` and `applyTheme(theme)` (`setPalette(paletteFor(theme))`). The live `Palette` object and `setPalette` stay.
     - Halloween roles `floor`, `wall`, `ceiling` and `core` are darker than `default` and within 30 degrees of the hue of `brand.purple`. Pumpkin is `pink.lerp(yellow, 0.62)` and cobweb is a scaled-down white (design finding D14). Use only `Color.lerp`, `multiplyScalar` and `offsetHSL`, with no colour literal. `palette.ts` stays the only interior file that imports `shared/brand.ts`.
     - _Requirements: 13.1, 13.2, 13.3, 13.4, 13.5, 13.6, 13.7, 13.10_
 
-  - [ ] 2.3 Create `interior/themeStore.ts` and `interior/amenityStore.ts`
+  - [x] 2.3 Create `interior/themeStore.ts` and `interior/amenityStore.ts`
     - Follow `characters/store.ts` (module state, listeners, `useSyncExternalStore`) and accept injectable `storage` and `search` for tests.
     - `themeStore`: `get`, `set`, `subscribe`, `useTheme()`. Initial value `resolveTheme(location.search, readStorage())`. The URL value is never written back. `set` writes `THEME_KEY` inside `try/catch` on every call, emits only on change, and calls `applyTheme(theme)` before emitting.
     - `amenityStore`: `get`, `set`, `subscribe`, `useAmenity()`. Initial value `parseAmenity(raw) ?? true`, writes inside `try/catch` on change.
     - Both swallow storage errors and keep working in memory.
     - _Requirements: 2.1, 2.2, 2.4, 2.5, 2.6, 12.1, 12.2, 12.4, 12.5, 12.7, 12.8_
 
-  - [ ]* 2.4 Write property test for theme resolution
+  - [x]* 2.4 Write property test for theme resolution
     - Create `interior/__tests__/theme.resolve.test.ts`.
     - **Property 19: Theme resolution follows the param, then storage, then the default**
     - **Validates: Requirements 12.2, 12.3, 12.8, 12.10**
 
-  - [ ]* 2.5 Write property test for stored settings
+  - [x]* 2.5 Write property test for stored settings
     - Create `interior/__tests__/settings.storage.test.ts`, with fake storages whose `getItem` or `setItem` throw.
     - **Property 20: Stored settings round-trip, bad data never breaks them, and the URL is never persisted**
     - **Validates: Requirements 2.1, 2.5, 2.6, 12.4, 12.5**
 
-  - [ ]* 2.6 Write property test for the theme palettes
+  - [x]* 2.6 Write property test for the theme palettes
     - Create `interior/__tests__/palette.themes.test.ts`.
     - **Property 21: Every theme maps every role, and the halloween shell is darker and purple**
     - **Validates: Requirements 13.1, 13.2, 13.3, 13.5, 13.6**
 
-- [ ] 3. Plate shells
-  - [ ] 3.1 Create `interior/panelPosts.ts` and `interior/floorKey.ts` (pure)
+- [x] 3. Plate shells
+  - [x] 3.1 Create `interior/panelPosts.ts` and `interior/floorKey.ts` (pure)
     - `panelPosts(plate, opts?)`: one post per panel boundary of each edge, `max(1, round(edgeLength / 1.8))` panels per edge, all on the wall line, deterministic. `opts.skipSpan` on the back edge keeps only the two end posts of that edge.
     - `floorKey(level, seed, theme)` returns `${level}:${theme}` for special levels and `${level}:${seed}:${theme}` otherwise.
     - _Requirements: 9.2, 6.14, 15.2_
 
-  - [ ] 3.2 Extend `interior/FloorShell.tsx` to take a plate
+  - [x] 3.2 Extend `interior/FloorShell.tsx` to take a plate
     - Take `plate` and `layout`. Build per-`(plate.index, theme)` cached geometries: floor and ceiling octagon caps (`octagonPlate(plate)` using the same `chamfer` outline as the exterior, inset by `WALL_INSET`), Core blocks, cabin walls, instanced posts from `panelPosts(plate)`, sills, and one merged partition mesh from `layout.walkable.blockers.filter((b) => b.partition)`.
     - The CEO_Office passes `skipSpan` for the back edge and draws no sill there. The ceiling plate is a named mesh that the Dollhouse hides later. Colours come from `paletteFor(theme)`. Keep the shell at or below 2,000 triangles per plate. Levels 0 to 25 render as before.
     - _Requirements: 1.6, 1.7, 8.9, 9.2, 11.7_
 
-  - [ ] 3.3 Add the HQ tier dev warning in `world/Buildings.tsx`
+  - [x] 3.3 Add the HQ tier dev warning in `world/Buildings.tsx`
     - Add a named `HQ_CROWN_H = 5` used by `buildCrown` and by the check, with no change to any rendered output.
     - In development only (`import.meta.env.DEV`), call `checkHqTiers` with the drawn tier boundaries, widths and crown height, and `console.warn` each returned message.
     - _Requirements: 1.9, 16.3_
 
-  - [ ]* 3.4 Write property test for panel posts
+  - [x]* 3.4 Write property test for panel posts
     - Create `interior/__tests__/panelPosts.test.ts`.
     - **Property 25: Shell posts line up with the panels, and the Big_Window has none**
     - **Validates: Requirements 9.2**
 
-- [ ] 4. Checkpoint - Shared foundations
+- [x] 4. Checkpoint - Shared foundations
   - Ensure all tests pass, ask the user if questions arise.
 
 - [ ] 5. CEO office and amenity floor layouts, furniture and Wall_Screen

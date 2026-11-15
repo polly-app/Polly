@@ -1,34 +1,31 @@
 // The fixed floor shell shared by the lobby and every office floor: the 8 zone cells around the
 // Core, the Core's collision blocks, the cabin and the heights. Pure.
 
-import { CABIN, CABIN_FRONT_Z, CELL_LINES, CORE, DOOR_HALF, FLOOR_H, LIFT_LOBBY, LOBBY_H } from "./dimensions";
-import { HQ_GRID } from "../world/hqGrid";
-import type { Blocker, CellId, Rect } from "./types";
+import { CABIN, CABIN_FRONT_Z, CELL_LINES, CORE, DOOR_HALF, LIFT_LOBBY, clearHeight as levelClearHeight } from "./dimensions";
+import type { Blocker, GridCellId, Rect } from "./types";
 
-export const CELL_IDS: readonly CellId[] = ["c00", "c10", "c20", "c01", "c21", "c02", "c12", "c22"];
+export const CELL_IDS: readonly GridCellId[] = ["c00", "c10", "c20", "c01", "c21", "c02", "c12", "c22"];
 
 /** Rectangle of a cell: columns run along +x, rows along +z. */
-export function cellRect(id: CellId): Rect {
+export function cellRect(id: GridCellId): Rect {
   const col = Number(id[1]);
   const row = Number(id[2]);
   return { x0: CELL_LINES[col], z0: CELL_LINES[row], x1: CELL_LINES[col + 1], z1: CELL_LINES[row + 1] };
 }
 
-export const CELL_RECTS: Record<CellId, Rect> = Object.fromEntries(CELL_IDS.map((id) => [id, cellRect(id)])) as Record<CellId, Rect>;
+export const CELL_RECTS: Record<GridCellId, Rect> = Object.fromEntries(CELL_IDS.map((id) => [id, cellRect(id)])) as Record<GridCellId, Rect>;
 
 /** The cell containing (x, z), or null over the Core or outside the cell grid. */
-export function cellAt(x: number, z: number): CellId | null {
+export function cellAt(x: number, z: number): GridCellId | null {
   const index = (v: number) => (v < CELL_LINES[0] || v > CELL_LINES[3] ? -1 : v < CELL_LINES[1] ? 0 : v < CELL_LINES[2] ? 1 : 2);
   const col = index(x);
   const row = index(z);
   if (col < 0 || row < 0 || (col === 1 && row === 1)) return null;
-  return `c${col}${row}` as CellId;
+  return `c${col}${row}` as GridCellId;
 }
 
 /** Clear height between a level's floor surface and its ceiling underside. */
-export function clearHeight(level: number): number {
-  return level <= 0 ? LOBBY_H - 0.02 : FLOOR_H - HQ_GRID.slab;
-}
+export const clearHeight = levelClearHeight;
 
 const block = (x0: number, z0: number, x1: number, z1: number, height: number): Blocker => ({
   rect: { x0, z0, x1, z1 },

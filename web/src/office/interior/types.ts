@@ -5,8 +5,20 @@
 export type Rect = { x0: number; z0: number; x1: number; z1: number };
 
 /** Cell `c{col}{row}`: col 0 is -x, row 0 is -z (the back), row 2 is +z (the front). */
-export type CellId = "c00" | "c10" | "c20" | "c01" | "c21" | "c02" | "c12" | "c22";
-export type ZoneType = "open" | "kitchen" | "meeting" | "deskPod";
+export type GridCellId = "c00" | "c10" | "c20" | "c01" | "c21" | "c02" | "c12" | "c22";
+/** The named zones of the two special floors (the Amenity floor and the CEO office). */
+export type SpecialZoneId = "cafeteria" | "meetingA" | "meetingB" | "gameRoom" | "executive" | "lounge" | "common";
+export type CellId = GridCellId | SpecialZoneId;
+export type ZoneType =
+  | "open"
+  | "kitchen"
+  | "meeting"
+  | "deskPod"
+  | "cafeteria"
+  | "meetingRoom"
+  | "gameRoom"
+  | "executive"
+  | "lounge";
 export type FurnitureType =
   | "desk"
   | "chair"
@@ -15,7 +27,13 @@ export type FurnitureType =
   | "sofa"
   | "kitchenCounter"
   | "plant"
-  | "receptionDesk";
+  | "receptionDesk"
+  | "executiveDesk"
+  | "wallScreen"
+  | "coffeeTable"
+  | "diningTable"
+  | "gameTable"
+  | "arcadeCabinet";
 
 /** `L{level}-D{ordinal padded to two digits}`, for example "L3-D07". */
 export type DeskId = `L${number}-D${string}`;
@@ -47,7 +65,8 @@ export type Desk = {
   facing: number;
 };
 
-export type Blocker = { rect: Rect; height: number; kind: "wall" | "core" | "furniture" };
+/** `partition` marks an interior wall of a special floor that the shell draws as one merged mesh. */
+export type Blocker = { rect: Rect; height: number; kind: "wall" | "core" | "furniture"; partition?: true };
 
 export type WalkableData = {
   blockers: Blocker[];
@@ -59,8 +78,8 @@ export type WalkableData = {
 export type FloorLayout = {
   level: number;
   seed: number;
-  /** Always 8 zones. */
-  zones: { cell: CellId; type: ZoneType; rect: Rect }[];
+  /** 8 grid zones on the lobby and the office floors; the named zones on the special floors. */
+  zones: { cell: CellId; type: ZoneType; rect: Rect; approach?: [number, number] }[];
   furniture: Placement[];
   desks: Desk[];
   walkable: WalkableData;

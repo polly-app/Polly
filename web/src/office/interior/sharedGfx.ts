@@ -4,7 +4,8 @@
 
 import { BoxGeometry, CylinderGeometry, MeshStandardMaterial, Shape, ShapeGeometry, SphereGeometry } from "three";
 import { GLASS_DIAG, GLASS_HALF, WALL_INSET } from "./dimensions";
-import { Palette, type SurfaceRole } from "./palette";
+import { Palette, paletteFor, type SurfaceRole } from "./palette";
+import type { Theme } from "./themes";
 
 /** Unit box centred on the origin: scale it to size. */
 export const UNIT_BOX = new BoxGeometry(1, 1, 1);
@@ -43,6 +44,23 @@ export function roleMaterial(role: SurfaceRole): MeshStandardMaterial {
   if (!m) {
     m = new MeshStandardMaterial({ color: Palette[role], roughness: 0.85, metalness: 0 });
     materials.set(role, m);
+  }
+  return m;
+}
+
+const themed = new Map<string, MeshStandardMaterial>();
+
+/**
+ * The shared material for a palette role in a given theme, created on first use from
+ * `paletteFor(theme)`. At most one per (theme, role): a theme change never grows the cache past
+ * two themes' worth.
+ */
+export function themedMaterial(theme: Theme, role: SurfaceRole): MeshStandardMaterial {
+  const key = `${theme}:${role}`;
+  let m = themed.get(key);
+  if (!m) {
+    m = new MeshStandardMaterial({ color: paletteFor(theme)[role], roughness: 0.85, metalness: 0 });
+    themed.set(key, m);
   }
   return m;
 }

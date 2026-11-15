@@ -4,26 +4,33 @@
 //
 // Coordinates are HQ-local, with y measured up from the floor surface of the level.
 
-import { ENTRANCE, GLASS_DIAG, GLASS_HALF, WALL_INSET } from "./dimensions";
+import { ENTRANCE, WALL_INSET } from "./dimensions";
 import { insideOctagon } from "./geom";
 import { clearHeight } from "./shell";
+import { PLATES, plateFor, type Plate } from "./specialFloors";
 import type { FloorLayout } from "./types";
 
 const SQRT1_2 = Math.SQRT1_2;
-const HALF = GLASS_HALF - WALL_INSET;
-const DIAG = (GLASS_DIAG - WALL_INSET * Math.SQRT2) * SQRT1_2; // plane offset for unit normals
 
-/** The octagon's wall planes as [nx, nz, offset] with unit normals pointing outward. */
-const WALL_PLANES: readonly (readonly [number, number, number])[] = [
-  [1, 0, HALF],
-  [-1, 0, HALF],
-  [0, 1, HALF],
-  [0, -1, HALF],
-  [SQRT1_2, SQRT1_2, DIAG],
-  [SQRT1_2, -SQRT1_2, DIAG],
-  [-SQRT1_2, SQRT1_2, DIAG],
-  [-SQRT1_2, -SQRT1_2, DIAG],
-];
+type WallPlane = readonly [number, number, number];
+
+/** A plate's wall planes as [nx, nz, offset] with unit normals pointing outward. */
+function wallPlanes(plate: Plate): readonly WallPlane[] {
+  const half = plate.half - WALL_INSET;
+  const diag = (plate.diag - WALL_INSET * Math.SQRT2) * SQRT1_2; // plane offset for unit normals
+  return [
+    [1, 0, half],
+    [-1, 0, half],
+    [0, 1, half],
+    [0, -1, half],
+    [SQRT1_2, SQRT1_2, diag],
+    [SQRT1_2, -SQRT1_2, diag],
+    [-SQRT1_2, SQRT1_2, diag],
+    [-SQRT1_2, -SQRT1_2, diag],
+  ];
+}
+
+const PLANES_BY_PLATE: readonly (readonly WallPlane[])[] = PLATES.map(wallPlanes);
 
 /** Index of the +z face, the one with the front doorway on the lobby level. */
 const FRONT = 2;
@@ -40,18 +47,20 @@ export function interiorCast(
 ): number {
   let best = Math.max(maxDist, 0);
   const height = clearHeight(layout.level);
+  const plate = plateFor(layout.level);
+  const planes = PLANES_BY_PLATE[plate.index];
 
   // Walls: two-sided, only where the hit lies on the edge itself. The lobby's front face has the
   // doorway: no wall there below the door height.
-  for (let i = 0; i < WALL_PLANES.length; i++) {
-    const [nx, nz, off] = WALL_PLANES[i];
+  for (let i = 0; i < planes.length; i++) {
+    const [nx, nz, off] = planes[i];
     const denom = nx * dx + nz * dz;
     if (Math.abs(denom) < 1e-9) continue;
     const t = (off - (nx * ox + nz * oz)) / denom;
     if (t < 0 || t >= best) continue;
     const hx = ox + dx * t;
     const hz = oz + dz * t;
-    if (!insideOctagon(hx, hz, -1e-6)) continue;
+    if (!insideOctagon(hx, hz, -1e-6, plate)) continue;
     if (i === FRONT && layout.level === 0 && Math.abs(hx) < ENTRANCE.halfWidth && oy + dy * t < ENTRANCE.height) continue;
     best = t;
   }
@@ -60,7 +69,7 @@ export function interiorCast(
   if (dy < -1e-9 && oy >= 0) best = Math.min(best, -oy / dy);
   if (dy > 1e-9 && oy <= height) {
     const t = (height - oy) / dy;
-    if (t < best && insideOctagon(ox + dx * t, oz + dz * t, 0)) best = t;
+    if (t < best && insideOctagon(ox + dx * t, oz + dz * t, 0, plate)) best = t;
   }
 
   // Blockers: boxes from the floor up to their height.
