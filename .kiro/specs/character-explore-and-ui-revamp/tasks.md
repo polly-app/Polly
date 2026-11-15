@@ -11,18 +11,18 @@ Nothing under `web/src/office/world/` or `Crowd.tsx` changes, and `apps/macos/pr
 ## Tasks
 
 - [-] 1. Set up test tooling and constants
-  - [ ] 1.1 Add Vitest and fast-check
+  - [x] 1.1 Add Vitest and fast-check
     - Add `vitest` (a release compatible with Vite 8) and `fast-check` as `devDependencies` in `web/package.json`, and a `"test": "vitest --run"` script
     - Add a `make web-test` target to the root `Makefile` (tabs for indentation) that runs `pnpm test` in `web`
     - Configure Vitest for the Node environment, scoped to `web/src/**/*.test.ts`
     - _Requirements: 8.9_
-  - [ ] 1.2 Create `web/src/office/explore/constants.ts`
+  - [x] 1.2 Create `web/src/office/explore/constants.ts`
     - Export `WALK_SPEED`, `RUN_SPEED`, `CLIP_SPEED`, `MAX_PLAYBACK_RATE`, `TURN_RATE`, `MAX_DT`, `SUBSTEP`, `WATER_MARGIN`, `TOWER_MARGIN`, `MAX_SLOPE`, `MAX_GROUND_SNAP`
     - Export `JUMP_ENABLED`, `JUMP_SPEED`, `GRAVITY`, `AIR_CONTROL`, and the `CAM` limits (angles in radians)
     - _Requirements: 2.9, 3.1, 3.2, 4.1, 4.2, 4.7, 5.1, 5.3, 5.4, 7.1_
 
-- [ ] 2. Implement the walkable area
-  - [ ] 2.1 Create `explore/walkable.ts`
+- [x] 2. Implement the walkable area
+  - [x] 2.1 Create `explore/walkable.ts`
     - Implement `insideTowerFootprint(x, z, margin?)` using the inverse of `lotPoint` on the oriented `w x d` rectangle (circle for round towers), `isWalkable(x, z)` and `findSpawn()` as in the design
     - Use only existing exports of `world/island.ts` and `world/city.ts`; add none to `world/`
     - _Requirements: 1.1, 1.2, 1.3, 7.1, 7.4, 7.8, 9.2_
@@ -35,8 +35,8 @@ Nothing under `web/src/office/world/` or `Crowd.tsx` changes, and `apps/macos/pr
     - Spawn is walkable, 2 to 10 m from the HQ rectangle edge, height within `PLAZA_HEIGHT ± 0.5`, heading within 5 degrees of the HQ centre
     - _Requirements: 1.1, 1.2, 1.3_
 
-- [ ] 3. Implement the movement core
-  - [ ] 3.1 Create `explore/movement.ts`
+- [x] 3. Implement the movement core
+  - [x] 3.1 Create `explore/movement.ts`
     - Implement `PlayerState`, `MoveInput`, `World`, `realWorld`, `moveDirection`, `stepPlayer` (dt clamp, camera-relative direction, turning, sub-stepped collision with slide, slope limit, ground snap, jump, air control, landing) and `animationFor`
     - _Requirements: 1.4, 2.1, 2.2, 2.3, 2.4, 2.5, 2.6, 2.7, 2.8, 2.9, 2.10, 2.11, 3.1, 3.2, 3.3, 3.4, 4.1, 4.2, 4.3, 4.4, 4.5, 4.7, 4.8, 7.1, 7.2, 7.3, 7.5, 7.6_
   - [ ]* 3.2 Write property test for the walkable invariant
@@ -77,8 +77,8 @@ Nothing under `web/src/office/world/` or `Crowd.tsx` changes, and `apps/macos/pr
     - **Property 11: Steep ground cannot be climbed**
     - **Validates: Requirements 7.6**
 
-- [ ] 4. Implement input tracking
-  - [ ] 4.1 Create `explore/input.ts`
+- [x] 4. Implement input tracking
+  - [x] 4.1 Create `explore/input.ts`
     - Implement `InputTracker` (held `code` set, `enabled`, `keyDown`, `keyUp`, `blur`, `reset`, `snapshot`, `takeJump`), the `exploreInput` singleton and `attachWindowKeys(win, tracker, mode)`
     - `attachWindowKeys` registers `keydown`, `keyup`, `blur` and `visibilitychange`, skips editable targets, handles `C` once per press (no repeat), calls `preventDefault` for Explore keys, and returns a detach function
     - Import `ModeStore` as a type only
@@ -96,8 +96,8 @@ Nothing under `web/src/office/world/` or `Crowd.tsx` changes, and `apps/macos/pr
     - Listeners register and are removed; a key after detach changes nothing and sends nothing; `C` is ignored for input, textarea, select and contentEditable targets; a held `C` toggles once
     - _Requirements: 6.1, 6.9, 8.1, 8.2_
 
-- [ ] 5. Implement mode state and bridge wiring
-  - [ ] 5.1 Create `explore/mode.ts`
+- [x] 5. Implement mode state and bridge wiring
+  - [x] 5.1 Create `explore/mode.ts`
     - Implement `Mode`, `Availability`, `parseSetMode`, `createModeStore` (`get`, `subscribe`, `set`, `toggle`, `setAvailability`), the `modeStore` singleton wired to bridge `send` and `exploreInput`, `useMode()` and `wireBridge`
     - Start in `explore`; `set` sends exactly one `office.mode` per real change; `failed` forces `world`; `wireBridge` sends `office.ready` after subscribing
     - _Requirements: 1.5, 6.1, 6.5, 6.6, 6.7, 8.4, 8.5, 8.6, 8.7_
@@ -111,8 +111,8 @@ Nothing under `web/src/office/world/` or `Crowd.tsx` changes, and `apps/macos/pr
     - **Property 18: Only well-formed setMode messages are accepted**
     - **Validates: Requirements 8.5, 8.6**
 
-- [ ] 6. Implement the follow camera maths
-  - [ ] 6.1 Create `explore/followCamera.ts`
+- [x] 6. Implement the follow camera maths
+  - [x] 6.1 Create `explore/followCamera.ts`
     - Implement `Rig`, `defaultRig`, `dragRig`, `zoomRig`, `followPose`, `damp` and `clampCameraPosition` (floor clearance 1.0 m, tower push-out with 0.5 m clearance)
     - _Requirements: 5.1, 5.2, 5.3, 5.4, 5.5, 5.6, 5.7_
   - [ ]* 6.2 Write property test for the default pose
@@ -132,66 +132,66 @@ Nothing under `web/src/office/world/` or `Crowd.tsx` changes, and `apps/macos/pr
     - **Property 16: The follow camera stays above ground and outside towers**
     - **Validates: Requirements 5.5**
 
-- [ ] 7. Checkpoint - Core logic complete
+- [x] 7. Checkpoint - Core logic complete
   - Run `pnpm typecheck` and `pnpm test` in `web`. Ensure all tests pass, ask the user if questions arise.
 
-- [ ] 8. Integrate explore mode into the Office scene
-  - [ ] 8.1 Add the `playback` prop to `characters/Character.tsx`
+- [x] 8. Integrate explore mode into the Office scene
+  - [x] 8.1 Add the `playback` prop to `characters/Character.tsx`
     - Optional `playback?: { current: { rate: number; paused: boolean } }`, read each frame to set `rig.mixer.timeScale` (0 when paused)
     - Keep the existing 0.35 s cross-fade and all other behaviour unchanged
     - _Requirements: 3.2, 3.5, 4.4, 4.5, 9.3_
-  - [ ] 8.2 Create `explore/Explorer.tsx` and `ExploreBoundary`
+  - [x] 8.2 Create `explore/Explorer.tsx` and `ExploreBoundary`
     - Render one `Character` for `characterStore.get().user` with no `position` or `rotationY` props; write the group transform imperatively
     - Single `useFrame`: read input (zero input in World_View), `stepPlayer`, update `playback` and the clip name, then run the camera (transition up to 0.6 s with smoothstep, then damped follow with `clampCameraPosition`)
     - Add pointer drag and wheel listeners on `gl.domElement` (active only in Explore), the `FOCUS_EVENT` handler, `setAvailability("ready")` on mount and `"loading"` on unmount
     - `ExploreBoundary` logs one `console.error` and sets availability to `failed`
     - _Requirements: 1.1, 1.4, 1.5, 2.7, 2.8, 3.5, 5.1, 5.2, 5.3, 5.4, 5.5, 5.6, 6.3, 6.4, 6.5, 8.8, 9.4, 9.5_
-  - [ ] 8.3 Create `explore/ModeToggle.tsx` and `explore/explore.css`
+  - [x] 8.3 Create `explore/ModeToggle.tsx` and `explore/explore.css`
     - Fixed bottom-centre button showing the mode name and a `C` chip; calls `modeStore.toggle()` then `blur()`; `tabIndex={-1}`, `aria-label="Switch camera mode"`; hidden when availability is `failed`
     - Colours only from `var(--polly-*)`, no colour literals
     - _Requirements: 6.1, 6.8, 13.1, 13.5_
-  - [ ] 8.4 Wire explore mode into `OfficeScene.tsx`
+  - [x] 8.4 Wire explore mode into `OfficeScene.tsx`
     - Mount `Explorer` inside `Suspense` and `ExploreBoundary`; mount `OrbitControls` only when not (`explore` and `ready`), with `target` from the player position and all existing props and `CameraBounds` unchanged
     - Render `ModeToggle`; in a `useEffect`, call `attachWindowKeys(window, exploreInput, modeStore)` and `wireBridge(modeStore, subscribe, send)` and return both detach functions
     - Do not mount `Crowd`, `CameraFocus` or `AvatarPanel`
     - _Requirements: 1.5, 6.1, 6.2, 6.3, 6.7, 8.1, 8.2, 8.4, 8.5, 8.7, 8.8, 8.9, 9.1, 9.3, 9.7_
 
-- [ ] 9. Checkpoint - Web explore mode complete
+- [x] 9. Checkpoint - Web explore mode complete
   - Run `make web-build` and `pnpm test`. Ensure all tests pass, ask the user if questions arise.
 
-- [ ] 10. Implement the native navigation and Office integration
-  - [ ] 10.1 Create `App/Navigation/NavItem.swift` and `Features/Office/OfficeMode.swift`
+- [x] 10. Implement the native navigation and Office integration
+  - [x] 10.1 Create `App/Navigation/NavItem.swift` and `Features/Office/OfficeMode.swift`
     - `NavItem` enum (office, companion, canvas, miniApps, agents) with `title`, `systemImage` (same symbols as `SidebarItem`) and `shortcutIndex`; confirm with a project-wide search that `SidebarItem` has no other users, then remove it
     - `OfficeMode` enum (`explore`, `world`) with `title`
     - _Requirements: 10.2, 10.3, 10.11, 12.1_
-  - [ ] 10.2 Create `App/Navigation/NavStyle.swift`
+  - [x] 10.2 Create `App/Navigation/NavStyle.swift`
     - The single type holding nav colours and fonts, using only `Brand` tokens and system colours; accent assignment (Office blue, Companion pink, Canvas yellow, Mini Apps blue, Agents & Harnesses pink); rounded title fonts
     - _Requirements: 11.1, 11.2, 11.3, 11.4, 13.1, 13.2, 13.3, 13.5_
-  - [ ] 10.3 Edit `App/AppState.swift`
+  - [x] 10.3 Edit `App/AppState.swift`
     - Add `section: NavItem = .office`, `officeMode: OfficeMode = .explore` and `select(_:)` that ignores the current item and uses a 0.3 s spring, or no animation when `NSWorkspace.shared.accessibilityDisplayShouldReduceMotion` is true
     - _Requirements: 10.6, 10.7, 10.12, 12.3, 12.5, 12.6_
-  - [ ] 10.4 Create `App/Navigation/NavRail.swift`
+  - [x] 10.4 Create `App/Navigation/NavRail.swift`
     - 188 pt rail with the `Wordmark` on top, divider and five items (accent chip, rounded title); selection indicator via `matchedGeometryEffect`, bold white title on purple when selected; hover transition 0.12 s (none with Reduce Motion)
     - Focus handling with `@FocusState`, Up/Down arrows, Return and Space to select, visible focus ring; VoiceOver label and `isSelected` trait on the selected item only
     - _Requirements: 10.1, 10.2, 10.4, 10.5, 10.6, 10.7, 10.8, 10.9, 10.10, 11.2, 11.3_
-  - [ ] 10.5 Create `App/Navigation/PageHeader.swift` and apply it to the four Form pages
+  - [x] 10.5 Create `App/Navigation/PageHeader.swift` and apply it to the four Form pages
     - Rounded title and subtitle on `NavStyle` background; wrap the existing content in `CompanionView`, `CanvasView`, `MiniAppsView` and `AgentsView` with the header, `.scrollContentBackground(.hidden)` and the shared background
     - _Requirements: 11.3, 11.6_
-  - [ ] 10.6 Edit `App/RootView.swift` and `App/PollyApp.swift`
+  - [x] 10.6 Edit `App/RootView.swift` and `App/PollyApp.swift`
     - Replace `NavigationSplitView` with `HStack { NavRail; NavigationStack { content } }`, `switch app.section` over the five existing view types, `.tint(Brand.purple)`
     - Add the Go menu with Command-1 to Command-5, and set the minimum window size to 900 x 600 (`.windowResizability(.contentMinSize)` and a minimum frame)
     - _Requirements: 10.1, 10.3, 10.11, 10.12, 11.7, 11.8, 12.7_
-  - [ ] 10.7 Edit `Web/WebSurface.swift`
+  - [x] 10.7 Edit `Web/WebSurface.swift`
     - Add `WebLoadState`, an `onLoadState` callback (`.loaded` in `didFinish`; `.failed` after the single fallback fails, and in `didFail`) and an `onCreate` callback on `WebSurfaceView`, both defaulting to no-ops so `CanvasView` and the overlay are unchanged
     - _Requirements: 12.8, 12.9_
-  - [ ] 10.8 Edit `Features/Office/OfficeView.swift`
+  - [x] 10.8 Edit `Features/Office/OfficeView.swift`
     - Handle `office.mode` (ignore invalid values) and `office.ready` (reply with `office.setMode` for `app.officeMode`); keep `office.agentSelected` as is
     - Add the segmented toolbar `Picker` that writes `app.officeMode` and sends `office.setMode` through `WebSurfaces.send(_:to:)`, then returns first responder to the web view
     - Add the loading overlay (Brand tokens only, hidden within 0.15 s after load) and the error overlay with Retry that leaves the toolbar and stored mode unchanged
     - _Requirements: 12.1, 12.2, 12.3, 12.4, 12.5, 12.6, 12.8, 12.9_
 
-- [ ] 11. Static checks and verification
-  - [ ] 11.1 Add `scripts/check-brand.sh` and a `make check` target
+- [x] 11. Static checks and verification
+  - [x] 11.1 Add `scripts/check-brand.sh` and a `make check` target
     - Fail if a brand hex appears outside `Brand.swift`, `base.css` and `brand.ts`, if the three files disagree, or if a hex, `rgb(` or `hsl(` literal appears in the new Swift and web files
     - Fail if `git diff` touches `web/src/office/world/`, `Crowd.tsx` or `apps/macos/project.yml`
     - _Requirements: 9.1, 9.2, 9.3, 11.1, 11.8, 13.1, 13.4_
@@ -200,7 +200,7 @@ Nothing under `web/src/office/world/` or `Crowd.tsx` changes, and `apps/macos/pr
     - Compute WCAG contrast from the brand hex values for every `NavStyle` and `ModeToggle` pair: at least 4.5:1 for text and 3:1 for chip glyphs
     - _Requirements: 11.4, 13.5_
 
-- [ ] 12. Final checkpoint - Everything builds
+- [x] 12. Final checkpoint - Everything builds
   - Run `make web-build`, `pnpm test`, `make check` and `make build` (the last regenerates the project). Ensure all tests pass, ask the user if questions arise.
 
 ## Notes

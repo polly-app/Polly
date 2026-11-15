@@ -371,7 +371,7 @@ Notes on the order:
     - **Property 24: Floors remount only when they must, and theme caches stay bounded**
     - **Validates: Requirements 6.14, 15.2, 15.3, 15.4**
 
-- [ ] 14. Final checkpoint - Ensure all tests pass
+- [x] 14. Final checkpoint - Ensure all tests pass
   - Ensure all tests pass, ask the user if questions arise. Then run `cd web && pnpm typecheck` and `make web-build`, and confirm the Dev_Panel strings are absent from `web/dist` (Requirement 16.7).
 
 ## Notes

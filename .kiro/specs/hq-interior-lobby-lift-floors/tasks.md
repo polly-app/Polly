@@ -460,7 +460,7 @@ Notes on the order:
     - After `Explorer` is ready, mount a hidden lobby once, call `gl.compileAsync` with the group visible, then unmount it, so the first entry has no visible stall.
     - _Requirements: 1.1, 3.6_
 
-- [ ] 22. Final checkpoint - Ensure all tests pass
+- [x] 22. Final checkpoint - Ensure all tests pass
   - Ensure all tests pass, ask the user if questions arise.
 
 ## Notes

@@ -13,6 +13,7 @@ HERE="$(cd "$(dirname "$0")" && pwd)"
 WEB="$(cd "$HERE/../.." && pwd)"
 OUT="$WEB/public/models/characters"
 CACHE="${ROCKETBOX_CACHE:-$HOME/.cache/polly-rocketbox}"
+TEX_SIZE="${TEX_SIZE:-2048}" # texture size in the GLBs; WEBP_QUALITY (default 90) sets their compression
 BLENDER="${BLENDER:-/Applications/Blender.app/Contents/MacOS/Blender}"
 REPO="microsoft/Microsoft-Rocketbox"
 RAW="https://raw.githubusercontent.com/$REPO/master"
@@ -34,16 +35,20 @@ avatar() {
   # 1. Download the FBX, the textures we use, and the preview image.
   [ -f "$raw/$name.fbx" ] || curl -sfL "$RAW/Assets/Avatars/$path/Export/$name.fbx" -o "$raw/$name.fbx"
   [ -f "$raw/$name.png" ] || curl -sfL "$RAW/Assets/Avatars/$path/$name.png" -o "$raw/$name.png"
-  list_dir "Assets/Avatars/$path/Textures" | grep -E '_(color|normal)\.tga$' | grep -v wrinkle | while read -r f; do
+  list_dir "Assets/Avatars/$path/Textures" | grep -E '_(color|normal|specular)\.tga$' | grep -v wrinkle | while read -r f; do
     [ -f "$raw/$f" ] || curl -sfL "$RAW/Assets/Avatars/$path/Textures/$f" -o "$raw/$f"
   done
 
-  # 2. 1K textures: RGBA PNG for alpha cards (hair, lashes, glasses), JPEG for the rest.
+  # 2. Lossless textures at $TEX_SIZE (Rocketbox ships 2K): RGBA for alpha cards (hair, lashes,
+  #    glasses), and roughness made from the specular map (shiny eyes, lips and skin; matte cloth)
+  #    at half size, since it has little fine detail. The GLB export compresses each one once, to WebP.
+  rm -f "$tex"/*
   for f in "$raw"/*.tga; do
     local b; b="$(basename "$f" .tga)"
     case "$b" in
-      *opacity_color) ffmpeg -loglevel error -y -i "$f" -vf scale=1024:1024 -pix_fmt rgba "$tex/$b.png" ;;
-      *) ffmpeg -loglevel error -y -i "$f" -vf scale=1024:1024 -q:v 3 "$tex/$b.jpg" ;;
+      *opacity_color) ffmpeg -loglevel error -y -i "$f" -vf "scale=$TEX_SIZE:$TEX_SIZE" -pix_fmt rgba "$tex/$b.png" ;;
+      *_specular) ffmpeg -loglevel error -y -i "$f" -vf "scale=$((TEX_SIZE / 2)):$((TEX_SIZE / 2)),format=gray,lut=y='clip(232-val*1.4,82,235)'" "$tex/${b%_specular}_rough.png" ;;
+      *) ffmpeg -loglevel error -y -i "$f" -vf "scale=$TEX_SIZE:$TEX_SIZE" -pix_fmt rgb24 "$tex/$b.png" ;;
     esac
   done
 
