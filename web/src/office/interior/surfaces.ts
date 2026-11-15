@@ -178,6 +178,7 @@ export function surfaceOfRole(p: Palette): Map<Color, Surface> {
   set(p.reception, "walnut");
   set(p.cabinet, "walnut");
   set(p.counter, "lacquer");
+  set(p.floorStone, "stone");
   set(p.deskLeg, "metal");
   set(p.metal, "metal");
   set(p.monitor, "metal");

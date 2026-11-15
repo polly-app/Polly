@@ -25,6 +25,7 @@ import { HQ } from "./hqFrame";
 import { interiorStore, useInterior } from "./interiorStore";
 import { layoutFor, reportLayoutViolations } from "./layouts";
 import { Lift } from "./Lift";
+import { Decor } from "./Decor.tsx";
 import { Directory } from "./Directory";
 import { DressingLayer } from "./DressingLayer";
 import { InteriorAgents } from "./InteriorAgents";
@@ -90,6 +91,7 @@ function FloorInterior({ level, seed, theme, dollhouse }: { level: number; seed:
       <FurnitureKit groups={groups} theme={theme} floor={floorY(level, 0)} />
       <FloorShade layout={layout} plate={plateFor(level)} />
       <DressingLayer layout={layout} theme={theme} />
+      <Decor layout={layout} theme={theme} dollhouse={dollhouse} />
       {level === CEO_LEVEL && <WallScreen layout={layout} theme={theme} />}
       {level === 0 && <Directory layout={layout} theme={theme} />}
       <Lift level={level} theme={theme} />

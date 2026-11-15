@@ -12,14 +12,14 @@ import { useGLTF } from "@react-three/drei";
 import { Component, type ReactNode, Suspense, useLayoutEffect, useMemo, useRef } from "react";
 import { BufferGeometry, Float32BufferAttribute, type InstancedMesh, type Material, Matrix4 } from "three";
 import { type InstanceGroup, kitFor } from "./furnitureKit";
-import { MODEL_SPECS, modelUrl, prepareModel } from "./modelKit";
+import { DECOR_SPECS, MODEL_SPECS, modelUrl, prepareModel } from "./modelKit";
 import { SCREEN_VARIANTS, screenMaterial } from "./screens";
 import { surfaceMaterial } from "./surfaces";
 import type { Theme } from "./themes";
 
 type Props = { groups: readonly InstanceGroup[]; theme: Theme; floor?: number };
 
-function Instances({ geometry, material, matrices }: { geometry: BufferGeometry; material: Material; matrices: readonly number[][] }) {
+export function Instances({ geometry, material, matrices }: { geometry: BufferGeometry; material: Material; matrices: readonly number[][] }) {
   const ref = useRef<InstancedMesh>(null);
   useLayoutEffect(() => {
     const mesh = ref.current;
@@ -66,7 +66,7 @@ function withScreenUV(g: BufferGeometry): BufferGeometry {
 function ModelType({ group, theme }: { group: InstanceGroup; theme: Theme }) {
   const spec = MODEL_SPECS[group.type]!;
   const gltf = useGLTF(modelUrl(spec.file));
-  const parts = useMemo(() => prepareModel(group.type, theme, gltf.scene), [group.type, theme, gltf.scene]);
+  const parts = useMemo(() => prepareModel(group.type, spec, theme, gltf.scene), [group.type, spec, theme, gltf.scene]);
   // Screens: one instanced mesh per variant, the placements dealt out in turn.
   const variants = useMemo(() => {
     const out: number[][][] = Array.from({ length: SCREEN_VARIANTS }, () => []);
@@ -123,5 +123,5 @@ export function FurnitureKit({ groups, theme, floor = 0 }: Props) {
 
 /** Starts loading every model, so the first floor does not wait on them. */
 export function preloadModels(): void {
-  for (const spec of Object.values(MODEL_SPECS)) if (spec) useGLTF.preload(modelUrl(spec.file));
+  for (const spec of [...Object.values(MODEL_SPECS), ...Object.values(DECOR_SPECS)]) if (spec) useGLTF.preload(modelUrl(spec.file));
 }

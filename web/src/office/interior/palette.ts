@@ -120,7 +120,7 @@ export function buildPalette(theme: Theme): Palette {
     chair: hex("#34363c"),
     monitor: hex("#1c1d21"),
     screen: mix(brand.blue, brand.white, 0.15),
-    sofa: mix(brand.purple, "#56535f", 0.88),
+    sofa: mix(brand.purple, "#4f4c57", 0.93), // charcoal with a hint of the brand purple
     sofaAlt: hex("#c9b9a0"),
     counter: hex("#f1eee8"),
     tableTop: hex("#c8a578"),
@@ -139,8 +139,8 @@ export function buildPalette(theme: Theme): Palette {
     cobweb: cobweb(),
     cabinet: hex("#8b6a4a"),
     felt: hex("#2f6b4f"),
-    rug: mix(brand.purple, "#6a6672", 0.84),
-    rugAlt: mix(brand.blue, "#8d8a84", 0.78),
+    rug: hex("#8c8478"), // oatmeal wool
+    rugAlt: mix(brand.blue, "#6e737a", 0.9), // slate
     wood: hex("#a57c55"),
     metal: hex("#2b2c30"),
     lamp: hex("#fffaf0"),

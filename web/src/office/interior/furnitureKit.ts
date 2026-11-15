@@ -100,7 +100,7 @@ const BUILDERS: Record<FurnitureType, Builder> = {
   desk: (p, w, d, h) => [
     cube(p.deskTop, [-w / 2, w / 2], [h - 0.04, h], [-d / 2, d / 2]),
     ...legs(p.deskLeg, w, d, h - 0.04, 0.05, 0.04),
-    cube(p.deskLeg, [-w / 2 + 0.1, w / 2 - 0.1], [0.25, h - 0.04], [d / 2 - 0.1, d / 2 - 0.08]),
+    cube(p.deskLeg, [-w / 2 + 0.1, w / 2 - 0.1], [0.25, h - 0.05], [d / 2 - 0.1, d / 2 - 0.08]),
   ],
   // An office chair: a padded seat and back on a gas lift over a star base.
   chair: (p, w, d, h) => [
@@ -128,10 +128,12 @@ const BUILDERS: Record<FurnitureType, Builder> = {
     cube(p.sofa, [w / 2 - 0.15, w / 2], [0.3, 0.6], [-d / 2 + 0.2, d / 2]),
     cube(p.sofa, [-w / 2 + 0.15, w / 2 - 0.15], [0.3, 0.4], [-d / 2 + 0.2, d / 2]),
   ],
+  // White lacquer cabinets on a dark plinth under a marble top, with brass pulls.
   kitchenCounter: (p, w, d, h) => [
-    cube(p.counter, [-w / 2, w / 2], [0, h - 0.04], [-d / 2, d / 2 - 0.01]),
-    cube(p.tableTop, [-w / 2, w / 2], [h - 0.04, h], [-d / 2, d / 2]),
-    cube(p.cabinet, [-w / 2 + 0.1, w / 2 - 0.1], [0.1, h - 0.1], [d / 2 - 0.01, d / 2]),
+    cube(p.metal, [-w / 2 + 0.03, w / 2 - 0.03], [0, 0.1], [-d / 2 + 0.03, d / 2 - 0.06]),
+    cube(p.counter, [-w / 2, w / 2], [0.1, h - 0.04], [-d / 2, d / 2 - 0.03]),
+    cube(p.floorStone, [-w / 2, w / 2], [h - 0.04, h], [-d / 2, d / 2]),
+    ...[-w / 4, w / 4].map((x) => cube(p.liftTrim, [x - 0.15, x + 0.15], [h - 0.14, h - 0.12], [d / 2 - 0.03, d / 2 - 0.01])),
   ],
   plant: (p) => [
     paint(new CylinderGeometry(0.21, 0.16, 0.42, 8, 1).translate(0, 0.21, 0), p.pot),
@@ -139,10 +141,14 @@ const BUILDERS: Record<FurnitureType, Builder> = {
     paint(new IcosahedronGeometry(0.19, 0).scale(1, 1.2, 1).translate(0.09, 0.98, -0.05), p.leaf),
     paint(new IcosahedronGeometry(0.16, 0).translate(-0.12, 0.62, 0.1), p.leaf),
   ],
+  // Walnut body on a recessed plinth, a marble counter overhanging the front, a brass strip, and
+  // a lower working top behind for the receptionist.
   receptionDesk: (p, w, d, h) => [
-    cube(p.reception, [-w / 2, w / 2], [0, h - 0.1], [-d / 2, d / 2]),
-    cube(p.tableTop, [-w / 2, w / 2], [h - 0.1, h], [-d / 2, d / 2]),
-    cube(p.deskLeg, [-w / 2 + 0.1, w / 2 - 0.1], [0.15, h - 0.2], [d / 2 - 0.02, d / 2]),
+    cube(p.metal, [-w / 2 + 0.06, w / 2 - 0.06], [0, 0.08], [-d / 2 + 0.06, d / 2 - 0.1]),
+    cube(p.reception, [-w / 2, w / 2], [0.08, h - 0.05], [-d / 2 + 0.25, d / 2 - 0.05]),
+    cube(p.floorStone, [-w / 2, w / 2], [h - 0.05, h], [-d / 2 + 0.22, d / 2]),
+    cube(p.liftTrim, [-w / 2 + 0.04, w / 2 - 0.04], [0.16, 0.19], [d / 2 - 0.06, d / 2 - 0.045]),
+    cube(p.floorStone, [-w / 2 + 0.05, w / 2 - 0.05], [0.72, 0.76], [-d / 2, -d / 2 + 0.25]),
   ],
   executiveDesk: (p, w, d, h) => [
     cube(p.deskTop, [-w / 2, w / 2], [h - 0.04, h], [-d / 2, d / 2]),

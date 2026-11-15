@@ -10,6 +10,7 @@ import { Box3, BufferGeometry, Float32BufferAttribute, Matrix4, type Material, t
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { FURNITURE_SIZE } from "./furniture";
 import { MONITOR_BASE_Y } from "./furnitureKit";
+import { paletteFor } from "./palette";
 import { onInteriorEnvMap, surfaceMaterial } from "./surfaces";
 import type { Theme } from "./themes";
 import type { FurnitureType } from "./types";
@@ -133,15 +134,15 @@ function meshesOf(root: Object3D): Mesh[] {
 const prepared = new Map<string, ModelPart[]>();
 
 /**
- * The parts of a type's model for a theme, from its loaded scene: turned, normalised to the
- * footprint, with each copy baked in and parts sharing a material merged. Cached per (type, theme).
+ * The parts of a model for a theme, from its loaded scene: turned, normalised to the footprint
+ * (or to `spec.size` for props that are not furniture), with each copy baked in and parts sharing
+ * a material merged. Cached per (key, theme); `key` is a furniture type or a decor name.
  */
-export function prepareModel(type: FurnitureType, theme: Theme, scene: Object3D): ModelPart[] {
-  const key = `${type}:${theme}`;
+export function prepareModel(key0: string, spec: ModelSpec, theme: Theme, scene: Object3D): ModelPart[] {
+  const key = `${key0}:${theme}`;
   const hit = prepared.get(key);
   if (hit) return hit;
-  const spec = MODEL_SPECS[type]!;
-  const size = { ...FURNITURE_SIZE[type], ...spec.size };
+  const size = { ...(FURNITURE_SIZE[key0 as FurnitureType] ?? { w: 1, h: 1, d: 1 }), ...spec.size };
   const meshes = meshesOf(scene);
 
   // Turn, then measure.
@@ -246,3 +247,29 @@ export function prepareModel(type: FurnitureType, theme: Theme, scene: Object3D)
 }
 
 export const MODEL_TYPES = Object.keys(MODEL_SPECS) as FurnitureType[];
+
+/** Props that are not furniture: they block nobody and come from `decorLayout.ts`. */
+export type DecorName = "pendant" | "art_1" | "art_2" | "clock" | "vase_1" | "vase_2" | "desk_lamp";
+
+export const DECOR_SPECS: Record<DecorName, ModelSpec> = {
+  pendant: {
+    file: "pendant",
+    fit: "height",
+    size: { h: 0.62 },
+    // The globe glows warm; the cord and the cap stay as they are.
+    material: (name, m, theme) => {
+      if (!name.includes("glass") && !name.includes("globe")) return null;
+      const c = m.clone();
+      c.emissive.copy(paletteFor(theme).lamp);
+      c.emissiveIntensity = name.includes("glass") ? 1.6 : 0.9;
+      c.toneMapped = false;
+      return c;
+    },
+  },
+  art_1: { file: "art_1", fit: "height", size: { h: 1.3 } },
+  art_2: { file: "art_2", fit: "width", size: { w: 1.6 } },
+  clock: { file: "clock", fit: "width", size: { w: 0.45 } },
+  vase_1: { file: "vase_1", fit: "height", size: { h: 0.42 } },
+  vase_2: { file: "vase_2", fit: "height", size: { h: 0.5 } },
+  desk_lamp: { file: "desk_lamp", fit: "height", size: { h: 0.55 } },
+};

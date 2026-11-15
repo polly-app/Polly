@@ -9,16 +9,24 @@ import { CanvasTexture, Color, MeshStandardMaterial, RepeatWrapping, SRGBColorSp
 import { mulberry32 } from "../world/noise";
 import { paletteFor } from "./palette";
 import { AMENITY_LEVEL, CEO_LEVEL } from "./specialFloors";
+import { onInteriorEnvMap, textureUrl, tilingTexture } from "./surfaces";
 import type { Theme } from "./themes";
 
-export type FloorFinish = "stone" | "carpet" | "wood";
+export type FloorFinish = "stone" | "carpet" | "wood" | "terrazzo";
 
 /** Metres covered by one repeat of the texture. */
 const TILE_M = 4.8;
 const RES = 512;
 
 export const finishFor = (level: number): FloorFinish =>
-  level === 0 || level === AMENITY_LEVEL ? "stone" : level === CEO_LEVEL ? "wood" : "carpet";
+  level === 0 ? "stone" : level === AMENITY_LEVEL ? "terrazzo" : level === CEO_LEVEL ? "wood" : "carpet";
+
+/** Photographed finishes (Poly Haven, CC0) and the metres one repeat covers; carpet stays drawn. */
+const SCANNED: Partial<Record<FloorFinish, { name: string; tile: number; roughness: number }>> = {
+  stone: { name: "marble_01", tile: 2.4, roughness: 1 },
+  wood: { name: "herringbone_parquet", tile: 1.8, roughness: 1 },
+  terrazzo: { name: "terrazzo_tiles", tile: 2.0, roughness: 1 },
+};
 
 const css = (c: Color) => `#${c.getHexString()}`;
 /** The colour with its lightness moved by `dl` (-1 to 1). */
@@ -132,8 +140,27 @@ const materials = new Map<string, MeshStandardMaterial>();
 export function floorMaterial(finish: FloorFinish, theme: Theme): MeshStandardMaterial {
   const key = `${finish}:${theme}`;
   let m = materials.get(key);
+  const scanned = SCANNED[finish];
+  if (!m && scanned && typeof document !== "undefined") {
+    m = new MeshStandardMaterial({
+      map: tilingTexture(textureUrl(scanned.name, "diff"), scanned.tile, true),
+      normalMap: tilingTexture(textureUrl(scanned.name, "nor"), scanned.tile, false),
+      roughnessMap: tilingTexture(textureUrl(scanned.name, "rough"), scanned.tile, false),
+      roughness: scanned.roughness,
+      metalness: 0,
+      envMapIntensity: 0.6,
+    });
+    // The scans are bright; the lobby marble especially would glare under the interior lights.
+    m.color.setScalar(theme === "halloween" ? 0.35 : finish === "stone" ? 0.6 : 0.85);
+    const mat = m;
+    onInteriorEnvMap((t) => {
+      mat.envMap = t;
+      mat.needsUpdate = true;
+    });
+    materials.set(key, m);
+  }
   if (!m) {
-    const map = new CanvasTexture(draw(finish, theme));
+    const map = new CanvasTexture(draw(finish === "terrazzo" ? "stone" : finish, theme));
     map.colorSpace = SRGBColorSpace;
     map.wrapS = RepeatWrapping;
     map.wrapT = RepeatWrapping;
