@@ -1,8 +1,8 @@
-// The hand-authored lobby (level 0). Walking in from the plaza: a welcome rug, the lift straight
-// ahead under the lit Polly wordmark with a tall plant on each side, the walnut reception on the
-// left with its receptionist, a waiting lounge on the right, and a reading corner in front of a
-// wall of bookshelves on each side of the Core. A partition closes the three back cells.
-// Pure and deterministic: no seed.
+// The hand-authored lobby (level 0). Walking in from the plaza: a welcome rug with the floor
+// directory beside it, the lift straight ahead under the lit Polly wordmark with a tall plant on
+// each side, the walnut reception on the left with its receptionist, a waiting lounge on the
+// right, and a reading corner in front of a wall of bookshelves on each side of the Core. A
+// partition closes the three back cells. Pure and deterministic: no seed.
 
 import { ENTRANCE, ENTRANCE_CORRIDOR, LIFT_LOBBY } from "./dimensions";
 import { furnitureBlockers, type Rot, place } from "./furniture";
@@ -27,6 +27,7 @@ function lobbyFurniture(): Placement[] {
     p("planter", 6.5, 15.9),
     p("tallPlant", -3.45, 5.45),
     p("tallPlant", 3.45, 5.45),
+    p("kiosk", 3.4, 12.6),
     // Reception, on the left.
     p("receptionDesk", -9, 10.5),
     p("tallPlant", -11.4, 10.6),

@@ -46,7 +46,8 @@ export type FurnitureType =
   | "booth"
   | "fridge"
   | "whiteboard"
-  | "stool";
+  | "stool"
+  | "kiosk";
 
 /** `L{level}-D{ordinal padded to two digits}`, for example "L3-D07". */
 export type DeskId = `L${number}-D${string}`;

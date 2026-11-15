@@ -42,11 +42,6 @@ export type InteriorState = {
   newFloors: number[];
 };
 
-/**
- * The highest office floor until desks are assigned: the desk store is not built yet, so every
- * floor from 1 to this one is listed and mounted as an empty shell.
- */
-export const PLACEHOLDER_TOP = 5;
 
 /** What the per-frame code reads. Mutated only by the store's actions. */
 export const interiorSession = {
@@ -74,7 +69,7 @@ const initial = (seed: number): InteriorState => ({
   dollhouse: false,
   tablet: INITIAL_TABLET,
   ready: {},
-  top: PLACEHOLDER_TOP,
+  top: 1,
   newFloors: [],
 });
 
@@ -137,8 +132,9 @@ export const interiorStore = {
   tabletEvent(event: TabletEvent) {
     commit({ ...state, tablet: tabletReduce(state.tablet, event) });
   },
-  /** The floors the tablet lists. Called by the desk store once it exists. */
+  /** The floors the tablet lists: office floors 1 to `top`, and which of them are new. Set by the desk store. */
   setFloors(top: number, newFloors: readonly number[]) {
+    if (top === state.top && newFloors.length === state.newFloors.length && newFloors.every((l, i) => l === state.newFloors[i])) return;
     commit({ ...state, top, newFloors: [...newFloors] });
   },
   /**

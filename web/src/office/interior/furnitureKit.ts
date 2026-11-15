@@ -42,6 +42,7 @@ export const FURNITURE_TYPES: readonly FurnitureType[] = [
   "fridge",
   "whiteboard",
   "stool",
+  "kiosk",
 ];
 
 /** A monitor stands on a desk: its geometry starts at this height (the desk top). */
@@ -246,6 +247,13 @@ const BUILDERS: Record<FurnitureType, Builder> = {
     paint(new CylinderGeometry(w / 2, w / 2, 0.06, 10, 1).translate(0, h - 0.03, 0), p.chair),
     paint(new CylinderGeometry(0.025, 0.025, h - 0.06, 6, 1).translate(0, (h - 0.06) / 2, 0), p.metal),
     paint(new CylinderGeometry(w / 2 - 0.04, w / 2 - 0.02, 0.03, 10, 1).translate(0, 0.015, 0), p.metal),
+  ],
+  // The lobby directory: a slim totem whose screen (drawn separately) faces +z.
+  kiosk: (p, w, d, h) => [
+    cube(p.metal, [-w / 2, w / 2], [0, 0.08], [-d / 2, d / 2]),
+    cube(p.reception, [-w / 2 + 0.02, w / 2 - 0.02], [0.08, h], [-d / 2 + 0.04, d / 2 - 0.04]),
+    cube(p.monitor, [-w / 2 + 0.05, w / 2 - 0.05], [0.3, h - 0.08], [d / 2 - 0.04, d / 2]),
+    cube(p.liftTrim, [-w / 2 + 0.02, w / 2 - 0.02], [h - 0.03, h], [-d / 2 + 0.04, d / 2 - 0.04]),
   ],
   arcadeCabinet: (p, w, d, h) => [
     cube(p.cabinet, [-w / 2, w / 2], [0, 0.95], [-d / 2, d / 2]),

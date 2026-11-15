@@ -10,15 +10,14 @@ import { useEffect, useMemo, useRef } from "react";
 import { armMouseLook, releaseMouse } from "../explore/input";
 import { useAmenity } from "./amenityStore";
 import { primeDing } from "./ding";
-import { floorLabel } from "./floorLabel";
+import { useDeskState } from "./deskStore";
+import { floorDetail, floorLabel, floorSummary } from "./floorLabel";
 import { interiorStore, useInterior } from "./interiorStore";
 import { useRoster } from "./roster";
 import { tabletEntries } from "./tabletEntries";
 import { tabletKey } from "./tabletKeys";
 import { decideSelection } from "./tabletState";
 import "./tablet.css";
-
-const NO_DESKS: Record<string, string> = {};
 
 const isEditable = (el: Element | null): boolean =>
   !!el && ((el as HTMLElement).isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(el.tagName));
@@ -34,11 +33,16 @@ export function Tablet() {
   const { active, level, tablet, top, newFloors } = useInterior();
   const amenity = useAmenity();
   const roster = useRoster();
+  const { assignment } = useDeskState();
   const shown = active && tablet.shown;
 
   const entries = useMemo(
-    () => tabletEntries(top, newFloors, level, (l) => floorLabel(l, roster, NO_DESKS), amenity),
-    [top, newFloors, level, roster, amenity],
+    () =>
+      tabletEntries(top, newFloors, level, (l) => floorLabel(l, roster, assignment), amenity).map((e) => ({
+        ...e,
+        detail: e.level >= 1 && e.level <= 25 ? floorDetail(floorSummary(e.level, roster, assignment)) : e.level === 0 ? "Reception" : "",
+      })),
+    [top, newFloors, level, roster, assignment, amenity],
   );
   const entriesRef = useRef(entries);
   entriesRef.current = entries;
@@ -131,9 +135,15 @@ export function Tablet() {
                 ev.currentTarget.blur();
               }}
             >
-              <span className="tablet-num">{e.level}</span>
+              <span className="tablet-num">{e.level === 0 ? "G" : e.level}</span>
               <span className="tablet-label">{e.label}</span>
-              {e.current && <span className="tablet-here">You are here</span>}
+              {(e.detail || e.current) && (
+                <span className="tablet-detail">
+                  {e.current && <span className="tablet-here">You are here</span>}
+                  {e.current && e.detail && " · "}
+                  {e.detail}
+                </span>
+              )}
               {e.isNew && <span className="tablet-new">New</span>}
               {e.key && <kbd className="tablet-key">{e.key}</kbd>}
             </button>

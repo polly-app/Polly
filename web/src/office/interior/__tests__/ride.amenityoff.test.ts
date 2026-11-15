@@ -21,6 +21,7 @@ describe("a ride to the Amenity floor when the setting turns off", () => {
   beforeEach(() => {
     amenityStore.set(true);
     interiorStore.reset();
+    interiorStore.setFloors(5, []); // five office floors, as the desk store would report
     interiorStore.enter();
     interiorStore.setLevel(3);
   });

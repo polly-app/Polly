@@ -29,6 +29,7 @@ export const FURNITURE_SIZE: Record<FurnitureType, { w: number; d: number; h: nu
   fridge: { w: 0.75, d: 0.7, h: 1.9 },
   whiteboard: { w: 1.8, d: 0.5, h: 1.9 },
   stool: { w: 0.4, d: 0.4, h: 0.75 },
+  kiosk: { w: 1.0, d: 0.4, h: 2.1 },
 };
 
 /** Triangle budget per type (the kit's geometries must stay at or below these). */
@@ -57,6 +58,7 @@ export const FURNITURE_TRIANGLES: Record<FurnitureType, number> = {
   fridge: 60,
   whiteboard: 140,
   stool: 110,
+  kiosk: 60,
 };
 
 /** A monitor stands on a desk and a rug lies flat under other pieces: neither blocks anyone. */

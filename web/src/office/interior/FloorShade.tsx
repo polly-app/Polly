@@ -40,6 +40,7 @@ const SHADE: Partial<Record<FurnitureType, { a: number; blur: number; grow: numb
   fridge: { a: 0.5, blur: 0.16, grow: 0.02 },
   whiteboard: { a: 0.25, blur: 0.15, grow: 0 },
   stool: { a: 0.3, blur: 0.1, grow: -0.08 },
+  kiosk: { a: 0.45, blur: 0.15, grow: 0.02 },
 };
 
 /** Draws only the blurred shadow of a path: the path itself is moved off the canvas. */

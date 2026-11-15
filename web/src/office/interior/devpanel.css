@@ -44,6 +44,8 @@
   color: var(--polly-purple);
 }
 .dev-agents {
+  max-height: 180px;
+  overflow-y: auto;
   margin: 8px 0 0;
   padding: 0;
   list-style: none;

@@ -25,6 +25,7 @@ import { HQ } from "./hqFrame";
 import { interiorStore, useInterior } from "./interiorStore";
 import { layoutFor, reportLayoutViolations } from "./layouts";
 import { Lift } from "./Lift";
+import { Directory } from "./Directory";
 import { LobbyDecor } from "./LobbyDecor";
 import { FloorShade } from "./FloorShade";
 import { AMENITY_LEVEL, CEO_LEVEL, plateFor } from "./specialFloors";
@@ -87,6 +88,7 @@ function FloorInterior({ level, seed, theme }: { level: number; seed: number; th
       <FurnitureKit groups={groups} theme={theme} floor={floorY(level, 0)} />
       <FloorShade layout={layout} plate={plateFor(level)} />
       {level === CEO_LEVEL && <WallScreen layout={layout} theme={theme} />}
+      {level === 0 && <Directory layout={layout} theme={theme} />}
       <Lift level={level} theme={theme} />
       <Suspense fallback={null}>
         {level === 0 && <LobbyDecor theme={theme} />}

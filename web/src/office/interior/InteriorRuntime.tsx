@@ -15,6 +15,7 @@ import { playerControl, playerPose } from "../explore/Explorer";
 import { modeStore } from "../explore/mode";
 import { detailCull } from "../world/detailCull";
 import { LIFT_CABIN_ZONE, RIDE_STAND } from "./dimensions";
+import { deskStore } from "./deskStore";
 import { devRenderer } from "./devRenderer";
 import { entranceCrossing } from "./entrance";
 import { rectContains } from "./geom";
@@ -47,6 +48,9 @@ export function InteriorRuntime() {
   const inZone = useRef(false);
   const run = useRef<RideRun | null>(null);
   const lastSeed = useRef(seed);
+
+  // Desks follow the roster, the seed and the player's floor for as long as the scene is up.
+  useEffect(() => deskStore.connect(), []);
 
   // Development: let the dev panel count GPU resources.
   useEffect(() => {
@@ -114,6 +118,7 @@ export function InteriorRuntime() {
       playerControl.locked = false;
       interiorStore.setCameraTarget("interior");
       interiorStore.finishRide();
+      deskStore.clearBadge(ride.to);
     }
   };
 
