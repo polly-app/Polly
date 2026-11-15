@@ -8,6 +8,7 @@
 import { type ChangeEvent, useEffect, useState } from "react";
 import { type Material, type PerspectiveCamera, Vector3 } from "three";
 import { floorY } from "./dimensions";
+import { measuredBounds } from "./modelKit";
 import { playerControl } from "../explore/Explorer";
 import { useAmenity, amenityStore } from "./amenityStore";
 import { useDeskState } from "./deskStore";
@@ -51,6 +52,11 @@ export function counts(): InteriorCounts {
     sceneMaterials: materials.size,
     sceneGeometries: geometries.size,
   };
+}
+
+/** The Visual_Bounds measured so far (floors visited), as source text for `visualBounds.ts`. */
+export function dumpBounds(): string {
+  return [...measuredBounds].map(([type, b]) => `  ${type}: { minX: ${b.minX}, maxX: ${b.maxX}, minZ: ${b.minZ}, maxZ: ${b.maxZ}, h: ${b.h} },`).join("\n");
 }
 
 /** Draw calls and triangles of the last rendered frame. */
@@ -139,7 +145,7 @@ export default function DevPanel() {
 
   useEffect(() => {
     const w = window as unknown as { __interior?: unknown };
-    w.__interior = { counts, store: interiorStore, walkIn, goTo, player: playerControl, photo, renderStats, theme: themeStore };
+    w.__interior = { counts, store: interiorStore, walkIn, goTo, player: playerControl, photo, renderStats, theme: themeStore, dumpBounds };
     return () => {
       delete w.__interior;
     };

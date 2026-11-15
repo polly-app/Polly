@@ -11,7 +11,8 @@
 import { BoxGeometry, BufferGeometry, CylinderGeometry, Float32BufferAttribute, IcosahedronGeometry, type Color } from "three";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
-import { FURNITURE_SIZE } from "./furniture";
+import { turn } from "./footprint";
+import { FURNITURE_SIZE, yawOfPlacement } from "./furniture";
 import { paletteFor, type Palette } from "./palette";
 import { triangleCount } from "./shellGeometry";
 import { boxUV, type Surface, surfaceOfRole, TINTED } from "./surfaces";
@@ -199,15 +200,11 @@ const BUILDERS: Record<FurnitureType, Builder> = {
     cube(p.sofaAlt, [w / 2 - 0.14, w / 2], [0.42, 0.62], [-d / 2 + 0.18, d / 2]),
     ...legs(p.wood, w, d, 0.1, 0.05, 0.05),
   ],
-  planter: (p, w, d) => {
-    const out = [cube(p.wood, [-w / 2, w / 2], [0, 0.45], [-d / 2, d / 2])];
-    for (let i = 0; i < 4; i++) {
-      const x = -w / 2 + 0.22 + i * ((w - 0.44) / 3);
-      const r = i % 2 === 0 ? 0.24 : 0.2;
-      out.push(paint(new IcosahedronGeometry(r, 0).scale(1, 1.25, 0.9).translate(x, 0.45 + r * 1.1, 0), p.leaf));
-    }
-    return out;
-  },
+  // An oak trough with dark soil; the plants in it are the calathea model (see modelKit.ts).
+  planter: (p, w, d) => [
+    cube(p.wood, [-w / 2, w / 2], [0, 0.45], [-d / 2, d / 2]),
+    cube(p.pot, [-w / 2 + 0.04, w / 2 - 0.04], [0.45, 0.47], [-d / 2 + 0.04, d / 2 - 0.04]),
+  ],
   tallPlant: (p, _w, _d, h) => [
     paint(new CylinderGeometry(0.3, 0.24, 0.5, 8, 1).translate(0, 0.25, 0), p.pot),
     paint(new CylinderGeometry(0.03, 0.035, 0.9, 5, 1).translate(0, 0.9, 0), p.wood),
@@ -384,14 +381,11 @@ export type InstanceGroup = {
   matrices: number[][];
 };
 
-/** cos and sin of a quarter turn, exact so a turned footprint stays exact. */
-const COS = [1, 0, -1, 0] as const;
-const SIN = [0, 1, 0, -1] as const;
-
 /**
  * Groups the placements of a layout by type, in order of first appearance: one group per
  * distinct type, and the matrix counts add up to the number of placements. Each matrix turns
- * about +y by `rot` quarter turns and moves to (x, 0, z); the caller adds the floor height.
+ * about +y by `rot` quarter turns (or the placement's free `yaw`) and moves to (x, 0, z); the
+ * caller adds the floor height. Quarter turns use exact cos and sin.
  */
 export function buildInstanceGroups(layout: FloorLayout): InstanceGroup[] {
   const groups = new Map<FurnitureType, InstanceGroup>();
@@ -401,8 +395,7 @@ export function buildInstanceGroups(layout: FloorLayout): InstanceGroup[] {
       group = { type: p.type, matrices: [] };
       groups.set(p.type, group);
     }
-    const c = COS[p.rot];
-    const s = SIN[p.rot];
+    const [c, s] = turn(1, 0, yawOfPlacement(p)).map((v, i) => (i === 0 ? v : -v)) as [number, number];
     group.matrices.push([c, 0, s === 0 ? 0 : -s, 0, 0, 1, 0, 0, s, 0, c, 0, p.x, 0, p.z, 1]);
   }
   return [...groups.values()];

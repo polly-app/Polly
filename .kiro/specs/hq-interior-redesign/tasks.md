@@ -33,7 +33,7 @@ All code is TypeScript in `web/src/office/interior/`; assets go to `web/public/m
     - _Requirements: 3.1, 3.2, 3.3, 3.4_
   - [x] 3.2 Glass-fronted focus booths in `furnitureKit.ts`
     - _Requirements: 3.5_
-  - [ ]* 3.3 Write `__tests__/glass.partitions.test.ts`
+  - [x]* 3.3 Write `__tests__/glass.partitions.test.ts`
     - _Requirements: 3.1, 3.2_
 
 - [ ] 4. Shell_Finish and lighting
@@ -43,15 +43,15 @@ All code is TypeScript in `web/src/office/interior/`; assets go to `web/public/m
     - _Requirements: 4.2, 6.3, 6.4_
   - [ ] 4.3 Lighting: environment map on shell materials, hemisphere ground colour while inside, warm fixtures, daylight band in `FloorShade`
     - _Requirements: 5.1, 5.2, 5.3, 5.4, 5.5_
-  - [ ] 4.4 Halloween palette roles for every new surface
+  - [x] 4.4 Halloween palette roles for every new surface
     - _Requirements: 4.5_
-  - [ ]* 4.5 Write `__tests__/shellFinish.test.ts`
+  - [x]* 4.5 Write `__tests__/shellFinish.test.ts`
     - _Requirements: 7.2_
 
-- [ ] 5. CEO_Suite furniture and decor
-  - [ ] 5.1 Download and convert the Poly Haven models (meshopt, WebP ≤ 1024 px), add them to `CREDITS.md`
+- [x] 5. CEO_Suite furniture and decor
+  - [x] 5.1 Download and convert the Poly Haven models (meshopt, WebP ≤ 1024 px), add them to `CREDITS.md`
     - _Requirements: 6.2, 6.3, 6.4_
-  - [ ] 5.2 New furniture types and decor specs in `types.ts`, `furniture.ts`, `furnitureKit.ts`, `modelKit.ts`, `decorLayout.ts`; free yaw on placements and `angle` on blockers
+  - [x] 5.2 New furniture types and decor specs in `types.ts`, `furniture.ts`, `furnitureKit.ts`, `modelKit.ts`, `decorLayout.ts`; free yaw on placements and `angle` on blockers
     - _Requirements: 6.1, 2.6_
 
 - [ ] 6. Checkpoint

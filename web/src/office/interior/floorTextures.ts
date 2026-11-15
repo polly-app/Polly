@@ -177,7 +177,10 @@ export function floorMaterial(finish: FloorFinish, theme: Theme): MeshStandardMa
       metalness: 0,
       envMapIntensity: glossy ? 0.55 : 0.35,
     });
-    m.color.setScalar(theme === "halloween" ? scanned.halloween : scanned.tint);
+    if (theme === "halloween") m.color.setScalar(scanned.halloween);
+    // The parquet scan is a saturated orange oak: drawn as a calmer, darker smoked oak.
+    else if (finish === "wood") m.color.setRGB(0.66, 0.6, 0.55);
+    else m.color.setScalar(scanned.tint);
     const mat = m;
     onInteriorEnvMap((t) => {
       mat.envMap = t;

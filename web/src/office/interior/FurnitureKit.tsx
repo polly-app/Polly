@@ -12,7 +12,8 @@ import { useGLTF } from "@react-three/drei";
 import { Component, type ReactNode, Suspense, useLayoutEffect, useMemo, useRef } from "react";
 import { BufferGeometry, Float32BufferAttribute, type InstancedMesh, type Material, Matrix4 } from "three";
 import { type InstanceGroup, kitFor } from "./furnitureKit";
-import { DECOR_SPECS, MODEL_SPECS, modelUrl, prepareModel } from "./modelKit";
+import { DECOR_SPECS, measuredBounds, MODEL_SPECS, modelUrl, partsBounds, prepareModel } from "./modelKit";
+import { visualBoundsOf } from "./visualBounds";
 import { SCREEN_VARIANTS, screenMaterial } from "./screens";
 import { surfaceMaterial } from "./surfaces";
 import type { Theme } from "./themes";
@@ -67,6 +68,15 @@ function ModelType({ group, theme }: { group: InstanceGroup; theme: Theme }) {
   const spec = MODEL_SPECS[group.type]!;
   const gltf = useGLTF(modelUrl(spec.file));
   const parts = useMemo(() => prepareModel(group.type, spec, theme, gltf.scene), [group.type, spec, theme, gltf.scene]);
+  // Development: measure the model as drawn and compare it with the collision table.
+  useMemo(() => {
+    if (!import.meta.env.DEV || measuredBounds.has(group.type)) return;
+    const m = partsBounds(parts);
+    measuredBounds.set(group.type, m);
+    const v = visualBoundsOf(group.type);
+    const off = Math.max(Math.abs(m.minX - v.minX), Math.abs(m.maxX - v.maxX), Math.abs(m.minZ - v.minZ), Math.abs(m.maxZ - v.maxZ));
+    if (off > 0.02) console.warn(`[interior] ${group.type}: visual bounds differ from visualBounds.ts by ${off.toFixed(2)} m`, m);
+  }, [group.type, parts]);
   // Screens: one instanced mesh per variant, the placements dealt out in turn.
   const variants = useMemo(() => {
     const out: number[][][] = Array.from({ length: SCREEN_VARIANTS }, () => []);

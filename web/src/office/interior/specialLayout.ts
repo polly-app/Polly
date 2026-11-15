@@ -62,6 +62,12 @@ function ceoFurniture(): Placement[] {
     p("guestChair", 0.78, 4.5, 0, "executive", -0.2),
     p("tallPlant", -5.2, 8.6, 0, "executive"),
     p("tallPlant", 5.2, 8.6, 0, "executive"),
+    // The walk from the lift to the desk: a rug, planters either side, plants at the Core.
+    p("rug", 0, 1.6, 1, "common"),
+    p("planter", -2.4, 1.6, 1, "common"),
+    p("planter", 2.4, 1.6, 1, "common"),
+    p("tallPlant", -3.3, -5.2, 0, "common"),
+    p("tallPlant", 3.3, -5.2, 0, "common"),
     // Lounge, facing the screen wall in front of the west glass.
     p("wallScreen", -10.03, 0, 1, "lounge"),
     p("rug", -7.3, 0, 1, "lounge"),

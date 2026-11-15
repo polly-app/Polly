@@ -7,7 +7,7 @@
 import { liftFrame } from "./liftFrame";
 import type { DecorName } from "./modelKit";
 import { clearHeight } from "./shell";
-import { isSpecialLevel } from "./specialFloors";
+import { CEO_LEVEL, isSpecialLevel } from "./specialFloors";
 import type { FloorLayout, FurnitureType } from "./types";
 
 export type DecorProp = { name: DecorName; x: number; y: number; z: number; yaw: number };
@@ -69,6 +69,7 @@ export function selectDecor(layout: FloorLayout): { props: DecorProp[]; cords: C
     }
   }
 
+  if (layout.level === CEO_LEVEL) ceoDecor(layout, props);
   const off = 0.02;
   const { core } = liftFrame(layout.level);
   const sideZ = (core.z0 + core.z1) / 2;
@@ -83,4 +84,53 @@ export function selectDecor(layout: FloorLayout): { props: DecorProp[]; cords: C
     props.push({ name: "clock", x: -3.25, y: 2.25, z: core.z1 + off, yaw: 0 });
   }
   return { props, cords };
+}
+
+/** A prop at (a, b) in a piece's own frame (it faces +z), `y` above the floor, turned with it. */
+function on(p: FloorLayout["furniture"][number], name: DecorName, a: number, b: number, y: number, yaw = 0): DecorProp {
+  return { name, x: p.x + COS[p.rot] * a + SIN[p.rot] * b, y, z: p.z - SIN[p.rot] * a + COS[p.rot] * b, yaw: (p.rot * Math.PI) / 2 + yaw };
+}
+
+/**
+ * The CEO suite's styling: a lamp on the desk, objects and books on the credenzas, art leaning on
+ * the library credenza, books and vases in the bookcases, plants on the side and coffee tables,
+ * floor lamps by the sofa and the reading chair.
+ */
+function ceoDecor(layout: FloorLayout, props: DecorProp[]): void {
+  const shelves = [0.47, 0.92, 1.37];
+  let k = 0;
+  for (const p of layout.furniture) {
+    switch (p.type) {
+      case "executiveDesk":
+        props.push(on(p, "desk_lamp", -1.2, 0.75, p.height, 0.5));
+        props.push(on(p, "books", -0.75, 0.85, p.height, 0.15));
+        break;
+      case "credenza":
+        props.push(on(p, "bust", -0.62, 0, p.height, 0.4));
+        props.push(on(p, "books", 0.05, 0.02, p.height));
+        props.push(on(p, "vase_brass", 0.68, 0, p.height));
+        if (p.cell === "library") props.push(on(p, "art_2", 0.05, -0.12, p.height, 0));
+        break;
+      case "bookcase": {
+        // Books in two cubes and a vase in a third, a different pick per bookcase.
+        const cols = [-0.4, 0, 0.4];
+        props.push(on(p, "books", cols[k % 3], 0.02, shelves[k % 3]));
+        props.push(on(p, "books", cols[(k + 1) % 3], 0.02, shelves[(k + 2) % 3]));
+        props.push(on(p, "vase_1", cols[(k + 2) % 3], 0.02, shelves[(k + 1) % 3]));
+        k += 1;
+        break;
+      }
+      case "sideTable":
+        props.push(on(p, p.cell === "lounge" ? "plant_pot" : "vase_2", 0, 0, p.height));
+        if (p.cell === "library") props.push(on(p, "floor_lamp", 0.5, 0.45, 0));
+        break;
+      case "coffeeTable":
+        props.push(on(p, "plant_pot", 0.25, 0, p.height));
+        props.push(on(p, "books", -0.25, 0, p.height, 0.3));
+        break;
+      case "leatherSofa":
+        props.push(on(p, "floor_lamp", 1.32, 0.1, 0));
+        break;
+    }
+  }
 }
