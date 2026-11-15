@@ -57,3 +57,11 @@ All code is TypeScript in `web/src/office/interior/`; assets go to `web/public/m
 - [x] 6. Checkpoint
   - Before and after screenshots of the lobby, an office floor, the Amenity floor and the CEO office in both Themes; draw calls and triangles from `gl.info.render`; `pnpm typecheck` and `pnpm test` exit 0
   - _Requirements: 4.5, 7.1, 7.3_
+
+- [x] 7. CEO_Suite second pass: zoned so no stretch of floor is bare
+  - [x] 7.1 Arrival (assistant desk, waiting bench, plants), library wall behind the desk (bookcases, credenza with lamps and leaning art), a larger lounge (two leather sofas face to face on a large rug, lounge chair, side tables, floor lamps) facing the media wall, a reading nook, a sitting group on the walk to the desk
+    - _Requirements: 6.1_
+  - [x] 7.2 A glass-walled meeting room from the glass partition kit, a coffee bar with stools and pendants, a credenza dividing the meeting room from the library corner, art on the Core's side faces
+    - _Requirements: 3.1, 6.1_
+  - [x] 7.3 Lobby floor in large-format Carrara (ambientCG Marble012), warmed to sit with the oak and the terrazzo walkway
+    - _Requirements: 4.2, 6.3_

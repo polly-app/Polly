@@ -28,7 +28,8 @@ export const finishFor = (level: number): FloorFinish =>
  */
 type Scan = { name: string; tile: number; roughness: number; ext?: "webp"; tint: number; halloween: number };
 const SCANNED: Record<Exclude<FloorFinish, "carpetDrawn">, Scan> = {
-  stone: { name: "marble_01", tile: 2.4, roughness: 1, tint: 0.62, halloween: 0.35 },
+  // The lobby: honed Carrara (ambientCG Marble012), large-format.
+  stone: { name: "marble_carrara", tile: 3.2, roughness: 1, ext: "webp", tint: 0.8, halloween: 0.3 },
   wood: { name: "herringbone_parquet", tile: 1.8, roughness: 1, tint: 0.85, halloween: 0.35 },
   terrazzo: { name: "terrazzo_white", tile: 0.8, roughness: 1, ext: "webp", tint: 0.74, halloween: 0.3 },
   carpet: { name: "carpet_loop", tile: 1.2, roughness: 1, ext: "webp", tint: 1.0, halloween: 0.45 },
@@ -180,6 +181,8 @@ export function floorMaterial(finish: FloorFinish, theme: Theme): MeshStandardMa
     if (theme === "halloween") m.color.setScalar(scanned.halloween);
     // The parquet scan is a saturated orange oak: drawn as a calmer, darker smoked oak.
     else if (finish === "wood") m.color.setRGB(0.66, 0.6, 0.55);
+    // A touch warm, so the white Carrara sits with the oak and the terrazzo walkway.
+    else if (finish === "stone") m.color.setRGB(0.84, 0.8, 0.75);
     else m.color.setScalar(scanned.tint);
     const mat = m;
     onInteriorEnvMap((t) => {

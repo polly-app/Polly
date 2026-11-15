@@ -26,6 +26,7 @@ in `public/textures/interior/`:
 - carpet_loop: "Carpet012" (its normal map gives the carpet tiles their pile).
 - oak_planks: "WoodFloor051".
 - terrazzo_white: "Terrazzo013".
+- marble_carrara: "Marble012" (the lobby floor).
 
 All files were simplified and recompressed (meshopt geometry, WebP textures) for the app; the
 desk's ground plane was removed and its top retextured in oak.

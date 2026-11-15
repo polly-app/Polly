@@ -104,7 +104,7 @@ Related specs: `hq-interior-lobby-lift-floors` (the First_Spec), `hq-ceo-office-
 
 #### Acceptance Criteria
 
-1. THE CEO_Suite SHALL hold an executive desk area (desk, executive chair, two guest chairs, desk lamp, decor), a lounge (sofa, two armchairs, rug, coffee table, floor lamp), bookshelves and a credenza with decor, a meeting table with chairs, plants, art and the Wall_Screen.
+1. THE CEO_Suite SHALL hold an arrival zone (assistant desk, waiting bench, plants), an executive desk area (desk, executive chair, two guest chairs, desk lamp, decor) with a library wall behind it, a lounge (two sofas, lounge chair, large rug, coffee table, side tables, floor lamps) facing the Wall_Screen, a glass-walled meeting room, a coffee bar with stools, bookshelves and credenzas with decor, plants and art, with every zone anchored by a rug or a divider.
 2. THE CEO_Suite furniture SHALL use textured models from Poly Haven (CC0), ambientCG (CC0) or Sketchfab (CC-BY, credited).
 3. WHEN a model or texture is added, THE `web/public/models/interior/CREDITS.md` file SHALL name its source and licence.
 4. THE added model files SHALL use meshopt geometry and WebP textures of at most 1024 px, except a hero piece of at most 2048 px.

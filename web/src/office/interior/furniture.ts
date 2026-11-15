@@ -45,6 +45,7 @@ export const FURNITURE_SIZE: Record<FurnitureType, { w: number; d: number; h: nu
   credenza: { w: 2.0, d: 0.46, h: 0.62 },
   bookcase: { w: 1.25, d: 0.43, h: 1.8 },
   sideTable: { w: 0.5, d: 0.5, h: 0.55 },
+  rugLarge: { w: 4.4, d: 3.2, h: 0.014 },
 };
 
 /** Triangle budget per type for the code-built kit pieces (rounded edges included). */
@@ -81,13 +82,14 @@ export const FURNITURE_TRIANGLES: Record<FurnitureType, number> = {
   credenza: 1200,
   bookcase: 4900,
   sideTable: 600,
+  rugLarge: 50,
 };
 
 /**
  * A monitor stands on a desk, a rug lies flat under other pieces, and the executive chair sits in
  * the notch of its L-desk (whose footprint already covers it): none of them blocks anyone.
  */
-const NO_FOOTPRINT: ReadonlySet<FurnitureType> = new Set(["monitor", "rug", "rugAlt", "executiveChair"]);
+const NO_FOOTPRINT: ReadonlySet<FurnitureType> = new Set(["monitor", "rug", "rugAlt", "rugLarge", "executiveChair"]);
 
 export type Rot = 0 | 1 | 2 | 3;
 
