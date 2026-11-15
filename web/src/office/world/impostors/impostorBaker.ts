@@ -5,6 +5,7 @@
 
 import { Color, type ShaderMaterial, type WebGLRenderer } from "three";
 import { themeStore } from "../../interior/themeStore";
+import { registerTexture, unregisterTexture } from "../../perf/renderStats";
 import type { LodPart } from "../cull/registry";
 import { SUN_DIRECTION } from "../atmosphere";
 import { HEMI_LIGHT, SUN_LIGHT } from "../shadows/sun";
@@ -56,7 +57,7 @@ export function createImpostor(parts: LodPart[], opts: Partial<BakeOptions> & { 
       entry.steps = null;
       const i = queue.indexOf(entry);
       if (i >= 0) queue.splice(i, 1);
-      entry.atlas?.dispose();
+      if (entry.atlas) release(entry.atlas);
       material.dispose();
     },
   };
@@ -78,13 +79,21 @@ export function runImpostorBakes(gl: WebGLRenderer): void {
     const old = entry.atlas;
     entry.atlas = r.value;
     useAtlas(entry.material, r.value);
-    old?.dispose();
+    registerTexture(r.value.albedo.texture);
+    registerTexture(r.value.normal.texture);
+    if (old) release(old);
   } catch (err) {
     queue.shift();
     entry.steps = null;
     entry.failed = true;
     if (import.meta.env.DEV) console.warn("[impostors] bake failed; the model keeps LOD1 at a distance", err);
   }
+}
+
+function release(atlas: ImpostorAtlas) {
+  unregisterTexture(atlas.albedo.texture);
+  unregisterTexture(atlas.normal.texture);
+  atlas.dispose();
 }
 
 /** Number of bakes still queued (0 once every impostor is current). */

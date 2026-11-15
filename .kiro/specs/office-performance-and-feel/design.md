@@ -766,6 +766,18 @@ The patch applies only when exactly two directional lights cast shadows. Any oth
 
 **Regressions.** None measured. The impostor colour difference stays within about one level of 255 in tree regions.
 
+**Benchmark_Runner on this branch** (after merging `perf-overhaul`; headless Chrome 157 on the M5, Dev_Server, seed 1, 60 Hz, Adaptive_DPR lowered to 1.25 under the headless GPU). Group A's baseline from the table below is in brackets. The `cull` span averaged 0.17 ms, max 0.4 ms, in every segment.
+
+| Segment | Peak draw calls | Peak triangles | Longest frame (ms) |
+| --- | --- | --- | --- |
+| outdoor | 87 [122] | 1.16M [29.2M] | 22 |
+| walk-in | 192 [194] | 1.55M [29.2M] | 697 [2503] |
+| ride-1 | 149 [148] | 2.46M [4.6M] | 733 [3083] |
+| ride-26 | 103 [102] | 1.29M [3.5M] | 39 |
+| ride-27 | 103 [102] | 0.91M [3.0M] | 36 |
+
+The walk-in peak of 192 calls is at the doorway, where the outdoor scene and the Lobby both draw. The long frames in walk-in and ride-1 are floor builds and program compiles (66 → 102 programs), which are phase 3's work.
+
 ### Group A (perf/), 2026-11-15
 
 - **Two mounts instead of one `PerfRoot`.** R3F's reconciler can't render DOM elements, and a portal from inside `<Canvas>` doesn't reach the DOM. So `PerfRoot` (DOM: overlay + ⌃⌥⌘P chord) mounts next to the canvas, and `PerfProbe` (in-canvas: Adaptive_DPR, frame/render sampling, the benchmark tick) mounts inside it. Both are one-line mounts in `OfficeScene.tsx`.

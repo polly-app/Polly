@@ -10,6 +10,7 @@
 import { useFrame, useThree } from "@react-three/fiber";
 import { useEffect } from "react";
 import { Frustum, Matrix4, type Camera } from "three";
+import { recordSpan } from "../../perf/report";
 import { detailCull } from "../detailCull";
 import { runImpostorBakes } from "../impostors/impostorBaker";
 import { addRenderHook } from "../renderHooks";
@@ -46,7 +47,7 @@ function runCull(camera: Camera): void {
   cullModels().forEach((m) => m.update(frame));
   updateSpheres(frame);
   cullTiming.lastMs = performance.now() - t0;
-  // integration: recordSpan("cull", cullTiming.lastMs)
+  recordSpan("cull", cullTiming.lastMs);
 }
 
 export function CullSystem() {

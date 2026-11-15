@@ -18,11 +18,12 @@
 
 import { useThree } from "@react-three/fiber";
 import { useEffect, useMemo } from "react";
-import { DirectionalLight, Group, type OrthographicCamera, Vector3 } from "three";
+import { DirectionalLight, Group, type OrthographicCamera, type Texture, Vector3 } from "three";
 import { playerPose } from "../../explore/Explorer";
 import { modeStore } from "../../explore/mode";
 import { interiorSession } from "../../interior/interiorStore";
 import { themeStore } from "../../interior/themeStore";
+import { registerTexture, unregisterTexture } from "../../perf/renderStats";
 import { SUN_DIRECTION } from "../atmosphere";
 import { addRenderHook } from "../renderHooks";
 import { CASCADE, type CascadeFit, cascadeNeedsRender, cascadePlanes, fitCascade, fromLightSpace, lightBasis, STATIC_SHADOW } from "./cascadeFit";
@@ -87,9 +88,22 @@ export function ShadowSystem() {
     markSceneChange();
     const offTheme = themeStore.subscribe(markSceneChange);
 
+    // The shadow maps exist after their first render; report them to the perf texture estimate.
+    const registered = new Set<Texture>();
+    const report = () => {
+      for (const l of [rig.cascade, rig.stat]) {
+        const t = l.shadow.map?.texture;
+        if (t && !registered.has(t)) {
+          registered.add(t);
+          registerTexture(t);
+        }
+      }
+    };
+
     const off = addRenderHook(scene, SHADOW_HOOK_ORDER, (_gl, _scene, camera) => {
       const state = get();
       if (camera !== state.camera) return;
+      if (registered.size < 2) report();
       // Static map: once at start and on Scene_Change, never inside the HQ.
       const step = stepStatic(staticState, { changed: consumeSceneChange(), interior: interiorSession.active });
       staticState = step.state;
@@ -135,6 +149,7 @@ export function ShadowSystem() {
     return () => {
       off();
       offTheme();
+      registered.forEach(unregisterTexture);
       cascadeState.active = false;
     };
   }, [scene, get, rig]);
