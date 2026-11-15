@@ -36,13 +36,27 @@ export function selectDecor(layout: FloorLayout): { props: DecorProp[]; cords: C
   const low = layout.level === 0 ? 2.6 : PENDANT_LOW;
 
   for (const p of layout.furniture) {
-    const along = PENDANTS[p.type];
-    if (!along) continue;
-    for (const a of along) {
+    for (const a of PENDANTS[p.type] ?? []) {
       const x = p.x + COS[p.rot] * a;
       const z = p.z - SIN[p.rot] * a;
       props.push({ name: "pendant", x, y: low, z, yaw: 0 });
       cords.push({ x, z, y0: low + PENDANT_H, y1: ceiling });
+    }
+    if (p.type === "meetingTable") {
+      // A laptop open at each end of the long sides, facing the chairs on that side.
+      for (const [a, side] of [[-0.6, -1], [0.6, 1]] as const) {
+        const lx = a;
+        const lz = side * 0.28;
+        props.push({ name: "laptop", x: p.x + COS[p.rot] * lx + SIN[p.rot] * lz, y: p.height, z: p.z - SIN[p.rot] * lx + COS[p.rot] * lz, yaw: (p.rot * Math.PI) / 2 + (side > 0 ? 0 : Math.PI) });
+      }
+    }
+    if (p.type === "executiveDesk") {
+      props.push({ name: "laptop", x: p.x + COS[p.rot] * 0.45, y: p.height, z: p.z - SIN[p.rot] * 0.45, yaw: (p.rot * Math.PI) / 2 + Math.PI });
+    }
+    if (p.type === "sofa") {
+      // A floor lamp just past one end of every sofa.
+      const a = 1.28;
+      props.push({ name: "floor_lamp", x: p.x + COS[p.rot] * a, y: 0, z: p.z - SIN[p.rot] * a, yaw: 0 });
     }
     if (p.type === "receptionDesk") {
       const vx = p.x + COS[p.rot] * -1.15;

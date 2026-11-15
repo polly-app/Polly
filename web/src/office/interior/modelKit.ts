@@ -11,7 +11,7 @@ import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js
 import { FURNITURE_SIZE } from "./furniture";
 import { MONITOR_BASE_Y } from "./furnitureKit";
 import { paletteFor } from "./palette";
-import { onInteriorEnvMap, surfaceMaterial } from "./surfaces";
+import { onInteriorEnvMap, solidSurface, surfaceMaterial } from "./surfaces";
 import type { Theme } from "./themes";
 import type { FurnitureType } from "./types";
 
@@ -32,6 +32,8 @@ export type ModelSpec = {
   keepKit?: boolean;
   /** Where copies of the model go relative to the placement, in its frame; one copy at the centre by default. */
   copies?: { x: number; z: number; yaw?: number; scale?: number; y?: number }[];
+  /** The name of the material that shows a screen (gets the screens of screens.ts). */
+  screen?: string;
   /** Replaces or tweaks a material by its name in the file. */
   material?: (name: string, m: MeshStandardMaterial, theme: Theme) => Material | null;
 };
@@ -55,6 +57,18 @@ export const MODEL_SPECS: Partial<Record<FurnitureType, ModelSpec>> = {
   plant: { file: "plant_medium", fit: "height", size: { h: 1.0 } },
   tallPlant: { file: "plant_large", fit: "height", size: { h: 1.85 } },
   shelf: { file: "shelf_steel", fit: "box" },
+  // A curved velvet sofa on a brass base; its length runs along the file's z axis.
+  sofa: {
+    file: "sofa_curved",
+    fit: "box",
+    yaw: -Q,
+    material: (name, _m, theme) =>
+      name.includes("velvet")
+        ? solidSurface(theme, "fabric", paletteFor(theme).sofa)
+        : name.includes("Brass")
+          ? solidSurface(theme, "brass", paletteFor(theme).liftTrim)
+          : null,
+  },
   planter: {
     file: "plant_calathea",
     fit: "height",
@@ -213,9 +227,10 @@ export function prepareModel(key0: string, spec: ModelSpec, theme: Theme, scene:
   }
   // A screen mesh may wrap round the panel: only its forward-facing triangles (normal toward +z,
   // the way the model faces) show the screen; the rest join the body.
+  const screenName = spec.screen ?? "Screen";
   const body = [...byMaterial.keys()].find((m) => m.name === "Body");
   for (const [material, list] of [...byMaterial]) {
-    if (material.name !== "Screen") continue;
+    if (material.name !== screenName) continue;
     const front: BufferGeometry[] = [];
     const back: BufferGeometry[] = [];
     for (const g of list) {
@@ -235,12 +250,12 @@ export function prepareModel(key0: string, spec: ModelSpec, theme: Theme, scene:
     if (list.length === 0) continue;
     const merged = list.length === 1 ? list[0] : mergeGeometries(list);
     if (!merged) {
-      for (const g of list) parts.push({ geometry: g, material, screen: material.name === "Screen" });
+      for (const g of list) parts.push({ geometry: g, material, screen: material.name === screenName });
       continue;
     }
     if (merged !== list[0]) list.forEach((g) => g.dispose());
     merged.computeBoundingSphere();
-    parts.push({ geometry: merged, material, screen: material.name === "Screen" });
+    parts.push({ geometry: merged, material, screen: material.name === screenName });
   }
   prepared.set(key, parts);
   return parts;
@@ -249,7 +264,7 @@ export function prepareModel(key0: string, spec: ModelSpec, theme: Theme, scene:
 export const MODEL_TYPES = Object.keys(MODEL_SPECS) as FurnitureType[];
 
 /** Props that are not furniture: they block nobody and come from `decorLayout.ts`. */
-export type DecorName = "pendant" | "art_1" | "art_2" | "clock" | "vase_1" | "vase_2" | "desk_lamp";
+export type DecorName = "pendant" | "art_1" | "art_2" | "clock" | "vase_1" | "vase_2" | "desk_lamp" | "floor_lamp" | "laptop";
 
 export const DECOR_SPECS: Record<DecorName, ModelSpec> = {
   pendant: {
@@ -272,4 +287,28 @@ export const DECOR_SPECS: Record<DecorName, ModelSpec> = {
   vase_1: { file: "vase_1", fit: "height", size: { h: 0.42 } },
   vase_2: { file: "vase_2", fit: "height", size: { h: 0.5 } },
   desk_lamp: { file: "desk_lamp", fit: "height", size: { h: 0.55 } },
+  floor_lamp: {
+    file: "floor_lamp",
+    fit: "height",
+    size: { h: 1.45 },
+    material: (name, m, theme) => {
+      if (name !== "Interior_lamp" && name !== "Glass") return null;
+      const c = m.clone();
+      c.emissive.copy(paletteFor(theme).lamp);
+      c.emissiveIntensity = name === "Glass" ? 0.9 : 1.4;
+      c.toneMapped = false;
+      return c;
+    },
+  },
+  laptop: {
+    file: "laptop",
+    fit: "width",
+    size: { w: 0.34 },
+    screen: "wallpeper",
+    material: (name, _m, theme) => {
+      if (name === "wallpeper") return null;
+      const p = paletteFor(theme);
+      return name.startsWith("color") ? solidSurface(theme, "metal", p.doorLeaf) : solidSurface(theme, "metal", p.monitor);
+    },
+  },
 };

@@ -9,7 +9,8 @@ import { Component, type ReactNode, Suspense, useMemo } from "react";
 import { CylinderGeometry, Matrix4, Quaternion, Vector3 } from "three";
 import { selectDecor } from "./decorLayout";
 import { floorY } from "./dimensions";
-import { Instances } from "./FurnitureKit.tsx";
+import { Instances, withScreenUV } from "./FurnitureKit.tsx";
+import { screenMaterial } from "./screens";
 import { DECOR_SPECS, type DecorName, modelUrl, prepareModel } from "./modelKit";
 import { surfaceMaterial } from "./surfaces";
 import type { Theme } from "./themes";
@@ -24,7 +25,12 @@ function Kind({ name, matrices, theme }: { name: DecorName; matrices: number[][]
   return (
     <>
       {parts.map((p, i) => (
-        <Instances key={`${i}:${matrices.length}`} geometry={p.geometry} material={p.material} matrices={matrices} />
+        <Instances
+          key={`${i}:${matrices.length}`}
+          geometry={p.screen ? withScreenUV(p.geometry) : p.geometry}
+          material={p.screen ? screenMaterial(1, theme) : p.material}
+          matrices={matrices}
+        />
       ))}
     </>
   );

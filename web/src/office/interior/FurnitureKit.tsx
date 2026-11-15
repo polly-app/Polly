@@ -46,7 +46,7 @@ function KitType({ group, theme }: { group: InstanceGroup; theme: Theme }) {
 
 /** Planar UVs across a screen's face (its x and y extent), so the canvas fills it edge to edge. */
 const screenUV = new WeakMap<BufferGeometry, BufferGeometry>();
-function withScreenUV(g: BufferGeometry): BufferGeometry {
+export function withScreenUV(g: BufferGeometry): BufferGeometry {
   let out = screenUV.get(g);
   if (out) return out;
   out = g.clone();

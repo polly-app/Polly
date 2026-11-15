@@ -229,3 +229,27 @@ export function boxUV(g: BufferGeometry): BufferGeometry {
   g.setAttribute("uv", new Float32BufferAttribute(uv, 2));
   return g;
 }
+
+const solids = new Map<string, MeshStandardMaterial>();
+
+/**
+ * A surface's material with one solid colour instead of vertex colours, for models (which carry
+ * no vertex colours): velvet in the sofa colour, brass, aluminium. One per (theme, surface, colour).
+ */
+export function solidSurface(theme: Theme, s: Surface, color: Color): MeshStandardMaterial {
+  const key = `${theme}:${s}:${color.getHexString()}`;
+  let m = solids.get(key);
+  if (!m) {
+    m = surfaceMaterial(theme, s).clone();
+    m.vertexColors = false;
+    m.color.copy(color);
+    if (envMap) m.envMap = envMap;
+    const mat = m;
+    envListeners.add((t) => {
+      mat.envMap = t;
+      mat.needsUpdate = true;
+    });
+    solids.set(key, m);
+  }
+  return m;
+}

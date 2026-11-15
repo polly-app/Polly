@@ -17,3 +17,9 @@ Sketchfab (CC Attribution 4.0):
 
 All files were simplified and recompressed (meshopt geometry, WebP textures) for the app; the
 desk's ground plane was removed and its top retextured in oak.
+
+Supplied by the project owner (converted in Blender, simplified and recompressed):
+- sofa_curved: the "Jacques" curved velvet sofa from a Minotti Lawrence / Clan seating set (FBX).
+- floor_lamp: the "Theia" floor lamp from the same set.
+- laptop: "thin_laptop" (FBX).
+Check each source's licence before shipping outside the hackathon.
