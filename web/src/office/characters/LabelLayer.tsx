@@ -12,6 +12,7 @@ import { type ReactNode, useEffect } from "react";
 import { createPortal } from "react-dom";
 import { createRoot, type Root } from "react-dom/client";
 import { MathUtils, type Object3D, type PerspectiveCamera, Vector3 } from "three";
+import { recordSpan } from "../perf/report";
 import { HIDDEN, type LabelState, stepLabel, wantLabel } from "./labelVisibility";
 
 const DISTANCE_FACTOR = 7;
@@ -115,7 +116,7 @@ export function LabelLayer() {
 
   useFrame((state, rawDt) => {
     if (entries.size === 0) return;
-    // integration: const t0 = performance.now(); ... recordSpan("labels", performance.now() - t0) while a benchmark runs.
+    const t0 = performance.now();
     const dt = Math.min(rawDt, 0.1);
     const camera = state.camera as PerspectiveCamera;
     const { width, height } = state.size;
@@ -164,6 +165,7 @@ export function LabelLayer() {
         e.alpha = next.alpha;
       }
     }
+    recordSpan("labels", performance.now() - t0); // a no-op unless a benchmark runs
   });
 
   return null;

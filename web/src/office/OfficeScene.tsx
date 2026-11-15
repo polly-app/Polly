@@ -16,6 +16,9 @@ import { interiorSession, useInterior } from "./interior/interiorStore";
 import { InteriorFill } from "./interior/InteriorFill";
 import { InteriorRuntime } from "./interior/InteriorRuntime";
 import { Tablet } from "./interior/Tablet";
+import { useAdaptiveDpr } from "./perf/dprStore";
+import { PerfProbe } from "./perf/PerfProbe";
+import { PerfRoot } from "./perf/PerfRoot";
 import { SUN_POSITION } from "./world/atmosphere";
 import { EXPOSURE, TONE_MAPPING } from "./world/grade";
 import { Buildings } from "./world/Buildings";
@@ -158,6 +161,7 @@ function IslandWorld() {
 }
 
 export function OfficeScene() {
+  const dpr = useAdaptiveDpr();
   // The app hides the office behind other pages; stop rendering then.
   const [visible, setVisible] = useState(true);
   useEffect(
@@ -187,11 +191,13 @@ export function OfficeScene() {
           configureLoaders(gl);
         }}
         frameloop={visible ? "always" : "never"}
-        shadows="soft" dpr={[1, 2]} gl={{ toneMapping: TONE_MAPPING, toneMappingExposure: EXPOSURE }} camera={{ position: [270, 170, 270], fov: 42, near: 0.3, far: 30000 }}>
+        shadows="soft" dpr={dpr} gl={{ toneMapping: TONE_MAPPING, toneMappingExposure: EXPOSURE }} camera={{ position: [270, 170, 270], fov: 42, near: 0.3, far: 30000 }}>
         <IslandWorld />
+        <PerfProbe />
       </Canvas>
       <Hud />
       <Tablet />
+      <PerfRoot />
       {DevPanel && (
         <Suspense fallback={null}>
           <DevPanel />

@@ -12,6 +12,7 @@
 // the usual way (see preload.ts and interior/prewarm.ts).
 
 import type { Camera, Object3D, Scene, Texture, WebGLRenderer } from "three";
+import { registerTexture } from "../perf/renderStats";
 import { collectTextures } from "./loaders";
 
 export type WarmupOptions = {
@@ -54,6 +55,6 @@ export async function warmup(gl: WebGLRenderer, scene: Scene, camera: Camera, ro
       start = performance.now();
     }
     gl.initTexture(texture);
-    // integration: registerTexture(texture) from perf/textureMemory (Texture_Memory_Estimate).
+    registerTexture(texture);
   }
 }

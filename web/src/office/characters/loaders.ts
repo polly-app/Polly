@@ -14,6 +14,7 @@ import { type Object3D, type Texture, type WebGLRenderer } from "three";
 import { GLTFLoader, type GLTF, type GLTFLoaderPlugin, type GLTFParser } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { KTX2Loader } from "three/examples/jsm/loaders/KTX2Loader.js";
 import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
+import { registerTexture } from "../perf/renderStats";
 
 const BASE = import.meta.env.BASE_URL;
 /** Loads give up waiting for `configureLoaders` after this long and use the Source_Assets. */
@@ -148,7 +149,8 @@ export class AssetGLTFLoader extends GLTFLoader {
   private loadWithFallback(url: string, onLoad: OnLoad, onProgress?: OnProgress, onError?: OnError): void {
     const optimized = url !== sourceUrl(url);
     const done: OnLoad = (gltf) => {
-      // integration: registerTexture(t) from perf/textureMemory for each of collectTextures(gltf.scene).
+      // Counted in the Texture_Memory_Estimate whether or not a material shows them yet.
+      for (const t of collectTextures(gltf.scene)) registerTexture(t);
       onLoad(gltf);
     };
     if (!optimized) return super.load(url, done, onProgress, onError);
