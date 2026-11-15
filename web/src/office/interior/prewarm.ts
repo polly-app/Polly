@@ -4,7 +4,8 @@
 // programs are built with the scene's actual lights, then removed again.
 
 import { type Camera, Group, InstancedMesh, Mesh, MeshBasicMaterial, type Scene, type WebGLRenderer } from "three";
-import { floorMaterial } from "./floorTextures";
+import { floorMaterial, patchMaterial } from "./floorTextures";
+import { shellMaterial, type ShellMaterial } from "./shellMaterials";
 import { kitFor } from "./furnitureKit";
 import { glassMaterial, glowMaterial, themedMaterial, UNIT_BOX } from "./sharedGfx";
 import { surfaceMaterial, type Surface } from "./surfaces";
@@ -20,6 +21,10 @@ export async function prewarmInterior(gl: WebGLRenderer, scene: Scene, camera: C
     floorMaterial("stone", theme),
     floorMaterial("carpet", theme),
     floorMaterial("wood", theme),
+    floorMaterial("terrazzo", theme),
+    patchMaterial("planks", theme),
+    patchMaterial("terrazzo", theme),
+    ...(["plaster", "ceiling", "soffit", "slats", "dark", "bronze", "glass", "frost", "glow", "column"] as ShellMaterial[]).map((k) => shellMaterial(theme, k)),
     themedMaterial(theme, "core"),
     themedMaterial(theme, "wall"),
     themedMaterial(theme, "ceiling"),
@@ -28,7 +33,7 @@ export async function prewarmInterior(gl: WebGLRenderer, scene: Scene, camera: C
     shade,
   ];
   for (const m of plain) group.add(new Mesh(UNIT_BOX, m));
-  const surfaces: Surface[] = ["oak", "walnut", "lacquer", "stone", "metal", "brass", "fabric", "ceramic", "leaf", "painted", "glow"];
+  const surfaces: Surface[] = ["oak", "walnut", "lacquer", "stone", "metal", "brass", "fabric", "ceramic", "leaf", "painted", "glow", "glass"];
   const instanced = [
     ...surfaces.map((s) => new InstancedMesh(kit.geometries.desk, surfaceMaterial(theme, s), 1)),
     new InstancedMesh(UNIT_BOX, themedMaterial(theme, "mullion"), 1),

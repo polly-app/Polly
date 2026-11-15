@@ -28,9 +28,9 @@ const LEAF_T = 0.08;
 
 const counterText = (counter: number, direction: number): string => (direction === 0 ? `${counter}` : `${direction > 0 ? "▲" : "▼"} ${counter}`);
 
-type Props = { level: number; theme: Theme };
+type Props = { level: number; theme: Theme; /** False for a floor kept hidden in the Floor_Cache: no counter label. */ shown?: boolean };
 
-export function Lift({ level, theme }: Props) {
+export function Lift({ level, theme, shown: labelShown = true }: Props) {
   const { cabin: CABIN, cabinFrontZ: CABIN_FRONT_Z, doorHalf: DOOR_HALF } = liftFrame(level);
   const LEAF_Z = (CABIN.z1 + CABIN_FRONT_Z) / 2;
   /** A leaf slides this far to open: its own width, into the jamb beside the doorway. */
@@ -55,7 +55,7 @@ export function Lift({ level, theme }: Props) {
       if (right.current) right.current.position.x = LEAF_W / 2 + slide;
     }
     const text = counterText(interiorSession.counter, interiorSession.ride ? interiorSession.direction : 0);
-    if (text !== shown.current.text) {
+    if (text !== shown.current.text || (label.current && label.current.textContent !== text)) {
       shown.current.text = text;
       if (label.current) label.current.textContent = text;
     }
@@ -92,9 +92,9 @@ export function Lift({ level, theme }: Props) {
       <mesh geometry={UNIT_BOX} material={trim} position={[CABIN.x0 + 0.03, floor + 0.95, cabinZ]} scale={[0.05, 0.05, CABIN.z1 - CABIN.z0]} />
       <mesh geometry={UNIT_BOX} material={trim} position={[CABIN.x1 - 0.03, floor + 0.95, cabinZ]} scale={[0.05, 0.05, CABIN.z1 - CABIN.z0]} />
       {/* The counter, above the doors. */}
-      <Html position={[0, floor + LEAF_H + 0.35, CABIN_FRONT_Z + 0.05]} center zIndexRange={[10, 0]} style={{ pointerEvents: "none" }}>
+      {labelShown && <Html position={[0, floor + LEAF_H + 0.35, CABIN_FRONT_Z + 0.05]} center zIndexRange={[10, 0]} style={{ pointerEvents: "none" }}>
         <div ref={label} className="lift-counter" aria-hidden="true" />
-      </Html>
+      </Html>}
     </group>
   );
 }

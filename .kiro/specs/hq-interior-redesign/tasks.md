@@ -36,12 +36,12 @@ All code is TypeScript in `web/src/office/interior/`; assets go to `web/public/m
   - [x]* 3.3 Write `__tests__/glass.partitions.test.ts`
     - _Requirements: 3.1, 3.2_
 
-- [ ] 4. Shell_Finish and lighting
+- [x] 4. Shell_Finish and lighting
   - [x] 4.1 `shellFinish.ts`: Core cladding (portal, slats, plaster, skirting), zone floor patches, acoustic ceiling, linear lights, soffit, slat rafts, corner columns, head band
     - _Requirements: 4.1, 4.2, 4.3, 4.4, 7.2_
   - [x] 4.2 Floor and wall textures (ambientCG `Carpet012`, `WoodFloor051`, `Terrazzo013`; existing Poly Haven maps) as WebP ≤ 1024 px
     - _Requirements: 4.2, 6.3, 6.4_
-  - [ ] 4.3 Lighting: environment map on shell materials, hemisphere ground colour while inside, warm fixtures, daylight band in `FloorShade`
+  - [x] 4.3 Lighting: environment map on shell materials, hemisphere ground colour while inside, warm fixtures, daylight band in `FloorShade`
     - _Requirements: 5.1, 5.2, 5.3, 5.4, 5.5_
   - [x] 4.4 Halloween palette roles for every new surface
     - _Requirements: 4.5_
@@ -54,6 +54,6 @@ All code is TypeScript in `web/src/office/interior/`; assets go to `web/public/m
   - [x] 5.2 New furniture types and decor specs in `types.ts`, `furniture.ts`, `furnitureKit.ts`, `modelKit.ts`, `decorLayout.ts`; free yaw on placements and `angle` on blockers
     - _Requirements: 6.1, 2.6_
 
-- [ ] 6. Checkpoint
+- [x] 6. Checkpoint
   - Before and after screenshots of the lobby, an office floor, the Amenity floor and the CEO office in both Themes; draw calls and triangles from `gl.info.render`; `pnpm typecheck` and `pnpm test` exit 0
   - _Requirements: 4.5, 7.1, 7.3_

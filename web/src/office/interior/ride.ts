@@ -6,7 +6,12 @@
 // lift. With the Amenity floor (26) and the CEO office (27) in the list, levels are not
 // contiguous, so the path is built from the entries of the list, not from the numbers in between.
 //
+// The ride camera blends into its rig while the doors close and back out while they open, along a
+// smootherstep of the ride time (continuous position and speed); see `rideCameraWeight`.
+//
 // No React, Three.js or DOM imports.
+
+import { smootherstep } from "./doorEase";
 
 export const RIDE = { duration: 3.0, close: 0.5, travelEnd: 2.5 } as const;
 
@@ -64,4 +69,18 @@ export function rideAdvance(t: number, dt: number, ready: boolean): number {
   const cap = ready ? RIDE.duration : RIDE.travelEnd;
   const next = t + Math.max(dt, 0);
   return Math.max(t, Math.min(next, cap));
+}
+
+/**
+ * How far the camera has blended toward the ride rig (0 the interior settings, 1 the ride rig) at
+ * ride time `t`: in over the closing phase, held through the travel (and through any hold at
+ * 2.5 s), out over the opening phase. With `reduceMotion` it switches at once: 1 until the doors
+ * open at 2.5 s, then 0. `RIDE` and its phase times are unchanged.
+ */
+export function rideCameraWeight(t: number, reduceMotion: boolean): number {
+  const time = Number.isFinite(t) ? Math.min(Math.max(t, 0), RIDE.duration) : 0;
+  if (reduceMotion) return time < RIDE.travelEnd ? 1 : 0;
+  if (time < RIDE.close) return smootherstep(time / RIDE.close);
+  if (time < RIDE.travelEnd) return 1;
+  return 1 - smootherstep((time - RIDE.travelEnd) / (RIDE.duration - RIDE.travelEnd));
 }

@@ -28,7 +28,7 @@ import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment
 import { preloadModels } from "./FurnitureKit.tsx";
 import { prewarmInterior } from "./prewarm";
 import { setInteriorEnvMap } from "./surfaces";
-import { RIDE, rideAdvance, rideSample } from "./ride";
+import { RIDE, rideAdvance, rideCameraWeight, rideSample } from "./ride";
 import { themeStore } from "./themeStore";
 import { startStatusTicker } from "./roster";
 
@@ -84,6 +84,10 @@ export function InteriorRuntime() {
     }, 4000);
     return () => clearTimeout(timer);
   }, [gl, scene, camera]);
+
+  // Theme_Switch: the new theme's interior materials are built and compiled off-screen before the
+  // store commits it, so its first frame has every program (Requirement 17.3 of the performance spec).
+  useEffect(() => themeStore.beforeThemeSwitch((theme) => prewarmInterior(gl, scene, camera, theme)), [gl, scene, camera]);
 
   // A soft studio-like room for interior reflections (wood, metal, stone, the models), generated
   // in code. Only interior materials use it; the city keeps its own probes.
@@ -166,6 +170,10 @@ export function InteriorRuntime() {
     }
     const sample = rideSample(ride.from, ride.path, r.t, r.reduce);
     interiorSession.door = sample.door;
+    // integration: Explorer reads `rideBlend` to place the camera between INTERIOR_CAM and
+    // RIDE_CAM (smootherstep of the ride time, continuous position and speed) instead of its own
+    // fixed-time blend while a ride runs.
+    interiorSession.rideBlend = rideCameraWeight(r.t, r.reduce);
     interiorSession.counter = sample.counter;
     interiorSession.ticks = sample.ticks;
     if (r.t >= RIDE.duration) {

@@ -43,6 +43,17 @@ export function createThemeStore(deps: ThemeStoreDeps = {}) {
 
   let value: Theme = resolveTheme(search, readStored(storage));
   apply(value);
+  /** Hooks awaited before a new theme is committed (to build and warm its materials off-screen). */
+  const before = new Set<(theme: Theme) => Promise<void> | void>();
+  /** The latest theme asked for, so an older pending switch never overrides a newer one. */
+  let requested: Theme = value;
+
+  const commit = (theme: Theme) => {
+    if (theme === value) return;
+    value = theme;
+    apply(theme);
+    listeners.forEach((l) => l());
+  };
 
   return {
     get: (): Theme => value,
@@ -50,18 +61,32 @@ export function createThemeStore(deps: ThemeStoreDeps = {}) {
       listeners.add(listener);
       return () => void listeners.delete(listener);
     },
-    /** Saves the theme on every call and notifies listeners only when it changed. */
-    set(theme: Theme) {
-      if (parseTheme(theme) === null) return;
+    /**
+     * Saves the theme on every call and notifies listeners only when it changed. With no
+     * `beforeThemeSwitch` hooks it commits at once; otherwise it awaits them first (a hook that
+     * fails does not stop the switch). Resolves once committed.
+     */
+    set(theme: Theme): Promise<void> {
+      if (parseTheme(theme) === null) return Promise.resolve();
       try {
         storage?.setItem(THEME_KEY, theme);
       } catch {
         // Not persisted; the in-memory value still applies.
       }
-      if (theme === value) return;
-      value = theme;
-      apply(theme);
-      listeners.forEach((l) => l());
+      requested = theme;
+      if (theme === value || before.size === 0) {
+        commit(theme);
+        return Promise.resolve();
+      }
+      const hooks = [...before].map((h) => Promise.resolve().then(() => h(theme)).catch((e) => console.error("[interior] beforeThemeSwitch hook failed", e)));
+      return Promise.all(hooks).then(() => {
+        if (requested === theme) commit(theme);
+      });
+    },
+    /** Registers a hook awaited before each theme switch commits. Returns the unregister. */
+    beforeThemeSwitch(hook: (theme: Theme) => Promise<void> | void): () => void {
+      before.add(hook);
+      return () => void before.delete(hook);
     },
   };
 }

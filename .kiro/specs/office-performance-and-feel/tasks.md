@@ -288,26 +288,26 @@ Language: TypeScript (vitest + fast-check) for `web/`, Swift for `apps/macos`. E
     - **Property 14: BVH equivalence**
     - **Validates: Requirements 19.3, 19.4**
 
-- [ ] 16. Group D: floor cache and destination readiness
-  - [ ] 16.1 Implement `interior/floorCache.ts`
+- [x] 16. Group D: floor cache and destination readiness
+  - [x] 16.1 Implement `interior/floorCache.ts`
     - Pure LRU `touch` and `evict` with 256 MB budget; Current_Floor and Lobby pinned
     - _Requirements: 18.1, 18.6_
-  - [ ]* 16.2 Write property test for the floor cache
+  - [x]* 16.2 Write property test for the floor cache
     - File `interior/__tests__/floorCache.property.test.ts`
     - **Property 23: Floor cache LRU with pins**
     - **Validates: Requirements 18.1, 18.6**
-  - [ ] 16.3 Implement `interior/destinationReady.ts`
+  - [x] 16.3 Implement `interior/destinationReady.ts`
     - `isDestinationReady({ mounted, compiled, texturesUploaded, collidersBuilt })`
     - _Requirements: 18.5_
-  - [ ] 16.4 Add a `beforeThemeSwitch` hook to `interior/themeStore.ts`
+  - [x] 16.4 Add a `beforeThemeSwitch` hook to `interior/themeStore.ts`
     - The setter awaits registered hooks, then commits; Theme values and rules unchanged
     - _Requirements: 17.3_
-  - [ ] 16.5 Render cached floors in `interior/Interior.tsx`
+  - [x] 16.5 Render cached floors in `interior/Interior.tsx`
     - Render every cached key as `FloorInterior` with `visible={key === current}`; disable colliders of hidden floors by flag
     - Set `pendingLevel` in `interiorStore` on Floor_Entry selection and mount the destination hidden in the same call; run `warmup` and enqueue its colliders at high priority
     - Call `markReady(level)` only when `isDestinationReady` is true; keep the 5 s fallback; clear the cache when `InteriorBoundary` leaves the building
     - _Requirements: 8.1, 18.1, 18.2, 18.3, 18.4, 18.5_
-  - [ ]* 16.6 Write unit test for cached floor arrival
+  - [x]* 16.6 Write unit test for cached floor arrival
     - File `interior/__tests__/floorCacheArrival.test.ts`; arriving at a cached floor constructs zero `Material` instances (spy)
     - _Requirements: 18.2_
 
@@ -325,18 +325,19 @@ Language: TypeScript (vitest + fast-check) for `web/`, Swift for `apps/macos`. E
 
 ### Phase 4: Collision, camera, mouse input and lift
 
-- [ ] 19. Group D: collision footprints
+- [x] 19. Group D: collision footprints
   - [x] 19.1 Implement `interior/footprint.ts`
     - `footprintFromBounds` (rotated rectangle from Visual_Bounds after `modelKit.ts` scale and turn), signed `distanceToBox`, `pushOut`
     - _Requirements: 20.1, 20.2, 20.8_
-  - [ ]* 19.2 Write property test for footprints
+  - [x]* 19.2 Write property test for footprints
     - File `interior/__tests__/footprint.property.test.ts`
     - **Property 15: Rotated footprint matches visual bounds**
     - **Validates: Requirements 20.1, 20.2, 20.8**
-  - [ ] 19.3 Register footprints from `FurnitureKit`
+  - [x] 19.3 Register footprints from `FurnitureKit`
     - Compute footprints once per layout and register them with the movement collision set; Floor_Layout placements untouched
+    - Done as layout data: `furnitureBlockers` turns each placement's Visual_Bounds (`interior/visualBounds.ts`, measured from the `modelKit.ts` fit) into `walkable.blockers` (with `angle` for free turns), so the explore controller's existing read of `layoutFor(level, seed).walkable.blockers` is the collision set; `FurnitureKit` checks the table against each loaded model in development
     - _Requirements: 20.1, 20.3, 20.6_
-  - [ ]* 19.4 Write property test for reachability
+  - [x]* 19.4 Write property test for reachability
     - File `interior/__tests__/reachability.property.test.ts`; 0.1 m raster, obstacles inflated by Body_Radius, flood fill from the Lift door; compare placements with `layoutFor(level, seed)`
     - **Property 17: Seats and Lift_Lobby stay reachable**
     - **Validates: Requirements 20.6, 20.7**
@@ -384,25 +385,25 @@ Language: TypeScript (vitest + fast-check) for `web/`, Swift for `apps/macos`. E
     - Pass native warp offsets into `filterDelta` and apply `smooth` per frame; identity under pointer lock in a Plain_Browser
     - _Requirements: 23.1, 23.2, 23.3, 23.4_
 
-- [ ] 23. Group D: smooth lift
-  - [ ] 23.1 Implement `interior/doorEase.ts`
+- [x] 23. Group D: smooth lift
+  - [x] 23.1 Implement `interior/doorEase.ts`
     - `doorOffset` and `doorSpeed` with smootherstep `6u^5 - 15u^4 + 10u^3`
     - _Requirements: 24.1_
-  - [ ] 23.2 Implement `interior/rideGate.ts`
+  - [x] 23.2 Implement `interior/rideGate.ts`
     - `rideReady(parts, floorCached)` returning `isDestinationReady(parts)`
     - _Requirements: 18.5, 24.4_
-  - [ ] 23.3 Use `doorEase` in `interior/Lift.tsx`
+  - [x] 23.3 Use `doorEase` in `interior/Lift.tsx`
     - Door motion from `doorOffset` with durations and phase times from `RIDE` unchanged
     - _Requirements: 24.1, 24.6_
-  - [ ] 23.4 Smooth the Ride_Camera and gate readiness in `interior/ride.ts`
+  - [x] 23.4 Smooth the Ride_Camera and gate readiness in `interior/ride.ts`
     - Ride_Camera blend weight `smootherstep(clamp((rideTime - phaseStart) / phaseLength))` from Ride time; reduced motion keeps `rideSample` behavior; `RIDE` and Ride_Duration unchanged
     - `interiorStore.isReady(level)` is set only when `rideReady` is true, so the existing 2.5 s hold in `rideAdvance` covers Destination_Ready
     - _Requirements: 24.2, 24.3, 24.4, 24.5, 24.6, 18.5_
-  - [ ]* 23.5 Write property test for door easing and ride camera blend
+  - [x]* 23.5 Write property test for door easing and ride camera blend
     - File `interior/__tests__/doorEase.property.test.ts`
     - **Property 21: Door easing**
     - **Validates: Requirements 24.1, 24.2, 24.3**
-  - [ ]* 23.6 Write property test for the ride gate
+  - [x]* 23.6 Write property test for the ride gate
     - File `interior/__tests__/rideGate.property.test.ts`
     - **Property 22: Ride gate**
     - **Validates: Requirements 18.5, 24.4, 24.6**
