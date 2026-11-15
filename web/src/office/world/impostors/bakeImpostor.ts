@@ -36,7 +36,6 @@ import {
   SRGBColorSpace,
   type Texture,
   Vector3,
-  Vector4,
   type WebGLRenderer,
   WebGLRenderTarget,
 } from "three";
@@ -168,10 +167,12 @@ function atlasTarget(size: number, srgb: boolean): WebGLRenderTarget {
 }
 
 /**
- * Renders the atlases. Runs synchronously (two passes of N² small views, the model's LOD0 only);
- * the caller slices bakes one model per frame.
+ * Renders the atlases in steps: the top-down depth, then one row of N views per step, albedo
+ * then normals. Each step saves and restores the renderer state it touches, so other rendering
+ * can run between steps. The impostor baker runs one step per frame (about 1 ms each), so a
+ * bake never makes a long frame. Mipmaps are generated once, on each pass's last view.
  */
-export function bakeImpostor(gl: WebGLRenderer, parts: LodPart[], opts: BakeOptions = DEFAULT_BAKE): ImpostorAtlas {
+export function* bakeImpostorSteps(gl: WebGLRenderer, parts: LodPart[], opts: BakeOptions = DEFAULT_BAKE): Generator<void, ImpostorAtlas> {
   const { center, radius } = partsSphere(parts);
   const n = opts.frames;
   const albedo = atlasTarget(n * opts.frameSize, true);
@@ -185,6 +186,7 @@ export function bakeImpostor(gl: WebGLRenderer, parts: LodPart[], opts: BakeOpti
     for (const [k, a] of Object.entries(p.geometry.attributes)) geometry.setAttribute(k, a);
     const m = new Mesh(geometry, albedoMaterial(p.material));
     m.userData.source = p.material;
+    m.userData.albedo = m.material;
     m.frustumCulled = false;
     scene.add(m);
     return m;
@@ -204,67 +206,83 @@ export function bakeImpostor(gl: WebGLRenderer, parts: LodPart[], opts: BakeOpti
     bias: 0.04 / (radius * 4),
   };
   for (const m of meshes) m.userData.normal = normalMaterial(m.userData.source as Material, top);
-
   const cam = new OrthographicCamera(-radius, radius, radius, -radius, 0.01, radius * 4);
-  const prevTarget = gl.getRenderTarget();
-  const prevClear = gl.getClearColor(new Color());
-  const prevAlpha = gl.getClearAlpha();
-  const prevAutoClear = gl.autoClear;
-  const prevShadow = gl.shadowMap.enabled;
-  gl.shadowMap.enabled = false;
-  gl.setClearColor(0x000000, 0);
-  gl.autoClear = false;
+  const clear = new Color();
 
-  const pass = (rt: WebGLRenderTarget, size: number, useNormal: boolean) => {
-    for (const m of meshes) {
-      if (useNormal) {
-        m.userData.albedo ??= m.material;
-        m.material = m.userData.normal;
-      } else if (m.userData.albedo) m.material = m.userData.albedo;
+  /** Runs `fn` with the bake's renderer state, then puts the previous state back. */
+  const withState = (fn: () => void) => {
+    const prevTarget = gl.getRenderTarget();
+    gl.getClearColor(clear);
+    const prevAlpha = gl.getClearAlpha();
+    const prevAutoClear = gl.autoClear;
+    const prevShadow = gl.shadowMap.enabled;
+    gl.shadowMap.enabled = false;
+    gl.setClearColor(0x000000, 0);
+    gl.autoClear = false;
+    try {
+      fn();
+    } finally {
+      gl.setRenderTarget(prevTarget);
+      gl.setClearColor(clear, prevAlpha);
+      gl.autoClear = prevAutoClear;
+      gl.shadowMap.enabled = prevShadow;
     }
-    gl.setRenderTarget(rt);
-    rt.scissorTest = false;
-    gl.clear(true, true, true);
-    rt.scissorTest = true;
-    for (let i = 0; i < n; i++) {
-      for (let j = 0; j < n; j++) {
-        const d = frameDirection(i, j, n);
-        const up = frameUp(d);
-        cam.up.set(up.x, up.y, up.z);
-        cam.position.set(center.x + d.x * radius * 2, center.y + d.y * radius * 2, center.z + d.z * radius * 2);
-        cam.lookAt(center);
-        cam.updateMatrixWorld();
-        rt.viewport.copy(new Vector4(i * size, j * size, size, size));
-        rt.scissor.copy(rt.viewport);
-        gl.setRenderTarget(rt);
-        gl.render(scene, cam);
-      }
-    }
-    rt.scissorTest = false;
   };
 
+  const row = (rt: WebGLRenderTarget, size: number, useNormal: boolean, i: number) => {
+    for (const m of meshes) m.material = useNormal ? m.userData.normal : m.userData.albedo;
+    if (i === 0) {
+      gl.setRenderTarget(rt);
+      rt.scissorTest = false;
+      gl.clear(true, true, true);
+    }
+    rt.scissorTest = true;
+    for (let j = 0; j < n; j++) {
+      const d = frameDirection(i, j, n);
+      const up = frameUp(d);
+      cam.up.set(up.x, up.y, up.z);
+      cam.position.set(center.x + d.x * radius * 2, center.y + d.y * radius * 2, center.z + d.z * radius * 2);
+      cam.lookAt(center);
+      cam.updateMatrixWorld();
+      rt.viewport.set(i * size, j * size, size, size);
+      rt.scissor.copy(rt.viewport);
+      // three.js regenerates mipmaps after every render into a target; only the last view needs it.
+      rt.texture.generateMipmaps = i === n - 1 && j === n - 1;
+      gl.setRenderTarget(rt);
+      gl.render(scene, cam);
+    }
+    rt.scissorTest = false;
+    rt.viewport.set(0, 0, rt.width, rt.height);
+    rt.scissor.set(0, 0, rt.width, rt.height);
+  };
+
+  let finished = false;
   try {
-    gl.setRenderTarget(topTarget);
-    gl.clear(true, true, true);
-    gl.render(scene, topCam);
-    pass(albedo, opts.frameSize, false);
-    pass(normal, opts.normalFrameSize, true);
+    withState(() => {
+      gl.setRenderTarget(topTarget);
+      gl.clear(true, true, true);
+      gl.render(scene, topCam);
+    });
+    yield;
+    for (const [rt, size, useNormal] of [[albedo, opts.frameSize, false], [normal, opts.normalFrameSize, true]] as const) {
+      for (let i = 0; i < n; i++) {
+        withState(() => row(rt, size, useNormal, i));
+        yield;
+      }
+    }
+    finished = true;
   } finally {
-    gl.setRenderTarget(prevTarget);
-    gl.setClearColor(prevClear, prevAlpha);
-    gl.autoClear = prevAutoClear;
-    gl.shadowMap.enabled = prevShadow;
+    // An abandoned or failed bake frees its atlases too.
+    if (!finished) {
+      albedo.dispose();
+      normal.dispose();
+    }
     topTarget.depthTexture?.dispose();
     topTarget.dispose();
     for (const m of meshes) {
-      (m.userData.albedo as Material | undefined)?.dispose();
+      (m.userData.albedo as Material).dispose();
       (m.userData.normal as Material).dispose();
     }
-  }
-  // Mipmaps for the whole atlas (generated on the last setRenderTarget away from each target).
-  for (const rt of [albedo, normal]) {
-    rt.viewport.set(0, 0, rt.width, rt.height);
-    rt.scissor.set(0, 0, rt.width, rt.height);
   }
   return {
     albedo,
@@ -277,4 +295,13 @@ export function bakeImpostor(gl: WebGLRenderer, parts: LodPart[], opts: BakeOpti
       normal.dispose();
     },
   };
+}
+
+/** Renders the atlases in one go (tests and tools); the live scene uses the stepped bake. */
+export function bakeImpostor(gl: WebGLRenderer, parts: LodPart[], opts: BakeOptions = DEFAULT_BAKE): ImpostorAtlas {
+  const steps = bakeImpostorSteps(gl, parts, opts);
+  for (;;) {
+    const r = steps.next();
+    if (r.done) return r.value;
+  }
 }

@@ -3,9 +3,9 @@
 // Main camera: frustum planes and position from this frame's camera, the shadow cascade volume
 // from ShadowSystem (cascadeState), and while Interior_Active the Detail_Cull gate first (the
 // same distance and anchor as world/detailCull.ts). Any other camera (the towers' reflection
-// probes) sees the full static LOD1 set instead, since it looks every way.
+// probes) sees every instance at its farthest level instead, since it looks every way.
 //
-// Also bakes queued impostors, one model per frame.
+// Also advances the impostor bake queue by one step per frame.
 
 import { useFrame, useThree } from "@react-three/fiber";
 import { useEffect } from "react";
