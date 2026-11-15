@@ -105,31 +105,31 @@ Language: TypeScript (vitest + fast-check) for `web/`, Swift for `apps/macos`. E
 ### Phase 2: World culling, LOD, shadows and adaptive DPR
 
 - [ ] 6. Group B: culling, LOD and impostors
-  - [ ] 6.1 Implement `world/cull/lodSelect.ts`
+  - [x] 6.1 Implement `world/cull/lodSelect.ts`
     - `sphereInFrustum`, `selectLod` with 1 m hysteresis and a 2 m crossfade band outside 25 m, allocation-free `selectAll` over typed arrays
     - `selectShadowCasters(cascadePlanes, units, out)` that keeps every unit intersecting the cascade volume
     - No React or three.js import
     - _Requirements: 6.1, 6.2, 6.3, 6.4, 6.5, 6.6, 7.1, 7.2, 7.3, 7.4_
-  - [ ]* 6.2 Write property test for frustum culling
+  - [x]* 6.2 Write property test for frustum culling
     - File `world/cull/__tests__/visible.property.test.ts`
     - **Property 4: Culling never removes a visible unit**
     - **Validates: Requirements 6.1, 6.2, 6.5, 6.6**
-  - [ ]* 6.3 Write property test for LOD hysteresis
+  - [x]* 6.3 Write property test for LOD hysteresis
     - File `world/cull/__tests__/lod.property.test.ts`; distances clustered around boundaries
     - **Property 6: LOD by distance with hysteresis**
     - **Validates: Requirements 7.1, 7.2, 7.4, 8.3**
-  - [ ]* 6.4 Write property test for crossfade weights
+  - [x]* 6.4 Write property test for crossfade weights
     - File `world/cull/__tests__/crossfade.property.test.ts`
     - **Property 7: Crossfade weights**
     - **Validates: Requirements 7.3**
-  - [ ]* 6.5 Write property test for shadow caster selection
+  - [x]* 6.5 Write property test for shadow caster selection
     - File `world/cull/__tests__/shadowCasters.property.test.ts`
     - **Property 5: Shadow casters outside the view are kept**
     - **Validates: Requirements 6.3, 11.4**
-  - [ ] 6.6 Implement `world/cull/chunks.ts`
+  - [x] 6.6 Implement `world/cull/chunks.ts`
     - Partition small instances into 16 m grid chunks with bounding spheres; trees and city detail stay one unit per instance
     - _Requirements: 6.1_
-  - [ ]* 6.7 Write unit tests for chunking
+  - [x]* 6.7 Write unit tests for chunking
     - File `world/cull/__tests__/chunks.test.ts`; every instance lies inside its chunk sphere
     - _Requirements: 6.1_
   - [ ] 6.8 Implement `world/cull/ditherMaterial.ts`
@@ -152,21 +152,21 @@ Language: TypeScript (vitest + fast-check) for `web/`, Swift for `apps/macos`. E
     - _Requirements: 6.1, 6.2, 7.1, 7.2, 7.3, 8.4_
 
 - [ ] 7. Group B: shadow system
-  - [ ] 7.1 Implement `world/shadows/cascadeFit.ts`
+  - [x] 7.1 Implement `world/shadows/cascadeFit.ts`
     - `fitCascade` (25 m Near_Zone around the camera-player midpoint, `texel <= 0.08`, player-centred fallback), `snapToTexel`, `cascadeBlend` (2.5 m band), `cascadeNeedsRender`
     - _Requirements: 11.1, 11.2, 11.3, 11.5, 11.6, 11.7_
-  - [ ]* 7.2 Write property test for cascade fit and snapping
+  - [x]* 7.2 Write property test for cascade fit and snapping
     - File `world/shadows/__tests__/cascadeFit.property.test.ts`
     - **Property 8: Cascade fit, texel size and snapping**
     - **Validates: Requirements 11.1, 11.2, 11.3**
-  - [ ]* 7.3 Write property test for cascade skip and blend
+  - [x]* 7.3 Write property test for cascade skip and blend
     - File `world/shadows/__tests__/cascadeBlend.property.test.ts`
     - **Property 9: Cascade skip and blend**
     - **Validates: Requirements 11.5, 11.6, 11.7, 13.2**
-  - [ ] 7.4 Implement `world/shadows/sceneChange.ts`
+  - [x] 7.4 Implement `world/shadows/sceneChange.ts`
     - Dirty-flag scheduler as a pure state step: set by Theme store, `interiorStore` exit, sun change and static geometry registration; render within 2 frames; held while Interior_Active
     - _Requirements: 8.5, 12.1, 12.2, 12.3_
-  - [ ]* 7.5 Write property test for static shadow scheduling
+  - [x]* 7.5 Write property test for static shadow scheduling
     - File `world/shadows/__tests__/sceneChange.property.test.ts`
     - **Property 10: Static shadow renders only on Scene_Change**
     - **Validates: Requirements 8.5, 12.1, 12.2, 12.3**
