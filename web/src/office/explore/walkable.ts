@@ -69,7 +69,12 @@ export function insideTowerFootprint(x: number, z: number, margin = 0): boolean 
 }
 
 export function isWalkable(x: number, z: number): boolean {
-  return groundHeight(x, z) > WATER_MARGIN && !insideTowerFootprint(x, z, TOWER_MARGIN);
+  return onLand(x, z) && !insideTowerFootprint(x, z, TOWER_MARGIN);
+}
+
+/** True when (x, z) is above the water line. Movement uses this; towers are slide obstacles there. */
+export function onLand(x: number, z: number): boolean {
+  return groundHeight(x, z) > WATER_MARGIN;
 }
 
 /** Pushes a camera position out of any tower footprint it is inside (below the roof). */

@@ -2,6 +2,7 @@
 import {
   ACCELERATION,
   AIR_CONTROL,
+  BODY_RADIUS,
   DECELERATION,
   GRAVITY,
   IDLE_SPEED,
@@ -19,7 +20,9 @@ import {
   WALK_CLIP_BELOW,
   WALK_SPEED,
 } from "./constants";
-import { isWalkable, surfaceHeight } from "./walkable";
+import { outdoorObstacles } from "./outdoorObstacles";
+import { type Obstacle, slideStep } from "./slide";
+import { onLand, surfaceHeight } from "./walkable";
 import { raycastBuildings } from "../world/colliders";
 
 export type PlayerState = {
@@ -28,13 +31,15 @@ export type PlayerState = {
   z: number;
   /** Heading about +y; forward is (sin yaw, cos yaw). */
   yaw: number;
-  /** Horizontal ground speed along the heading, m/s. */
+  /** Horizontal ground speed along the heading, m/s: what the legs are asked for. */
   speed: number;
   vy: number;
   grounded: boolean;
   /** Horizontal velocity carried through the air. */
   airVx: number;
   airVz: number;
+  /** Horizontal distance actually covered per second in the last step (less than `speed` against a wall). */
+  moved: number;
 };
 
 export type MoveInput = { forward: number; right: number; run: boolean; jump: boolean };
@@ -48,35 +53,32 @@ export type World = {
   groundHeight(x: number, z: number): number;
   /** True when something solid (a wall, column, planter, bench) is in the way of this step. */
   blocked?(x0: number, y: number, z0: number, x1: number, z1: number): boolean;
+  /**
+   * Solid shapes the body could touch within `range` of (x, z), feet at `y`. A world that has
+   * them slides the body along them at `radius`; `isWalkable` then only gates what they don't
+   * cover (water, the edge of the floor).
+   */
+  obstacles?(x: number, y: number, z: number, range: number): readonly Obstacle[];
+  /** Body radius for `obstacles`. Defaults to BODY_RADIUS. */
+  radius?: number;
 };
 
-/** The body's radius: how close the character gets to a wall. */
-const BODY_RADIUS = 0.32;
-/** Probe heights above the feet: knee (benches, planters, kerb walls) and chest (walls, rails). */
-const PROBES = [0.4, 1.3];
+/** Extra reach when gathering obstacles, beyond the move and the body. */
+const GATHER_MARGIN = 0.25;
 
-function blockedByBuildings(x0: number, y: number, z0: number, x1: number, z1: number): boolean {
-  const dx = x1 - x0;
-  const dz = z1 - z0;
-  const len = Math.hypot(dx, dz);
-  if (len < 1e-9) return false;
-  const ux = dx / len;
-  const uz = dz / len;
-  for (const h of PROBES) {
-    // Centre and both shoulders, so the body doesn't clip a column edge.
-    for (const s of [0, BODY_RADIUS * 0.7, -BODY_RADIUS * 0.7]) {
-      const ox = x0 - uz * s;
-      const oz = z0 + ux * s;
-      if (raycastBuildings(ox, y + h, oz, ux, 0, uz, len + BODY_RADIUS) < len + BODY_RADIUS) return true;
-    }
-  }
-  return false;
-}
-
-export const realWorld: World = { isWalkable, groundHeight: surfaceHeight, blocked: blockedByBuildings };
+/**
+ * The island: water and slopes gate the ground; towers (their footprints) and every collider
+ * mesh (walls, columns, planters, benches, found by ray fans) are slide obstacles.
+ */
+export const realWorld: World = {
+  isWalkable: onLand,
+  groundHeight: surfaceHeight,
+  obstacles: (x, y, z, range) => outdoorObstacles(x, y, z, range, raycastBuildings),
+  radius: BODY_RADIUS,
+};
 
 export function createPlayer(x: number, z: number, yaw: number, world: World = realWorld): PlayerState {
-  return { x, y: world.groundHeight(x, z), z, yaw, speed: 0, vy: 0, grounded: true, airVx: 0, airVz: 0 };
+  return { x, y: world.groundHeight(x, z), z, yaw, speed: 0, vy: 0, grounded: true, airVx: 0, airVz: 0, moved: 0 };
 }
 
 /** World direction (unit, or zero) for the held keys, relative to the camera's look yaw. */
@@ -109,16 +111,16 @@ function canStep(world: World, x0: number, z0: number, x1: number, z1: number, y
   return rise <= MAX_STEP || rise / run <= MAX_SLOPE;
 }
 
-/** Moves by (dx, dz) in small steps, sliding along blocked axes. Returns the distance covered. */
-function moveHorizontal(world: World, s: PlayerState, dx: number, dz: number): number {
-  const dist = Math.hypot(dx, dz);
-  if (dist < 1e-9) return 0;
-  const steps = Math.max(1, Math.ceil(dist / SUBSTEP));
-  const sx = dx / steps;
-  const sz = dz / steps;
-  const x0 = s.x;
-  const z0 = s.z;
-  for (let i = 0; i < steps; i++) {
+const here = { x: 0, z: 0 };
+const part = { x: 0, z: 0 };
+
+/**
+ * One substep of (sx, sz). With obstacles: slide along them, then check the ground (water,
+ * slopes); if the ground refuses the slid move, try its x and z parts alone. Without (a world
+ * with only `isWalkable`): the full step, else x alone, else z alone.
+ */
+function substep(world: World, s: PlayerState, sx: number, sz: number, obstacles: readonly Obstacle[] | null, radius: number): void {
+  if (!obstacles) {
     if (canStep(world, s.x, s.z, s.x + sx, s.z + sz, s.y)) {
       s.x += sx;
       s.z += sz;
@@ -127,6 +129,48 @@ function moveHorizontal(world: World, s: PlayerState, dx: number, dz: number): n
     } else if (canStep(world, s.x, s.z, s.x, s.z + sz, s.y)) {
       s.z += sz;
     }
+    return;
+  }
+  here.x = s.x;
+  here.z = s.z;
+  part.x = sx;
+  part.z = sz;
+  const to = slideStep(here, part, radius, obstacles);
+  if (canStep(world, s.x, s.z, to.x, to.z, s.y)) {
+    s.x = to.x;
+    s.z = to.z;
+    return;
+  }
+  // The ground said no (the shore, a steep bank): keep whichever axis of the slide it allows.
+  const mx = to.x - s.x;
+  const mz = to.z - s.z;
+  for (const [ax, az] of [[mx, 0], [0, mz]] as const) {
+    if (Math.abs(ax) + Math.abs(az) < 1e-9) continue;
+    part.x = ax;
+    part.z = az;
+    const alt = slideStep(here, part, radius, obstacles);
+    if (canStep(world, s.x, s.z, alt.x, alt.z, s.y)) {
+      s.x = alt.x;
+      s.z = alt.z;
+      return;
+    }
+  }
+}
+
+/** Moves by (dx, dz) in small steps, sliding along whatever is in the way. Returns the distance covered. */
+function moveHorizontal(world: World, s: PlayerState, dx: number, dz: number): number {
+  const dist = Math.hypot(dx, dz);
+  if (dist < 1e-9) return 0;
+  const radius = world.radius ?? BODY_RADIUS;
+  // Gathered once per move: everything within reach of the whole path.
+  const obstacles = world.obstacles ? world.obstacles(s.x, s.y, s.z, dist + radius + GATHER_MARGIN) : null;
+  const steps = Math.max(1, Math.ceil(dist / SUBSTEP));
+  const sx = dx / steps;
+  const sz = dz / steps;
+  const x0 = s.x;
+  const z0 = s.z;
+  for (let i = 0; i < steps; i++) {
+    substep(world, s, sx, sz, obstacles, radius);
     if (s.grounded) {
       const g = world.groundHeight(s.x, s.z);
       if (s.y - g > MAX_GROUND_SNAP) {
@@ -180,8 +224,10 @@ export function stepPlayer(
     } else {
       const want = s.speed * dt;
       const got = moveHorizontal(world, s, Math.sin(s.yaw) * want, Math.cos(s.yaw) * want);
-      // Pressed against a wall or the shore: the speed (and so the animation) drops to match.
-      if (want > 1e-6 && got < want * 0.6) s.speed = Math.min(s.speed, got / dt);
+      s.moved = got / dt;
+      // Pushing straight into a wall: the legs stop too, so turning away starts from a standstill.
+      // Sliding along it at an angle keeps the speed asked for (the slide itself is slower).
+      if (want > 1e-6 && got < want * 0.1) s.speed = Math.min(s.speed, got / dt);
       if (s.grounded) return events;
     }
   }
@@ -197,9 +243,20 @@ export function stepPlayer(
   const x0 = s.x;
   const z0 = s.z;
   moveHorizontal(world, s, vx * dt, vz * dt);
-  // Blocked mid-air: lose that part of the momentum instead of sliding along forever.
-  if (Math.abs(s.x - x0) < Math.abs(vx * dt) * 0.5) s.airVx = 0;
-  if (Math.abs(s.z - z0) < Math.abs(vz * dt) * 0.5) s.airVz = 0;
+  s.moved = Math.hypot(s.x - x0, s.z - z0) / dt;
+  // Blocked mid-air: lose the momentum into the wall, keep the part along it.
+  const lostX = vx * dt - (s.x - x0);
+  const lostZ = vz * dt - (s.z - z0);
+  const lost = Math.hypot(lostX, lostZ);
+  if (lost > Math.hypot(vx, vz) * dt * 0.05) {
+    const nx = lostX / lost;
+    const nz = lostZ / lost;
+    const into = s.airVx * nx + s.airVz * nz;
+    if (into > 0) {
+      s.airVx -= nx * into;
+      s.airVz -= nz * into;
+    }
+  }
   s.vy -= GRAVITY * dt;
   s.y += s.vy * dt;
   const g = world.groundHeight(s.x, s.z);
@@ -216,9 +273,10 @@ export function stepPlayer(
 
 export type Locomotion = "idle" | "walk" | "run";
 
-/** Which clip fits the current speed, with hysteresis between walk and run. */
+/** Which clip fits the current speed (what the body actually covers), with hysteresis between walk and run. */
 export function locomotionFor(s: PlayerState, previous: Locomotion): Locomotion {
-  if (s.speed < IDLE_SPEED) return "idle";
-  if (previous === "run") return s.speed > WALK_CLIP_BELOW ? "run" : "walk";
-  return s.speed > RUN_CLIP_ABOVE ? "run" : "walk";
+  const v = Math.min(s.speed, s.moved);
+  if (v < IDLE_SPEED) return "idle";
+  if (previous === "run") return v > WALK_CLIP_BELOW ? "run" : "walk";
+  return v > RUN_CLIP_ABOVE ? "run" : "walk";
 }

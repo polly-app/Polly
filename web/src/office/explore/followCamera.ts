@@ -56,13 +56,21 @@ const OFFSETS: [number, number][] = [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]];
 const BUNDLE = 0.24;
 /** Gap kept between the camera and a surface it would otherwise touch. */
 const SURFACE_GAP = 0.3;
+/**
+ * How far past the nearest surface the camera itself may be while easing in: less than the near
+ * plane distance (0.3 m), so the near plane is still on the player's side and the surface is
+ * clipped away rather than drawn from behind.
+ */
+const NEAR_SLACK = 0.2;
 
 /**
  * How far the camera can sit from `from` along unit `d` before it would be inside a building or
- * under the ground. A bundle of five parallel rays (so the near plane doesn't slice into a wall at
- * a grazing angle); the second-nearest hit counts, so one thin lamp post doesn't yank the camera in.
+ * under the ground, as two numbers. `distance`: where it should sit, from a bundle of five
+ * parallel rays (so the near plane doesn't slice into a wall at a grazing angle) where the
+ * second-nearest hit counts, so one thin lamp post doesn't yank the camera in. `limit`: the
+ * farthest it may sit right now while its near plane stays in front of that same surface. The occlusion easing eases toward `distance` and never goes past `limit`.
  */
-export function clearDistance(from: Vector3, d: Vector3, maxDist: number, world?: RayWorld): number {
+export function clearSpan(from: Vector3, d: Vector3, maxDist: number, world?: RayWorld): { distance: number; limit: number } {
   const cast = world ? world.cast : raycastBuildings;
   side.set(-d.z, 0, d.x);
   if (side.lengthSq() < 1e-6) side.set(1, 0, 0);
@@ -77,10 +85,16 @@ export function clearDistance(from: Vector3, d: Vector3, maxDist: number, world?
   }
   hits.sort((x, y) => x - y);
   let dist = Math.min(hits[1] - SURFACE_GAP, hits[0] < 0.2 ? hits[0] : Infinity, maxDist);
+  // Same rule for the limit: one ray grazing a thin post doesn't count.
+  let limit = hits[1] < maxDist + SURFACE_GAP ? hits[1] + NEAR_SLACK : Infinity;
   // Coarse tower prisms too, in case a tower's mesh is still being indexed.
-  if (!world || world.towers) dist = Math.min(dist, rayToTowers(from.x, from.y, from.z, d.x, d.y, d.z, maxDist, 0.2));
+  if (!world || world.towers) {
+    const tower = rayToTowers(from.x, from.y, from.z, d.x, d.y, d.z, maxDist, 0.2);
+    dist = Math.min(dist, tower);
+    if (tower < maxDist) limit = Math.min(limit, tower + NEAR_SLACK);
+  }
   dist = Math.max(dist, 0);
-  if (world && !world.terrain) return dist;
+  if (world && !world.terrain) return { distance: dist, limit: Math.max(limit, dist) };
   // Terrain: march the ray and stop before it goes under the ground.
   const steps = Math.ceil(dist / 0.5);
   for (let i = 1; i <= steps; i++) {
@@ -89,10 +103,17 @@ export function clearDistance(from: Vector3, d: Vector3, maxDist: number, world?
     const z = from.z + d.z * t;
     if (from.y + d.y * t < Math.max(surfaceHeight(x, z), 0) + CAM.floorClearance) {
       dist = Math.max(t - dist / steps, 0);
+      // The ground rises smoothly: it bounds the camera as hard as a wall does.
+      limit = Math.min(limit, dist + NEAR_SLACK);
       break;
     }
   }
-  return dist;
+  return { distance: dist, limit: Math.max(limit, dist) };
+}
+
+/** Where the camera should sit along `d`: `clearSpan(...).distance`. Used by the camera flights. */
+export function clearDistance(from: Vector3, d: Vector3, maxDist: number, world?: RayWorld): number {
+  return clearSpan(from, d, maxDist, world).distance;
 }
 
 /**

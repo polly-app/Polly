@@ -1,5 +1,6 @@
 import SwiftUI
 import WebKit
+import QuartzCore
 
 /// A message posted from a web surface via `window.webkit.messageHandlers.polly`.
 struct BridgeMessage {
@@ -26,7 +27,7 @@ enum WebSurfaces {
         let coordinator = Coordinator(page: page, onMessage: onMessage, onLoadState: onLoadState)
         config.userContentController.add(coordinator, name: "polly")
 
-        let webView = WKWebView(frame: .zero, configuration: config)
+        let webView = SurfaceWebView(frame: .zero, configuration: config)
         webView.navigationDelegate = coordinator
         #if DEBUG
         webView.isInspectable = true
@@ -100,6 +101,59 @@ enum WebSurfaces {
             webView.load(URLRequest(url: WebSurfaces.bundledURL(page)))
         }
     }
+}
+
+/// The web view of every surface. It can ask the display for its full refresh rate.
+///
+/// On a ProMotion screen macOS drops the refresh rate to what the window seems to need, and
+/// WebKit's own animation timer does not ask for more, so `requestAnimationFrame` can stay at
+/// 60 Hz. While `wantsHighFrameRate` is set, the view is in a visible window and its screen can
+/// do 120 Hz, a display link from the view (`NSView.displayLink(target:selector:)`, public API)
+/// asks for 80 to 120 Hz, preferring 120. It does no work per frame: it only states the rate.
+/// No private WebKit preference is used (Requirement 4.3).
+final class SurfaceWebView: WKWebView {
+    /// Set by the owner while the surface is shown and animating (the office scene).
+    var wantsHighFrameRate = false {
+        didSet { updateDisplayLink() }
+    }
+
+    private var link: CADisplayLink?
+
+    /// True while the high-rate display link is running (for diagnostics).
+    var isRequestingHighFrameRate: Bool { link != nil }
+
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        let center = NotificationCenter.default
+        center.removeObserver(self, name: NSWindow.didChangeScreenNotification, object: nil)
+        center.removeObserver(self, name: NSWindow.didChangeOcclusionStateNotification, object: nil)
+        if let window {
+            center.addObserver(self, selector: #selector(windowChanged), name: NSWindow.didChangeScreenNotification, object: window)
+            center.addObserver(self, selector: #selector(windowChanged), name: NSWindow.didChangeOcclusionStateNotification, object: window)
+        }
+        updateDisplayLink()
+    }
+
+    @objc private func windowChanged(_ note: Notification) {
+        updateDisplayLink()
+    }
+
+    private func updateDisplayLink() {
+        let fastScreen = (window?.screen?.maximumFramesPerSecond ?? 0) >= 120
+        let shown = window?.occlusionState.contains(.visible) ?? false
+        if wantsHighFrameRate, fastScreen, shown {
+            guard link == nil else { return }
+            let link = displayLink(target: self, selector: #selector(frame(_:)))
+            link.preferredFrameRateRange = CAFrameRateRange(minimum: 80, maximum: 120, preferred: 120)
+            link.add(to: .main, forMode: .common)
+            self.link = link
+        } else {
+            link?.invalidate()
+            link = nil
+        }
+    }
+
+    @objc private func frame(_ link: CADisplayLink) {}
 }
 
 /// SwiftUI wrapper for embedding a web surface in a window.
