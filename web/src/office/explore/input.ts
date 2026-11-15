@@ -21,6 +21,8 @@ export class InputTracker {
   private listeners = new Set<() => void>();
   private version = 0;
   enabled = true;
+  /** Set while the benchmark drives the player: keys are ignored and nothing is held. */
+  suspended = false;
 
   subscribe = (l: () => void) => {
     this.listeners.add(l);
@@ -33,7 +35,7 @@ export class InputTracker {
   }
 
   keyDown(code: string) {
-    if (!this.enabled || !EXPLORE_KEYS.has(code) || this.held.has(code)) return;
+    if (!this.enabled || this.suspended || !EXPLORE_KEYS.has(code) || this.held.has(code)) return;
     if (JUMP.includes(code)) this.jumpQueued = true;
     this.held.add(code);
     this.emit();
@@ -61,7 +63,7 @@ export class InputTracker {
     return j;
   }
   snapshot(): MoveInput {
-    if (!this.enabled) return { forward: 0, right: 0, run: false, jump: false };
+    if (!this.enabled || this.suspended) return { forward: 0, right: 0, run: false, jump: false };
     return {
       forward: (this.any(FORWARD) ? 1 : 0) - (this.any(BACK) ? 1 : 0),
       right: (this.any(RIGHT) ? 1 : 0) - (this.any(LEFT) ? 1 : 0),
