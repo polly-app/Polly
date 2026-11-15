@@ -48,6 +48,12 @@ export const FURNITURE_TYPES: readonly FurnitureType[] = [
   "stool",
   "kiosk",
   "executiveChair",
+  "leatherSofa",
+  "loungeChair",
+  "guestChair",
+  "credenza",
+  "bookcase",
+  "sideTable",
 ];
 
 /** A monitor stands on a desk: its geometry starts at this height (the desk top). */
@@ -231,19 +237,28 @@ const BUILDERS: Record<FurnitureType, Builder> = {
     }
     return out;
   },
+  // A phone booth: an upholstered back and roof on a slim aluminium frame, glass sides and a glass
+  // door, a bench and a small shelf inside.
   booth: (p, w, d, h) => {
     const t = 0.06;
-    return [
+    const f = 0.035;
+    const g = 0.012;
+    const out = [
       cube(p.booth, [-w / 2, w / 2], [0, h], [-d / 2, -d / 2 + t]),
-      cube(p.booth, [-w / 2, -w / 2 + t], [0, h], [-d / 2 + t, d / 2]),
-      cube(p.booth, [w / 2 - t, w / 2], [0, h], [-d / 2 + t, d / 2]),
-      cube(p.booth, [-w / 2, w / 2], [h - 0.12, h], [-d / 2 + t, d / 2]),
-      cube(p.booth, [-w / 2, w / 2], [0, 0.04], [-d / 2 + t, d / 2]),
-      // The glass door: dark and set back a little in its frame.
-      cube(p.monitor, [-w / 2 + t, w / 2 - t], [0.04, h - 0.12], [d / 2 - 0.05, d / 2 - 0.03]),
-      cube(p.liftTrim, [w / 2 - t - 0.12, w / 2 - t - 0.09], [0.95, 1.25], [d / 2 - 0.03, d / 2]),
-      cube(p.counter, [-w / 2 + t, w / 2 - t], [0.95, 1.0], [-d / 2 + t, -d / 2 + 0.4]),
+      cube(p.booth, [-w / 2, w / 2], [h - 0.1, h], [-d / 2 + t, d / 2]),
+      cube(p.metal, [-w / 2, w / 2], [0, 0.04], [-d / 2 + t, d / 2]),
+      // Frame posts at the front corners and the middle of each side.
+      ...[-1, 1].map((sx) => cube(p.metal, sx < 0 ? [-w / 2, -w / 2 + f] : [w / 2 - f, w / 2], [0.04, h - 0.1], [d / 2 - f, d / 2])),
+      // Glass sides and door.
+      cube(p.glass, [-w / 2 + 0.005, -w / 2 + 0.005 + g], [0.04, h - 0.1], [-d / 2 + t, d / 2 - f]),
+      cube(p.glass, [w / 2 - 0.005 - g, w / 2 - 0.005], [0.04, h - 0.1], [-d / 2 + t, d / 2 - f]),
+      cube(p.glass, [-w / 2 + f, w / 2 - f], [0.04, h - 0.1], [d / 2 - 0.02 - g, d / 2 - 0.02]),
+      cube(p.liftTrim, [w / 2 - f - 0.1, w / 2 - f - 0.07], [0.9, 1.3], [d / 2 - 0.035, d / 2]),
+      // Bench and shelf.
+      cube(p.booth, [-w / 2 + 0.06, w / 2 - 0.06], [0.4, 0.46], [-d / 2 + t, -d / 2 + 0.5]),
+      cube(p.counter, [-w / 2 + 0.06, w / 2 - 0.06], [0.95, 0.99], [-d / 2 + t, -d / 2 + 0.36]),
     ];
+    return out;
   },
   fridge: (p, w, d, h) => [
     cube(p.counter, [-w / 2, w / 2], [0, h], [-d / 2, d / 2 - 0.02]),
@@ -276,6 +291,21 @@ const BUILDERS: Record<FurnitureType, Builder> = {
     cube(p.reception, [-w / 2 + 0.02, w / 2 - 0.02], [0.08, h], [-d / 2 + 0.04, d / 2 - 0.04]),
     cube(p.monitor, [-w / 2 + 0.05, w / 2 - 0.05], [0.3, h - 0.08], [d / 2 - 0.04, d / 2]),
     cube(p.liftTrim, [-w / 2 + 0.02, w / 2 - 0.02], [h - 0.03, h], [-d / 2 + 0.04, d / 2 - 0.04]),
+  ],
+  // Only drawn while the CEO suite's models load.
+  leatherSofa: (p, w, d, h) => BUILDERS.sofa(p, w, d, h),
+  loungeChair: (p, w, d, h) => BUILDERS.armchair(p, w, d, h),
+  guestChair: (p, w, d, h) => BUILDERS.armchair(p, w, d, h),
+  credenza: (p, w, d, h) => [
+    cube(p.metal, [-w / 2 + 0.04, w / 2 - 0.04], [0, 0.08], [-d / 2 + 0.04, d / 2 - 0.04]),
+    cube(p.reception, [-w / 2, w / 2], [0.08, h], [-d / 2, d / 2]),
+    ...[-w / 4, w / 4].map((x) => cube(p.liftTrim, [x - 0.12, x + 0.12], [h - 0.12, h - 0.1], [d / 2 - 0.012, d / 2])),
+  ],
+  bookcase: (p, w, d, h) => BUILDERS.shelf(p, w, d, h),
+  sideTable: (p, w, _d, h) => [
+    paint(new CylinderGeometry(w / 2, w / 2, 0.03, 16, 1).translate(0, h - 0.015, 0), p.tableTop),
+    paint(new CylinderGeometry(0.025, 0.025, h - 0.03, 6, 1).translate(0, (h - 0.03) / 2, 0), p.deskLeg),
+    paint(new CylinderGeometry(w / 2 - 0.08, w / 2 - 0.06, 0.02, 16, 1).translate(0, 0.01, 0), p.deskLeg),
   ],
   arcadeCabinet: (p, w, d, h) => [
     cube(p.cabinet, [-w / 2, w / 2], [0, 0.95], [-d / 2, d / 2]),

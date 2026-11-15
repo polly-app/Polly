@@ -8,11 +8,13 @@ import { useTexture } from "@react-three/drei";
 import { useMemo } from "react";
 import { SRGBColorSpace } from "three";
 import { wordmark } from "../../shared/brand";
-import { CELL_LINES, CORE, LIFT_LOBBY, ceilingY, floorY } from "./dimensions";
+import { ceilingY, floorY } from "./dimensions";
+import { liftFrame } from "./liftFrame";
 import { glowMaterial, themedMaterial, UNIT_BOX } from "./sharedGfx";
 import type { Theme } from "./themes";
 
 const FLOOR = floorY(0, 0);
+const { recess: LIFT_LOBBY } = liftFrame(0);
 const CEILING = ceilingY(0, 0);
 /** Underside of the bulkhead over the lift alcove: well above the lift doors. */
 const BULKHEAD_Y = 3.6;
@@ -41,22 +43,11 @@ export function LobbyDecor({ theme }: { theme: Theme }) {
   const core = themedMaterial(theme, "core");
   const trim = themedMaterial(theme, "liftTrim");
   const height = CEILING - FLOOR;
-  const z = CORE.z0 - 0.1; // the partition's face, just behind the Core's back line
-  const span = CELL_LINES[1] - CELL_LINES[0];
+  void wall;
+  void height;
   const bulkH = CEILING - BULKHEAD_Y;
   return (
     <group>
-      {/* The partition, either side of the Core. */}
-      {[-1, 1].map((s) => (
-        <mesh
-          key={s}
-          geometry={UNIT_BOX}
-          material={wall}
-          position={[s * (CORE.x1 + span / 2), FLOOR + height / 2, z]}
-          scale={[span, height, 0.2]}
-          receiveShadow
-        />
-      ))}
       {/* The bulkhead over the alcove, with a brass edge and a glowing strip under it. */}
       <mesh
         geometry={UNIT_BOX}

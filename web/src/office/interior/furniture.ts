@@ -1,7 +1,13 @@
 // Sizes of the furniture kit and how a placement is built from them. Pure.
+//
+// Two rectangles per placement: the nominal `footprint` from FURNITURE_SIZE (what the layout
+// planners space pieces by) and the collision blocker from the piece's Visual_Bounds (what the
+// body and the camera meet, see visualBounds.ts), turned with the placement.
 
+import { footprintFromBounds, rectOfBox, turn } from "./footprint";
 import { cellAt } from "./shell";
 import type { Blocker, CellId, FurnitureType, Placement, Rect } from "./types";
+import { visualBoundsOf } from "./visualBounds";
 
 /** Footprint (w along x, d along z, before rotation) and height of each type, in metres. */
 export const FURNITURE_SIZE: Record<FurnitureType, { w: number; d: number; h: number }> = {
@@ -32,6 +38,13 @@ export const FURNITURE_SIZE: Record<FurnitureType, { w: number; d: number; h: nu
   stool: { w: 0.4, d: 0.4, h: 0.75 },
   kiosk: { w: 1.0, d: 0.4, h: 2.1 },
   executiveChair: { w: 0.77, d: 0.79, h: 1.16 },
+  // The CEO suite's pieces (models from Poly Haven, see modelKit.ts).
+  leatherSofa: { w: 2.04, d: 0.92, h: 0.8 },
+  loungeChair: { w: 0.86, d: 1.0, h: 1.0 },
+  guestChair: { w: 0.7, d: 0.84, h: 0.86 },
+  credenza: { w: 2.0, d: 0.46, h: 0.62 },
+  bookcase: { w: 1.25, d: 0.43, h: 1.8 },
+  sideTable: { w: 0.5, d: 0.5, h: 0.55 },
 };
 
 /** Triangle budget per type for the code-built kit pieces (rounded edges included). */
@@ -62,6 +75,12 @@ export const FURNITURE_TRIANGLES: Record<FurnitureType, number> = {
   tallPlant: 200,
   wallScreen: 750,
   whiteboard: 2700,
+  leatherSofa: 1900,
+  loungeChair: 3000,
+  guestChair: 3000,
+  credenza: 1200,
+  bookcase: 4900,
+  sideTable: 600,
 };
 
 /**
@@ -72,31 +91,67 @@ const NO_FOOTPRINT: ReadonlySet<FurnitureType> = new Set(["monitor", "rug", "rug
 
 export type Rot = 0 | 1 | 2 | 3;
 
-/** Footprint of a type centred on (x, z) and turned by `rot` quarter turns. */
-export function footprintOf(type: FurnitureType, x: number, z: number, rot: Rot): Rect {
+/** The yaw a placement is drawn with: its free `yaw`, else its quarter turns. */
+export const yawOfPlacement = (p: Pick<Placement, "rot" | "yaw">): number => p.yaw ?? (p.rot * Math.PI) / 2;
+
+/**
+ * Nominal footprint of a type centred on (x, z), turned by `rot` quarter turns (or by `yaw`
+ * radians, as the axis-aligned box round the turned rectangle).
+ */
+export function footprintOf(type: FurnitureType, x: number, z: number, rot: Rot, yaw?: number): Rect {
   const { w, d } = FURNITURE_SIZE[type];
+  if (yaw !== undefined) {
+    const [ax, az] = turn(w / 2, d / 2, yaw);
+    const [bx, bz] = turn(w / 2, -d / 2, yaw);
+    const hx = Math.max(Math.abs(ax), Math.abs(bx));
+    const hz = Math.max(Math.abs(az), Math.abs(bz));
+    return { x0: x - hx, z0: z - hz, x1: x + hx, z1: z + hz };
+  }
   const [hw, hd] = rot % 2 === 0 ? [w / 2, d / 2] : [d / 2, w / 2];
   return { x0: x - hw, z0: z - hd, x1: x + hw, z1: z + hd };
 }
 
-/** Builds a placement. `cell` defaults to the cell containing the position. */
-export function place(type: FurnitureType, x: number, z: number, rot: Rot, cell?: CellId): Placement {
+/**
+ * Builds a placement. `cell` defaults to the cell containing the position. A free `yaw` (radians)
+ * turns the piece by that instead of `rot`, which then only names the nearest quarter turn.
+ */
+export function place(type: FurnitureType, x: number, z: number, rot: Rot, cell?: CellId, yaw?: number): Placement {
   const found = cell ?? cellAt(x, z);
   if (!found) throw new RangeError(`furniture at (${x}, ${z}) is not in a cell`);
-  return {
+  const out: Placement = {
     type,
     x,
     z,
     rot,
     cell: found,
-    footprint: NO_FOOTPRINT.has(type) ? null : footprintOf(type, x, z, rot),
+    footprint: NO_FOOTPRINT.has(type) ? null : footprintOf(type, x, z, rot, yaw),
     height: FURNITURE_SIZE[type].h,
   };
+  if (yaw !== undefined) out.yaw = yaw;
+  return out;
+}
+
+/**
+ * The collision blocker of a placement: its Visual_Bounds turned with it (Requirement 20 of the
+ * performance spec), or null for the pieces that block nobody (rugs, monitors, the executive
+ * chair in the notch of its desk).
+ */
+export function visualBlocker(p: Placement): Blocker | null {
+  if (!p.footprint) return null;
+  const v = visualBoundsOf(p.type);
+  const box = footprintFromBounds(v, 1, 0, { x: p.x, z: p.z, yaw: yawOfPlacement(p) });
+  const { rect, angle } = rectOfBox(box);
+  const out: Blocker = { rect, height: v.h, kind: "furniture" };
+  if (angle !== undefined) out.angle = angle;
+  return out;
 }
 
 /** Collision blocks for the placements that have a footprint, in placement order. */
 export function furnitureBlockers(placements: readonly Placement[]): Blocker[] {
   const out: Blocker[] = [];
-  for (const p of placements) if (p.footprint) out.push({ rect: p.footprint, height: p.height, kind: "furniture" });
+  for (const p of placements) {
+    const b = visualBlocker(p);
+    if (b) out.push(b);
+  }
   return out;
 }

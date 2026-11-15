@@ -15,25 +15,19 @@ export const GLASS_HALF = PLATES[0].half;
 export const GLASS_DIAG = PLATES[0].diag;
 /** The interior wall line sits this far inside the glass line. */
 export const WALL_INSET = 0.1;
-/** Distance kept between the body and any wall or furniture (the explore TOWER_MARGIN). */
-export const BODY_MARGIN = 0.4;
+/** Radius of the body: its centre stays this far from every wall, Core block and piece of furniture. */
+export const BODY_RADIUS = 0.3;
+/** @deprecated The old square margin; now the body radius. */
+export const BODY_MARGIN = BODY_RADIUS;
 
-/** Cell boundaries on both axes. Cell `c{col}{row}` spans CELL_LINES[col..col+1] by CELL_LINES[row..row+1]. */
+/**
+ * Cell boundaries on both axes. Cell `c{col}{row}` spans CELL_LINES[col..col+1] by
+ * CELL_LINES[row..row+1]. The centre cell `c11` is the Commons of an office floor.
+ */
 export const CELL_LINES = [-16.9, -4.5, 4.5, 16.9] as const;
 
-// --- Core, lift and entrance -----------------------------------------------------------------
-
-export const CORE: Rect = { x0: -4.5, z0: -4.5, x1: 4.5, z1: 4.5 };
-/** The alcove in front of the lift doors, open toward +z. */
-export const LIFT_LOBBY: Rect = { x0: -2.5, z0: 1.7, x1: 2.5, z1: 4.5 };
-/** The cabin interior, 3.0 x 3.0 m. */
-export const CABIN: Rect = { x0: -1.5, z0: -1.5, x1: 1.5, z1: 1.5 };
-/** Z of the cabin's front wall (its outer face) and the half width of the door opening. */
-export const CABIN_FRONT_Z = 1.7;
-export const DOOR_HALF = 0.9;
-export const LIFT_CABIN_ZONE: Rect = { x0: -1, z0: -1, x1: 1, z1: 1 };
-/** Where the player stands during a ride, facing +z. */
-export const RIDE_STAND: readonly [number, number] = [0, 0.5];
+// --- Lift and entrance -------------------------------------------------------------------------
+// The Core and the lift numbers depend on the plate: see liftFrame.ts.
 
 /** The front entrance: a doorway through the porch front and the facade. */
 export const ENTRANCE = {

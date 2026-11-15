@@ -326,7 +326,7 @@ Language: TypeScript (vitest + fast-check) for `web/`, Swift for `apps/macos`. E
 ### Phase 4: Collision, camera, mouse input and lift
 
 - [ ] 19. Group D: collision footprints
-  - [ ] 19.1 Implement `interior/footprint.ts`
+  - [x] 19.1 Implement `interior/footprint.ts`
     - `footprintFromBounds` (rotated rectangle from Visual_Bounds after `modelKit.ts` scale and turn), signed `distanceToBox`, `pushOut`
     - _Requirements: 20.1, 20.2, 20.8_
   - [ ]* 19.2 Write property test for footprints

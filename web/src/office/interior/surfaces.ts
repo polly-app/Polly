@@ -34,7 +34,8 @@ export type Surface =
   | "leaf"
   | "painted"
   | "glow"
-  | "plaster";
+  | "plaster"
+  | "glass";
 
 type MapSet = { diff?: string; nor?: string; rough?: string; tile: number };
 
@@ -71,7 +72,7 @@ export function tilingTexture(url: string, tile: number, color: boolean): Textur
 }
 
 /** Whether a surface takes its colour from the vertices (fabric, ceramic) or only from its map. */
-export const TINTED: ReadonlySet<Surface> = new Set(["fabric", "ceramic", "leaf", "painted", "metal", "lacquer", "plaster", "brass"]);
+export const TINTED: ReadonlySet<Surface> = new Set(["fabric", "ceramic", "leaf", "painted", "metal", "lacquer", "plaster", "brass", "glass"]);
 
 function build(theme: Theme, s: Surface): MeshStandardMaterial {
   const m = new MeshStandardMaterial({ vertexColors: TINTED.has(s), roughness: 0.8, metalness: 0 });
@@ -126,6 +127,14 @@ function build(theme: Theme, s: Surface): MeshStandardMaterial {
       break;
     case "painted":
       m.roughness = 0.7;
+      break;
+    case "glass":
+      // Clear glass: mostly reflection. No transmission pass, so it stays cheap.
+      m.transparent = true;
+      m.opacity = 0.18;
+      m.roughness = 0.05;
+      m.envMapIntensity = 1.4;
+      m.depthWrite = false;
       break;
   }
   // Halloween: the same materials, darker, so the shell and the pumpkins carry the mood.
@@ -197,6 +206,7 @@ export function surfaceOfRole(p: Palette): Map<Color, Surface> {
   set(p.book, "painted");
   set(p.pumpkin, "painted");
   set(p.pumpkinStem, "painted");
+  set(p.glass, "glass");
   return m;
 }
 

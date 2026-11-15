@@ -3,11 +3,13 @@ import { describe, expect, it } from "vitest";
 import { mulberry32 } from "../../world/noise";
 import { AgentBrain, createClaims } from "../agentBehavior";
 import { layoutFloor } from "../layout";
+import { centreOf, liftFrame } from "../liftFrame";
 import { clearLine, findPath, NAV_MARGIN } from "../nav";
 import { isWalkableIn } from "../interiorWalkable";
 import type { Point } from "../nav";
 
-const ALCOVE: Point = [0, 3.1];
+/** The centre of the Lift_Lobby of the office floors. */
+const ALCOVE: Point = centreOf(liftFrame(1).liftLobby);
 
 describe("findPath", () => {
   it("connects the lift to every desk and every spot with clear straight legs", () => {
@@ -30,8 +32,9 @@ describe("findPath", () => {
 
   it("walks no further than it must: a clear line is one leg", () => {
     const layout = layoutFloor(1, 1);
-    const path = findPath(layout, [0, 3.1], [0, 6.0]);
-    expect(path).toEqual([[0, 3.1], [0, 6.0]]);
+    // Straight out of the lift down the arrival aisle.
+    const path = findPath(layout, ALCOVE, [0, -8.0]);
+    expect(path).toEqual([ALCOVE, [0, -8.0]]);
   });
 });
 

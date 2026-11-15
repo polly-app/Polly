@@ -4,7 +4,7 @@
 //
 // Coordinates are HQ-local; `y` is the height above the floor of the level of the prop's bottom.
 
-import { CORE } from "./dimensions";
+import { liftFrame } from "./liftFrame";
 import type { DecorName } from "./modelKit";
 import { clearHeight } from "./shell";
 import { isSpecialLevel } from "./specialFloors";
@@ -70,17 +70,17 @@ export function selectDecor(layout: FloorLayout): { props: DecorProp[]; cords: C
   }
 
   const off = 0.02;
+  const { core } = liftFrame(layout.level);
+  const sideZ = (core.z0 + core.z1) / 2;
   if (layout.level === 0) {
-    // The lobby: art above the bookshelves either side of the Core, a clock beside the lift.
-    props.push({ name: "art_2", x: -9, y: 2.35, z: CORE.z0 + off, yaw: 0 });
-    props.push({ name: "art_2", x: 9, y: 2.35, z: CORE.z0 + off, yaw: 0 });
-    props.push({ name: "clock", x: -3.5, y: 2.75, z: CORE.z1 + off, yaw: 0 });
+    // The lobby: art on both side faces of the Core.
+    props.push({ name: "art_2", x: core.x1 + off, y: 1.5, z: sideZ, yaw: Math.PI / 2 });
+    props.push({ name: "art_2", x: core.x0 - off, y: 1.5, z: sideZ, yaw: -Math.PI / 2 });
   } else if (!isSpecialLevel(layout.level)) {
-    // Office floors: art on the three plain faces of the Core, a clock beside the lift doors.
-    props.push({ name: "art_1", x: CORE.x1 + off, y: 0.95, z: 0, yaw: Math.PI / 2 });
-    props.push({ name: "art_1", x: CORE.x0 - off, y: 0.95, z: 0, yaw: -Math.PI / 2 });
-    props.push({ name: "art_2", x: 0, y: 1.1, z: CORE.z0 - off, yaw: Math.PI });
-    props.push({ name: "clock", x: -3.5, y: 2.2, z: CORE.z1 + off, yaw: 0 });
+    // Office floors: art on both side faces of the Core, a clock on the flank beside the doors.
+    props.push({ name: "art_1", x: core.x1 + off, y: 0.95, z: sideZ, yaw: Math.PI / 2 });
+    props.push({ name: "art_1", x: core.x0 - off, y: 0.95, z: sideZ, yaw: -Math.PI / 2 });
+    props.push({ name: "clock", x: -3.25, y: 2.25, z: core.z1 + off, yaw: 0 });
   }
   return { props, cords };
 }

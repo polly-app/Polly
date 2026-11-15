@@ -6,26 +6,26 @@ All code is TypeScript in `web/src/office/interior/`; assets go to `web/public/m
 
 ## Tasks
 
-- [ ] 1. Lift_Frame
-  - [ ] 1.1 Create `interior/liftFrame.ts` with `liftFrameFor(plate)` and `liftFrame(level)`; remove `CORE`, `LIFT_LOBBY`, `CABIN`, `CABIN_FRONT_Z`, `RIDE_STAND`, `LIFT_CABIN_ZONE` from `dimensions.ts` and `LIFT_AISLE` from `specialFloors.ts`
+- [x] 1. Lift_Frame
+  - [x] 1.1 Create `interior/liftFrame.ts` with `liftFrameFor(plate)` and `liftFrame(level)`; remove `CORE`, `LIFT_LOBBY`, `CABIN`, `CABIN_FRONT_Z`, `RIDE_STAND`, `LIFT_CABIN_ZONE` from `dimensions.ts` and `LIFT_AISLE` from `specialFloors.ts`
     - _Requirements: 1.1, 1.2, 1.3_
-  - [ ] 1.2 `coreBlockers(frame, height)` in `shell.ts`; `c11` in `GridCellId`, `CELL_IDS`, `cellAt`
+  - [x] 1.2 `coreBlockers(frame, height)` in `shell.ts`; `c11` in `GridCellId`, `CELL_IDS`, `cellAt`
     - _Requirements: 1.1, 1.5_
-  - [ ] 1.3 Read the frame of the level in `Lift.tsx`, `InteriorRuntime.tsx` (stand point, cabin zone), `interiorWalkable.ts`, `LobbyDecor.tsx`, `decorLayout.ts`, `dressing.ts`, `FloorShell.tsx`
+  - [x] 1.3 Read the frame of the level in `Lift.tsx`, `InteriorRuntime.tsx` (stand point, cabin zone), `interiorWalkable.ts`, `LobbyDecor.tsx`, `decorLayout.ts`, `dressing.ts`, `FloorShell.tsx`
     - _Requirements: 1.4, 1.5_
-  - [ ]* 1.4 Write `__tests__/liftFrame.test.ts`
+  - [x]* 1.4 Write `__tests__/liftFrame.test.ts`
     - _Requirements: 1.1, 1.2, 1.3, 1.6_
 
-- [ ] 2. Floor plans
-  - [ ] 2.1 Office floors: arrival in `c10`, Commons in `c11`, seven outer cells, desk order, aisle and reachability from the lift lobby
+- [x] 2. Floor plans
+  - [x] 2.1 Office floors: arrival in `c10`, Commons in `c11`, seven outer cells, desk order, aisle and reachability from the lift lobby
     - _Requirements: 2.2, 2.3_
-  - [ ] 2.2 Lobby: walkway, reception, lounges, coffee point, bookshelves, no back partition
+  - [x] 2.2 Lobby: walkway, reception, lounges, coffee point, bookshelves, no back partition
     - _Requirements: 2.1, 2.5_
-  - [ ] 2.3 Amenity floor around the new Core
+  - [x] 2.3 Amenity floor around the new Core
     - _Requirements: 2.4, 2.5_
-  - [ ] 2.4 CEO_Suite layout, Big_Window on the front face
+  - [x] 2.4 CEO_Suite layout, Big_Window on the front face
     - _Requirements: 6.1, 6.5_
-  - [ ] 2.5 Update the tests that pinned the old Core: `layout.floor`, `lobby.layout`, `special.shell`, `special.content`, `special.layout`, `special.walkable`, `panelPosts`, `dressing`
+  - [x] 2.5 Update the tests that pinned the old Core: `layout.floor`, `lobby.layout`, `special.shell`, `special.content`, `special.layout`, `special.walkable`, `panelPosts`, `dressing`
     - _Requirements: 1.6, 2.3, 2.4, 2.5_
 
 - [ ] 3. Glass partitions

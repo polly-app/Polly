@@ -36,16 +36,16 @@ export function octagonPlate(plate: Plate, facing: "up" | "down"): ShapeGeometry
 const sills = new Map<string, BufferGeometry | null>();
 
 /**
- * The sill bands of a plate as one merged geometry, resting on y = 0. With `skipBack` the back
+ * The sill bands of a plate as one merged geometry, resting on y = 0. With `skipFront` the front
  * face (the CEO office's Big_Window) has no sill. Returns null when there is nothing to draw.
  */
-export function sillGeometry(plate: Plate, skipBack: boolean): BufferGeometry | null {
-  const key = `${plate.index}:${skipBack}`;
+export function sillGeometry(plate: Plate, skipFront: boolean): BufferGeometry | null {
+  const key = `${plate.index}:${skipFront}`;
   if (sills.has(key)) return sills.get(key) ?? null;
   const corners = wallLineCorners(plate);
   const parts: BufferGeometry[] = [];
   for (let k = 0; k < 8; k++) {
-    if (skipBack && k === 0) continue;
+    if (skipFront && k === 4) continue;
     const [ax, az] = corners[k];
     const [bx, bz] = corners[(k + 1) % 8];
     const dx = bx - ax;

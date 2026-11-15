@@ -1,10 +1,12 @@
 // Paths for agents walking around a floor. Pure: no React, Three.js or DOM imports.
 //
 // The floor is rasterised once per layout into a 0.25 m grid of free and blocked cells (the wall
-// octagon and every blocker, grown by the agent's clearance). `findPath` runs A* over it with
+// octagon and every blocker, grown by the agent's clearance as a round body: a cell is blocked
+// when its centre is nearer than the clearance to a blocker). `findPath` runs A* over it with
 // eight neighbours and no corner cutting, then pulls the path tight (keeps only the corners that
 // line of sight needs), so agents walk in straight lines and turn where a person would.
 
+import { boundsOf, distanceToBlocker } from "./footprint";
 import { insideOctagon } from "./geom";
 import { plateFor } from "./specialFloors";
 import type { FloorLayout } from "./types";
@@ -33,12 +35,14 @@ function gridOf(layout: FloorLayout): Grid {
       if (!insideOctagon(x, z, NAV_MARGIN, plate) && !inExtension) blocked[i * n + j] = 1;
     }
   const clamp = (v: number) => Math.min(Math.max(v, 0), n - 1);
-  for (const { rect } of layout.walkable.blockers) {
+  for (const b of layout.walkable.blockers) {
+    const rect = boundsOf(b);
     const i0 = clamp(Math.ceil((rect.x0 - NAV_MARGIN - o) / NAV_STEP - 1e-9));
     const i1 = clamp(Math.floor((rect.x1 + NAV_MARGIN - o) / NAV_STEP + 1e-9));
     const j0 = clamp(Math.ceil((rect.z0 - NAV_MARGIN - o) / NAV_STEP - 1e-9));
     const j1 = clamp(Math.floor((rect.z1 + NAV_MARGIN - o) / NAV_STEP + 1e-9));
-    for (let i = i0; i <= i1; i++) blocked.fill(1, i * n + j0, i * n + j1 + 1);
+    for (let i = i0; i <= i1; i++)
+      for (let j = j0; j <= j1; j++) if (distanceToBlocker(b, o + i * NAV_STEP, o + j * NAV_STEP) < NAV_MARGIN) blocked[i * n + j] = 1;
   }
   const grid = { o, n, blocked };
   grids.set(layout, grid);

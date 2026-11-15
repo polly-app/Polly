@@ -1,10 +1,11 @@
-// The fixed floor shell shared by the lobby and every office floor: the 8 zone cells around the
-// Core, the Core's collision blocks, the cabin and the heights. Pure.
+// The fixed floor shell shared by the lobby and every office floor: the 9 zone cells (the Core
+// and the lift lobby in the back cell `c10`), the Core's collision blocks and the heights. Pure.
 
-import { CABIN, CABIN_FRONT_Z, CELL_LINES, CORE, DOOR_HALF, LIFT_LOBBY, clearHeight as levelClearHeight } from "./dimensions";
+import { CELL_LINES, clearHeight as levelClearHeight } from "./dimensions";
+import type { LiftFrame } from "./liftFrame";
 import type { Blocker, GridCellId, Rect } from "./types";
 
-export const CELL_IDS: readonly GridCellId[] = ["c00", "c10", "c20", "c01", "c21", "c02", "c12", "c22"];
+export const CELL_IDS: readonly GridCellId[] = ["c00", "c10", "c20", "c01", "c11", "c21", "c02", "c12", "c22"];
 
 /** Rectangle of a cell: columns run along +x, rows along +z. */
 export function cellRect(id: GridCellId): Rect {
@@ -15,12 +16,12 @@ export function cellRect(id: GridCellId): Rect {
 
 export const CELL_RECTS: Record<GridCellId, Rect> = Object.fromEntries(CELL_IDS.map((id) => [id, cellRect(id)])) as Record<GridCellId, Rect>;
 
-/** The cell containing (x, z), or null over the Core or outside the cell grid. */
+/** The cell containing (x, z), or null outside the cell grid. */
 export function cellAt(x: number, z: number): GridCellId | null {
   const index = (v: number) => (v < CELL_LINES[0] || v > CELL_LINES[3] ? -1 : v < CELL_LINES[1] ? 0 : v < CELL_LINES[2] ? 1 : 2);
   const col = index(x);
   const row = index(z);
-  if (col < 0 || row < 0 || (col === 1 && row === 1)) return null;
+  if (col < 0 || row < 0) return null;
   return `c${col}${row}` as GridCellId;
 }
 
@@ -34,20 +35,20 @@ const block = (x0: number, z0: number, x1: number, z1: number, height: number): 
 });
 
 /**
- * The Core as collision blocks: the solid mass around the lift alcove and the cabin. The alcove
+ * The Core as collision blocks: the solid mass around the door recess and the cabin. The recess
  * (open toward +z) and the cabin (reached through the 1.8 m door) stay free.
  */
-export function coreBlockers(height: number): Blocker[] {
-  const { x0, z0, x1, z1 } = CORE;
-  const a = LIFT_LOBBY.x0; // alcove edges, +-2.5
-  const b = LIFT_LOBBY.x1;
+export function coreBlockers(frame: LiftFrame, height: number): Blocker[] {
+  const { core, cabin, recess, cabinFrontZ, doorHalf } = frame;
+  const a = recess.x0; // recess edges, +-2.5
+  const b = recess.x1;
   return [
-    block(x0, z0, a, z1, height), // west of the alcove
-    block(b, z0, x1, z1, height), // east of the alcove
-    block(a, z0, b, CABIN.z0, height), // behind the cabin
-    block(a, CABIN.z0, CABIN.x0, CABIN.z1, height), // cabin west wall
-    block(CABIN.x1, CABIN.z0, b, CABIN.z1, height), // cabin east wall
-    block(a, CABIN.z1, -DOOR_HALF, CABIN_FRONT_Z, height), // cabin front wall, west of the door
-    block(DOOR_HALF, CABIN.z1, b, CABIN_FRONT_Z, height), // and east of it
+    block(core.x0, core.z0, a, core.z1, height), // west of the recess
+    block(b, core.z0, core.x1, core.z1, height), // east of the recess
+    block(a, core.z0, b, cabin.z0, height), // behind the cabin (the shaft wall on the facade)
+    block(a, cabin.z0, cabin.x0, cabin.z1, height), // cabin west wall
+    block(cabin.x1, cabin.z0, b, cabin.z1, height), // cabin east wall
+    block(a, cabin.z1, -doorHalf, cabinFrontZ, height), // cabin front wall, west of the door
+    block(doorHalf, cabin.z1, b, cabinFrontZ, height), // and east of it
   ];
 }

@@ -3,11 +3,11 @@
 //
 //  - A pumpkin on every desk (beside the monitor, away from the person), on the executive desk
 //    and on the reception counter, and a bigger one on the floor beside every tall plant.
-//  - A cobweb in every ceiling corner of the curtain wall and on every outer corner of the Core,
-//    tilted down into the room.
+//  - A cobweb in every ceiling corner of the curtain wall and on the two front corners of the
+//    Core (its back corners stand against the glass), tilted down into the room.
 // The default theme has no dressing. Props take no part in walkability or the camera rays.
 
-import { CORE } from "./dimensions";
+import { liftFrame } from "./liftFrame";
 import { wallLineCorners } from "./panelPosts";
 import { clearHeight } from "./shell";
 import { plateFor } from "./specialFloors";
@@ -55,8 +55,9 @@ export function selectDressing(layout: FloorLayout, theme: Theme): DressingProp[
   for (const [x, z] of wallLineCorners(plateFor(layout.level))) {
     out.push({ kind: "cobweb", x, y: ceiling, z, yaw: Math.atan2(-x, -z), scale: 1 });
   }
-  for (const [x, z] of [[CORE.x0, CORE.z0], [CORE.x1, CORE.z0], [CORE.x1, CORE.z1], [CORE.x0, CORE.z1]] as const) {
-    out.push({ kind: "cobweb", x, y: ceiling, z, yaw: Math.atan2(x, z), scale: 0.7 });
+  const { core } = liftFrame(layout.level);
+  for (const [x, z] of [[core.x1, core.z1], [core.x0, core.z1]] as const) {
+    out.push({ kind: "cobweb", x, y: ceiling, z, yaw: Math.atan2(x, z - (core.z0 + core.z1) / 2), scale: 0.7 });
   }
   return out;
 }

@@ -1,34 +1,41 @@
 // Where a body may stand inside the HQ. Pure functions of (x, z, level, seed): the wall octagon
-// and the entrance corridor, minus every blocker, all grown by the body margin. The interior
-// camera ray test reads the same layout data.
+// and the entrance corridor, minus every blocker, with the body's centre kept BODY_RADIUS away
+// from each (a round body: corners are rounded, not grown squares). The interior camera ray test
+// reads the same layout data.
 
-import { BODY_MARGIN } from "./dimensions";
-import { growRect, insideOctagon, rectContains } from "./geom";
+import { BODY_RADIUS } from "./dimensions";
+import { distanceToBlocker } from "./footprint";
+import { insideOctagon, rectContains } from "./geom";
 import { layoutFor } from "./layouts";
+import { centreOf } from "./liftFrame";
 import { plateFor } from "./specialFloors";
 import type { FloorLayout } from "./types";
 
-/** Walkability of a point against a layout. */
-export function isWalkableIn(layout: FloorLayout, x: number, z: number, margin = BODY_MARGIN): boolean {
+/** Walkability of a point against a layout; `radius` is the clearance kept from walls and furniture. */
+export function isWalkableIn(layout: FloorLayout, x: number, z: number, radius = BODY_RADIUS): boolean {
   const { blockers, extensions } = layout.walkable;
-  if (!insideOctagon(x, z, margin, plateFor(layout.level)) && !extensions.some((r) => rectContains(r, x, z))) return false;
-  for (const b of blockers) if (rectContains(growRect(b.rect, margin), x, z)) return false;
+  if (!insideOctagon(x, z, radius, plateFor(layout.level)) && !extensions.some((r) => rectContains(r, x, z))) return false;
+  for (const b of blockers) {
+    const r = b.rect;
+    // A cheap reject first: most blockers are far away.
+    const reach = radius + (b.angle ? Math.max(r.x1 - r.x0, r.z1 - r.z0) : 0);
+    if (x < r.x0 - reach || x > r.x1 + reach || z < r.z0 - reach || z > r.z1 + reach) continue;
+    if (distanceToBlocker(b, x, z) < radius) return false;
+  }
   return true;
 }
 
-/** True when (x, z) is walkable on `level` at `seed`. `margin` is the clearance kept from walls. */
-export function isInteriorWalkable(x: number, z: number, level: number, seed: number, margin = BODY_MARGIN): boolean {
-  return isWalkableIn(layoutFor(level, seed), x, z, margin);
+/** True when (x, z) is walkable on `level` at `seed`. `radius` is the clearance kept from walls. */
+export function isInteriorWalkable(x: number, z: number, level: number, seed: number, radius = BODY_RADIUS): boolean {
+  return isWalkableIn(layoutFor(level, seed), x, z, radius);
 }
 
-/** Centre of the lift alcove: a safe place to put someone back. */
-const FALLBACK: readonly [number, number] = [0, 3.1];
 const SPIRAL_STEP = 0.25;
 const SPIRAL_RADIUS = 10;
 
 /**
  * The walkable point nearest to (x, z), searching outward on a 0.25 m grid up to 10 m, or the
- * centre of the lift alcove when there is none.
+ * centre of the Lift_Lobby when there is none.
  */
 export function nearestWalkable(x: number, z: number, level: number, seed: number): [number, number] {
   const layout = layoutFor(level, seed);
@@ -51,5 +58,5 @@ export function nearestWalkable(x: number, z: number, level: number, seed: numbe
     }
     if (best) return best;
   }
-  return [FALLBACK[0], FALLBACK[1]];
+  return centreOf(layout.liftLobby);
 }

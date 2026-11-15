@@ -1,6 +1,6 @@
-// The renderer and scene of the Canvas, handed to the development panel. Written by
+// The renderer, scene and camera of the Canvas, handed to the development panel. Written by
 // InteriorRuntime in development only; nothing reads it in a production build.
 
-import type { Scene, WebGLRenderer } from "three";
+import type { Camera, Scene, WebGLRenderer } from "three";
 
-export const devRenderer: { gl: WebGLRenderer | null; scene: Scene | null } = { gl: null, scene: null };
+export const devRenderer: { gl: WebGLRenderer | null; scene: Scene | null; camera: Camera | null } = { gl: null, scene: null, camera: null };

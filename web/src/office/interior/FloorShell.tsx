@@ -9,7 +9,8 @@
 
 import { useLayoutEffect, useMemo, useRef } from "react";
 import { Object3D, type InstancedMesh } from "three";
-import { CORE, ENTRANCE, ceilingY, floorY } from "./dimensions";
+import { ENTRANCE, ceilingY, floorY } from "./dimensions";
+import { liftFrameFor } from "./liftFrame";
 import { finishFor, floorMaterial } from "./floorTextures";
 import { growRect, insideOctagon, rectContains } from "./geom";
 import { panelPosts, wallLineCorners } from "./panelPosts";
@@ -25,7 +26,7 @@ const PANEL = { w: 1.2, d: 0.6, t: 0.03, step: 3.6 } as const;
 /** Centres of the ceiling light panels of a plate: a regular grid, clear of the Core and the glass. */
 export function lightPanels(plate: Plate): [number, number][] {
   const out: [number, number][] = [];
-  const core = growRect(CORE, 0.9);
+  const core = growRect(liftFrameFor(plate).core, 0.9);
   const n = Math.floor(plate.half / PANEL.step);
   for (let i = -n; i <= n; i++) {
     for (let j = -n; j <= n; j++) {
@@ -61,8 +62,8 @@ export function FloorShell({ plate, layout, theme, ceilingVisible = true }: Prop
     // The lobby keeps its doorway clear of posts.
     if (lobby) return panelPosts(plate).filter(([x, z]) => !(z > 0 && Math.abs(x) < ENTRANCE.porchHalf));
     if (!bigWindow) return panelPosts(plate);
-    const [a, b] = wallLineCorners(plate);
-    return panelPosts(plate, { skipSpan: { edge: "back", x0: a[0], x1: b[0] } });
+    const [, , , , a, b] = wallLineCorners(plate);
+    return panelPosts(plate, { skipSpan: { edge: "front", x0: a[0], x1: b[0] } });
   }, [plate, bigWindow, lobby]);
   // The lobby has the granite base course outside instead of sills, and a doorway in front.
   const sills = useMemo(() => (lobby ? null : sillGeometry(plate, bigWindow)), [plate, bigWindow, lobby]);

@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { place } from "../furniture";
 import { layoutFor, validateLayout } from "../layouts";
 import { specialLayout, validateSpecialLayout } from "../specialLayout";
+import { liftFrame } from "../liftFrame";
 import type { FloorLayout, Rect } from "../types";
 
 // Feature: hq-ceo-office-dollhouse-amenity, Property 6: Special layouts are valid, and the validator catches faults
@@ -37,7 +38,10 @@ const FAULTS: Fault[] = [
   {
     name: "a footprint moved into the Core",
     levels: [26, 27],
-    apply: (l) => setFootprint(l, firstOf(l, "plant"), { x0: -0.25, z0: -2.25, x1: 0.25, z1: -1.75 }),
+    apply: (l) => {
+      const z = liftFrame(l.level).core.z0 + 1;
+      setFootprint(l, firstOf(l, "plant"), { x0: 2.75, z0: z - 0.25, x1: 3.25, z1: z + 0.25 });
+    },
     message: /overlaps the Core/,
   },
   {
@@ -58,7 +62,7 @@ const FAULTS: Fault[] = [
   {
     name: "a footprint added to the lift aisle",
     levels: [26, 27],
-    apply: (l) => addFurniture(l, "chair", 0, 7),
+    apply: (l) => addFurniture(l, "chair", 0, (liftFrame(l.level).aisle.z0 + liftFrame(l.level).aisle.z1) / 2),
     message: /lift aisle/,
   },
   {
@@ -86,7 +90,7 @@ const FAULTS: Fault[] = [
   {
     name: "a zone approach walled in",
     levels: [27],
-    apply: (l) => addFurniture(l, "plant", 0, -5.4),
+    apply: (l) => addFurniture(l, "plant", 1.9, 3.9),
     message: /not reachable/,
   },
   {

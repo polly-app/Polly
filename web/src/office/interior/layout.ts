@@ -2,13 +2,15 @@
 // differently on every floor, inside fixed rules, so each floor looks like a new floor of the
 // same company. Pure: no React, Three.js or DOM imports.
 //
-// The fixed part, shared with the lobby: the Core with the lift, and the 8 cells around it.
-// A 1.8 m corridor runs all the way round the Core, and 2 m corridors run out to the glass
-// between the cells, so every module is reached the same way whatever the seed picks.
+// The fixed part, shared with the lobby: the Core with the lift against the back face (see
+// liftFrame.ts), and the 9 cells of the plate. A 1.8 m ring corridor runs round the centre
+// square, and 2 m corridors run out to the glass between the cells, so every module is reached
+// the same way whatever the seed picks.
 //
 // The seeded part:
-//  - The front cell (c12, facing the lift doors) is always the arrival area: a clear aisle out of
-//    the lift with seating either side, in one of two arrangements.
+//  - The back cell (c10) holds the Core; in front of the lift doors is the arrival lounge: a clear
+//    aisle from the doors to the ring corridor with seating either side, in one of two arrangements.
+//  - The centre square (c11) is the Commons: a lounge, a communal table or a coffee island.
 //  - The other 7 cells get 3 desk pods, the kitchen, a glass meeting room, and two of lounge,
 //    focus booths, a library corner or a second meeting room, shuffled.
 //  - Each module picks its own variant: pod size (4 or 6 desks) and direction, which nook sits by
@@ -19,24 +21,31 @@
 // share one design and the four corner cells another.
 
 import { mulberry32 } from "../world/noise";
-import { BODY_MARGIN, CORE, LIFT_LOBBY, MAX_LEVEL } from "./dimensions";
+import { BODY_RADIUS, MAX_LEVEL } from "./dimensions";
 import { furnitureBlockers, place, type Rot } from "./furniture";
 import { insideOctagon, rectInsideOctagon, rectsOverlap } from "./geom";
+import { boundsOf } from "./footprint";
 import { isWalkableIn } from "./interiorWalkable";
+import { centreOf, liftFrame } from "./liftFrame";
 import { CELL_IDS, CELL_RECTS, clearHeight, coreBlockers } from "./shell";
+import { PLATES } from "./specialFloors";
 import type { Blocker, Desk, DeskId, FloorLayout, FurnitureType, GridCellId, Placement, Rect, Spot, ZoneType } from "./types";
 
 type Q = 0 | 1 | 2 | 3;
 type Box = { u0: number; u1: number; v0: number; v1: number };
 type Rng = () => number;
 
-export type ModuleKind = "desks" | "kitchen" | "meeting" | "lounge" | "focus" | "library" | "arrival";
+export type ModuleKind = "desks" | "kitchen" | "meeting" | "lounge" | "focus" | "library" | "arrival" | "commons";
 
 /** Height of the glass walls of the meeting rooms. */
 export const GLASS_WALL_H = 2.6;
 const GLASS_T = 0.08;
-/** The corridor kept clear round the Core: everything starts this far from the tower centre. */
+/** Clearance round an agent's approach point (wider than the body radius: agents path on a 0.25 m grid). */
+const APPROACH_CLEARANCE = 0.4;
+/** The ring corridor round the centre square: the outer modules start this far from the tower centre. */
 const RING = 6.3;
+/** The centre square (the Commons) is |x|, |z| <= 4.5; its pieces keep 0.6 m from its edge. */
+const COMMONS_HALF = 3.9;
 /** The 2 m corridors between cells: an edge module stays within |u| <= 4.3. */
 const EDGE_HALF = 4.3;
 /** Furniture stays this far from the glass line. */
@@ -46,8 +55,13 @@ const CORNER_END = 13.0;
 
 const EDGE_CELLS: readonly [GridCellId, Q][] = [["c12", 0], ["c21", 1], ["c10", 2], ["c01", 3]];
 const CORNER_CELLS: readonly [GridCellId, Q][] = [["c22", 0], ["c20", 1], ["c00", 2], ["c02", 3]];
+/** The cells that take a seeded module (all but the lift cell and the centre square). */
+type ModuleCell = Exclude<GridCellId, "c10" | "c11">;
+const MODULE_CELLS: readonly ModuleCell[] = ["c21", "c12", "c01", "c22", "c20", "c00", "c02"];
 /** Desk ordinals run through the pods in this cell order: nearest the lift first. */
-const DESK_ORDER: readonly GridCellId[] = ["c21", "c01", "c22", "c02", "c20", "c00", "c10"];
+const DESK_ORDER: readonly GridCellId[] = ["c00", "c20", "c01", "c21", "c02", "c22", "c12"];
+/** The office floors' lift: they all sit on Plate_0. */
+const LIFT = liftFrame(1);
 
 const COS = [1, 0, -1, 0] as const;
 const SIN = [0, 1, 0, -1] as const;
@@ -290,9 +304,10 @@ function lounge(b: CellBuilder, box: Box, edge: boolean, rng: Rng): void {
   b.type = "lounge";
   const c: [number, number] = edge ? [0, box.v0 + 4.0] : [(box.u0 + box.u1) / 2, (box.v0 + box.v1) / 2];
   const [u, v] = c;
-  b.put(rng() < 0.5 ? "rug" : "rugAlt", u, v + 0.2, 0);
-  b.put("coffeeTable", u, v - 0.2, 0);
-  sofa(b, u, v + 1.5, 2);
+  b.put(rng() < 0.5 ? "rug" : "rugAlt", u, v + 0.3, 0);
+  // A walking gap of 1.25 m between the sofa and the table, so agents reach the sofa seats.
+  b.put("coffeeTable", u, v - 0.25, 0);
+  sofa(b, u, v + 1.75, 2);
   armchair(b, u - 1.75, v - 0.1, 1);
   armchair(b, u + 1.75, v - 0.1, 3);
   if (edge) {
@@ -349,32 +364,73 @@ function library(b: CellBuilder, box: Box, edge: boolean, rng: Rng): void {
   }
 }
 
-/** The arrival area in front of the lift doors (cell c12, the frame is the plain local frame). */
+/**
+ * The arrival lounge in front of the lift doors (cell c10; in its frame v runs from the ring
+ * corridor at 6.3 to the Core front at 12.5). The aisle |u| < 1.6 stays clear from the doors to
+ * the ring, with a rug in it, and seating faces in from either side.
+ */
 function arrival(b: CellBuilder, rng: Rng): void {
   b.type = "arrival";
-  // The aisle |u| < 1.6 stays clear from the lift all the way to the glass. A rug lies in it.
-  b.put("rugAlt", 0, 11.6, 1);
-  b.put("tallPlant", -3.4, 6.9, 0);
-  b.put("tallPlant", 3.4, 6.9, 0);
+  b.put("rugAlt", 0, 8.4, 1);
+  b.put("tallPlant", -3.6, 6.9, 0);
+  b.put("tallPlant", 3.6, 6.9, 0);
   if (rng() < 0.5) {
-    sofa(b, -3.55, 10.2, 1);
-    sofa(b, 3.55, 10.2, 3);
-    b.put("planter", -3.6, 14.6, 1);
-    b.put("planter", 3.6, 14.6, 1);
+    sofa(b, -3.55, 9.0, 1);
+    sofa(b, 3.55, 9.0, 3);
+    b.put("planter", -3.6, 11.5, 1);
+    b.put("planter", 3.6, 11.5, 1);
   } else {
-    armchair(b, -3.4, 9.4, 1);
-    armchair(b, -3.4, 10.7, 1);
-    armchair(b, 3.4, 9.4, 3);
-    armchair(b, 3.4, 10.7, 3);
-    b.put("shelf", -3.95, 13.4, 1);
-    b.put("shelf", 3.95, 13.4, 3);
+    armchair(b, -3.4, 8.3, 1);
+    armchair(b, -3.4, 9.6, 1);
+    armchair(b, 3.4, 8.3, 3);
+    armchair(b, 3.4, 9.6, 3);
+    b.put("shelf", -3.95, 11.45, 1);
+    b.put("shelf", 3.95, 11.45, 3);
   }
-  b.put("plant", -3.6, 15.7, 0);
-  b.put("plant", 3.6, 15.7, 0);
+}
+
+/**
+ * The Commons in the centre square (cell c11, the plain local frame): the first thing seen when
+ * the lift doors open. Its pieces stay within |x|, |z| <= 3.9, so the ring corridor stays clear.
+ */
+function commons(b: CellBuilder, rng: Rng): void {
+  b.type = "commons";
+  const c = COMMONS_HALF - 0.45;
+  for (const [x, z] of [[-c, -c], [c, -c], [-c, c], [c, c]] as const) b.put("tallPlant", x, z, 0);
+  switch (pick(rng, ["lounge", "table", "coffee"] as const)) {
+    case "lounge":
+      b.put(rng() < 0.5 ? "rug" : "rugAlt", 0, 0, 1);
+      b.put("coffeeTable", 0, 0, 1);
+      sofa(b, -1.55, 0, 1);
+      sofa(b, 1.55, 0, 3);
+      armchair(b, 0, 2.15, 2);
+      break;
+    case "table":
+      // A communal table: two tables end to end, eight chairs, pendants over it.
+      for (const x of [-0.81, 0.81]) b.put("diningTable", x, 0, 0);
+      for (const x of [-1.2, -0.4, 0.4, 1.2]) {
+        b.put("chair", x, -0.8, 0);
+        b.seat(x, -0.8, 0, 0.47, 0);
+        b.put("chair", x, 0.8, 2);
+        b.seat(x, 0.8, 2, 0.47, 0);
+      }
+      b.put("planter", 0, 2.6, 0);
+      break;
+    case "coffee":
+      // A coffee island with stools on its far side, and two lounge chairs round a low table.
+      b.put("kitchenCounter", 0, -1.2, 0);
+      for (const x of [-0.8, 0, 0.8]) b.put("stool", x, -0.45, 2);
+      b.stand(-0.4, -2.05, 0);
+      b.put("rugAlt", 0, 2.0, 0);
+      b.put("coffeeTable", 0, 2.0, 0);
+      armchair(b, -1.2, 2.0, 1);
+      armchair(b, 1.2, 2.0, 3);
+      break;
+  }
 }
 
 type ModuleFn = (b: CellBuilder, box: Box, edge: boolean, rng: Rng) => void;
-const MODULES: Record<Exclude<ModuleKind, "arrival">, ModuleFn> = { desks, kitchen, meeting, lounge, focus, library };
+const MODULES: Record<Exclude<ModuleKind, "arrival" | "commons">, ModuleFn> = { desks, kitchen, meeting, lounge, focus, library };
 
 // --- The floor --------------------------------------------------------------------------------
 
@@ -382,19 +438,18 @@ const MODULES: Record<Exclude<ModuleKind, "arrival">, ModuleFn> = { desks, kitch
 /** The seeded random source of a floor. */
 export const floorRng = (seed: number, level: number): Rng => mulberry32(Math.imul(seed, 0x9e3779b1) ^ Math.imul(level, 0x85ebca6b));
 
-/** Which module goes in which of the 7 cells around the arrival area, for a seed and level. */
-export function moduleAssignment(rng: Rng): Record<Exclude<GridCellId, "c12">, Exclude<ModuleKind, "arrival">> {
+/** Which module goes in which of the 7 module cells, for a seed and level. */
+export function moduleAssignment(rng: Rng): Record<ModuleCell, Exclude<ModuleKind, "arrival" | "commons">> {
   const extras = ["lounge", "focus", "library", "meeting"] as const;
   const first = pick(rng, extras);
   const second = pick(rng, extras.filter((e) => e !== first));
-  const kinds: Exclude<ModuleKind, "arrival">[] = ["desks", "desks", "desks", "kitchen", "meeting", first, second];
+  const kinds: Exclude<ModuleKind, "arrival" | "commons">[] = ["desks", "desks", "desks", "kitchen", "meeting", first, second];
   // Fisher-Yates with the floor's own random source.
   for (let i = kinds.length - 1; i > 0; i--) {
     const j = Math.floor(rng() * (i + 1));
     [kinds[i], kinds[j]] = [kinds[j], kinds[i]];
   }
-  const cells: Exclude<GridCellId, "c12">[] = ["c21", "c10", "c01", "c22", "c20", "c00", "c02"];
-  return Object.fromEntries(cells.map((c, i) => [c, kinds[i]])) as Record<Exclude<GridCellId, "c12">, Exclude<ModuleKind, "arrival">>;
+  return Object.fromEntries(MODULE_CELLS.map((c, i) => [c, kinds[i]])) as Record<ModuleCell, Exclude<ModuleKind, "arrival" | "commons">>;
 }
 
 /**
@@ -429,15 +484,18 @@ export function layoutFloor(seed: number, level: number): FloorLayout {
 
   for (const [cell, q] of EDGE_CELLS) {
     const b = new CellBuilder(cell, q);
-    if (cell === "c12") arrival(b, rng);
-    else MODULES[assignment[cell as Exclude<GridCellId, "c12">]](b, { u0: -EDGE_HALF, u1: EDGE_HALF, v0: RING, v1: OUTER }, true, rng);
+    if (cell === "c10") arrival(b, rng);
+    else MODULES[assignment[cell as ModuleCell]](b, { u0: -EDGE_HALF, u1: EDGE_HALF, v0: RING, v1: OUTER }, true, rng);
     builders.push(b);
   }
   for (const [cell, q] of CORNER_CELLS) {
     const b = new CellBuilder(cell, q);
-    MODULES[assignment[cell as Exclude<GridCellId, "c12">]](b, { u0: RING, u1: CORNER_END, v0: RING, v1: CORNER_END }, false, rng);
+    MODULES[assignment[cell as ModuleCell]](b, { u0: RING, u1: CORNER_END, v0: RING, v1: CORNER_END }, false, rng);
     builders.push(b);
   }
+  const centre = new CellBuilder("c11", 0);
+  commons(centre, rng);
+  builders.push(centre);
 
   const furniture = builders.flatMap((b) => b.items);
   const walls = builders.flatMap((b) => b.walls);
@@ -451,8 +509,8 @@ export function layoutFloor(seed: number, level: number): FloorLayout {
     }),
     furniture,
     desks: [],
-    walkable: { blockers: [...coreBlockers(height), ...walls, ...furnitureBlockers(furniture)], extensions: [] },
-    liftLobby: { ...LIFT_LOBBY },
+    walkable: { blockers: [...coreBlockers(LIFT, height), ...walls, ...furnitureBlockers(furniture)], extensions: [] },
+    liftLobby: { ...LIFT.liftLobby },
   };
 
   // Desks, numbered through the pods nearest the lift first.
@@ -465,9 +523,10 @@ export function layoutFloor(seed: number, level: number): FloorLayout {
       deskList.push({ ...d, ordinal, id: `L${level}-D${String(ordinal).padStart(2, "0")}` as DeskId });
     }
   }
-  // Spots, each with an approach point; a spot nobody can reach is dropped.
+  // Spots, each with an approach point; a spot nobody can reach is dropped. Agents walk on a coarser
+  // grid than the player, so their approach points keep a wider clearance than the body radius.
   const reach = reachable(base);
-  const ok = (x: number, z: number) => isWalkableIn(base, x, z) && reach(x, z);
+  const ok = (x: number, z: number) => isWalkableIn(base, x, z, APPROACH_CLEARANCE) && reach(x, z);
   const spots: Spot[] = [];
   for (const b of builders)
     for (const s of b.spots) {
@@ -479,31 +538,35 @@ export function layoutFloor(seed: number, level: number): FloorLayout {
 
 // --- Checks -----------------------------------------------------------------------------------
 
-/** The aisle out of the lift that office floors keep clear of furniture. */
-export const ARRIVAL_AISLE: Rect = { x0: -1.6, z0: CORE.z1, x1: 1.6, z1: OUTER };
+/** The aisle out of the lift, from the Core front to the ring corridor, that office floors keep clear. */
+export const ARRIVAL_AISLE: Rect = { x0: -1.6, z0: LIFT.core.z1, x1: 1.6, z1: -RING };
 const REACH_STEP = 0.2;
 
 /**
- * Grid points reachable from the lift alcove, at body margin, as a lookup. The blockers are
- * rasterised onto the grid once (instead of testing every blocker at every point), which keeps a
- * whole floor's check to a couple of milliseconds.
+ * Grid points reachable from the lift lobby by a body of BODY_RADIUS, as a lookup. The blockers
+ * are rasterised onto the grid once (instead of testing every blocker at every point), which keeps
+ * a whole floor's check to a couple of milliseconds. Each blocker is grown by the radius as a
+ * square, so the check is a little stricter than the real (round) body.
  */
 function reachable(layout: FloorLayout): (x: number, z: number) => boolean {
   const o = -17.2;
+  const r = BODY_RADIUS;
   const n = Math.ceil((2 * -o) / REACH_STEP) + 1;
   const blocked = new Uint8Array(n * n);
   for (let i = 0; i < n; i++)
-    for (let j = 0; j < n; j++) if (!insideOctagon(o + i * REACH_STEP, o + j * REACH_STEP, BODY_MARGIN)) blocked[i * n + j] = 1;
+    for (let j = 0; j < n; j++) if (!insideOctagon(o + i * REACH_STEP, o + j * REACH_STEP, r, PLATES[0])) blocked[i * n + j] = 1;
   const clampI = (v: number) => Math.min(Math.max(v, 0), n - 1);
-  for (const { rect } of layout.walkable.blockers) {
-    const i0 = clampI(Math.ceil((rect.x0 - BODY_MARGIN - o) / REACH_STEP - 1e-9));
-    const i1 = clampI(Math.floor((rect.x1 + BODY_MARGIN - o) / REACH_STEP + 1e-9));
-    const j0 = clampI(Math.ceil((rect.z0 - BODY_MARGIN - o) / REACH_STEP - 1e-9));
-    const j1 = clampI(Math.floor((rect.z1 + BODY_MARGIN - o) / REACH_STEP + 1e-9));
+  for (const b of layout.walkable.blockers) {
+    const rect = boundsOf(b);
+    const i0 = clampI(Math.ceil((rect.x0 - r - o) / REACH_STEP - 1e-9));
+    const i1 = clampI(Math.floor((rect.x1 + r - o) / REACH_STEP + 1e-9));
+    const j0 = clampI(Math.ceil((rect.z0 - r - o) / REACH_STEP - 1e-9));
+    const j1 = clampI(Math.floor((rect.z1 + r - o) / REACH_STEP + 1e-9));
     for (let i = i0; i <= i1; i++) blocked.fill(1, i * n + j0, i * n + j1 + 1);
   }
   const seen = new Uint8Array(n * n);
-  const start = Math.round((0 - o) / REACH_STEP) * n + Math.round((3.1 - o) / REACH_STEP);
+  const [sx, sz] = centreOf(layout.liftLobby);
+  const start = Math.round((sx - o) / REACH_STEP) * n + Math.round((sz - o) / REACH_STEP);
   const stack = [start];
   seen[start] = 1;
   while (stack.length) {
@@ -540,7 +603,8 @@ export function validateOfficeLayout(layout: FloorLayout): string[] {
   for (const p of layout.furniture) {
     const f = p.footprint ?? { x0: p.x, z0: p.z, x1: p.x, z1: p.z };
     if (!rectInsideOctagon(f)) out.push(`${p.type} at (${p.x}, ${p.z}) leaves the floor`);
-    if (p.footprint && rectsOverlap(p.footprint, CORE)) out.push(`${p.type} at (${p.x}, ${p.z}) overlaps the Core`);
+    if (p.footprint && rectsOverlap(p.footprint, LIFT.core)) out.push(`${p.type} at (${p.x}, ${p.z}) overlaps the Core`);
+    if (p.footprint && rectsOverlap(p.footprint, LIFT.liftLobby)) out.push(`${p.type} at (${p.x}, ${p.z}) blocks the lift lobby`);
     if (p.footprint && rectsOverlap(p.footprint, ARRIVAL_AISLE)) out.push(`${p.type} at (${p.x}, ${p.z}) blocks the arrival aisle`);
   }
   for (let i = 0; i < blocking.length; i++)
@@ -557,7 +621,10 @@ export function validateOfficeLayout(layout: FloorLayout): string[] {
   if (layout.desks.length < 12 || layout.desks.length > 18) out.push(`a floor seats 12 to 18, not ${layout.desks.length}`);
   const ids = new Set(layout.desks.map((d) => d.id));
   if (ids.size !== layout.desks.length) out.push("desk ids repeat");
+  if ((types.get("commons") ?? 0) !== 1) out.push("a floor needs its Commons");
   const reach = reachable(layout);
+  const [lx, lz] = centreOf(layout.liftLobby);
+  if (!reach(lx, lz) || !isWalkableIn(layout, lx, lz)) out.push("the lift lobby is not walkable");
   for (const d of layout.desks) {
     if (!insideOctagon(d.seat[0], d.seat[1])) out.push(`desk ${d.id} seat leaves the floor`);
     if (!reach(d.approach[0], d.approach[1])) out.push(`desk ${d.id} cannot be reached from the lift`);

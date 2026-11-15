@@ -6,17 +6,18 @@
 // piece faces its local +z (rot 0 faces +z, 1 faces +x, 2 faces -z, 3 faces -x). Sizes come from
 // `FURNITURE_SIZE`, the single source of footprints.
 
-import { CORE, LIFT_LOBBY } from "./dimensions";
+import { boundsOf } from "./footprint";
 import { furnitureBlockers, place, type Rot } from "./furniture";
 import { growRect, insideOctagon, rectContains, rectInsideOctagon, rectsOverlap } from "./geom";
+import { liftFrame } from "./liftFrame";
 import { wallLineCorners } from "./panelPosts";
 import { clearHeight, coreBlockers } from "./shell";
-import { AMENITY_LEVEL, CEO_LEVEL, isSpecialLevel, LIFT_AISLE, plateFor, PLATES, type SpecialLevel } from "./specialFloors";
+import { AMENITY_LEVEL, CEO_LEVEL, isSpecialLevel, plateFor, PLATES, type SpecialLevel } from "./specialFloors";
 import type { Blocker, CellId, FloorLayout, Placement, Rect, SpecialZoneId } from "./types";
 
-/** Height and thickness of the interior partition walls of the Amenity floor. */
+/** Height and thickness of the interior glass partitions of the Amenity floor. */
 export const PARTITION_HEIGHT = 2.7;
-export const PARTITION_THICKNESS = 0.15;
+export const PARTITION_THICKNESS = 0.1;
 /** The line (x) of the meeting-room door wall, and the narrowest doorway the validator accepts. */
 export const DOOR_LINE_X = -6.5;
 export const MIN_DOORWAY = 1.4;
@@ -31,35 +32,75 @@ type Zone = FloorLayout["zones"][number];
 
 const rect = (x0: number, z0: number, x1: number, z1: number): Rect => ({ x0, z0, x1, z1 });
 
-/** The Big_Window of the CEO office: the whole back face of Plate_2, between its two end posts. */
+/**
+ * The Big_Window of the CEO office: the whole front face of Plate_2 (toward the plaza and the
+ * city), between its two end posts. The back face holds the Core.
+ */
 export function bigWindowSpan(): { x0: number; x1: number; z: number } {
-  const [a, b] = wallLineCorners(PLATES[2]);
-  return { x0: a[0], x1: b[0], z: a[1] };
+  const [, , , , a, b] = wallLineCorners(PLATES[2]);
+  return { x0: Math.min(a[0], b[0]), x1: Math.max(a[0], b[0]), z: a[1] };
 }
 
 // --- CEO office (level 27) -------------------------------------------------------------------
 
+/**
+ * The CEO suite. The lift opens on the back face; across the room the CEO sits at the L-desk with
+ * the Big_Window and the city behind, facing the lift, two leather guest chairs in front. West: a
+ * lounge facing the Wall_Screen (leather sofa, two lounge chairs angled in, a rug, a coffee table,
+ * a side table). East: a meeting table for six with a credenza against the glass. Bookcases on
+ * both side faces of the Core, a reading chair and a credenza in the back corners, plants.
+ */
 function ceoFurniture(): Placement[] {
-  const p = (type: Placement["type"], x: number, z: number, rot: Rot, cell: CellId) => place(type, x, z, rot, cell);
-  return [
-    // The CEO sits with the Big_Window and the city behind, facing the room.
-    p("executiveDesk", 0, -7.6, 0, "executive"),
-    p("executiveChair", 0, -8.07, 0, "executive"),
-    p("monitor", 0.15, -6.92, 2, "executive"),
-    p("sofa", -5.45, 0, 3, "lounge"),
-    p("sofa", -7.6, 2.4, 2, "lounge"),
-    p("coffeeTable", -7.6, 0, 1, "lounge"),
+  const p = (type: Placement["type"], x: number, z: number, rot: Rot, cell: CellId, yaw?: number) => place(type, x, z, rot, cell, yaw);
+  const out: Placement[] = [
+    // Executive desk, the CEO facing -z (the room and the lift) with the window behind.
+    p("rug", 0, 5.4, 0, "executive"),
+    p("executiveDesk", 0, 6.7, 2, "executive"),
+    p("executiveChair", 0, 7.17, 2, "executive"),
+    p("monitor", -0.15, 6.02, 0, "executive"),
+    p("guestChair", -0.78, 4.5, 0, "executive", 0.2),
+    p("guestChair", 0.78, 4.5, 0, "executive", -0.2),
+    p("tallPlant", -5.2, 8.6, 0, "executive"),
+    p("tallPlant", 5.2, 8.6, 0, "executive"),
+    // Lounge, facing the screen wall in front of the west glass.
     p("wallScreen", -10.03, 0, 1, "lounge"),
-    p("plant", 5.2, 8.6, 0, "common"),
-    p("plant", -5.2, 8.6, 0, "common"),
-    p("plant", 8, -7, 0, "common"),
-    p("plant", -8, -7, 0, "common"),
+    p("rug", -7.3, 0, 1, "lounge"),
+    p("leatherSofa", -5.6, 0, 3, "lounge"),
+    p("coffeeTable", -7.4, 0, 1, "lounge"),
+    p("loungeChair", -7.7, -2.15, 0, "lounge", -0.35),
+    p("loungeChair", -7.7, 2.15, 2, "lounge", Math.PI + 0.35),
+    p("sideTable", -5.6, 1.6, 0, "lounge"),
+    p("plant", -9.0, -3.3, 0, "lounge"),
+    // Meeting table for six, a credenza against the east glass.
+    p("rugAlt", 6.6, 1.0, 1, "boardroom"),
+    p("meetingTable", 6.6, 1.0, 1, "boardroom"),
+    p("credenza", 9.6, 1.0, 3, "boardroom"),
+    p("plant", 9.0, -2.4, 0, "boardroom"),
+    // The library either side of the Core.
+    p("bookcase", -4.23, -8.9, 3, "library"),
+    p("bookcase", -4.23, -7.6, 3, "library"),
+    p("bookcase", 4.23, -8.9, 1, "library"),
+    p("bookcase", 4.23, -7.6, 1, "library"),
+    p("credenza", -5.1, -9.82, 0, "library"),
+    p("tallPlant", -7.0, -7.9, 0, "library"),
+    p("loungeChair", 6.4, -7.0, 0, "library", -0.6),
+    p("sideTable", 7.4, -7.9, 0, "library"),
+    p("tallPlant", 5.4, -9.2, 0, "library"),
   ];
+  for (const z of [0.2, 1.0, 1.8]) {
+    out.push(p("chair", 5.62, z, 1, "boardroom"));
+    out.push(p("chair", 7.58, z, 3, "boardroom"));
+  }
+  out.push(p("chair", 6.6, -0.6, 0, "boardroom"));
+  out.push(p("chair", 6.6, 2.6, 2, "boardroom"));
+  return out;
 }
 
 const ceoZones = (): Zone[] => [
-  { cell: "executive", type: "executive", rect: rect(-3, -9.6, 3, -5), approach: [0, -5.4] },
-  { cell: "lounge", type: "lounge", rect: rect(-10.1, -3.4, -5, 3.4), approach: [-8.2, -1.8] },
+  { cell: "executive", type: "executive", rect: rect(-3.2, 3.6, 3.2, 9.8), approach: [1.9, 3.9] },
+  { cell: "lounge", type: "lounge", rect: rect(-10.0, -3.4, -4.6, 3.4), approach: [-4.9, -2.4] },
+  { cell: "boardroom", type: "meetingRoom", rect: rect(4.6, -1.4, 9.95, 3.4), approach: [4.95, -1.0] },
+  { cell: "library", type: "library", rect: rect(4.0, -10.0, 8.2, -5.9), approach: [5.0, -6.2] },
 ];
 
 // --- Amenity floor (level 26) ----------------------------------------------------------------
@@ -69,9 +110,13 @@ const wall = (x0: number, z0: number, x1: number, z1: number): Blocker => ({
   height: PARTITION_HEIGHT,
   kind: "wall",
   partition: true,
+  glass: true,
 });
 
-/** Two meeting rooms on the west side: end walls, a cross wall and a door wall with two 1.6 m doorways. */
+/**
+ * Two glass meeting rooms on the west side: end walls, a cross wall and a door wall with two
+ * 1.6 m doorways. Every wall is glass.
+ */
 function amenityPartitions(): Blocker[] {
   const t = PARTITION_THICKNESS / 2;
   const west = -13.4;
@@ -90,15 +135,19 @@ function amenityFurniture(): Placement[] {
   const out: Placement[] = [];
   const add = (type: Placement["type"], x: number, z: number, rot: Rot, cell: CellId) => out.push(place(type, x, z, rot, cell));
 
-  // Cafeteria: a counter line at the back and three tables with four chairs each.
-  for (const x of [-2.6, 0, 2.6]) add("kitchenCounter", x, -12, 0, "cafeteria");
+  // Cafeteria, at the front by the windows: a servery of three counters facing the windows, and
+  // three tables with four chairs each.
+  for (const x of [-2.6, 0, 2.6]) add("kitchenCounter", x, 5.9, 0, "cafeteria");
+  add("fridge", 4.2, 5.92, 0, "cafeteria");
   for (const x of [-5.2, 0, 5.2]) {
-    add("diningTable", x, -8.8, 0, "cafeteria");
-    add("chair", x - 0.45, -8.8 - 0.85, 0, "cafeteria"); // north side, faces the table (+z)
-    add("chair", x + 0.45, -8.8 - 0.85, 0, "cafeteria");
-    add("chair", x - 0.45, -8.8 + 0.85, 2, "cafeteria"); // south side, faces -z
-    add("chair", x + 0.45, -8.8 + 0.85, 2, "cafeteria");
+    add("diningTable", x, 9.6, 0, "cafeteria");
+    add("chair", x - 0.45, 9.6 - 0.85, 0, "cafeteria"); // north side, faces the table (+z)
+    add("chair", x + 0.45, 9.6 - 0.85, 0, "cafeteria");
+    add("chair", x - 0.45, 9.6 + 0.85, 2, "cafeteria"); // south side, faces -z
+    add("chair", x + 0.45, 9.6 + 0.85, 2, "cafeteria");
   }
+  add("tallPlant", -7.6, 6.2, 0, "cafeteria");
+  add("tallPlant", 7.6, 6.2, 0, "cafeteria");
 
   // Meeting rooms A (north) and B (south, mirrored): one table and six chairs each.
   for (const [cell, zc] of [["meetingA", -2.5], ["meetingB", 2.5]] as const) {
@@ -114,17 +163,30 @@ function amenityFurniture(): Placement[] {
   for (const z of [-2.8, -1.6, 1.6, 2.8]) add("arcadeCabinet", 12.8, z, 3, "gameRoom");
   add("sofa", 7.7, -3.4, 1, "gameRoom");
 
-  // Common area at the front.
-  for (const [x, z] of [[6, 10], [-6, 10], [9, 7], [-9, 7]] as const) add("plant", x, z, 0, "common");
+  // The common lounge in the middle, past the lift aisle.
+  add("rug", 0, 0.9, 0, "common");
+  add("sofa", 0, 2.55, 2, "common");
+  add("coffeeTable", 0, 0.9, 0, "common");
+  add("armchair", -1.95, 0.7, 1, "common");
+  add("armchair", 1.95, 0.7, 3, "common");
+  add("tallPlant", -4.6, 3.6, 0, "common");
+  add("tallPlant", 4.6, 3.6, 0, "common");
+  add("plant", -4.6, -2.6, 0, "common");
+  add("plant", 4.6, -2.6, 0, "common");
+  // Either side of the Core: planters along its side faces and a tall plant by the glass.
+  for (const s of [-1, 1]) {
+    add("planter", s * 4.5, -11.3, 1, "common");
+    add("tallPlant", s * 7.2, -11.6, 0, "common");
+  }
   return out;
 }
 
 const amenityZones = (): Zone[] => [
-  { cell: "cafeteria", type: "cafeteria", rect: rect(-8, -12.6, 8, -5.6), approach: [0, -6.4] },
+  { cell: "cafeteria", type: "cafeteria", rect: rect(-8, 5.3, 8, 12.6), approach: [0, 7.4] },
   { cell: "meetingA", type: "meetingRoom", rect: rect(-13.3, -4.85, -6.65, -0.15), approach: [-7.4, -2.5] },
   { cell: "meetingB", type: "meetingRoom", rect: rect(-13.3, 0.15, -6.65, 4.85), approach: [-7.4, 2.5] },
   { cell: "gameRoom", type: "gameRoom", rect: rect(6.9, -5, 13.3, 5), approach: [7.9, 0] },
-  { cell: "common", type: "open", rect: rect(-10, 5.2, 10, 12.8) },
+  { cell: "common", type: "open", rect: rect(-5.6, -3.4, 5.6, 4.6) },
 ];
 
 // --- Layouts ---------------------------------------------------------------------------------
@@ -134,6 +196,7 @@ export function specialLayout(level: SpecialLevel): FloorLayout {
   if (!isSpecialLevel(level)) throw new RangeError(`specialLayout: level ${level} is not a special level`);
   const amenity = level === AMENITY_LEVEL;
   const furniture = amenity ? amenityFurniture() : ceoFurniture();
+  const lift = liftFrame(level);
   return {
     level,
     seed: 0,
@@ -141,10 +204,10 @@ export function specialLayout(level: SpecialLevel): FloorLayout {
     furniture,
     desks: [],
     walkable: {
-      blockers: [...coreBlockers(clearHeight(level)), ...(amenity ? amenityPartitions() : []), ...furnitureBlockers(furniture)],
+      blockers: [...coreBlockers(lift, clearHeight(level)), ...(amenity ? amenityPartitions() : []), ...furnitureBlockers(furniture)],
       extensions: [],
     },
-    liftLobby: { ...LIFT_LOBBY },
+    liftLobby: { ...lift.liftLobby },
   };
 }
 
@@ -160,7 +223,7 @@ function reach(layout: FloorLayout, from: readonly [number, number], targets: re
   const n = Math.ceil((2 * bound) / REACH_STEP) + 1;
   const at = (i: number) => -bound + i * REACH_STEP;
   const index = (v: number) => Math.round((v + bound) / REACH_STEP);
-  const grown = layout.walkable.blockers.map((b) => growRect(b.rect, REACH_MARGIN));
+  const grown = layout.walkable.blockers.map((b) => growRect(boundsOf(b), REACH_MARGIN));
   const free = new Uint8Array(n * n);
   for (let i = 0; i < n; i++) {
     for (let j = 0; j < n; j++) free[i * n + j] = insideOctagon(at(i), at(j), REACH_MARGIN, plate) ? 1 : 0;
@@ -218,7 +281,7 @@ export function doorwayWidth(partitions: readonly Blocker[], room: Rect): number
 
 /**
  * Violations of a special layout, as readable messages. An empty list means the layout is valid:
- * footprints inside the plate octagon, clear of the Core, of each other and of `LIFT_AISLE`;
+ * footprints inside the plate octagon, clear of the Core, of each other and of the lift aisle;
  * every zone approach point reachable from the Lift_Lobby; named zones that do not overlap; the
  * partitions and the content counts of the two floors; and no desks.
  */
@@ -227,31 +290,36 @@ export function validateSpecialLayout(layout: FloorLayout): string[] {
   if (!isSpecialLevel(layout.level)) return [`level ${layout.level} is not a special level`];
   const level = layout.level;
   const plate = plateFor(level);
+  const lift = liftFrame(level);
   const { blockers, extensions } = layout.walkable;
 
   if (layout.desks.length !== 0) out.push(`desks must be empty, found ${layout.desks.length}`);
   if (extensions.length !== 0) out.push("special floors have no walkable extensions");
 
-  // Footprints. Furniture blockers must mirror the placements, one for one, in order.
+  // Footprints. Furniture blockers must mirror the placements' visual footprints, one for one, in
+  // order; the nominal footprints must stay inside the plate, clear of the Core, the lift aisle,
+  // the partitions and each other.
   const furnitureBlocks = blockers.filter((b) => b.kind === "furniture");
-  const withFootprint = layout.furniture.filter((f) => f.footprint);
+  const expected = furnitureBlockers(layout.furniture);
   if (
-    furnitureBlocks.length !== withFootprint.length ||
-    furnitureBlocks.some((b, i) => !sameRect(b.rect, withFootprint[i].footprint as Rect))
+    furnitureBlocks.length !== expected.length ||
+    furnitureBlocks.some((b, i) => !sameRect(b.rect, expected[i].rect) || (b.angle ?? 0) !== (expected[i].angle ?? 0))
   ) {
     out.push("furniture blockers do not match the placement footprints");
   }
   const partitions = blockers.filter((b) => b.partition);
-  furnitureBlocks.forEach((b, i) => {
-    const name = `furniture block ${i} ${fmt(b.rect)}`;
-    if (!rectInsideOctagon(b.rect, 0, plate)) out.push(`${name} lies outside the plate octagon`);
-    if (rectsOverlap(b.rect, CORE)) out.push(`${name} overlaps the Core`);
-    if (rectsOverlap(b.rect, LIFT_AISLE)) out.push(`${name} is in the lift aisle`);
-    for (let j = i + 1; j < furnitureBlocks.length; j++) {
-      if (rectsOverlap(b.rect, furnitureBlocks[j].rect)) out.push(`${name} overlaps furniture block ${j}`);
+  const footprints = layout.furniture.filter((f) => f.footprint).map((f) => f.footprint as Rect);
+  footprints.forEach((r, i) => {
+    const name = `furniture block ${i} ${fmt(r)}`;
+    if (!rectInsideOctagon(r, 0, plate)) out.push(`${name} lies outside the plate octagon`);
+    if (rectsOverlap(r, lift.core)) out.push(`${name} overlaps the Core`);
+    if (rectsOverlap(r, lift.aisle)) out.push(`${name} is in the lift aisle`);
+    if (rectsOverlap(r, lift.liftLobby)) out.push(`${name} is in the Lift_Lobby`);
+    for (let j = i + 1; j < footprints.length; j++) {
+      if (rectsOverlap(r, footprints[j])) out.push(`${name} overlaps furniture block ${j}`);
     }
     partitions.forEach((p, k) => {
-      if (rectsOverlap(b.rect, p.rect)) out.push(`${name} overlaps partition ${k}`);
+      if (rectsOverlap(r, p.rect)) out.push(`${name} overlaps partition ${k}`);
     });
   });
 
@@ -259,14 +327,15 @@ export function validateSpecialLayout(layout: FloorLayout): string[] {
   partitions.forEach((p, k) => {
     if (p.kind !== "wall") out.push(`partition ${k} is not a wall blocker`);
     if (!(p.height > 0)) out.push(`partition ${k} has no height`);
+    if (!p.glass) out.push(`partition ${k} is not glass`);
     if (!rectInsideOctagon(p.rect, 0, plate)) out.push(`partition ${k} lies outside the plate octagon`);
-    if (rectsOverlap(p.rect, CORE)) out.push(`partition ${k} overlaps the Core`);
-    if (rectsOverlap(p.rect, LIFT_AISLE)) out.push(`partition ${k} is in the lift aisle`);
+    if (rectsOverlap(p.rect, lift.core)) out.push(`partition ${k} overlaps the Core`);
+    if (rectsOverlap(p.rect, lift.aisle)) out.push(`partition ${k} is in the lift aisle`);
   });
 
   // Zones: no overlaps, outside the Core, with an approach point inside the zone.
   layout.zones.forEach((z, i) => {
-    if (rectsOverlap(z.rect, CORE)) out.push(`zone ${z.cell} overlaps the Core`);
+    if (rectsOverlap(z.rect, lift.core)) out.push(`zone ${z.cell} overlaps the Core`);
     if (rectsOverlap(z.rect, layout.liftLobby)) out.push(`zone ${z.cell} overlaps the Lift_Lobby`);
     for (let j = i + 1; j < layout.zones.length; j++) {
       if (rectsOverlap(z.rect, layout.zones[j].rect)) out.push(`zones ${z.cell} and ${layout.zones[j].cell} overlap`);
@@ -292,7 +361,11 @@ export function validateSpecialLayout(layout: FloorLayout): string[] {
   if (level === CEO_LEVEL) {
     need(count("executiveDesk") === 1, "the CEO office needs exactly one Executive_Desk");
     need(count("executiveChair", "executive") === 1, "the CEO office needs one executive chair");
-    need(count("sofa") >= 1, "the CEO office needs a sofa");
+    need(count("guestChair", "executive") >= 2, "the CEO office needs two guest chairs");
+    need(count("sofa") + count("leatherSofa") >= 1, "the CEO office needs a sofa");
+    need(count("loungeChair", "lounge") >= 2, "the CEO lounge needs two lounge chairs");
+    need(count("bookcase") >= 2 && count("credenza") >= 1, "the CEO office needs bookcases and a credenza");
+    need(count("meetingTable") >= 1 && count("chair", "boardroom") >= 6, "the CEO office needs a meeting table for six");
     need(count("coffeeTable") >= 1, "the CEO office needs a coffee table");
     need(count("wallScreen") === 1, "the CEO office needs exactly one screen wall");
     const span = bigWindowSpan();
