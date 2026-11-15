@@ -248,7 +248,11 @@ const triangles = (doc, lod = false) =>
  * `world/Trees.tsx` bakes each part's `matrixWorld` into a clone of the raw geometry, which a
  * normalized int16 position cannot hold. Their normals and UVs are still quantized.
  */
-function geometryCompression(kind) {
+function geometryCompression(kind, hero) {
+  // Hero assets are seen at arm's length: 16-bit positions, normals and UVs. At the default 14/10/12
+  // bits a face at 0.6 m showed shading differences along the nose and brows (measured: mean
+  // difference 0.51 vs 0.11 grey levels against the source, for ~5% larger files).
+  if (hero) return [meshopt({ encoder: MeshoptEncoder, level: "medium", quantizePosition: 16, quantizeNormal: 16, quantizeTexcoord: 16 })];
   if (kind !== "vegetation" && kind !== "city") return [meshopt({ encoder: MeshoptEncoder, level: "medium" })];
   return [
     reorder({ encoder: MeshoptEncoder, target: "size" }),
@@ -352,7 +356,7 @@ async function optimizeOne(io, entry, opts, work, encoder) {
   textures.forEach((t, i) => infos.set(t, results[i]));
   if (textures.length) for (const ext of doc.getRoot().listExtensionsUsed()) if (ext.extensionName === "EXT_texture_webp") ext.dispose();
 
-  await doc.transform(...geometryCompression(entry.kind));
+  await doc.transform(...geometryCompression(entry.kind, entry.hero === true));
 
   const glb = sortGlbJson(await io.writeBinary(doc));
   const outPath = join(opts.out, entry.src);

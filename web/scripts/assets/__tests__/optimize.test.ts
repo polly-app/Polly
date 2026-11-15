@@ -57,7 +57,7 @@ async function fixture(path: string, seed: number) {
 
 function run(out: string, version = "4.3.2") {
   return spawnSync(process.execPath, [SCRIPT, "--src", join(dir, "src"), "--out", out, "--manifest", join(dir, "manifest.json"), "--no-decoders"], {
-    env: { ...process.env, PATH: `${FAKE_BIN}${delimiter}${process.env.PATH}`, FAKE_TOKTX_VERSION: version },
+    env: { ...process.env, TOKTX: "", PATH: `${FAKE_BIN}${delimiter}${process.env.PATH}`, FAKE_TOKTX_VERSION: version },
     encoding: "utf8",
   });
 }

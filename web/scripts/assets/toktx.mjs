@@ -9,8 +9,14 @@ import { promisify } from "node:util";
 
 const run = promisify(execFile);
 
+/**
+ * The toktx binary: `$TOKTX` if set, else `toktx` on PATH. Without Homebrew (no formula on some
+ * Macs), unpack the official Khronos release instead of installing it; see README.md here.
+ */
+export const toktxBin = () => process.env.TOKTX || "toktx";
+
 export const REQUIRED = [4, 3, 0];
-export const REQUIRED_TEXT = "toktx >= 4.3.0 required. Install: brew install ktx-software";
+export const REQUIRED_TEXT = "toktx >= 4.3.0 required. Install: brew install ktx-software (or set TOKTX, see scripts/assets/README.md)";
 
 /** Parses "toktx v4.3.2" (or "v4.3.0~1", "4.4.0-rc1") into [major, minor, patch]; null if none. */
 export function parseVersion(text) {
@@ -28,7 +34,7 @@ export function versionOk(v) {
 }
 
 /** The version string of the `toktx` on PATH, or null when it is missing. */
-export async function toktxVersion(bin = "toktx") {
+export async function toktxVersion(bin = toktxBin()) {
   try {
     const { stdout, stderr } = await run(bin, ["--version"]);
     return `${stdout}${stderr}`.trim();
@@ -65,6 +71,6 @@ export const toktxEncoder = {
   require: requireToktx,
   /** Encodes one PNG to KTX2. */
   async encode(pngPath, ktx2Path, settings) {
-    await run("toktx", [...flagsFor(settings), ktx2Path, pngPath], { maxBuffer: 1 << 26 });
+    await run(toktxBin(), [...flagsFor(settings), ktx2Path, pngPath], { maxBuffer: 1 << 26 });
   },
 };

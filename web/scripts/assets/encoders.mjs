@@ -14,9 +14,12 @@
 import { toktxEncoder } from "./toktx.mjs";
 
 /**
- * Settings per texture role. Hero colour uses UASTC so faces and cloth keep their detail; other
- * colour textures use the smaller ETC1S. Normal and data textures are linear UASTC with light RDO.
- * There is no normal-map swizzle: three.js reads normal maps as RGB.
+ * Settings per texture role. Hero colour and normal maps are UASTC without RDO: at 0.6 m that kept
+ * a face within 3 grey levels of the source at the 99th percentile, where colour at 1024 lost the
+ * tie pattern and lip line and RDO on normals added visible grain (design.md, Group C decisions).
+ * Other colour textures use the smaller ETC1S; data textures (roughness, occlusion) and non-hero
+ * normals are linear UASTC with light RDO. There is no normal-map swizzle: three.js reads normal
+ * maps as RGB.
  */
 export function textureSettings(role, hero) {
   if (role === "color") {
@@ -24,6 +27,7 @@ export function textureSettings(role, hero) {
       ? { mode: "uastc", srgb: true, uastcQuality: 2, rdo: null, zstd: 19 }
       : { mode: "etc1s", srgb: true, etc1sQuality: 192, etc1sEffort: 4 };
   }
+  if (role === "normal" && hero) return { mode: "uastc", srgb: false, uastcQuality: 2, rdo: null, zstd: 19 };
   return { mode: "uastc", srgb: false, uastcQuality: 2, rdo: 1, zstd: 19 };
 }
 
