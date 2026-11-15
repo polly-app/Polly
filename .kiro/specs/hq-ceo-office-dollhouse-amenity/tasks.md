@@ -125,7 +125,7 @@ Notes on the order:
 - [x] 4. Checkpoint - Shared foundations
   - Ensure all tests pass, ask the user if questions arise.
 
-- [ ] 5. CEO office and amenity floor layouts, furniture and Wall_Screen
+- [x] 5. CEO office and amenity floor layouts, furniture and Wall_Screen
   - [x] 5.1 Create `interior/specialLayout.ts` (pure)
     - `specialLayout(level)` returns the two hand-authored layouts of the design, with an empty `desks` list, the Core, cabin walls, partition walls (`kind: "wall"`, `partition: true`, height 2.7) and furniture footprints in `walkable.blockers`, and the named zones with `approach` points. The result is equal for equal arguments and independent of any seed.
     - `validateSpecialLayout(layout)` returns violations for: footprints outside the plate octagon inset by `WALL_INSET`, footprints in the Core, overlapping footprints, anything in `LIFT_AISLE`, unreachable zone or Executive_Desk approach points (0.1 m flood fill from the Lift_Lobby centre with blockers grown by 0.42), overlapping zones, missing partitions, the content counts of Requirements 9 and 11, and a non-empty `desks` list.
@@ -151,7 +151,7 @@ Notes on the order:
     - Draw once on mount and again on each `rosterStore` change, never per frame. Subscribe on mount and unsubscribe on unmount, and dispose the texture and material. A null 2D context leaves the plane blank without throwing. Make no backend call.
     - _Requirements: 10.2, 10.3, 10.4, 10.5, 10.6, 10.7, 10.8, 10.10_
 
-  - [ ] 5.6 Mount special floors in `interior/Interior.tsx`
+  - [x] 5.6 Mount special floors in `interior/Interior.tsx`
     - `FloorInterior key={floorKey(level, seed, theme)}` mounts `FloorShell` with `plateFor(level)`, `FurnitureKit` from `buildInstanceGroups(layoutFor(level, seed))` and `Lift`. Mount `WallScreen` on level 27. Mount no `InteriorAgents` on levels 26 and 27.
     - The Amenity_Floor mounts only while `amenityListed(setting, level)` holds: with the setting off it is kept while the player is on it and removed after the player leaves by a Ride, and a floor selection for it is ignored when it is off and the player is elsewhere. Report readiness through the same `ReadyProbe` and 5 s fallback as every floor.
     - _Requirements: 2.7, 2.8, 2.9, 4.5, 4.6, 4.7, 9.5, 11.6_
@@ -186,64 +186,64 @@ Notes on the order:
     - The screen subscribes once on mount, redraws once per roster change, unsubscribes on unmount, and does not throw when the 2D context is null.
     - _Requirements: 10.4, 10.7, 10.8_
 
-- [ ] 6. Tablet entries, Floor_Keys, ride counter and Dev_Panel controls
-  - [ ] 6.1 Make `interior/ride.ts` path based
+- [x] 6. Tablet entries, Floor_Keys, ride counter and Dev_Panel controls
+  - [x] 6.1 Make `interior/ride.ts` path based
     - Add `ridePath(entryLevels, from, to)` (entries strictly between `from` and `to` in the direction of travel, then `to`), `tickTimes(steps)` (evenly spaced inside 0.5 to 2.5 s) and `rideSample(from, path, t, reduceMotion)`. Keep `RIDE` (3.0 s, 0.5 s close, 2.5 s travel end) and `rideAdvance`. For the entry list `[top .. 1, 0]` the counter sequence equals the First_Spec one.
     - _Requirements: 4.1, 4.2, 4.3, 4.4_
 
-  - [ ] 6.2 Extend `tabletEntries.ts`, `tabletKeys.ts` and `floorLabel.ts`
+  - [x] 6.2 Extend `tabletEntries.ts`, `tabletKeys.ts` and `floorLabel.ts`
     - `tabletEntries(top, newFloors, current, labelOf, amenitySetting)` returns `[27, 26 (when amenityListed), top .. 1, 0]`, with `key` "P" for 27, "F" for 26, the digit for levels 0 to 9 and null otherwise, `isNew` false for 26 and 27, and accessible names such as "Floor 27, CEO Office, key P" with ", current floor" when current.
     - `tabletKey(ev, entries, editableFocus)`: `KeyP` selects level 27 and `KeyF` selects level 26 only when it is listed, both without modifiers and without editable focus, with `handled` true (the caller calls `preventDefault`). An unlisted `KeyF` returns null with `handled` false. Digit keys are unchanged.
     - `floorLabel` returns `specialLabel(level)` for 26 and 27 before the department rule.
     - _Requirements: 2.7, 2.8, 2.9, 3.1, 3.2, 3.3, 3.4, 3.6, 3.8, 3.9, 3.10, 3.11, 3.12, 3.13, 3.14_
 
-  - [ ] 6.3 Extend `interior/interiorStore.ts` for special floors
+  - [x] 6.3 Extend `interior/interiorStore.ts` for special floors
     - `startRide(to)` accepts levels 0 to 25, 26 and 27, and refuses `to === AMENITY_LEVEL` when the Amenity_Setting is off and the current level is not 26. `interiorSession` keeps the `ride` flag that `mode.ts` reads later. `interiorStore.ts` never imports `mode.ts`.
     - _Requirements: 2.9, 4.1, 4.8, 6.11_
 
-  - [ ] 6.4 Keep special levels out of desk assignment and pins
+  - [x] 6.4 Keep special levels out of desk assignment and pins
     - Add `pinLevelFor(level)` (the level for 1 to 25, else 0) and use it for the Desk_Store pin. `activeFloors` and `topFloor` keep covering 1 to Top_Floor only. `clearBadge(level)` runs only for levels 1 to 25. No Desk is assigned and no New_Badge is set on level 26 or 27.
     - _Requirements: 3.5, 3.6, 3.7_
 
-  - [ ] 6.5 Run rides to and from special floors in `interior/InteriorRuntime.tsx`
+  - [x] 6.5 Run rides to and from special floors in `interior/InteriorRuntime.tsx`
     - At Ride start take a snapshot of the entry list and compute `ridePath` from it. Step the counter once per path element, swap the interior while the doors are fully closed, place the player in the Lift_Cabin_Zone facing out when the doors have opened, and complete a Ride to the Amenity_Floor even if the setting turns off meanwhile.
     - Use `pinLevelFor(level)` as the pin level and call `clearBadge(level)` only for levels 1 to 25.
     - _Requirements: 3.7, 4.1, 4.2, 4.3, 4.4, 4.5, 4.6, 4.7, 4.8_
 
-  - [ ] 6.6 Update `interior/Tablet.tsx` and `interior/tablet.css`
+  - [x] 6.6 Update `interior/Tablet.tsx` and `interior/tablet.css`
     - Render the CEO_Entry and the Amenity_Entry above the Active_Floors, show the Floor_Key letter as visible text on each, use the accessible names from `tabletEntries`, and show no "New" on special entries. Handle `KeyP` and `KeyF` in the capture-phase handler through `tabletKey` and call `preventDefault` only when `handled`. Selecting the current special floor hides the tablet without a Ride. All colours use `var(--polly-*)`.
     - _Requirements: 3.1, 3.2, 3.4, 3.6, 3.8, 3.9, 3.10, 3.11, 3.12, 3.13, 3.14_
 
-  - [ ] 6.7 Add the Amenity toggle, Theme switch and counts to `interior/DevPanel.tsx`
+  - [x] 6.7 Add the Amenity toggle, Theme switch and counts to `interior/DevPanel.tsx`
     - Add a toggle bound to `amenityStore` and a `default`/`halloween` switch bound to `themeStore`. Both update within 1 frame and persist within 1 s. Extend `window.__interior.counts()` to also report distinct materials and geometries found by traversing the scene (design finding D11). Neither control exists in production builds.
     - _Requirements: 2.3, 2.4, 12.6, 12.7, 16.7_
 
-  - [ ]* 6.8 Write property test for the tablet entries
+  - [x]* 6.8 Write property test for the tablet entries
     - Rewrite `interior/__tests__/tablet.entries.test.ts` (it replaces First_Spec Property 17; create it if the file does not exist yet).
     - **Property 7: The tablet lists the floors in order, with the Amenity rule and no badge on special floors**
     - **Validates: Requirements 2.7, 2.8, 2.9, 3.1, 3.2, 3.3, 3.4, 3.6**
 
-  - [ ]* 6.9 Write property test for the Floor_Keys
+  - [x]* 6.9 Write property test for the Floor_Keys
     - Rewrite `interior/__tests__/tablet.keys.test.ts` (it replaces First_Spec Property 18; create it if the file does not exist yet).
     - **Property 8: Floor keys select the right entry and are handled correctly**
     - **Validates: Requirements 3.8, 3.9, 3.10, 3.11, 3.12, 3.13, 3.14**
 
-  - [ ]* 6.10 Write property test for the ride counter
+  - [x]* 6.10 Write property test for the ride counter
     - Rewrite `interior/__tests__/ride.timeline.test.ts` (it replaces First_Spec Property 14; create it if the file does not exist yet).
     - **Property 9: The ride counter steps once per entry**
     - **Validates: Requirements 4.1, 4.2, 4.3, 4.4**
 
-  - [ ]* 6.11 Write property test for desks and pins on special floors
+  - [x]* 6.11 Write property test for desks and pins on special floors
     - Create `interior/__tests__/desk.levels.test.ts`.
     - **Property 26: Special floors never take desks or pins**
     - **Validates: Requirements 3.5, 3.7**
 
-  - [ ]* 6.12 Write unit test for a Ride to the Amenity_Floor when the setting turns off
+  - [x]* 6.12 Write unit test for a Ride to the Amenity_Floor when the setting turns off
     - Create `interior/__tests__/ride.amenityoff.test.ts`.
     - A Ride started toward level 26 completes after the Amenity_Setting is turned off, and a new Ride to level 26 is then refused.
     - _Requirements: 2.8, 2.9, 4.8_
 
-- [ ] 7. Checkpoint - CEO office, amenity floor and tablet
+- [x] 7. Checkpoint - CEO office, amenity floor and tablet
   - Ensure all tests pass, ask the user if questions arise.
 
 - [ ] 8. Replace the explore lock with the Dollhouse state machine

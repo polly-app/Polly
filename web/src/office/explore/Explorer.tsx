@@ -50,7 +50,18 @@ export const playerControl: {
   glide: { x: number; z: number; yaw: number; duration: number } | null;
 } = { locked: false, place: null, glide: null };
 
-type Glide = { fx: number; fz: number; fyaw: number; tx: number; tz: number; tyaw: number; t: number; duration: number };
+type Glide = {
+  fx: number;
+  fz: number;
+  fyaw: number;
+  /** The camera's yaw at the start: it turns to face the same way as the player during the glide. */
+  fcam: number;
+  tx: number;
+  tz: number;
+  tyaw: number;
+  t: number;
+  duration: number;
+};
 
 /** Camera distance and pitch that go with each camera target. */
 const settingsFor = (target: CameraTarget) =>
@@ -217,7 +228,7 @@ export function Explorer() {
     const asked = control.glide;
     if (asked) {
       control.glide = null;
-      glide.current = { fx: s.x, fz: s.z, fyaw: s.yaw, tx: asked.x, tz: asked.z, tyaw: asked.yaw, t: 0, duration: Math.max(asked.duration, 1e-3) };
+      glide.current = { fx: s.x, fz: s.z, fyaw: s.yaw, fcam: rig.current.yaw, tx: asked.x, tz: asked.z, tyaw: asked.yaw, t: 0, duration: Math.max(asked.duration, 1e-3) };
     }
     const input = exploring && !control.locked ? exploreInput.snapshot() : { ...NO_INPUT };
     const jump = exploreInput.takeJump();
@@ -233,6 +244,8 @@ export function Explorer() {
       s.x = gd.fx + (gd.tx - gd.fx) * k;
       s.z = gd.fz + (gd.tz - gd.fz) * k;
       s.yaw = wrapAngle(gd.fyaw + wrapAngle(gd.tyaw - gd.fyaw) * k);
+      // The ride camera looks the way the player faces (out through the doors), whatever way it looked before.
+      rig.current.yaw = wrapAngle(gd.fcam + wrapAngle(gd.tyaw - gd.fcam) * k);
       s.y = world.groundHeight(s.x, s.z);
       s.speed = gd.t < 1 ? Math.min(Math.hypot(s.x - px, s.z - pz) / Math.max(dt, 1e-3), RUN_SPEED) : 0;
       s.grounded = true;

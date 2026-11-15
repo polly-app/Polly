@@ -1,0 +1,145 @@
+// The floor tablet: opens when the player stands in the lift cabin and lists the floors, highest
+// first (CEO office, Amenity floor when listed, office floors, lobby). A click or a key picks a
+// floor: the current one just closes the tablet, any other starts a ride.
+//
+// Keys are matched by `KeyboardEvent.code` in a capture-phase handler (see tabletKeys.ts). Only
+// handled keys call `preventDefault`. While the tablet is open the mouse is released so the
+// cursor can click it; it is armed again when the tablet closes, except on Escape.
+
+import { useEffect, useMemo, useRef } from "react";
+import { armMouseLook, releaseMouse } from "../explore/input";
+import { useAmenity } from "./amenityStore";
+import { primeDing } from "./ding";
+import { floorLabel } from "./floorLabel";
+import { interiorStore, useInterior } from "./interiorStore";
+import { useRoster } from "./roster";
+import { tabletEntries } from "./tabletEntries";
+import { tabletKey } from "./tabletKeys";
+import { decideSelection } from "./tabletState";
+import "./tablet.css";
+
+const NO_DESKS: Record<string, string> = {};
+
+const isEditable = (el: Element | null): boolean =>
+  !!el && ((el as HTMLElement).isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(el.tagName));
+
+/** The level of the tablet entry that has focus, or null. */
+function focusedEntryLevel(): number | null {
+  const el = document.activeElement;
+  const entry = el instanceof HTMLElement ? el.closest<HTMLElement>("[data-level]") : null;
+  return entry ? Number(entry.dataset.level) : null;
+}
+
+export function Tablet() {
+  const { active, level, tablet, top, newFloors } = useInterior();
+  const amenity = useAmenity();
+  const roster = useRoster();
+  const shown = active && tablet.shown;
+
+  const entries = useMemo(
+    () => tabletEntries(top, newFloors, level, (l) => floorLabel(l, roster, NO_DESKS), amenity),
+    [top, newFloors, level, roster, amenity],
+  );
+  const entriesRef = useRef(entries);
+  entriesRef.current = entries;
+  const list = useRef<HTMLUListElement>(null);
+  const wasShown = useRef(false);
+  const closedByEscape = useRef(false);
+
+  /** A floor was chosen, by click or key. */
+  const choose = (target: number) => {
+    primeDing(); // inside a user gesture, so the tick sound is allowed later
+    const here = interiorStore.get().level;
+    if (decideSelection(here, target) === "dismiss") {
+      interiorStore.tabletEvent("dismiss");
+      return;
+    }
+    // A refused ride (the Amenity floor, when it is off and the player is elsewhere) leaves the tablet as it is.
+    interiorStore.startRide(target);
+  };
+  const chooseRef = useRef(choose);
+  chooseRef.current = choose;
+
+  // Mouse: free while the tablet is open, armed again when it closes (not after Escape).
+  useEffect(() => {
+    if (shown && !wasShown.current) {
+      releaseMouse(true);
+      list.current?.querySelector<HTMLElement>('[data-current="true"]')?.focus({ preventScroll: true });
+    } else if (!shown && wasShown.current) {
+      if (!closedByEscape.current) armMouseLook();
+      closedByEscape.current = false;
+    }
+    wasShown.current = shown;
+  }, [shown]);
+
+  // Keys, while open.
+  useEffect(() => {
+    if (!shown) return;
+    const onDown = (e: KeyboardEvent) => {
+      const focus = document.activeElement;
+      const onEntry = focus instanceof HTMLElement && !!focus.closest("[data-level]");
+      const result = tabletKey(
+        { code: e.code, metaKey: e.metaKey, ctrlKey: e.ctrlKey, altKey: e.altKey, shiftKey: e.shiftKey, focusedLevel: focusedEntryLevel() },
+        entriesRef.current,
+        isEditable(e.target as Element | null) || isEditable(focus),
+      );
+      if (e.code === "Space" && onEntry) {
+        // A focused button would be "clicked" by Space (and the player would jump): neither.
+        e.preventDefault();
+        e.stopPropagation();
+        return;
+      }
+      if (!result.handled) return;
+      e.preventDefault();
+      e.stopPropagation();
+      if (e.repeat || !result.action) return;
+      if (result.action.kind === "close") {
+        closedByEscape.current = true;
+        interiorStore.tabletEvent("dismiss");
+      } else chooseRef.current(result.action.level);
+    };
+    const onUp = (e: KeyboardEvent) => {
+      if (e.code === "Space" && document.activeElement instanceof HTMLElement && document.activeElement.closest("[data-level]")) {
+        e.preventDefault();
+        e.stopPropagation();
+      }
+    };
+    window.addEventListener("keydown", onDown, true);
+    window.addEventListener("keyup", onUp, true);
+    return () => {
+      window.removeEventListener("keydown", onDown, true);
+      window.removeEventListener("keyup", onUp, true);
+    };
+  }, [shown]);
+
+  if (!shown) return null;
+  return (
+    <aside className="tablet" role="dialog" aria-label="Floors">
+      <h2 className="tablet-title">Floors</h2>
+      <ul className="tablet-list" ref={list}>
+        {entries.map((e) => (
+          <li key={e.level}>
+            <button
+              type="button"
+              className="tablet-entry"
+              data-level={e.level}
+              data-current={e.current}
+              aria-label={e.name}
+              aria-current={e.current ? "location" : undefined}
+              onClick={(ev) => {
+                choose(e.level);
+                ev.currentTarget.blur();
+              }}
+            >
+              <span className="tablet-num">{e.level}</span>
+              <span className="tablet-label">{e.label}</span>
+              {e.current && <span className="tablet-here">You are here</span>}
+              {e.isNew && <span className="tablet-new">New</span>}
+              {e.key && <kbd className="tablet-key">{e.key}</kbd>}
+            </button>
+          </li>
+        ))}
+      </ul>
+    </aside>
+  );
+}

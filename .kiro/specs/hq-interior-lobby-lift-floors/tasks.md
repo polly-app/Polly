@@ -171,58 +171,58 @@ Notes on the order:
 - [x] 10. Checkpoint - Lobby and walk-in entrance
   - Ensure all tests pass, ask the user if questions arise.
 
-- [ ] 11. Implement the ride and tablet logic
-  - [ ] 11.1 Create `interior/ride.ts`
+- [x] 11. Implement the ride and tablet logic
+  - [x] 11.1 Create `interior/ride.ts`
     - `RIDE`, `tickTimes(from, to)`, `rideSample(from, to, t, reduceMotion)` and `rideAdvance(t, dt, ready)`. Reduced motion makes `door` take only 0 and 1.
     - _Requirements: 7.1, 7.2, 7.4, 7.7, 7.8, 7.12_
 
-  - [ ]* 11.2 Write property test for the ride timeline
+  - [x]* 11.2 Write property test for the ride timeline
     - Create `interior/__tests__/ride.timeline.test.ts`.
     - **Property 14: The ride timeline is the same shape for every trip**
     - **Validates: Requirements 7.1, 7.2, 7.4, 7.7, 7.12**
 
-  - [ ]* 11.3 Write property test for ride waiting
+  - [x]* 11.3 Write property test for ride waiting
     - Create `interior/__tests__/ride.advance.test.ts`.
     - **Property 15: The ride waits for the destination**
     - **Validates: Requirements 7.8**
 
-  - [ ] 11.4 Create `interior/tabletState.ts`
+  - [x] 11.4 Create `interior/tabletState.ts`
     - Reducer for `{ inZone, dismissed, ride, shown }` with events `enterZone`, `leaveZone`, `dismiss`, `rideStart`, `rideDone`, and `decideSelection(current, selected)` returning `"dismiss"` or `"ride"`.
     - _Requirements: 5.2, 5.3, 5.4, 5.5, 5.8, 6.7, 6.8, 7.10_
 
-  - [ ]* 11.5 Write property test for the tablet reducer
+  - [x]* 11.5 Write property test for the tablet reducer
     - Create `interior/__tests__/tablet.state.test.ts` with a reference model.
     - **Property 16: The tablet follows the cabin zone**
     - **Validates: Requirements 5.2, 5.3, 5.4, 5.5, 5.8, 7.10**
 
-  - [ ] 11.6 Create `interior/tabletKeys.ts` and `interior/tabletEntries.ts`
+  - [x] 11.6 Create `interior/tabletKeys.ts` and `interior/tabletEntries.ts`
     - `tabletKey(ev, entries, editableFocus)` returning select, close or `null`, with a `handled` flag. `tabletEntries(top, pin, newFloors, current, labelOf)` returning entries highest first with the Lobby last, with accessible names containing the floor number, label, "new" and "current floor".
     - _Requirements: 5.7, 6.1, 6.2, 6.3, 6.4, 6.5, 6.9, 6.10_
 
-  - [ ]* 11.7 Write property test for the tablet floor list
+  - [x]* 11.7 Write property test for the tablet floor list
     - Create `interior/__tests__/tablet.entries.test.ts` with an injected `labelOf`.
     - **Property 17: The tablet lists the floors correctly**
     - **Validates: Requirements 5.7, 6.1, 6.2, 6.3**
 
-  - [ ]* 11.8 Write property test for tablet keys
+  - [x]* 11.8 Write property test for tablet keys
     - Create `interior/__tests__/tablet.keys.test.ts`.
     - **Property 18: Tablet keys select the right floor and are handled correctly**
     - **Validates: Requirements 6.4, 6.5, 6.9, 6.10**
 
 - [ ] 12. Build the lift, the placeholder floor and the tablet
-  - [ ] 12.1 Create `interior/ding.ts`
+  - [x] 12.1 Create `interior/ding.ts`
     - Lazily create one `AudioContext` on first call, play a 0.12 s decaying 880 Hz tone, and swallow every error.
     - _Requirements: 7.5, 7.6_
 
-  - [ ]* 12.2 Write unit test for `ding`
+  - [x]* 12.2 Write unit test for `ding`
     - With an `AudioContext` that throws on construction and on `resume`, `ding()` does not throw.
     - _Requirements: 7.6_
 
-  - [ ] 12.3 Create `interior/Lift.tsx`
+  - [x] 12.3 Create `interior/Lift.tsx`
     - Cabin trim, two door leaves driven by `door` from the session, a counter label using drei `Html` styled with `var(--polly-*)`, and a `ding()` call on each tick.
     - _Requirements: 5.1, 7.1, 7.4, 7.5, 7.12_
 
-  - [ ] 12.4 Add ride state to `interior/interiorStore.ts`
+  - [x] 12.4 Add ride state to `interior/interiorStore.ts`
     - Add `startRide`, `finishRide`, `markReady`, `ready`, and the tablet reducer wiring. Refuse `startRide` while a ride runs. Add a temporary `PLACEHOLDER_TOP` constant and a temporary `newFloors` list, removed in task 19.14.
     - _Requirements: 6.8, 7.10, 8.1_
 
@@ -230,17 +230,17 @@ Notes on the order:
     - In `layouts.ts` return a shell-only `FloorLayout` (walls, Core, Lift_Lobby, no furniture, no desks) for levels 1 and up. `PlaceholderFloor` draws a slab, ceiling and Core with the Palette.
     - _Requirements: 5.1, 8.4_
 
-  - [ ] 12.6 Mount floors by level in `interior/Interior.tsx`
+  - [x] 12.6 Mount floors by level in `interior/Interior.tsx`
     - `FloorInterior key={level:seed}` mounts `LobbyScene` or `PlaceholderFloor`, plus `Lift`. Add a `ReadyProbe` that calls `markReady(level)` from an effect, with a 5 s fallback timer.
     - On unmount dispose instance buffers and non-shared geometries and materials. Keep exactly one floor mounted.
     - _Requirements: 7.7, 7.8, 8.1, 8.2, 8.4_
 
-  - [ ] 12.7 Create `interior/Tablet.tsx` and `interior/tablet.css`
+  - [x] 12.7 Create `interior/Tablet.tsx` and `interior/tablet.css`
     - Render after `<Hud/>` in `OfficeScene.tsx`. One focusable `<button>` per entry, highest first and Lobby last, with the accessible names from `tabletEntries`, a "You are here" marker, and a "New" badge. All colours from `var(--polly-*)`.
     - Capture-phase `keydown` using `tabletKey`, `preventDefault` for handled keys, block `Space` on a focused button, `blur()` after a pointer click. Call `releaseMouse(true)` on open and `armMouseLook()` on close without `Escape`. Labels are the placeholder "Floor N" until task 19.14.
     - _Requirements: 5.2, 5.3, 5.4, 5.6, 5.7, 5.9, 6.1, 6.2, 6.3, 6.4, 6.5, 6.6, 6.7, 6.8, 6.9, 6.10, 6.11_
 
-  - [ ] 12.8 Run rides in `interior/InteriorRuntime.tsx` and the ride camera in `explore/Explorer.tsx`
+  - [x] 12.8 Run rides in `interior/InteriorRuntime.tsx` and the ride camera in `explore/Explorer.tsx`
     - Detect the Lift_Cabin_Zone and dispatch tablet events. On `startRide`: lock input, glide to the stand point `(0, 0.5)`, switch to `RIDE_CAM`, advance the ride clock with `rideAdvance`, call `setLevel` at 0.5 s, hold at 2.5 s until ready, then place the player facing out, unlock input and call `finishRide`.
     - Read reduced motion with `matchMedia`.
     - _Requirements: 4.6, 5.5, 7.1, 7.2, 7.3, 7.7, 7.8, 7.9, 7.10, 7.12_
@@ -344,7 +344,7 @@ Notes on the order:
     - _Requirements: 1.5, 8.4, 11.3, 11.6_
 
 - [ ] 17. Add the dev panel with the seed slider
-  - [ ] 17.1 Create `interior/DevPanel.tsx` and mount it in `OfficeScene.tsx`
+  - [x] 17.1 Create `interior/DevPanel.tsx` and mount it in `OfficeScene.tsx`
     - Seed slider 0 to 9999 calling `setSeed`. Expose `window.__interior.counts()` reading `renderer.info.memory`. Load with `import.meta.env.DEV ? lazy(() => import("./DevPanel")) : null` so production builds drop it. Do not persist the seed.
     - _Requirements: 12.1, 12.2, 12.3, 12.7, 12.8_
 
@@ -373,11 +373,11 @@ Notes on the order:
     - Check about 8 agents, unique ids, at least 3 departments and both statuses.
     - _Requirements: 13.1, 13.2_
 
-  - [ ] 19.3 Create `interior/floorLabel.ts`
+  - [x] 19.3 Create `interior/floorLabel.ts`
     - `floorLabel(level, roster, assignment)`: "Lobby" for 0, the majority department with ties broken by `support, inbox, marketing, research, design`, otherwise "Vacant".
     - _Requirements: 16.1, 16.2, 16.3, 16.4, 16.5_
 
-  - [ ]* 19.4 Write property test for floor labels
+  - [x]* 19.4 Write property test for floor labels
     - Create `interior/__tests__/floorLabel.test.ts`.
     - **Property 26: Floor labels follow the occupants**
     - **Validates: Requirements 16.1, 16.2, 16.3, 16.4**

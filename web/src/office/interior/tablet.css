@@ -1,0 +1,129 @@
+/* The floor tablet and the lift counter. Colours are the brand tokens from shared/base.css only. */
+.tablet {
+  position: absolute;
+  top: 50%;
+  right: 24px;
+  transform: translateY(-50%);
+  box-sizing: border-box;
+  width: 280px;
+  max-height: calc(100% - 48px);
+  overflow-y: auto;
+  padding: 14px 12px 12px;
+  border-radius: 20px;
+  background: color-mix(in srgb, var(--polly-purple) 88%, transparent);
+  border: 1px solid color-mix(in srgb, var(--polly-white) 22%, transparent);
+  color: var(--polly-white);
+  font: 600 14px/1.25 ui-rounded, "SF Pro Rounded", -apple-system, system-ui, sans-serif;
+  box-shadow: 0 14px 40px color-mix(in srgb, var(--polly-purple) 45%, transparent);
+  backdrop-filter: blur(18px) saturate(150%);
+  -webkit-backdrop-filter: blur(18px) saturate(150%);
+  user-select: none;
+  -webkit-user-select: none;
+  pointer-events: auto;
+}
+.tablet-title {
+  margin: 0 4px 10px;
+  font: 800 12px/1 ui-rounded, "SF Pro Rounded", -apple-system, system-ui, sans-serif;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: color-mix(in srgb, var(--polly-white) 78%, transparent);
+}
+.tablet-list {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.tablet-entry {
+  display: grid;
+  grid-template-columns: 2.2em 1fr auto auto;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  box-sizing: border-box;
+  padding: 9px 10px;
+  border: 0;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--polly-white) 8%, transparent);
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.12s ease;
+}
+.tablet-entry:hover {
+  background: color-mix(in srgb, var(--polly-white) 18%, transparent);
+}
+.tablet-entry:focus-visible {
+  outline: 3px solid var(--polly-yellow);
+  outline-offset: 1px;
+}
+.tablet-entry[data-current="true"] {
+  background: color-mix(in srgb, var(--polly-yellow) 24%, transparent);
+  box-shadow: inset 4px 0 0 var(--polly-yellow);
+}
+.tablet-num {
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+.tablet-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tablet-here {
+  grid-column: 2 / 4;
+  grid-row: 2;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--polly-yellow);
+}
+.tablet-new {
+  grid-column: 3;
+  grid-row: 1;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: var(--polly-pink);
+  color: var(--polly-white);
+  font-size: 11px;
+  font-weight: 800;
+}
+.tablet-key {
+  grid-column: 4;
+  grid-row: 1;
+  display: inline-grid;
+  place-items: center;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 6px;
+  box-sizing: border-box;
+  border-radius: 7px;
+  background: color-mix(in srgb, var(--polly-white) 16%, transparent);
+  border: 1px solid color-mix(in srgb, var(--polly-white) 30%, transparent);
+  border-bottom-width: 2px;
+  font: 800 11px/1 ui-rounded, "SF Pro Rounded", -apple-system, system-ui, sans-serif;
+}
+@media (prefers-reduced-motion: reduce) {
+  .tablet-entry {
+    transition: none;
+  }
+}
+
+/* The counter above the lift doors. */
+.lift-counter {
+  min-width: 3ch;
+  padding: 4px 10px;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--polly-purple) 82%, transparent);
+  border: 1px solid color-mix(in srgb, var(--polly-white) 25%, transparent);
+  color: var(--polly-yellow);
+  font: 800 20px/1 ui-rounded, "SF Pro Rounded", -apple-system, system-ui, sans-serif;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.lift-counter:empty {
+  display: none;
+}

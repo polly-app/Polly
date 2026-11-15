@@ -1,14 +1,38 @@
-// The inside of the HQ, mounted only while the player is in the building. One floor at a time:
-// the lobby (level 0) now, office floors as they arrive. Everything is drawn in HQ-local
-// coordinates inside one group placed at the tower's base.
+// The inside of the HQ, mounted only while the player is in the building. One floor at a time,
+// chosen by level: the lobby (0), the office floors (1 to 25), the Amenity floor (26) and the CEO
+// office (27). Everything is drawn in HQ-local coordinates inside one group placed at the tower's
+// base.
+//
+// Each floor is `FloorInterior key={floorKey(level, seed, theme)}`: the shell of its plate, the
+// furniture kit of its layout, the lift, and (on the CEO office) the Wall_Screen. Office floors 1
+// to 25 are empty shells for now: `layoutFloor` and the interior agents come later. The special
+// floors have no agents, ever.
 
-import { Component, type ReactNode } from "react";
+import { Component, type ReactNode, Suspense, useEffect, useMemo } from "react";
 import { findSpawn } from "../explore/walkable";
 import { playerControl } from "../explore/Explorer";
 import { modeStore } from "../explore/mode";
+import { amenityListed } from "./amenity";
+import { useAmenity } from "./amenityStore";
+import { floorY } from "./dimensions";
+import { FloorShell } from "./FloorShell";
+import { floorKey } from "./floorKey";
+import { buildInstanceGroups } from "./furnitureKit";
+// The extension is explicit: `furnitureKit.ts` and `FurnitureKit.tsx` differ only in case, so on a
+// case-insensitive file system a bare "./FurnitureKit" would resolve to the wrong file.
+import { FurnitureKit } from "./FurnitureKit.tsx";
 import { HQ } from "./hqFrame";
 import { interiorStore, useInterior } from "./interiorStore";
+import { layoutFor, reportLayoutViolations } from "./layouts";
+import { Lift } from "./Lift";
 import { LobbyScene } from "./LobbyScene";
+import { AMENITY_LEVEL, CEO_LEVEL, plateFor } from "./specialFloors";
+import type { Theme } from "./themes";
+import { useTheme } from "./themeStore";
+import { WallScreen } from "./WallScreen";
+
+/** A floor that has not said it is ready after this long counts as ready, so a ride never hangs. */
+const READY_FALLBACK_MS = 5000;
 
 /**
  * If anything in the interior throws, leave the building: log it, mark the interior inactive,
@@ -32,18 +56,61 @@ class InteriorBoundary extends Component<{ children: ReactNode }, { failed: bool
   }
 }
 
-function FloorInterior({ level }: { level: number }) {
-  // Only the lobby exists so far; office floors are mounted here once they are built.
-  return level === 0 ? <LobbyScene /> : null;
+/** Says the floor has mounted: it renders inside the same Suspense boundary as anything that loads. */
+function ReadyProbe({ level }: { level: number }) {
+  useEffect(() => {
+    interiorStore.markReady(level);
+  }, [level]);
+  return null;
+}
+
+function FloorInterior({ level, seed, theme }: { level: number; seed: number; theme: Theme }) {
+  const layout = useMemo(() => layoutFor(level, seed), [level, seed]);
+  const groups = useMemo(() => buildInstanceGroups(layout), [layout]);
+
+  // Development: a special layout is checked when its floor mounts.
+  useEffect(() => {
+    if (import.meta.env.DEV) reportLayoutViolations(layout);
+  }, [layout]);
+
+  // A floor that never reports (a failed load) must not hold the lift doors shut.
+  useEffect(() => {
+    const timer = setTimeout(() => interiorStore.markReady(level), READY_FALLBACK_MS);
+    return () => clearTimeout(timer);
+  }, [level]);
+
+  return (
+    <group>
+      {level === 0 ? (
+        <LobbyScene />
+      ) : (
+        <>
+          <FloorShell plate={plateFor(level)} layout={layout} theme={theme} />
+          <FurnitureKit groups={groups} theme={theme} floor={floorY(level, 0)} />
+          {level === CEO_LEVEL && <WallScreen layout={layout} theme={theme} />}
+        </>
+      )}
+      <Lift level={level} theme={theme} />
+      <Suspense fallback={null}>
+        {/* The interior agents of office floors mount here once they exist (never on levels 26 and 27). */}
+        <ReadyProbe level={level} />
+      </Suspense>
+    </group>
+  );
 }
 
 export function Interior() {
   const { active, level, seed } = useInterior();
+  const theme = useTheme();
+  const amenity = useAmenity();
   if (!active) return null;
+  // The Amenity floor is mounted only while it is listed: with the setting off it stays while the
+  // player is on it, and goes once they have left by a ride.
+  if (level === AMENITY_LEVEL && !amenityListed(amenity, level)) return null;
   return (
     <InteriorBoundary>
       <group position={[HQ.x, HQ.baseY, HQ.z]} rotation-y={HQ.ry}>
-        <FloorInterior key={`${level}:${seed}`} level={level} />
+        <FloorInterior key={floorKey(level, seed, theme)} level={level} seed={seed} theme={theme} />
       </group>
     </InteriorBoundary>
   );

@@ -1,6 +1,6 @@
 import { OrbitControls } from "@react-three/drei";
 import { Canvas, useFrame } from "@react-three/fiber";
-import { type ComponentRef, Suspense, useEffect, useRef, useState } from "react";
+import { type ComponentRef, lazy, Suspense, useEffect, useRef, useState } from "react";
 import { subscribe as onBridge } from "../shared/bridge";
 import { MathUtils } from "three";
 import { attachWindowKeys, exploreInput } from "./explore/input";
@@ -10,6 +10,7 @@ import { modeStore, useAvailability, useFlying, useMode, wireBridge } from "./ex
 import { Interior } from "./interior/Interior";
 import { InteriorFill } from "./interior/InteriorFill";
 import { InteriorRuntime } from "./interior/InteriorRuntime";
+import { Tablet } from "./interior/Tablet";
 import { SUN_POSITION } from "./world/atmosphere";
 import { EXPOSURE, TONE_MAPPING } from "./world/grade";
 import { Buildings } from "./world/Buildings";
@@ -21,6 +22,10 @@ import { Terrain } from "./world/Terrain";
 import { Trees } from "./world/Trees";
 import { Vegetation } from "./world/Vegetation";
 import { Water } from "./world/Water";
+
+// The interior's development panel exists only in development: in a production build the condition
+// is false at build time, so the dynamic import and the module are dropped.
+const DevPanel = import.meta.env.DEV ? lazy(() => import("./interior/DevPanel")) : null;
 
 const SHADOW_EXTENT = 330;
 type OrbitControlsImpl = ComponentRef<typeof OrbitControls>;
@@ -153,6 +158,12 @@ export function OfficeScene() {
         <IslandWorld />
       </Canvas>
       <Hud />
+      <Tablet />
+      {DevPanel && (
+        <Suspense fallback={null}>
+          <DevPanel />
+        </Suspense>
+      )}
     </div>
   );
 }

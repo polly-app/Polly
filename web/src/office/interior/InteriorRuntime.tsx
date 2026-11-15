@@ -1,21 +1,59 @@
-// Per-frame logic of the HQ interior: notices the player walking through the front door, and
-// turns the interior on and off. Mounted inside the Canvas next to `Explorer`; it reads the
-// player's position from `playerPose` and keeps its own previous position, so the order in which
-// the two run within a frame does not matter.
+// Per-frame logic of the HQ interior: notices the player walking through the front door and
+// turns the interior on and off, notices the player standing in the lift cabin (the tablet), and
+// runs lift rides. Mounted inside the Canvas next to `Explorer`; it reads the player's position
+// from `playerPose` and keeps its own previous position, so the order in which the two run within
+// a frame does not matter.
+//
+// A ride (see ride.ts): the player glides to the stand point and the camera moves to the ride rig;
+// the doors close (0 to 0.5 s); the floor is swapped while they are fully closed; the counter
+// steps along the ride's path (0.5 to 2.5 s) and the clock holds at 2.5 s until the destination is
+// ready; the doors open (2.5 to 3.0 s) and the player is released.
 
 import { useFrame, useThree } from "@react-three/fiber";
 import { useEffect, useRef } from "react";
 import { playerControl, playerPose } from "../explore/Explorer";
 import { modeStore } from "../explore/mode";
 import { detailCull } from "../world/detailCull";
+import { LIFT_CABIN_ZONE, RIDE_STAND } from "./dimensions";
+import { devRenderer } from "./devRenderer";
 import { entranceCrossing } from "./entrance";
-import { worldToLocal } from "./hqFrame";
-import { interiorStore, useInterior } from "./interiorStore";
+import { rectContains } from "./geom";
+import { localToWorld, localYawToWorld, worldToLocal } from "./hqFrame";
+import { interiorSession, interiorStore, type RideInfo, useInterior } from "./interiorStore";
+import { nearestWalkable, isInteriorWalkable } from "./interiorWalkable";
+import { RIDE, rideAdvance, rideSample } from "./ride";
+
+/** Seconds the player takes to walk to the stand point when a ride starts (before the doors close at 0.5 s). */
+const GLIDE_TIME = 0.35;
+/** The largest frame step a ride clock takes, so a stalled frame cannot skip ticks. */
+const MAX_RIDE_STEP = 0.1;
+
+const prefersReducedMotion = (): boolean =>
+  typeof window !== "undefined" && typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+type RideRun = { ride: RideInfo; t: number; swapped: boolean; reduce: boolean };
+
+/** The stand point in the lift cabin, facing out through the doors, in world coordinates. */
+function standPoint() {
+  const [x, z] = localToWorld(RIDE_STAND[0], RIDE_STAND[1]);
+  return { x, z, yaw: localYawToWorld(0) };
+}
 
 export function InteriorRuntime() {
   const gl = useThree((s) => s.gl);
-  const { active } = useInterior();
+  const scene = useThree((s) => s.scene);
+  const { active, seed } = useInterior();
   const prev = useRef<[number, number] | null>(null);
+  const inZone = useRef(false);
+  const run = useRef<RideRun | null>(null);
+  const lastSeed = useRef(seed);
+
+  // Development: let the dev panel count GPU resources.
+  useEffect(() => {
+    if (!import.meta.env.DEV) return;
+    devRenderer.gl = gl;
+    devRenderer.scene = scene;
+  }, [gl, scene]);
 
   // What changes when the interior turns on or off. Runs on every `active` change, whoever caused
   // it (the doorway, or the error boundary leaving the building).
@@ -26,6 +64,7 @@ export function InteriorRuntime() {
     gl.shadowMap.autoUpdate = false;
     detailCull.apply(playerPose.x, playerPose.z);
     interiorStore.setCameraTarget("interior");
+    inZone.current = false;
     return () => {
       modeStore.lockExplore(false);
       gl.shadowMap.autoUpdate = true;
@@ -33,10 +72,54 @@ export function InteriorRuntime() {
       detailCull.restore();
       interiorStore.setCameraTarget("outdoor");
       playerControl.locked = false;
+      run.current = null;
     };
   }, [active, gl]);
 
-  useFrame(() => {
+  // A new seed rebuilds the floor (the layout key changes). If the player now stands somewhere
+  // that is not walkable, move them to the nearest point that is.
+  useEffect(() => {
+    if (seed === lastSeed.current) return;
+    lastSeed.current = seed;
+    const s = interiorStore.get();
+    if (!s.active || s.ride) return;
+    const [lx, lz] = worldToLocal(playerPose.x, playerPose.z);
+    if (isInteriorWalkable(lx, lz, s.level, s.seed)) return;
+    const [nx, nz] = nearestWalkable(lx, lz, s.level, s.seed);
+    const [wx, wz] = localToWorld(nx, nz);
+    playerControl.place = { x: wx, z: wz, yaw: localYawToWorld(0) };
+  }, [seed]);
+
+  /** Advances the ride in progress by one frame. */
+  const stepRide = (ride: RideInfo, dt: number) => {
+    let r = run.current;
+    if (!r || r.ride !== ride) {
+      r = { ride, t: 0, swapped: false, reduce: prefersReducedMotion() };
+      run.current = r;
+      playerControl.locked = true;
+      playerControl.glide = { ...standPoint(), duration: GLIDE_TIME };
+      interiorStore.setCameraTarget("ride");
+    }
+    r.t = rideAdvance(r.t, dt, interiorStore.get().ready[ride.to] === true);
+    if (!r.swapped && r.t >= RIDE.close) {
+      // The doors are fully closed: swap the floor and stand the player in the new cabin.
+      r.swapped = true;
+      interiorStore.setLevel(ride.to);
+      playerControl.place = standPoint();
+    }
+    const sample = rideSample(ride.from, ride.path, r.t, r.reduce);
+    interiorSession.door = sample.door;
+    interiorSession.counter = sample.counter;
+    interiorSession.ticks = sample.ticks;
+    if (r.t >= RIDE.duration) {
+      run.current = null;
+      playerControl.locked = false;
+      interiorStore.setCameraTarget("interior");
+      interiorStore.finishRide();
+    }
+  };
+
+  useFrame((_, rawDt) => {
     const cur = worldToLocal(playerPose.x, playerPose.z);
     const last = prev.current;
     prev.current = cur;
@@ -54,7 +137,20 @@ export function InteriorRuntime() {
         interiorStore.exit();
       }
     }
-    if (state.active) detailCull.update(playerPose.x, playerPose.z);
+    if (!state.active) return;
+    detailCull.update(playerPose.x, playerPose.z);
+
+    if (state.ride) {
+      stepRide(state.ride, Math.min(rawDt, MAX_RIDE_STEP));
+    } else {
+      run.current = null;
+      // The tablet follows the lift cabin zone.
+      const inside = rectContains(LIFT_CABIN_ZONE, cur[0], cur[1]);
+      if (inside !== inZone.current) {
+        inZone.current = inside;
+        interiorStore.tabletEvent(inside ? "enterZone" : "leaveZone");
+      }
+    }
   });
 
   return null;
