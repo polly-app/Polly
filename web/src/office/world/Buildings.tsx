@@ -40,6 +40,7 @@ import { detailCull } from "./detailCull";
 import { type EnvUniforms, glassMaterial } from "./glass";
 import { HQ_DOORWAY, HQ_PORCH_OPENINGS, hqPorch, hqPorchRoof } from "./hqEntrance";
 import { HQ_GRID } from "./hqGrid";
+import { lobbyGlass } from "../interior/approach";
 import { CUT_OFF, CUT_PLANE } from "../interior/cutPlane";
 import { checkHqTiers } from "../interior/specialFloors";
 import { mulberry32 } from "./noise";
@@ -571,7 +572,8 @@ export function Buildings() {
       const probe = new WebGLCubeRenderTarget(PROBE_SIZE, { type: HalfFloatType, generateMipmaps: true, minFilter: LinearMipmapLinearFilter });
       const at = new Vector3(lot.x, lot.baseY + lot.height * 0.45, lot.z);
       const env: EnvUniforms = { uEnv: { value: probe.texture }, uEnvPos: { value: at }, uEnvReady: { value: 0 } };
-      const material = glassMaterial(env);
+      // The HQ's lobby glazing turns see-through near its doors (interior/approach.ts).
+      const material = glassMaterial(env, hq ? lobbyGlass : undefined);
       if (hq) material.clippingPlanes = [CUT_PLANE];
       return {
         key: lot.seed,
@@ -600,7 +602,8 @@ export function Buildings() {
     <group>
       {towers.map((t, i) => (
         <group key={t.key} ref={(g) => void (groups.current[i] = g)}>
-          <mesh geometry={t.glass} material={t.material} castShadow receiveShadow ref={collide} />
+          {/* The HQ's glass is blended (see-through lobby): drawn after the lobby's own glass and shading. */}
+          <mesh geometry={t.glass} material={t.material} castShadow receiveShadow ref={collide} renderOrder={t.material.transparent ? 10 : 0} />
           <mesh geometry={t.solid} material={t.solidMaterial} castShadow receiveShadow ref={t.solidRef} />
           {t.lights && <mesh geometry={t.lights} material={t.lightMaterial} ref={t.lightsRef} />}
         </group>

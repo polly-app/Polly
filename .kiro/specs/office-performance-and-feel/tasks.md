@@ -417,6 +417,20 @@ Language: TypeScript (vitest + fast-check) for `web/`, Swift for `apps/macos`. E
   - Ensure all tests pass, ask the user if questions arise.
   - _Requirements: 3.2, 3.3, 3.4, 5.1, 5.2, 5.4, 20.4, 23.4, 25.1, 25.2, 25.4_
 
+- [x] 25. Group D: HQ approach (lobby seen through the entrance, no walk-in hitch)
+  - [x] 25.1 Implement `interior/approach.ts`
+    - `nearLobby` with hysteresis (camera within 50 m of the lobby centre shows it, beyond 58 m hides it), `approachStep` ordering (lobby revealed before the glass opens, glass shut before the lobby hides), `approachStore` and the `lobbyGlass` uniform; driven per frame by `InteriorRuntime`
+    - _Requirements: 17.4, 18.2_
+  - [x] 25.2 Implement `interior/reveal.ts` and use it in `interior/Interior.tsx`
+    - Seen from outside, the lobby shows once its warm-up has compiled it, a few materials per frame with frustum culling off for that frame, so every part is first-drawn on the plaza and the door crossing first-draws nothing; it casts no sun shadow while seen from outside
+    - _Requirements: 17.4, 18.2_
+  - [x] 25.3 See-through lobby glazing in `world/glass.ts`
+    - The HQ's curtain-wall material is blended (one, one minus source alpha); the lobby band and porch drop the painted rooms and let the lobby through as `lobbyGlass` opens; other towers unchanged
+  - [x] 25.4 Implement `world/probeSkip.ts`
+    - Reflection-probe renders skip the interior and skinned characters (a cube target needs its own untone-mapped programs)
+  - [x]* 25.5 Write unit tests for the approach, the reveal and the probe skip
+    - Files `interior/__tests__/approach.test.ts`, `interior/__tests__/reveal.test.ts`, `world/__tests__/probeSkip.test.ts`
+
 ## Notes
 
 - Tasks marked with `*` are optional and can be skipped for a faster MVP. They are still listed in the dependency graph.
