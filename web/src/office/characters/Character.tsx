@@ -30,7 +30,9 @@ import { avatarById, avatarUrl, CLIP_NAMES, type ClipName, clipUrl, type Gender,
 import { createCadence, stepCadence, type Tier, tierFor } from "./detailTier";
 import { registerLabel, unregisterLabel } from "./LabelLayer";
 import { AssetGLTFLoader, configureLoaders } from "./loaders";
-import { prepareAvatar } from "./materials";
+import { prepareAvatar, updateCharacterLight } from "./materials";
+import { interiorSession } from "../interior/interiorStore";
+import { themeStore } from "../interior/themeStore";
 import { applyPose, findBones, type Motion } from "./pose";
 import { registerBlob, unregisterBlob } from "../world/shadows/BlobShadows";
 
@@ -172,6 +174,8 @@ export function Character({ appearance, action, position, rotationY = 0, phase =
 
   useFrame((state, rawDt) => {
     const dt = Math.min(rawDt, 0.1);
+    // The shared character rim light, eased once per frame (the first character to run does it).
+    updateCharacterLight(state.gl.info.render.frame, dt, interiorSession.active, themeStore.get());
     const g = outer.current;
     let tier: Tier = "near";
     if (g && !drawn(g)) {
