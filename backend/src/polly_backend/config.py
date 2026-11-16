@@ -14,6 +14,9 @@ class Settings(BaseSettings):
     # without one so nothing else on the machine can drive local agents.
     token: str
     log_level: str = "info"
+    # Where the staff, their conversations and their working folders are kept. Empty means
+    # `~/Library/Application Support/Polly`.
+    data_dir: str = ""
 
 
 def load_settings() -> Settings:

@@ -28,7 +28,7 @@ web-build:
 
 ## Run the backend standalone on a fixed port (the app normally spawns it)
 backend-dev:
-	cd backend && POLLY_PORT=8765 POLLY_TOKEN=dev uv run polly-backend
+	cd backend && POLLY_PORT=8765 POLLY_TOKEN=dev POLLY_PRACTICE_HARNESS=1 uv run polly-backend
 
 ## Command-line Debug build of the app
 build: web-build project

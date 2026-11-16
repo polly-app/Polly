@@ -1,18 +1,18 @@
 # Implementation Plan
 
-- [ ] 1. Run one agent (backend)
-  - [ ] 1.1 Contract models, event hub, staff store
-  - [ ] 1.2 ACP session: start the harness, prompt, stream updates as events
-  - [ ] 1.3 Manager and routes; `/ws` on the hub; CORS; stop agents on shutdown
-  - [ ] 1.4 Clear `offline` / `stuck` reasons (missing binary, not signed in, crash)
-  - [ ] 1.5 Practice harness for checks
+- [x] 1. Run one agent (backend)
+  - [x] 1.1 Contract models, event hub, staff store
+  - [x] 1.2 ACP session: start the harness, prompt, stream updates as events
+  - [x] 1.3 Manager and routes; `/ws` on the hub; CORS; stop agents on shutdown
+  - [x] 1.4 Clear `offline` / `stuck` reasons (missing binary, not signed in, crash)
+  - [x] 1.5 Practice harness for checks
 - [ ] 2. Agent chat screen
   - [ ] 2.1 Backend discovery, HTTP and reconnecting `/ws`
   - [ ] 2.2 Agent store (the shared web contract)
   - [ ] 2.3 Chat screen: messages, activity, files, send, stop
   - [ ] 2.4 Native app answers `backend.get`
 - [ ] 3. Approvals
-  - [ ] 3.1 Backend: pause on `request_permission`, resume on the decision, clear on cancel
+  - [x] 3.1 Backend: pause on `request_permission`, resume on the decision, clear on cancel
   - [ ] 3.2 Chat screen: allow / deny
 - [ ] 4. Agent as a person
   - [ ] 4.1 Real staff feed the interior roster and desks

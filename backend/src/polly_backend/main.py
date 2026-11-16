@@ -1,17 +1,44 @@
 import asyncio
+import contextlib
 import secrets
 import socket
 import sys
+from pathlib import Path
 
 import uvicorn
 from fastapi import Depends, FastAPI, Header, HTTPException, WebSocket, WebSocketDisconnect, status
+from fastapi.middleware.cors import CORSMiddleware
 
 from . import __version__, harnesses
+from .agents.events import EventHub
+from .agents.manager import AgentManager
+from .agents.routes import build_router as build_agent_router
+from .agents.store import StaffStore, default_data_dir
 from .config import Settings, load_settings
 
 settings: Settings = load_settings()
 
-app = FastAPI(title="Polly Backend", version=__version__)
+hub = EventHub()
+agents = AgentManager(hub, StaffStore(Path(settings.data_dir).expanduser() if settings.data_dir else default_data_dir()))
+
+
+@contextlib.asynccontextmanager
+async def lifespan(_: FastAPI):
+    yield
+    # Leave no agent process behind.
+    await agents.shutdown()
+
+
+app = FastAPI(title="Polly Backend", version=__version__, lifespan=lifespan)
+
+# The web surfaces call the backend straight from the page: from `polly://app` in the app, and
+# from a local dev server in development. Every route still needs the token.
+app.add_middleware(
+    CORSMiddleware,
+    allow_origin_regex=r"^(polly://app|https?://(localhost|127\.0\.0\.1)(:\d+)?)$",
+    allow_methods=["*"],
+    allow_headers=["Authorization", "Content-Type"],
+)
 
 
 def require_token(authorization: str = Header(default="")) -> None:
@@ -30,14 +57,26 @@ def list_harnesses() -> list[harnesses.HarnessStatus]:
     return harnesses.detect()
 
 
+app.include_router(build_agent_router(agents), dependencies=[Depends(require_token)])
+
+
 @app.websocket("/ws")
 async def events(ws: WebSocket, token: str = "") -> None:
     """Bidirectional event channel with the app. Messages are JSON objects with a `type`
-    field. For now it only answers pings; agent session events will flow through here."""
+    field. The server sends a `hello` snapshot, then every agent event as it happens; the
+    client may send `ping`."""
     if not secrets.compare_digest(token, settings.token):
         await ws.close(code=status.WS_1008_POLICY_VIOLATION)
         return
     await ws.accept()
+    queue = hub.subscribe()
+
+    async def push() -> None:
+        await ws.send_json(agents.snapshot())
+        while True:
+            await ws.send_json(await queue.get())
+
+    pusher = asyncio.create_task(push())
     try:
         while True:
             msg = await ws.receive_json()
@@ -47,6 +86,9 @@ async def events(ws: WebSocket, token: str = "") -> None:
                 await ws.send_json({"type": "error", "message": f"unknown type {msg.get('type')!r}"})
     except WebSocketDisconnect:
         pass
+    finally:
+        hub.unsubscribe(queue)
+        pusher.cancel()
 
 
 def _exit_when_orphaned() -> None:

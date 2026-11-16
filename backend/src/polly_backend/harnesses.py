@@ -6,6 +6,7 @@ an adapter. Polly spawns the command as a child process per agent session.
 
 import os
 import shutil
+import sys
 from dataclasses import dataclass, field
 
 from pydantic import BaseModel
@@ -66,6 +67,22 @@ HARNESSES: list[Harness] = [
         docs="https://block.github.io/goose/docs/guides/acp-clients",
     ),
 ]
+
+# A stand-in agent for checking Polly on a machine where no harness is signed in. It is a real
+# ACP agent over stdio (see agents/practice_agent.py) and is listed only when asked for.
+if os.environ.get("POLLY_PRACTICE_HARNESS") == "1":
+    HARNESSES.append(
+        Harness(
+            id="practice",
+            name="Practice agent",
+            requires=sys.executable,
+            command=[sys.executable, "-m", "polly_backend.agents.practice_agent"],
+        )
+    )
+
+
+def find(harness_id: str) -> Harness | None:
+    return next((h for h in HARNESSES if h.id == harness_id), None)
 
 
 class HarnessStatus(BaseModel):
