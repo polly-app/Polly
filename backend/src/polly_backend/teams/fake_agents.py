@@ -28,6 +28,8 @@ class FakeAgentGateway:
         self.delay = float(os.environ.get("POLLY_FAKE_DELAY", "1.5")) if delay is None else delay
         self.tools: ToolCaller | None = None  # set once the team service exists
         self._turns: dict[str, asyncio.Task] = {}
+        # Goals a fake Lead has already asked a sign-off for (a real agent remembers by itself).
+        self._asked: set[tuple[str, str]] = set()
 
     # --- AgentGateway ------------------------------------------------------------------------
 
@@ -137,8 +139,10 @@ class FakeAgentGateway:
         if any(t["status"] != "done" for t in tasks):
             self._say(agent.id, "assistant", "Noted. Waiting for the open tasks.")
             return
-        asked = "[signoff from" in text
-        if team["signoffs"] and team["status"] != "needs_you" and not asked:
+        if team["status"] == "needs_you":
+            return  # still waiting for the user's answer
+        if team["signoffs"] and (agent.id, team["goal"]) not in self._asked:
+            self._asked.add((agent.id, team["goal"]))
             await self.set_state(agent.id, "needs_you", "Waiting for your sign-off")
             self._call(
                 agent.id,

@@ -146,6 +146,22 @@ class TeamRunTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(team.status, "delivered")
         self.assertIn("approval.resolved", [e["type"] for e in events])
 
+    async def test_a_message_while_waiting_does_not_ask_twice(self) -> None:
+        service, _, events = make(delay=0.05)
+        team = await service.approve(
+            service.propose(ProposalDraft(goal="Write and publish a blog post")).id
+        )
+        await settle(service)
+        self.assertEqual(team.status, "needs_you")
+        # The Lead is told about a direct message, and the user answers while that turn runs.
+        service.notify_direct_message(team.memberIds[0], "keep it short")
+        await asyncio.sleep(0.02)
+        asked = [e for e in events if e["type"] == "approval.requested"]
+        service.resolve_signoff(asked[0]["approval"]["id"], "approve")
+        await settle(service)
+        self.assertEqual(team.status, "delivered")
+        self.assertEqual(len([e for e in events if e["type"] == "approval.requested"]), 1)
+
     async def test_teams_get_their_own_floors_and_dismissal_frees_one(self) -> None:
         service, gateway, events = make()
         a = await service.approve(service.propose(ProposalDraft(goal=GOAL)).id)

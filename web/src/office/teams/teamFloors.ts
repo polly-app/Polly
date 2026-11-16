@@ -38,19 +38,18 @@ export function teamFloorNames(teams: readonly Team[]): Record<number, string> {
 /** The team whose floor `level` is, or null. */
 export const teamOnFloor = (teams: readonly Team[], level: number): Team | null => teams.find((t) => t.floor === level && isTeamLevel(level)) ?? null;
 
-const DEPARTMENTS: [RegExp, OfficeDepartment][] = [
-  [/design/i, "design"],
-  [/market|writ|copy/i, "marketing"],
-  [/support|review|test/i, "support"],
-  [/inbox|mail/i, "inbox"],
-];
+/**
+ * The roster still thinks in departments; a team is not one. Every team agent gets the same
+ * placeholder so the floor's summary line counts people and does not list departments.
+ */
+const TEAM_DEPARTMENT: OfficeDepartment = "research";
 
 /** The roster entries of a team's people. Working shows as busy; every other state as idle. */
 export function teamRoster(team: Team, agents: Readonly<Record<string, AgentLite>>): AgentSpec[] {
   return team.people.map((p) => ({
     id: p.id,
     name: p.name,
-    department: DEPARTMENTS.find(([re]) => re.test(p.title))?.[1] ?? "research",
+    department: TEAM_DEPARTMENT,
     harness: "claude-code",
     status: agents[p.id]?.state === "working" ? "busy" : "idle",
     teamId: team.id,

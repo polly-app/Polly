@@ -44,7 +44,6 @@ describe("team floors", () => {
     const roster = teamRoster(team(), { a1: { id: "a1", state: "working", currentTask: "x" }, a2: { id: "a2", state: "needs_you", currentTask: "" } });
     expect(roster.map((a) => a.status)).toEqual(["idle", "busy", "idle"]);
     expect(roster.every((a) => a.teamId === "team-1")).toBe(true);
-    expect(roster[2].department).toBe("design");
   });
 });
 
