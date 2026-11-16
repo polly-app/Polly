@@ -65,3 +65,13 @@ All code is TypeScript in `web/src/office/interior/`; assets go to `web/public/m
     - _Requirements: 3.1, 6.1_
   - [x] 7.3 Lobby floor in large-format Carrara (ambientCG Marble012), warmed to sit with the oak and the terrazzo walkway
     - _Requirements: 4.2, 6.3_
+
+- [x] 8. Furniture that reads as furniture
+  - [x] 8.1 Focus pods: rebuild the `booth` kit piece as an upholstered pod open at the front (quilted panels, oak frame, lining, bench and cushions, ledge, roof light), a desk lamp on each ledge, a seat in each pod; contact-shadow stamp re-baked (`pnpm bake:ao --only kit:booth`)
+    - _Requirements: 8.1_
+  - [x] 8.2 Wall pieces hang from their back face (`mount: "wall"`); the office floors' clock moves onto the faces of the Core flank slats; art on the Core's side faces and leaning on credenzas backs onto its surface
+    - _Requirements: 8.2_
+  - [x] 8.3 Amenity game room: table-tennis table replaces the game table, a watching sofa and lounge chairs on rugs replace the arcade cabinets; `arcadeCabinet` removed; stamp re-baked (`pnpm bake:ao --only kit:gameTable`)
+    - _Requirements: 8.3_
+  - [x] 8.4 CEO_Suite: the west library credenza (bust, vase, leaning art) gives way to a reading chair and side table mirroring the east corner
+    - _Requirements: 8.4_

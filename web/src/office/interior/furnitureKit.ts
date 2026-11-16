@@ -5,14 +5,13 @@
 // get rounded edges, so the pieces catch the light like real furniture.
 //
 // Every geometry is centred on its footprint with y = 0 on the floor, and faces its local +z (a
-// sofa's seat, a screen, an arcade cabinet's screen; a desk's modesty panel and a chair's open
-// side). Sizes come from `FURNITURE_SIZE` and triangle limits from `FURNITURE_TRIANGLES`.
+// sofa's seat, a screen, a focus pod's opening; a desk's modesty panel and a chair's open side). Sizes come from `FURNITURE_SIZE` and triangle limits from `FURNITURE_TRIANGLES`.
 
 import { BoxGeometry, BufferGeometry, CylinderGeometry, Float32BufferAttribute, IcosahedronGeometry, type Color } from "three";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { turn } from "./footprint";
-import { FURNITURE_SIZE, yawOfPlacement } from "./furniture";
+import { FURNITURE_SIZE, POD, yawOfPlacement } from "./furniture";
 import { paletteFor, type Palette } from "./palette";
 import { triangleCount } from "./shellGeometry";
 import { boxUV, type Surface, surfaceOfRole, TINTED } from "./surfaces";
@@ -36,7 +35,6 @@ export const FURNITURE_TYPES: readonly FurnitureType[] = [
   "coffeeTable",
   "diningTable",
   "gameTable",
-  "arcadeCabinet",
   "rug",
   "rugAlt",
   "armchair",
@@ -102,6 +100,10 @@ function legs(c: Color, w: number, d: number, top: number, leg: number, inset: n
   }
   return out;
 }
+
+/** A castor under a leg at (x, z): a small dark wheel, 7 cm tall. */
+const castor = (c: Color, x: number, z: number): BufferGeometry =>
+  paint(new CylinderGeometry(0.035, 0.035, 0.03, 8, 1).rotateX(Math.PI / 2).translate(x, 0.035, z), c);
 
 type Builder = (p: Palette, w: number, d: number, h: number) => BufferGeometry[];
 
@@ -180,17 +182,44 @@ const BUILDERS: Record<FurnitureType, Builder> = {
     cube(p.deskLeg, [-0.06, 0.06], [0.03, h - 0.04], [-0.06, 0.06]),
     cube(p.deskLeg, [-0.4, 0.4], [0, 0.03], [-0.3, 0.3]),
   ],
+  // A table-tennis table: a blue top in two halves with white lines, a net on two clamp posts
+  // across the middle, and a black steel undercarriage on castors under each half. `h` is the top
+  // of the net; the playing surface is at the regulation 76 cm.
   gameTable: (p, w, d, h) => {
-    const rim = 0.08;
-    return [
-      cube(p.cabinet, [-w / 2, w / 2], [0.2, 0.7], [-d / 2, d / 2]),
-      cube(p.felt, [-w / 2 + rim, w / 2 - rim], [0.7, 0.72], [-d / 2 + rim, d / 2 - rim]),
-      cube(p.cabinet, [-w / 2, w / 2], [0.7, h], [-d / 2, -d / 2 + rim]),
-      cube(p.cabinet, [-w / 2, w / 2], [0.7, h], [d / 2 - rim, d / 2]),
-      cube(p.cabinet, [-w / 2, -w / 2 + rim], [0.7, h], [-d / 2 + rim, d / 2 - rim]),
-      cube(p.cabinet, [w / 2 - rim, w / 2], [0.7, h], [-d / 2 + rim, d / 2 - rim]),
-      ...legs(p.deskLeg, w, d, 0.2, 0.1, 0.02),
+    const top = 0.76;
+    const th = 0.025;
+    const line = 0.02;
+    const mark = (x0: number, x1: number, z0: number, z1: number) => cube(p.frost, [x0, x1], [top, top + 0.001], [z0, z1]);
+    const out = [
+      cube(p.gameTop, [-w / 2, -0.004], [top - th, top], [-d / 2, d / 2]),
+      cube(p.gameTop, [0.004, w / 2], [top - th, top], [-d / 2, d / 2]),
+      // The lines: both sides, both ends, and the centre line for doubles.
+      mark(-w / 2, w / 2, -d / 2, -d / 2 + line),
+      mark(-w / 2, w / 2, d / 2 - line, d / 2),
+      mark(-w / 2, -w / 2 + line, -d / 2 + line, d / 2 - line),
+      mark(w / 2 - line, w / 2, -d / 2 + line, d / 2 - line),
+      mark(-w / 2 + line, w / 2 - line, -0.0015, 0.0015),
+      // The net: a dark mesh with a white tape along its top, clamped to a post at each side.
+      cube(p.panelDark, [-0.002, 0.002], [top, h - 0.0125], [-d / 2 + 0.03, d / 2 - 0.03]),
+      cube(p.frost, [-0.003, 0.003], [h - 0.0125, h], [-d / 2 + 0.03, d / 2 - 0.03]),
+      ...[-1, 1].map((s) => cube(p.metal, [-0.015, 0.015], [top - th - 0.02, h], s < 0 ? [-d / 2, -d / 2 + 0.03] : [d / 2 - 0.03, d / 2])),
     ];
+    // Under each half: two leg frames (a pair of legs and a stretcher) and a rail between them.
+    const leg = 0.04;
+    const lz = d / 2 - 0.18;
+    for (const s of [-1, 1]) {
+      for (const x of [s * 0.32, s * (w / 2 - 0.22)]) {
+        for (const z of [-lz, lz]) {
+          out.push(cube(p.metal, [x - leg / 2, x + leg / 2], [0.07, top - th], [z - leg / 2, z + leg / 2]));
+          out.push(castor(p.monitor, x, z));
+        }
+        out.push(cube(p.metal, [x - leg / 2, x + leg / 2], [0.28, 0.32], [-lz, lz]));
+      }
+      out.push(cube(p.metal, [Math.min(s * 0.32, s * (w / 2 - 0.22)), Math.max(s * 0.32, s * (w / 2 - 0.22))], [0.28, 0.32], [-0.02, 0.02]));
+      // The apron under the edge of the top.
+      out.push(cube(p.metal, s < 0 ? [-w / 2 + 0.05, -0.05] : [0.05, w / 2 - 0.05], [top - th - 0.05, top - th], [-d / 2 + 0.05, d / 2 - 0.05]));
+    }
+    return out;
   },
   rug: (p, w, d, h) => [cube(p.rug, [-w / 2, w / 2], [0, h], [-d / 2, d / 2])],
   rugAlt: (p, w, d, h) => [cube(p.rugAlt, [-w / 2, w / 2], [0, h], [-d / 2, d / 2])],
@@ -240,26 +269,50 @@ const BUILDERS: Record<FurnitureType, Builder> = {
     }
     return out;
   },
-  // A phone booth: an upholstered back and roof on a slim aluminium frame, glass sides and a glass
-  // door, a bench and a small shelf inside.
+  // A focus pod: an upholstered shell (back, sides and roof) in quilted panels with dark seams,
+  // open at the front inside an oak frame, lined in a pale fabric, with a cushioned bench and a back
+  // cushion, an oak ledge on one wall for a laptop and a lamp (decorLayout.ts), and a light panel in
+  // the roof. Nothing in it is glass, so it reads as a seat, not a cubicle.
   booth: (p, w, d, h) => {
-    const t = 0.06;
-    const f = 0.035;
-    const g = 0.012;
+    const t = 0.08;
+    const base = 0.06;
+    const roof = 0.12;
+    const trim = 0.025;
+    const seam = 0.008;
+    const lining = 0.012;
+    const top = h - roof;
+    const xi = w / 2 - t;
+    const zb = -d / 2 + t;
+    const zf = d / 2 - trim;
+    /** `n` panels side by side over [a, b], a seam between each. */
+    const panels = (a: number, b: number, n: number): Span[] =>
+      Array.from({ length: n }, (_, i) => [a + ((b - a) * i) / n + (i ? seam / 2 : 0), a + ((b - a) * (i + 1)) / n - (i < n - 1 ? seam / 2 : 0)] as const);
     const out = [
-      cube(p.booth, [-w / 2, w / 2], [0, h], [-d / 2, -d / 2 + t]),
-      cube(p.booth, [-w / 2, w / 2], [h - 0.1, h], [-d / 2 + t, d / 2]),
-      cube(p.metal, [-w / 2, w / 2], [0, 0.04], [-d / 2 + t, d / 2]),
-      // Frame posts at the front corners and the middle of each side.
-      ...[-1, 1].map((sx) => cube(p.metal, sx < 0 ? [-w / 2, -w / 2 + f] : [w / 2 - f, w / 2], [0.04, h - 0.1], [d / 2 - f, d / 2])),
-      // Glass sides and door.
-      cube(p.glass, [-w / 2 + 0.005, -w / 2 + 0.005 + g], [0.04, h - 0.1], [-d / 2 + t, d / 2 - f]),
-      cube(p.glass, [w / 2 - 0.005 - g, w / 2 - 0.005], [0.04, h - 0.1], [-d / 2 + t, d / 2 - f]),
-      cube(p.glass, [-w / 2 + f, w / 2 - f], [0.04, h - 0.1], [d / 2 - 0.02 - g, d / 2 - 0.02]),
-      cube(p.liftTrim, [w / 2 - f - 0.1, w / 2 - f - 0.07], [0.9, 1.3], [d / 2 - 0.035, d / 2]),
-      // Bench and shelf.
-      cube(p.booth, [-w / 2 + 0.06, w / 2 - 0.06], [0.4, 0.46], [-d / 2 + t, -d / 2 + 0.5]),
-      cube(p.counter, [-w / 2 + 0.06, w / 2 - 0.06], [0.95, 0.99], [-d / 2 + t, -d / 2 + 0.36]),
+      // A recessed plinth, its top the pod's carpeted floor (matte, so it does not shine).
+      cube(p.rugAlt, [-w / 2 + 0.03, w / 2 - 0.03], [0, base], [-d / 2 + 0.03, d / 2 - 0.03]),
+      // The dark cores the seams show.
+      cube(p.panelDark, [-w / 2 + 0.012, -xi], [base, top], [zb, zf]),
+      cube(p.panelDark, [xi, w / 2 - 0.012], [base, top], [zb, zf]),
+      cube(p.panelDark, [-w / 2, w / 2], [base, top], [-d / 2 + 0.012, zb]),
+      // Quilted panels: three down each side, three across the back, the roof in one.
+      ...panels(zb, zf, 3).flatMap((z) => [cube(p.booth, [-w / 2, -xi], [base, top], z), cube(p.booth, [xi, w / 2], [base, top], z)]),
+      ...panels(-w / 2, w / 2, 3).map((x) => cube(p.booth, x, [base, top], [-d / 2, zb])),
+      cube(p.booth, [-w / 2, w / 2], [top, h], [-d / 2, zf]),
+      // The oak frame round the opening.
+      cube(p.wood, [-w / 2, -xi], [base, h], [zf, d / 2]),
+      cube(p.wood, [xi, w / 2], [base, h], [zf, d / 2]),
+      cube(p.wood, [-xi, xi], [top, h], [zf, d / 2]),
+      // The pale lining inside.
+      cube(p.sofaAlt, [-xi, xi], [base, top], [zb, zb + lining]),
+      cube(p.sofaAlt, [-xi, -xi + lining], [base, top], [zb + lining, zf]),
+      cube(p.sofaAlt, [xi - lining, xi], [base, top], [zb + lining, zf]),
+      // The bench, its seat and back cushions.
+      cube(p.booth, [-xi + lining, xi - lining], [base, 0.38], [zb + lining, zb + 0.5]),
+      cube(p.sofa, [-xi + lining + 0.01, xi - lining - 0.01], [0.38, POD.seat.y], [zb + lining, zb + 0.53]),
+      cube(p.sofa, [-xi + lining + 0.02, xi - lining - 0.02], [0.5, 1.02], [zb + lining, zb + lining + 0.1]),
+      // The ledge on the +x wall, beside the knees, and the light panel in the roof.
+      cube(p.wood, [POD.ledge.x0, POD.ledge.x1], [POD.ledge.y - 0.03, POD.ledge.y], [POD.ledge.z0, POD.ledge.z1]),
+      cube(p.lamp, [-0.28, 0.28], [top - 0.012, top], [-0.22, 0.22]),
     ];
     return out;
   },
@@ -309,13 +362,6 @@ const BUILDERS: Record<FurnitureType, Builder> = {
     paint(new CylinderGeometry(w / 2, w / 2, 0.03, 16, 1).translate(0, h - 0.015, 0), p.tableTop),
     paint(new CylinderGeometry(0.025, 0.025, h - 0.03, 6, 1).translate(0, (h - 0.03) / 2, 0), p.deskLeg),
     paint(new CylinderGeometry(w / 2 - 0.08, w / 2 - 0.06, 0.02, 16, 1).translate(0, 0.01, 0), p.deskLeg),
-  ],
-  arcadeCabinet: (p, w, d, h) => [
-    cube(p.cabinet, [-w / 2, w / 2], [0, 0.95], [-d / 2, d / 2]),
-    cube(p.monitor, [-w / 2, w / 2], [0.95, 1.05], [-d / 2, d / 2]),
-    cube(p.cabinet, [-w / 2, w / 2], [1.05, h], [-d / 2, -0.1]),
-    cube(p.screen, [-w / 2 + 0.1, w / 2 - 0.1], [1.15, 1.65], [-0.1, -0.07]),
-    cube(p.liftTrim, [-w / 2, w / 2], [h - 0.1, h], [-0.1, 0.1]),
   ],
 };
 

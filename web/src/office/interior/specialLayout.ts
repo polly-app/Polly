@@ -52,8 +52,8 @@ export function bigWindowSpan(): { x0: number; x1: number; z: number } {
  * a lounge chair, side tables, lamps) facing the media wall, and a reading nook by the window.
  * East: a glass-walled meeting room (its north wall painted deep green, with the display), a
  * coffee bar with stools by the window, and a credenza that divides the meeting room from the
- * library corner. Bookcases line both side faces of the Core. Plants only where they frame
- * something: the desk and the lift.
+ * library corner. Bookcases line both side faces of the Core, each side with a reading chair.
+ * Plants only where they frame something: the desk and the lift.
  */
 function ceoFurniture(): Placement[] {
   const p = (type: Placement["type"], x: number, z: number, rot: Rot, cell: CellId, yaw?: number) => place(type, x, z, rot, cell, yaw);
@@ -109,12 +109,14 @@ function ceoFurniture(): Placement[] {
     p("fridge", 6.6, 8.15, 3, "bar"),
     // A low credenza dividing the meeting room from the library corner.
     p("credenza", 6.8, -3.4, 0, "common"),
-    // The library either side of the Core.
+    // The library either side of the Core: two bookcases on each side face, and a reading chair
+    // with a side table angled toward them, a stride off the shelves so the corner stays open.
     p("bookcase", -4.23, -8.9, 3, "library"),
     p("bookcase", -4.23, -7.6, 3, "library"),
     p("bookcase", 4.23, -8.9, 1, "library"),
     p("bookcase", 4.23, -7.6, 1, "library"),
-    p("credenza", -5.1, -9.82, 0, "library"),
+    p("loungeChair", -6.4, -7.0, 0, "library", 0.6),
+    p("sideTable", -7.4, -7.9, 0, "library"),
     p("loungeChair", 6.4, -7.0, 0, "library", -0.6),
     p("sideTable", 7.4, -7.9, 0, "library"),
   ];
@@ -213,10 +215,18 @@ function amenityFurniture(): Placement[] {
     add("chair", AMENITY_ROOM_X, zc + s * 1.6, s < 0 ? 0 : 2, cell);
   }
 
-  // Game room: a table, four arcade cabinets along the east wall and a sofa.
-  add("gameTable", 10, 0, 0, "gameRoom");
-  for (const z of [-2.8, -1.6, 1.6, 2.8]) add("arcadeCabinet", 12.8, z, 3, "gameRoom");
-  add("sofa", 7.7, -3.4, 1, "gameRoom");
+  // Game room: a table-tennis table on the room's centre line, 1.7 m of run-off at each end, and
+  // somewhere to watch from on either long side: a sofa (its floor lamp at the east end) to the
+  // north, two lounge chairs round a side table to the south, each group on a rug. A tall plant in
+  // each glass corner.
+  add("gameTable", GAME_X, 0, 0, "gameRoom");
+  add("rugAlt", GAME_X, -3.75, 0, "gameRoom");
+  add("rugAlt", GAME_X, 3.75, 0, "gameRoom");
+  add("sofa", GAME_X, -3.6, 0, "gameRoom");
+  add("armchair", GAME_X - 0.85, 3.55, 2, "gameRoom");
+  add("armchair", GAME_X + 0.85, 3.55, 2, "gameRoom");
+  add("sideTable", GAME_X, 3.75, 0, "gameRoom");
+  for (const s of [-1, 1]) add("tallPlant", 12.75, s * 4.1, 0, "gameRoom");
 
   // The common lounge in the middle, past the lift aisle.
   add("rug", 0, 0.9, 0, "common");
@@ -230,6 +240,9 @@ function amenityFurniture(): Placement[] {
   for (const s of [-1, 1]) add("tallPlant", s * 7.2, -11.6, 0, "common");
   return out;
 }
+
+/** The game room's centre line (x): its table-tennis table and the seats either side. */
+const GAME_X = 10.1;
 
 /** The meeting rooms' centre line (x) and the distance of their tables' centres from the cross wall. */
 const AMENITY_ROOM_X = -9.95;
@@ -446,8 +459,8 @@ export function validateSpecialLayout(layout: FloorLayout): string[] {
   } else {
     need(count("diningTable", "cafeteria") >= 3, "the cafeteria needs at least 3 dining tables");
     need(count("chair", "cafeteria") >= 12, "the cafeteria needs at least 12 chairs");
-    need(count("gameTable") >= 1, "the game room needs a game table");
-    need(count("arcadeCabinet") >= 4, "the game room needs at least 4 arcade cabinets");
+    need(count("gameTable", "gameRoom") >= 1, "the game room needs a game table");
+    need(count("sofa", "gameRoom") + count("armchair", "gameRoom") >= 2, "the game room needs seats to watch from");
     need(count("sofa") >= 1, "the Amenity floor needs a sofa");
     const rooms = layout.zones.filter((z) => z.type === "meetingRoom");
     need(rooms.length >= 2, "the Amenity floor needs 2 meeting rooms");

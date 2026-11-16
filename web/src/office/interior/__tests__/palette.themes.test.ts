@@ -13,7 +13,7 @@ const ROLE_SET: Record<SurfaceRole, true> = {
   chair: true, monitor: true, screen: true, sofa: true, counter: true, tableTop: true, pot: true, leaf: true,
   reception: true, doorLeaf: true, liftTrim: true, fill: true, statusBusy: true, statusIdle: true,
   screenBackground: true, screenText: true, pumpkin: true, pumpkinStem: true, cobweb: true, cabinet: true, felt: true,
-  floorStone: true, sofaAlt: true, rug: true, rugAlt: true, wood: true, metal: true, lamp: true, booth: true, book: true, glass: true, panelDark: true, bronze: true, frost: true,
+  floorStone: true, sofaAlt: true, rug: true, rugAlt: true, wood: true, metal: true, lamp: true, booth: true, gameTop: true, book: true, glass: true, panelDark: true, bronze: true, frost: true,
   accentMeeting: true, accentKitchen: true, accentLobby: true, screenOff: true,
 };
 const ROLES = Object.keys(ROLE_SET) as SurfaceRole[];

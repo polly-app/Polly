@@ -28,6 +28,11 @@ export type ModelSpec = {
   yaw?: number;
   /** Height above the floor (a monitor stands on its desk). */
   y?: number;
+  /**
+   * "wall": the model's back face (its -z side after the turn) sits on z = 0 instead of being
+   * centred there, so a piece placed on a wall's surface hangs proud of it whatever its depth.
+   */
+  mount?: "wall";
   /** Also draw the kit's own pieces (a planter box under model plants, a sofa under cushions). */
   keepKit?: boolean;
   /** Where copies of the model go relative to the placement, in its frame; one copy at the centre by default. */
@@ -208,8 +213,8 @@ function withOcclusion(base: MeshStandardMaterial, aoMap: Texture, theme: Theme)
 
 /**
  * The matrix that takes a model's file coordinates into the placement frame: turned by
- * `spec.yaw`, scaled into the type's footprint (or `spec.size`), centred on x and z and stood on
- * y = 0 (or `spec.y`). `box` is the bounds of the file's vertices after the turn. Pure: the AO
+ * `spec.yaw`, scaled into the type's footprint (or `spec.size`), centred on x and z (or backed onto
+ * z = 0 for a wall mount) and stood on y = 0 (or `spec.y`). `box` is the bounds of the file's vertices after the turn. Pure: the AO
  * bake (scripts/ao) uses it too, so its maps line up with what is drawn.
  */
 export function fitMatrix(key0: string, spec: ModelSpec, box: Box3): Matrix4 {
@@ -230,7 +235,7 @@ export function fitMatrix(key0: string, spec: ModelSpec, box: Box3): Matrix4 {
   return new Matrix4()
     .makeTranslation(0, spec.y ?? 0, 0)
     .multiply(new Matrix4().makeScale(sx, sy, sz))
-    .multiply(new Matrix4().makeTranslation(-centre.x, -box.min.y, -centre.z))
+    .multiply(new Matrix4().makeTranslation(-centre.x, -box.min.y, spec.mount === "wall" ? -box.min.z : -centre.z))
     .multiply(new Matrix4().makeRotationY(spec.yaw ?? 0));
 }
 
@@ -407,9 +412,10 @@ export const DECOR_SPECS: Record<DecorName, ModelSpec> = {
       return c;
     },
   },
-  art_1: { file: "art_1", fit: "height", size: { h: 1.3 } },
-  art_2: { file: "art_2", fit: "width", size: { w: 1.6 } },
-  clock: { file: "clock", fit: "width", size: { w: 0.45 } },
+  // Wall pieces hang from their back face (`mount`): placed on a wall's surface, they sit proud of it.
+  art_1: { file: "art_1", fit: "height", size: { h: 1.3 }, mount: "wall" },
+  art_2: { file: "art_2", fit: "width", size: { w: 1.6 }, mount: "wall" },
+  clock: { file: "clock", fit: "width", size: { w: 0.45 }, mount: "wall" },
   vase_1: { file: "vase_1", fit: "height", size: { h: 0.42 } },
   vase_2: { file: "vase_2", fit: "height", size: { h: 0.5 } },
   desk_lamp: { file: "desk_lamp", fit: "height", size: { h: 0.55 } },

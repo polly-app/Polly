@@ -6,13 +6,20 @@
 
 import { liftFrame } from "./liftFrame";
 import type { DecorName } from "./modelKit";
-import { clearHeight } from "./shell";
+import { clearHeight, CORE_CLADDING } from "./shell";
 import { CEO_LEVEL, isSpecialLevel } from "./specialFloors";
+import { POD } from "./furniture";
 import type { FloorLayout, FurnitureType } from "./types";
 
 export type DecorProp = { name: DecorName; x: number; y: number; z: number; yaw: number };
 /** A pendant's cord: from the top of its lamp up to the ceiling. */
 export type Cord = { x: number; z: number; y0: number; y1: number };
+
+/**
+ * How far a wall piece (art, the clock) stands off the surface it hangs on. Wall pieces hang from
+ * their back face (`mount: "wall"` in DECOR_SPECS), so this gap is all that separates them.
+ */
+export const WALL_GAP = 0.005;
 
 /** Height of the bottom of a pendant's globe above the floor, and the lamp's height. */
 export const PENDANT_LOW = 1.95;
@@ -61,6 +68,11 @@ export function selectDecor(layout: FloorLayout): { props: DecorProp[]; cords: C
       const a = 1.28;
       props.push({ name: "floor_lamp", x: p.x + COS[p.rot] * a, y: 0, z: p.z - SIN[p.rot] * a, yaw: 0 });
     }
+    if (p.type === "booth") {
+      // A reading lamp on each focus pod's ledge, its head over the bench.
+      const { ledge } = POD;
+      props.push(on(p, "desk_lamp", (ledge.x0 + ledge.x1) / 2, (ledge.z0 + ledge.z1) / 2 - 0.02, ledge.y, Math.PI / 2));
+    }
     if (p.type === "receptionDesk") {
       const vx = p.x + COS[p.rot] * -1.15;
       const vz = p.z - SIN[p.rot] * -1.15;
@@ -70,18 +82,18 @@ export function selectDecor(layout: FloorLayout): { props: DecorProp[]; cords: C
   }
 
   if (layout.level === CEO_LEVEL) ceoDecor(layout, props, cords, ceiling);
-  const off = 0.02;
   const { core } = liftFrame(layout.level);
   const sideZ = (core.z0 + core.z1) / 2;
   if (layout.level === 0) {
     // The lobby: art on both side faces of the Core.
-    props.push({ name: "art_2", x: core.x1 + off, y: 1.5, z: sideZ, yaw: Math.PI / 2 });
-    props.push({ name: "art_2", x: core.x0 - off, y: 1.5, z: sideZ, yaw: -Math.PI / 2 });
+    props.push({ name: "art_2", x: core.x1 + WALL_GAP, y: 1.5, z: sideZ, yaw: Math.PI / 2 });
+    props.push({ name: "art_2", x: core.x0 - WALL_GAP, y: 1.5, z: sideZ, yaw: -Math.PI / 2 });
   } else if (!isSpecialLevel(layout.level)) {
-    // Office floors: art on both side faces of the Core, a clock on the flank beside the doors.
-    props.push({ name: "art_1", x: core.x1 + off, y: 0.95, z: sideZ, yaw: Math.PI / 2 });
-    props.push({ name: "art_1", x: core.x0 - off, y: 0.95, z: sideZ, yaw: -Math.PI / 2 });
-    props.push({ name: "clock", x: -3.25, y: 2.25, z: core.z1 + off, yaw: 0 });
+    // Office floors: art on both side faces of the Core, a clock on the slats of the flank beside
+    // the doors (on their faces, not the Core's plaster behind them).
+    props.push({ name: "art_1", x: core.x1 + WALL_GAP, y: 0.95, z: sideZ, yaw: Math.PI / 2 });
+    props.push({ name: "art_1", x: core.x0 - WALL_GAP, y: 0.95, z: sideZ, yaw: -Math.PI / 2 });
+    props.push({ name: "clock", x: -3.25, y: 2.25, z: core.z1 + CORE_CLADDING.depth + WALL_GAP, yaw: 0 });
   }
   return { props, cords };
 }
@@ -93,7 +105,7 @@ function on(p: FloorLayout["furniture"][number], name: DecorName, a: number, b: 
 
 /**
  * The CEO suite's styling, kept sparse so each piece reads: lamps on the desks and the credenza
- * behind the CEO, one object pair on each other credenza (art leaning on the library's), books
+ * behind the CEO, one object pair on the other credenza, books
  * and a vase in the bookcases, art on the Core's side faces above the bookcases, a plant or a vase
  * on the side tables, books on the coffee tables, a floor lamp by each sofa, pendants over the bar.
  */
@@ -115,13 +127,12 @@ function ceoDecor(layout: FloorLayout, props: DecorProp[], cords: Cord[], ceilin
           // Behind the CEO: a lamp at each end, art leaning in the middle, a vase.
           props.push(on(p, "desk_lamp", -0.78, 0.02, p.height, Math.PI));
           props.push(on(p, "desk_lamp", 0.78, 0.02, p.height, Math.PI));
-          props.push(on(p, "art_2", 0, -0.1, p.height));
+          props.push(on(p, "art_2", 0, -0.2, p.height));
           props.push(on(p, "vase_brass", 0.42, 0.05, p.height));
           break;
         }
         props.push(on(p, "bust", -0.62, 0, p.height, 0.4));
         props.push(on(p, "vase_brass", 0.68, 0, p.height));
-        if (p.cell === "library") props.push(on(p, "art_2", 0.05, -0.12, p.height, 0));
         break;
       case "bookcase": {
         // Books in two cubes and a vase in a third, a different pick per bookcase.
@@ -156,6 +167,6 @@ function ceoDecor(layout: FloorLayout, props: DecorProp[], cords: Cord[], ceilin
   // Art on the Core's side faces, above the bookcases.
   const { core } = liftFrame(layout.level);
   const z = core.z0 + 1.85;
-  props.push({ name: "art_2", x: core.x1 + 0.02, y: 1.95, z, yaw: Math.PI / 2 });
-  props.push({ name: "art_2", x: core.x0 - 0.02, y: 1.95, z, yaw: -Math.PI / 2 });
+  props.push({ name: "art_2", x: core.x1 + WALL_GAP, y: 1.95, z, yaw: Math.PI / 2 });
+  props.push({ name: "art_2", x: core.x0 - WALL_GAP, y: 1.95, z, yaw: -Math.PI / 2 });
 }

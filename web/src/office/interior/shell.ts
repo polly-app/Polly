@@ -30,6 +30,13 @@ export function cellAt(x: number, z: number): GridCellId | null {
 /** Clear height between a level's floor surface and its ceiling underside. */
 export const clearHeight = levelClearHeight;
 
+/**
+ * The Core's front cladding (shellFinish.ts): a dark felt backing `backing` thick, the oak slats
+ * on it standing `depth` proud of the Core's front face in all. Anything hung on the flanks hangs
+ * on the slats' faces.
+ */
+export const CORE_CLADDING = { backing: 0.012, depth: 0.05 } as const;
+
 const block = (x0: number, z0: number, x1: number, z1: number, height: number): Blocker => ({
   rect: { x0, z0, x1, z1 },
   height,

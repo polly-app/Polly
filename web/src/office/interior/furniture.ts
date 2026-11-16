@@ -24,15 +24,15 @@ export const FURNITURE_SIZE: Record<FurnitureType, { w: number; d: number; h: nu
   wallScreen: { w: 3.2, d: 0.12, h: 2.7 },
   coffeeTable: { w: 1.2, d: 0.6, h: 0.45 },
   diningTable: { w: 1.6, d: 0.9, h: 0.75 },
-  gameTable: { w: 2.4, d: 1.2, h: 0.8 },
-  arcadeCabinet: { w: 0.8, d: 0.8, h: 1.8 },
+  // A regulation table-tennis table (2.74 x 1.525 m, its top at 0.76 m); `h` is the top of the net.
+  gameTable: { w: 2.74, d: 1.525, h: 0.9125 },
   rug: { w: 3.2, d: 2.2, h: 0.012 },
   rugAlt: { w: 3.2, d: 2.2, h: 0.012 },
   armchair: { w: 0.85, d: 0.85, h: 0.8 },
   planter: { w: 1.6, d: 0.5, h: 1.0 },
   tallPlant: { w: 0.82, d: 0.82, h: 2.0 },
   shelf: { w: 1.8, d: 0.4, h: 1.9 },
-  booth: { w: 1.2, d: 1.2, h: 2.3 },
+  booth: { w: 1.2, d: 1.2, h: 2.2 },
   fridge: { w: 0.75, d: 0.7, h: 1.9 },
   whiteboard: { w: 1.8, d: 0.5, h: 1.9 },
   stool: { w: 0.4, d: 0.4, h: 0.75 },
@@ -48,18 +48,26 @@ export const FURNITURE_SIZE: Record<FurnitureType, { w: number; d: number; h: nu
   rugLarge: { w: 4.4, d: 3.2, h: 0.014 },
 };
 
+/**
+ * Inside a focus pod (`booth`), in its frame (the opening faces +z): the oak ledge on its +x wall,
+ * where the lamp stands, and the bench, as the centre of its seat and the height of its cushion.
+ */
+export const POD = {
+  ledge: { x0: 0.128, x1: 0.528, z0: 0.05, z1: 0.495, y: 0.75 },
+  seat: { z: -0.18, y: 0.46 },
+} as const;
+
 /** Triangle budget per type for the code-built kit pieces (rounded edges included). */
 export const FURNITURE_TRIANGLES: Record<FurnitureType, number> = {
-  arcadeCabinet: 1900,
   armchair: 3000,
-  booth: 2650,
+  booth: 5500,
   chair: 1950,
   coffeeTable: 1900,
   desk: 1900,
   diningTable: 1150,
   executiveDesk: 1550,
   fridge: 450,
-  gameTable: 3400,
+  gameTable: 5800,
   kiosk: 1150,
   executiveChair: 1950,
   kitchenCounter: 1200,

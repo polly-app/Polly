@@ -52,7 +52,6 @@ export type FurnitureType =
   | "coffeeTable"
   | "diningTable"
   | "gameTable"
-  | "arcadeCabinet"
   | "rug"
   | "rugAlt"
   | "armchair"

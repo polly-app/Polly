@@ -534,7 +534,7 @@ The route to the executive desk runs around the Core through the 5.6 m side stri
 | `cafeteria` | `x [-8, 8]`, `z [-12.6, -5.6]` | 3 `kitchenCounter` at `(-2, -12)`, `(0, -12)`, `(2, -12)`; 3 `diningTable` at `(-5.2, -8.8)`, `(0, -8.8)`, `(5.2, -8.8)`; 4 chairs per table at `x +- 0.45`, `z +- 0.85` from the table (12 chairs) | `(0, -6.4)` |
 | `meetingA` | `x [-13.3, -6.65]`, `z [-4.85, -0.15]` | `meetingTable` `(-10.2, -2.5)`, 6 chairs at `x -11.0, -10.2, -9.4`, `z -3.35` and `-1.65` | `(-7.4, -2.5)` |
 | `meetingB` | `x [-13.3, -6.65]`, `z [0.15, 4.85]` | Mirror of room A: table `(-10.2, 2.5)`, 6 chairs | `(-7.4, 2.5)` |
-| `gameRoom` | `x [6.9, 13.3]`, `z [-5, 5]` | `gameTable` `(10, 0)`; 4 `arcadeCabinet` at `x 12.8`, `z -2.8, -1.6, 1.6, 2.8`; `sofa` `(7.7, -3.4)`, faces +x | `(7.9, 0)` |
+| `gameRoom` | `x [6.9, 13.3]`, `z [-5, 5]` | `gameTable` (a table-tennis table) `(10.1, 0)`; `sofa` `(10.1, -3.6)` and 2 `armchair` at `x 9.25, 10.95`, `z 3.55`, all facing the table, a `sideTable` between the armchairs, a `rugAlt` under each group; `tallPlant` at `(12.75, ±4.1)` (superseded the 4 arcade cabinets, see `hq-interior-redesign` Requirement 8.3) | `(7.9, 0)` |
 | `common` | the rest | Plants at `(6, 10)`, `(-6, 10)`, `(9, 7)`, `(-9, 7)` | none |
 
 Partition walls (`kind: "wall"`, `partition: true`, height 2.7 m, 0.15 m thick): end walls at `z = -5` and `z = 5`, a cross wall at `z = 0` (all `x [-13.4, -6.425]`), and a door wall at `x = -6.5` in three pieces `z [-5.075, -3.3]`, `z [-1.7, 1.7]` and `z [3.3, 5.075]`, which leaves a 1.6 m doorway in each room (above the 1.4 m minimum). The corridor between the door wall and the Core is 1.93 m wide.

@@ -6,7 +6,7 @@ The redesign touches three layers of `web/src/office/interior/`:
 
 - **Pure data** (`dimensions.ts`, `liftFrame.ts`, `shell.ts`, `layout.ts`, `lobby.ts`, `specialLayout.ts`, `furniture.ts`, `decorLayout.ts`, `dressing.ts`): where the Core is, what each floor holds, what blocks the body and the camera.
 - **Shell drawing** (`FloorShell.tsx`, `shellGeometry.ts`, `shellFinish.ts`, `floorTextures.ts`, `sharedGfx.ts`, `surfaces.ts`, `palette.ts`, `InteriorFill.tsx`, `FloorShade.tsx`): walls, floors, ceilings, glass, light.
-- **Furniture and decor** (`modelKit.ts`, `furnitureKit.ts`, `FurnitureKit.tsx`, `Decor.tsx`): the new CEO pieces and the glass booths.
+- **Furniture and decor** (`modelKit.ts`, `furnitureKit.ts`, `FurnitureKit.tsx`, `Decor.tsx`): the new CEO pieces and the focus pods.
 
 Nothing outside `interior/` changes. The explore controller keeps reading `layoutFor(level, seed).walkable.blockers`.
 
@@ -56,7 +56,7 @@ From the doorway (z = 17) the lift is 29.5 m straight ahead on the axis. A terra
 ## Amenity floor
 
 - Meeting rooms A and B keep their rooms (x -13.4..-6.5, z -5..5) and their door line; all six walls become Glass_Partitions.
-- The game room keeps its place (x 6.9..13.3).
+- The game room keeps its place (x 6.9..13.3): a table-tennis table on its centre line (x 10.1), a sofa on a rug to the north and two lounge chairs round a side table on a rug to the south, both facing the table, a tall plant in each glass corner.
 - The cafeteria moves to the front (z 5.4..12.6): three counters on z ≈ 5.9 facing the windows, three tables with four chairs on z ≈ 9.6.
 - The common lounge takes the centre (x ±5.6, z -3..4.6), clear of the lift aisle; plants and a nook either side of the Core.
 
@@ -67,7 +67,7 @@ Plate_2 is 20.2 m across. Layout (z toward the plaza):
 - **Executive desk** at (0, 6.6), turned to face -z, the CEO chair behind it (the Big_Window behind the CEO). Two leather guest chairs in front, a rug under them, a desk lamp, a laptop and the monitor on the desk.
 - **Lounge** (west, x -9.6..-4.6): the Wall_Screen against the west glass, a leather sofa facing it across a rug and a coffee table, two lounge chairs angled in, a floor lamp and a side table.
 - **Meeting** (east): a meeting table for six with pendants, a credenza with decor along the east side.
-- **Library**: bookshelves against both side faces of the Core, styled with books and objects; a credenza and art on the Core front flanks.
+- **Library**: bookshelves against both side faces of the Core, styled with books and objects, art above them; on each side a reading chair angled toward the shelves with a side table (x ±6.4 and ±7.4), about 1.4 m off the shelves.
 - Plants in the corners, art on the Core.
 
 New furniture types: `leatherSofa` (Poly Haven `sofa_02`), `loungeChair` (`mid_century_lounge_chair`), `guestChair` (`modern_arm_chair_01`), `credenza` (existing `credenza.glb`), `bookcase` (Poly Haven `wooden_display_shelves_01`), `sideTable` (existing `side_table.glb`). New decor: `books` (`decorative_book_set_01`), `bust` (`marble_bust_01`), `vase_brass` (`brass_vase_01`), `chess` (`chess_set`), `plant_pot` (`potted_plant_04`). Each is converted with `gltf-transform optimize --compress meshopt --texture-compress webp --texture-size 1024`.
@@ -76,7 +76,15 @@ Pieces may carry a free yaw (`Placement.yaw`, radians) instead of quarter turns;
 
 ## Glass_Partition
 
-`partitionGeometry(layout)` builds, for every `glass` blocker: the pane (one merged geometry), and a frame of a head rail (40 mm), a base shoe (60 mm), end posts and intermediate mullions every ≤ 1.5 m (25 mm wide), all one merged geometry; and a manifestation band (a 0.12 m frosted strip at 1.0 and 1.5 m) as a third merged geometry. Materials: `glassMaterial` (MeshStandardMaterial, transparent, opacity 0.16, roughness 0.05, metalness 0.0, envMapIntensity 1.2, `depthWrite: false`, renderOrder 2) and `frostMaterial` (opacity 0.55, roughness 0.6). Both clip with the shared Cut_Plane only where HQ materials do (they are below the ceiling, so the Dollhouse never cuts them). The Amenity walls and every office meeting room use them. Booth kit pieces get a glass front and glass sides in the same glass material (a separate kit surface `glass`).
+`partitionGeometry(layout)` builds, for every `glass` blocker: the pane (one merged geometry), and a frame of a head rail (40 mm), a base shoe (60 mm), end posts and intermediate mullions every ≤ 1.5 m (25 mm wide), all one merged geometry; and a manifestation band (a 0.12 m frosted strip at 1.0 and 1.5 m) as a third merged geometry. Materials: `glassMaterial` (MeshStandardMaterial, transparent, opacity 0.16, roughness 0.05, metalness 0.0, envMapIntensity 1.2, `depthWrite: false`, renderOrder 2) and `frostMaterial` (opacity 0.55, roughness 0.6). Both clip with the shared Cut_Plane only where HQ materials do (they are below the ceiling, so the Dollhouse never cuts them). The Amenity walls and every office meeting room use them.
+
+## Focus pods and wall pieces
+
+The `booth` kit piece is a focus pod (1.2 x 1.2 x 2.2 m), open toward its local +z: quilted sage felt panels (back, sides, roof) on dark cores that show as seams, an oak frame round the opening, a pale fabric lining, a bench with charcoal seat and back cushions, an oak ledge on the +x wall (`POD.ledge` in `furniture.ts`) and a light panel in the roof. `decorLayout.ts` stands a desk lamp on each ledge, its head over the bench; `layout.ts` gives each pod a seat (`POD.seat`) through `pod(b, u, v, rot)`.
+
+Wall pieces (`art_1`, `art_2`, `clock`) carry `mount: "wall"` in `DECOR_SPECS`: `fitMatrix` puts their back face on z = 0 instead of centring them, so a prop placed `WALL_GAP` (5 mm) off a surface hangs proud of it at any depth. The office floors' clock hangs on the slats of the Core's west flank, `CORE_CLADDING.depth` (5 cm) in front of the Core's front face.
+
+The `gameTable` kit piece is a table-tennis table: two blue half tops with white lines, a net with a white tape on two clamp posts, and black leg frames on castors under each half; its height is the top of the net (0.9125 m). The `arcadeCabinet` type is gone.
 
 ## Shell_Finish
 
