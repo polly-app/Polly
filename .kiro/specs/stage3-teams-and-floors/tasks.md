@@ -1,15 +1,15 @@
 # Implementation Plan
 
-- [ ] 1. Backend records, drafter and floor picker (`models.py`, `drafter.py`, `floors.py`)
-- [ ] 2. Agent gateway interface, event hub and the fake agent engine (`gateway.py`, `hub.py`, `fake_agents.py`)
-- [ ] 3. Team service: proposals, approval, team and agent creation (`service.py`)
-- [ ] 4. Team service: tasks, mailbox, turns, nudges, stuck detection
-- [ ] 5. Team tools and permissions (`tools.py`), sign-off, deliver
-- [ ] 6. Hand-over, keep, follow-up goal, dismiss and floor reuse
-- [ ] 7. Direct-message notice to the Lead
-- [ ] 8. Routes (`router.py`) and the small additive wiring in `main.py` (router, `/ws` forwarding, CORS for the dev page)
-- [ ] 9. MCP stdio tool server (`mcp_server.py`) and `mcp_config`
-- [ ] 10. Backend tests: unit tests, a whole team run on the fake engine, MCP over stdio
+- [x] 1. Backend records, drafter and floor picker (`models.py`, `drafter.py`, `floors.py`)
+- [x] 2. Agent gateway interface, event hub and the fake agent engine (`gateway.py`, `hub.py`, `fake_agents.py`)
+- [x] 3. Team service: proposals, approval, team and agent creation (`service.py`)
+- [x] 4. Team service: tasks, mailbox, turns, nudges, stuck detection
+- [x] 5. Team tools and permissions (`tools.py`), sign-off, deliver
+- [x] 6. Hand-over, keep, follow-up goal, dismiss and floor reuse
+- [x] 7. Direct-message notice to the Lead
+- [x] 8. Routes (`router.py`) and the small additive wiring in `main.py` (router, `/ws` forwarding, CORS for the dev page)
+- [x] 9. MCP stdio tool server (`mcp_server.py`) and `mcp_config`
+- [x] 10. Backend tests: unit tests, a whole team run on the fake engine, MCP over stdio
 - [ ] 11. Web records and teams store (`types.ts`, `teamsStore.ts`)
 - [ ] 12. Web api, connect and the browser fake (`api.ts`, `connect.ts`, `fake/`)
 - [ ] 13. Flat Teams view and temporary launcher (`TeamsView.tsx`, `TeamsPanel.tsx`, `teams.css`)

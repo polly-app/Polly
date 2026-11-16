@@ -27,6 +27,7 @@ Lead agent ──MCP tools──> POST /teams/tools/{name} ──> TeamService �
 | `tools.py` | The tool list (names, descriptions, JSON schemas, who may call each) and `call_tool(agent_id, name, args)`. |
 | `mcp_server.py` | A stdio MCP server (`python -m polly_backend.teams.mcp_server`). It lists the tools for one agent and forwards each call to `POST /teams/tools/{name}`. No new dependency: it speaks the few JSON-RPC methods MCP needs. |
 | `router.py` | FastAPI routes, all behind `require_token`. |
+| `wiring.py` | `install(app, require_token)` (routes, CORS for the page), `forward_events(ws)` for `/ws`, and `mcp_config(agent_id, token)`. The only thing `main.py` touches. |
 | `fake_agents.py` | The fake engine: contract routes `/agents`, `/agents/{id}/messages`, `/agents/{id}/cancel`, `/approvals/{id}`, and scripted Lead and member behaviour that calls the real tools. Deleted at merge. |
 
 ### Records
@@ -126,6 +127,6 @@ Time-boxed polish, done last, each through Blender to GLB with a triangle budget
 
 ## Testing
 
-- Backend: pytest-free checks are not available (there is no test suite), so `teams/` gets plain `unittest` tests run with `uv run python -m unittest`, covering the drafter, floors, permissions, the mailbox and a whole team run against the fake engine, plus the MCP server over real stdio.
+- Backend: plain `unittest` tests in `backend/tests`, run with `uv run python -m unittest discover -s tests`, covering the drafter, floors, permissions, the mailbox and a whole team run against the fake engine, plus the MCP server over real stdio.
 - Web: vitest for the store reducer, team floors, seating with reserved levels, floor labels, board rows and the board canvas.
 - By hand: backend on port 8765, Vite on 5173, a real browser: propose, approve, ride the lift to the team floor, watch the board, hand-over, dismiss. Both themes. Then the same with no backend (the fake).
