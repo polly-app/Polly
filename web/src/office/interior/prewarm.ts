@@ -6,10 +6,12 @@
 import { type Camera, Group, InstancedMesh, Mesh, MeshBasicMaterial, type Scene, type WebGLRenderer } from "three";
 import { bakedMaterialsFor, uploadLightmaps } from "./bake/lightmaps";
 import { floorMaterial, patchMaterial } from "./floorTextures";
+import { BASE_FINISHES, PATCH_FINISHES } from "./floorZones";
 import { SHELL_MATERIALS, shellMaterial } from "./shellMaterials";
 import { kitFor } from "./furnitureKit";
 import { glassMaterial, glowMaterial, themedMaterial, UNIT_BOX } from "./sharedGfx";
 import { setInteriorTextureRenderer } from "./interiorTextures";
+import { RUG_TYPES, rugGeometry, rugMaterial } from "./rugs";
 import { SURFACES, surfaceMaterial } from "./surfaces";
 import type { Theme } from "./themes";
 
@@ -22,14 +24,8 @@ export async function prewarmInterior(gl: WebGLRenderer, scene: Scene, camera: C
   group.position.set(0, -5000, 0);
   const shade = new MeshBasicMaterial({ transparent: true, depthWrite: false, toneMapped: false });
   const plain = [
-    floorMaterial("stone", theme),
-    floorMaterial("carpet", theme),
-    floorMaterial("wood", theme),
-    floorMaterial("terrazzo", theme),
-    patchMaterial("planks", theme),
-    patchMaterial("terrazzo", theme),
-    floorMaterial("concrete", theme),
-    patchMaterial("concrete", theme),
+    ...BASE_FINISHES.map((f) => floorMaterial(f, theme)),
+    ...PATCH_FINISHES.map((f) => patchMaterial(f, theme)),
     ...SHELL_MATERIALS.map((k) => shellMaterial(theme, k)),
     themedMaterial(theme, "core"),
     themedMaterial(theme, "wall"),
@@ -44,6 +40,7 @@ export async function prewarmInterior(gl: WebGLRenderer, scene: Scene, camera: C
   const instanced = [
     ...SURFACES.map((s) => new InstancedMesh(kit.geometries.desk, surfaceMaterial(theme, s), 1)),
     new InstancedMesh(UNIT_BOX, themedMaterial(theme, "mullion"), 1),
+    ...RUG_TYPES.map((t) => new InstancedMesh(rugGeometry(t), rugMaterial(t, theme), 1)),
     new InstancedMesh(UNIT_BOX, glowMaterial(theme, "lamp"), 1),
   ];
   for (const m of instanced) group.add(m);

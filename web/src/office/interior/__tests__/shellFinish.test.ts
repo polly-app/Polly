@@ -34,9 +34,9 @@ describe("shell finishes", () => {
     });
   }
 
-  it("lays wood under the social zones of an office floor, inside the walls", () => {
+  it("lays smoked oak under the social zones of an office floor, inside the walls", () => {
     const patches = floorPatches(layoutFor(3, 1000));
-    expect(patches.some((p) => p.finish === "planks")).toBe(true);
+    expect(patches.some((p) => p.finish === "smoked")).toBe(true);
     for (const p of patches) for (const [x, z] of p.polygon) expect(insideOctagon(x, z, -0.01)).toBe(true);
   });
 

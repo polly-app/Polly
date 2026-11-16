@@ -25,10 +25,8 @@ function referenced(): { key: string; ext: string }[] {
       if (name) out.push({ key: `${name}_${map}`, ext: set.ext ?? "jpg" });
     }
   }
-  for (const [finish, scan] of Object.entries(SCANNED)) {
-    const maps = finish === "carpet" ? ["nor"] : scan.glossy ? ["diff", "nor", "rough"] : ["diff", "nor"];
-    for (const map of maps) out.push({ key: `${scan.name}_${map}`, ext: scan.ext ?? "jpg" });
-  }
+  for (const scan of Object.values(SCANNED))
+    for (const map of ["diff", "nor", "rough"]) out.push({ key: `${scan.name}_${map}`, ext: scan.ext ?? "jpg" });
   return out;
 }
 

@@ -155,8 +155,8 @@ const lin = (c: { r: number; g: number; b: number }, k = 1): Rgb => [c.r * k, c.
 
 /** Average linear albedo of each finish's texture as the app draws it (measured from the scans). */
 const FLOOR_ALBEDO: Record<Theme, Record<Finish, Rgb>> = {
-  default: { stone: [0.52, 0.49, 0.45], carpet: [0.27, 0.26, 0.24], wood: [0.2, 0.15, 0.11], terrazzo: [0.5, 0.49, 0.46], planks: [0.3, 0.22, 0.15], concrete: [0.24, 0.235, 0.22] },
-  halloween: { stone: [0.18, 0.17, 0.16], carpet: [0.03, 0.025, 0.04], wood: [0.08, 0.06, 0.045], terrazzo: [0.2, 0.2, 0.19], planks: [0.1, 0.08, 0.06], concrete: [0.056, 0.055, 0.052] },
+  default: { stone: [0.52, 0.49, 0.45], oak: [0.55, 0.43, 0.3], smoked: [0.13, 0.1, 0.07], herringbone: [0.15, 0.11, 0.08], terrazzo: [0.5, 0.49, 0.46], concrete: [0.24, 0.235, 0.22] },
+  halloween: { stone: [0.18, 0.17, 0.16], oak: [0.18, 0.14, 0.1], smoked: [0.07, 0.05, 0.04], herringbone: [0.08, 0.06, 0.04], terrazzo: [0.2, 0.2, 0.19], concrete: [0.056, 0.055, 0.052] },
 };
 
 /** The bake's diffuse colour of each part (linear), so light bounces with the right tint. */

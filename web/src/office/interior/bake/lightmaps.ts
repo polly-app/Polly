@@ -14,8 +14,8 @@
 // bleed between charts); loaded once per (type, theme) and kept for the session.
 
 import { LinearFilter, type Material, MeshStandardMaterial, SRGBColorSpace, Texture, type WebGLRenderer } from "three";
-import { floorMaterial, type FloorFinish, patchMaterial } from "../floorTextures";
-import { baseFinish } from "../floorZones";
+import { floorMaterial, patchMaterial } from "../floorTextures";
+import { baseFinish, PATCH_FINISHES } from "../floorZones";
 import { themedMaterial } from "../sharedGfx";
 import { shellMaterial } from "../shellMaterials";
 import { onInteriorEnvMap } from "../surfaces";
@@ -149,8 +149,6 @@ export function shellPartMaterial(id: PartId, level: number, theme: Theme): Mate
   }
 }
 
-/** The zone patch finishes laid over the floors (floorZones.ts). */
-const PATCHES: readonly FloorFinish[] = ["planks", "terrazzo", "concrete"];
 
 /** Every baked material of a theme, for the interior prewarm (programs compiled before entry). */
 export function bakedMaterialsFor(theme: Theme): Material[] {
@@ -160,7 +158,7 @@ export function bakedMaterialsFor(theme: Theme): Material[] {
     const shell = bakedShellFor(level);
     if (!shell) continue;
     for (const { id } of shell.parts) out.add(bakedMaterial(shellPartMaterial(id, level, theme), type, theme));
-    for (const f of PATCHES) out.add(bakedMaterial(patchMaterial(f, theme), type, theme));
+    for (const f of PATCH_FINISHES) out.add(bakedMaterial(patchMaterial(f, theme), type, theme));
   }
   return [...out];
 }

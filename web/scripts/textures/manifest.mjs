@@ -13,6 +13,8 @@
 // - derive: map -> how the source is made from the fetched one:
 //     "neutral": grey, with a linear mean of 0.5, so the palette colour tints it (the material's
 //                colour is doubled to compensate; see `COLOR_GAIN` in surfaces.ts).
+//     { grade: { mean, sat } }: the scan desaturated to `sat` and its tone moved so its mean is
+//                `mean` (sRGB), keeping the grain (the floor woods: one scan, the finish we want).
 // - generate: a texture drawn here from other sources (see build.mjs, `generators`).
 
 import { createHash } from "node:crypto";
@@ -66,10 +68,33 @@ export const TEXTURES = [
   { name: "slats_oak", maps: { diff: "webp", nor: "webp", rough: "webp" }, size: { diff: 1024, nor: 1024, rough: 512 }, generate: "slats" },
   // Floors (floorTextures.ts).
   { name: "marble_carrara", maps: { diff: "webp", nor: "webp", rough: "webp" } },
-  { name: "herringbone_parquet", maps: { diff: "jpg", nor: "jpg" } },
   { name: "terrazzo_white", maps: { diff: "webp", nor: "webp", rough: "webp" } },
-  { name: "carpet_loop", maps: { nor: "webp" } },
-  { name: "oak_planks", maps: { diff: "webp", nor: "webp" } },
+  // Light white oak, wide planks with micro-bevelled joints: Poly Haven laminate_floor_02 (1.7 m
+  // a repeat), lifted to a pale, barely warm Scandinavian oak. The office floors' field.
+  {
+    name: "oak_light",
+    maps: { diff: "webp", nor: "webp", rough: "webp" },
+    size: { diff: 1024, nor: 1024, rough: 512 },
+    fetch: { from: "polyhaven", id: "laminate_floor_02" },
+    derive: { diff: { grade: { mean: [196, 176, 150], sat: 0.75 } } },
+  },
+  // Smoked oak, wide planks with a fine grain: Poly Haven wood_floor (1.7 m), taken down to a
+  // cool grey-brown. The office floors' lounges and libraries.
+  {
+    name: "oak_smoked",
+    maps: { diff: "webp", nor: "webp", rough: "webp" },
+    size: { diff: 1024, nor: 1024, rough: 512 },
+    fetch: { from: "polyhaven", id: "wood_floor" },
+    derive: { diff: { grade: { mean: [104, 88, 74], sat: 0.55 } } },
+  },
+  // Smoked oak herringbone: Poly Haven herringbone_parquet, the same tone. The CEO office.
+  {
+    name: "herringbone_smoked",
+    maps: { diff: "webp", nor: "webp", rough: "webp" },
+    size: { diff: 1024, nor: 1024, rough: 512 },
+    fetch: { from: "polyhaven", id: "herringbone_parquet" },
+    derive: { diff: { grade: { mean: [112, 94, 78], sat: 0.5 } } },
+  },
 ];
 
 /**

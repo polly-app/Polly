@@ -10,16 +10,15 @@
 
 import { useLoader } from "@react-three/fiber";
 import { Component, type ReactNode, Suspense, useLayoutEffect, useMemo, useRef } from "react";
-import { BufferGeometry, Float32BufferAttribute, type InstancedMesh, type Material, Matrix4, type MeshStandardMaterial } from "three";
+import { BufferGeometry, Float32BufferAttribute, type InstancedMesh, type Material, Matrix4 } from "three";
 import { type InstanceGroup, kitFor } from "./furnitureKit";
 import { AssetGLTFLoader, optimizedUrl } from "../characters/loaders";
 import { DECOR_SPECS, measuredBounds, MODEL_SPECS, modelUrl, partsBounds, prepareModel } from "./modelKit";
 import { visualBoundsOf } from "./visualBounds";
 import { SCREEN_ASPECT, SCREEN_VARIANTS, screenMaterial } from "./screens";
-import { DECAL_OFFSET } from "./FloorShade";
-import { onInteriorEnvMap, type Surface, surfaceMaterial } from "./surfaces";
+import { isRug, rugGeometry, rugMaterial } from "./rugs";
+import { surfaceMaterial } from "./surfaces";
 import type { Theme } from "./themes";
-import type { FurnitureType } from "./types";
 
 type Props = { groups: readonly InstanceGroup[]; theme: Theme; floor?: number };
 
@@ -37,48 +36,15 @@ export function Instances({ geometry, material, matrices }: { geometry: BufferGe
   return <instancedMesh ref={ref} args={[geometry, material, matrices.length]} castShadow receiveShadow />;
 }
 
-/** Rugs lie a few millimetres over the floor and its zone patches. */
-const RUGS: ReadonlySet<FurnitureType> = new Set(["rug", "rugAlt", "rugLarge"]);
-
-const decals = new Map<string, MeshStandardMaterial>();
-
-/**
- * A rug's material: its surface, pulled toward the camera in the depth test exactly as much as
- * the floor patches are (`patchMaterial` in floorTextures.ts). A patch's offset grows with how
- * steeply the floor recedes, so at a low or distant view it outgrew the rug's 12 mm and the patch
- * drew over the rug (parts of it vanished as the camera moved). With the same offset on both,
- * the two shift together and the rug's height above the patch decides, at every angle.
- * `FloorShade` uses the same offset for the contact shadows over both.
- */
-function decalMaterial(theme: Theme, surface: Surface): MeshStandardMaterial {
-  const key = `${theme}:${surface}`;
-  let m = decals.get(key);
-  if (!m) {
-    const c = surfaceMaterial(theme, surface).clone();
-    c.polygonOffset = true;
-    c.polygonOffsetFactor = DECAL_OFFSET.factor;
-    c.polygonOffsetUnits = DECAL_OFFSET.units;
-    onInteriorEnvMap((t) => {
-      c.envMap = t;
-      c.needsUpdate = true;
-    });
-    decals.set(key, (m = c));
-  }
-  return m;
-}
-
 function KitType({ group, theme }: { group: InstanceGroup; theme: Theme }) {
   const parts = kitFor(theme).parts[group.type];
-  const rug = RUGS.has(group.type);
+  // Rugs: one woven piece each, lying a few millimetres over the floor and its patches (rugs.ts).
+  if (isRug(group.type))
+    return <Instances key={group.matrices.length} geometry={rugGeometry(group.type)} material={rugMaterial(group.type, theme)} matrices={group.matrices} />;
   return (
     <>
       {parts.map((p) => (
-        <Instances
-          key={`${p.surface}:${group.matrices.length}`}
-          geometry={p.geometry}
-          material={rug ? decalMaterial(theme, p.surface) : surfaceMaterial(theme, p.surface)}
-          matrices={group.matrices}
-        />
+        <Instances key={`${p.surface}:${group.matrices.length}`} geometry={p.geometry} material={surfaceMaterial(theme, p.surface)} matrices={group.matrices} />
       ))}
     </>
   );

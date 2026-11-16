@@ -32,7 +32,7 @@ export const SHADE_LIFT = 0.016;
 
 /**
  * The depth offset of everything layered flat on the floor: the zone patches
- * (`patchMaterial` in floorTextures.ts), the rugs (FurnitureKit.tsx) and this shade. Equal
+ * (`patchMaterial` in floorTextures.ts), the rugs (rugs.ts) and this shade. Equal
  * offsets cancel between parallel layers, so their heights (patch 4 mm, rugs 12-14 mm, shade
  * 16 mm) order them at any viewing angle, while each still wins over the floor cap.
  */

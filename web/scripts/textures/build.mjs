@@ -81,6 +81,33 @@ async function neutral(input, size) {
   return sharp(out, { raw: { width: info.width, height: info.height, channels: 1 } });
 }
 
+/**
+ * A colour map graded to a finish: desaturated by `sat` (0 grey, 1 as scanned) about each texel's
+ * luminance, then each channel scaled in linear light so the map's mean is `mean` (sRGB 0-255).
+ * The grain, knots and plank-to-plank variation stay; only the overall tone and saturation move.
+ */
+async function graded(input, size, { mean, sat }) {
+  const { data, info } = await sharp(input).resize(size, size).removeAlpha().raw().toBuffer({ resolveWithObject: true });
+  const n = info.width * info.height;
+  const lin = new Float64Array(n * 3);
+  const sum = [0, 0, 0];
+  for (let i = 0; i < n; i++) {
+    const r = toLinear(data[i * 3] / 255);
+    const g = toLinear(data[i * 3 + 1] / 255);
+    const b = toLinear(data[i * 3 + 2] / 255);
+    const l = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    const c = [l + sat * (r - l), l + sat * (g - l), l + sat * (b - l)];
+    for (let k = 0; k < 3; k++) {
+      lin[i * 3 + k] = c[k];
+      sum[k] += c[k];
+    }
+  }
+  const gain = mean.map((m, k) => toLinear(m / 255) / (sum[k] / n));
+  const out = Buffer.alloc(n * 3);
+  for (let i = 0; i < n * 3; i++) out[i] = Math.round(toSrgb(Math.min(1, lin[i] * gain[i % 3])) * 255);
+  return sharp(out, { raw: { width: info.width, height: info.height, channels: 3 } });
+}
+
 /** A small deterministic PRNG (mulberry32), so generated textures are the same on every run. */
 function rng(seed) {
   let a = seed >>> 0;
@@ -190,7 +217,8 @@ async function ensureSources(entry) {
   for (const [map, ext] of todo) {
     const input = await fetched(entry, map);
     const size = entry.size?.[map] ?? 1024;
-    const image = entry.derive?.[map] === "neutral" ? await neutral(input, size) : sharp(input).resize(size, size);
+    const derive = entry.derive?.[map];
+    const image = derive === "neutral" ? await neutral(input, size) : derive?.grade ? await graded(input, size, derive.grade) : sharp(input).resize(size, size);
     await writeSource(image, map, join(DIR, `${entry.name}_${map}.${ext}`));
     console.log(`fetched ${entry.name}_${map}.${ext}`);
   }
