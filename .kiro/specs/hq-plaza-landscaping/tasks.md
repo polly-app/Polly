@@ -1,0 +1,23 @@
+# Implementation Plan
+
+- [x] 1. Layout and paths
+  - [x] 1.1 Add `world/plaza/layout.ts`: seeded item list, beds, plants, trees, clear zones
+  - [x] 1.2 Add tests: deterministic, no overlaps, spawn and door stay clear
+  - [x] 1.3 Path paving tones (`world/plaza/Plaza.tsx`, over the disc drawn in `Roads.tsx`)
+- [x] 2. Seating and light
+  - [x] 2.1 Benches, lamps, bollard lights with self-lit glow
+  - [x] 2.2 Remove the old plaza lamps and benches from `buildSite()`
+  - [x] 2.3 Wire glow to the theme
+- [x] 3. Green
+  - [x] 3.1 Planting beds (shrubs, flowers, grasses) as instanced foliage
+  - [x] 3.2 Feature trees at the entrance, a planter tree in the seating grove, the ring of trees
+- [x] 4. Focal point and details
+  - [x] 4.1 Fountain
+  - [x] 4.2 Flag poles, pots, bike racks, bins, wayfinding totem, monument
+- [x] 5. Collision, culling, performance
+  - [x] 5.1 Colliders (merged into the HQ solid mesh)
+  - [x] 5.2 Cull and LOD for the plants; measured with the Perf overlay
+- [x] 6. Check both themes from the spawn point; fix colours
+- [x] 8. Replace the `gleditsia_3` tree with `leafy` everywhere
+- [x] 9. Slatted benches and planted, bevelled hedge and tree planters on every tower
+- [ ] 7. Later ideas (pick from requirements)

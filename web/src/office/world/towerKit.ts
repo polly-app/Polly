@@ -2,7 +2,8 @@
 //  - Mesher: extruded footprints (walls, caps, rings) with custom per-vertex attributes, used
 //    for the curtain wall, forecourts, parapets and anything that follows a tower's outline.
 //  - Kit: boxes, cylinders and spheres placed in the tower's own frame, used for everything
-//    that stands on it: rooftop plant, cranes, masts, canopies, planters, lamps.
+//    that stands on it: rooftop plant, cranes, masts, canopies, planters, lamps. It also collects
+//    the plants in its planters (`plant`), which the planting system draws as instanced foliage.
 
 import {
   BoxGeometry,
@@ -18,6 +19,7 @@ import {
   Vector2,
   Vector3,
 } from "three";
+import { mergeVertices } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import type { Lot } from "./city";
 
 export type Pt = readonly [number, number];
@@ -303,11 +305,79 @@ type Place = {
   rz?: number;
   /** Self-lit (lamps, beacons): goes to the unlit `lights` mesh. */
   light?: boolean;
+  /** Cylinders only: leave the ends open (a sheet of water). */
+  open?: boolean;
+  /** Wood: the solid material draws grain along the primitive's own x axis (see towerSurface.ts). */
+  grain?: boolean;
 };
+
+/** The planted parts of a planter or bed, drawn as instanced foliage (world/plaza/Planting.tsx). */
+export type PlantKind = "hedge" | "shrub" | "bloom" | "grass";
+/** One plant: its world transform (unit plant scaled to size) and a tint (petal colour for blooms). */
+export type PlantInstance = { kind: PlantKind; matrix: Matrix4; tint: [number, number, number] };
+
+/** Per-vertex wood grain direction, zero where there is none. Every Kit primitive carries it. */
+export const GRAIN_ATTRIBUTE = "aGrain";
+
+/** Adds a zero grain attribute (Mesher output, so it merges with Kit primitives). */
+export function noGrain(g: BufferGeometry): BufferGeometry {
+  g.setAttribute(GRAIN_ATTRIBUTE, new BufferAttribute(new Float32Array(g.attributes.position.count * 3), 3));
+  return g;
+}
+
+/**
+ * A box with its edges and corners cut at 45° by `r` (44 triangles), standing on its base, indexed
+ * like the other primitives: six faces, twelve edge bevels, eight corner facets.
+ */
+function chamferBox(sx: number, sy: number, sz: number, r: number): BufferGeometry {
+  const h = [sx / 2, sy / 2, sz / 2];
+  const c = Math.min(r, h[0] * 0.95, h[1] * 0.95, h[2] * 0.95);
+  const i = h.map((v) => v - c);
+  // The point of face `axis` (sign s) at the corner (sa, sb) of that face.
+  const fp = (axis: number, s: number, sa: number, sb: number): number[] => {
+    const p = [0, 0, 0];
+    p[axis] = s * h[axis];
+    p[(axis + 1) % 3] = sa * i[(axis + 1) % 3];
+    p[(axis + 2) % 3] = sb * i[(axis + 2) % 3];
+    return p;
+  };
+  const pos: number[] = [];
+  const tri = (a: number[], b: number[], d: number[]) => {
+    // Wind outward: the triangle's normal points away from the centre.
+    const u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
+    const v = [d[0] - a[0], d[1] - a[1], d[2] - a[2]];
+    const n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]];
+    const out = n[0] * (a[0] + b[0] + d[0]) + n[1] * (a[1] + b[1] + d[1]) + n[2] * (a[2] + b[2] + d[2]) >= 0;
+    pos.push(...a, ...(out ? b : d), ...(out ? d : b));
+  };
+  const quad = (a: number[], b: number[], d: number[], e: number[]) => {
+    tri(a, b, d);
+    tri(a, d, e);
+  };
+  for (let axis = 0; axis < 3; axis++)
+    for (const s of [-1, 1]) quad(fp(axis, s, -1, -1), fp(axis, s, 1, -1), fp(axis, s, 1, 1), fp(axis, s, -1, 1));
+  // Edge bevels: between face (a, sa) and face (b, sb), running along the third axis.
+  for (let a = 0; a < 3; a++) {
+    const b = (a + 1) % 3;
+    for (const sa of [-1, 1])
+      for (const sb of [-1, 1]) {
+        // On face a, axis b is its first in-plane axis; on face b, axis a is its second.
+        quad(fp(a, sa, sb, -1), fp(a, sa, sb, 1), fp(b, sb, 1, sa), fp(b, sb, -1, sa));
+      }
+  }
+  for (const x of [-1, 1])
+    for (const y of [-1, 1])
+      for (const z of [-1, 1]) tri(fp(0, x, y, z), fp(1, y, z, x), fp(2, z, x, y));
+  const g = new BufferGeometry();
+  g.setAttribute("position", new Float32BufferAttribute(pos, 3));
+  g.computeVertexNormals();
+  return mergeVertices(g).translate(0, sy / 2, 0);
+}
 
 export class Kit {
   readonly solid: BufferGeometry[] = [];
   readonly lights: BufferGeometry[] = [];
+  readonly plants: PlantInstance[] = [];
   private stack: Matrix4[];
   private m = new Matrix4();
   private t = new Matrix4();
@@ -335,7 +405,32 @@ export class Kit {
     const colors = new Float32Array(n * 3);
     for (let i = 0; i < n; i++) colors.set([color.r, color.g, color.b], i * 3);
     g.setAttribute("color", new BufferAttribute(colors, 3));
+    const grain = new Float32Array(n * 3);
+    if (o.grain) {
+      const e = m.elements;
+      const len = Math.hypot(e[0], e[1], e[2]) || 1;
+      for (let i = 0; i < n; i++) grain.set([e[0] / len, e[1] / len, e[2] / len], i * 3);
+    }
+    g.setAttribute(GRAIN_ATTRIBUTE, new BufferAttribute(grain, 3));
     (o.light ? this.lights : this.solid).push(g);
+  }
+
+  /** Box with bevelled edges standing on (x, y, z): stone copings, planters, bench slats. */
+  rbox(x: number, y: number, z: number, sx: number, sy: number, sz: number, r: number, color: Color, o?: Place) {
+    this.add(chamferBox(sx, sy, sz, r), x, y, z, color, o);
+  }
+
+  /**
+   * A plant standing on (x, y, z), turned by ry: the unit plant of its kind (about 1 m across)
+   * scaled by (sx, sy, sz). Drawn by the planting system, not merged here.
+   */
+  plant(kind: PlantKind, x: number, y: number, z: number, sx: number, sy: number, sz: number, ry = 0, tint: [number, number, number] = [1, 1, 1]) {
+    const matrix = this.stack[this.stack.length - 1]
+      .clone()
+      .multiply(this.t.makeTranslation(x, y, z))
+      .multiply(this.t.makeRotationY(ry))
+      .multiply(this.t.makeScale(sx, sy, sz));
+    this.plants.push({ kind, matrix, tint });
   }
 
   /** Box standing on (x, y, z): sx wide, sy tall, sz deep. */
@@ -350,7 +445,7 @@ export class Kit {
 
   /** Cylinder (or cone frustum) standing on (x, y, z). */
   cyl(x: number, y: number, z: number, rTop: number, rBottom: number, h: number, color: Color, seg = 12, o?: Place) {
-    this.add(new CylinderGeometry(rTop, rBottom, h, seg).translate(0, h / 2, 0), x, y, z, color, o);
+    this.add(new CylinderGeometry(rTop, rBottom, h, seg, 1, o?.open ?? false).translate(0, h / 2, 0), x, y, z, color, o);
   }
 
   /** Sphere centred on (x, y, z). */

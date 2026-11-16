@@ -1,0 +1,88 @@
+# Design Document
+
+## Zones
+
+HQ frame: x across the front, +z out of the main door, y up from the forecourt paving. The plaza
+disc is 9 cm below the forecourt (`DISC_Y`).
+
+```
+                       avenue 0 (front)
+              [monument]  |main path|
+        [grove: 4 benches  |       |    [fountain, 2 benches,
+         round planter,  [bed]  [bed]    lamp, bin]   (off axis)
+         tree, lamp]       |bollards|
+   ring trees (r 43.5)  lamps (r 36.5, 47)  ring benches (r 36.8)
+  ===== ring path r 31.5 to 35.5 (light, dark granite edge bands) =====
+   [inner beds r 25.6 to 30.2, between the spurs to the doors and avenues]
+        [flags] [tree+uplights]  entrance plaza  [tree+uplights] [flags]
+              [bin] [planter+2 benches] | [2 benches+planter] [bin]
+                       [pots] [porch/door] [pots]
+     [bike rack]                HQ                   [bike rack]
+   side door spur ->                              <- side door spur
+                     loading dock spur, avenues 1 and 2 behind
+```
+
+## Modules
+
+`web/src/office/world/plaza/`:
+
+- `layout.ts`: pure, seeded `plazaLayout(hq)` in the HQ frame: items `{kind, x, z, y, ry, hx, hz}`,
+  raised beds (annular sectors and rectangles), plants in the beds, trees (species and size),
+  clear zones (door and main path, spawn, ring path, side-door and dock spurs, avenue strips).
+  Fixed pieces are placed by hand; ring trees, ring lamps and ring benches go through `tryAdd`,
+  which skips any spot that hits a clear zone, a bed or another item. `city.ts` exports the result
+  as `HQ_PLAZA` and turns its trees into `STREET_TREES` entries with species and scale.
+- `parts.ts`: plaza furniture from Kit primitives: post-top lamp, bollard light, uplight, bin,
+  bike rack, flag pole, door pot with a box ball, wayfinding totem, monument, round planter,
+  flower planter, the fountain and the bed kerbs. `atAll` places the solid, glow and water kits
+  together.
+- `buildPlaza.ts`: called from `buildSite` for the HQ. Solid parts go into the HQ's kit and mesher
+  (merged into the HQ solid mesh: one collider, no extra draw call); self-lit parts into a glow
+  mesh; water into a water mesh; plants into the kit's plant list.
+- `Planting.tsx`: every planter's plants on every tower (hedges, shrubs, flowers, grasses), drawn
+  as four instanced cull models (16 m chunks, three LODs, near band 14 m, far 70 m). Procedural
+  unit plants; the material breaks the surfaces up with world-space noise in colour and normal.
+  Flower petals take the instance colour. Static shadow map only (`cascadeShadow: false`).
+- `Plaza.tsx`: the two-tone path paving (main path, ring path, spurs, granite edge bands, laid as
+  non-overlapping strips over the disc with a polygon offset), the glow mesh (tinted by theme) and
+  the fountain water (translucent, rippled normals).
+
+Shared parts upgraded (`towerParts.ts`, `towerKit.ts`, `towerSurface.ts`): `Kit.rbox` (44-triangle
+chamfered box), `Kit.plant`, a per-vertex grain direction for wood, and procedural wood grain and
+stone speckle in the tower solid material. `bench` has slats on cast frames; `hedgePlanter` and
+`treePlanter` are bevelled stone with real planting.
+
+## Lighting
+
+- Self-lit lamp diffusers, bollard bands, uplights and sign panels; no real-time lights.
+- The glow material's colour follows the theme store: neutral by default, amber at Halloween.
+
+## Themes
+
+- Default: flowers in brand colours softened toward white (pink, yellow, white, lavender, sky).
+- Halloween: the plant material turns petals orange or purple, a share of shrubs russet and the
+  grasses straw; lamps glow amber. One uniform, no rebuild.
+
+## Collision
+
+- Everything solid is in the HQ solid mesh, so the collider BVH covers it. Bench slats sit at knee
+  probe height; bed kerbs are 0.52 m tall so they block from the disc and from the raised
+  forecourt; the fountain basin wall is 0.58 m.
+- Plants do not collide; they stand inside planters or kerbed beds.
+
+## Performance (headless Chrome, 1280x800, dpr 1, outdoors)
+
+| View | Before | After |
+| --- | --- | --- |
+| Spawn, looking at the door | 122 calls, 1.05M tris | 131 calls, 1.38M tris |
+| Spawn, looking out | 97 calls, 1.04M tris | 107 calls, 1.25M tris |
+| World view over the plaza | 123 calls, 1.00M tris | 130 calls, 1.22M tris |
+
+Budget: 150 draw calls, 1.5M triangles. Most of the added triangles are the two entrance feature
+trees at LOD0 near the spawn point.
+
+## Tests
+
+`world/__tests__/plazaLayout.test.ts`: deterministic; no item or bed in a clear zone; no two items
+overlap; everything on the disc; plants only in beds; the expected pieces exist; the fountain is
+off the door axis; the spawn point stays open.
