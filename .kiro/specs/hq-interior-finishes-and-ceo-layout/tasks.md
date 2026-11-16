@@ -5,4 +5,4 @@
 - [ ] 3. Update palette for both themes
 - [x] 4. Audit CEO office layout and fix crowding
 - [ ] 5. Add overlap and walkable-path tests
-- [ ] 6. Re-bake lighting
+- [x] 6. Re-bake lighting
