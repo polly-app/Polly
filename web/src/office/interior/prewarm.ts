@@ -9,10 +9,13 @@ import { floorMaterial, patchMaterial } from "./floorTextures";
 import { shellMaterial, type ShellMaterial } from "./shellMaterials";
 import { kitFor } from "./furnitureKit";
 import { glassMaterial, glowMaterial, themedMaterial, UNIT_BOX } from "./sharedGfx";
-import { surfaceMaterial, type Surface } from "./surfaces";
+import { setInteriorTextureRenderer } from "./interiorTextures";
+import { SURFACES, surfaceMaterial } from "./surfaces";
 import type { Theme } from "./themes";
 
 export async function prewarmInterior(gl: WebGLRenderer, scene: Scene, camera: Camera, theme: Theme): Promise<void> {
+  // Interior textures are uploaded as soon as their KTX2 data arrives, not on first sight.
+  setInteriorTextureRenderer(gl);
   const kit = kitFor(theme);
   const group = new Group();
   // Far below the island: compiled, never seen.
@@ -36,9 +39,8 @@ export async function prewarmInterior(gl: WebGLRenderer, scene: Scene, camera: C
     ...bakedMaterialsFor(theme),
   ];
   for (const m of plain) group.add(new Mesh(UNIT_BOX, m));
-  const surfaces: Surface[] = ["oak", "walnut", "lacquer", "stone", "metal", "brass", "fabric", "ceramic", "leaf", "painted", "glow", "glass"];
   const instanced = [
-    ...surfaces.map((s) => new InstancedMesh(kit.geometries.desk, surfaceMaterial(theme, s), 1)),
+    ...SURFACES.map((s) => new InstancedMesh(kit.geometries.desk, surfaceMaterial(theme, s), 1)),
     new InstancedMesh(UNIT_BOX, themedMaterial(theme, "mullion"), 1),
     new InstancedMesh(UNIT_BOX, glowMaterial(theme, "lamp"), 1),
   ];

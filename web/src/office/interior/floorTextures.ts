@@ -1,9 +1,10 @@
-// Procedural floor finishes, drawn once per theme on a canvas and kept for the session: large
-// stone tiles for the lobby and the Amenity floor, carpet tiles for the office floors and oak
-// planks for the CEO office. The floor caps' UVs are their HQ-local metres, so each texture
-// repeats every `TILE_M` metres.
+// Floor finishes, built once per theme and kept for the session: honed Carrara for the lobby,
+// carpet tiles for the office floors, herringbone oak for the CEO office, terrazzo for the Amenity
+// floor, oak planks and polished concrete for zone patches. Scanned finishes use CC0 maps (KTX2,
+// see interiorTextures.ts); a finish without its maps falls back to one drawn on a canvas. The
+// floor caps' UVs are their HQ-local metres, so each texture repeats every `tile` metres.
 //
-// Small seeded variations (tile tone, plank length) keep a large floor from looking printed.
+// Small seeded variations (tile tone, plank length) keep a large drawn floor from looking printed.
 
 import { CanvasTexture, Color, MeshStandardMaterial, RepeatWrapping, SRGBColorSpace } from "three";
 import { mulberry32 } from "../world/noise";
@@ -13,7 +14,7 @@ import { onInteriorEnvMap, textureUrl, tilingTexture } from "./surfaces";
 import type { Theme } from "./themes";
 
 /** The floor finishes: the base cap of each floor and the zone patches laid over it. */
-export type FloorFinish = "stone" | "carpet" | "wood" | "terrazzo" | "planks" | "carpetDrawn";
+export type FloorFinish = "stone" | "carpet" | "wood" | "terrazzo" | "planks" | "concrete" | "carpetDrawn";
 
 /** Metres covered by one repeat of the texture. */
 const TILE_M = 4.8;
@@ -23,17 +24,23 @@ export const finishFor = (level: number): FloorFinish =>
   level === 0 ? "stone" : level === AMENITY_LEVEL ? "terrazzo" : level === CEO_LEVEL ? "wood" : "carpet";
 
 /**
- * Photographed finishes (Poly Haven and ambientCG, CC0), the metres one repeat covers and how
- * bright the scan is drawn (the scans are bright; the interior lights would make them glare).
+ * Photographed finishes (Poly Haven and ambientCG, CC0), the metres one repeat covers, how bright
+ * the scan is drawn (the scans are bright; the interior lights would make them glare), and the
+ * finish: `roughness` multiplies the roughness map of the glossy finishes (stone, terrazzo,
+ * concrete), and is the roughness itself of the satin ones (wood), which take no roughness map.
  */
-type Scan = { name: string; tile: number; roughness: number; ext?: "webp"; tint: number; halloween: number };
-const SCANNED: Record<Exclude<FloorFinish, "carpetDrawn">, Scan> = {
-  // The lobby: honed Carrara (ambientCG Marble012), large-format.
-  stone: { name: "marble_carrara", tile: 3.2, roughness: 1, ext: "webp", tint: 0.8, halloween: 0.3 },
-  wood: { name: "herringbone_parquet", tile: 1.8, roughness: 1, tint: 0.85, halloween: 0.35 },
-  terrazzo: { name: "terrazzo_white", tile: 0.8, roughness: 1, ext: "webp", tint: 0.74, halloween: 0.3 },
-  carpet: { name: "carpet_loop", tile: 1.2, roughness: 1, ext: "webp", tint: 1.0, halloween: 0.45 },
-  planks: { name: "oak_planks", tile: 2.0, roughness: 1, ext: "webp", tint: 0.92, halloween: 0.35 },
+type Scan = { name: string; tile: number; roughness: number; env: number; glossy: boolean; ext?: "webp"; tint: number; halloween: number };
+export const SCANNED: Record<Exclude<FloorFinish, "carpetDrawn">, Scan> = {
+  // The lobby: polished Carrara (ambientCG Marble012), large-format: about 0.13 (map mean 0.07).
+  stone: { name: "marble_carrara", tile: 3.2, roughness: 1.8, env: 0.8, glossy: true, ext: "webp", tint: 0.8, halloween: 0.3 },
+  // Satin oak: a soft sheen, not the wet glare of the scan's own roughness map.
+  wood: { name: "herringbone_parquet", tile: 1.8, roughness: 0.5, env: 0.55, glossy: false, tint: 0.85, halloween: 0.35 },
+  // Polished terrazzo: about 0.26 (map mean 0.22).
+  terrazzo: { name: "terrazzo_white", tile: 0.8, roughness: 1.2, env: 0.7, glossy: true, ext: "webp", tint: 0.74, halloween: 0.3 },
+  carpet: { name: "carpet_loop", tile: 1.2, roughness: 1, env: 0.25, glossy: false, ext: "webp", tint: 1.0, halloween: 0.45 },
+  planks: { name: "oak_planks", tile: 2.0, roughness: 0.5, env: 0.55, glossy: false, ext: "webp", tint: 0.92, halloween: 0.35 },
+  // Polished concrete: about 0.3 (map mean 0.54), lifted to a light warm grey.
+  concrete: { name: "concrete_polished", tile: 2.4, roughness: 0.55, env: 0.75, glossy: true, ext: "webp", tint: 1.5, halloween: 0.5 },
 };
 
 const css = (c: Color) => `#${c.getHexString()}`;
@@ -168,15 +175,15 @@ export function floorMaterial(finish: FloorFinish, theme: Theme): MeshStandardMa
     });
     materials.set(key, m);
   } else if (!m && scanned && typeof document !== "undefined") {
-    const glossy = finish === "stone" || finish === "terrazzo";
+    const glossy = scanned.glossy;
     m = new MeshStandardMaterial({
       map: tilingTexture(textureUrl(scanned.name, "diff", scanned.ext), scanned.tile, true),
       normalMap: tilingTexture(textureUrl(scanned.name, "nor", scanned.ext), scanned.tile, false),
       // Wood is satin: its scanned roughness reads as a wet glare under the key light.
       roughnessMap: glossy ? tilingTexture(textureUrl(scanned.name, "rough", scanned.ext), scanned.tile, false) : null,
-      roughness: glossy ? scanned.roughness : 0.68,
+      roughness: scanned.roughness,
       metalness: 0,
-      envMapIntensity: glossy ? 0.55 : 0.35,
+      envMapIntensity: scanned.env,
     });
     if (theme === "halloween") m.color.setScalar(scanned.halloween);
     // The parquet scan is a saturated orange oak: drawn as a calmer, darker smoked oak.
@@ -192,7 +199,7 @@ export function floorMaterial(finish: FloorFinish, theme: Theme): MeshStandardMa
     materials.set(key, m);
   }
   if (!m) {
-    const map = new CanvasTexture(draw(finish === "terrazzo" ? "stone" : finish === "carpet" ? "carpetDrawn" : finish === "planks" ? "wood" : finish, theme));
+    const map = new CanvasTexture(draw(finish === "terrazzo" || finish === "concrete" ? "stone" : finish === "carpet" ? "carpetDrawn" : finish === "planks" ? "wood" : finish, theme));
     map.colorSpace = SRGBColorSpace;
     map.wrapS = RepeatWrapping;
     map.wrapT = RepeatWrapping;
@@ -200,7 +207,7 @@ export function floorMaterial(finish: FloorFinish, theme: Theme): MeshStandardMa
     map.anisotropy = 8;
     m = new MeshStandardMaterial({
       map,
-      roughness: finish === "stone" ? 0.45 : finish === "wood" || finish === "planks" ? 0.6 : 0.95,
+      roughness: finish === "stone" || finish === "concrete" ? 0.45 : finish === "wood" || finish === "planks" ? 0.6 : 0.95,
       metalness: 0,
     });
     materials.set(key, m);

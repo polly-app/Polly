@@ -10,7 +10,7 @@
 //   inlined, bundled into the build by Vite.
 // - With no ASTC, BC7, ETC2 or S3TC support, KTX2Loader transcodes to RGBA32 and the scene renders.
 
-import { type Object3D, type Texture, type WebGLRenderer } from "three";
+import { type CompressedTexture, type Object3D, type Texture, type WebGLRenderer } from "three";
 import { GLTFLoader, type GLTF, type GLTFLoaderPlugin, type GLTFParser } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { KTX2Loader } from "three/examples/jsm/loaders/KTX2Loader.js";
 import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
@@ -88,6 +88,15 @@ export function configureLoaders(gl: WebGLRenderer): void {
 
 /** Whether Optimized_Assets are used (decoders loaded and working). */
 export const optimizedAssetsAvailable = () => decodersReady();
+
+/**
+ * Loads a standalone KTX2 texture with the shared transcoder (its Web Workers do the transcoding).
+ * Rejects when the decoders are unusable here, so the caller can fall back to the source image.
+ */
+export async function loadKtx2(url: string): Promise<CompressedTexture> {
+  if (!(await decodersReady())) throw new Error("KTX2 transcoder unavailable");
+  return ktx2.loadAsync(url);
+}
 
 /**
  * MSFT_lod: three.js loads only the scene's own nodes, so the lower levels (detached nodes) would

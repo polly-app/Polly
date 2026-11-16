@@ -1,0 +1,387 @@
+{
+  "carpet_loop_nor": {
+    "hash": "b190ae46274e",
+    "ext": "webp",
+    "size": 512,
+    "mean": [
+      125,
+      125,
+      226
+    ],
+    "bytes": 338854
+  },
+  "concrete_polished_diff": {
+    "hash": "6289c51f7197",
+    "ext": "webp",
+    "size": 1024,
+    "mean": [
+      86,
+      87,
+      84
+    ],
+    "bytes": 734570
+  },
+  "concrete_polished_nor": {
+    "hash": "ed896abcc53c",
+    "ext": "webp",
+    "size": 512,
+    "mean": [
+      128,
+      127,
+      251
+    ],
+    "bytes": 266319
+  },
+  "concrete_polished_rough": {
+    "hash": "cfca8eab0149",
+    "ext": "webp",
+    "size": 512,
+    "mean": [
+      138,
+      138,
+      138
+    ],
+    "bytes": 83247
+  },
+  "fabric_weave_diff": {
+    "hash": "b4d1aadbb75a",
+    "ext": "webp",
+    "size": 1024,
+    "mean": [
+      181,
+      181,
+      181
+    ],
+    "bytes": 1136506
+  },
+  "fabric_weave_nor": {
+    "hash": "4f5b82563afe",
+    "ext": "webp",
+    "size": 512,
+    "mean": [
+      127,
+      128,
+      225
+    ],
+    "bytes": 329482
+  },
+  "fabric_weave_rough": {
+    "hash": "c0c0794be89f",
+    "ext": "webp",
+    "size": 512,
+    "mean": [
+      186,
+      186,
+      186
+    ],
+    "bytes": 89092
+  },
+  "herringbone_parquet_diff": {
+    "hash": "e271bc5fbf23",
+    "ext": "jpg",
+    "size": 1024,
+    "mean": [
+      147,
+      112,
+      77
+    ],
+    "bytes": 1258752
+  },
+  "herringbone_parquet_nor": {
+    "hash": "064bf7a85405",
+    "ext": "jpg",
+    "size": 512,
+    "mean": [
+      127,
+      127,
+      254
+    ],
+    "bytes": 181575
+  },
+  "leather_diff": {
+    "hash": "d50edf03d7b1",
+    "ext": "webp",
+    "size": 1024,
+    "mean": [
+      187,
+      187,
+      187
+    ],
+    "bytes": 1038402
+  },
+  "leather_nor": {
+    "hash": "5c1f269d8d18",
+    "ext": "webp",
+    "size": 512,
+    "mean": [
+      121,
+      127,
+      254
+    ],
+    "bytes": 249168
+  },
+  "leather_rough": {
+    "hash": "4d28c8d4627a",
+    "ext": "webp",
+    "size": 512,
+    "mean": [
+      158,
+      158,
+      158
+    ],
+    "bytes": 79868
+  },
+  "marble_01_diff": {
+    "hash": "20bd461a9603",
+    "ext": "jpg",
+    "size": 1024,
+    "mean": [
+      177,
+      157,
+      122
+    ],
+    "bytes": 1164141
+  },
+  "marble_01_nor": {
+    "hash": "0d4286cf22d2",
+    "ext": "jpg",
+    "size": 512,
+    "mean": [
+      124,
+      124,
+      253
+    ],
+    "bytes": 93925
+  },
+  "marble_01_rough": {
+    "hash": "638dc055a681",
+    "ext": "jpg",
+    "size": 512,
+    "mean": [
+      129,
+      129,
+      129
+    ],
+    "bytes": 25972
+  },
+  "marble_carrara_diff": {
+    "hash": "e61270833ca8",
+    "ext": "webp",
+    "size": 1024,
+    "mean": [
+      172,
+      174,
+      182
+    ],
+    "bytes": 1174832
+  },
+  "marble_carrara_nor": {
+    "hash": "7e77e4dc30b9",
+    "ext": "webp",
+    "size": 1024,
+    "mean": [
+      128,
+      127,
+      255
+    ],
+    "bytes": 1481
+  },
+  "marble_carrara_rough": {
+    "hash": "efc0aab5b848",
+    "ext": "webp",
+    "size": 512,
+    "mean": [
+      17,
+      17,
+      17
+    ],
+    "bytes": 50825
+  },
+  "oak_planks_diff": {
+    "hash": "be6de14d08c3",
+    "ext": "webp",
+    "size": 1024,
+    "mean": [
+      155,
+      123,
+      93
+    ],
+    "bytes": 1008110
+  },
+  "oak_planks_nor": {
+    "hash": "dd23e21facf5",
+    "ext": "webp",
+    "size": 1024,
+    "mean": [
+      128,
+      127,
+      254
+    ],
+    "bytes": 507605
+  },
+  "oak_veneer_01_diff": {
+    "hash": "c3f1b6b22c4e",
+    "ext": "jpg",
+    "size": 1024,
+    "mean": [
+      161,
+      126,
+      87
+    ],
+    "bytes": 1242399
+  },
+  "oak_veneer_01_nor": {
+    "hash": "5b75c8d6261f",
+    "ext": "jpg",
+    "size": 512,
+    "mean": [
+      127,
+      126,
+      254
+    ],
+    "bytes": 181571
+  },
+  "oak_veneer_01_rough": {
+    "hash": "0303ac030b25",
+    "ext": "jpg",
+    "size": 512,
+    "mean": [
+      135,
+      135,
+      135
+    ],
+    "bytes": 84234
+  },
+  "plaster_grey_04_diff": {
+    "hash": "9ea9d91789be",
+    "ext": "jpg",
+    "size": 1024,
+    "mean": [
+      148,
+      143,
+      129
+    ],
+    "bytes": 1228528
+  },
+  "plaster_grey_04_nor": {
+    "hash": "19d1b6a2a503",
+    "ext": "jpg",
+    "size": 512,
+    "mean": [
+      118,
+      118,
+      249
+    ],
+    "bytes": 317743
+  },
+  "plaster_grey_04_rough": {
+    "hash": "9b75ceb52711",
+    "ext": "jpg",
+    "size": 512,
+    "mean": [
+      212,
+      212,
+      212
+    ],
+    "bytes": 84493
+  },
+  "slats_oak_diff": {
+    "hash": "83db5797df09",
+    "ext": "webp",
+    "size": 1024,
+    "mean": [
+      107,
+      85,
+      61
+    ],
+    "bytes": 1153341
+  },
+  "slats_oak_nor": {
+    "hash": "b9bd317cb802",
+    "ext": "webp",
+    "size": 1024,
+    "mean": [
+      128,
+      128,
+      254
+    ],
+    "bytes": 970
+  },
+  "slats_oak_rough": {
+    "hash": "ba6e8825b84c",
+    "ext": "webp",
+    "size": 512,
+    "mean": [
+      169,
+      169,
+      169
+    ],
+    "bytes": 60794
+  },
+  "terrazzo_white_diff": {
+    "hash": "35438838b712",
+    "ext": "webp",
+    "size": 1024,
+    "mean": [
+      208,
+      205,
+      199
+    ],
+    "bytes": 835514
+  },
+  "terrazzo_white_nor": {
+    "hash": "e8be3b1e9216",
+    "ext": "webp",
+    "size": 1024,
+    "mean": [
+      128,
+      127,
+      255
+    ],
+    "bytes": 49953
+  },
+  "terrazzo_white_rough": {
+    "hash": "7640b78eb303",
+    "ext": "webp",
+    "size": 512,
+    "mean": [
+      57,
+      57,
+      57
+    ],
+    "bytes": 52172
+  },
+  "walnut_veneer_diff": {
+    "hash": "c15b7ebfdf44",
+    "ext": "jpg",
+    "size": 1024,
+    "mean": [
+      138,
+      105,
+      81
+    ],
+    "bytes": 1121366
+  },
+  "walnut_veneer_nor": {
+    "hash": "5df1bcefabc7",
+    "ext": "jpg",
+    "size": 512,
+    "mean": [
+      127,
+      126,
+      254
+    ],
+    "bytes": 221464
+  },
+  "walnut_veneer_rough": {
+    "hash": "8fe080900a18",
+    "ext": "jpg",
+    "size": 512,
+    "mean": [
+      147,
+      147,
+      147
+    ],
+    "bytes": 72106
+  }
+}
