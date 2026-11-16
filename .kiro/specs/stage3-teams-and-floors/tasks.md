@@ -1,0 +1,22 @@
+# Implementation Plan
+
+- [ ] 1. Backend records, drafter and floor picker (`models.py`, `drafter.py`, `floors.py`)
+- [ ] 2. Agent gateway interface, event hub and the fake agent engine (`gateway.py`, `hub.py`, `fake_agents.py`)
+- [ ] 3. Team service: proposals, approval, team and agent creation (`service.py`)
+- [ ] 4. Team service: tasks, mailbox, turns, nudges, stuck detection
+- [ ] 5. Team tools and permissions (`tools.py`), sign-off, deliver
+- [ ] 6. Hand-over, keep, follow-up goal, dismiss and floor reuse
+- [ ] 7. Direct-message notice to the Lead
+- [ ] 8. Routes (`router.py`) and the small additive wiring in `main.py` (router, `/ws` forwarding, CORS for the dev page)
+- [ ] 9. MCP stdio tool server (`mcp_server.py`) and `mcp_config`
+- [ ] 10. Backend tests: unit tests, a whole team run on the fake engine, MCP over stdio
+- [ ] 11. Web records and teams store (`types.ts`, `teamsStore.ts`)
+- [ ] 12. Web api, connect and the browser fake (`api.ts`, `connect.ts`, `fake/`)
+- [ ] 13. Flat Teams view and temporary launcher (`TeamsView.tsx`, `TeamsPanel.tsx`, `teams.css`)
+- [ ] 14. Team seats and reserved floors in `assignDesks` and the desk store; `upsert` and `remove` in the roster store
+- [ ] 15. Floor sync and team floor names in the lift picker and the directory (`teamFloors.ts`, `floorSync.ts`, `floorLabel.ts`)
+- [ ] 16. Wall task board (`boardRows.ts`, `boardCanvas.ts`, `TaskBoard.tsx`, `TeamFloorExtras.tsx`)
+- [ ] 17. Web tests for the store, seating, labels and board
+- [ ] 18. Run backend and page together and walk the whole flow in both themes; run the page alone on the fake
+- [ ] 19. Optional models: board frame, hand-over folders, desk clutter, break corner (skip what is not light)
+- [ ] 20. Hand-over notes for the merge
