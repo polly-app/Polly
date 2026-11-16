@@ -5,13 +5,23 @@ import sys
 
 import uvicorn
 from fastapi import Depends, FastAPI, Header, HTTPException, WebSocket, WebSocketDisconnect, status
+from fastapi.middleware.cors import CORSMiddleware
 
-from . import __version__, harnesses
+from . import __version__, chief, harnesses
 from .config import Settings, load_settings
 
 settings: Settings = load_settings()
 
 app = FastAPI(title="Polly Backend", version=__version__)
+
+# The web surfaces (the app's polly:// pages, the Vite dev server) call the API directly. Every
+# route still needs the token, so the origin list is only about letting the browser ask.
+app.add_middleware(
+    CORSMiddleware,
+    allow_origin_regex=r"^(polly://app|https?://(localhost|127\.0\.0\.1)(:\d+)?)$",
+    allow_methods=["*"],
+    allow_headers=["Authorization", "Content-Type"],
+)
 
 
 def require_token(authorization: str = Header(default="")) -> None:
@@ -38,6 +48,7 @@ async def events(ws: WebSocket, token: str = "") -> None:
         await ws.close(code=status.WS_1008_POLICY_VIOLATION)
         return
     await ws.accept()
+    detach = chief.attach_socket(ws)
     try:
         while True:
             msg = await ws.receive_json()
@@ -47,6 +58,12 @@ async def events(ws: WebSocket, token: str = "") -> None:
                 await ws.send_json({"type": "error", "message": f"unknown type {msg.get('type')!r}"})
     except WebSocketDisconnect:
         pass
+    finally:
+        detach()
+
+
+# Stage 2: the Chief of Staff, voice, and (until Stage 1 merges) the fake agent store.
+chief.mount(app, require_token, settings.token)
 
 
 def _exit_when_orphaned() -> None:
@@ -73,6 +90,7 @@ def run() -> None:
     sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
     sock.bind((settings.host, settings.port))
     port = sock.getsockname()[1]
+    chief.set_base_url(f"http://{settings.host}:{port}")
 
     # The macOS app reads this line from stdout to learn where to connect.
     print(f"POLLY_BACKEND_READY port={port}", flush=True)
