@@ -19,7 +19,7 @@
 // towers. Probes render at startup, one tower per frame, and again after the trees load.
 
 import { useFrame, useThree } from "@react-three/fiber";
-import { useMemo, useRef } from "react";
+import { Suspense, useMemo, useRef } from "react";
 import {
   type BufferGeometry,
   Color,
@@ -34,7 +34,7 @@ import {
   WebGLCubeRenderTarget,
 } from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
-import { courtLayout, DRIVEWAY_WIDTH, LOTS, type Lot } from "./city";
+import { courtLayout, DRIVEWAY_WIDTH, HQ_PLAZA, LOTS, type Lot } from "./city";
 import { addCollider } from "./colliders";
 import { detailCull } from "./detailCull";
 import { type EnvUniforms, glassMaterial } from "./glass";
@@ -48,6 +48,10 @@ import { SKY_PROBE_MASK } from "./Sky";
 import { pavingTexture } from "./textures";
 import { addFinish, towerSolidMaterial } from "./towerSurface";
 import { block, bounds, cap, chamfer, circle, edgeNormal, fin, Frame, Kit, Mesher, offset, parapet, type Pt, rect, type Values, walls } from "./towerKit";
+import { buildPlaza, type PlazaMeshes } from "./plaza/buildPlaza";
+import { Planting } from "./plaza/Planting";
+import { Plaza } from "./plaza/Plaza";
+import { PlazaModels } from "./plaza/PlazaModels";
 import {
   airHandler,
   bench,
@@ -128,7 +132,7 @@ function tiersFor(lot: Lot, r: () => number): Tier[] {
 // Street level
 
 /** Forecourt, entrance plaza, drop-off apron, main entrance and everything standing around. */
-function buildSite({ lot, f, k, glass, solid, paving, r, facade }: Build) {
+function buildSite({ lot, f, k, glass, solid, paving, r, facade }: Build): PlazaMeshes | null {
   const { z1, apron0, pw, trees } = courtLayout(lot);
   const hq = lot.style === "hq";
   const round = lot.style === "round";
@@ -165,9 +169,17 @@ function buildSite({ lot, f, k, glass, solid, paving, r, facade }: Build) {
     k.at(-6.0, 0, z1 - 0.9, 0, () => signPylon(k));
   }
 
+  // The other faces: a side door, a loading dock at the back.
+  k.at(hw - (round ? 0.15 : 0), 0, 0, Math.PI / 2, () => sideDoor(k));
+  if (hq) k.at(-hw, 0, 0, -Math.PI / 2, () => sideDoor(k));
+  k.at(round ? 0 : -lot.w / 5, 0, -half + (round ? 0.35 : 0), Math.PI, () => loadingDock(k));
+
+  // The HQ's forecourt and the plaza around it have their own layout (world/plaza).
+  if (hq) return buildPlaza(HQ_PLAZA, f, k, solid);
+
   // Hedges flanking the apron, street trees at the plaza's front corners, lamps and benches.
   const hedge0 = apron0 + 0.4;
-  const hedge1 = z1 - (trees.length && !hq ? 3.4 : 1.3);
+  const hedge1 = z1 - (trees.length ? 3.4 : 1.3);
   if (hedge1 - hedge0 > 1.5)
     for (const s of [-1, 1]) k.at(s * 6.95, 0, (hedge0 + hedge1) / 2, 0, () => hedgePlanter(k, 1.5, hedge1 - hedge0, s > 0));
   for (const [x, z] of trees) k.at(x, 0, z, 0, () => treePlanter(k));
@@ -176,10 +188,7 @@ function buildSite({ lot, f, k, glass, solid, paving, r, facade }: Build) {
     if (lot.front >= 12.5) k.at(s * (pw - 1.2), 0, apron0 + 2.4, -s * (Math.PI / 2), () => bench(k));
   }
 
-  // The other faces: a side door, a loading dock at the back, planters along the forecourt.
-  k.at(hw - (round ? 0.15 : 0), 0, 0, Math.PI / 2, () => sideDoor(k));
-  if (hq) k.at(-hw, 0, 0, -Math.PI / 2, () => sideDoor(k));
-  k.at(round ? 0 : -lot.w / 5, 0, -half + (round ? 0.35 : 0), Math.PI, () => loadingDock(k));
+  // Planters along the forecourt.
   if (round) {
     for (const deg of [35, 145, 215, 325]) {
       const a = (deg / 180) * Math.PI;
@@ -187,22 +196,10 @@ function buildSite({ lot, f, k, glass, solid, paving, r, facade }: Build) {
     }
   } else {
     const len = half - 3.5;
-    for (const sx of [-1, 1])
-      for (const sz of [-1, 1]) {
-        if (hq && sz > 0) continue; // the HQ's front corners stay open
-        k.at(sx * (hw + 2.5), 0, sz * (half / 2 + 0.75), 0, () => hedgePlanter(k, 1.2, len, r() < 0.5));
-      }
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) k.at(sx * (hw + 2.5), 0, sz * (half / 2 + 0.75), 0, () => hedgePlanter(k, 1.2, len, r() < 0.5));
     k.at(lot.w / 4, 0, -(half + 2.5), 0, () => hedgePlanter(k, hw - 3, 1.2, true));
   }
-
-  if (hq) {
-    // The plaza itself: lamps between the ring of trees, benches facing the tower.
-    trees.forEach(([x, z], i) => {
-      const a = Math.atan2(z, x);
-      if (i % 2 === 0) k.at(Math.cos(a + 0.22) * 46.5, -0.09, Math.sin(a + 0.22) * 46.5, Math.PI * 1.5 - a - 0.22, () => lamp(k));
-      else k.at(Math.cos(a - 0.2) * 41, -0.09, Math.sin(a - 0.2) * 41, Math.PI * 1.5 - a + 0.2, () => bench(k));
-    });
-  }
+  return null;
 }
 
 /** Granite base course, stone piers and a head band around the lobby glazing. */
@@ -464,7 +461,7 @@ function buildTower(lot: Lot, paving: Mesher) {
   }
   const build: Build = { lot, f, k, glass, solid, paving, r, facade, panelW };
 
-  buildSite(build);
+  const plaza = buildSite(build);
   buildLobby(build, tiers[0]);
   tiers.forEach((t, i) => {
     walls(glass, f, t.poly, t.y0, t.y1, t.smooth, panelW, facade(0), false, hq && i === 0 ? [HQ_DOORWAY] : undefined);
@@ -477,6 +474,9 @@ function buildTower(lot: Lot, paving: Mesher) {
     glass: glass.geometry(),
     solid: addFinish(mergeGeometries([solid.geometry(), ...k.solid]) as BufferGeometry),
     lights: k.lights.length ? (mergeGeometries(k.lights) as BufferGeometry) : null,
+    plants: k.plants,
+    models: k.models,
+    plaza,
   };
 }
 
@@ -555,7 +555,7 @@ const makeSolidMaterial = towerSolidMaterial;
 const makeLightMaterial = () => new MeshBasicMaterial({ vertexColors: true });
 
 export function Buildings() {
-  const { towers, paving, pavingMaterial } = useMemo(() => {
+  const { towers, paving, pavingMaterial, plants, models, plaza } = useMemo(() => {
     const pavingMesh = new Mesher({ uv: 2, color: 3 });
     const solidMaterial = makeSolidMaterial();
     const lightMaterial = makeLightMaterial();
@@ -591,6 +591,10 @@ export function Buildings() {
       towers,
       paving: pavingMesh.geometry(),
       pavingMaterial: new MeshStandardMaterial({ map, vertexColors: true, roughness: 0.9 }),
+      // Every planter's plants, on all the towers, drawn together as instanced foliage.
+      plants: towers.flatMap((t) => t.plants),
+      models: towers.flatMap((t) => t.models),
+      plaza: towers.find((t) => t.plaza)?.plaza ?? null,
     };
   }, []);
   const groups = useRef<(Group | null)[]>([]);
@@ -606,6 +610,11 @@ export function Buildings() {
         </group>
       ))}
       <mesh geometry={paving} material={pavingMaterial} receiveShadow />
+      {plaza && <Plaza meshes={plaza} />}
+      <Planting plants={plants} />
+      <Suspense fallback={null}>
+        <PlazaModels models={models} />
+      </Suspense>
     </group>
   );
 }

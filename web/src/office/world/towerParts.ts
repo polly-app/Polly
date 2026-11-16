@@ -30,6 +30,8 @@ export const COL = {
   hedgeLight: c("#4c7a31"),
   soil: c("#3b3327"),
   wood: c("#8a6a45"),
+  mulch: c("#4a3a2a"),
+  pot: c("#4a4d50"),
   solar: c("#17233b"),
   tank: c("#7c8b95"),
   helipad: c("#515f58"),
@@ -241,16 +243,36 @@ export function spire(k: Kit, h: number) {
 // ---------------------------------------------------------------------------
 // Roof gardens and street level
 
-/** Raised stone planter, w along x and d along z, with a clipped hedge. */
+/** Raised stone planter, w along x and d along z, with a clipped hedge (instanced foliage). */
 export function hedgePlanter(k: Kit, w: number, d: number, light = false) {
-  k.box(0, 0, 0, w, 0.5, d, COL.stone);
-  k.box(0, 0.45, 0, w - 0.3, 0.65, d - 0.3, light ? COL.hedgeLight : COL.hedge);
+  k.rbox(0, 0, 0, w, 0.46, d, 0.05, COL.stone);
+  k.rbox(0, 0.44, 0, w + 0.06, 0.07, d + 0.06, 0.025, COL.granite);
+  k.box(0, 0.47, 0, w - 0.22, 0.03, d - 0.22, COL.soil);
+  // The hedge in segments of about a metre along the long side, a little proud of the rim.
+  const alongX = w >= d;
+  const long = (alongX ? w : d) - 0.26;
+  const short = (alongX ? d : w) - 0.26;
+  const n = Math.max(1, Math.round(long / 1.1));
+  const seg = long / n;
+  const tint: [number, number, number] = light ? [1.07, 1.1, 1.0] : [0.93, 0.96, 0.92];
+  for (let i = 0; i < n; i++) {
+    const t = -long / 2 + (i + 0.5) * seg;
+    k.plant("hedge", alongX ? t : 0, 0.47, alongX ? 0 : t, seg * 1.08, 0.72, short, alongX ? 0 : Math.PI / 2, tint);
+  }
 }
 
-/** Square planter for a street tree (the tree itself is drawn by Trees.tsx). */
+/** Square planter for a street tree (the tree itself is drawn by Trees.tsx), underplanted. */
 export function treePlanter(k: Kit) {
-  k.box(0, 0, 0, 2.3, 0.45, 2.3, COL.stone);
-  k.box(0, 0.38, 0, 1.95, 0.1, 1.95, COL.soil);
+  k.rbox(0, 0, 0, 2.3, 0.42, 2.3, 0.05, COL.stone);
+  k.rbox(0, 0.4, 0, 2.36, 0.06, 2.36, 0.025, COL.granite);
+  k.box(0, 0.42, 0, 1.98, 0.03, 1.98, COL.mulch);
+  for (const [x, z] of [
+    [-0.62, -0.62],
+    [0.62, -0.62],
+    [0.62, 0.62],
+    [-0.62, 0.62],
+  ])
+    k.plant("shrub", x, 0.44, z, 0.55, 0.42, 0.55, x * 3 + z);
 }
 
 /** Street lamp; the arm reaches along +z. */
@@ -267,11 +289,9 @@ export function bollard(k: Kit) {
   k.cyl(0, 0.85, 0, 0.05, 0.12, 0.06, COL.steel, 10);
 }
 
-/** Bench facing +z. */
+/** Bench facing +z, 1.8 m: a cast-iron and slatted-wood model (public/models/plaza/bench.glb). */
 export function bench(k: Kit) {
-  k.box(0, 0.4, 0, 1.9, 0.07, 0.5, COL.wood);
-  k.box(0, 0.47, -0.22, 1.9, 0.42, 0.06, COL.wood);
-  for (const x of [-0.75, 0.75]) k.box(x, 0, 0, 0.07, 0.4, 0.45, COL.dark);
+  k.model("bench", 0, 0, 0);
 }
 
 /** Building sign: a granite pylon with a lit name plate, facing ±z. */

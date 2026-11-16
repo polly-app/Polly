@@ -51,6 +51,11 @@ export type CullModelSpec = {
   /** 3 floats per instance, or none. */
   colors?: Float32Array;
   castShadow: boolean;
+  /**
+   * Whether it also casts into the Shadow_Cascade (default true). Small static things (the plants
+   * in planters) can cast into the Static_Shadow_Map alone, saving a per-frame shadow pass.
+   */
+  cascadeShadow?: boolean;
   /** Whether LOD2 can draw yet (an impostor that is not baked yet cannot). Default: always. */
   lod2Ready?: () => boolean;
 };
@@ -140,7 +145,7 @@ export class CullModel {
     };
 
     this.color = levels.map((parts) => makeLevel(parts, "color"));
-    this.cascade = spec.castShadow ? [makeLevel(levels[0], "cascade"), makeLevel(levels[1], "cascade")] : [];
+    this.cascade = spec.castShadow && spec.cascadeShadow !== false ? [makeLevel(levels[0], "cascade"), makeLevel(levels[1], "cascade")] : [];
 
     if (spec.castShadow) {
       // Every instance at LOD1, once, for the static map (and the reflection probes).

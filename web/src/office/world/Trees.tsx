@@ -43,7 +43,6 @@ type Model = { file: string; radius: number; parts: Record<string, Look> };
 const GLEDITSIA_BARK: Look = { map: "gleditsia_bark.jpg" };
 const MODELS = {
   gleditsia_1: { file: "gleditsia_1.glb", radius: 5.5, parts: { bark: GLEDITSIA_BARK, leaf: { map: "gleditsia_leaf_b.jpg", alpha: "gleditsia_leaf_mask.jpg", leaf: true } } },
-  gleditsia_3: { file: "gleditsia_3.glb", radius: 5.8, parts: { bark: GLEDITSIA_BARK, leaf: { map: "gleditsia_leaf_a.jpg", alpha: "gleditsia_leaf_mask.jpg", leaf: true } } },
   gleditsia_5: { file: "gleditsia_5.glb", radius: 4.6, parts: { bark: GLEDITSIA_BARK, leaf: { map: "gleditsia_leaf_b.jpg", alpha: "gleditsia_leaf_mask.jpg", leaf: true } } },
   leafy: { file: "leafy.glb", radius: 6, parts: { bark: { map: "bark_03.jpg" }, leaf: { map: "mango_leaves.png", leaf: true } } },
   pine: { file: "pine.glb", radius: 5, parts: { bark: { map: "bark_03.jpg", color: "#7f8f6a" }, leaf: { color: "#355c2c", leaf: true } } },
@@ -115,16 +114,17 @@ function placeTrees(): Record<ModelId, Instance[]> {
     const q = r();
     let id: ModelId;
     if (forest > 0.25 && q < 0.35) id = "pine";
-    else if (q < 0.6) id = (["gleditsia_1", "gleditsia_3", "gleditsia_5"] as const)[Math.floor(r() * 3)];
+    // (gleditsia_3, the third of this draw, had flat triangular forks in its trunk: leafy instead.)
+    else if (q < 0.6) id = (["gleditsia_1", "leafy", "gleditsia_5"] as const)[Math.floor(r() * 3)];
     else id = "leafy";
     if (road < clearance + MODELS[id].radius * s * 0.7) continue;
     if (nearLot(x, z, MODELS[id].radius * s * 0.6)) continue;
     add(id, x, z, s);
   }
-  // Street trees in the towers' planters.
+  // Street trees in the towers' planters, and the HQ plaza's trees (species and size from its layout).
   STREET_TREES.forEach((t, i) => {
-    const id = (["gleditsia_5", "gleditsia_1", "gleditsia_3"] as const)[i % 3];
-    out[id].push({ x: t.x, y: t.y, z: t.z, ry: r() * TAU, s: 0.62, tint: 0.95 + r() * 0.1 });
+    const id: ModelId = t.species ?? (["gleditsia_5", "gleditsia_1", "leafy"] as const)[i % 3];
+    out[id].push({ x: t.x, y: t.y, z: t.z, ry: r() * TAU, s: t.s ?? (id === "leafy" ? 0.52 : 0.62), tint: 0.95 + r() * 0.1 });
   });
   return out;
 }

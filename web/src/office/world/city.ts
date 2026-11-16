@@ -25,6 +25,7 @@ import {
 } from "./island";
 import { HQ_SEED } from "./hqGrid";
 import { lerp, mulberry32 } from "./noise";
+import { plazaLayout, type TreeSpecies } from "./plaza/layout";
 
 export type TowerStyle = "setback" | "tiers" | "chamfer" | "round" | "hq";
 
@@ -221,7 +222,7 @@ export const LOTS = [HQ, ...placed];
 /**
  * Where things stand on a lot's entrance plaza, in tower-local coordinates (front is +z):
  * z1 is the plaza's front edge, apron0 where the drop-off apron starts, and `trees` the planters
- * that hold a real tree (drawn by Trees.tsx).
+ * that hold a real tree (drawn by Trees.tsx). The HQ has none here: see HQ_PLAZA.
  */
 export function courtLayout(lot: Lot) {
   const half = lot.d / 2;
@@ -229,29 +230,30 @@ export function courtLayout(lot: Lot) {
   const apron0 = half + 5.2;
   const pw = lot.plazaW / 2;
   const trees: [number, number][] = [];
-  if (lot.style === "hq") {
-    // A ring of trees around the plaza, leaving the avenues open.
-    for (let i = 0; i < 14; i++) {
-      const a = (i / 14) * TAU;
-      const p: [number, number] = [Math.cos(a) * 43.5, Math.sin(a) * 43.5];
-      const [wx, wz] = lotPoint(lot, p[0], p[1]);
-      const world = Math.atan2(wz, wx);
-      const open = AVENUE_ANGLES.some((av) => Math.abs(Math.atan2(Math.sin(world - av), Math.cos(world - av))) < 0.24);
-      if (!open) trees.push(p);
-    }
-  } else if (lot.front >= 9) {
-    trees.push([pw - 1.7, z1 - 1.8], [-(pw - 1.7), z1 - 1.8]);
-  }
+  // The HQ's planters and trees are part of its plaza layout (HQ_PLAZA).
+  if (lot.style !== "hq" && lot.front >= 9) trees.push([pw - 1.7, z1 - 1.8], [-(pw - 1.7), z1 - 1.8]);
   return { z1, apron0, pw, trees };
 }
 
-/** Trees growing in the towers' planters: world position, and the level of the soil. */
-export const STREET_TREES = LOTS.flatMap((lot) =>
-  courtLayout(lot).trees.map(([x, z]) => {
-    const [wx, wz] = lotPoint(lot, x, z);
-    return { x: wx, y: lot.baseY + 0.4, z: wz };
+/** The plaza around the HQ, in the HQ's frame (see plaza/layout.ts). */
+export const HQ_PLAZA = plazaLayout(HQ);
+
+/**
+ * Trees growing in the towers' planters and the HQ plaza: world position, the level they stand
+ * on, and for the plaza the species and size chosen there.
+ */
+export const STREET_TREES: { x: number; y: number; z: number; species?: TreeSpecies; s?: number }[] = [
+  ...HQ_PLAZA.trees.map((t) => {
+    const [wx, wz] = lotPoint(HQ, t.x, t.z);
+    return { x: wx, y: HQ.baseY + t.y, z: wz, species: t.species, s: t.s };
   }),
-);
+  ...LOTS.flatMap((lot) =>
+    courtLayout(lot).trees.map(([x, z]) => {
+      const [wx, wz] = lotPoint(lot, x, z);
+      return { x: wx, y: lot.baseY + 0.4, z: wz };
+    }),
+  ),
+];
 
 /** True when (x, z) is within `margin` of any tower's site. */
 export function nearLot(x: number, z: number, margin = 0): boolean {

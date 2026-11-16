@@ -98,7 +98,6 @@
     {"src":"interior/vase_2.glb","kind":"prop","hero":false,"textures":{"color":1024,"normal":1024,"data":1024}},
     {"src":"interior/vase_brass.glb","kind":"prop","hero":false,"textures":{"color":1024,"normal":1024,"data":1024}},
     {"src":"trees/gleditsia_1.glb","kind":"vegetation","hero":false,"textures":{"color":512,"normal":512,"data":256}},
-    {"src":"trees/gleditsia_3.glb","kind":"vegetation","hero":false,"textures":{"color":512,"normal":512,"data":256}},
     {"src":"trees/gleditsia_5.glb","kind":"vegetation","hero":false,"textures":{"color":512,"normal":512,"data":256}},
     {"src":"trees/leafy.glb","kind":"vegetation","hero":false,"textures":{"color":512,"normal":512,"data":256}},
     {"src":"trees/palm_1.glb","kind":"vegetation","hero":false,"textures":{"color":512,"normal":512,"data":256}},
