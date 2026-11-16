@@ -18,5 +18,5 @@
 - [x] 16. Wall task board (`boardRows.ts`, `boardCanvas.ts`, `boardPlace.ts`, `TaskBoard.tsx`, `TeamFloorExtras.tsx`)
 - [x] 17. Web tests for the store, seating, labels and board
 - [ ] 18. Run backend and page together and walk the whole flow in both themes; run the page alone on the fake
-- [ ] 19. Optional models: board frame, hand-over folders, desk clutter, break corner (skip what is not light)
+- [x] 19. Optional models: board frame and hand-over folders imported (`TeamProps.tsx`). Not done: desk clutter, break corner, meeting table
 - [ ] 20. Hand-over notes for the merge

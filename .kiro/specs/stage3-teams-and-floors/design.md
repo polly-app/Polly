@@ -123,7 +123,7 @@ Three parts on one page: proposals waiting for an answer (edit in place, approve
 
 ## Assets
 
-Time-boxed polish, done last, each through Blender to GLB with a triangle budget. Candidates in order: the hanging monitor as the board's frame, the folders as the hand-over object on the Lead's desk, desk clutter, the break corner. The 84 MB meeting table is skipped unless it reduces cleanly.
+Time-boxed polish, done last, each through Blender to GLB with a triangle budget. Imported: the hanging monitor's housing as the board's frame (2,360 triangles) and two binders as the hand-over object on the Lead's desk (328 triangles), both in `TeamProps.tsx`. Not imported in this stage: desk clutter, the break corner and the 84 MB meeting table (the meeting room already has a table).
 
 ## Testing
 

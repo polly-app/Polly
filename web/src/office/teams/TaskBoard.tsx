@@ -14,6 +14,7 @@ import type { Theme } from "../interior/themes";
 import type { FloorLayout } from "../interior/types";
 import { bindBoard, BOARD_HEIGHT, BOARD_WIDTH, type BoardCanvas, type BoardColours } from "./boardCanvas";
 import { boardPlace } from "./boardPlace";
+import { BoardFrame, FRAME_SCREEN_Z } from "./TeamProps";
 import { boardView } from "./boardRows";
 import { boardTasks, teamsStore } from "./teamsStore";
 
@@ -84,14 +85,15 @@ export function TaskBoard({ layout, theme, teamId }: Props) {
   if (!place) return null;
   return (
     <group position={[place.x, floorY(layout.level, 0), place.z]} rotation-y={place.yaw}>
-      {/* A thin dark surround, so the board reads as a mounted screen on any wall colour. */}
-      <mesh position={[0, place.y, -0.008]}>
-        <planeGeometry args={[place.width + 0.08, place.height + 0.08]} />
+      {/* A thin dark backing, so the board reads as a mounted screen even if its housing fails to load. */}
+      <mesh position={[0, place.y, FRAME_SCREEN_Z - 0.004]}>
+        <planeGeometry args={[place.width + 0.04, place.height + 0.04]} />
         <meshBasicMaterial color="#0c0b10" toneMapped={false} />
       </mesh>
-      <mesh position={[0, place.y, 0]} material={gfx.material}>
+      <mesh position={[0, place.y, FRAME_SCREEN_Z]} material={gfx.material}>
         <planeGeometry args={[place.width, place.height]} />
       </mesh>
+      <BoardFrame place={place} />
     </group>
   );
 }

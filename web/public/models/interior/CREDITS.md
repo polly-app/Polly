@@ -40,3 +40,9 @@ Supplied by the project owner (converted in Blender, simplified and recompressed
 Check each source's licence before shipping outside the hackathon.
 - exec_desk, exec_chair: the executive L-desk and leather chair from "office_desk" (FBX); the desk's
   missing wood texture is replaced by the walnut veneer above.
+- team_board_frame: the housing of "hanging_monitor" (FBX): its screen mesh removed (the wall task
+  board is drawn in its place), one material with the albedo texture at 512 px, 2,360 triangles.
+  Stretched to the board's size on a team floor. No logo, stand or buttons.
+- handover_folders: two binders with their papers from "Folders" (.blend): the subdivision and the
+  missing cover image dropped, four flat untextured materials, 328 triangles. Shown on a team
+  Lead's desk once the team's work is handed over.
