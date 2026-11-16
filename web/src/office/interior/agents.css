@@ -29,3 +29,11 @@
   color: color-mix(in srgb, var(--polly-pink) 55%, var(--polly-white));
   opacity: 1;
 }
+.agent-tag[data-state="needs_you"] .agent-tag-status {
+  color: var(--polly-yellow);
+  opacity: 1;
+}
+.agent-tag[data-state="stuck"] .agent-tag-status {
+  color: color-mix(in srgb, var(--polly-pink) 70%, var(--polly-white));
+  opacity: 1;
+}

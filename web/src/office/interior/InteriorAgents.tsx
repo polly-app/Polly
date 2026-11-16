@@ -5,9 +5,14 @@
 // Everything is in HQ-local coordinates with y up from the HQ base (the parent group sits there).
 
 import { useFrame } from "@react-three/fiber";
-import { Component, type ReactNode, useEffect, useMemo, useRef, useState } from "react";
+import { Component, type ReactNode, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import type { Group } from "three";
-import { type Appearance, assignAgentAvatars, HARNESS_COLORS } from "../characters/appearance";
+import { DeskTablets } from "../agents/DeskTablets";
+import { harnessColor, STATE_LABEL } from "../agents/labels";
+import { bodyFor } from "../agents/stateBody";
+import { StatusMarker } from "../agents/StatusMarker";
+import { type Appearance, assignAgentAvatars } from "../characters/appearance";
+import { avatarById } from "../characters/catalog";
 import { Character } from "../characters/Character";
 import { useCharacterState } from "../characters/store";
 import { playerPose } from "../explore/Explorer";
@@ -37,10 +42,10 @@ function hash(s: string): number {
 
 function Tag({ agent }: { agent: AgentSpec }) {
   return (
-    <div className="agent-tag" data-status={agent.status}>
-      <span className="agent-tag-harness" style={{ background: HARNESS_COLORS[agent.harness] }} />
+    <div className="agent-tag" data-status={agent.status} data-state={agent.state}>
+      <span className="agent-tag-harness" style={{ background: harnessColor(agent.harnessId ?? agent.harness) }} />
       {agent.name}
-      <span className="agent-tag-status">{agent.status === "busy" ? "Working" : "Idle"}</span>
+      <span className="agent-tag-status">{agent.state ? STATE_LABEL[agent.state] : agent.status === "busy" ? "Working" : "Idle"}</span>
     </div>
   );
 }
@@ -51,7 +56,12 @@ function Agent({ agent, appearance, brain, floor, shown }: AgentProps) {
   const group = useRef<Group>(null);
   const [clip, setClip] = useState<AgentClip>(brain.clip);
 
-  useEffect(() => brain.setBusy(agent.status === "busy"), [brain, agent.status]);
+  // What the agent's state looks like (agents/stateBody.ts is the one place that decides).
+  const body = bodyFor(agent);
+  useEffect(() => {
+    brain.setBusy(body.atDesk);
+    brain.setStance(body.stance);
+  }, [brain, body.atDesk, body.stance]);
 
   useFrame((_, rawDt) => {
     brain.update(Math.min(rawDt, 0.1));
@@ -68,13 +78,17 @@ function Agent({ agent, appearance, brain, floor, shown }: AgentProps) {
   });
 
   return (
-    <Character
-      groupRef={group}
-      appearance={appearance}
-      action={clip}
-      phase={(hash(agent.id) % 1000) / 1000}
-      label={shown ? <Tag agent={agent} /> : undefined}
-    />
+    <>
+      <Character
+        groupRef={group}
+        appearance={appearance}
+        action={clip}
+        phase={(hash(agent.id) % 1000) / 1000}
+        label={shown ? <Tag agent={agent} /> : undefined}
+      />
+      {/* Only real agents carry a marker: the demo roster has no state to show. */}
+      {agent.live && <StatusMarker kind={body.marker} anchor={group} />}
+    </>
   );
 }
 
@@ -114,7 +128,8 @@ function FloorAgents({ layout, shown }: { layout: FloorLayout; shown: boolean })
       entry?.brain.dispose();
       const desk = layout.desks.find((d) => d.id === deskId) ?? null;
       const rng = mulberry32(hash(`${agent.id}:${level}`));
-      entry = { desk: deskId, brain: new AgentBrain(agent.id, { layout, ...claims }, desk, agent.status === "busy", rng) };
+      const body = bodyFor(agent);
+      entry = { desk: deskId, brain: new AgentBrain(agent.id, { layout, ...claims }, desk, body.atDesk, rng, body.stance) };
       brains.current.set(agent.id, entry);
     }
     current.set(agent.id, entry.brain);
@@ -141,9 +156,17 @@ function FloorAgents({ layout, shown }: { layout: FloorLayout; shown: boolean })
           brain={current.get(agent.id)!}
           floor={floor}
           shown={shown}
-          appearance={{ avatar: avatars.get(agent.id)!, badge: HARNESS_COLORS[agent.harness] }}
+          appearance={{
+            // A hired agent wears the look it was given; the demo roster gets seeded characters.
+            avatar: agent.appearance ? avatarById(agent.appearance).id : avatars.get(agent.id)!,
+            badge: harnessColor(agent.harnessId ?? agent.harness),
+          }}
         />
       ))}
+      {/* The tablet on each real agent's desk (click it for the agent's chat). */}
+      <Suspense fallback={null}>
+        <DeskTablets layout={layout} shown={shown} />
+      </Suspense>
     </group>
   );
 }

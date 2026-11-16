@@ -74,6 +74,8 @@ class PracticeAgent:
                 if session_id in self.cancelled:
                     return schema.PromptResponse(stop_reason="cancelled")
                 await asyncio.sleep(0.1)
+            await self._say(session_id, "That was the whole wait.")
+            return schema.PromptResponse(stop_reason="end_turn")
 
         if any(w in low for w in ("write", "make", "create", "file")):
             self.files += 1

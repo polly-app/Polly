@@ -37,6 +37,12 @@ Supplied by the project owner (converted in Blender, simplified and recompressed
 - laptop: "EC-0002 Laptop" (OBJ): the open laptop only, its materials merged into five untextured
   ones (the wallpaper and logo textures dropped, the glass over the display removed), decimated
   to about 5.6k triangles.
+- tablet: the desk tablet, from "ipad_pro" (ASCII FBX 7.3), converted by
+  `web/scripts/agents/convert_tablet.py`. Only the plain parts are kept (body shell, back plate,
+  front glass, screen); the logo, camera cluster, front camera, buttons, connector, speaker grilles
+  and antenna lines are dropped, the cut-outs they leave are covered with plain plates, the
+  materials are replaced, and a simple stand built in the script is added. About 3.5k triangles,
+  no textures. Where the file was downloaded from and its licence were not recorded.
 Check each source's licence before shipping outside the hackathon.
 - exec_desk, exec_chair: the executive L-desk and leather chair from "office_desk" (FBX); the desk's
   missing wood texture is replaced by the walnut veneer above.

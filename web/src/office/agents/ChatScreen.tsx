@@ -110,7 +110,12 @@ function Header({ agent, onClose }: { agent: AgentRecord; onClose(): void }) {
   );
 }
 
-export function ChatScreen({ agentId, onClose }: { agentId: string; onClose(): void }) {
+/**
+ * `active` is false while the camera is still flying into (or out of) the tablet: the screen is
+ * mounted but not shown yet, and takes no keyboard focus (the key that opened it must not be
+ * typed into the text box).
+ */
+export function ChatScreen({ agentId, onClose, active = true }: { agentId: string; onClose(): void; active?: boolean }) {
   const agent = useAgent(agentId);
   const { connection } = useAgentStore();
   const conversation = useConversation(agentId);
@@ -124,7 +129,9 @@ export function ChatScreen({ agentId, onClose }: { agentId: string; onClose(): v
   useEffect(() => {
     if (connection === "connected") agentStore.loadConversation(agentId);
   }, [agentId, connection]);
-  useEffect(() => box.current?.focus(), [agentId]);
+  useEffect(() => {
+    if (active) box.current?.focus();
+  }, [agentId, active]);
 
   const items = useMemo(() => timeline(conversation), [conversation]);
   const files = useMemo(() => filesOf(conversation), [conversation]);

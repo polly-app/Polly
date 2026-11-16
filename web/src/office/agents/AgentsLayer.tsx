@@ -3,12 +3,13 @@
 // player does not walk, mouse look is released, and Esc closes it.
 
 import { useEffect, useState } from "react";
-import { armMouseLook, exploreInput, releaseMouse } from "../explore/input";
+import { armMouseLook, exploreInput, onShortcut, releaseMouse } from "../explore/input";
 import { useTheme } from "../interior/themeStore";
 import { agentStore, useAgentStore, useApprovals } from "./agentStore";
 import { ChatScreen } from "./ChatScreen";
 import { connectRoster } from "./rosterSync";
 import { StaffPanel } from "./StaffPanel";
+import { useNearTablet } from "./tabletAnchors";
 import { tabletFocus, useTabletFocus } from "./tabletFocus";
 import "./agentsUi.css";
 
@@ -25,6 +26,14 @@ export function AgentsLayer() {
   const [staff, setStaff] = useState(false);
   const chatOpen = focus.phase !== "closed";
   const open = staff || chatOpen;
+  // The desk tablet the walking player stands next to: E opens it.
+  const near = useNearTablet();
+  const nearAgent = agents.find((a) => a.id === near);
+  useEffect(() => {
+    if (!near || open) return;
+    // Opened a moment later, so the "e" of this key press is not typed into the chat's text box.
+    return onShortcut("KeyE", () => void setTimeout(() => tabletFocus.open(near, { fromTablet: true }), 0));
+  }, [near, open]);
 
   // The store follows the backend for as long as the office is open.
   useEffect(() => {
@@ -71,6 +80,11 @@ export function AgentsLayer() {
           {approvals.length > 0 && <em>{approvals.length} need you</em>}
         </button>
       )}
+      {!open && nearAgent && (
+        <div className="tablet-hint">
+          <kbd>E</kbd> Open {nearAgent.name}'s tablet
+        </div>
+      )}
       {staff && !chatOpen && (
         <div className="agents-scrim" onPointerDown={(e) => e.target === e.currentTarget && setStaff(false)}>
           <StaffPanel onClose={() => setStaff(false)} />
@@ -78,7 +92,7 @@ export function AgentsLayer() {
       )}
       {chatOpen && focus.agentId && (
         <div className="chat-screen" data-phase={focus.phase} data-zoom={focus.zoom || undefined}>
-          <ChatScreen agentId={focus.agentId} onClose={() => tabletFocus.close()} />
+          <ChatScreen agentId={focus.agentId} onClose={() => tabletFocus.close()} active={focus.phase === "open"} />
         </div>
       )}
     </div>

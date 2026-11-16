@@ -14,15 +14,15 @@
 - [x] 3. Approvals
   - [x] 3.1 Backend: pause on `request_permission`, resume on the decision, clear on cancel
   - [x] 3.2 Chat screen: allow / deny
-- [ ] 4. Agent as a person
-  - [ ] 4.1 Real staff feed the interior roster and desks
-  - [ ] 4.2 State to body language in one file; `setStance` on the brain
-  - [ ] 4.3 Status marker over the head
-- [ ] 5. Desk tablet
-  - [ ] 5.1 Convert the tablet model, generic, with a stand; credit it
-  - [ ] 5.2 A tablet on each agent desk
-  - [ ] 5.3 Click zooms into the chat; Esc zooms back; reduced motion cross-fades
-  - [ ] 5.4 Try `keyboard_mouse.max` and report
+- [x] 4. Agent as a person
+  - [x] 4.1 Real staff feed the interior roster and desks
+  - [x] 4.2 State to body language in one file; `setStance` on the brain
+  - [x] 4.3 Status marker over the head
+- [x] 5. Desk tablet
+  - [x] 5.1 Convert the tablet model, generic, with a stand; credit it
+  - [x] 5.2 A tablet on each agent desk
+  - [x] 5.3 Click zooms into the chat; Esc zooms back; reduced motion cross-fades
+  - [x] 5.4 Try `keyboard_mouse.max` and report (a 3ds Max scene: Blender cannot read it and there is no 3ds Max here, so it is left out)
 - [x] 6. Hire and fire
   - [x] 6.1 Staff panel: list, hire form, fire
   - [x] 6.2 Staff and conversations survive a restart

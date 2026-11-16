@@ -10,7 +10,9 @@
 import { findPath, type Point } from "./nav";
 import type { Desk, FloorLayout, Spot } from "./types";
 
-export type AgentClip = "idle" | "talk" | "walk" | "phone" | "sit";
+export type AgentClip = "idle" | "talk" | "walk" | "phone" | "sit" | "wave";
+/** A clip held while standing by the desk (see `setStance`). */
+export type StanceClip = "idle" | "talk" | "wave" | "phone";
 
 /** Where the body is: HQ-local (x, z), the way it faces, and how far above the floor it sits. */
 export type Pose = { x: number; z: number; yaw: number; y: number };
@@ -68,9 +70,10 @@ export class AgentBrain {
     private readonly desk: Desk | null,
     private busy: boolean,
     private readonly rng: () => number,
+    private stance: StanceClip | null = null,
   ) {
     // Start somewhere sensible without walking: busy at the desk, idle somewhere around the floor.
-    const target = busy && desk ? ({ kind: "desk" } as const) : this.pickIdleTarget(true);
+    const target = this.dutyTarget() ?? this.pickIdleTarget(true);
     this.pose = this.restPose(target);
     this.phase = { kind: "rest", target, until: this.restLength(target) * (0.2 + this.rng() * 0.8) };
     this.clip = this.restClip(target);
@@ -82,6 +85,29 @@ export class AgentBrain {
     this.busy = busy;
     if (this.phase.kind === "rest") this.phase.until = Math.min(this.phase.until, this.time + 0.5 + this.rng() * 2.5);
     if (this.phase.kind === "walk" && busy && this.phase.target.kind !== "desk") this.goTo({ kind: "desk" });
+  }
+
+  /**
+   * Stands the agent beside its desk, facing the room, holding `clip` (waving for the user, on
+   * the phone) until the stance is cleared with null. It walks there first if it is elsewhere.
+   * An agent without a desk ignores it.
+   */
+  setStance(clip: StanceClip | null): void {
+    if (clip === this.stance) return;
+    const was = this.stance;
+    this.stance = clip;
+    const p = this.phase;
+    // Already standing by the desk: only the clip changes.
+    if (was && clip && (p.kind === "rest" || p.kind === "settle") && p.target.kind === "stand") {
+      p.target.clip = clip;
+      if (p.kind === "rest") this.clip = clip;
+      return;
+    }
+    if (p.kind === "rest") p.until = Math.min(p.until, this.time + 0.2 + this.rng() * 0.6);
+    if (p.kind === "walk") {
+      const duty = this.dutyTarget();
+      if (duty) this.goTo(duty);
+    }
   }
 
   /** Advances the agent by `dt` seconds. */
@@ -160,7 +186,18 @@ export class AgentBrain {
   private leave(): void {
     if (this.holding) this.ctx.release(this.holding, this.id);
     this.holding = null;
-    this.goTo(this.busy && this.desk ? { kind: "desk" } : this.pickIdleTarget(false));
+    this.goTo(this.dutyTarget() ?? this.pickIdleTarget(false));
+  }
+
+  /** Where the agent must be: standing by its desk (a stance), seated at it (busy), or null. */
+  private dutyTarget(): Target | null {
+    if (!this.desk) return null;
+    if (this.stance) {
+      // Beside the chair, back to the desk, so the wave faces the room.
+      const [x, z] = this.desk.approach;
+      return { kind: "stand", x, z, yaw: this.desk.facing + Math.PI, clip: this.stance };
+    }
+    return this.busy ? { kind: "desk" } : null;
   }
 
   private goTo(target: Target): void {
@@ -246,6 +283,8 @@ export class AgentBrain {
 
   private restLength(t: Target): number {
     if (t.kind === "desk" && this.busy) return Infinity;
+    // Holding a stance by the desk lasts until the stance is cleared.
+    if (t.kind === "stand" && this.stance && t.clip === this.stance) return Infinity;
     if (t.kind === "desk") return 10 + this.rng() * 15;
     return 8 + this.rng() * 16;
   }

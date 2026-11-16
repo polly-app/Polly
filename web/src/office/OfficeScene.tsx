@@ -4,6 +4,7 @@ import { type ComponentRef, lazy, Suspense, useEffect, useRef, useState } from "
 import { subscribe as onBridge } from "../shared/bridge";
 import { MathUtils, Vector3 } from "three";
 import { AgentsLayer } from "./agents/AgentsLayer";
+import { TabletZoom } from "./agents/TabletZoom";
 import { LabelLayer } from "./characters/LabelLayer";
 import { configureLoaders } from "./characters/loaders";
 import { CharacterPreload } from "./characters/preload";
@@ -186,6 +187,7 @@ export function OfficeScene() {
         frameloop={visible ? "always" : "never"}
         shadows="soft" dpr={dpr} gl={{ toneMapping: TONE_MAPPING, toneMappingExposure: EXPOSURE }} camera={{ position: [270, 170, 270], fov: 42, near: 0.3, far: 30000 }}>
         <IslandWorld />
+        <TabletZoom />
         <PerfProbe />
       </Canvas>
       <Hud />
