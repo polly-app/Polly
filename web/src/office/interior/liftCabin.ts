@@ -1,13 +1,14 @@
 // The lift cabin's finish, as merged geometry per material: warm oak veneer walls with a fluted
-// walnut side, a brushed-steel feature strip with a lit floor display and backlit dot buttons on the
+// walnut side, a brushed-steel feature strip with a floor display and backlit dot buttons on the
 // back wall (and a smaller operating panel beside the doors), a stone floor in a bronze border, and
-// an oak ceiling floating inside a lit cove. A bronze architrave frames the doorway on both faces.
+// an oak ceiling floating inside a lit cove. A bronze architrave frames the doorway on both faces,
+// with the floor indicator over it inside and out (its faces carry liftCounter.ts's texture).
 //
 // The Core's plaster blocks (FloorShell) are the structure; everything here is a lining a few
 // centimetres proud of them, so collision is unchanged. Built at y = 0 (the level's floor) in
 // HQ-local x, z, once per plate and clear height. No React; three.js only.
 
-import { BoxGeometry, type BufferGeometry, CylinderGeometry } from "three";
+import { BoxGeometry, type BufferGeometry, CylinderGeometry, PlaneGeometry } from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { liftFrameFor } from "./liftFrame";
 import type { Plate } from "./specialFloors";
@@ -33,14 +34,31 @@ export type CabinParts = {
   metal: BufferGeometry;
   bronze: BufferGeometry;
   dark: BufferGeometry;
-  /** Floor display and dot buttons (always shown). */
+  /** The dot buttons (always shown). */
   lit: BufferGeometry;
+  /** The floor indicator's faces, UV 0..1 each, for the counter texture (liftCounter.ts). */
+  counter: BufferGeometry;
+  /** Where the indicator faces are, for tests. */
+  counterMounts: CounterMount[];
   /** The cabin ceiling and its cove (hidden in the Dollhouse). */
   ceilingOak: BufferGeometry;
   ceilingLit: BufferGeometry;
   /** Height of the cabin ceiling above the floor. */
   ceiling: number;
 };
+
+/**
+ * One face of the floor indicator: centre x, y (above the floor), z, size and the way it faces. Each
+ * is 2:1, like the counter canvas, and sits a millimetre proud of a dark bezel.
+ */
+export type CounterMount = { x: number; y: number; z: number; w: number; h: number; facing: 1 | -1 };
+
+/** Outside, over the doors: big enough to read from across the lift lobby. */
+const OUTER_COUNTER = { w: 0.48, h: 0.24, bezel: 0.03, gap: 0.03 };
+/** Inside, over the doors: what a rider faces. */
+const INNER_COUNTER = { w: 0.34, h: 0.17, bezel: 0.025, gap: 0.03 };
+/** The hall station beside the doors outside: its steel plate, clear of the door frame. */
+const HALL = { w: 0.2, y0: 1.0, y1: 1.5, gap: 0.22 };
 
 const box = (x0: number, x1: number, y0: number, y1: number, z0: number, z1: number): BufferGeometry =>
   new BoxGeometry(x1 - x0, y1 - y0, z1 - z0).translate((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2).toNonIndexed();
@@ -85,6 +103,7 @@ export function cabinParts(plate: Plate, clear: number, doorTop: number, leafT: 
   const bronze: BufferGeometry[] = [];
   const dark: BufferGeometry[] = [];
   const lit: BufferGeometry[] = [];
+  const mounts: CounterMount[] = [];
 
   // Kick strip round the walls, under every panel.
   dark.push(box(c.x0, c.x1, 0, KICK, c.z0, c.z0 + T)); // back
@@ -103,7 +122,9 @@ export function cabinParts(plate: Plate, clear: number, doorTop: number, leafT: 
   dark.push(box(-strip - 0.012, strip + 0.012, KICK, top, c.z0, c.z0 + T * 0.6)); // shadow reveals
   metal.push(box(-strip, strip, KICK, top, c.z0, c.z0 + T + 0.004));
   const backFace = c.z0 + T + 0.004;
-  lit.push(box(-0.09, 0.09, 1.62, 1.74, backFace, backFace + 0.004)); // floor display
+  // The floor display: a dark bezel with the indicator face on it.
+  dark.push(box(-0.09, 0.09, 1.62, 1.74, backFace, backFace + 0.004));
+  mounts.push({ x: 0, y: 1.68, z: backFace + 0.005, w: 0.16, h: 0.08, facing: 1 });
   dots(0, 1.5, 10, backFace, 1, lit);
 
   // Left wall: fluted walnut over a dark backing.
@@ -164,8 +185,33 @@ export function cabinParts(plate: Plate, clear: number, doorTop: number, leafT: 
   const copX = (doorHalf + ARCH + c.x1 - T) / 2;
   const copFace = c.z1 - T - 0.004;
   metal.push(box(copX - 0.07, copX + 0.07, 0.95, 1.65, copFace, c.z1 - T));
-  lit.push(box(copX - 0.05, copX + 0.05, 1.52, 1.6, copFace - 0.004, copFace));
+  dark.push(box(copX - 0.05, copX + 0.05, 1.52, 1.6, copFace - 0.004, copFace));
+  mounts.push({ x: copX, y: 1.56, z: copFace - 0.005, w: 0.09, h: 0.045, facing: -1 });
   dots(copX, 1.44, 8, copFace, -1, lit);
+
+  // The indicator over the doors, on both faces of the front wall, each on a dark bezel standing
+  // clear of the architrave. Outside it sits on the Core cladding's dark lining over the doors
+  // (shellFinish.ts, 15 mm proud of the wall).
+  const over = (spec: typeof OUTER_COUNTER, face: number, facing: 1 | -1) => {
+    const y0 = doorTop + ARCH + spec.gap;
+    const y = y0 + spec.bezel + spec.h / 2;
+    const hw = spec.w / 2 + spec.bezel;
+    const back = face + facing * 0.02;
+    dark.push(box(-hw, hw, y0, y0 + spec.h + 2 * spec.bezel, Math.min(face, back), Math.max(face, back)));
+    mounts.push({ x: 0, y, z: back + facing * 0.001, w: spec.w, h: spec.h, facing });
+  };
+  over(OUTER_COUNTER, cabinFrontZ + 0.015, 1);
+  over(INNER_COUNTER, c.z1 - T, -1);
+
+  // The hall station right of the doors, outside: a steel plate with the indicator at eye level
+  // (the follow camera looks down past the one over the doors) and two lit call buttons.
+  const hallX = doorHalf + 0.08 + HALL.gap + HALL.w / 2;
+  const hallFace = cabinFrontZ + 0.015;
+  metal.push(box(hallX - HALL.w / 2, hallX + HALL.w / 2, HALL.y0, HALL.y1, hallFace, hallFace + 0.012));
+  const hallPlate = hallFace + 0.012;
+  dark.push(box(hallX - 0.085, hallX + 0.085, 1.4 - 0.05, 1.4 + 0.05, hallPlate, hallPlate + 0.004));
+  mounts.push({ x: hallX, y: 1.4, z: hallPlate + 0.005, w: 0.15, h: 0.075, facing: 1 });
+  for (const y of [1.2, 1.12]) lit.push(new CylinderGeometry(0.018, 0.018, 0.008, 20).rotateX(Math.PI / 2).translate(hallX, y, hallPlate + 0.004).toNonIndexed());
 
 
   // Floor: stone inside a bronze border, and a steel sill across the doorway.
@@ -177,6 +223,15 @@ export function cabinParts(plate: Plate, clear: number, doorTop: number, leafT: 
   const ceilingOak = merged([box(c.x0 + COVE, c.x1 - COVE, top, top + 0.04, c.z0 + COVE, c.z1 - COVE)]);
   const ceilingLit = merged([box(c.x0, c.x1, top + 0.05, top + 0.06, c.z0, c.z1)]);
 
+  const faces = mounts.map((m) => {
+    const g = new PlaneGeometry(m.w, m.h);
+    if (m.facing < 0) g.rotateY(Math.PI);
+    return g.translate(m.x, m.y, m.z).toNonIndexed();
+  });
+  const counter = mergeGeometries(faces)!;
+  faces.forEach((g) => g.dispose());
+  counter.computeBoundingSphere();
+
   const out: CabinParts = {
     oak: merged(oak),
     walnut: merged(walnut),
@@ -185,6 +240,8 @@ export function cabinParts(plate: Plate, clear: number, doorTop: number, leafT: 
     bronze: merged(bronze),
     dark: merged(dark),
     lit: merged(lit),
+    counter,
+    counterMounts: mounts,
     ceilingOak,
     ceilingLit,
     ceiling: top,

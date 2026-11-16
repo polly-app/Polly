@@ -1,7 +1,8 @@
 // The lift of one floor: two oak door leaves that slide into the jambs, the cabin's finish
 // (liftCabin.ts: veneer walls, a fluted walnut side, a steel strip with a lit display and dot
-// buttons, a stone floor, an oak ceiling in a lit cove, bronze architraves), and the counter label
-// above the doors. The Core blocks behind the finish are drawn by FloorShell.
+// buttons, a stone floor, an oak ceiling in a lit cove, bronze architraves, a hall station), and
+// the floor indicator's faces (liftCounter.ts). The Core blocks behind the finish are drawn by
+// FloorShell.
 //
 // The doors and the counter are driven by `interiorSession` (written each frame by
 // InteriorRuntime during a ride), so a floor that mounts in the middle of a ride picks up the
@@ -9,7 +10,6 @@
 //
 // Coordinates are HQ-local with y up from the HQ base, as in the other floor components.
 
-import { Html } from "@react-three/drei";
 import { useFrame } from "@react-three/fiber";
 import { useRef } from "react";
 import { Color, type Mesh } from "three";
@@ -18,13 +18,13 @@ import { ding } from "./ding";
 import { easedDoor } from "./doorEase";
 import { interiorSession } from "./interiorStore";
 import { cabinParts, leafGeometry } from "./liftCabin";
+import { counterArrow, counterMaterial, showCounter } from "./liftCounter";
 import { liftFrame } from "./liftFrame";
 import { themedMaterial, UNIT_BOX } from "./sharedGfx";
 import { shellMaterial } from "./shellMaterials";
 import { plateFor } from "./specialFloors";
 import { solidSurface, surfaceMaterial } from "./surfaces";
 import type { Theme } from "./themes";
-import "./tablet.css";
 
 /** Height of the door leaves; the doorway above them is closed by a header. */
 export const LEAF_H = 2.6;
@@ -32,15 +32,13 @@ const LEAF_T = 0.08;
 /** Open leaves go this far past the jamb, so their edges hide in the dark pocket (liftCabin.ts). */
 const POCKET = 0.015;
 
-const counterText = (counter: number, direction: number): string => (direction === 0 ? `${counter}` : `${direction > 0 ? "▲" : "▼"} ${counter}`);
-
 /** Brushed steel for the feature strip, the operating panel and the sill. */
 const STEEL = new Color("#b3b5b8");
 
 type Props = {
   level: number;
   theme: Theme;
-  /** False for a floor kept hidden in the Floor_Cache: no counter label. */
+  /** False for a floor kept hidden in the Floor_Cache: its lift does not redraw the indicator. */
   shown?: boolean;
   /** The Dollhouse looks down into the floor: the cabin ceiling is not drawn. */
   dollhouse?: boolean;
@@ -55,8 +53,7 @@ export function Lift({ level, theme, shown: labelShown = true, dollhouse = false
   const ceiling = ceilingY(level, 0);
   const left = useRef<Mesh>(null);
   const right = useRef<Mesh>(null);
-  const label = useRef<HTMLDivElement>(null);
-  const shown = useRef({ door: NaN, text: "" });
+  const shown = useRef({ door: NaN });
   const ticks = useRef(interiorSession.ticks);
 
   useFrame(() => {
@@ -69,11 +66,7 @@ export function Lift({ level, theme, shown: labelShown = true, dollhouse = false
       if (left.current) left.current.position.x = -LEAF_W / 2 - slide;
       if (right.current) right.current.position.x = LEAF_W / 2 + slide;
     }
-    const text = counterText(interiorSession.counter, interiorSession.ride ? interiorSession.direction : 0);
-    if (text !== shown.current.text || (label.current && label.current.textContent !== text)) {
-      shown.current.text = text;
-      if (label.current) label.current.textContent = text;
-    }
+    if (labelShown) showCounter(theme, interiorSession.counter, counterArrow(interiorSession.direction, interiorSession.ride !== null));
     if (interiorSession.ticks !== ticks.current) {
       if (interiorSession.ticks > ticks.current) ding();
       ticks.current = interiorSession.ticks;
@@ -109,13 +102,10 @@ export function Lift({ level, theme, shown: labelShown = true, dollhouse = false
         <mesh geometry={cabin.bronze} material={shellMaterial(theme, "bronze")} receiveShadow />
         <mesh geometry={cabin.dark} material={shellMaterial(theme, "dark")} />
         <mesh geometry={cabin.lit} material={shellMaterial(theme, "glow")} />
+        <mesh geometry={cabin.counter} material={counterMaterial(theme)} />
         {!dollhouse && <mesh geometry={cabin.ceilingOak} material={oak} />}
         {!dollhouse && <mesh geometry={cabin.ceilingLit} material={shellMaterial(theme, "glow")} />}
       </group>
-      {/* The counter, above the doors. */}
-      {labelShown && <Html position={[0, floor + LEAF_H + 0.35, CABIN_FRONT_Z + 0.05]} center zIndexRange={[10, 0]} style={{ pointerEvents: "none" }}>
-        <div ref={label} className="lift-counter" aria-hidden="true" />
-      </Html>}
     </group>
   );
 }

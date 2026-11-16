@@ -281,7 +281,7 @@ export function activeFloors(state: DeskState, pinLevel: number): number[]; // [
 
 **`FloorShell.tsx`**. Shared geometries built once: floor plate and ceiling plate (octagon caps), Core blocks, cabin walls, and an instanced mullion post every 1.8 m along the glass line (matches `panelW = 1.8` for the HQ), 0.12 m sills. No glass pane (F7). The lobby variant uses the 7 m ceiling and adds the porch jambs.
 
-**`Lift.tsx`**. Cabin trim, two door leaves that slide into the jambs (`door` from `interiorSession`), and a counter label rendered with drei `Html` above the doors (`▲ 3`, styled with `var(--polly-*)`). Calls `ding()` on each tick.
+**`Lift.tsx`**. Cabin trim, two door leaves that slide into the jambs (`door` from `interiorSession`), and the floor counter (`▲ 3`): lit digits on black glass from a per-theme canvas texture (`liftCounter.ts`), on depth-tested display faces over the doors outside and inside, on a hall station beside the doors and on the cabin's displays, so the player and the walls hide it like any other surface. Calls `ding()` on each tick.
 
 **`ding.ts`**. Lazily creates one `AudioContext` on the first call (always inside a user gesture: a tablet click or key), plays a 0.12 s decaying 880 Hz tone, and swallows every error including a suspended or blocked context.
 
