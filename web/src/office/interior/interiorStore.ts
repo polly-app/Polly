@@ -37,7 +37,8 @@ export type InteriorState = {
   /**
    * Levels whose mounted floor is Destination_Ready (mounted, compiled, textures uploaded,
    * colliders built). Cleared for a level when its floor unmounts (Floor_Cache eviction, a seed or
-   * theme change), and for all on entering or leaving the building.
+   * theme change). Kept on entering or leaving the building: the lobby stays mounted outdoors and
+   * reports once, before the walk-in, so clearing it then would hold a ride back to it forever.
    */
   ready: Record<number, boolean>;
   /** The destination of the ride in progress, mounted (hidden) and warmed from the moment it starts. */
@@ -115,11 +116,11 @@ export const interiorStore = {
   },
   /** The player walked in: lobby, level 0. */
   enter() {
-    commit({ ...state, active: true, level: 0, ride: null, dollhouse: false, tablet: INITIAL_TABLET, ready: {}, pending: null });
+    commit({ ...state, active: true, level: 0, ride: null, dollhouse: false, tablet: INITIAL_TABLET, pending: null });
   },
   /** The player walked out, or the interior failed. Any ride or Dollhouse in progress is dropped. */
   exit() {
-    commit({ ...state, active: false, level: 0, ride: null, dollhouse: false, tablet: INITIAL_TABLET, ready: {}, pending: null });
+    commit({ ...state, active: false, level: 0, ride: null, dollhouse: false, tablet: INITIAL_TABLET, pending: null });
   },
   /** The runtime says whether the Dollhouse is active (world mode while inside). */
   setDollhouse(dollhouse: boolean) {
