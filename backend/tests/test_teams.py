@@ -141,10 +141,14 @@ class TeamRunTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(len(asked), 1)
         with self.assertRaises(TeamError):
             service.deliver(team.leadId, "s", "r")
-        service.resolve_signoff(asked[0]["approval"]["id"], "approve")
+        service.resolve_signoff(asked[0]["approval"]["id"], "allow")
         await settle(service)
         self.assertEqual(team.status, "delivered")
-        self.assertIn("approval.resolved", [e["type"] for e in events])
+        resolved = next(e for e in events if e["type"] == "approval.resolved")
+        self.assertEqual(
+            (resolved["id"], resolved["decision"]), (asked[0]["approval"]["id"], "allow")
+        )
+        self.assertEqual([o["id"] for o in asked[0]["approval"]["options"]], ["allow", "deny"])
 
     async def test_a_message_while_waiting_does_not_ask_twice(self) -> None:
         service, _, events = make(delay=0.05)
@@ -157,7 +161,7 @@ class TeamRunTest(unittest.IsolatedAsyncioTestCase):
         service.notify_direct_message(team.memberIds[0], "keep it short")
         await asyncio.sleep(0.02)
         asked = [e for e in events if e["type"] == "approval.requested"]
-        service.resolve_signoff(asked[0]["approval"]["id"], "approve")
+        service.resolve_signoff(asked[0]["approval"]["id"], "allow")
         await settle(service)
         self.assertEqual(team.status, "delivered")
         self.assertEqual(len([e for e in events if e["type"] == "approval.requested"]), 1)

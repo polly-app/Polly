@@ -65,6 +65,10 @@ export type Task = {
 
 export type TeamMessage = { id: string; teamId: string; fromId: string; toId: string; kind: MessageKind; text: string; at: number };
 
+/** The user's answers to a sign-off, as the agent engine names them for its own approvals. */
+export const ALLOW = "allow";
+export const DENY = "deny";
+
 /** A question for the user (the contract's approval). */
 export type Signoff = { id: string; teamId: string; agentId: string; title: string; detail: string; decision: string | null };
 
@@ -80,6 +84,8 @@ export type TeamEvent =
   | { type: "team.message"; message: TeamMessage }
   | { type: "task.created" | "task.updated"; task: Task }
   | { type: "approval.requested"; approval: Signoff }
-  | { type: "approval.resolved"; approval: Signoff; decision: string }
+  | { type: "approval.resolved"; id: string; agentId?: string; decision: string }
   | { type: "agent.created" | "agent.updated"; agent: AgentLite }
-  | { type: "agent.removed"; agentId: string };
+  | { type: "agent.removed"; id: string }
+  /** Sent once on connection by the agent engine: every agent, so no extra request is needed. */
+  | { type: "hello"; agents?: AgentLite[] };

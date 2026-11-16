@@ -21,7 +21,7 @@ export interface TeamsApi {
   dismiss(teamId: string): Promise<void>;
   /** A follow-up goal for a team that has delivered. */
   addGoal(teamId: string, goal: string): Promise<void>;
-  /** The user's answer to a sign-off: "approve" or "reject". */
+  /** The user's answer to a sign-off: `ALLOW` or `DENY`. */
   decide(signoffId: string, decision: string): Promise<void>;
   /** A message straight to one agent (the Lead of its team is told). */
   messageAgent(agentId: string, text: string): Promise<void>;

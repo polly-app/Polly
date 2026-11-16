@@ -7,7 +7,7 @@ import { type FormEvent, useEffect, useState } from "react";
 import { connectTeams, teamsApi } from "./connect";
 import { boardColumns } from "./boardRows";
 import { boardTasks, nameOf, type TeamsState, useTeams } from "./teamsStore";
-import { MAX_MEMBERS, type Proposal, type ProposedMember, type Team, type TeamStatus } from "./types";
+import { ALLOW, DENY, MAX_MEMBERS, type Proposal, type ProposedMember, type Team, type TeamStatus } from "./types";
 import "./teams.css";
 
 const STATUS_LABEL: Record<TeamStatus, string> = { working: "Working", needs_you: "Needs you", stuck: "Stuck", delivered: "Delivered", kept: "Kept" };
@@ -165,10 +165,10 @@ function TeamCard({ team, state }: { team: Team; state: TeamsState }) {
           <p>{s.title}</p>
           {s.detail && <p className="teams-dim">{s.detail}</p>}
           <div className="teams-actions">
-            <button type="button" className="teams-btn teams-btn-main" disabled={busy} onClick={() => void run(async () => teamsApi()?.decide(s.id, "approve"))}>
+            <button type="button" className="teams-btn teams-btn-main" disabled={busy} onClick={() => void run(async () => teamsApi()?.decide(s.id, ALLOW))}>
               Approve
             </button>
-            <button type="button" className="teams-btn" disabled={busy} onClick={() => void run(async () => teamsApi()?.decide(s.id, "reject"))}>
+            <button type="button" className="teams-btn" disabled={busy} onClick={() => void run(async () => teamsApi()?.decide(s.id, DENY))}>
               Reject
             </button>
           </div>

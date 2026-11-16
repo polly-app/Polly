@@ -6,7 +6,7 @@
 // The real rules live in backend/src/polly_backend/teams; this is a short imitation of them.
 
 import type { TeamsApi } from "../api";
-import { MAX_MEMBERS, type MessageKind, type Proposal, type ProposalEdit, type Signoff, type Snapshot, type Task, type Team, type TeamEvent, type TeamMessage, USER } from "../types";
+import { ALLOW, MAX_MEMBERS, type MessageKind, type Proposal, type ProposalEdit, type Signoff, type Snapshot, type Task, type Team, type TeamEvent, type TeamMessage, USER } from "../types";
 import { createFakeAgents } from "./fakeAgents";
 
 const ROLES: [string, string[]][] = [
@@ -257,7 +257,7 @@ export function createFakeTeams(options: FakeOptions = {}): TeamsApi {
       teams = teams.filter((x) => x.id !== teamId);
       tasks = tasks.filter((x) => x.teamId !== teamId);
       messages = messages.filter((x) => x.teamId !== teamId);
-      for (const s of signoffs.filter((x) => x.teamId === teamId)) emit({ type: "approval.resolved", approval: s, decision: "cancelled" });
+      for (const s of signoffs.filter((x) => x.teamId === teamId)) emit({ type: "approval.resolved", id: s.id, agentId: s.agentId, decision: "cancelled" });
       signoffs = signoffs.filter((x) => x.teamId !== teamId);
       for (const p of t.people) agents.remove(p.id);
       emit({ type: "team.dismissed", team: t });
@@ -265,12 +265,12 @@ export function createFakeTeams(options: FakeOptions = {}): TeamsApi {
     async decide(signoffId, decision) {
       const s = signoffs.find((x) => x.id === signoffId) ?? fail("There is no such sign-off.");
       signoffs = signoffs.filter((x) => x.id !== signoffId);
-      emit({ type: "approval.resolved", approval: { ...s, decision }, decision });
+      emit({ type: "approval.resolved", id: s.id, agentId: s.agentId, decision });
       const t = team(s.teamId);
       if (!t) return;
       const working: Team = { ...t, status: "working" };
       setTeam(working);
-      say(working, USER, t.leadId, "signoff", `You answered "${s.title}": ${decision}.`);
+      say(working, USER, t.leadId, "signoff", `You answered "${s.title}": ${decision === ALLOW ? "approved" : "refused"}.`);
       later(() => finish(t.id, t.round), step);
     },
     async messageAgent(agentId, text) {

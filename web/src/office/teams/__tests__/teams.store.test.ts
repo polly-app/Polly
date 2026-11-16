@@ -34,10 +34,17 @@ describe("teams store reducer", () => {
     expect(s.agents.a1.state).toBe("working");
     expect(s.agents.loner).toBeUndefined();
     expect(s.signoffs).toHaveLength(1);
-    s = reduce(s, { type: "approval.resolved", approval: { ...s.signoffs[0], decision: "approve" }, decision: "approve" });
+    s = reduce(s, { type: "approval.resolved", id: s.signoffs[0].id, agentId: "a0", decision: "allow" });
     expect(s.signoffs).toEqual([]);
     s = reduce(s, { type: "team.dismissed", team: team() });
     expect([s.teams, s.tasks, s.messages, s.agents]).toEqual([[], [], [], {}]);
+  });
+
+  it("takes the agents of teams from the engine's hello and drops a removed one", () => {
+    let s = reduce(EMPTY_TEAMS, { type: "hello", agents: [{ id: "a1", teamId: "team-1", state: "working", currentTask: "x" }, { id: "solo", teamId: null, state: "idle", currentTask: "" }] });
+    expect(Object.keys(s.agents)).toEqual(["a1"]);
+    s = reduce(s, { type: "agent.removed", id: "a1" });
+    expect(s.agents).toEqual({});
   });
 
   it("ignores events it does not know and other approvals", () => {
@@ -108,7 +115,7 @@ describe("the in-page fake", () => {
     const made = await api.approve(p.id);
     clock.run();
     expect(store.get().teams[0].status).toBe("needs_you");
-    await api.decide(store.get().signoffs[0].id, "approve");
+    await api.decide(store.get().signoffs[0].id, "allow");
     clock.run();
     expect(store.get().teams[0].status).toBe("delivered");
 

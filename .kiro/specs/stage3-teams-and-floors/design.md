@@ -55,7 +55,7 @@ Lead agent ──MCP tools──> POST /teams/tools/{name} ──> TeamService �
 
 ### Events on `/ws`
 
-`team.proposed`, `team.proposal_updated`, `team.proposal_rejected`, `team.created`, `team.updated`, `team.message`, `team.delivered`, `team.dismissed`, `task.created`, `task.updated`. Each carries the full record (`proposal`, `team`, `task` or `message`), so the page never has to ask again. Sign-offs use the contract's `approval.requested` and `approval.resolved`.
+`team.proposed`, `team.proposal_updated`, `team.proposal_rejected`, `team.created`, `team.updated`, `team.message`, `team.delivered`, `team.dismissed`, `task.created`, `task.updated`. Each carries the full record (`proposal`, `team`, `task` or `message`), so the page never has to ask again. Sign-offs use the contract's `approval.requested` (with `teamId` set, options `allow` and `deny`) and `approval.resolved` (`id`, `agentId`, `decision`), in the shapes Stage 1 wrote down for its own approvals.
 
 ### Tools
 

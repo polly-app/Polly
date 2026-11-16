@@ -12,7 +12,7 @@ from typing import Any
 from fastapi import APIRouter, Depends, HTTPException
 
 from .hub import EventHub
-from .models import AgentRecord, AgentState, DecisionBody, MessageBody, new_id
+from .models import AgentRecord, AgentState, DecisionBody, MessageBody, new_id, now
 from .service import NotFound, TeamError, TeamService
 
 ToolCaller = Callable[[str, str, dict[str, Any]], Any]
@@ -41,7 +41,7 @@ class FakeAgentGateway:
 
     async def remove_agent(self, agent_id: str) -> None:
         if self.agents.pop(agent_id, None) is not None:
-            self.hub.publish({"type": "agent.removed", "agentId": agent_id})
+            self.hub.publish({"type": "agent.removed", "id": agent_id})
 
     async def set_state(
         self, agent_id: str, state: AgentState, current_task: str | None = None
@@ -86,19 +86,27 @@ class FakeAgentGateway:
     # --- the scripts -------------------------------------------------------------------------
 
     def _say(self, agent_id: str, role: str, text: str) -> None:
-        self.hub.publish({"type": "agent.message", "agentId": agent_id, "role": role, "text": text})
+        message = {"id": new_id("m"), "role": role, "text": text, "streaming": False, "ts": now()}
+        self.hub.publish({"type": "agent.message", "agentId": agent_id, "message": message})
 
     def _call(self, agent_id: str, name: str, **args: Any) -> Any:
         assert self.tools is not None
-        self.hub.publish(
-            {"type": "agent.activity", "agentId": agent_id, "kind": "tool", "title": name}
-        )
+        activity = {
+            "id": new_id("act"),
+            "kind": "tool",
+            "title": name,
+            "status": "done",
+            "detail": "",
+            "files": [],
+            "ts": now(),
+        }
+        self.hub.publish({"type": "agent.activity", "agentId": agent_id, "activity": activity})
         return self.tools(agent_id, name, args)
 
     async def _turn(self, agent: AgentRecord, text: str) -> None:
         if self.tools is None or agent.teamId is None:
             await asyncio.sleep(self.delay)
-            self._say(agent.id, "assistant", "Noted.")
+            self._say(agent.id, "agent", "Noted.")
             return
         try:
             if agent.role == "lead":
@@ -106,7 +114,7 @@ class FakeAgentGateway:
             else:
                 await self._member_turn(agent, text)
         except TeamError as e:
-            self._say(agent.id, "assistant", f"I could not do that: {e}")
+            self._say(agent.id, "agent", f"I could not do that: {e}")
 
     async def _lead_turn(self, agent: AgentRecord, text: str) -> None:
         await self.set_state(agent.id, "working", "Planning the work")
@@ -134,10 +142,10 @@ class FakeAgentGateway:
                     detail=f"Part of: {team['goal']}",
                 )
                 await asyncio.sleep(self.delay / 3)
-            self._say(agent.id, "assistant", f"I split the goal into {len(members)} tasks.")
+            self._say(agent.id, "agent", f"I split the goal into {len(members)} tasks.")
             return
         if any(t["status"] != "done" for t in tasks):
-            self._say(agent.id, "assistant", "Noted. Waiting for the open tasks.")
+            self._say(agent.id, "agent", "Noted. Waiting for the open tasks.")
             return
         if team["status"] == "needs_you":
             return  # still waiting for the user's answer
@@ -160,7 +168,7 @@ class FakeAgentGateway:
             summary=f"{len(tasks)} tasks done by {len(members)} people for: {team['goal']}",
             result=f"What the team produced:\n{lines}",
         )
-        self._say(agent.id, "assistant", "Delivered.")
+        self._say(agent.id, "agent", "Delivered.")
 
     async def _member_turn(self, agent: AgentRecord, text: str) -> None:
         board = self._call(agent.id, "list_team")
@@ -171,7 +179,7 @@ class FakeAgentGateway:
         ]
         if not mine:
             await asyncio.sleep(self.delay / 3)
-            self._say(agent.id, "assistant", "Got it.")
+            self._say(agent.id, "agent", "Got it.")
             return
         for i, task in enumerate(mine):
             await self.set_state(agent.id, "working", task["title"])
@@ -194,7 +202,7 @@ class FakeAgentGateway:
                 task_id=task["id"],
                 result=f'(Fake agent) Finished "{task["title"]}".',
             )
-        self._say(agent.id, "assistant", "Done with my tasks.")
+        self._say(agent.id, "agent", "Done with my tasks.")
 
 
 def make_router(

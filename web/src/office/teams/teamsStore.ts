@@ -69,7 +69,7 @@ export function reduce(state: TeamsState, event: TeamEvent | { type: string }): 
       // Only sign-offs of a team; other approvals belong to the agent chat.
       return e.approval?.teamId ? { ...state, signoffs: upsert(state.signoffs, e.approval) } : state;
     case "approval.resolved":
-      return e.approval ? { ...state, signoffs: state.signoffs.filter((s) => s.id !== e.approval.id) } : state;
+      return e.id ? { ...state, signoffs: state.signoffs.filter((s) => s.id !== e.id) } : state;
     case "agent.created":
     case "agent.updated":
       if (!e.agent?.id) return state;
@@ -77,10 +77,12 @@ export function reduce(state: TeamsState, event: TeamEvent | { type: string }): 
       if (!e.agent.teamId && !state.agents[e.agent.id]) return state;
       return { ...state, agents: { ...state.agents, [e.agent.id]: { id: e.agent.id, teamId: e.agent.teamId, state: e.agent.state, currentTask: e.agent.currentTask ?? "" } } };
     case "agent.removed": {
-      if (!state.agents[e.agentId]) return state;
-      const { [e.agentId]: _gone, ...agents } = state.agents;
+      if (!state.agents[e.id]) return state;
+      const { [e.id]: _gone, ...agents } = state.agents;
       return { ...state, agents };
     }
+    case "hello":
+      return Array.isArray(e.agents) ? e.agents.reduce((s, agent) => reduce(s, { type: "agent.updated", agent }), state) : state;
     default:
       return state;
   }

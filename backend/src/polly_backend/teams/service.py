@@ -37,6 +37,13 @@ MAX_NUDGES = 3
 MESSAGE_LIMIT = 400
 
 
+# The user's choices on a sign-off, in the shape the agent engine uses for its own approvals.
+SIGNOFF_OPTIONS = [
+    {"id": "allow", "label": "Approve", "kind": "allow"},
+    {"id": "deny", "label": "Reject", "kind": "deny"},
+]
+
+
 class TeamError(Exception):
     """A request that cannot be done. The message is shown to the caller as it is."""
 
@@ -381,6 +388,17 @@ class TeamService:
             team.status = status
             self._emit("team.updated", team=team)
 
+    def _resolved(self, signoff: Signoff) -> None:
+        """Announces the answer to a sign-off (`allow`, `deny` or `cancelled`)."""
+        self.hub.publish(
+            {
+                "type": "approval.resolved",
+                "id": signoff.id,
+                "agentId": signoff.agentId,
+                "decision": signoff.decision,
+            }
+        )
+
     def _emit(self, kind: str, **records) -> None:
         self.hub.publish({"type": kind, **{k: v.model_dump() for k, v in records.items()}})
 
@@ -527,7 +545,8 @@ class TeamService:
                 "approval": {
                     **signoff.model_dump(),
                     "teamName": team.name,
-                    "options": ["approve", "reject"],
+                    "options": SIGNOFF_OPTIONS,
+                    "ts": now(),
                 },
             }
         )
@@ -542,9 +561,7 @@ class TeamService:
         if signoff.decision is not None:
             return signoff
         signoff.decision = decision
-        self.hub.publish(
-            {"type": "approval.resolved", "approval": signoff.model_dump(), "decision": decision}
-        )
+        self._resolved(signoff)
         team = self.teams.get(signoff.teamId)
         if team is not None:
             waiting = any(
@@ -552,7 +569,8 @@ class TeamService:
             )
             if not waiting and team.status == "needs_you":
                 self._set_status(team, "working")
-            answer = f'The user answered "{signoff.title}": {decision}.' + (
+            said = {"allow": "approved", "deny": "refused"}.get(decision, decision)
+            answer = f'The user answered "{signoff.title}": {said}.' + (
                 f" {note.strip()}" if note.strip() else ""
             )
             self._post(team, USER, team.leadId, "signoff", answer)
@@ -629,13 +647,7 @@ class TeamService:
         for signoff in self.signoffs.values():
             if signoff.teamId == team.id and signoff.decision is None:
                 signoff.decision = "cancelled"
-                self.hub.publish(
-                    {
-                        "type": "approval.resolved",
-                        "approval": signoff.model_dump(),
-                        "decision": "cancelled",
-                    }
-                )
+                self._resolved(signoff)
         for agent_id in ids:
             try:
                 await self.gateway.cancel(agent_id)

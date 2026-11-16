@@ -16,7 +16,7 @@ export type FakeAgent = {
   currentTask: string;
 };
 
-export type AgentEvent = { type: "agent.created" | "agent.updated"; agent: FakeAgent } | { type: "agent.removed"; agentId: string };
+export type AgentEvent = { type: "agent.created" | "agent.updated"; agent: FakeAgent } | { type: "agent.removed"; id: string };
 
 export function createFakeAgents(emit: (event: AgentEvent) => void) {
   const agents = new Map<string, FakeAgent>();
@@ -38,7 +38,7 @@ export function createFakeAgents(emit: (event: AgentEvent) => void) {
       emit({ type: "agent.updated", agent: updated });
     },
     remove(id: string) {
-      if (agents.delete(id)) emit({ type: "agent.removed", agentId: id });
+      if (agents.delete(id)) emit({ type: "agent.removed", id });
     },
   };
 }
