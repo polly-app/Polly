@@ -116,21 +116,3 @@
     transition: none;
   }
 }
-
-/* The counter above the lift doors. */
-.lift-counter {
-  min-width: 3ch;
-  padding: 4px 10px;
-  border-radius: 8px;
-  background: color-mix(in srgb, var(--polly-purple) 82%, transparent);
-  border: 1px solid color-mix(in srgb, var(--polly-white) 25%, transparent);
-  color: var(--polly-yellow);
-  font: 800 20px/1 ui-rounded, "SF Pro Rounded", -apple-system, system-ui, sans-serif;
-  text-align: center;
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-  pointer-events: none;
-}
-.lift-counter:empty {
-  display: none;
-}

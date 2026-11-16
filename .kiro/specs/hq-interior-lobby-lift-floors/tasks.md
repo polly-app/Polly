@@ -240,6 +240,12 @@ Notes on the order:
     - **Property 13: The ride camera keeps the player in view**
     - **Validates: Requirements 4.6**
 
+  - [x] 12.10 Make the floor counter an in-world, depth-tested indicator
+    - Replace the drei `Html` counter (drawn over everything, the player included) with `interior/liftCounter.ts`: one canvas texture per theme, lit digits and a direction arrow on black glass, on an unlit `MeshBasicMaterial` with depth testing.
+    - `liftCabin.ts` mounts the faces as one merged geometry: over the doors outside and inside, on a hall station at eye level beside the doors, on the back-wall display and on the operating panel.
+    - Create `interior/__tests__/liftCounter.test.ts`: faces 2:1, over the doorway clear of the architrave and under the ceiling on every level, the hall station beside the frame, the material depth-tested.
+    - _Requirements: 7.1, 7.4_
+
 - [x] 13. Checkpoint - Lift, tablet and floor swap
   - Ensure all tests pass, ask the user if questions arise.
 
@@ -487,7 +493,7 @@ Notes on the order:
     { "id": 7, "tasks": ["11.1", "11.4", "12.1"] },
     { "id": 8, "tasks": ["11.2", "11.3", "11.5", "11.6", "12.2", "12.3", "12.4", "12.5"] },
     { "id": 9, "tasks": ["11.7", "11.8", "12.6", "12.7", "12.9"] },
-    { "id": 10, "tasks": ["12.8"] },
+    { "id": 10, "tasks": ["12.8", "12.10"] },
     { "id": 11, "tasks": ["14.1", "15.1", "16.1"] },
     { "id": 12, "tasks": ["14.2", "14.3", "15.2", "15.3", "15.4", "15.5", "15.6", "15.7", "15.8", "15.9", "15.10"] },
     { "id": 13, "tasks": ["15.11", "15.12", "15.13", "16.2"] },
