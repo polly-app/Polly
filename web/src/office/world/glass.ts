@@ -9,7 +9,7 @@
 // (glass colour), aGrid (panel width, floor height, spandrel fraction, seed) and aFinish
 // (reflectivity, 1 for a louvre screen, plant floor every n floors).
 
-import { MeshStandardMaterial, type Vector3, type WebGLCubeRenderTarget } from "three";
+import { CustomBlending, MeshStandardMaterial, OneFactor, OneMinusSrcAlphaFactor, type Vector3, type WebGLCubeRenderTarget } from "three";
 import { atmosphereGLSL, atmosphereUniforms } from "./atmosphere";
 import { skyEnvGLSL, skyEnvUniforms } from "./skyEnv";
 
@@ -44,6 +44,7 @@ varying vec3 vWNormal;
 uniform samplerCube uEnv;
 uniform vec3 uEnvPos;
 uniform float uEnvReady;
+uniform float uLobbyOpen;
 ${atmosphereGLSL}
 ${skyEnvGLSL}
 float gHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
@@ -115,10 +116,26 @@ vec3 room(vec2 lc, vec2 size, float depth, vec3 d, float h, float h2, bool lobby
 }
 `;
 
-export function glassMaterial(env: EnvUniforms): MeshStandardMaterial {
+/** How much of the light behind see-through lobby glass comes through (the rest is the coating). */
+const LOBBY_TRANSMIT = 0.88;
+
+/**
+ * The curtain-wall material. `lobby` (the HQ only): a uniform 0 to 1 that turns the lobby glazing
+ * (and the porch) from painted rooms into real see-through glass, so the lobby itself shows (see
+ * interior/approach.ts). That material is blended, premultiplied: what the glass reflects is
+ * added over what is behind it, which comes through dimmed by the coating. It stays opaque (alpha
+ * 1) everywhere else and while the uniform is 0.
+ */
+export function glassMaterial(env: EnvUniforms, lobby?: { value: number }): MeshStandardMaterial {
   const mat = new MeshStandardMaterial({ roughness: 0.05, metalness: 0 });
+  if (lobby) {
+    mat.transparent = true;
+    mat.blending = CustomBlending;
+    mat.blendSrc = OneFactor;
+    mat.blendDst = OneMinusSrcAlphaFactor;
+  }
   mat.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, atmosphereUniforms(), skyEnvUniforms(), env);
+    Object.assign(shader.uniforms, atmosphereUniforms(), skyEnvUniforms(), env, { uLobbyOpen: lobby ?? { value: 0 } });
     shader.vertexShader =
       glassVertex +
       shader.vertexShader.replace(
@@ -224,6 +241,11 @@ export function glassMaterial(env: EnvUniforms): MeshStandardMaterial {
     vec3 lit = outgoingLight * (1.0 - F * glassAmt) * (1.0 - Fs * spAmt) * (1.0 - 0.45 * mull)
              + env * mix(vec3(1.0), tintN, 0.3) * Fs * spAmt;
 
+    // See-through lobby glass (the HQ near its doors): no painted room, and the real lobby behind
+    // shows through what the glass does not reflect.
+    float open = lobby ? uLobbyOpen : 0.0;
+    float alphaOut = 1.0 - glassAmt * (1.0 - F) * open * ${LOBBY_TRANSMIT.toFixed(2)};
+
     if (glassAmt > 0.001) {
       // Rooms two panels wide, one floor tall, 7 m deep (the lobby is double height and deeper).
       vec3 d = -V;
@@ -236,7 +258,7 @@ export function glassMaterial(env: EnvUniforms): MeshStandardMaterial {
       if (!lobby && h1 > 0.45 && h1 < 0.72 && lc.y > blindLine) inside = vec3(0.13, 0.13, 0.12);
       inside = mix(inside, vec3(0.045), fade);
       inside *= mix(vec3(1.0), tintN, 0.6);
-      lit += (env * F + inside * (1.0 - F)) * glassAmt;
+      lit += (env * F + inside * (1.0 - F) * (1.0 - open)) * glassAmt;
     }
 
     if (mull > 0.001) {
@@ -263,6 +285,7 @@ export function glassMaterial(env: EnvUniforms): MeshStandardMaterial {
       lit += tameGround(lEnv, -Rl.y) * 0.4 * (0.3 + 0.7 * slat) * lAmt;
     }
     outgoingLight = lit;
+    diffuseColor.a = alphaOut;
   }
   #include <opaque_fragment>`,
       );

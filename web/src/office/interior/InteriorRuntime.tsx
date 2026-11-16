@@ -12,6 +12,7 @@
 import { useFrame, useThree } from "@react-three/fiber";
 import { useEffect, useRef } from "react";
 import { prepareDing } from "./ding";
+import { approachStep, approachStore, APPROACH, lobbyGlass, lobbyReveal, nearLobby, stepOpen } from "./approach";
 import { playerControl, playerPose } from "../explore/Explorer";
 import { modeStore } from "../explore/mode";
 import { detailCull } from "../world/detailCull";
@@ -62,6 +63,7 @@ export function InteriorRuntime() {
   const inZone = useRef(false);
   const run = useRef<RideRun | null>(null);
   const lastSeed = useRef(seed);
+  const near = useRef(false);
 
   // The Dollhouse is the world view while inside: mirror it into the interior store.
   useEffect(() => {
@@ -204,6 +206,19 @@ export function InteriorRuntime() {
       } else if (crossing === "exit") {
         interiorStore.exit();
       }
+    }
+    // The approach: near the HQ the lobby shows through the ground-floor glass (approach.ts).
+    const dt = Math.min(rawDt, MAX_RIDE_STEP);
+    if (state.active) {
+      // Inside, the lobby glass is open while the lobby is the floor on show.
+      lobbyGlass.value = stepOpen(lobbyGlass.value, state.level === 0 ? 1 : 0, dt);
+    } else {
+      const [cx, cz] = worldToLocal(camera.position.x, camera.position.z);
+      const dist = Math.hypot(cx, camera.position.y - HQ.baseY - APPROACH.centreY, cz);
+      near.current = nearLobby(near.current, dist);
+      const step = approachStep(near.current, approachStore.get(), lobbyReveal.done, lobbyGlass.value, dt);
+      lobbyGlass.value = step.open;
+      approachStore.set(step.show);
     }
     // The Dollhouse cut: the tower above the current floor's ceiling is clipped away.
     CUT_PLANE.constant = cutConstant(state.active && state.dollhouse, state.level, HQ.baseY);

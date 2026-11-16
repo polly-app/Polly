@@ -7,20 +7,25 @@
 // have: the lobby's wordmark, directory and receptionist, the agents of an office floor, the
 // CEO office's Wall_Screen. The special floors have no agents.
 //
-// Outdoors only the lobby is mounted, hidden and warmed, so the walk-in builds nothing.
+// Outdoors only the lobby is mounted, hidden and warmed, so the walk-in builds nothing. Near the HQ
+// (approach.ts) it is shown, revealed a few materials per frame once it is warmed, so it can be
+// seen through the ground-floor glass and its first frame on screen is long past by the walk-in.
 //
 // Floor_Cache: floors stay mounted (hidden) after a ride leaves them, within a texture-memory
 // budget (floorCache.ts), so arriving at a visited floor builds nothing. A ride's destination is
 // mounted hidden the moment the ride starts and warmed (programs compiled, textures uploaded); it
 // reports Destination_Ready only when that is done, and the lift doors wait for it.
 
-import { useThree } from "@react-three/fiber";
-import { Component, type ReactNode, Suspense, useEffect, useMemo, useRef, useState } from "react";
+import { useFrame, useThree } from "@react-three/fiber";
+import { Component, type ReactNode, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { Group } from "three";
+import { installProbeSkip } from "../world/probeSkip";
 import { findSpawn } from "../explore/walkable";
 import { playerControl } from "../explore/Explorer";
 import { modeStore } from "../explore/mode";
 import { amenityListed } from "./amenity";
+import { lobbyReveal, useApproach } from "./approach";
+import { StaggeredReveal } from "./reveal";
 import { useAmenity } from "./amenityStore";
 import { floorY } from "./dimensions";
 import { FloorShell } from "./FloorShell";
@@ -86,9 +91,18 @@ function ReadyProbe({ onMounted }: { onMounted(): void }) {
   return null;
 }
 
-type FloorProps = { level: number; seed: number; theme: Theme; dollhouse: boolean; shown: boolean };
+type FloorProps = {
+  level: number;
+  seed: number;
+  theme: Theme;
+  dollhouse: boolean;
+  /** The floor the player is on: drawn at once, with its labels and directory. */
+  shown: boolean;
+  /** Seen from outside (the lobby, near the HQ): drawn once warmed, revealed over a few frames, no labels. */
+  seenFromOutside?: boolean;
+};
 
-function FloorInterior({ level, seed, theme, dollhouse, shown }: FloorProps) {
+function FloorInterior({ level, seed, theme, dollhouse, shown, seenFromOutside = false }: FloorProps) {
   const layout = useMemo(() => layoutFor(level, seed), [level, seed]);
   const groups = useMemo(() => buildInstanceGroups(layout), [layout]);
   const root = useRef<Group>(null);
@@ -133,8 +147,41 @@ function FloorInterior({ level, seed, theme, dollhouse, shown }: FloorProps) {
     return () => clearTimeout(timer);
   }, [level]);
 
+  // Seen from outside, the floor waits for its warm-up (so its first draw compiles nothing), then
+  // is revealed a few materials per frame. The floor the player is on is drawn at once.
+  const visible = shown || (seenFromOutside && parts.compiled);
+  const reveal = useMemo(() => new StaggeredReveal(), []);
+  useLayoutEffect(() => {
+    const g = root.current;
+    if (!g || !visible) return;
+    if (shown) reveal.finish();
+    else {
+      reveal.start(g);
+      // Seen from outside, the floor casts no sun shadow: the sun's maps re-render every frame
+      // outdoors, and the lobby's casters doubled its draw calls there. Inside they are frozen
+      // (InteriorRuntime), so an interior caster never reaches them anyway.
+      g.traverse((o) => void (o.castShadow = false));
+    }
+    if (level === 0) lobbyReveal.done = !reveal.busy;
+  }, [visible, shown, reveal, level]);
+  useEffect(
+    () => () => {
+      reveal.finish();
+      if (level === 0) lobbyReveal.done = false;
+    },
+    [reveal, level],
+  );
+  useFrame(() => {
+    if (!reveal.busy) return;
+    const done = reveal.step();
+    if (level === 0) lobbyReveal.done = done;
+  });
+  useEffect(() => {
+    if (!visible && level === 0) lobbyReveal.done = false;
+  }, [visible, level]);
+
   return (
-    <group ref={root} visible={shown}>
+    <group ref={root} visible={visible}>
       <FloorShell plate={plateFor(level)} layout={layout} theme={theme} ceilingVisible={!dollhouse} />
       <FurnitureKit groups={groups} theme={theme} floor={floorY(level, 0)} />
       <FloorShade layout={layout} plate={plateFor(level)} theme={theme} />
@@ -142,7 +189,7 @@ function FloorInterior({ level, seed, theme, dollhouse, shown }: FloorProps) {
       <Decor layout={layout} theme={theme} dollhouse={dollhouse} />
       <RingPendants layout={layout} theme={theme} dollhouse={dollhouse} />
       {level === CEO_LEVEL && <WallScreen layout={layout} theme={theme} />}
-      {level === 0 && shown && <Directory layout={layout} theme={theme} />}
+      {level === 0 && visible && <Directory layout={layout} theme={theme} />}
       <Lift level={level} theme={theme} shown={shown} dollhouse={dollhouse} />
       <Suspense fallback={null}>
         {level === 0 && <LobbyDecor theme={theme} />}
@@ -157,6 +204,7 @@ export function Interior() {
   const { active, level, seed, dollhouse, pending } = useInterior();
   const theme = useTheme();
   const amenity = useAmenity();
+  const approach = useApproach();
   const cache = useRef<CacheState>(EMPTY_CACHE);
   const keys = useMemo(() => {
     if (!active) {
@@ -169,13 +217,27 @@ export function Interior() {
     return cache.current.order;
   }, [active, level, seed, theme, pending, amenity]);
   const current = active ? floorKey(level, seed, theme) : null;
+
+  // The towers' reflection probes never draw the interior (world/probeSkip.ts): drawing the lobby
+  // into a cube target would compile and first-draw all of its materials there.
+  const scene = useThree((s) => s.scene);
+  const rootRef = useRef<Group>(null);
+  useEffect(() => installProbeSkip(scene, () => [rootRef.current]), [scene]);
+
   return (
     <InteriorBoundary>
-      <group name={INTERIOR_ROOT} position={[HQ.x, HQ.baseY, HQ.z]} rotation-y={HQ.ry}>
+      <group ref={rootRef} name={INTERIOR_ROOT} position={[HQ.x, HQ.baseY, HQ.z]} rotation-y={HQ.ry}>
         {keys.map((k) => (
           // One boundary per floor: a floor still loading never blanks the one being shown.
           <Suspense key={k} fallback={null}>
-            <FloorInterior level={levelOfKey(k)} seed={seed} theme={theme} dollhouse={dollhouse && k === current} shown={k === current} />
+            <FloorInterior
+              level={levelOfKey(k)}
+              seed={seed}
+              theme={theme}
+              dollhouse={dollhouse && k === current}
+              shown={k === current}
+              seenFromOutside={!active && approach && levelOfKey(k) === 0}
+            />
           </Suspense>
         ))}
       </group>

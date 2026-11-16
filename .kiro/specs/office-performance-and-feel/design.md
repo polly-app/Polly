@@ -891,3 +891,23 @@ The cabin is lined in the style of a hotel lift (`interior/liftCabin.ts`):
 - **Doorway:** bronze face frames with dark reveals through the wall. A dark pocket skin sits in front of the plaster jamb; the leaves slide 1.5 cm past it, so no plaster edge or z-fighting shows in the doorway.
 
 It reuses the existing surface textures (CC0 oak and walnut veneer, marble). Each plate and height builds its geometry once, merged per material: +2 draw calls and about 3k triangles per floor, no new lights, and no programs compiled during rides.
+
+### HQ approach (task 25, 2026-11-16)
+
+**Problem.** Walking up to the HQ, the entrance glass showed only reflections and the painted rooms of the curtain-wall shader: the lobby was mounted and warmed but hidden outdoors. At the door, entering made the whole lobby visible in one frame: 81 to 85 objects drawn for the first time (new GPU pipeline and vertex state per program and geometry, which `compileAsync` does not cover) plus one program, 100 to 230 ms of script in each of the two crossing frames, and the GPU stall behind it.
+
+**Decision.** Near the HQ (camera within 50 m of the lobby centre) the lobby is shown from outside. It waits for its warm-up, then a staggered reveal (`interior/reveal.ts`) shows it two materials per frame, each batch drawn once with frustum culling off so the parts not in view are first-drawn too. Once revealed, the HQ's lobby band and porch glazing fade from painted rooms to blended see-through glass over 0.6 s; going away, the glass shuts before the lobby hides. Seen from outside, the lobby casts no sun shadow (the cascade re-renders every frame outdoors, and the interior never reaches the frozen maps inside). The towers' reflection probes skip the interior and the characters (`world/probeSkip.ts`): the frame-420 sweep, a few seconds after load while the player walks from the spawn by the doors, was compiling the characters' render-target program variants, 7 programs in a 3.3 s frame in one run.
+
+**Measured** (Vite dev, headless Chrome on the M5, ANGLE Metal, 1280×800 at dpr 2, walk from 60 m to 12 m in front of the doors at about 3 m/s; "before" is `48a20b1`). The machine ran at a load average of 200 to 280 from other work during these runs, so wall-clock frame times are not comparable between runs; the counts below are deterministic.
+
+| | Before | After |
+| --- | --- | --- |
+| First draws in the door crossing (6 runs, both Themes) | 81 to 85 in one frame | 0 |
+| Programs compiled walking in | 0 to 1 | 0 |
+| Script time in the crossing frame(s) | 99 + 130 ms, 78 + 232 ms | 56 to 58 ms (15 ms of it sampled JS, the rest descheduled) |
+| First draws per frame during the approach | up to 129 (probe sweep) | up to 6 (reveal), 127 when the probe sweep lands in the walk |
+| Draw calls / triangles at 15 m from the doors | 106 / 0.92M | 193 / 1.56M |
+| Draw calls / triangles 41 m out | 120 / 1.02M | 120 / 1.02M |
+
+**Trade-off.** Within about 27 m of the doors the outdoor view exceeds the 150-call, 1.5M-triangle outdoor target of Requirement 5.3 (the lobby's 87 calls, mostly instanced furniture). That is still less than standing in the lobby (about 100 calls and 2.8M triangles), which the budget already accepts, and the view costs it only while the lobby is in view.
+
