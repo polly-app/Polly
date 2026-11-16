@@ -1,8 +1,8 @@
 // The hand-authored lobby (level 0). Walking in from the plaza, the lift is straight ahead at the
 // far end of a clear walkway, set in the Core on the back face under the lit Polly wordmark.
 // The plan is symmetric about the walkway: a welcome rug with the floor directory beside it; the
-// walnut reception on the left in front of a slate blue backdrop wall, mirrored on the right by
-// the waiting lounge facing a media wall (the same wall, with a display); planters lining the
+// walnut reception on the left, open to the glass behind it but for a low credenza, and on the
+// right the waiting lounge facing a slate blue media wall with a display; planters lining the
 // walkway; a reading lounge in front of open bookshelves on the left and a coffee point in front
 // of the same shelves on the right; and two window lounges looking out of the back glass either
 // side of the Core. Pure and deterministic: no seed.
@@ -20,11 +20,14 @@ const THIN = 0.2;
 
 const wall = (rect: Rect): Blocker => ({ rect, height: clearHeight(0), kind: "wall" });
 
-/** Where the receptionist stands, behind the reception desk, facing the entrance. */
-export const RECEPTIONIST: { x: number; z: number; yaw: number } = { x: -9, z: 9.45, yaw: 0 };
+/** The reception desk's centre; it faces the entrance (+z). */
+export const RECEPTION_DESK = { x: -9, z: 10.5 } as const;
 
-/** The line of the two backdrop walls either side of the walkway, their reach and height. */
-const BACKDROP = { z: 8.5, x0: 5.8, x1: 12.2, height: 3.2 } as const;
+/** Where the receptionist stands, behind the reception desk at its monitor, facing the entrance. */
+export const RECEPTIONIST: { x: number; z: number; yaw: number } = { x: RECEPTION_DESK.x, z: RECEPTION_DESK.z - 0.85, yaw: 0 };
+
+/** The media wall behind the waiting lounge: its line, its reach and height. */
+const MEDIA_WALL = { z: 8.5, x0: 5.8, x1: 12.2, height: 3.2 } as const;
 
 /** The walkway from the doorway to the lift, kept clear of furniture. */
 export const LOBBY_WALKWAY: Rect = { x0: -2.4, z0: liftFrame(0).liftLobby.z1, x1: 2.4, z1: 16.9 };
@@ -38,8 +41,11 @@ function lobbyFurniture(): Placement[] {
     p("planter", -6.5, 15.9),
     p("planter", 6.5, 15.9),
     p("kiosk", 3.4, 12.6),
-    // Reception, on the left, in front of its backdrop wall.
-    p("receptionDesk", -9, 10.5),
+    // Reception, on the left: the desk with the receptionist's monitor on its working top (facing
+    // her, behind the counter), and a low credenza behind her that keeps the view out open.
+    p("receptionDesk", RECEPTION_DESK.x, RECEPTION_DESK.z),
+    p("monitor", RECEPTION_DESK.x, RECEPTION_DESK.z - 0.17, 2),
+    p("credenza", RECEPTION_DESK.x, RECEPTION_DESK.z - 1.95),
     // Waiting lounge, on the right, facing the media wall.
     p("rugAlt", 9, 10.6),
     p("sofa", 9, 12.15, 2),
@@ -92,17 +98,10 @@ function lobbyFurniture(): Placement[] {
   return out;
 }
 
-/**
- * The lobby's feature walls: a slate blue backdrop behind the reception and its mirror behind the
- * waiting lounge, which carries a display facing the sofa.
- */
+/** The lobby's feature wall: the slate blue media wall behind the waiting lounge, its display facing the sofa. */
 function lobbyFeatures(): Feature[] {
-  const { z, x0, x1, height } = BACKDROP;
-  return [
-    featureWall(-x1, z, -x0, z, height, "accentLobby"),
-    featureWall(x0, z, x1, z, height, "accentLobby"),
-    displayOn(9, z, 0, 1),
-  ];
+  const { z, x0, x1, height } = MEDIA_WALL;
+  return [featureWall(x0, z, x1, z, height, "accentLobby"), displayOn(9, z, 0, 1)];
 }
 
 /** Jamb blockers: the facade and porch-front lines are solid except for the 4 m doorway. */

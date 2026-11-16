@@ -29,7 +29,8 @@ const ON_TOP: Partial<Record<FurnitureType, { dx: number; dz: number; scale: num
   desk: { dx: 0.58, dz: 0.12, scale: 1 },
   // On the L's return, away from the monitor.
   executiveDesk: { dx: -1.12, dz: -0.55, scale: 1.15 },
-  receptionDesk: { dx: 1.05, dz: 0, scale: 1.3 },
+  // Between the vases and the plant at the ends of the counter.
+  receptionDesk: { dx: 0.62, dz: 0.1, scale: 1.3 },
 };
 /** A floor pumpkin beside each tall plant. */
 const BESIDE_PLANT = { dx: 0.55, dz: 0.35, scale: 2.2 };
