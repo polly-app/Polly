@@ -1,0 +1,29 @@
+# Implementation Plan
+
+- [ ] 1. Run one agent (backend)
+  - [ ] 1.1 Contract models, event hub, staff store
+  - [ ] 1.2 ACP session: start the harness, prompt, stream updates as events
+  - [ ] 1.3 Manager and routes; `/ws` on the hub; CORS; stop agents on shutdown
+  - [ ] 1.4 Clear `offline` / `stuck` reasons (missing binary, not signed in, crash)
+  - [ ] 1.5 Practice harness for checks
+- [ ] 2. Agent chat screen
+  - [ ] 2.1 Backend discovery, HTTP and reconnecting `/ws`
+  - [ ] 2.2 Agent store (the shared web contract)
+  - [ ] 2.3 Chat screen: messages, activity, files, send, stop
+  - [ ] 2.4 Native app answers `backend.get`
+- [ ] 3. Approvals
+  - [ ] 3.1 Backend: pause on `request_permission`, resume on the decision, clear on cancel
+  - [ ] 3.2 Chat screen: allow / deny
+- [ ] 4. Agent as a person
+  - [ ] 4.1 Real staff feed the interior roster and desks
+  - [ ] 4.2 State to body language in one file; `setStance` on the brain
+  - [ ] 4.3 Status marker over the head
+- [ ] 5. Desk tablet
+  - [ ] 5.1 Convert the tablet model, generic, with a stand; credit it
+  - [ ] 5.2 A tablet on each agent desk
+  - [ ] 5.3 Click zooms into the chat; Esc zooms back; reduced motion cross-fades
+  - [ ] 5.4 Try `keyboard_mouse.max` and report
+- [ ] 6. Hire and fire
+  - [ ] 6.1 Staff panel: list, hire form, fire
+  - [ ] 6.2 Staff and conversations survive a restart
+- [ ] 7. Check both themes, a plain browser with no backend, and the whole path with the backend
