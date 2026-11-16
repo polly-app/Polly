@@ -2,6 +2,7 @@
 // the built-in fake otherwise. Module state with listeners, like the other office stores.
 
 import { useSyncExternalStore } from "react";
+import { isNative, send } from "../../shared/bridge";
 import { type BackendConfig, configFromApp, configFromSearch, createBackendSource, onBackendConfig, reachable } from "./connection";
 import type { HubSource } from "./contract";
 import { createFakeSource } from "./fake/fakeBackend";
@@ -66,6 +67,8 @@ async function tryBackend(): Promise<boolean> {
 function keepLooking() {
   const timer = setInterval(async () => {
     if (source?.kind === "backend") return clearInterval(timer);
+    // In the app, ask again: its backend may not have been up the first time.
+    if (isNative()) send({ type: "office.backendRequest" });
     if (candidates.length && (await tryBackend())) clearInterval(timer);
   }, 3000);
 }

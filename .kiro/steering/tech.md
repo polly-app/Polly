@@ -19,11 +19,13 @@
 - `make clean`: remove `web/dist` and `apps/macos/build`.
 - Web typecheck only: `cd web && pnpm typecheck`.
 - Backend lint: `cd backend && uv run ruff check .` (line length 100, py313).
-- There are no test suites yet.
+- Tests: `cd web && pnpm test` (vitest), `cd backend && uv run pytest`.
 
 ## How the pieces connect
 - **Backend spawn.** `BackendProcess.swift` runs `uv run --project <repo>/backend polly-backend` (Debug only, repo root from the `PollyRepoRoot` Info.plist key, set by the `POLLY_REPO_ROOT` build setting). It sets `POLLY_PORT=0` (OS picks a random port) and `POLLY_TOKEN=<per-launch UUID>`. Backend settings use the `POLLY_` env prefix (`config.py`) and `token` is required.
 - **Ready line.** The backend binds the socket itself, then prints `POLLY_BACKEND_READY port=<n>` to stdout. The app parses that line and talks to `http://127.0.0.1:<n>` with `Authorization: Bearer <token>`. The WebSocket `/ws` takes `?token=`. `/health` is open, other routes use `require_token`.
+- **Web to backend.** The office page calls the backend directly over HTTP and `/ws` (CORS allows `polly://app` and localhost). It learns the address from the app (`office.backendRequest` answered by `office.backend { url, token }`) or, in a browser, from `?backend=http://127.0.0.1:<port>&token=<token>`. With no backend it runs on built-in demo data.
+- **Voice.** `/voice?token=&agentId=` bridges page audio to a Gemini Live session held by the backend. The key comes from `POLLY_GEMINI_API_KEY` / `GEMINI_API_KEY` or the tablet's Settings tab (stored in `~/Library/Application Support/Polly/settings.json`, never in the repo). `POLLY_VOICE_FAKE=1` swaps in a stand-in session for testing without a key.
 - **Orphan exit.** The backend exits when reparented to launchd (pid 1), so a dead app leaves no stray agents.
 - **Do not change** the ready-line format, the env var names, or the token check without changing both sides.
 - **Web surfaces.** `office.html`, `overlay.html`, `canvas.html` are separate Vite entries, each in its own WKWebView, built with `base: "./"`.

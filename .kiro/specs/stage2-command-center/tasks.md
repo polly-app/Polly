@@ -18,13 +18,13 @@
   - [x] 3.5 Map and Teams slots
   - [x] 3.6 Camera zoom
   - [x] 3.7 Desk tablet and the Chief in the top-floor office
-- [ ] 4. Voice
-  - [ ] 4.1 Voice settings (key storage, routes, Settings tab)
+- [x] 4. Voice (built and checked with a stand-in live session; not verified against Gemini: no key on this machine)
+  - [x] 4.1 Voice settings (key storage, routes, Settings tab)
   - [x] 4.2 Interpreter bridge on the backend (`/voice`, `tell_agent`)
-  - [ ] 4.3 Microphone capture, playback and the voice pill on the web
-  - [ ] 4.4 Voice with any agent (target choice, T key)
-- [ ] 5. Tests and checks
+  - [x] 4.3 Microphone capture, playback and the voice pill on the web
+  - [x] 4.4 Voice with any agent (target choice, T key)
+- [x] 5. Tests and checks
   - [x] 5.1 Backend tests (fake routes, MCP server, voice bridge with a stand-in session)
   - [x] 5.2 Web tests (key handling, sorting, target choice)
-  - [ ] 5.3 Run the web surface and backend together in both themes
-- [ ] 6. Optional: headset on a character in a voice conversation
+  - [x] 5.3 Run the web surface and backend together in both themes (headless Chrome; the macOS app itself was not driven)
+- [ ] 6. Optional: headset on a character in a voice conversation (skipped)

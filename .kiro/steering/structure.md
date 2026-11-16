@@ -18,6 +18,9 @@ web/                     TypeScript surfaces (one Vite HTML entry each)
     office/              OfficeScene.tsx, main.tsx
       characters/        avatars: Character, Crowd, appearance, catalog, accessories, store
       world/             island scenery: terrain, water, sky, roads, trees, buildings, tower kit
+      hub/               the user's tablet (Tab): People, Needs you, Chief chat, slots, settings,
+                         voice/ (talking to agents), office/ (Chief and desk tablet on the top
+                         floor), fake/ (built-in demo data when no backend answers)
     overlay/ canvas/     main.tsx per surface
     shared/              bridge.ts, brand.ts, base.css
   public/brand/          wordmark SVGs (served at polly://app/brand/...)
@@ -26,6 +29,10 @@ web/                     TypeScript surfaces (one Vite HTML entry each)
 backend/                 Python sidecar
   src/polly_backend/     main.py (FastAPI app, /health, /harnesses, /ws, run()),
                          config.py (POLLY_* settings), harnesses.py (ACP harness catalog)
+    chief/               Chief of Staff: chief.py, mcp_server.py (its tools), voice.py (the voice
+                         interpreter), settings_store.py (voice key), fake/ (stand-in agent store
+                         until the real agent engine lands)
+  tests/                 pytest suite (`cd backend && uv run pytest`)
 ```
 
 ## Conventions
@@ -34,4 +41,5 @@ backend/                 Python sidecar
 - **New mini app.** Add a folder under `Features/MiniApps/<Name>/` with a class that conforms to the `MiniApp` protocol (`@MainActor`, `@Observable`; needs `id`, `name`, `summary`, `systemImage`, `isRunning`, `start()`, `stop()`), then add an instance to the hardcoded `apps` array in `MiniAppRegistry` (`MiniApp.swift`).
 - **New harness.** Add a `Harness(...)` entry to `HARNESSES` in `harnesses.py` (id, name, required binary, ACP stdio command, docs link).
 - **New API route.** Add it in `main.py` with `Depends(require_token)`. Agent session events will flow over `/ws` as JSON with a `type` field.
+- **Tablet tabs.** The tablet's Map and Teams tabs are empty slots. Fill one with `registerHubSlot("teams", Component)` from `office/hub/slots.ts`; do not edit `Hub.tsx` for it.
 - **Office world code.** 3D scenery goes in `office/world/`, characters in `office/characters/`. Keep palette values on the brand tokens and support both themes.

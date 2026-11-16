@@ -13,6 +13,7 @@ from fastapi import FastAPI, WebSocket
 from .. import harnesses
 from . import mcp_server, settings_store, voice
 from .chief import CHIEF_INSTRUCTIONS, chief_mcp_server, ensure_chief
+from .fake import live as fake_live
 from .fake import scripted
 from .fake.acp_session import AcpChiefSession
 from .fake.store import FakeAgentStore, build_router
@@ -48,7 +49,9 @@ def mount(app: FastAPI, require_token: Callable[..., None], token: str) -> None:
     mcp_server.configure(_state["base_url"], token)
     app.include_router(build_router(store, require_token))
     app.include_router(settings_store.build_router(require_token))
-    voice.mount(app, store, token)
+    # `POLLY_VOICE_FAKE=1` swaps Gemini for a stand-in, to run the voice path without a key.
+    fake_voice = os.environ.get("POLLY_VOICE_FAKE") == "1"
+    voice.mount(app, store, token, fake_live.connect if fake_voice else None)
 
     @app.on_event("startup")
     async def start_chief() -> None:
