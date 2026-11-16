@@ -307,8 +307,6 @@ type Place = {
   light?: boolean;
   /** Cylinders only: leave the ends open (a sheet of water). */
   open?: boolean;
-  /** Wood: the solid material draws grain along the primitive's own x axis (see towerSurface.ts). */
-  grain?: boolean;
 };
 
 /** The planted parts of a planter or bed, drawn as instanced foliage (world/plaza/Planting.tsx). */
@@ -316,14 +314,9 @@ export type PlantKind = "hedge" | "shrub" | "bloom" | "grass";
 /** One plant: its world transform (unit plant scaled to size) and a tint (petal colour for blooms). */
 export type PlantInstance = { kind: PlantKind; matrix: Matrix4; tint: [number, number, number] };
 
-/** Per-vertex wood grain direction, zero where there is none. Every Kit primitive carries it. */
-export const GRAIN_ATTRIBUTE = "aGrain";
-
-/** Adds a zero grain attribute (Mesher output, so it merges with Kit primitives). */
-export function noGrain(g: BufferGeometry): BufferGeometry {
-  g.setAttribute(GRAIN_ATTRIBUTE, new BufferAttribute(new Float32Array(g.attributes.position.count * 3), 3));
-  return g;
-}
+/** Furniture drawn from a real model (world/plaza/PlazaModels.tsx), placed by its world transform. */
+export type ModelKind = "bench" | "fountain";
+export type ModelInstance = { kind: ModelKind; matrix: Matrix4 };
 
 /**
  * A box with its edges and corners cut at 45° by `r` (44 triangles), standing on its base, indexed
@@ -378,6 +371,7 @@ export class Kit {
   readonly solid: BufferGeometry[] = [];
   readonly lights: BufferGeometry[] = [];
   readonly plants: PlantInstance[] = [];
+  readonly models: ModelInstance[] = [];
   private stack: Matrix4[];
   private m = new Matrix4();
   private t = new Matrix4();
@@ -405,19 +399,22 @@ export class Kit {
     const colors = new Float32Array(n * 3);
     for (let i = 0; i < n; i++) colors.set([color.r, color.g, color.b], i * 3);
     g.setAttribute("color", new BufferAttribute(colors, 3));
-    const grain = new Float32Array(n * 3);
-    if (o.grain) {
-      const e = m.elements;
-      const len = Math.hypot(e[0], e[1], e[2]) || 1;
-      for (let i = 0; i < n; i++) grain.set([e[0] / len, e[1] / len, e[2] / len], i * 3);
-    }
-    g.setAttribute(GRAIN_ATTRIBUTE, new BufferAttribute(grain, 3));
     (o.light ? this.lights : this.solid).push(g);
   }
 
-  /** Box with bevelled edges standing on (x, y, z): stone copings, planters, bench slats. */
+  /** Box with bevelled edges standing on (x, y, z): stone copings, planters, kerbs. */
   rbox(x: number, y: number, z: number, sx: number, sy: number, sz: number, r: number, color: Color, o?: Place) {
     this.add(chamferBox(sx, sy, sz, r), x, y, z, color, o);
+  }
+
+  /** A model standing on (x, y, z), turned by ry and scaled by (sx, sy, sz). Drawn elsewhere, not merged. */
+  model(kind: ModelKind, x: number, y: number, z: number, ry = 0, sx = 1, sy = 1, sz = 1) {
+    const matrix = this.stack[this.stack.length - 1]
+      .clone()
+      .multiply(this.t.makeTranslation(x, y, z))
+      .multiply(this.t.makeRotationY(ry))
+      .multiply(this.t.makeScale(sx, sy, sz));
+    this.models.push({ kind, matrix });
   }
 
   /**

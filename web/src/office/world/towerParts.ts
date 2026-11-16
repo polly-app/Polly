@@ -30,8 +30,6 @@ export const COL = {
   hedgeLight: c("#4c7a31"),
   soil: c("#3b3327"),
   wood: c("#8a6a45"),
-  woodLight: c("#9c774b"),
-  woodDark: c("#7a5c3b"),
   mulch: c("#4a3a2a"),
   pot: c("#4a4d50"),
   solar: c("#17233b"),
@@ -291,23 +289,9 @@ export function bollard(k: Kit) {
   k.cyl(0, 0.85, 0, 0.05, 0.12, 0.06, COL.steel, 10);
 }
 
-/** Bench facing +z: oak slats with rounded edges on two cast frames with armrests, 1.9 m long. */
+/** Bench facing +z, 1.8 m: a cast-iron and slatted-wood model (public/models/plaza/bench.glb). */
 export function bench(k: Kit) {
-  const woods = [COL.wood, COL.woodLight, COL.woodDark];
-  // Seat: five slats, their undersides at knee-probe height so the bench blocks the walker.
-  for (let i = 0; i < 5; i++) k.rbox(0, 0.38, -0.2 + i * 0.1, 1.9, 0.04, 0.085, 0.014, woods[(i * 2) % 3], { grain: true });
-  // Back: three slats leaning back.
-  for (let i = 0; i < 3; i++) k.rbox(0, 0.5 + i * 0.13, -0.27 - i * 0.025, 1.9, 0.09, 0.035, 0.014, woods[(i + 1) % 3], { grain: true, rx: -0.2 });
-  for (const x of [-0.82, 0.82]) {
-    k.rbox(x, 0, 0.17, 0.06, 0.38, 0.06, 0.015, COL.dark);
-    k.rbox(x, 0, -0.21, 0.06, 0.38, 0.06, 0.015, COL.dark);
-    k.rbox(x, 0.33, -0.02, 0.05, 0.05, 0.48, 0.015, COL.dark);
-    k.rbox(x, 0.38, -0.26, 0.05, 0.5, 0.05, 0.015, COL.dark, { rx: -0.2 });
-    k.rbox(x, 0.42, 0.17, 0.045, 0.22, 0.045, 0.015, COL.dark);
-    k.rbox(x, 0.63, -0.02, 0.075, 0.04, 0.5, 0.018, COL.dark);
-    k.box(x, 0, 0.17, 0.1, 0.012, 0.1, COL.dark);
-    k.box(x, 0, -0.21, 0.1, 0.012, 0.1, COL.dark);
-  }
+  k.model("bench", 0, 0, 0);
 }
 
 /** Building sign: a granite pylon with a lit name plate, facing ±z. */

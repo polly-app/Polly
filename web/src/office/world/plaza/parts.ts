@@ -5,7 +5,7 @@
 
 import { Color } from "three";
 import { brand } from "../../../shared/brand";
-import { cap, circle, type Frame, type Kit, type Mesher, parapet, type Pt, type Values } from "../towerKit";
+import { cap, type Frame, type Kit, type Mesher, type Pt, type Values } from "../towerKit";
 import { COL } from "../towerParts";
 import { type Bed, KERB_H } from "./layout";
 
@@ -154,37 +154,40 @@ export function flowerPlanter(k: Kit, petal: (i: number) => [number, number, num
   }
 }
 
-/** Round fountain: stone basin, a pedestal with two bowls spilling over, and jets. */
-export function fountain(k: Kit, w: Kit, solid: Mesher, f: Frame, cx: number, cy: number, cz: number) {
-  const ring = (r: number, n = 48): Pt[] => circle(r, n).map(([x, z]) => [x + cx, z + cz] as const);
-  const stone: Values = { color: COL.stone.toArray() };
-  // Basin wall with a wide coping you can sit on, and the basin floor.
-  parapet(solid, f, ring(3.75), cy, cy + 0.5, 0.25, 0.1, COL.stone, true);
-  parapet(solid, f, ring(3.75), cy + 0.5, cy + 0.58, 0.32, 0.16, COL.granite, true);
-  cap(solid, f, ring(3.66), cy + 0.05, () => stone);
+/** Scale of the fountain model (4.3 m across, 2.9 m tall as modelled) on the plaza: 7.3 m across. */
+export const FOUNTAIN_SCALE = [1.7, 1.15, 1.7] as const;
+
+/**
+ * Octagonal fountain: the stone is a model (public/models/plaza/fountain.glb, drawn by
+ * PlazaModels.tsx), the water is built here to fit it: the pool in the basin, water in both bowls,
+ * streams spilling from the bowl rims, the centre jet and a ring of low jets. Heights and radii
+ * are the model's, measured in Blender, times FOUNTAIN_SCALE. Its corners lie on the axes, like a
+ * three.js cylinder with eight segments.
+ */
+export function fountain(k: Kit, w: Kit, cx: number, cy: number, cz: number) {
+  const [sx, sy] = FOUNTAIN_SCALE;
+  const y = (v: number) => v * sy;
+  const r = (v: number) => v * sx;
   atAll([k, w], cx, cy, cz, 0, () => {
-    // Water in the basin.
-    w.cyl(0, 0.05, 0, 3.66, 3.66, 0.33, PLAZA_COL.waterDeep, 48);
-    // Pedestal and the lower bowl.
-    k.cyl(0, 0.05, 0, 0.75, 0.9, 0.45, COL.stone, 24);
-    k.cyl(0, 0.5, 0, 0.32, 0.42, 0.9, COL.stone, 20);
-    k.cyl(0, 1.4, 0, 1.55, 0.45, 0.32, COL.stone, 32);
-    k.cyl(0, 1.72, 0, 1.58, 1.58, 0.05, COL.granite, 32);
-    w.cyl(0, 1.6, 0, 1.46, 1.46, 0.14, PLAZA_COL.water, 32);
-    // Water spilling over the rim, a sheet down to the basin.
-    w.cyl(0, 0.38, 0, 1.6, 1.72, 1.34, PLAZA_COL.spray, 32, { open: true });
-    // Upper bowl.
-    k.cyl(0, 1.77, 0, 0.18, 0.24, 0.7, COL.stone, 16);
-    k.cyl(0, 2.47, 0, 0.78, 0.22, 0.2, COL.stone, 24);
-    k.cyl(0, 2.67, 0, 0.8, 0.8, 0.04, COL.granite, 24);
-    w.cyl(0, 2.6, 0, 0.72, 0.72, 0.09, PLAZA_COL.water, 24);
-    w.cyl(0, 1.74, 0, 0.82, 0.9, 0.93, PLAZA_COL.spray, 24, { open: true });
-    // The centre jet with its crown, and a ring of low jets arcing in from the rim.
-    w.cyl(0, 2.68, 0, 0.025, 0.07, 1.25, PLAZA_COL.spray, 10);
-    w.ball(0, 3.92, 0, 0.12, PLAZA_COL.spray);
-    for (let i = 0; i < 12; i++) {
-      const a = (i / 12) * TAU;
-      w.cyl(Math.cos(a) * 3.3, 0.38, Math.sin(a) * 3.3, 0.018, 0.045, 0.75, PLAZA_COL.spray, 6);
+    k.model("fountain", 0, 0, 0, 0, ...FOUNTAIN_SCALE);
+    // Pool, and the water in the two bowls.
+    w.cyl(0, y(0.42), 0, r(1.85), r(1.8), y(0.2), PLAZA_COL.waterDeep, 8);
+    w.cyl(0, y(1.74), 0, r(0.86), r(0.7), y(0.12), PLAZA_COL.water, 8);
+    w.cyl(0, y(2.72), 0, r(0.5), r(0.4), y(0.08), PLAZA_COL.water, 8);
+    // Streams spilling from the middle of each rim edge of both bowls (the corners lie on the
+    // axes, so the edge middles are at odd multiples of 22.5°).
+    for (let i = 0; i < 8; i++) {
+      const a = ((i + 0.5) / 8) * TAU;
+      const [ca, sa] = [Math.cos(a), Math.sin(a)];
+      w.cyl(ca * r(0.97 * 0.93), y(0.62), sa * r(0.97 * 0.93), 0.05, 0.075, y(1.88 - 0.62), PLAZA_COL.spray, 6);
+      w.cyl(ca * r(0.56 * 0.93), y(1.86), sa * r(0.56 * 0.93), 0.035, 0.05, y(2.83 - 1.86), PLAZA_COL.spray, 6);
+    }
+    // The centre jet with its crown, and low jets around the pool.
+    w.cyl(0, y(2.83), 0, 0.025, 0.07, 1.0, PLAZA_COL.spray, 10);
+    w.ball(0, y(2.83) + 1.0, 0, 0.12, PLAZA_COL.spray);
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * TAU;
+      w.cyl(Math.cos(a) * r(1.45), y(0.62), Math.sin(a) * r(1.45), 0.018, 0.045, 0.65, PLAZA_COL.spray, 6);
     }
   });
 }

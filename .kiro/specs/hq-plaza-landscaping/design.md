@@ -47,10 +47,20 @@ disc is 9 cm below the forecourt (`DISC_Y`).
   non-overlapping strips over the disc with a polygon offset), the glow mesh (tinted by theme) and
   the fountain water (translucent, rippled normals).
 
+- `PlazaModels.tsx`: furniture from real models in `public/models/plaza`, converted from the
+  user's downloads: `bench.glb` (cast iron and slatted wood, 1.8 m, ~1.8k triangles, from
+  `Bank_02.FBX`, stretched along its length from 1.28 m) and `fountain.glb` (octagonal two-tier
+  fountain, ~1k triangles, from the FBX 6.1 ASCII `FontanRender1.fbx` through a small parser; its
+  texture was not included, so it is drawn in the towers' stone finish). Kits record where they
+  stand (`Kit.model`). Benches are one instanced cull model on every tower and collide through a
+  box under each seat; the fountain is one mesh and collides as modelled, with its water (pool,
+  bowls, spilling streams, jets) fitted to it in `parts.ts`. Not used: `4.FBX` (water splash,
+  574k polygons) and the `.max` scene (3ds Max only).
+
 Shared parts upgraded (`towerParts.ts`, `towerKit.ts`, `towerSurface.ts`): `Kit.rbox` (44-triangle
-chamfered box), `Kit.plant`, a per-vertex grain direction for wood, and procedural wood grain and
-stone speckle in the tower solid material. `bench` has slats on cast frames; `hedgePlanter` and
-`treePlanter` are bevelled stone with real planting.
+chamfered box), `Kit.plant`, `Kit.model`, and a procedural stone speckle in the tower solid
+material. `bench` is the bench model; `hedgePlanter` and `treePlanter` are bevelled stone with
+real planting.
 
 ## Lighting
 
@@ -74,12 +84,12 @@ stone speckle in the tower solid material. `bench` has slats on cast frames; `he
 
 | View | Before | After |
 | --- | --- | --- |
-| Spawn, looking at the door | 122 calls, 1.05M tris | 131 calls, 1.38M tris |
-| Spawn, looking out | 97 calls, 1.04M tris | 107 calls, 1.25M tris |
-| World view over the plaza | 123 calls, 1.00M tris | 130 calls, 1.22M tris |
+| Spawn, looking at the door | 122 calls, 1.05M tris | 140 calls, 1.39M tris |
+| World view over the plaza | 123 calls, 1.00M tris | 139 calls, 1.24M tris |
+| Seating grove, close | (not measured) | 103 calls, 1.45M tris |
 
-Budget: 150 draw calls, 1.5M triangles. Most of the added triangles are the two entrance feature
-trees at LOD0 near the spawn point.
+Budget: 150 draw calls, 1.5M triangles. Most of the added triangles are the plaza's trees at
+LOD0 near the camera; the model benches add about 8 draw calls and 50k triangles.
 
 ## Tests
 

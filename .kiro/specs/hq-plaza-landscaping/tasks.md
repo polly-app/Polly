@@ -20,4 +20,5 @@
 - [x] 6. Check both themes from the spawn point; fix colours
 - [x] 8. Replace the `gleditsia_3` tree with `leafy` everywhere
 - [x] 9. Slatted benches and planted, bevelled hedge and tree planters on every tower
+- [x] 10. Bench and fountain from the downloaded models (`public/models/plaza`)
 - [ ] 7. Later ideas (pick from requirements)

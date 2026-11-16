@@ -81,7 +81,7 @@ export function buildPlaza(layout: PlazaLayout, f: Frame, k: Kit, solid: Mesher)
         at(() => monument(k, g));
         break;
       case "fountain":
-        fountain(k, w, solid, f, x, y, z);
+        fountain(k, w, x, y, z);
         break;
     }
   }

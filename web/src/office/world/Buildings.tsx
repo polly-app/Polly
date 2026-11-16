@@ -19,7 +19,7 @@
 // towers. Probes render at startup, one tower per frame, and again after the trees load.
 
 import { useFrame, useThree } from "@react-three/fiber";
-import { useMemo, useRef } from "react";
+import { Suspense, useMemo, useRef } from "react";
 import {
   type BufferGeometry,
   Color,
@@ -47,10 +47,11 @@ import { SHADOW_STATIC } from "./shadows/layers";
 import { SKY_PROBE_MASK } from "./Sky";
 import { pavingTexture } from "./textures";
 import { addFinish, towerSolidMaterial } from "./towerSurface";
-import { block, bounds, cap, chamfer, circle, edgeNormal, fin, Frame, Kit, Mesher, noGrain, offset, parapet, type Pt, rect, type Values, walls } from "./towerKit";
+import { block, bounds, cap, chamfer, circle, edgeNormal, fin, Frame, Kit, Mesher, offset, parapet, type Pt, rect, type Values, walls } from "./towerKit";
 import { buildPlaza, type PlazaMeshes } from "./plaza/buildPlaza";
 import { Planting } from "./plaza/Planting";
 import { Plaza } from "./plaza/Plaza";
+import { PlazaModels } from "./plaza/PlazaModels";
 import {
   airHandler,
   bench,
@@ -471,9 +472,10 @@ function buildTower(lot: Lot, paving: Mesher) {
 
   return {
     glass: glass.geometry(),
-    solid: addFinish(mergeGeometries([noGrain(solid.geometry()), ...k.solid]) as BufferGeometry),
+    solid: addFinish(mergeGeometries([solid.geometry(), ...k.solid]) as BufferGeometry),
     lights: k.lights.length ? (mergeGeometries(k.lights) as BufferGeometry) : null,
     plants: k.plants,
+    models: k.models,
     plaza,
   };
 }
@@ -553,7 +555,7 @@ const makeSolidMaterial = towerSolidMaterial;
 const makeLightMaterial = () => new MeshBasicMaterial({ vertexColors: true });
 
 export function Buildings() {
-  const { towers, paving, pavingMaterial, plants, plaza } = useMemo(() => {
+  const { towers, paving, pavingMaterial, plants, models, plaza } = useMemo(() => {
     const pavingMesh = new Mesher({ uv: 2, color: 3 });
     const solidMaterial = makeSolidMaterial();
     const lightMaterial = makeLightMaterial();
@@ -591,6 +593,7 @@ export function Buildings() {
       pavingMaterial: new MeshStandardMaterial({ map, vertexColors: true, roughness: 0.9 }),
       // Every planter's plants, on all the towers, drawn together as instanced foliage.
       plants: towers.flatMap((t) => t.plants),
+      models: towers.flatMap((t) => t.models),
       plaza: towers.find((t) => t.plaza)?.plaza ?? null,
     };
   }, []);
@@ -609,6 +612,9 @@ export function Buildings() {
       <mesh geometry={paving} material={pavingMaterial} receiveShadow />
       {plaza && <Plaza meshes={plaza} />}
       <Planting plants={plants} />
+      <Suspense fallback={null}>
+        <PlazaModels models={models} />
+      </Suspense>
     </group>
   );
 }

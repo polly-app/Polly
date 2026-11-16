@@ -5,9 +5,8 @@
 // finish rides in a per-vertex attribute (aSurf: metalness, roughness, speckle) derived from the colour,
 // so the geometry builders don't change.
 //
-// Two finishes carry a pattern, drawn procedurally from the world position so the merged mesh
-// needs no UVs: stone and granite get a fine speckle, and wood (any primitive built with
-// `grain`, which writes its grain direction into aGrain) gets streaks along the grain.
+// Stone, granite and concrete also carry a fine speckle, drawn procedurally from the world
+// position so the merged mesh needs no UVs.
 //
 // The sky map adds reflections only: its diffuse light is left out, because the hemisphere light
 // already lights the towers from the sky and counting it twice would wash them out.
@@ -88,10 +87,10 @@ export function towerSolidMaterial(): MeshStandardMaterial {
     shader.vertexShader = shader.vertexShader.replace(
       "void main() {",
       // The geometry is built in world space, so the position is the world position.
-      "attribute vec3 aSurf;\nattribute vec3 aGrain;\nvarying vec3 vSurf;\nvarying vec3 vGrain;\nvarying vec3 vSurfPos;\nvoid main() {\n  vSurf = aSurf;\n  vGrain = aGrain;\n  vSurfPos = position;",
+      "attribute vec3 aSurf;\nvarying vec3 vSurf;\nvarying vec3 vSurfPos;\nvoid main() {\n  vSurf = aSurf;\n  vSurfPos = position;",
     );
     shader.fragmentShader = shader.fragmentShader
-      .replace("void main() {", `varying vec3 vSurf;\nvarying vec3 vGrain;\nvarying vec3 vSurfPos;\n${PATTERN_GLSL}\nvoid main() {`)
+      .replace("void main() {", `varying vec3 vSurf;\nvarying vec3 vSurfPos;\n${PATTERN_GLSL}\nvoid main() {`)
       .replace(
         "#include <color_fragment>",
         `#include <color_fragment>
@@ -100,16 +99,6 @@ export function towerSolidMaterial(): MeshStandardMaterial {
     float grains = surfNoise(vSurfPos * 38.0) * 0.6 + surfNoise(vSurfPos * 91.0) * 0.4;
     float cloud = surfNoise(vSurfPos * 2.3);
     diffuseColor.rgb *= 1.0 + (grains - 0.5) * vSurf.z * 2.6 + (cloud - 0.5) * vSurf.z * 1.2;
-  }
-  if (dot(vGrain, vGrain) > 0.25) {
-    // Wood: streaks along the grain, and a slow figure along the board.
-    vec3 d = normalize(vGrain);
-    float along = dot(vSurfPos, d);
-    vec3 across = vSurfPos - d * along;
-    float figure = surfNoise(across * 7.0 + d * along * 0.6);
-    float streaks = surfNoise(across * 70.0 + d * (along * 1.2 + figure * 2.0));
-    float fine = surfNoise(across * 190.0 + d * along * 3.0);
-    diffuseColor.rgb *= 0.8 + 0.22 * streaks + 0.12 * fine - 0.1 * smoothstep(0.55, 0.9, figure);
   }`,
       )
       .replace("#include <roughnessmap_fragment>", "#include <roughnessmap_fragment>\n  roughnessFactor = vSurf.y;")
@@ -117,6 +106,6 @@ export function towerSolidMaterial(): MeshStandardMaterial {
       // Reflections from the sky map, but no diffuse light from it (see above).
       .replace("#include <lights_fragment_maps>", LIGHTS_NO_IBL_DIFFUSE);
   };
-  mat.customProgramCacheKey = () => "polly-tower-solid-2";
+  mat.customProgramCacheKey = () => "polly-tower-solid-3";
   return mat;
 }
