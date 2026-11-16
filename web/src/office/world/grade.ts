@@ -11,10 +11,12 @@ import { CustomToneMapping, ShaderChunk } from "three";
 export const TONE_MAPPING = CustomToneMapping;
 export const EXPOSURE = 1.05;
 
-const VIBRANCE = 0.32;
-const CONTRAST = 0.1;
-/** Screen-space (gamma) level black is lifted to. */
-const BLACK_LIFT = 0.03;
+// Vibrance was 0.32: enough to push sunlit lawns and foliage toward neon next to the glass towers.
+// A touch less keeps colour clean and lets the whites and the sky's blue carry the image.
+const VIBRANCE = 0.26;
+const CONTRAST = 0.12;
+/** Screen-space (gamma) level black is lifted to: shade stays deep, never a flat black. */
+const BLACK_LIFT = 0.02;
 
 const PLACEHOLDER = "vec3 CustomToneMapping( vec3 color ) { return color; }";
 

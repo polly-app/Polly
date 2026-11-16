@@ -44,7 +44,9 @@ import { CUT_OFF, CUT_PLANE } from "../interior/cutPlane";
 import { checkHqTiers } from "../interior/specialFloors";
 import { mulberry32 } from "./noise";
 import { SHADOW_STATIC } from "./shadows/layers";
+import { SKY_PROBE_MASK } from "./Sky";
 import { pavingTexture } from "./textures";
+import { addFinish, towerSolidMaterial } from "./towerSurface";
 import { block, bounds, cap, chamfer, circle, edgeNormal, fin, Frame, Kit, Mesher, offset, parapet, type Pt, rect, type Values, walls } from "./towerKit";
 import {
   airHandler,
@@ -473,7 +475,7 @@ function buildTower(lot: Lot, paving: Mesher) {
 
   return {
     glass: glass.geometry(),
-    solid: mergeGeometries([solid.geometry(), ...k.solid]) as BufferGeometry,
+    solid: addFinish(mergeGeometries([solid.geometry(), ...k.solid]) as BufferGeometry),
     lights: k.lights.length ? (mergeGeometries(k.lights) as BufferGeometry) : null,
   };
 }
@@ -507,10 +509,12 @@ function useProbes(towers: { probe: WebGLCubeRenderTarget; env: EnvUniforms; at:
     // The Dollhouse cut must not be baked into the reflections of the other towers.
     const cut = CUT_PLANE.constant;
     CUT_PLANE.constant = CUT_OFF;
+    SKY_PROBE_MASK.value = 1;
     try {
       cubeCamera.update(gl, scene);
     } finally {
       CUT_PLANE.constant = cut;
+      SKY_PROBE_MASK.value = 0;
     }
     gl.shadowMap.autoUpdate = autoShadow;
     group.visible = true;
@@ -547,7 +551,7 @@ const cullOnly = (lot: Lot) => (mesh: Mesh | null) =>
   mesh && lot.style !== "hq" ? detailCull.registerObject(mesh, lot.x, lot.z, Math.max(lot.clear, lot.radius) + 4) : undefined;
 
 /** The parameters of the shared solid and light materials, so the HQ copies cannot drift from them. */
-const makeSolidMaterial = () => new MeshStandardMaterial({ vertexColors: true, roughness: 0.6, metalness: 0.1 });
+const makeSolidMaterial = towerSolidMaterial;
 const makeLightMaterial = () => new MeshBasicMaterial({ vertexColors: true });
 
 export function Buildings() {

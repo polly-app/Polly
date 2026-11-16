@@ -18,8 +18,11 @@ export const SUN_POSITION = SUN_DIRECTION.clone().multiplyScalar(1000);
 export function atmosphereUniforms() {
   return {
     uSunDir: { value: SUN_DIRECTION.clone() },
-    uZenith: { value: new Color(0.02, 0.17, 0.6) },
-    uHorizon: { value: new Color(0.4, 0.66, 0.92) },
+    // A deep zenith over a paler horizon: the long gradient of a clear architectural-photo day,
+    // so glass mirroring it reads darker overhead and brighter toward the skyline. Green stays
+    // well under blue so the sky never drifts cyan.
+    uZenith: { value: new Color(0.022, 0.15, 0.57) },
+    uHorizon: { value: new Color(0.42, 0.66, 0.9) },
     uSunColor: { value: new Color(1.0, 0.95, 0.86) },
     // Warm brightening of the haze toward the sun (output space, added to the fog colour).
     uHazeSun: { value: new Color(0.05, 0.04, 0.015) },
