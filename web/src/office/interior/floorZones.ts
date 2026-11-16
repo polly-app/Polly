@@ -1,22 +1,28 @@
-// Where each floor finish goes: the base finish of a level and the zone patches laid over it
-// (wood under the social zones, polished concrete under the kitchens, terrazzo along the lobby
-// walkway). The Amenity floor is polished concrete throughout, with oak under its cafeteria. Pure: no React, Three.js or
-// DOM imports.
+// Where each floor finish goes: the base finish of a level and the zone patches laid over it.
+// The office floors are light white oak, with smoked oak under the lounges, the libraries, the
+// commons and the arrival in front of the lift, and polished concrete under the kitchens. The
+// lobby is Carrara with a terrazzo walkway and light oak under its lounges; the Amenity floor
+// polished concrete with light oak under the cafeteria; the CEO office smoked oak herringbone
+// throughout. Pure: no React, Three.js or DOM imports.
 
 import { growRect, clipRectToOctagon } from "./geom";
 import { liftFrame } from "./liftFrame";
 import { AMENITY_LEVEL, CEO_LEVEL, plateFor } from "./specialFloors";
 import type { CellId, FloorLayout, Rect, ZoneType } from "./types";
 
-export type Finish = "stone" | "carpet" | "wood" | "terrazzo" | "planks" | "concrete";
+export type Finish = "stone" | "oak" | "smoked" | "herringbone" | "terrazzo" | "concrete";
 
 /** The finish of the floor cap of a level. */
 export const baseFinish = (level: number): Finish =>
-  level === 0 ? "stone" : level === AMENITY_LEVEL ? "concrete" : level === CEO_LEVEL ? "wood" : "carpet";
+  level === 0 ? "stone" : level === AMENITY_LEVEL ? "concrete" : level === CEO_LEVEL ? "herringbone" : "oak";
 
-/** Office-floor zones laid in wood: the social ones. Work zones keep the carpet. */
+/** The finishes of the floor caps, and of the patches laid over them (for the prewarm). */
+export const BASE_FINISHES: readonly Finish[] = ["stone", "oak", "concrete", "herringbone"];
+export const PATCH_FINISHES: readonly Finish[] = ["terrazzo", "oak", "smoked", "concrete"];
+
+/** Office-floor zones with their own finish: the social ones. Work zones keep the light oak. */
 const SOCIAL: ReadonlySet<ZoneType> = new Set(["kitchen", "lounge", "library", "commons", "arrival", "cafeteria"]);
-/** Social zones laid in polished concrete instead of wood: the kitchens. */
+/** Social zones laid in polished concrete instead of smoked oak: the kitchens. */
 const CONCRETE: ReadonlySet<ZoneType> = new Set(["kitchen"]);
 
 /** How far a patch reaches past the pieces of its zone. */
@@ -53,16 +59,16 @@ export function floorPatches(layout: FloorLayout): Patch[] {
     if (polygon.length >= 3) out.push({ finish, polygon });
   };
   if (layout.level === 0) {
-    // The lobby: a terrazzo walkway from the doorway to the lift, wood under the lounges.
+    // The lobby: a terrazzo walkway from the doorway to the lift, light oak under the lounges.
     add("terrazzo", { x0: -2.6, z0: lift.liftLobby.z0, x1: 2.6, z1: 17 });
     for (const s of [-1, 1]) {
-      add("planks", s < 0 ? { x0: -13.2, z0: -5.2, x1: -5.6, z1: 0.6 } : { x0: 5.6, z0: -5.2, x1: 13.2, z1: 2.2 });
-      add("planks", s < 0 ? { x0: -13.8, z0: -14.2, x1: -7.2, z1: -9.9 } : { x0: 7.2, z0: -14.2, x1: 13.8, z1: -9.9 });
+      add("oak", s < 0 ? { x0: -13.2, z0: -5.2, x1: -5.6, z1: 0.6 } : { x0: 5.6, z0: -5.2, x1: 13.2, z1: 2.2 });
+      add("oak", s < 0 ? { x0: -13.8, z0: -14.2, x1: -7.2, z1: -9.9 } : { x0: 7.2, z0: -14.2, x1: 13.8, z1: -9.9 });
     }
     return out;
   }
   if (layout.level === AMENITY_LEVEL) {
-    for (const z of layout.zones) if (z.type === "cafeteria" || z.cell === "common") add("planks", z.rect);
+    for (const z of layout.zones) if (z.type === "cafeteria" || z.cell === "common") add("oak", z.rect);
     return out;
   }
   if (layout.level === CEO_LEVEL) return out;
@@ -70,15 +76,15 @@ export function floorPatches(layout: FloorLayout): Patch[] {
     if (!SOCIAL.has(z.type)) continue;
     if (z.type === "arrival") {
       // In front of the lift: from the Core front to the ring corridor, across the cell.
-      add("planks", { x0: -4.5, z0: lift.core.z1, x1: 4.5, z1: -5.5 });
+      add("smoked", { x0: -4.5, z0: lift.core.z1, x1: 4.5, z1: -5.5 });
       continue;
     }
     if (z.type === "commons") {
-      add("planks", { x0: -4.5, z0: -5.5, x1: 4.5, z1: 4.5 });
+      add("smoked", { x0: -4.5, z0: -5.5, x1: 4.5, z1: 4.5 });
       continue;
     }
     const e = extentOf(layout, z.cell);
-    if (e) add(CONCRETE.has(z.type) ? "concrete" : "planks", intersect(growRect(e, MARGIN), z.rect));
+    if (e) add(CONCRETE.has(z.type) ? "concrete" : "smoked", intersect(growRect(e, MARGIN), z.rect));
   }
   return out;
 }

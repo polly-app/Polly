@@ -156,7 +156,7 @@ export function buildPalette(theme: Theme): Palette {
     cobweb: cobweb(),
     cabinet: hex("#8b6a4a"),
     felt: hex("#2f6b4f"),
-    rug: hex("#8c8478"), // oatmeal wool
+    rug: hex("#81786d"), // greige wool: darker than the light oak, lighter than the smoked
     rugAlt: hex("#5d6670"), // slate
     wood: hex("#a57c55"),
     metal: hex("#1f2023"),
