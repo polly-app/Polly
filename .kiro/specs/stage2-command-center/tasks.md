@@ -1,0 +1,30 @@
+# Implementation Plan
+
+- [ ] 1. Backend contract and fake
+  - [ ] 1.1 Contract models and the `AgentService` interface
+  - [ ] 1.2 Fake store with the contract routes and `/ws` events
+  - [ ] 1.3 Mount in `main.py` (CORS, routes, socket attach)
+- [ ] 2. Chief of Staff
+  - [ ] 2.1 `ensure_chief` and the Chief's instructions
+  - [ ] 2.2 MCP tool server (list, hire, brief, remove)
+  - [ ] 2.3 Run the Chief over ACP with the tool server attached; permission requests become approvals
+  - [ ] 2.4 Scripted responder for when no harness is installed
+  - [ ] 2.5 Check: "hire me a researcher" creates an agent through `POST /agents`
+- [ ] 3. The tablet
+  - [ ] 3.1 Contract types, connection, hub store, web fake
+  - [ ] 3.2 Tablet screen: open and close keys, tabs, People
+  - [ ] 3.3 Needs you: inline keyboard answers, count badge, HUD button
+  - [ ] 3.4 Chat pane (Chief and any agent)
+  - [ ] 3.5 Map and Teams slots
+  - [ ] 3.6 Camera zoom
+  - [ ] 3.7 Desk tablet and the Chief in the top-floor office
+- [ ] 4. Voice
+  - [ ] 4.1 Voice settings (key storage, routes, Settings tab)
+  - [ ] 4.2 Interpreter bridge on the backend (`/voice`, `tell_agent`)
+  - [ ] 4.3 Microphone capture, playback and the voice pill on the web
+  - [ ] 4.4 Voice with any agent (target choice, T key)
+- [ ] 5. Tests and checks
+  - [ ] 5.1 Backend tests (fake routes, MCP server, voice bridge with a stand-in session)
+  - [ ] 5.2 Web tests (key handling, sorting, target choice)
+  - [ ] 5.3 Run the web surface and backend together in both themes
+- [ ] 6. Optional: headset on a character in a voice conversation
