@@ -6,7 +6,7 @@
 //
 // Sources: Poly Haven (CC0) and Sketchfab (CC-BY, credited in public/models/interior/CREDITS.md).
 
-import { Box3, BufferGeometry, Float32BufferAttribute, Matrix4, type Material, type Mesh, type MeshPhysicalMaterial, type MeshStandardMaterial, type Object3D, Vector3 } from "three";
+import { Box3, BufferGeometry, Float32BufferAttribute, Matrix4, type Material, type Mesh, type MeshPhysicalMaterial, type MeshStandardMaterial, type Object3D, type Texture, Vector3 } from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { FURNITURE_SIZE } from "./furniture";
 import { MONITOR_BASE_Y } from "./furnitureKit";
@@ -104,18 +104,21 @@ export const MODEL_SPECS: Partial<Record<FurnitureType, ModelSpec>> = {
 /** One baked part of a model: geometry in the placement's frame and its material. */
 export type ModelPart = { geometry: BufferGeometry; material: Material; screen: boolean };
 
+/** The attributes a part keeps: `uv1` is the baked occlusion map's unwrap (scripts/ao). */
+const ATTRIBUTES = ["position", "normal", "uv", "uv1"];
+
 /**
- * A copy of a geometry with plain float attributes (position, normal, uv only). The compressed
- * files store them as quantised integers, which would clamp anything baked into them.
+ * A copy of a geometry with plain float attributes (position, normal, uv, uv1 only). The
+ * compressed files store them as quantised integers, which would clamp anything baked into them.
  */
-function floatCopy(src: BufferGeometry): BufferGeometry {
+function floatCopy(src: BufferGeometry, aoOnUv0 = false): BufferGeometry {
   const g = new BufferGeometry();
-  for (const name of ["position", "normal", "uv"]) {
+  for (const name of ATTRIBUTES) {
     const a = src.getAttribute(name);
     if (!a) continue;
     const out = new Float32Array(a.count * a.itemSize);
     for (let i = 0; i < a.count; i++) for (let k = 0; k < a.itemSize; k++) out[i * a.itemSize + k] = a.getComponent(i, k);
-    g.setAttribute(name, new Float32BufferAttribute(out, a.itemSize));
+    g.setAttribute(aoOnUv0 && name === "uv" ? "uv1" : name, new Float32BufferAttribute(out, a.itemSize));
   }
   if (src.index) g.setIndex(src.index.clone());
   return g;
@@ -124,7 +127,7 @@ function floatCopy(src: BufferGeometry): BufferGeometry {
 /** Splits a non-indexed geometry into triangles facing +z (front) and the rest. */
 function splitByFacing(g: BufferGeometry): [BufferGeometry | null, BufferGeometry | null] {
   const pos = g.getAttribute("position");
-  const names = ["position", "normal", "uv"].filter((n) => g.getAttribute(n));
+  const names = ATTRIBUTES.filter((n) => g.getAttribute(n));
   const front: Record<string, number[]> = {};
   const back: Record<string, number[]> = {};
   for (const n of names) {
@@ -164,29 +167,53 @@ function meshesOf(root: Object3D): Mesh[] {
   return out;
 }
 
-const prepared = new Map<string, ModelPart[]>();
+/**
+ * How strongly the baked occlusion (scripts/ao) shades the indirect light on models. Halloween's
+ * light is mostly indirect (a dim key), so the same map reads stronger there.
+ */
+const AO_INTENSITY: Record<Theme, number> = { default: 1, halloween: 0.85 };
 
 /**
- * The parts of a model for a theme, from its loaded scene: turned, normalised to the footprint
- * (or to `spec.size` for props that are not furniture), with each copy baked in and parts sharing
- * a material merged. Cached per (key, theme); `key` is a furniture type or a decor name.
+ * The occlusion map's strength on a material. A metal shows almost nothing but its reflections,
+ * which three.js also occludes, so the same map darkens it far more (a laptop's keyboard went
+ * black): metals take half.
  */
-export function prepareModel(key0: string, spec: ModelSpec, theme: Theme, scene: Object3D): ModelPart[] {
-  const key = `${key0}:${theme}`;
-  const hit = prepared.get(key);
-  if (hit) return hit;
-  const size = { ...(FURNITURE_SIZE[key0 as FurnitureType] ?? { w: 1, h: 1, d: 1 }), ...spec.size };
-  const meshes = meshesOf(scene);
+const aoIntensity = (m: MeshStandardMaterial, theme: Theme) => AO_INTENSITY[theme] * (m.metalness > 0.5 ? 0.5 : 1);
 
-  // Turn, then measure.
-  const turn = new Matrix4().makeRotationY(spec.yaw ?? 0);
-  const box = new Box3();
-  const v = new Vector3();
-  for (const mesh of meshes) {
-    const pos = mesh.geometry.getAttribute("position");
-    const m = new Matrix4().multiplyMatrices(turn, mesh.matrixWorld);
-    for (let i = 0; i < pos.count; i++) box.expandByPoint(v.fromBufferAttribute(pos, i).applyMatrix4(m));
+const occluded = new Map<Material, Map<unknown, MeshStandardMaterial>>();
+
+/**
+ * A copy of a shared interior surface material with a model's occlusion map: one per (surface,
+ * model), so every instance of the model shares it, and the file's materials that the spec swaps
+ * for the same surface still merge into one part. Keyed by the map's image: the glTF loader
+ * gives each material its own copy of a texture read from a second UV set. It follows the
+ * room's environment map like the original.
+ */
+function withOcclusion(base: MeshStandardMaterial, aoMap: Texture, theme: Theme): MeshStandardMaterial {
+  let byMap = occluded.get(base);
+  if (!byMap) occluded.set(base, (byMap = new Map()));
+  let m = byMap.get(aoMap.source);
+  if (!m) {
+    const c = base.clone();
+    c.aoMap = aoMap;
+    c.aoMapIntensity = aoIntensity(c, theme);
+    onInteriorEnvMap((t) => {
+      c.envMap = t;
+      c.needsUpdate = true;
+    });
+    byMap.set(aoMap.source, (m = c));
   }
+  return m;
+}
+
+/**
+ * The matrix that takes a model's file coordinates into the placement frame: turned by
+ * `spec.yaw`, scaled into the type's footprint (or `spec.size`), centred on x and z and stood on
+ * y = 0 (or `spec.y`). `box` is the bounds of the file's vertices after the turn. Pure: the AO
+ * bake (scripts/ao) uses it too, so its maps line up with what is drawn.
+ */
+export function fitMatrix(key0: string, spec: ModelSpec, box: Box3): Matrix4 {
+  const size = { ...(FURNITURE_SIZE[key0 as FurnitureType] ?? { w: 1, h: 1, d: 1 }), ...spec.size };
   const ext = box.getSize(new Vector3());
   const centre = box.getCenter(new Vector3());
   let sx: number;
@@ -200,11 +227,36 @@ export function prepareModel(key0: string, spec: ModelSpec, theme: Theme, scene:
     const k = spec.fit === "height" ? size.h / ext.y : size.w / ext.x;
     sx = sy = sz = k;
   }
-  const normalise = new Matrix4()
+  return new Matrix4()
     .makeTranslation(0, spec.y ?? 0, 0)
     .multiply(new Matrix4().makeScale(sx, sy, sz))
     .multiply(new Matrix4().makeTranslation(-centre.x, -box.min.y, -centre.z))
-    .multiply(turn);
+    .multiply(new Matrix4().makeRotationY(spec.yaw ?? 0));
+}
+
+const prepared = new Map<string, ModelPart[]>();
+
+/**
+ * The parts of a model for a theme, from its loaded scene: turned, normalised to the footprint
+ * (or to `spec.size` for props that are not furniture), with each copy baked in and parts sharing
+ * a material merged. Cached per (key, theme); `key` is a furniture type or a decor name.
+ */
+export function prepareModel(key0: string, spec: ModelSpec, theme: Theme, scene: Object3D): ModelPart[] {
+  const key = `${key0}:${theme}`;
+  const hit = prepared.get(key);
+  if (hit) return hit;
+  const meshes = meshesOf(scene);
+
+  // Turn, then measure.
+  const turn = new Matrix4().makeRotationY(spec.yaw ?? 0);
+  const box = new Box3();
+  const v = new Vector3();
+  for (const mesh of meshes) {
+    const pos = mesh.geometry.getAttribute("position");
+    const m = new Matrix4().multiplyMatrices(turn, mesh.matrixWorld);
+    for (let i = 0; i < pos.count; i++) box.expandByPoint(v.fromBufferAttribute(pos, i).applyMatrix4(m));
+  }
+  const normalise = fitMatrix(key0, spec, box);
 
   // Materials: the file's own, tweaked, or a replacement; all get the room environment map.
   const materials = new Map<Material, Material>();
@@ -216,11 +268,13 @@ export function prepareModel(key0: string, spec: ModelSpec, theme: Theme, scene:
     const std = src as MeshStandardMaterial;
     const replaced = spec.material?.(src.name, std, theme) ?? null;
     if (replaced) {
-      m = replaced;
-      if ((replaced as MeshStandardMaterial).map) surfaced.add(replaced);
+      // A shared interior surface: this model's copy of it carries the model's occlusion map.
+      m = std.aoMap ? withOcclusion(replaced as MeshStandardMaterial, std.aoMap, theme) : replaced;
+      if ((replaced as MeshStandardMaterial).map) surfaced.add(m);
     }
     else {
       const c = std.clone();
+      if (c.aoMap) c.aoMapIntensity = aoIntensity(c, theme);
       if (theme === "halloween" && c.color) c.color.multiplyScalar(0.55);
       // Physical transmission (the clock's glass) makes three.js render the opaque scene a second
       // time, into a transmission buffer, every frame it is in view. At prop scale plain alpha
@@ -246,13 +300,19 @@ export function prepareModel(key0: string, spec: ModelSpec, theme: Theme, scene:
   const byMaterial = new Map<Material, BufferGeometry[]>();
   for (const mesh of meshes) {
     const src = Array.isArray(mesh.material) ? mesh.material[0] : mesh.material;
+    // A file whose only UV set is the occlusion unwrap: the asset pipeline's prune moves it from
+    // TEXCOORD_1 to TEXCOORD_0 (models-opt). Keep it as uv1, so a surface swapped in can lay its
+    // own uv (boxUV) without moving the occlusion.
+    const aoMap = (src as MeshStandardMaterial).aoMap;
+    const aoOnUv0 = !!aoMap && !mesh.geometry.getAttribute("uv1") && !!mesh.geometry.getAttribute("uv");
+    if (aoOnUv0) aoMap.channel = 1;
     const mat = materialOf(src);
     for (const c of copies) {
       const place = new Matrix4()
         .makeTranslation(c.x, c.y ?? 0, c.z)
         .multiply(new Matrix4().makeRotationY(c.yaw ?? 0))
         .multiply(new Matrix4().makeScale(c.scale ?? 1, c.scale ?? 1, c.scale ?? 1));
-      const g = floatCopy(mesh.geometry);
+      const g = floatCopy(mesh.geometry, aoOnUv0);
       g.applyMatrix4(new Matrix4().multiplyMatrices(place, normalise).multiply(mesh.matrixWorld));
       const list = byMaterial.get(mat) ?? [];
       list.push(g.index ? g.toNonIndexed() : g);
