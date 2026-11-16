@@ -26,4 +26,4 @@
 - [x] 6. Hire and fire
   - [x] 6.1 Staff panel: list, hire form, fire
   - [x] 6.2 Staff and conversations survive a restart
-- [ ] 7. Check both themes, a plain browser with no backend, and the whole path with the backend
+- [x] 7. Check both themes, a plain browser with no backend, and the whole path with the backend
