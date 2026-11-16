@@ -203,6 +203,11 @@ Nothing under `web/src/office/world/` or `Crowd.tsx` changes, and `apps/macos/pr
 - [x] 12. Final checkpoint - Everything builds
   - Run `make web-build`, `pnpm test`, `make check` and `make build` (the last regenerates the project). Ensure all tests pass, ask the user if questions arise.
 
+- [x] 13. Mount the character picker (follow-up to D4)
+  - `Hud.tsx`: a bottom-right "Character" button (current avatar's face, `P` chip) toggles `AvatarPanel`; opening it calls `releaseMouse(true)` so the cursor can pick
+  - `AvatarPanel.tsx`: controlled (`onClose`), avatars grouped Business and Casual, Esc closes, "Reshuffle agents" kept; restyled in the HUD glass (`panel.css`)
+  - `Explorer.tsx`: `PlayerCharacter` loads a newly picked avatar behind its own Suspense boundary and keeps the last loaded one on screen, so the Explorer never suspends and the player is not sent back to the spawn
+
 ## Notes
 
 - Tasks marked with `*` are optional and can be skipped for a faster MVP.

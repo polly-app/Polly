@@ -1,20 +1,22 @@
+/* Character picker: sits above its HUD button (bottom right), in the HUD's frosted glass. */
 .ap-panel {
   position: absolute;
-  top: 16px;
-  right: 16px;
-  width: 300px;
-  max-height: calc(100% - 32px);
+  right: 18px;
+  bottom: 78px;
+  width: 320px;
+  max-height: calc(100% - 120px);
   overflow-y: auto;
-  padding: 14px 16px 16px;
-  border-radius: 16px;
-  background: rgba(20, 20, 28, 0.78);
-  backdrop-filter: blur(18px) saturate(1.4);
-  -webkit-backdrop-filter: blur(18px) saturate(1.4);
-  color: #f4f4f7;
-  font-size: 13px;
-  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.35);
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  z-index: 20;
+  overscroll-behavior: contain;
+  padding: 12px 14px 14px;
+  box-sizing: border-box;
+  border-radius: 18px;
+  background: var(--hud-glass-strong, rgba(24, 16, 44, 0.86));
+  border: 1px solid var(--hud-line, rgba(255, 255, 255, 0.14));
+  backdrop-filter: blur(18px) saturate(160%);
+  -webkit-backdrop-filter: blur(18px) saturate(160%);
+  box-shadow: 0 10px 30px rgba(10, 4, 30, 0.3);
+  color: #fff;
+  animation: hud-in 0.28s cubic-bezier(0.2, 1.2, 0.4, 1) both;
 }
 .ap-panel header {
   display: flex;
@@ -23,19 +25,14 @@
 }
 .ap-panel h2 {
   margin: 0;
-  font-size: 15px;
-  font-weight: 600;
+  font: 800 14px/1 var(--hud-font, system-ui);
 }
 .ap-panel h3 {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
   margin: 14px 0 8px;
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: 0.04em;
+  font: 700 11px/1 var(--hud-font, system-ui);
+  letter-spacing: 0.06em;
   text-transform: uppercase;
-  color: rgba(255, 255, 255, 0.55);
+  color: var(--hud-muted, rgba(255, 255, 255, 0.78));
 }
 .ap-panel button {
   font: inherit;
@@ -45,9 +42,10 @@
 .ap-icon {
   border: 0;
   background: transparent;
-  font-size: 20px !important;
+  padding: 0 2px;
+  font-size: 22px !important;
   line-height: 1;
-  opacity: 0.6;
+  opacity: 0.7;
 }
 .ap-icon:hover {
   opacity: 1;
@@ -62,54 +60,84 @@
   flex-direction: column;
   gap: 4px;
   padding: 0 0 6px;
-  border-radius: 10px;
+  border-radius: 12px;
   border: 2px solid transparent;
-  background: rgba(255, 255, 255, 0.06);
+  background: rgba(255, 255, 255, 0.07);
   overflow: hidden;
   text-align: center;
+  transition: background 0.12s ease, border-color 0.12s ease;
+}
+.ap-thumb:hover {
+  background: rgba(255, 255, 255, 0.13);
 }
 .ap-thumb img {
   width: 100%;
   aspect-ratio: 7 / 5;
   object-fit: cover;
-  background: #000;
+  background: rgba(0, 0, 0, 0.35);
 }
 .ap-thumb span {
   font-size: 10.5px;
+  font-weight: 600;
   line-height: 1.2;
   padding: 0 4px;
-  opacity: 0.85;
+  opacity: 0.88;
 }
 .ap-thumb.is-on {
   border-color: var(--polly-purple);
-  background: rgba(119, 23, 239, 0.18);
+  background: color-mix(in srgb, var(--polly-purple) 22%, transparent);
 }
 .ap-panel footer {
   display: flex;
-  gap: 8px;
-  margin-top: 16px;
+  margin-top: 14px;
 }
 .ap-panel footer button {
   flex: 1;
-  padding: 8px 10px;
-  border-radius: 10px;
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  background: rgba(255, 255, 255, 0.06);
+  padding: 9px 10px;
+  border-radius: 12px;
+  border: 1px solid var(--hud-line, rgba(255, 255, 255, 0.14));
+  background: rgba(255, 255, 255, 0.07);
+  font-weight: 700;
 }
-.ap-panel footer .ap-primary {
-  border-color: transparent;
-  background: var(--polly-purple);
+.ap-panel footer button:hover {
+  background: rgba(255, 255, 255, 0.13);
 }
-.ap-fab {
+
+/* The HUD button that opens the picker: the current avatar's face and a P keycap. */
+.hud-character {
   position: absolute;
-  top: 16px;
-  right: 16px;
-  padding: 8px 14px;
+  right: 18px;
+  bottom: 22px;
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  height: 46px;
+  padding: 0 12px 0 5px;
   border-radius: 999px;
-  border: 0;
-  background: rgba(20, 20, 28, 0.78);
+  border: 1px solid var(--hud-line);
+  background: var(--hud-glass);
+  backdrop-filter: blur(18px) saturate(160%);
+  -webkit-backdrop-filter: blur(18px) saturate(160%);
+  box-shadow: 0 10px 30px rgba(10, 4, 30, 0.3);
   color: #fff;
-  font: 600 13px -apple-system, sans-serif;
+  font: 700 13px/1 var(--hud-font);
   cursor: pointer;
-  z-index: 20;
+  animation: hud-in 0.28s cubic-bezier(0.2, 1.2, 0.4, 1) both;
+}
+.hud-character:hover,
+.hud-character.is-open {
+  border-color: color-mix(in srgb, var(--polly-purple) 70%, #fff);
+}
+.hud-character img {
+  width: 36px;
+  height: 36px;
+  border-radius: 999px;
+  object-fit: cover;
+  object-position: 50% 20%;
+  background: rgba(0, 0, 0, 0.35);
+}
+.hud.is-flying .hud-character,
+.hud.is-flying .ap-panel {
+  opacity: 0;
+  pointer-events: none;
 }

@@ -4,11 +4,12 @@
 // or flying between the two. Both flights move along a spherical path around the character
 // (shortest way round in yaw, logarithmic in distance), so they read as one continuous dolly.
 import { useFrame, useThree } from "@react-three/fiber";
-import { Component, type ReactNode, useEffect, useMemo, useRef, useState } from "react";
+import { Component, type ReactNode, type RefObject, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { type Group, MathUtils, Vector3 } from "three";
 import { Character } from "../characters/Character";
 import { type ClipName } from "../characters/catalog";
-import { createMotion } from "../characters/pose";
+import { createMotion, type Motion } from "../characters/pose";
+import type { Appearance } from "../characters/appearance";
 import { FOCUS_EVENT, useCharacterState } from "../characters/store";
 import { CAM, FLIGHT, JUMP_SPEED, LANDING_TIME, RUN_SPEED, SOFT_LANDING } from "./constants";
 import {
@@ -426,5 +427,28 @@ export function Explorer() {
     }
   });
 
-  return <Character appearance={appearance} action={clip} groupRef={group} motion={motion} />;
+  return <PlayerCharacter appearance={appearance} action={clip} groupRef={group} motion={motion} />;
+}
+
+type PlayerProps = { appearance: Appearance; action: ClipName; groupRef: RefObject<Group | null>; motion: { current: Motion } };
+
+/**
+ * The player's character, swapped without a gap. A newly picked avatar (or the other gender's
+ * clips) loads behind its own Suspense boundary while the last one that finished loading stays on
+ * screen, so the Explorer never suspends: it would remount and put the player back at the spawn.
+ */
+function PlayerCharacter({ appearance, ...rest }: PlayerProps) {
+  const [shown, setShown] = useState(appearance);
+  return (
+    <Suspense fallback={<Character appearance={shown} {...rest} />}>
+      <Character appearance={appearance} {...rest} />
+      <Loaded value={appearance} onLoaded={setShown} />
+    </Suspense>
+  );
+}
+
+/** Reports `value` once its Suspense boundary has resolved and committed. */
+function Loaded<T>({ value, onLoaded }: { value: T; onLoaded: (v: T) => void }) {
+  useEffect(() => onLoaded(value), [value, onLoaded]);
+  return null;
 }

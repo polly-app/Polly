@@ -1,49 +1,66 @@
-// "Your character" picker, overlaid on the 3D view: choose who you are. Agents get random
-// characters (never yours), so the only agent control here is reshuffling the demo team.
+// "Your character" picker, opened from the HUD: choose who you walk around as. Agents get random
+// characters (never yours), so the only agent control here is reshuffling them.
 
-import { useState } from "react";
-import { INSTALLED_AVATARS, thumbUrl } from "./catalog";
-import { characterStore, focusCharacters, useCharacterState } from "./store";
+import { useEffect } from "react";
+import { type AvatarEntry, INSTALLED_AVATARS, thumbUrl } from "./catalog";
+import { characterStore, useCharacterState } from "./store";
 import "./panel.css";
 
-export function AvatarPanel() {
-  const { user, agentSalt } = useCharacterState();
-  const [open, setOpen] = useState(true);
+const GROUPS: { title: string; avatars: AvatarEntry[] }[] = [
+  { title: "Business", avatars: INSTALLED_AVATARS.filter((a) => a.id.startsWith("Business_")) },
+  { title: "Casual", avatars: INSTALLED_AVATARS.filter((a) => !a.id.startsWith("Business_")) },
+];
 
-  if (!open) {
-    return (
-      <button className="ap-fab" onClick={() => setOpen(true)}>
-        Your character
-      </button>
-    );
-  }
+export function AvatarPanel({ onClose }: { onClose: () => void }) {
+  const { user, agentSalt } = useCharacterState();
+
+  // Esc closes the picker. Capture phase, so it wins over the explore controls' own Esc.
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => {
+      if (e.code !== "Escape") return;
+      e.preventDefault();
+      e.stopPropagation();
+      onClose();
+    };
+    window.addEventListener("keydown", key, true);
+    return () => window.removeEventListener("keydown", key, true);
+  }, [onClose]);
 
   return (
     <aside className="ap-panel" aria-label="Character picker">
       <header>
         <h2>Your character</h2>
-        <button className="ap-icon" onClick={() => setOpen(false)} aria-label="Close character picker">×</button>
+        <button type="button" className="ap-icon" tabIndex={-1} onClick={onClose} aria-label="Close character picker">
+          ×
+        </button>
       </header>
 
-      <section>
-        <div className="ap-grid">
-          {INSTALLED_AVATARS.map((a) => (
-            <button
-              key={a.id}
-              className={`ap-thumb${a.id === user.avatar ? " is-on" : ""}`}
-              onClick={() => characterStore.updateUser({ avatar: a.id })}
-              title={a.label}
-            >
-              <img src={thumbUrl(a.id)} alt={a.label} />
-              <span>{a.label}</span>
-            </button>
-          ))}
-        </div>
-      </section>
+      {GROUPS.map((g) => (
+        <section key={g.title}>
+          <h3>{g.title}</h3>
+          <div className="ap-grid">
+            {g.avatars.map((a) => (
+              <button
+                key={a.id}
+                type="button"
+                tabIndex={-1}
+                className={`ap-thumb${a.id === user.avatar ? " is-on" : ""}`}
+                aria-pressed={a.id === user.avatar}
+                onClick={() => characterStore.updateUser({ avatar: a.id })}
+                title={a.label}
+              >
+                <img src={thumbUrl(a.id)} alt="" loading="lazy" />
+                <span>{a.label}</span>
+              </button>
+            ))}
+          </div>
+        </section>
+      ))}
 
       <footer>
-        <button className="ap-primary" onClick={focusCharacters}>Meet your team</button>
-        <button onClick={() => characterStore.update({ agentSalt: agentSalt + 1 })}>Reshuffle agents</button>
+        <button type="button" tabIndex={-1} onClick={() => characterStore.update({ agentSalt: agentSalt + 1 })}>
+          Reshuffle agents
+        </button>
       </footer>
     </aside>
   );

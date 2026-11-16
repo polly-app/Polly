@@ -17,7 +17,7 @@ The four open questions were not answered. These defaults apply.
 | D1 | Halloween theme | Token-based visuals only. All nav colours live in one `NavStyle` type. No theme state, selector or handler. | No theme code exists. One type to edit later keeps the swap small (Req 13). |
 | D2 | Run animation | Run is the `walk` clip at playback rate `min(4.0 / 0.98, 2.5)` = 2.5. | No run clip exists. At 2.5x the feet cover about 2.45 m/s against 4.0 m/s of movement, so running will look like sliding. Adding a real run clip later only changes `animationFor()`. |
 | D3 | Navigation layout | Floating left rail: 188 pt wide, inset 12 pt, 22 pt corner radius, material background, Polly wordmark on top, one rounded chip + title per item. | Keeps titles visible at the 900 x 600 minimum and keeps the existing left-to-right reading order. |
-| D4 | Avatar | No picker. The player uses `characterStore.get().user` (default `Business_Male_02`). `AvatarPanel` stays unmounted. | Scope. The store already persists a choice, so a picker can be mounted later with no change here. |
+| D4 | Avatar | No picker at first. The player uses `characterStore.get().user` (default `Business_Male_02`). Later mounted from the HUD (task 13). | Scope. The store already persists a choice, so a picker can be mounted later with no change here. |
 
 ### Findings in the current code that change how the requirements are met
 

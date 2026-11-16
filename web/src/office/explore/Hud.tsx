@@ -1,8 +1,11 @@
 // Heads-up display over the 3D office: the camera mode switch, a controls card whose keys light up
 // as you press them, and a hint for capturing the mouse.
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import "./hud.css";
-import { type HudKey, onShortcut, useHeldKeys, useLook } from "./input";
+import { AvatarPanel } from "../characters/AvatarPanel";
+import { avatarById, thumbUrl } from "../characters/catalog";
+import { useCharacterState } from "../characters/store";
+import { type HudKey, onShortcut, releaseMouse, useHeldKeys, useLook } from "./input";
 import { useInterior } from "../interior/interiorStore";
 import { type Mode, modeStore, useAvailability, useFlying, useMode } from "./mode";
 
@@ -34,6 +37,7 @@ export function Hud() {
     <div className={`hud${flying ? " is-flying" : ""}`}>
       {availability === "ready" && <ControlsCard mode={mode} />}
       {availability === "ready" && mode === "explore" && !flying && <MouseHint />}
+      {availability === "ready" && <CharacterPicker />}
       <ModeSwitch mode={mode} disabled={availability !== "ready"} />
     </div>
   );
@@ -70,6 +74,40 @@ function ModeSwitch({ mode, disabled }: { mode: Mode; disabled: boolean }) {
         <Key>C</Key> to switch
       </span>
     </div>
+  );
+}
+
+// --- Character picker ----------------------------------------------------------------------------
+
+function CharacterPicker() {
+  const { user } = useCharacterState();
+  const [open, setOpen] = useState(false);
+  const close = useCallback(() => setOpen(false), []);
+  const toggle = useCallback(() => setOpen((was) => !was), []);
+  useEffect(() => onShortcut("KeyP", toggle), [toggle]);
+  // Open: give the cursor back so it can pick (mouse look would hide it and turn the camera).
+  useEffect(() => {
+    if (open) releaseMouse(true);
+  }, [open]);
+  const avatar = avatarById(user.avatar);
+  return (
+    <>
+      {open && <AvatarPanel onClose={close} />}
+      <button
+        type="button"
+        className={`hud-character${open ? " is-open" : ""}`}
+        tabIndex={-1}
+        aria-expanded={open}
+        onClick={(e) => {
+          toggle();
+          e.currentTarget.blur();
+        }}
+        title={`Playing as: ${avatar.label}`}
+      >
+        <img src={thumbUrl(avatar.id)} alt="" />
+        Character <Key>P</Key>
+      </button>
+    </>
   );
 }
 
