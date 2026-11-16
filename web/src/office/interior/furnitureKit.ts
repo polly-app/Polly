@@ -60,6 +60,8 @@ export const FURNITURE_TYPES: readonly FurnitureType[] = [
 
 /** A monitor stands on a desk: its geometry starts at this height (the desk top). */
 export const MONITOR_BASE_Y = 0.75;
+/** The reception desk's working top behind its counter, at desk height (a monitor stands on it). */
+export const RECEPTION_TOP_Y = MONITOR_BASE_Y;
 
 type Span = readonly [number, number];
 
@@ -150,15 +152,28 @@ const BUILDERS: Record<FurnitureType, Builder> = {
     paint(new IcosahedronGeometry(0.19, 0).scale(1, 1.2, 1).translate(0.09, 0.98, -0.05), p.leaf),
     paint(new IcosahedronGeometry(0.16, 0).translate(-0.12, 0.62, 0.1), p.leaf),
   ],
-  // Walnut body on a recessed plinth, a marble counter overhanging the front, a brass strip, and
-  // a lower working top behind for the receptionist.
-  receptionDesk: (p, w, d, h) => [
-    cube(p.metal, [-w / 2 + 0.06, w / 2 - 0.06], [0, 0.08], [-d / 2 + 0.06, d / 2 - 0.1]),
-    cube(p.reception, [-w / 2, w / 2], [0.08, h - 0.05], [-d / 2 + 0.25, d / 2 - 0.05]),
-    cube(p.floorStone, [-w / 2, w / 2], [h - 0.05, h], [-d / 2 + 0.22, d / 2]),
-    cube(p.liftTrim, [-w / 2 + 0.04, w / 2 - 0.04], [0.16, 0.19], [d / 2 - 0.06, d / 2 - 0.045]),
-    cube(p.floorStone, [-w / 2 + 0.05, w / 2 - 0.05], [0.72, 0.76], [-d / 2, -d / 2 + 0.25]),
-  ],
+  // Walnut body on a recessed plinth: a raised front with a marble counter overhanging it and a
+  // brass strip, and behind it, at desk height, the receptionist's working top (deep enough for
+  // the monitor the lobby stands on it) with a keyboard, a mouse and a desk phone.
+  receptionDesk: (p, w, d, h) => {
+    const top = RECEPTION_TOP_Y;
+    return [
+      cube(p.metal, [-w / 2 + 0.06, w / 2 - 0.06], [0, 0.08], [-d / 2 + 0.06, d / 2 - 0.1]),
+      cube(p.reception, [-w / 2, w / 2], [0.08, h - 0.05], [-0.02, d / 2 - 0.05]),
+      cube(p.reception, [-w / 2, w / 2], [0.08, top - 0.04], [-d / 2 + 0.03, 0]),
+      cube(p.floorStone, [-w / 2, w / 2], [h - 0.05, h], [-0.05, d / 2]),
+      cube(p.liftTrim, [-w / 2 + 0.04, w / 2 - 0.04], [0.16, 0.19], [d / 2 - 0.06, d / 2 - 0.045]),
+      cube(p.floorStone, [-w / 2 + 0.02, w / 2 - 0.02], [top - 0.04, top], [-d / 2, -0.02]),
+      // Keyboard and mouse, in front of the monitor (at z -0.17, see lobby.ts). The receptionist
+      // faces +z, so her right hand is on -x.
+      cube(p.metal, [-0.22, 0.22], [top, top + 0.014], [-0.43, -0.29]),
+      cube(p.floorStone, [-0.205, 0.205], [top + 0.014, top + 0.02], [-0.42, -0.30]),
+      cube(p.metal, [-0.35, -0.29], [top, top + 0.022], [-0.42, -0.33]),
+      // A desk phone to her left.
+      cube(p.monitor, [0.58, 0.78], [top, top + 0.028], [-0.42, -0.24]),
+      cube(p.metal, [0.6, 0.76], [top + 0.028, top + 0.05], [-0.27, -0.235]),
+    ];
+  },
   executiveDesk: (p, w, d, h) => [
     cube(p.deskTop, [-w / 2, w / 2], [h - 0.04, h], [-d / 2, d / 2]),
     cube(p.deskLeg, [-w / 2 + 0.05, -0.45], [0, h - 0.04], [-d / 2 + 0.05, d / 2 - 0.05]),

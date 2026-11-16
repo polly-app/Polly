@@ -67,7 +67,7 @@ export const FURNITURE_TRIANGLES: Record<FurnitureType, number> = {
   monitor: 800,
   plant: 150,
   planter: 500,
-  receptionDesk: 1500,
+  receptionDesk: 2200,
   rug: 50,
   rugAlt: 50,
   shelf: 4900,
