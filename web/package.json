@@ -10,6 +10,7 @@
     "test": "vitest --run",
     "assets": "node scripts/assets/optimize.mjs",
     "bake": "node scripts/bake/bake-lightmaps.mjs",
+    "bake:ao": "node scripts/ao/bake-ao.mjs",
     "textures": "node scripts/textures/build.mjs"
   },
   "dependencies": {
