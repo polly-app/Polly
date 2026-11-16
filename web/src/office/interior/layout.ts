@@ -12,7 +12,7 @@
 //    aisle from the doors to the ring corridor with seating either side, in one of two arrangements.
 //  - The centre square (c11) is the Commons: a lounge, a communal table or a coffee island.
 //  - The other 7 cells get 3 desk pods, the kitchen, a glass meeting room, and two of lounge,
-//    focus booths, a library corner or a second meeting room, shuffled.
+//    focus pods, a library corner or a second meeting room, shuffled.
 //  - Each module picks its own variant: pod size (4 or 6 desks), which nook sits by the window,
 //    which rug.
 //
@@ -27,7 +27,7 @@
 
 import { mulberry32 } from "../world/noise";
 import { BODY_RADIUS, MAX_LEVEL } from "./dimensions";
-import { furnitureBlockers, place, type Rot } from "./furniture";
+import { furnitureBlockers, place, POD, type Rot } from "./furniture";
 import { insideOctagon, rectInsideOctagon, rectsOverlap } from "./geom";
 import { boundsOf } from "./footprint";
 import { isWalkableIn } from "./interiorWalkable";
@@ -171,6 +171,12 @@ function sofa(b: CellBuilder, u: number, v: number, rot: number): void {
   for (const s of [-0.5, 0.5]) b.seat(u + au * s, v + av * s, rot, 0.42, 0.1);
 }
 
+/** A focus pod open toward `rot`, centred at (u, v), with a seat on its bench. */
+function pod(b: CellBuilder, u: number, v: number, rot: number): void {
+  b.put("booth", u, v, rot);
+  b.seat(u, v, rot, POD.seat.y, POD.seat.z);
+}
+
 function armchair(b: CellBuilder, u: number, v: number, rot: number): void {
   b.put("armchair", u, v, rot);
   b.seat(u, v, rot, 0.44);
@@ -200,9 +206,9 @@ function windowNook(b: CellBuilder, rng: Rng): void {
     armchair(b, 1.2, 14.7, 3);
     b.put("coffeeTable", 0, 14.7, 1);
   } else {
-    // Two focus booths facing the glass, side by side.
-    b.put("booth", -0.65, 15.5, 2);
-    b.put("booth", 0.65, 15.5, 2);
+    // Two focus pods side by side, their backs to the glass, open toward the room.
+    pod(b, -0.65, 15.5, 2);
+    pod(b, 0.65, 15.5, 2);
   }
 }
 
@@ -321,15 +327,16 @@ function lounge(b: CellBuilder, box: Box, edge: boolean, rng: Rng): void {
 function focus(b: CellBuilder, box: Box, edge: boolean): void {
   b.type = "focus";
   if (edge) {
-    // A row of three booths down each side, facing in, and a sofa by the glass on the centre line.
+    // A row of three focus pods down each side, open toward the centre line, and a sofa by the
+    // glass on the centre line.
     for (const side of [-1, 1] as const)
-      for (let i = 0; i < 3; i++) b.put("booth", side * 3.6, box.v0 + 1.0 + i * 1.35, side > 0 ? 3 : 1);
+      for (let i = 0; i < 3; i++) pod(b, side * 3.6, box.v0 + 1.0 + i * 1.35, side > 0 ? 3 : 1);
     b.put("rugAlt", 0, 14.3, 1);
     sofa(b, 0, 15.75, 2);
     armchair(b, -1.6, 14.0, 1);
     armchair(b, 1.6, 14.0, 3);
   } else {
-    for (let i = 0; i < 3; i++) b.put("booth", box.u0 + 0.8 + i * 1.35, box.v1 - 0.7, 2);
+    for (let i = 0; i < 3; i++) pod(b, box.u0 + 0.8 + i * 1.35, box.v1 - 0.7, 2);
     armchair(b, box.u0 + 1.2, box.v0 + 2.2, 1);
     armchair(b, box.u0 + 1.2, box.v0 + 3.4, 1);
     cornerPlant(b);

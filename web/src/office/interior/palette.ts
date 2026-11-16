@@ -49,6 +49,7 @@ export type SurfaceRole =
   | "metal"
   | "lamp"
   | "booth"
+  | "gameTop"
   | "book"
   | "glass"
   | "panelDark"
@@ -112,6 +113,7 @@ export function buildPalette(theme: Theme): Palette {
       metal: hex("#2a2730"),
       lamp: pumpkin().lerp(new Color(brand.yellow), 0.3),
       booth: hex("#2a1a38"),
+      gameTop: hex("#1c2a3a"),
       book: hex("#5a2a20"),
       glass: mix(brand.purple, brand.white, 0.4),
       panelDark: hex("#120e16"),
@@ -161,7 +163,8 @@ export function buildPalette(theme: Theme): Palette {
     wood: hex("#a57c55"),
     metal: hex("#1f2023"),
     lamp: hex("#fffaf0"),
-    booth: hex("#4a5052"),
+    booth: hex("#5d7265"), // sage felt: the focus pods' upholstery
+    gameTop: hex("#24527a"), // a table-tennis table's blue
     book: hex("#8a5a4a"),
     glass: hex("#d7e8ee"),
     panelDark: hex("#2a2622"), // charcoal felt behind the slats, the door recess

@@ -11,7 +11,7 @@ import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js
 import { floorPatches, type Finish } from "./floorZones";
 import { growRect, insideOctagon, rectContains } from "./geom";
 import { type LiftFrame, liftFrameFor } from "./liftFrame";
-import { COLUMN, columnCentres } from "./shell";
+import { COLUMN, columnCentres, CORE_CLADDING } from "./shell";
 import { wallLineCorners } from "./panelPosts";
 import { plateFor, type Plate } from "./specialFloors";
 import { boxUV } from "./surfaces";
@@ -236,14 +236,14 @@ export function coreCladding(plate: Plate, height: number, doorTop: number): Cor
     // Flank from the recess edge to the Core's side.
     const a = s < 0 ? core.x0 : recess.x1 + 0.14;
     const b = s < 0 ? recess.x0 - 0.14 : core.x1;
-    dark.push(box(a, b, SKIRT.height, top, front, front + 0.012));
+    dark.push(box(a, b, SKIRT.height, top, front, front + CORE_CLADDING.backing));
     for (let x = a + SLAT.width / 2 + 0.02; x <= b - SLAT.width / 2 - 0.02 + 1e-9; x += SLAT.pitch * 0.8) {
-      slats.push(box(x - SLAT.width / 2, x + SLAT.width / 2, SKIRT.height + 0.02, top, front + 0.012, front + 0.05));
+      slats.push(box(x - SLAT.width / 2, x + SLAT.width / 2, SKIRT.height + 0.02, top, front + CORE_CLADDING.backing, front + CORE_CLADDING.depth));
     }
     // Skirting along the flank front and the Core's side face.
-    dark.push(box(a, b, 0, SKIRT.height, front, front + 0.05));
+    dark.push(box(a, b, 0, SKIRT.height, front, front + CORE_CLADDING.depth));
     const sx = s < 0 ? core.x0 - SKIRT.proud : core.x1;
-    dark.push(box(sx, sx + SKIRT.proud, 0, SKIRT.height, core.z0, front + 0.05));
+    dark.push(box(sx, sx + SKIRT.proud, 0, SKIRT.height, core.z0, front + CORE_CLADDING.depth));
     // The portal frame: a jamb on each side of the recess, proud of the slats.
     const jx = s < 0 ? recess.x0 : recess.x1;
     frame.push(box(jx - 0.14 * (s < 0 ? 1 : 0), jx + 0.14 * (s < 0 ? 0 : 1), 0, top, front - 0.02, front + 0.07));

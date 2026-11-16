@@ -72,7 +72,7 @@ Related specs: `hq-interior-lobby-lift-floors` (the First_Spec), `hq-ceo-office-
 2. THE Glass_Partition SHALL be drawn with slim aluminium mullions at most 1.5 m apart, a head rail, a base shoe and a band of frosted manifestation at eye height.
 3. THE glass material SHALL be a standard material with environment reflections, transparent and without a transmission pass.
 4. WHILE the Dollhouse is active, THE Glass_Partitions SHALL stay below the Cut_Plane and render without sorting errors against the floor and the furniture.
-5. THE focus booths SHALL be glass-fronted.
+5. THE focus booths SHALL be glass-fronted. *(Superseded by Requirement 8.1: the glass booths read as washrooms.)*
 
 ### Requirement 4: Richer shell
 
@@ -119,3 +119,14 @@ Related specs: `hq-interior-lobby-lift-floors` (the First_Spec), `hq-ceo-office-
 1. WHILE inside, THE Interior SHALL keep its own triangles (furniture, shell, decor and agents) under 3.5 million on every floor, and THE shell SHALL add at most 15 draw calls to a floor.
 2. THE shell SHALL draw each finish of a floor as one merged or instanced mesh.
 3. THE `pnpm typecheck` and `pnpm test` commands SHALL exit with code 0.
+
+### Requirement 8: Furniture that reads as furniture
+
+**User Story:** As a user walking the floors, I want every piece to look like real office furniture, sit cleanly in its place and leave room to walk, so that nothing looks like a washroom, a placeholder or a pile.
+
+#### Acceptance Criteria
+
+1. THE focus booths SHALL be upholstered acoustic pods, open at the front inside a frame, each with a cushioned bench, a ledge with a reading lamp and a light panel in the roof, and no glass; each pod's bench SHALL be a seat that agents can use.
+2. WHEN a piece hangs on a wall (the clock, framed art), THE piece SHALL hang from its back face on the surface in front of it (on the oak slats of the Core flanks, not the plaster behind them), so no part of it is sunk into the wall.
+3. THE Amenity floor game room SHALL hold a regulation table-tennis table (2.74 x 1.525 m, its top at 0.76 m, with net and lines) with run-off at both ends and seats to watch from on its long sides, and no arcade cabinets.
+4. THE CEO_Suite library corners either side of the Core SHALL each hold their bookcases and one reading chair with a side table, with at least 1 m of clear floor between the chair and the shelves, and no credenza wedged between the bookcases and the glass.

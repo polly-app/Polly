@@ -75,9 +75,9 @@ describe("Amenity floor content", () => {
     }
   });
 
-  it("has a game table, 4 arcade cabinets and a sofa", () => {
+  it("has a game table with seats to watch from, and a sofa", () => {
     expect(count(amenity, "gameTable")).toBe(1);
-    expect(count(amenity, "arcadeCabinet")).toBe(4);
+    expect(count(amenity, "sofa", "gameRoom") + count(amenity, "armchair", "gameRoom")).toBeGreaterThanOrEqual(2);
     expect(count(amenity, "sofa")).toBeGreaterThanOrEqual(1);
     expect(amenity.desks).toHaveLength(0);
   });

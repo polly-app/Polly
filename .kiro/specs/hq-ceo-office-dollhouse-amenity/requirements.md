@@ -287,7 +287,7 @@ The values below come from the clarify phase and from reading `world/Buildings.t
 1. THE Amenity_Floor SHALL contain three named zones, a cafeteria, meeting rooms and a game room, each a rectangle inside the Plate_1 octagon, with no two zones overlapping and no zone overlapping the Core or the Lift_Lobby.
 2. THE cafeteria zone SHALL contain at least one kitchen counter run, at least 3 dining tables and at least 12 chairs.
 3. THE meeting rooms zone SHALL contain at least 2 rooms, each with one meeting table and at least 4 chairs, separated by partition walls, with a doorway of at least 1.4 m clear width in each room.
-4. THE game room zone SHALL contain at least 1 game table, at least 2 arcade cabinets and at least 1 sofa.
+4. THE game room zone SHALL contain at least 1 game table and at least 2 seats (a sofa or armchairs) to watch from. *(Amended by `hq-interior-redesign` Requirement 8.3: the arcade cabinets were replaced by lounge seating.)*
 5. THE Amenity_Floor SHALL keep a clear aisle at least 3 m wide in front of the Lift_Lobby.
 6. THE Amenity_Floor SHALL have no Desk and no Desk_Id, and THE Office_Scene SHALL render no Interior_Agent on the Amenity_Floor.
 7. THE partition walls of the meeting rooms SHALL be listed as `walkable.blockers` of kind `"wall"` with a height, so that the interior camera ray test treats them as colliders.
