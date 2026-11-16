@@ -6,6 +6,7 @@
 // piece faces its local +z (rot 0 faces +z, 1 faces +x, 2 faces -z, 3 faces -x). Sizes come from
 // `FURNITURE_SIZE`, the single source of footprints.
 
+import { displayOn, featureBlockers, featureWall } from "./featureWalls";
 import { boundsOf } from "./footprint";
 import { furnitureBlockers, place, type Rot } from "./furniture";
 import { growRect, insideOctagon, rectContains, rectInsideOctagon, rectsOverlap } from "./geom";
@@ -13,7 +14,7 @@ import { liftFrame } from "./liftFrame";
 import { wallLineCorners } from "./panelPosts";
 import { clearHeight, columnBlockers, coreBlockers } from "./shell";
 import { AMENITY_LEVEL, CEO_LEVEL, isSpecialLevel, plateFor, PLATES, type SpecialLevel } from "./specialFloors";
-import type { Blocker, CellId, FloorLayout, Placement, Rect, SpecialZoneId } from "./types";
+import type { Blocker, CellId, Feature, FloorLayout, Placement, Rect, SpecialZoneId } from "./types";
 
 /** Height and thickness of the interior glass partitions of the Amenity floor. */
 export const PARTITION_HEIGHT = 2.7;
@@ -49,8 +50,10 @@ export function bigWindowSpan(): { x0: number; x1: number; z: number } {
  * CEO sits at the L-desk facing the lift, with a library wall of bookcases and a credenza in front
  * of the Big_Window behind. West: a large lounge (two leather sofas face to face on a big rug,
  * a lounge chair, side tables, lamps) facing the media wall, and a reading nook by the window.
- * East: a glass-walled meeting room, a coffee bar with stools by the window, and a credenza that
- * divides the meeting room from the library corner. Bookcases line both side faces of the Core.
+ * East: a glass-walled meeting room (its north wall painted deep green, with the display), a
+ * coffee bar with stools by the window, and a credenza that divides the meeting room from the
+ * library corner. Bookcases line both side faces of the Core. Plants only where they frame
+ * something: the desk and the lift.
  */
 function ceoFurniture(): Placement[] {
   const p = (type: Placement["type"], x: number, z: number, rot: Rot, cell: CellId, yaw?: number) => place(type, x, z, rot, cell, yaw);
@@ -70,20 +73,18 @@ function ceoFurniture(): Placement[] {
     p("bookcase", 2.3, 9.62, 2, "executive"),
     p("tallPlant", -3.6, 9.0, 0, "executive"),
     p("tallPlant", 3.6, 9.0, 0, "executive"),
-    // Arrival: the assistant's desk east of the aisle, a waiting bench west of it, plants at the Core.
+    // Arrival: the assistant's desk east of the aisle, a waiting bench west of it, plants framing the lift.
     p("desk", 3.3, -3.3, 3, "assistant"),
     p("monitor", 3.12, -3.3, 1, "assistant"),
     p("chair", 4.12, -3.3, 3, "assistant"),
     p("sofa", -3.3, -3.3, 1, "assistant"),
     p("tallPlant", -3.3, -5.2, 0, "common"),
     p("tallPlant", 3.3, -5.2, 0, "common"),
-    // On the walk from the lift to the desk: a sitting group on a big rug, framed by two planters.
+    // On the walk from the lift to the desk: a sitting group on a big rug.
     p("rugLarge", 0, 1.4, 0, "common"),
     p("coffeeTable", 0, 1.4, 0, "common"),
     p("armchair", -1.35, 1.4, 1, "common"),
     p("armchair", 1.35, 1.4, 3, "common"),
-    p("planter", -2.4, 1.4, 1, "common"),
-    p("planter", 2.4, 1.4, 1, "common"),
     // Lounge: two leather sofas face to face on a big rug, a lounge chair closing the group, side
     // tables at the sofa ends, all facing the media wall in front of the west glass.
     p("wallScreen", -10.03, 0, 1, "lounge"),
@@ -94,19 +95,15 @@ function ceoFurniture(): Placement[] {
     p("loungeChair", -4.15, 0, 3, "lounge", -Q),
     p("sideTable", -7.85, -1.75, 0, "lounge"),
     p("sideTable", -7.85, 1.75, 0, "lounge"),
-    p("plant", -9.2, -3.2, 0, "lounge"),
-    p("plant", -9.2, 3.2, 0, "lounge"),
-    // A planter dividing the lounge from the reading nook, and the nook by the window.
-    p("planter", -6.2, 3.7, 0, "common"),
+    // The reading nook by the window.
     p("rugAlt", -5.8, 6.1, 0, "common"),
     p("loungeChair", -6.9, 6.1, 1, "common", Q),
     p("loungeChair", -4.7, 6.1, 3, "common", -Q),
     p("sideTable", -5.8, 6.1, 0, "common"),
-    p("tallPlant", -6.4, 8.2, 0, "common"),
-    // The glass meeting room on the east side (its walls come from ceoPartitions).
-    p("rugAlt", 7.45, 0.9, 1, "boardroom"),
-    p("meetingTable", 7.45, 0.9, 1, "boardroom"),
-    p("credenza", 9.62, 0.9, 3, "boardroom"),
+    // The glass meeting room on the east side (its walls come from ceoPartitions): the table on
+    // the room's centre line, its far end toward the display on the north wall.
+    p("rugAlt", 7.45, BOARD_Z, 1, "boardroom"),
+    p("meetingTable", 7.45, BOARD_Z, 1, "boardroom"),
     // Coffee bar by the east window: a counter with three stools and a fridge.
     p("kitchenCounter", 6.6, 6.4, 3, "bar"),
     p("fridge", 6.6, 8.15, 3, "bar"),
@@ -118,20 +115,23 @@ function ceoFurniture(): Placement[] {
     p("bookcase", 4.23, -8.9, 1, "library"),
     p("bookcase", 4.23, -7.6, 1, "library"),
     p("credenza", -5.1, -9.82, 0, "library"),
-    p("tallPlant", -7.0, -7.9, 0, "library"),
     p("loungeChair", 6.4, -7.0, 0, "library", -0.6),
     p("sideTable", 7.4, -7.9, 0, "library"),
-    p("tallPlant", 5.4, -9.2, 0, "library"),
   ];
-  for (const z of [0.1, 0.9, 1.7]) {
-    out.push(p("chair", 6.47, z, 1, "boardroom"));
-    out.push(p("chair", 8.43, z, 3, "boardroom"));
+  for (const dz of [-0.8, 0, 0.8]) {
+    out.push(p("chair", 6.47, BOARD_Z + dz, 1, "boardroom"));
+    out.push(p("chair", 8.43, BOARD_Z + dz, 3, "boardroom"));
   }
-  out.push(p("chair", 7.45, -0.7, 0, "boardroom"));
-  out.push(p("chair", 7.45, 2.5, 2, "boardroom"));
+  out.push(p("chair", 7.45, BOARD_Z + 1.6, 2, "boardroom"));
   for (const z of [5.6, 6.4, 7.2]) out.push(p("stool", 5.75, z, 1, "bar"));
   return out;
 }
+
+/** Centre of the CEO meeting table: 1.6 m clear between its north end and the display. */
+const BOARD_Z = 1.1;
+
+/** The CEO meeting room's feature wall: its north glass wall clad deep green, the display on it. */
+const ceoFeatures = (): Feature[] => [featureWall(5.05, -1.8, 9.9, -1.8, PARTITION_HEIGHT + 0.02, "accentMeeting"), displayOn(7.45, -1.8, 0, 1)];
 
 /** The glass meeting room: north and south walls to the facade, a west wall with a 1.6 m door. */
 function ceoPartitions(): Blocker[] {
@@ -166,7 +166,8 @@ const wall = (x0: number, z0: number, x1: number, z1: number): Blocker => ({
 
 /**
  * Two glass meeting rooms on the west side: end walls, a cross wall and a door wall with two
- * 1.6 m doorways. Every wall is glass.
+ * 1.6 m doorways. Every wall is glass; the cross wall between the rooms is clad as their shared
+ * deep green feature wall, with a display on each face (amenityFeatures).
  */
 function amenityPartitions(): Blocker[] {
   const t = PARTITION_THICKNESS / 2;
@@ -200,13 +201,16 @@ function amenityFurniture(): Placement[] {
   add("tallPlant", -7.6, 6.2, 0, "cafeteria");
   add("tallPlant", 7.6, 6.2, 0, "cafeteria");
 
-  // Meeting rooms A (north) and B (south, mirrored): one table and six chairs each.
-  for (const [cell, zc] of [["meetingA", -2.5], ["meetingB", 2.5]] as const) {
-    add("meetingTable", -10.2, zc, 0, cell);
-    for (const x of [-11.0, -10.2, -9.4]) {
-      add("chair", x, zc - 0.95, 0, cell); // faces +z toward the table
-      add("chair", x, zc + 0.95, 2, cell); // faces -z toward the table
+  // Meeting rooms A (north) and B (south, mirrored): the table on the room's centre line, its end
+  // toward the display on the shared feature wall, three chairs a side and one at the far end.
+  for (const [cell, s] of [["meetingA", -1], ["meetingB", 1]] as const) {
+    const zc = s * AMENITY_TABLE_Z;
+    add("meetingTable", AMENITY_ROOM_X, zc, 1, cell);
+    for (const dz of [-0.8, 0, 0.8]) {
+      add("chair", AMENITY_ROOM_X - 0.98, zc + dz, 1, cell); // faces +x toward the table
+      add("chair", AMENITY_ROOM_X + 0.98, zc + dz, 3, cell); // faces -x toward the table
     }
+    add("chair", AMENITY_ROOM_X, zc + s * 1.6, s < 0 ? 0 : 2, cell);
   }
 
   // Game room: a table, four arcade cabinets along the east wall and a sofa.
@@ -222,15 +226,21 @@ function amenityFurniture(): Placement[] {
   add("armchair", 1.95, 0.7, 3, "common");
   add("tallPlant", -4.6, 3.6, 0, "common");
   add("tallPlant", 4.6, 3.6, 0, "common");
-  add("plant", -4.6, -2.6, 0, "common");
-  add("plant", 4.6, -2.6, 0, "common");
-  // Either side of the Core: planters along its side faces and a tall plant by the glass.
-  for (const s of [-1, 1]) {
-    add("planter", s * 4.5, -11.3, 1, "common");
-    add("tallPlant", s * 7.2, -11.6, 0, "common");
-  }
+  // Either side of the Core: a tall plant by the glass.
+  for (const s of [-1, 1]) add("tallPlant", s * 7.2, -11.6, 0, "common");
   return out;
 }
+
+/** The meeting rooms' centre line (x) and the distance of their tables' centres from the cross wall. */
+const AMENITY_ROOM_X = -9.95;
+const AMENITY_TABLE_Z = 2.75;
+
+/** The cross wall between the two meeting rooms, clad deep green, with a display facing each room. */
+const amenityFeatures = (): Feature[] => [
+  featureWall(-13.4, 0, DOOR_LINE_X - PARTITION_THICKNESS / 2, 0, PARTITION_HEIGHT + 0.02, "accentMeeting"),
+  displayOn(AMENITY_ROOM_X, 0, 0, -1),
+  displayOn(AMENITY_ROOM_X, 0, 0, 1),
+];
 
 const amenityZones = (): Zone[] => [
   { cell: "cafeteria", type: "cafeteria", rect: rect(-8, 5.3, 8, 12.6), approach: [0, 7.4] },
@@ -247,6 +257,7 @@ export function specialLayout(level: SpecialLevel): FloorLayout {
   if (!isSpecialLevel(level)) throw new RangeError(`specialLayout: level ${level} is not a special level`);
   const amenity = level === AMENITY_LEVEL;
   const furniture = amenity ? amenityFurniture() : ceoFurniture();
+  const features = amenity ? amenityFeatures() : ceoFeatures();
   const lift = liftFrame(level);
   return {
     level,
@@ -255,10 +266,17 @@ export function specialLayout(level: SpecialLevel): FloorLayout {
     furniture,
     desks: [],
     walkable: {
-      blockers: [...coreBlockers(lift, clearHeight(level)), ...columnBlockers(plateFor(level), clearHeight(level)), ...(amenity ? amenityPartitions() : ceoPartitions()), ...furnitureBlockers(furniture)],
+      blockers: [
+        ...coreBlockers(lift, clearHeight(level)),
+        ...columnBlockers(plateFor(level), clearHeight(level)),
+        ...(amenity ? amenityPartitions() : ceoPartitions()),
+        ...featureBlockers(features),
+        ...furnitureBlockers(furniture),
+      ],
       extensions: [],
     },
     liftLobby: { ...lift.liftLobby },
+    features,
   };
 }
 

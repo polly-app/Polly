@@ -1,8 +1,9 @@
 // Floor finishes, built once per theme and kept for the session: honed Carrara for the lobby,
-// carpet tiles for the office floors, herringbone oak for the CEO office, terrazzo for the Amenity
-// floor, oak planks and polished concrete for zone patches. Scanned finishes use CC0 maps (KTX2,
-// see interiorTextures.ts); a finish without its maps falls back to one drawn on a canvas. The
-// floor caps' UVs are their HQ-local metres, so each texture repeats every `tile` metres.
+// carpet tiles for the office floors, herringbone oak for the CEO office, polished concrete for the
+// Amenity floor and the office kitchens, oak planks and terrazzo for zone patches. Scanned
+// finishes use CC0 maps (KTX2, see interiorTextures.ts); a finish without its maps falls back to
+// one drawn on a canvas. The floor caps' UVs are their HQ-local metres, so each texture repeats
+// every `tile` metres.
 //
 // Small seeded variations (tile tone, plank length) keep a large drawn floor from looking printed.
 
@@ -21,7 +22,7 @@ const TILE_M = 4.8;
 const RES = 512;
 
 export const finishFor = (level: number): FloorFinish =>
-  level === 0 ? "stone" : level === AMENITY_LEVEL ? "terrazzo" : level === CEO_LEVEL ? "wood" : "carpet";
+  level === 0 ? "stone" : level === AMENITY_LEVEL ? "concrete" : level === CEO_LEVEL ? "wood" : "carpet";
 
 /**
  * Photographed finishes (Poly Haven and ambientCG, CC0), the metres one repeat covers, how bright
@@ -39,8 +40,9 @@ export const SCANNED: Record<Exclude<FloorFinish, "carpetDrawn">, Scan> = {
   terrazzo: { name: "terrazzo_white", tile: 0.8, roughness: 1.2, env: 0.7, glossy: true, ext: "webp", tint: 0.74, halloween: 0.3 },
   carpet: { name: "carpet_loop", tile: 1.2, roughness: 1, env: 0.25, glossy: false, ext: "webp", tint: 1.0, halloween: 0.45 },
   planks: { name: "oak_planks", tile: 2.0, roughness: 0.5, env: 0.55, glossy: false, ext: "webp", tint: 0.92, halloween: 0.35 },
-  // Polished concrete: about 0.3 (map mean 0.54), lifted to a light warm grey.
-  concrete: { name: "concrete_polished", tile: 2.4, roughness: 0.55, env: 0.75, glossy: true, ext: "webp", tint: 1.5, halloween: 0.5 },
+  // Polished concrete: about 0.3 (map mean 0.54), lifted to a light warm grey (the Amenity floor,
+  // the office kitchens).
+  concrete: { name: "concrete_polished", tile: 2.4, roughness: 0.55, env: 0.75, glossy: true, ext: "webp", tint: 2.1, halloween: 0.5 },
 };
 
 const css = (c: Color) => `#${c.getHexString()}`;

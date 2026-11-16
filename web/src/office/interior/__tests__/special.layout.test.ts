@@ -40,21 +40,21 @@ const FAULTS: Fault[] = [
     levels: [26, 27],
     apply: (l) => {
       const z = liftFrame(l.level).core.z0 + 1;
-      setFootprint(l, firstOf(l, "plant"), { x0: 2.75, z0: z - 0.25, x1: 3.25, z1: z + 0.25 });
+      setFootprint(l, firstOf(l, "tallPlant"), { x0: 2.75, z0: z - 0.25, x1: 3.25, z1: z + 0.25 });
     },
     message: /overlaps the Core/,
   },
   {
     name: "a footprint moved outside the octagon",
     levels: [26, 27],
-    apply: (l) => setFootprint(l, firstOf(l, "plant"), { x0: 29.75, z0: 9.75, x1: 30.25, z1: 10.25 }),
+    apply: (l) => setFootprint(l, firstOf(l, "tallPlant"), { x0: 29.75, z0: 9.75, x1: 30.25, z1: 10.25 }),
     message: /outside the plate octagon/,
   },
   {
     name: "two footprints made to overlap",
     levels: [26, 27],
     apply: (l) => {
-      const plants = l.furniture.flatMap((p, i) => (p.type === "plant" ? [i] : []));
+      const plants = l.furniture.flatMap((p, i) => (p.type === "tallPlant" ? [i] : []));
       setFootprint(l, plants[1], l.furniture[plants[0]].footprint as Rect);
     },
     message: /overlaps furniture block/,

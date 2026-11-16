@@ -15,7 +15,7 @@ import { COLUMN, columnCentres } from "./shell";
 import { wallLineCorners } from "./panelPosts";
 import { plateFor, type Plate } from "./specialFloors";
 import { boxUV } from "./surfaces";
-import type { FloorLayout, Rect } from "./types";
+import type { FeatureFinish, FloorLayout, Rect } from "./types";
 
 /** The soffit along the glass: how deep it reaches in and how far it drops. */
 export const SOFFIT = { depth: 0.8, drop: 0.32 } as const;
@@ -39,6 +39,30 @@ const merge = (parts: BufferGeometry[]): BufferGeometry | null => {
 
 const box = (x0: number, x1: number, y0: number, y1: number, z0: number, z1: number): BufferGeometry =>
   new BoxGeometry(x1 - x0, y1 - y0, z1 - z0).translate((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2);
+
+const features = new WeakMap<FloorLayout, Partial<Record<FeatureFinish, BufferGeometry>>>();
+
+/**
+ * The layout's feature walls and displays, one merged geometry per finish (UVs in metres, so the
+ * plaster's grain keeps its scale). Empty when the layout has none.
+ */
+export function featureGeometry(layout: FloorLayout): Partial<Record<FeatureFinish, BufferGeometry>> {
+  const hit = features.get(layout);
+  if (hit) return hit;
+  const groups = new Map<FeatureFinish, BufferGeometry[]>();
+  for (const f of layout.features ?? []) {
+    const list = groups.get(f.finish) ?? [];
+    list.push(box(f.rect.x0, f.rect.x1, f.y0, f.y1, f.rect.z0, f.rect.z1));
+    groups.set(f.finish, list);
+  }
+  const out: Partial<Record<FeatureFinish, BufferGeometry>> = {};
+  for (const [finish, parts] of groups) {
+    const g = merge(parts);
+    if (g) out[finish] = boxUV(g);
+  }
+  features.set(layout, out);
+  return out;
+}
 
 /** Rectangles under the slat rafts (no light fixtures there: the rafts carry their own glow). */
 export function raftRects(layout: FloorLayout): Rect[] {

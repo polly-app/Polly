@@ -131,6 +131,19 @@ export type Spot = {
   approach: [number, number];
 };
 
+/**
+ * The finish of a feature wall: the accent paint of a room kind (the meeting rooms' deep green,
+ * the kitchens' terracotta, the lobby's slate blue), or the black glass of a wall display.
+ */
+export type FeatureFinish = "accentMeeting" | "accentKitchen" | "accentLobby" | "display";
+
+/**
+ * A feature wall, or a display hung on one: an axis-aligned box from `y0` to `y1` above the floor,
+ * drawn by the shell. A feature wall either clads a glass partition (it encloses it, so the room
+ * reads as a solid painted end wall) or stands free; its blocker is in `walkable` like any wall's.
+ */
+export type Feature = { rect: Rect; y0: number; y1: number; finish: FeatureFinish };
+
 export type WalkableData = {
   blockers: Blocker[];
   /** Walkable rectangles outside the wall octagon (the entrance corridor). */
@@ -149,4 +162,6 @@ export type FloorLayout = {
   liftLobby: Rect;
   /** Where idle agents go: seats and standing spots, each reachable from the Lift_Lobby. */
   spots?: Spot[];
+  /** Painted feature walls and wall displays (see `Feature`). */
+  features?: Feature[];
 };

@@ -1,9 +1,11 @@
 // The one place that maps interior surface roles to colours. Everything else asks for a role.
 //
-// The default theme is a calm, modern office: pale stone and warm oak, charcoal metal, off-white
-// walls, with the brand colours kept for accents (sofas, rugs, lift trim, status lights) so the
-// building reads as Polly's without turning every surface purple. The Halloween theme takes the
-// same roles into a dark purple shell lit by pumpkin orange.
+// The default theme is a restrained modern office, as in an architect's render: off-white walls
+// and ceiling, warm oak, black metal (frames, legs, mullions), and one accent colour per kind of
+// room, painted on a single feature wall (featureWalls.ts): deep sage green in the meeting rooms,
+// terracotta in the kitchens, slate blue behind the lobby reception. Brand colours stay for the
+// status lights and the screens. The Halloween theme takes the same roles into a dark purple shell
+// lit by pumpkin orange.
 
 import { Color } from "three";
 import { brand } from "../../shared/brand";
@@ -51,7 +53,11 @@ export type SurfaceRole =
   | "glass"
   | "panelDark"
   | "bronze"
-  | "frost";
+  | "frost"
+  | "accentMeeting"
+  | "accentKitchen"
+  | "accentLobby"
+  | "screenOff";
 
 export type Palette = Record<SurfaceRole, Color>;
 
@@ -111,26 +117,31 @@ export function buildPalette(theme: Theme): Palette {
       panelDark: hex("#120e16"),
       bronze: pumpkin().multiplyScalar(0.45),
       frost: mix(brand.purple, brand.white, 0.25),
+      // The new layouts' feature walls and displays, in the theme's existing colours.
+      accentMeeting: hex("#3a1030"),
+      accentKitchen: pumpkin().multiplyScalar(0.35),
+      accentLobby: dusk(1.0),
+      screenOff: hex("#0d0b10"),
     };
   }
   return {
     floor: hex("#938e87"), // warm grey carpet tiles
     floorStone: hex("#e2ddd3"), // pale limestone
-    wall: hex("#e9e4dc"), // warm white plaster
-    ceiling: hex("#f4f2ed"),
-    core: hex("#e2dcd2"), // plaster on the Core
-    mullion: hex("#3a3b40"),
+    wall: hex("#ece8e1"), // off-white plaster
+    ceiling: hex("#f5f3ef"),
+    core: hex("#e7e2d9"), // plaster on the Core
+    mullion: hex("#1f2023"), // black metal frames
     sill: hex("#d9d3c8"),
     deskTop: hex("#d2b48c"), // light oak
-    deskLeg: hex("#2f3034"),
-    chair: hex("#34363c"),
-    monitor: hex("#1c1d21"),
+    deskLeg: hex("#1d1e21"), // black powder-coat
+    chair: hex("#2c2d31"),
+    monitor: hex("#16171a"),
     screen: mix(brand.blue, brand.white, 0.15),
-    sofa: mix(brand.purple, "#4f4c57", 0.93), // charcoal with a hint of the brand purple
-    sofaAlt: hex("#c9b9a0"),
+    sofa: hex("#4a4744"), // warm charcoal: the lounges' dark element
+    sofaAlt: hex("#cbbca4"), // oatmeal
     counter: hex("#f1eee8"),
     tableTop: hex("#c8a578"),
-    pot: hex("#3b3c40"),
+    pot: hex("#2a2b2e"), // black planters
     leaf: hex("#4f7a3a"),
     reception: hex("#6b4c36"), // walnut
     doorLeaf: hex("#a7abb0"), // brushed steel
@@ -146,9 +157,9 @@ export function buildPalette(theme: Theme): Palette {
     cabinet: hex("#8b6a4a"),
     felt: hex("#2f6b4f"),
     rug: hex("#8c8478"), // oatmeal wool
-    rugAlt: mix(brand.blue, "#6e737a", 0.9), // slate
+    rugAlt: hex("#5d6670"), // slate
     wood: hex("#a57c55"),
-    metal: hex("#2b2c30"),
+    metal: hex("#1f2023"),
     lamp: hex("#fffaf0"),
     booth: hex("#4a5052"),
     book: hex("#8a5a4a"),
@@ -156,6 +167,10 @@ export function buildPalette(theme: Theme): Palette {
     panelDark: hex("#2a2622"), // charcoal felt behind the slats, the door recess
     bronze: hex("#6e5a44"), // dark bronze portal frames
     frost: hex("#f4f6f6"), // frosted manifestation on the glass
+    accentMeeting: hex("#45604f"), // deep sage green
+    accentKitchen: hex("#a46e5a"), // terracotta
+    accentLobby: hex("#4e6273"), // slate blue
+    screenOff: hex("#0c0d10"),
   };
 }
 

@@ -11,7 +11,7 @@
       "themes": {
         "default": {
           "file": "office-default.webp",
-          "scale": 8.5576
+          "scale": 8.5589
         },
         "halloween": {
           "file": "office-halloween.webp",
@@ -20,8 +20,8 @@
       }
     },
     "lobby": {
-      "layoutKey": "21462a39",
-      "texel": 0.0433,
+      "layoutKey": "6d4b765c",
+      "texel": 0.0438,
       "size": [
         2048,
         1024
@@ -29,17 +29,17 @@
       "themes": {
         "default": {
           "file": "lobby-default.webp",
-          "scale": 8.5717
+          "scale": 8.4807
         },
         "halloween": {
           "file": "lobby-halloween.webp",
-          "scale": 2.2402
+          "scale": 2.3214
         }
       }
     },
     "amenity": {
-      "layoutKey": "e230d0f6",
-      "texel": 0.0471,
+      "layoutKey": "5fdadaa3",
+      "texel": 0.0478,
       "size": [
         1536,
         768
@@ -47,17 +47,17 @@
       "themes": {
         "default": {
           "file": "amenity-default.webp",
-          "scale": 8.6536
+          "scale": 7.8599
         },
         "halloween": {
           "file": "amenity-halloween.webp",
-          "scale": 1.529
+          "scale": 1.6135
         }
       }
     },
     "ceo": {
-      "layoutKey": "c25f5cd2",
-      "texel": 0.0387,
+      "layoutKey": "31bb27d7",
+      "texel": 0.0395,
       "size": [
         1536,
         768
@@ -65,11 +65,11 @@
       "themes": {
         "default": {
           "file": "ceo-default.webp",
-          "scale": 6.6646
+          "scale": 6.5652
         },
         "halloween": {
           "file": "ceo-halloween.webp",
-          "scale": 1.6316
+          "scale": 1.7168
         }
       }
     }

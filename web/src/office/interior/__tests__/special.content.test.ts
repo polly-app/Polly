@@ -24,7 +24,7 @@ describe("CEO office content", () => {
     expect(count(ceo, "kitchenCounter", "bar")).toBe(1);
     expect(count(ceo, "stool", "bar")).toBe(3);
     expect(count(ceo, "meetingTable", "boardroom")).toBe(1);
-    expect(count(ceo, "chair", "boardroom")).toBe(8);
+    expect(count(ceo, "chair", "boardroom")).toBe(7);
     expect(count(ceo, "bookcase")).toBeGreaterThanOrEqual(4);
     expect(count(ceo, "credenza")).toBeGreaterThanOrEqual(2);
     expect(count(ceo, "wallScreen")).toBe(1);

@@ -1,5 +1,6 @@
 // Where each floor finish goes: the base finish of a level and the zone patches laid over it
-// (wood under the social zones, terrazzo along the lobby walkway). Pure: no React, Three.js or
+// (wood under the social zones, polished concrete under the kitchens, terrazzo along the lobby
+// walkway). The Amenity floor is polished concrete throughout, with oak under its cafeteria. Pure: no React, Three.js or
 // DOM imports.
 
 import { growRect, clipRectToOctagon } from "./geom";
@@ -7,14 +8,16 @@ import { liftFrame } from "./liftFrame";
 import { AMENITY_LEVEL, CEO_LEVEL, plateFor } from "./specialFloors";
 import type { CellId, FloorLayout, Rect, ZoneType } from "./types";
 
-export type Finish = "stone" | "carpet" | "wood" | "terrazzo" | "planks";
+export type Finish = "stone" | "carpet" | "wood" | "terrazzo" | "planks" | "concrete";
 
 /** The finish of the floor cap of a level. */
 export const baseFinish = (level: number): Finish =>
-  level === 0 ? "stone" : level === AMENITY_LEVEL ? "terrazzo" : level === CEO_LEVEL ? "wood" : "carpet";
+  level === 0 ? "stone" : level === AMENITY_LEVEL ? "concrete" : level === CEO_LEVEL ? "wood" : "carpet";
 
 /** Office-floor zones laid in wood: the social ones. Work zones keep the carpet. */
 const SOCIAL: ReadonlySet<ZoneType> = new Set(["kitchen", "lounge", "library", "commons", "arrival", "cafeteria"]);
+/** Social zones laid in polished concrete instead of wood: the kitchens. */
+const CONCRETE: ReadonlySet<ZoneType> = new Set(["kitchen"]);
 
 /** How far a patch reaches past the pieces of its zone. */
 const MARGIN = 0.6;
@@ -75,7 +78,7 @@ export function floorPatches(layout: FloorLayout): Patch[] {
       continue;
     }
     const e = extentOf(layout, z.cell);
-    if (e) add("planks", intersect(growRect(e, MARGIN), z.rect));
+    if (e) add(CONCRETE.has(z.type) ? "concrete" : "planks", intersect(growRect(e, MARGIN), z.rect));
   }
   return out;
 }

@@ -6,7 +6,7 @@
 import { type Camera, Group, InstancedMesh, Mesh, MeshBasicMaterial, type Scene, type WebGLRenderer } from "three";
 import { bakedMaterialsFor, uploadLightmaps } from "./bake/lightmaps";
 import { floorMaterial, patchMaterial } from "./floorTextures";
-import { shellMaterial, type ShellMaterial } from "./shellMaterials";
+import { SHELL_MATERIALS, shellMaterial } from "./shellMaterials";
 import { kitFor } from "./furnitureKit";
 import { glassMaterial, glowMaterial, themedMaterial, UNIT_BOX } from "./sharedGfx";
 import { setInteriorTextureRenderer } from "./interiorTextures";
@@ -28,7 +28,9 @@ export async function prewarmInterior(gl: WebGLRenderer, scene: Scene, camera: C
     floorMaterial("terrazzo", theme),
     patchMaterial("planks", theme),
     patchMaterial("terrazzo", theme),
-    ...(["plaster", "ceiling", "soffit", "slats", "dark", "bronze", "glass", "frost", "glow", "column"] as ShellMaterial[]).map((k) => shellMaterial(theme, k)),
+    floorMaterial("concrete", theme),
+    patchMaterial("concrete", theme),
+    ...SHELL_MATERIALS.map((k) => shellMaterial(theme, k)),
     themedMaterial(theme, "core"),
     themedMaterial(theme, "wall"),
     themedMaterial(theme, "ceiling"),

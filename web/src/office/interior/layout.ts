@@ -13,8 +13,13 @@
 //  - The centre square (c11) is the Commons: a lounge, a communal table or a coffee island.
 //  - The other 7 cells get 3 desk pods, the kitchen, a glass meeting room, and two of lounge,
 //    focus booths, a library corner or a second meeting room, shuffled.
-//  - Each module picks its own variant: pod size (4 or 6 desks) and direction, which nook sits by
-//    the window, where the doors and plants go, which rug.
+//  - Each module picks its own variant: pod size (4 or 6 desks), which nook sits by the window,
+//    which rug.
+//
+// Composition, as in an architect's render: every module is symmetric about its cell's centre
+// line where it can be, desks stand in straight pods parallel to the cell's glass, a meeting room
+// has its table on its centre line, running from the centred door to the painted feature wall with
+// the display on it, a kitchen has a terracotta splashback, and a cell keeps at most one plant.
 //
 // Every module is written once in a cell frame (u across the cell, v outward from the tower
 // centre) and turned into place by quarter turns about the tower centre, so the four edge cells
@@ -27,9 +32,10 @@ import { insideOctagon, rectInsideOctagon, rectsOverlap } from "./geom";
 import { boundsOf } from "./footprint";
 import { isWalkableIn } from "./interiorWalkable";
 import { centreOf, liftFrame } from "./liftFrame";
+import { displayOn, featureBlockers, featureWall } from "./featureWalls";
 import { CELL_IDS, CELL_RECTS, clearHeight, columnBlockers, coreBlockers } from "./shell";
 import { PLATES } from "./specialFloors";
-import type { Blocker, Desk, DeskId, FloorLayout, FurnitureType, GridCellId, Placement, Rect, Spot, ZoneType } from "./types";
+import type { Blocker, Desk, DeskId, Feature, FeatureFinish, FloorLayout, FurnitureType, GridCellId, Placement, Rect, Spot, ZoneType } from "./types";
 
 type Q = 0 | 1 | 2 | 3;
 type Box = { u0: number; u1: number; v0: number; v1: number };
@@ -78,6 +84,7 @@ class CellBuilder {
   readonly walls: Blocker[] = [];
   readonly desks: Omit<Desk, "id" | "ordinal">[] = [];
   readonly spots: Omit<Spot, "approach">[] = [];
+  readonly features: Feature[] = [];
   type: ZoneType = "open";
   constructor(
     readonly cell: GridCellId,
@@ -128,6 +135,21 @@ class CellBuilder {
     this.spots.push({ x, z, yaw: yawOf(rot + this.q), pose: "stand", cell: this.cell });
   }
 
+  /** A painted feature wall on the frame line (u0, v0)-(u1, v1), cladding the glass wall there if any. */
+  feature(u0: number, v0: number, u1: number, v1: number, finish: FeatureFinish, height = GLASS_WALL_H + 0.02): void {
+    const [ax, az] = this.at(u0, v0);
+    const [bx, bz] = this.at(u1, v1);
+    this.features.push(featureWall(ax, az, bx, bz, height, finish));
+  }
+
+  /** A display on the feature wall through the frame point (u, v), facing the frame direction `rot`. */
+  display(u: number, v: number, rot: number): void {
+    const [fu, fv] = FWD[r4(rot)];
+    const [x, z] = this.at(u, v);
+    const [dx, dz] = this.at(fu, fv);
+    this.features.push(displayOn(x, z, dx, dz));
+  }
+
   /** A glass wall from (u0, v0) to (u1, v1), axis-aligned in the frame. */
   glass(u0: number, v0: number, u1: number, v1: number): void {
     const [ax, az] = this.at(u0, v0);
@@ -169,102 +191,81 @@ function deskPod(b: CellBuilder, cu: number, cv: number, n: 2 | 3, along: "u" | 
   }
 }
 
-/** A small nook by the window of an edge cell, in v from about 12.6 to OUTER. */
+/** A small nook by the window of an edge cell, in v from about 12.6 to OUTER, symmetric about u = 0. */
 function windowNook(b: CellBuilder, rng: Rng): void {
-  switch (pick(rng, ["chat", "booths", "reading"] as const)) {
-    case "chat":
-      b.put("rugAlt", 0, 14.7, 0);
-      armchair(b, -1.2, 14.7, 1);
-      armchair(b, 1.2, 14.7, 3);
-      b.put("coffeeTable", 0, 14.7, 1);
-      b.put("tallPlant", -3.5, 15.6, 0);
-      b.put("plant", 3.6, 15.7, 0);
-      break;
-    case "booths":
-      b.put("booth", -2.4, 15.5, 2);
-      b.put("booth", -1.0, 15.5, 2);
-      b.put("tallPlant", 1.0, 15.6, 0);
-      b.put("shelf", 3.0, 15.95, 2);
-      break;
-    case "reading":
-      b.put("shelf", -2.6, 15.95, 2);
-      b.put("shelf", -0.7, 15.95, 2);
-      armchair(b, 1.9, 14.6, 3);
-      b.put("plant", 3.6, 15.7, 0);
-      break;
+  if (rng() < 0.6) {
+    // Two armchairs face each other across a low table on a rug.
+    b.put("rugAlt", 0, 14.7, 0);
+    armchair(b, -1.2, 14.7, 1);
+    armchair(b, 1.2, 14.7, 3);
+    b.put("coffeeTable", 0, 14.7, 1);
+  } else {
+    // Two focus booths facing the glass, side by side.
+    b.put("booth", -0.65, 15.5, 2);
+    b.put("booth", 0.65, 15.5, 2);
   }
 }
+
+/** The one plant of an edge cell: a tall plant in its left corner by the glass. */
+const edgePlant = (b: CellBuilder) => b.put("tallPlant", -3.6, 15.75, 0);
+/** The one plant of a corner cell: a tall plant against the chamfer, clear of the corridors. */
+const cornerPlant = (b: CellBuilder) => b.put("tallPlant", 14.2, 10.6, 0);
 
 function desks(b: CellBuilder, box: Box, edge: boolean, rng: Rng): void {
   b.type = "deskPod";
   const n: 2 | 3 = rng() < 0.6 ? 2 : 3;
   if (edge) {
-    const along = rng() < 0.65 ? "u" : "v";
-    if (along === "u") {
-      deskPod(b, 0, box.v0 + 2.6, n, "u");
-      b.put("plant", n === 3 ? -3.9 : -3.0, box.v0 + 2.6, 0);
-      if (n === 2) b.put("plant", 3.0, box.v0 + 2.6, 0);
-      windowNook(b, rng);
-    } else {
-      const cv = box.v0 + 1.6 + n * 0.8;
-      deskPod(b, 0, cv, n, "v");
-      b.put("tallPlant", -3.4, box.v0 + 1.2, 0);
-      b.put("whiteboard", 3.0, cv, 3);
-      b.put("planter", 0, 15.95, 0);
-    }
+    // One straight pod parallel to the glass, centred on the cell, a nook by the window beyond.
+    deskPod(b, 0, box.v0 + 2.6, n, "u");
+    windowNook(b, rng);
+    edgePlant(b);
   } else {
+    // The pod on the cell's diagonal, its rows parallel to the neighbouring edge cells' pods.
     const c = (box.v0 + box.v1) / 2;
-    deskPod(b, c, c, n, rng() < 0.5 ? "u" : "v");
-    b.put("tallPlant", 14.2, 10.6, 0);
-    b.put("plant", 10.9, 14.0, 0);
+    deskPod(b, c, c, n, "u");
+    cornerPlant(b);
   }
 }
 
-function meeting(b: CellBuilder, box: Box, edge: boolean, rng: Rng): void {
+function meeting(b: CellBuilder, box: Box, edge: boolean): void {
   b.type = "meeting";
-  // A freestanding glass room with its door toward the Core.
-  const room: Box = edge ? { u0: -3.6, u1: 3.6, v0: box.v0 + 0.5, v1: box.v0 + 6.3 } : { u0: box.u0 + 0.3, u1: box.u1 - 0.3, v0: box.v0 + 0.3, v1: box.v1 - 0.3 };
+  // A freestanding glass room with its door centred on the wall toward the Core. The table runs on
+  // the room's centre line from the door to the far wall, the room's painted feature wall, with
+  // the display centred on it; chairs evenly along both long sides and one at the door end.
+  const room: Box = edge ? { u0: -3.0, u1: 3.0, v0: box.v0 + 0.5, v1: box.v0 + 6.3 } : { u0: box.u0 + 0.3, u1: box.u1 - 0.3, v0: box.v0 + 0.3, v1: box.v1 - 0.3 };
   const door = 1.4;
-  const shift = edge ? pick(rng, [-1.6, 0, 1.6]) : pick(rng, [-1.2, 0, 1.2]);
   const cu = (room.u0 + room.u1) / 2;
-  const d0 = cu + shift - door / 2;
-  const d1 = cu + shift + door / 2;
-  b.glass(room.u0, room.v0, d0, room.v0);
-  b.glass(d1, room.v0, room.u1, room.v0);
+  b.glass(room.u0, room.v0, cu - door / 2, room.v0);
+  b.glass(cu + door / 2, room.v0, room.u1, room.v0);
   b.glass(room.u0, room.v1, room.u1, room.v1);
   b.glass(room.u0, room.v0, room.u0, room.v1);
   b.glass(room.u1, room.v0, room.u1, room.v1);
-  // The table runs across the room, chairs round it, a whiteboard on the far wall.
-  const cv = (room.v0 + room.v1) / 2 - 0.2;
-  b.put("meetingTable", cu, cv, 0);
-  for (const du of [-0.8, 0, 0.8]) {
-    b.put("chair", cu + du, cv - 0.98, 0);
-    b.seat(cu + du, cv - 0.98, 0, 0.47, 0);
-    b.put("chair", cu + du, cv + 0.98, 2);
-    b.seat(cu + du, cv + 0.98, 2, 0.47, 0);
+  b.feature(room.u0, room.v1, room.u1, room.v1, "accentMeeting");
+  b.display(cu, room.v1, 2);
+  const cv = room.v1 - 2.75;
+  b.put("meetingTable", cu, cv, 1);
+  for (const dv of [-0.8, 0, 0.8]) {
+    b.put("chair", cu - 0.98, cv + dv, 1);
+    b.seat(cu - 0.98, cv + dv, 1, 0.47, 0);
+    b.put("chair", cu + 0.98, cv + dv, 3);
+    b.seat(cu + 0.98, cv + dv, 3, 0.47, 0);
   }
-  b.put("chair", cu - 1.6, cv, 1);
-  b.seat(cu - 1.6, cv, 1, 0.47, 0);
-  b.put("chair", cu + 1.6, cv, 3);
-  b.seat(cu + 1.6, cv, 3, 0.47, 0);
-  b.put("whiteboard", cu, room.v1 - 0.4, 2);
-  b.put("plant", room.u0 + 0.5, room.v1 - 0.5, 0);
-  if (edge) {
-    b.put("planter", -2.2, 15.95, 0);
-    b.put("planter", 2.2, 15.95, 0);
-  } else {
-    b.put("tallPlant", 14.2, 10.6, 0);
-  }
+  b.put("chair", cu, cv - 1.6, 0);
+  b.seat(cu, cv - 1.6, 0, 0.47, 0);
+  // One plant, in the corner beside the display.
+  b.put("tallPlant", room.u0 + 0.6, room.v1 - 0.8, 0);
 }
 
-function kitchen(b: CellBuilder, box: Box, edge: boolean, rng: Rng): void {
+function kitchen(b: CellBuilder, box: Box, edge: boolean): void {
   b.type = "kitchen";
   if (edge) {
-    // Counters and the fridge along the glass, an island with stools, two dining tables.
+    // Counters and the fridge along the glass in front of a terracotta splashback, an island with
+    // stools, and two dining tables either side of the centre line.
     const v = OUTER - 0.35;
     b.put("kitchenCounter", -1.2, v, 2);
     b.put("kitchenCounter", 1.2, v, 2);
     b.put("fridge", 2.85, v - 0.02, 2);
+    b.feature(-2.55, OUTER + 0.09, 3.3, OUTER + 0.09, "accentKitchen", 2.2);
     b.stand(-1.2, v - 0.85, 0);
     b.stand(0.9, v - 0.85, 0);
     b.put("kitchenCounter", 0, 12.9, 2);
@@ -280,12 +281,12 @@ function kitchen(b: CellBuilder, box: Box, edge: boolean, rng: Rng): void {
         b.seat(u + du, t + 0.8, 2, 0.47, 0);
       }
     }
-    b.put(rng() < 0.5 ? "tallPlant" : "plant", -3.6, 15.6, 0);
   } else {
     const v = box.v1 - 0.35;
     b.put("kitchenCounter", 7.6, v, 2);
     b.put("kitchenCounter", 10.0, v, 2);
     b.put("fridge", 11.65, v - 0.02, 2);
+    b.feature(6.3, box.v1 + 0.1, 12.1, box.v1 + 0.1, "accentKitchen", 2.2);
     b.stand(7.6, v - 0.85, 0);
     b.stand(10.0, v - 0.85, 0);
     const c = 9.4;
@@ -296,7 +297,6 @@ function kitchen(b: CellBuilder, box: Box, edge: boolean, rng: Rng): void {
       b.put("chair", c + du, 9.8, 2);
       b.seat(c + du, 9.8, 2, 0.47, 0);
     }
-    b.put("tallPlant", 14.2, 10.6, 0);
   }
 }
 
@@ -311,33 +311,28 @@ function lounge(b: CellBuilder, box: Box, edge: boolean, rng: Rng): void {
   armchair(b, u - 1.75, v - 0.1, 1);
   armchair(b, u + 1.75, v - 0.1, 3);
   if (edge) {
-    b.put("tallPlant", -3.5, box.v0 + 0.8, 0);
-    b.put("shelf", 3.95, v + 0.2, 3);
     windowNook(b, rng);
+    edgePlant(b);
   } else {
-    b.put("tallPlant", 14.2, 10.6, 0);
-    b.put("plant", u - 2.6, v + 2.6, 0);
+    cornerPlant(b);
   }
 }
 
-function focus(b: CellBuilder, box: Box, edge: boolean, rng: Rng): void {
+function focus(b: CellBuilder, box: Box, edge: boolean): void {
   b.type = "focus";
   if (edge) {
-    const side = rng() < 0.5 ? -1 : 1;
-    for (let i = 0; i < 3; i++) b.put("booth", side * 3.6, box.v0 + 1.0 + i * 1.35, side > 0 ? 3 : 1);
-    b.put("shelf", -side * 3.95, box.v0 + 2.2, side > 0 ? 1 : 3);
-    armchair(b, -side * 1.0, box.v0 + 3.2, side > 0 ? 3 : 1);
-    b.put("plant", -side * 1.0, box.v0 + 4.2, 0);
+    // A row of three booths down each side, facing in, and a sofa by the glass on the centre line.
+    for (const side of [-1, 1] as const)
+      for (let i = 0; i < 3; i++) b.put("booth", side * 3.6, box.v0 + 1.0 + i * 1.35, side > 0 ? 3 : 1);
     b.put("rugAlt", 0, 14.3, 1);
     sofa(b, 0, 15.75, 2);
-    b.put("tallPlant", -3.5, 15.6, 0);
-    b.put("tallPlant", 3.5, 15.6, 0);
+    armchair(b, -1.6, 14.0, 1);
+    armchair(b, 1.6, 14.0, 3);
   } else {
     for (let i = 0; i < 3; i++) b.put("booth", box.u0 + 0.8 + i * 1.35, box.v1 - 0.7, 2);
     armchair(b, box.u0 + 1.2, box.v0 + 2.2, 1);
     armchair(b, box.u0 + 1.2, box.v0 + 3.4, 1);
-    b.put("shelf", box.u1 - 0.4, (box.v0 + box.v1) / 2 - 0.6, 3);
-    b.put("tallPlant", 14.2, 10.6, 0);
+    cornerPlant(b);
   }
 }
 
@@ -350,24 +345,21 @@ function library(b: CellBuilder, box: Box, edge: boolean, rng: Rng): void {
     armchair(b, -1.9, 11.7, 1);
     armchair(b, 1.9, 11.7, 3);
     b.put("coffeeTable", 0, 11.9, 0);
-    b.put("planter", -2.6, box.v0 + 0.7, 0);
-    b.put("planter", 2.6, box.v0 + 0.7, 0);
   } else {
     b.put("shelf", box.u0 + 1.1, box.v1 - 0.35, 2);
     b.put("shelf", box.u0 + 3.0, box.v1 - 0.35, 2);
-    b.put("shelf", box.u1 - 0.35, box.v0 + 1.4, 3);
     b.put("rugAlt", 9.2, 9.4, 0);
     armchair(b, 8.2, 9.2, 1);
     armchair(b, 10.2, 9.2, 3);
     b.put("coffeeTable", 9.2, 9.2, 1);
-    b.put("tallPlant", 14.2, 10.6, 0);
+    cornerPlant(b);
   }
 }
 
 /**
  * The arrival lounge in front of the lift doors (cell c10; in its frame v runs from the ring
  * corridor at 6.3 to the Core front at 12.5). The aisle |u| < 1.6 stays clear from the doors to
- * the ring, with a rug in it, and seating faces in from either side.
+ * the ring, with a rug in it, and seating faces in from either side, framed by two tall plants.
  */
 function arrival(b: CellBuilder, rng: Rng): void {
   b.type = "arrival";
@@ -377,26 +369,23 @@ function arrival(b: CellBuilder, rng: Rng): void {
   if (rng() < 0.5) {
     sofa(b, -3.55, 9.0, 1);
     sofa(b, 3.55, 9.0, 3);
-    b.put("planter", -3.6, 11.5, 1);
-    b.put("planter", 3.6, 11.5, 1);
   } else {
     armchair(b, -3.4, 8.3, 1);
     armchair(b, -3.4, 9.6, 1);
     armchair(b, 3.4, 8.3, 3);
     armchair(b, 3.4, 9.6, 3);
-    b.put("shelf", -3.95, 11.45, 1);
-    b.put("shelf", 3.95, 11.45, 3);
   }
 }
 
 /**
  * The Commons in the centre square (cell c11, the plain local frame): the first thing seen when
- * the lift doors open. Its pieces stay within |x|, |z| <= 3.9, so the ring corridor stays clear.
+ * the lift doors open. Its pieces stay within |x|, |z| <= 3.9, so the ring corridor stays clear;
+ * two tall plants frame it on the far side.
  */
 function commons(b: CellBuilder, rng: Rng): void {
   b.type = "commons";
   const c = COMMONS_HALF - 0.45;
-  for (const [x, z] of [[-c, -c], [c, -c], [-c, c], [c, c]] as const) b.put("tallPlant", x, z, 0);
+  for (const x of [-c, c]) b.put("tallPlant", x, c, 0);
   switch (pick(rng, ["lounge", "table", "coffee"] as const)) {
     case "lounge":
       b.put(rng() < 0.5 ? "rug" : "rugAlt", 0, 0, 1);
@@ -414,7 +403,6 @@ function commons(b: CellBuilder, rng: Rng): void {
         b.put("chair", x, 0.8, 2);
         b.seat(x, 0.8, 2, 0.47, 0);
       }
-      b.put("planter", 0, 2.6, 0);
       break;
     case "coffee":
       // A coffee island with stools on its far side, and two lounge chairs round a low table.
@@ -499,6 +487,7 @@ export function layoutFloor(seed: number, level: number): FloorLayout {
 
   const furniture = builders.flatMap((b) => b.items);
   const walls = builders.flatMap((b) => b.walls);
+  const features = builders.flatMap((b) => b.features);
   const height = clearHeight(level);
   const base: FloorLayout = {
     level,
@@ -509,8 +498,9 @@ export function layoutFloor(seed: number, level: number): FloorLayout {
     }),
     furniture,
     desks: [],
-    walkable: { blockers: [...coreBlockers(LIFT, height), ...columnBlockers(PLATES[0], height), ...walls, ...furnitureBlockers(furniture)], extensions: [] },
+    walkable: { blockers: [...coreBlockers(LIFT, height), ...columnBlockers(PLATES[0], height), ...walls, ...featureBlockers(features), ...furnitureBlockers(furniture)], extensions: [] },
     liftLobby: { ...LIFT.liftLobby },
+    features,
   };
 
   // Desks, numbered through the pods nearest the lift first.

@@ -6,8 +6,10 @@
 // Bake types: the lobby (level 0), the office floors (1 to 25, which share one shell: their
 // furniture differs per floor and is not baked; FloorShade gives it contact shadows), the Amenity
 // floor (26) and the CEO office (27). Only geometry that is the same on every floor of a type is
-// baked: floor and ceiling caps, soffit, corner columns, the Core and its cladding, sills and the
-// ceiling rafts. Furniture, partitions and the lift are not.
+// baked: floor and ceiling caps, soffit, corner columns, the Core and its cladding, sills, the
+// ceiling rafts and, on the lobby and the special floors (whose layouts are fixed), the painted
+// feature walls and their displays. Furniture, partitions and the lift are not, nor the office
+// floors' feature walls (they move with the seeded meeting rooms and kitchens).
 
 import type { BufferGeometry } from "three";
 import { HQ_SEED_DEFAULT } from "../dimensions";
@@ -15,11 +17,11 @@ import { baseFinish, type Finish } from "../floorZones";
 import { layoutFor } from "../layouts";
 import { paletteFor } from "../palette";
 import { octagonPlate, sillGeometry } from "../shellGeometry";
-import { columnGeometry, coreCladding, coreGeometry, raftGeometry, soffitGeometry } from "../shellFinish";
+import { columnGeometry, coreCladding, coreGeometry, featureGeometry, raftGeometry, soffitGeometry } from "../shellFinish";
 import { clearHeight } from "../shell";
 import { AMENITY_LEVEL, CEO_LEVEL, plateFor } from "../specialFloors";
 import type { Theme } from "../themes";
-import type { FloorLayout } from "../types";
+import type { FeatureFinish, FloorLayout } from "../types";
 import { buildFixtures, type LightRole } from "./fixtures";
 import { type PlaneMap, unwrap } from "./unwrap";
 
@@ -37,7 +39,10 @@ export const ATLAS: Record<BakeType, [number, number]> = { lobby: [2048, 1024], 
 export const DOOR_TOP = 2.6;
 
 /** The baked parts of a shell, by the material the app draws them with. */
-export type PartId = "floor" | "ceiling" | "soffit" | "columns" | "core" | "cladSlats" | "cladDark" | "cladFrame" | "sills" | "raftSlats";
+export type PartId = "floor" | "ceiling" | "soffit" | "columns" | "core" | "cladSlats" | "cladDark" | "cladFrame" | "sills" | "raftSlats" | FeatureFinish;
+
+/** The feature finishes, in the order their parts are baked. */
+const FEATURES: readonly FeatureFinish[] = ["accentMeeting", "accentKitchen", "accentLobby", "display"];
 
 export type BakedPart = { id: PartId; geometry: BufferGeometry };
 export type BakedShell = {
@@ -55,7 +60,7 @@ export type BakedShell = {
 };
 
 /** Thin parts get fewer texels: slats are 4 cm wide and lit almost evenly along their length. */
-const DENSITY: Partial<Record<PartId, number>> = { ceiling: 0.75, soffit: 0.75, cladSlats: 0.5, raftSlats: 0.35, cladFrame: 0.6 };
+const DENSITY: Partial<Record<PartId, number>> = { ceiling: 0.75, soffit: 0.75, cladSlats: 0.5, raftSlats: 0.35, cladFrame: 0.6, display: 0.4 };
 
 /**
  * The baked shell of a type. `texel` (metres per texel) comes from the manifest at run time, so the
@@ -82,6 +87,8 @@ export function bakedShell(type: BakeType, texel?: number): BakedShell {
     ["cladFrame", clad.frame],
     ["sills", sills],
     ["raftSlats", rafts.slats],
+    // Fixed layouts only: the office floors' feature walls differ per floor.
+    ...FEATURES.map((f): [PartId, BufferGeometry | null] => [f, type === "office" ? null : (featureGeometry(layout)[f] ?? null)]),
   ];
   const present = source.filter((s): s is [PartId, BufferGeometry] => s[1] !== null);
   const [w, h] = ATLAS[type];
@@ -148,8 +155,8 @@ const lin = (c: { r: number; g: number; b: number }, k = 1): Rgb => [c.r * k, c.
 
 /** Average linear albedo of each finish's texture as the app draws it (measured from the scans). */
 const FLOOR_ALBEDO: Record<Theme, Record<Finish, Rgb>> = {
-  default: { stone: [0.52, 0.49, 0.45], carpet: [0.27, 0.26, 0.24], wood: [0.2, 0.15, 0.11], terrazzo: [0.5, 0.49, 0.46], planks: [0.3, 0.22, 0.15] },
-  halloween: { stone: [0.18, 0.17, 0.16], carpet: [0.03, 0.025, 0.04], wood: [0.08, 0.06, 0.045], terrazzo: [0.2, 0.2, 0.19], planks: [0.1, 0.08, 0.06] },
+  default: { stone: [0.52, 0.49, 0.45], carpet: [0.27, 0.26, 0.24], wood: [0.2, 0.15, 0.11], terrazzo: [0.5, 0.49, 0.46], planks: [0.3, 0.22, 0.15], concrete: [0.24, 0.235, 0.22] },
+  halloween: { stone: [0.18, 0.17, 0.16], carpet: [0.03, 0.025, 0.04], wood: [0.08, 0.06, 0.045], terrazzo: [0.2, 0.2, 0.19], planks: [0.1, 0.08, 0.06], concrete: [0.056, 0.055, 0.052] },
 };
 
 /** The bake's diffuse colour of each part (linear), so light bounces with the right tint. */
@@ -175,5 +182,11 @@ export function partAlbedo(type: BakeType, id: PartId, theme: Theme): Rgb {
       return lin(p.bronze, 0.4);
     case "sills":
       return lin(p.sill);
+    case "accentMeeting":
+    case "accentKitchen":
+    case "accentLobby":
+      return lin(p[id]);
+    case "display":
+      return lin(p.screenOff);
   }
 }

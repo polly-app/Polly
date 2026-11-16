@@ -1,17 +1,19 @@
 // The hand-authored lobby (level 0). Walking in from the plaza, the lift is straight ahead at the
 // far end of a clear walkway, set in the Core on the back face under the lit Polly wordmark.
-// Along the way: a welcome rug with the floor directory beside it, the walnut reception on the
-// left with its receptionist, a waiting lounge on the right, planters lining the walkway, a
-// reading lounge in front of open bookshelves on the left and a coffee point on the right, and
-// two window lounges looking out of the back glass either side of the Core. Pure and
-// deterministic: no seed.
+// The plan is symmetric about the walkway: a welcome rug with the floor directory beside it; the
+// walnut reception on the left in front of a slate blue backdrop wall, mirrored on the right by
+// the waiting lounge facing a media wall (the same wall, with a display); planters lining the
+// walkway; a reading lounge in front of open bookshelves on the left and a coffee point in front
+// of the same shelves on the right; and two window lounges looking out of the back glass either
+// side of the Core. Pure and deterministic: no seed.
 
 import { ENTRANCE, ENTRANCE_CORRIDOR } from "./dimensions";
+import { displayOn, featureBlockers, featureWall } from "./featureWalls";
 import { furnitureBlockers, type Rot, place } from "./furniture";
 import { liftFrame } from "./liftFrame";
 import { CELL_IDS, CELL_RECTS, clearHeight, columnBlockers, coreBlockers } from "./shell";
 import { plateFor } from "./specialFloors";
-import type { Blocker, FloorLayout, Placement, Rect } from "./types";
+import type { Blocker, Feature, FloorLayout, Placement, Rect } from "./types";
 
 /** Thickness of the jamb blockers on the facade and porch lines. */
 const THIN = 0.2;
@@ -20,6 +22,9 @@ const wall = (rect: Rect): Blocker => ({ rect, height: clearHeight(0), kind: "wa
 
 /** Where the receptionist stands, behind the reception desk, facing the entrance. */
 export const RECEPTIONIST: { x: number; z: number; yaw: number } = { x: -9, z: 9.45, yaw: 0 };
+
+/** The line of the two backdrop walls either side of the walkway, their reach and height. */
+const BACKDROP = { z: 8.5, x0: 5.8, x1: 12.2, height: 3.2 } as const;
 
 /** The walkway from the doorway to the lift, kept clear of furniture. */
 export const LOBBY_WALKWAY: Rect = { x0: -2.4, z0: liftFrame(0).liftLobby.z1, x1: 2.4, z1: 16.9 };
@@ -33,17 +38,14 @@ function lobbyFurniture(): Placement[] {
     p("planter", -6.5, 15.9),
     p("planter", 6.5, 15.9),
     p("kiosk", 3.4, 12.6),
-    // Reception, on the left.
+    // Reception, on the left, in front of its backdrop wall.
     p("receptionDesk", -9, 10.5),
-    p("tallPlant", -11.4, 10.6),
-    p("plant", -6.4, 10.5),
-    // Waiting lounge, on the right.
-    p("rugAlt", 9.4, 10.6),
-    p("sofa", 9.4, 12.15, 2),
-    p("armchair", 7.45, 10.4, 1),
-    p("armchair", 11.35, 10.4, 3),
-    p("coffeeTable", 9.4, 10.5),
-    p("tallPlant", 13.6, 7.2),
+    // Waiting lounge, on the right, facing the media wall.
+    p("rugAlt", 9, 10.6),
+    p("sofa", 9, 12.15, 2),
+    p("armchair", 7.05, 10.4, 1),
+    p("armchair", 10.95, 10.4, 3),
+    p("coffeeTable", 9, 10.5),
     // Planters line the walkway to the lift.
     p("planter", -3.2, 5.6, 1),
     p("planter", 3.2, 5.6, 1),
@@ -58,20 +60,22 @@ function lobbyFurniture(): Placement[] {
     p("armchair", -11.3, -0.9, 1),
     p("armchair", -6.9, -0.9, 3),
     p("coffeeTable", -9.1, -1.2),
-    p("tallPlant", -13.0, -2.6),
-    // Coffee point on the right: a counter against the shelves, stools, two tables.
+    // Coffee point on the right, the mirror of the reading lounge: a counter centred on the same
+    // shelves, three stools, two tables.
     p("shelf", 7.2, -4.4),
     p("shelf", 9.1, -4.4),
     p("shelf", 11.0, -4.4),
-    p("kitchenCounter", 8.4, -3.75),
-    p("fridge", 10.2, -3.77),
-    p("stool", 7.6, -2.95, 2),
-    p("stool", 8.4, -2.95, 2),
-    p("stool", 9.2, -2.95, 2),
-    p("diningTable", 7.9, 0.4),
-    p("diningTable", 11.0, 0.4),
+    p("kitchenCounter", 9.1, -3.75),
+    p("stool", 8.3, -2.95, 2),
+    p("stool", 9.1, -2.95, 2),
+    p("stool", 9.9, -2.95, 2),
+    p("diningTable", 7.55, 0.4),
+    p("diningTable", 10.65, 0.4),
+    // A tall plant at the outer end of each lounge.
+    p("tallPlant", -13.0, -2.6),
+    p("tallPlant", 13.0, -2.6),
   ];
-  for (const x of [7.9, 11.0])
+  for (const x of [7.55, 10.65])
     for (const dx of [-0.42, 0.42]) {
       out.push(p("chair", x + dx, -0.4, 0));
       out.push(p("chair", x + dx, 1.2, 2));
@@ -86,6 +90,19 @@ function lobbyFurniture(): Placement[] {
     out.push(p("tallPlant", s * 5.2, -11.6));
   }
   return out;
+}
+
+/**
+ * The lobby's feature walls: a slate blue backdrop behind the reception and its mirror behind the
+ * waiting lounge, which carries a display facing the sofa.
+ */
+function lobbyFeatures(): Feature[] {
+  const { z, x0, x1, height } = BACKDROP;
+  return [
+    featureWall(-x1, z, -x0, z, height, "accentLobby"),
+    featureWall(x0, z, x1, z, height, "accentLobby"),
+    displayOn(9, z, 0, 1),
+  ];
 }
 
 /** Jamb blockers: the facade and porch-front lines are solid except for the 4 m doorway. */
@@ -113,6 +130,7 @@ function entranceJambs(): Blocker[] {
 
 export function lobbyLayout(): FloorLayout {
   const furniture = lobbyFurniture();
+  const features = lobbyFeatures();
   const lift = liftFrame(0);
   return {
     level: 0,
@@ -121,9 +139,10 @@ export function lobbyLayout(): FloorLayout {
     furniture,
     desks: [],
     walkable: {
-      blockers: [...coreBlockers(lift, clearHeight(0)), ...columnBlockers(plateFor(0), clearHeight(0)), ...entranceJambs(), ...furnitureBlockers(furniture)],
+      blockers: [...coreBlockers(lift, clearHeight(0)), ...columnBlockers(plateFor(0), clearHeight(0)), ...entranceJambs(), ...featureBlockers(features), ...furnitureBlockers(furniture)],
       extensions: [ENTRANCE_CORRIDOR],
     },
     liftLobby: { ...lift.liftLobby },
+    features,
   };
 }

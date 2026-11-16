@@ -92,10 +92,10 @@ function on(p: FloorLayout["furniture"][number], name: DecorName, a: number, b: 
 }
 
 /**
- * The CEO suite's styling: lamps on the desks and the credenza behind the CEO, objects and books
- * on the credenzas with art leaning on them, books and vases in the bookcases, art on the Core's
- * side faces above the bookcases, plants on the side and coffee tables, floor lamps by the sofas
- * and the reading chairs, pendants over the coffee bar.
+ * The CEO suite's styling, kept sparse so each piece reads: lamps on the desks and the credenza
+ * behind the CEO, one object pair on each other credenza (art leaning on the library's), books
+ * and a vase in the bookcases, art on the Core's side faces above the bookcases, a plant or a vase
+ * on the side tables, books on the coffee tables, a floor lamp by each sofa, pendants over the bar.
  */
 function ceoDecor(layout: FloorLayout, props: DecorProp[], cords: Cord[], ceiling: number): void {
   const shelves = [0.47, 0.92, 1.37];
@@ -120,9 +120,8 @@ function ceoDecor(layout: FloorLayout, props: DecorProp[], cords: Cord[], ceilin
           break;
         }
         props.push(on(p, "bust", -0.62, 0, p.height, 0.4));
-        props.push(on(p, "books", 0.05, 0.02, p.height));
         props.push(on(p, "vase_brass", 0.68, 0, p.height));
-        if (p.cell === "library" || p.cell === "boardroom") props.push(on(p, "art_2", 0.05, -0.12, p.height, 0));
+        if (p.cell === "library") props.push(on(p, "art_2", 0.05, -0.12, p.height, 0));
         break;
       case "bookcase": {
         // Books in two cubes and a vase in a third, a different pick per bookcase.
@@ -135,11 +134,9 @@ function ceoDecor(layout: FloorLayout, props: DecorProp[], cords: Cord[], ceilin
       }
       case "sideTable":
         props.push(on(p, p.cell === "lounge" ? "plant_pot" : "vase_2", 0, 0, p.height));
-        if (p.cell !== "lounge") props.push(on(p, "floor_lamp", 0.1, 0.55, 0));
         break;
       case "coffeeTable":
-        props.push(on(p, "plant_pot", 0.25, 0, p.height));
-        props.push(on(p, "books", -0.25, 0, p.height, 0.3));
+        props.push(on(p, "books", 0, 0, p.height, 0.3));
         break;
       case "leatherSofa":
         props.push(on(p, "floor_lamp", 1.32, 0.1, 0));

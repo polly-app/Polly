@@ -141,11 +141,16 @@ export function shellPartMaterial(id: PartId, level: number, theme: Theme): Mate
       return shellMaterial(theme, "bronze");
     case "sills":
       return themedMaterial(theme, "sill");
+    case "accentMeeting":
+    case "accentKitchen":
+    case "accentLobby":
+    case "display":
+      return shellMaterial(theme, id);
   }
 }
 
 /** The zone patch finishes laid over the floors (floorZones.ts). */
-const PATCHES: readonly FloorFinish[] = ["planks", "terrazzo"];
+const PATCHES: readonly FloorFinish[] = ["planks", "terrazzo", "concrete"];
 
 /** Every baked material of a theme, for the interior prewarm (programs compiled before entry). */
 export function bakedMaterialsFor(theme: Theme): Material[] {

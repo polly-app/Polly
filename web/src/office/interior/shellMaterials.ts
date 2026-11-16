@@ -9,7 +9,39 @@ import { paletteFor } from "./palette";
 import { onInteriorEnvMap, surfaceMaterial, textureUrl, tilingTexture } from "./surfaces";
 import type { Theme } from "./themes";
 
-export type ShellMaterial = "plaster" | "ceiling" | "soffit" | "slats" | "dark" | "bronze" | "glass" | "frost" | "glow" | "column";
+export type ShellMaterial =
+  | "plaster"
+  | "ceiling"
+  | "soffit"
+  | "slats"
+  | "dark"
+  | "bronze"
+  | "glass"
+  | "frost"
+  | "glow"
+  | "column"
+  | "accentMeeting"
+  | "accentKitchen"
+  | "accentLobby"
+  | "display";
+
+/** Every shell material, for the prewarm. */
+export const SHELL_MATERIALS: readonly ShellMaterial[] = [
+  "plaster",
+  "ceiling",
+  "soffit",
+  "slats",
+  "dark",
+  "bronze",
+  "glass",
+  "frost",
+  "glow",
+  "column",
+  "accentMeeting",
+  "accentKitchen",
+  "accentLobby",
+  "display",
+];
 
 /** Metres covered by one repeat of the ceiling tile texture (4 x 4 tiles of 600 mm). */
 const CEILING_TILE_M = 2.4;
@@ -69,8 +101,13 @@ function build(theme: Theme, kind: ShellMaterial): MeshStandardMaterial | MeshBa
   const dim = theme === "halloween";
   switch (kind) {
     case "plaster":
-    case "column": {
-      const m = new MeshStandardMaterial({ color: kind === "column" ? p.wall : p.core, roughness: 0.92, metalness: 0, envMapIntensity: 0.55 });
+    case "column":
+    case "accentMeeting":
+    case "accentKitchen":
+    case "accentLobby": {
+      // Feature walls are the same matte plaster (the same shader program), painted.
+      const color = kind === "plaster" ? p.core : kind === "column" ? p.wall : p[kind];
+      const m = new MeshStandardMaterial({ color, roughness: 0.92, metalness: 0, envMapIntensity: 0.55 });
       m.normalMap = tilingTexture(textureUrl("plaster_grey_04", "nor"), 2.5, false);
       if (m.normalMap) m.normalScale.set(0.35, 0.35);
       return withEnv(m);
@@ -91,6 +128,9 @@ function build(theme: Theme, kind: ShellMaterial): MeshStandardMaterial | MeshBa
       return surfaceMaterial(theme, "oak");
     case "dark":
       return withEnv(new MeshStandardMaterial({ color: p.panelDark, roughness: 0.85, metalness: 0, envMapIntensity: 0.3 }));
+    case "display":
+      // A wall display, switched off: black glass that mirrors the room.
+      return withEnv(new MeshStandardMaterial({ color: p.screenOff, roughness: 0.2, metalness: 0, envMapIntensity: 0.6 }));
     case "bronze":
       return withEnv(new MeshStandardMaterial({ color: p.bronze, roughness: 0.35, metalness: 0.85, envMapIntensity: 1.0 }));
     case "glass":

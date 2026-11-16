@@ -1,10 +1,10 @@
 // The fixed shell of one floor, drawn for the plate of its level: the floor cap and its zone
-// patches (wood, terrazzo), the ceiling (acoustic tiles, linear lights, a soffit along the glass,
-// wood slat rafts over the social zones), the corner columns, the Core in plaster with its
-// cladding (oak slats, a dark door recess, a bronze portal frame, skirting), instanced posts on
-// the panel boundaries, sills and the glass partitions. Materials come from the theme; all
-// geometry is cached for the session (see shellGeometry.ts and shellFinish.ts), so mounting a
-// floor allocates only the post instance buffer.
+// patches (wood, concrete, terrazzo), the ceiling (acoustic tiles, linear lights, a soffit along
+// the glass, wood slat rafts over the social zones), the corner columns, the Core in plaster with
+// its cladding (oak slats, a dark door recess, a bronze portal frame, skirting), instanced posts
+// on the panel boundaries, sills, the glass partitions and the painted feature walls. Materials come
+// from the theme; all geometry is cached for the session (see shellGeometry.ts and
+// shellFinish.ts), so mounting a floor allocates only the post instance buffer.
 //
 // Everything is in HQ-local coordinates with y up from the HQ base (the parent group sits there).
 // The CEO office has a Big_Window on its front face: no posts inside the span and no sill.
@@ -25,12 +25,12 @@ import { baseFinish } from "./floorZones";
 import { LEAF_H } from "./Lift";
 import { panelPosts, wallLineCorners } from "./panelPosts";
 import { octagonPlate, partitionGeometry, POST_SIZE, sillGeometry } from "./shellGeometry";
-import { columnGeometry, coreCladding, coreGeometry, fixtureGeometry, patchGeometry, raftGeometry, soffitGeometry } from "./shellFinish";
+import { columnGeometry, coreCladding, coreGeometry, featureGeometry, fixtureGeometry, patchGeometry, raftGeometry, soffitGeometry } from "./shellFinish";
 import { shellMaterial } from "./shellMaterials";
 import { themedMaterial, UNIT_BOX } from "./sharedGfx";
 import { CEO_LEVEL, type Plate } from "./specialFloors";
 import type { Theme } from "./themes";
-import type { FloorLayout } from "./types";
+import type { FeatureFinish, FloorLayout } from "./types";
 
 /** Name of the ceiling cap, so the Dollhouse can hide it. */
 export const CEILING_PLATE_NAME = "ceiling-plate";
@@ -100,6 +100,7 @@ export function FloorShell({ plate, layout, theme, ceilingVisible = true }: Prop
   // The lobby has the granite base course outside instead of sills, and a doorway in front.
   const sills = useMemo(() => (lobby ? null : sillGeometry(plate, bigWindow)), [plate, bigWindow, lobby]);
   const partitions = useMemo(() => partitionGeometry(layout), [layout]);
+  const features = useMemo(() => featureGeometry(layout), [layout]);
   const core = useMemo(() => layout.walkable.blockers.filter((b) => b.kind === "core"), [layout]);
   const patches = useMemo(() => patchGeometry(layout), [layout]);
   const fixtures = useMemo(() => fixtureGeometry(layout, height), [layout, height]);
@@ -123,6 +124,10 @@ export function FloorShell({ plate, layout, theme, ceilingVisible = true }: Prop
   }, [posts, floor, height]);
 
   const plaster = shellMaterial(theme, "plaster");
+  // Feature walls and displays: one mesh per finish present (painted plaster, black glass).
+  const featureMeshes = Object.entries(features).map(([finish, g]) => (
+    <mesh key={finish} geometry={g} material={shellMaterial(theme, finish as FeatureFinish)} position={[0, floor, 0]} receiveShadow />
+  ));
   if (baked) {
     return (
       <group>
@@ -134,6 +139,8 @@ export function FloorShell({ plate, layout, theme, ceilingVisible = true }: Prop
         {partitions.frame && <mesh geometry={partitions.frame} material={themedMaterial(theme, "mullion")} position={[0, floor, 0]} />}
         {partitions.frost && <mesh geometry={partitions.frost} material={shellMaterial(theme, "frost")} position={[0, floor, 0]} renderOrder={2} />}
         {partitions.glass && <mesh geometry={partitions.glass} material={shellMaterial(theme, "glass")} position={[0, floor, 0]} renderOrder={2} />}
+        {/* The office floors' feature walls are not in the bake (they move per floor); the fixed floors' are. */}
+        {baked.type === "office" && featureMeshes}
       </group>
     );
   }
@@ -170,6 +177,9 @@ export function FloorShell({ plate, layout, theme, ceilingVisible = true }: Prop
       {partitions.frame && <mesh geometry={partitions.frame} material={themedMaterial(theme, "mullion")} position={[0, floor, 0]} />}
       {partitions.frost && <mesh geometry={partitions.frost} material={shellMaterial(theme, "frost")} position={[0, floor, 0]} renderOrder={2} />}
       {partitions.glass && <mesh geometry={partitions.glass} material={shellMaterial(theme, "glass")} position={[0, floor, 0]} renderOrder={2} />}
+
+      {/* Feature walls: the one painted accent wall of a room, and its display. */}
+      {featureMeshes}
     </group>
   );
 }
