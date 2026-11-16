@@ -45,9 +45,10 @@ export type ModelSpec = {
 
 const Q = Math.PI / 2;
 
-/** Plant files' pot material (`potted_plant_0N_pot`) as the palette's plain ceramic. */
-const whitePot: ModelSpec["material"] = (name, _m, theme) =>
-  name.endsWith("_pot") ? solidSurface(theme, "ceramic", paletteFor(theme).plantPot) : null;
+/** The palette's plain white ceramic (a dark glaze in the Halloween theme), for urns and vases. */
+const whiteCeramic: ModelSpec["material"] = (_name, _m, theme) => solidSurface(theme, "ceramic", paletteFor(theme).plantPot);
+/** Plant files' pot material (`potted_plant_0N_pot`) as white ceramic; the leaves stay as scanned. */
+const whitePot: ModelSpec["material"] = (name, m, theme) => (name.endsWith("_pot") ? whiteCeramic(name, m, theme) : null);
 
 /** Which types draw a model, and how. */
 export const MODEL_SPECS: Partial<Record<FurnitureType, ModelSpec>> = {
@@ -421,8 +422,9 @@ export const DECOR_SPECS: Record<DecorName, ModelSpec> = {
   art_1: { file: "art_1", fit: "height", size: { h: 1.3 }, mount: "wall" },
   art_2: { file: "art_2", fit: "width", size: { w: 1.6 }, mount: "wall" },
   clock: { file: "clock", fit: "width", size: { w: 0.45 }, mount: "wall" },
-  vase_1: { file: "vase_1", fit: "height", size: { h: 0.42 } },
-  vase_2: { file: "vase_2", fit: "height", size: { h: 0.5 } },
+  // The scanned ceramic vases were terracotta; they take the plant urns' white ceramic.
+  vase_1: { file: "vase_1", fit: "height", size: { h: 0.42 }, material: whiteCeramic },
+  vase_2: { file: "vase_2", fit: "height", size: { h: 0.5 }, material: whiteCeramic },
   desk_lamp: { file: "desk_lamp", fit: "height", size: { h: 0.55 } },
   floor_lamp: {
     file: "floor_lamp",
