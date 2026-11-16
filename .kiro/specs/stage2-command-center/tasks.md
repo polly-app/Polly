@@ -10,14 +10,14 @@
   - [x] 2.3 Run the Chief over ACP with the tool server attached; permission requests become approvals
   - [x] 2.4 Scripted responder for when no harness is installed
   - [x] 2.5 Check: "hire me a researcher" creates an agent through `POST /agents` (checked with the scripted Chief and with a stand-in ACP agent calling the tool server; a real harness was not signed in on this machine)
-- [ ] 3. The tablet
+- [x] 3. The tablet
   - [x] 3.1 Contract types, connection, hub store, web fake
   - [x] 3.2 Tablet screen: open and close keys, tabs, People
   - [x] 3.3 Needs you: inline keyboard answers, count badge, HUD button
   - [x] 3.4 Chat pane (Chief and any agent)
   - [x] 3.5 Map and Teams slots
-  - [ ] 3.6 Camera zoom
-  - [ ] 3.7 Desk tablet and the Chief in the top-floor office
+  - [x] 3.6 Camera zoom
+  - [x] 3.7 Desk tablet and the Chief in the top-floor office
 - [ ] 4. Voice
   - [ ] 4.1 Voice settings (key storage, routes, Settings tab)
   - [x] 4.2 Interpreter bridge on the backend (`/voice`, `tell_agent`)

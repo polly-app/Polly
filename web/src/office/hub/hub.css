@@ -76,7 +76,7 @@
 }
 .hub-button {
   top: 18px;
-  left: 18px;
+  right: 18px;
 }
 .hub-button:hover {
   background: color-mix(in srgb, var(--hub-accent) 34%, rgb(18 14 30 / 0.92));

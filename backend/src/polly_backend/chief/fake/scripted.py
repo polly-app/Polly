@@ -41,6 +41,7 @@ async def member(turn: Turn) -> None:
 
 
 _ROLE = re.compile(r"\bhire\b(?: me)?(?: an?| the)?\s+([a-z][a-z -]{2,40})", re.IGNORECASE)
+_LET_GO = re.compile(r"\b(?:remove|fire|let go of|let go)\s+([A-Za-z]+)", re.IGNORECASE)
 _NAMES = ["Rhea", "Milo", "Nora", "Theo", "Iris", "Omar", "Lena", "Kai"]
 
 
@@ -61,6 +62,21 @@ async def chief(turn: Turn) -> None:
         await turn.say(
             f"Done. {hired['name']} is your new {role} and has a desk. Brief them any time."
         )
+        return
+    gone = _LET_GO.search(text)
+    if gone:
+        staff = await asyncio.to_thread(mcp_server.list_agents)
+        who = next((a for a in staff if a["name"].lower() == gone.group(1).lower()), None)
+        if who is None or who["role"] == "chief":
+            await turn.say(f"Nobody called {gone.group(1)} works here.")
+            return
+        # Letting someone go always asks the boss first, as it does for the real Chief.
+        decision = await turn.ask(f"Let {who['name']} go?", "They leave the office for good.")
+        if decision.decision != "allow":
+            await turn.say(f"Okay, {who['name']} stays.")
+            return
+        await asyncio.to_thread(mcp_server.remove_agent, who["id"])
+        await turn.say(f"{who['name']} has left.")
         return
     if re.search(r"\bwho\b|\bstaff\b|\bteam\b", text, re.IGNORECASE):
         staff = await asyncio.to_thread(mcp_server.list_agents)
