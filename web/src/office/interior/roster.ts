@@ -5,10 +5,30 @@
 
 import { useSyncExternalStore } from "react";
 import type { Harness } from "../characters/appearance";
+import type { DeskId } from "./types";
 
 export type AgentStatus = "busy" | "idle";
 export type OfficeDepartment = "support" | "inbox" | "marketing" | "research" | "design";
-export type AgentSpec = { id: string; name: string; department: OfficeDepartment; harness: Harness; status: AgentStatus };
+export type AgentSpec = {
+  id: string;
+  name: string;
+  department: OfficeDepartment;
+  harness: Harness;
+  status: AgentStatus;
+  /**
+   * Set for an agent that comes from the backend (see agents/rosterSync.ts). The demo ticker and
+   * `setStatus` leave such an agent alone: its `state` is the truth.
+   */
+  live?: true;
+  /** The backend's harness id, when it is not one of the office's own. */
+  harnessId?: string;
+  state?: "idle" | "working" | "needs_you" | "stuck" | "offline";
+  currentTask?: string;
+  /** Character id; without it the agent gets a seeded random character. */
+  appearance?: string;
+  /** The desk the agent's record names; honoured by `assignDesks` when that desk exists. */
+  desk?: DeskId;
+};
 
 /** Eight demo agents. The ids match the plaza crowd, so each keeps the same character. */
 export const DEMO_ROSTER: readonly AgentSpec[] = [
@@ -56,6 +76,11 @@ export const rosterStore = {
     emit();
     return agent;
   },
+  /** Replaces the whole roster (the real staff from the backend). */
+  replace(next: readonly AgentSpec[]): void {
+    roster = next;
+    emit();
+  },
   /** Removes the last agent. Does nothing on an empty roster. */
   removeLast(): void {
     if (roster.length === 0) return;
@@ -65,7 +90,7 @@ export const rosterStore = {
   /** Sets one agent's status. Does nothing when the id is unknown or the status is unchanged. */
   setStatus(id: string, status: AgentStatus): void {
     const i = roster.findIndex((a) => a.id === id);
-    if (i < 0 || roster[i].status === status) return;
+    if (i < 0 || roster[i].live || roster[i].status === status) return;
     roster = roster.map((a, k) => (k === i ? { ...a, status } : a));
     emit();
   },

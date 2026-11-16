@@ -6,14 +6,14 @@
   - [x] 1.3 Manager and routes; `/ws` on the hub; CORS; stop agents on shutdown
   - [x] 1.4 Clear `offline` / `stuck` reasons (missing binary, not signed in, crash)
   - [x] 1.5 Practice harness for checks
-- [ ] 2. Agent chat screen
-  - [ ] 2.1 Backend discovery, HTTP and reconnecting `/ws`
-  - [ ] 2.2 Agent store (the shared web contract)
-  - [ ] 2.3 Chat screen: messages, activity, files, send, stop
-  - [ ] 2.4 Native app answers `backend.get`
-- [ ] 3. Approvals
+- [x] 2. Agent chat screen
+  - [x] 2.1 Backend discovery, HTTP and reconnecting `/ws`
+  - [x] 2.2 Agent store (the shared web contract)
+  - [x] 2.3 Chat screen: messages, activity, files, send, stop
+  - [x] 2.4 Native app answers `backend.get`
+- [x] 3. Approvals
   - [x] 3.1 Backend: pause on `request_permission`, resume on the decision, clear on cancel
-  - [ ] 3.2 Chat screen: allow / deny
+  - [x] 3.2 Chat screen: allow / deny
 - [ ] 4. Agent as a person
   - [ ] 4.1 Real staff feed the interior roster and desks
   - [ ] 4.2 State to body language in one file; `setStance` on the brain
@@ -23,7 +23,7 @@
   - [ ] 5.2 A tablet on each agent desk
   - [ ] 5.3 Click zooms into the chat; Esc zooms back; reduced motion cross-fades
   - [ ] 5.4 Try `keyboard_mouse.max` and report
-- [ ] 6. Hire and fire
-  - [ ] 6.1 Staff panel: list, hire form, fire
-  - [ ] 6.2 Staff and conversations survive a restart
+- [x] 6. Hire and fire
+  - [x] 6.1 Staff panel: list, hire form, fire
+  - [x] 6.2 Staff and conversations survive a restart
 - [ ] 7. Check both themes, a plain browser with no backend, and the whole path with the backend

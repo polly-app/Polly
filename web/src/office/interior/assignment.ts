@@ -70,11 +70,20 @@ export function assignDesks(
   const taken = new Set<DeskId>();
 
   // 1. Normalise: only desks that exist, one agent per desk (the earlier in roster order wins).
-  for (const agent of roster) {
-    const id = prev.assignment[agent.id];
+  //    An agent's own desk (its backend record names one) comes before any earlier assignment.
+  const usable = (id: DeskId | undefined): id is DeskId => {
     const level = id === undefined ? null : deskLevel(id);
-    if (id === undefined || level === null || taken.has(id)) continue;
-    if (!layoutOf(level).desks.some((d) => d.id === id)) continue;
+    return id !== undefined && level !== null && !taken.has(id) && layoutOf(level).desks.some((d) => d.id === id);
+  };
+  for (const agent of roster) {
+    if (!usable(agent.desk)) continue;
+    assignment[agent.id] = agent.desk;
+    taken.add(agent.desk);
+  }
+  for (const agent of roster) {
+    if (assignment[agent.id] !== undefined) continue;
+    const id = prev.assignment[agent.id];
+    if (!usable(id)) continue;
     assignment[agent.id] = id;
     taken.add(id);
   }

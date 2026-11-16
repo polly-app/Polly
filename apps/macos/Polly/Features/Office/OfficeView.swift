@@ -21,6 +21,13 @@ final class OfficeModel {
         (webView as? SurfaceWebView)?.wantsHighFrameRate = visible
     }
 
+    /// Tells the page where the backend is, so its agent screens can call it (`backend.info`).
+    /// Sends nothing until the backend is running; the page asks again with `backend.get`.
+    func sendBackend(_ backend: BackendProcess) {
+        guard let webView, let url = backend.baseURL else { return }
+        WebSurfaces.send(["type": "backend.info", "url": url.absoluteString, "token": backend.token], to: webView)
+    }
+
     /// Hands keyboard focus back to the 3D view so WASD keeps working after a toolbar click.
     func focusWebView() {
         guard let webView else { return }
@@ -57,6 +64,10 @@ struct OfficeView: View {
         .onChange(of: model.loadState) { _, state in
             if state == .loaded { model.focusWebView() }
         }
+        .onChange(of: app.backend.state) { _, _ in
+            // The backend came up (or came back on another port) after the page asked.
+            model.sendBackend(app.backend)
+        }
         .onChange(of: visible) { _, now in
             model.sendVisible(now)
             if now { model.focusWebView() }
@@ -74,6 +85,8 @@ struct OfficeView: View {
                let x = message.body["x"] as? Double, let y = message.body["y"] as? Double {
                 MouseRecenter.warp(webView, toX: x, y: y)
             }
+        case "backend.get":
+            model.sendBackend(app.backend)
         case "office.ready":
             // The page is listening: give it the mode the app last knew, and the keyboard.
             model.sendMode(app.officeMode)

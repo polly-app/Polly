@@ -3,6 +3,7 @@ import { Canvas, useFrame } from "@react-three/fiber";
 import { type ComponentRef, lazy, Suspense, useEffect, useRef, useState } from "react";
 import { subscribe as onBridge } from "../shared/bridge";
 import { MathUtils, Vector3 } from "three";
+import { AgentsLayer } from "./agents/AgentsLayer";
 import { LabelLayer } from "./characters/LabelLayer";
 import { configureLoaders } from "./characters/loaders";
 import { CharacterPreload } from "./characters/preload";
@@ -189,6 +190,7 @@ export function OfficeScene() {
       </Canvas>
       <Hud />
       <Tablet />
+      <AgentsLayer />
       <PerfRoot />
       {DevPanel && (
         <Suspense fallback={null}>
