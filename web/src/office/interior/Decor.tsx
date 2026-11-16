@@ -28,7 +28,7 @@ function Kind({ name, matrices, theme }: { name: DecorName; matrices: number[][]
       {parts.map((p, i) => (
         <Instances
           key={`${i}:${matrices.length}`}
-          geometry={p.screen ? withScreenUV(p.geometry) : p.geometry}
+          geometry={p.screen ? withScreenUV(p.geometry, true) : p.geometry}
           material={p.screen ? screenMaterial(1, theme) : p.material}
           matrices={matrices}
         />

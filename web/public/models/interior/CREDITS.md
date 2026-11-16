@@ -34,7 +34,9 @@ desk's ground plane was removed and its top retextured in oak.
 Supplied by the project owner (converted in Blender, simplified and recompressed):
 - sofa_curved: the "Jacques" curved velvet sofa from a Minotti Lawrence / Clan seating set (FBX).
 - floor_lamp: the "Theia" floor lamp from the same set.
-- laptop: "thin_laptop" (FBX).
+- laptop: "EC-0002 Laptop" (OBJ): the open laptop only, its materials merged into five untextured
+  ones (the wallpaper and logo textures dropped, the glass over the display removed), decimated
+  to about 5.6k triangles.
 Check each source's licence before shipping outside the hackathon.
 - exec_desk, exec_chair: the executive L-desk and leather chair from "office_desk" (FBX); the desk's
   missing wood texture is replaced by the walnut veneer above.

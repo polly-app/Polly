@@ -10,6 +10,8 @@ import type { Theme } from "./themes";
 export const SCREEN_VARIANTS = 3;
 const W = 1024;
 const H = 400; // about the shape of a 21:9 ultrawide
+/** Width over height of the screen canvases. */
+export const SCREEN_ASPECT = W / H;
 
 type Colors = { bg: string; panel: string; text: string; dim: string; accents: string[] };
 
