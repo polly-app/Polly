@@ -17,6 +17,6 @@
 - [x] 15. Floor sync and team floor names in the lift picker and the directory (`teamFloors.ts`, `floorSync.ts`, `floorNames.ts`, `floorLabel.ts`)
 - [x] 16. Wall task board (`boardRows.ts`, `boardCanvas.ts`, `boardPlace.ts`, `TaskBoard.tsx`, `TeamFloorExtras.tsx`)
 - [x] 17. Web tests for the store, seating, labels and board
-- [ ] 18. Run backend and page together and walk the whole flow in both themes; run the page alone on the fake
+- [x] 18. Run backend and page together and walk the whole flow in both themes; run the page alone on the fake
 - [x] 19. Optional models: board frame and hand-over folders imported (`TeamProps.tsx`). Not done: desk clutter, break corner, meeting table
-- [ ] 20. Hand-over notes for the merge
+- [x] 20. Hand-over notes for the merge
