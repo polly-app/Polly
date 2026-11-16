@@ -16,6 +16,7 @@ import { FURNITURE_SIZE } from "./furniture";
 import { useInterior } from "./interiorStore";
 import { paletteFor } from "./palette";
 import { useRoster } from "./roster";
+import { useTeamFloorNames } from "../teams/floorNames";
 import { tabletEntries } from "./tabletEntries";
 import type { Theme } from "./themes";
 import type { FloorLayout } from "./types";
@@ -88,6 +89,7 @@ function draw(canvas: HTMLCanvasElement, rows: Row[], theme: Theme) {
 export function Directory({ layout, theme }: { layout: FloorLayout; theme: Theme }) {
   const kiosk = useMemo(() => layout.furniture.find((p) => p.type === "kiosk"), [layout]);
   const roster = useRoster();
+  const teamNames = useTeamFloorNames();
   const { assignment } = useDeskState();
   const amenity = useAmenity();
   const { top, newFloors } = useInterior();
@@ -114,7 +116,7 @@ export function Directory({ layout, theme }: { layout: FloorLayout; theme: Theme
 
   useEffect(() => {
     // The whole building, as the tablet lists it, seen from the lobby.
-    const rows: Row[] = tabletEntries(top, newFloors, 0, (l) => floorLabel(l, roster, assignment), amenity).map((e) => ({
+    const rows: Row[] = tabletEntries(top, newFloors, 0, (l) => floorLabel(l, roster, assignment, teamNames), amenity).map((e) => ({
       key: e.level === 0 ? "G" : (e.key ?? String(e.level)),
       label: e.label,
       detail: e.level === 0 ? "Reception · you are here" : e.level <= 25 ? floorDetail(floorSummary(e.level, roster, assignment)) : "",
@@ -122,7 +124,7 @@ export function Directory({ layout, theme }: { layout: FloorLayout; theme: Theme
     }));
     draw(gfx.canvas, rows, theme);
     gfx.texture.needsUpdate = true;
-  }, [gfx, top, newFloors, roster, assignment, amenity, theme]);
+  }, [gfx, top, newFloors, roster, assignment, amenity, theme, teamNames]);
 
   if (!kiosk) return null;
   const yaw = (kiosk.rot * Math.PI) / 2;

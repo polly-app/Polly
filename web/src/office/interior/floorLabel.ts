@@ -15,12 +15,19 @@ function levelOfDesk(id: string): number | null {
 /**
  * The label of a level. The special floors keep their names (they have no desks). Otherwise:
  * "Lobby" for 0, the department with the most occupants on that level (ties by `DEPARTMENT_ORDER`),
- * or "Vacant" when nobody sits there.
+ * or "Vacant" when nobody sits there. `names` (level to name) comes first for an office floor: a
+ * team's floor carries the team's name.
  */
-export function floorLabel(level: number, roster: readonly AgentSpec[], assignment: Readonly<Record<string, string>>): string {
+export function floorLabel(
+  level: number,
+  roster: readonly AgentSpec[],
+  assignment: Readonly<Record<string, string>>,
+  names: Readonly<Record<number, string>> = {},
+): string {
   const special = specialLabel(level);
   if (special !== null) return special;
   if (level === 0) return "Lobby";
+  if (names[level]) return names[level];
   const counts = new Map<OfficeDepartment, number>();
   for (const agent of roster) {
     const desk = assignment[agent.id];

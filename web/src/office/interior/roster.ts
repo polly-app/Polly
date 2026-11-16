@@ -8,7 +8,15 @@ import type { Harness } from "../characters/appearance";
 
 export type AgentStatus = "busy" | "idle";
 export type OfficeDepartment = "support" | "inbox" | "marketing" | "research" | "design";
-export type AgentSpec = { id: string; name: string; department: OfficeDepartment; harness: Harness; status: AgentStatus };
+export type AgentSpec = {
+  id: string;
+  name: string;
+  department: OfficeDepartment;
+  harness: Harness;
+  status: AgentStatus;
+  /** Set for an agent of a team (office/teams): it sits on its team's floor and the demo ticker leaves it alone. */
+  teamId?: string;
+};
 
 /** Eight demo agents. The ids match the plaza crowd, so each keeps the same character. */
 export const DEMO_ROSTER: readonly AgentSpec[] = [
@@ -56,6 +64,19 @@ export const rosterStore = {
     emit();
     return agent;
   },
+  /** Adds an agent, or replaces the one with the same id. Does nothing when nothing changed. */
+  upsert(agent: AgentSpec): void {
+    const i = roster.findIndex((a) => a.id === agent.id);
+    if (i >= 0 && (Object.keys(agent) as (keyof AgentSpec)[]).every((k) => roster[i][k] === agent[k])) return;
+    roster = i < 0 ? [...roster, agent] : roster.map((a, k) => (k === i ? agent : a));
+    emit();
+  },
+  /** Removes the agent with this id. Does nothing when the id is unknown. */
+  remove(id: string): void {
+    if (!roster.some((a) => a.id === id)) return;
+    roster = roster.filter((a) => a.id !== id);
+    emit();
+  },
   /** Removes the last agent. Does nothing on an empty roster. */
   removeLast(): void {
     if (roster.length === 0) return;
@@ -81,7 +102,8 @@ export function startStatusTicker(random: () => number = Math.random): () => voi
     timer = setTimeout(tick, 20000 + random() * 20000);
   };
   const tick = () => {
-    const list = rosterStore.get();
+    // Team agents show what they are really doing: only the others are flipped.
+    const list = rosterStore.get().filter((a) => a.teamId === undefined);
     const visible = typeof document === "undefined" || document.visibilityState !== "hidden";
     if (visible && list.length > 0) {
       const a = list[Math.floor(random() * list.length) % list.length];

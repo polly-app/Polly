@@ -10,12 +10,12 @@
 - [x] 8. Routes (`router.py`) and the small additive wiring in `main.py` (router, `/ws` forwarding, CORS for the dev page)
 - [x] 9. MCP stdio tool server (`mcp_server.py`) and `mcp_config`
 - [x] 10. Backend tests: unit tests, a whole team run on the fake engine, MCP over stdio
-- [ ] 11. Web records and teams store (`types.ts`, `teamsStore.ts`)
-- [ ] 12. Web api, connect and the browser fake (`api.ts`, `connect.ts`, `fake/`)
-- [ ] 13. Flat Teams view and temporary launcher (`TeamsView.tsx`, `TeamsPanel.tsx`, `teams.css`)
-- [ ] 14. Team seats and reserved floors in `assignDesks` and the desk store; `upsert` and `remove` in the roster store
-- [ ] 15. Floor sync and team floor names in the lift picker and the directory (`teamFloors.ts`, `floorSync.ts`, `floorLabel.ts`)
-- [ ] 16. Wall task board (`boardRows.ts`, `boardCanvas.ts`, `TaskBoard.tsx`, `TeamFloorExtras.tsx`)
+- [x] 11. Web records and teams store (`types.ts`, `teamsStore.ts`)
+- [x] 12. Web api, connect and the browser fake (`api.ts`, `connect.ts`, `fake/`)
+- [x] 13. Flat Teams view and temporary launcher (`TeamsView.tsx`, `TeamsPanel.tsx`, `teams.css`)
+- [x] 14. Team seats and reserved floors in `assignDesks` and the desk store; `upsert` and `remove` in the roster store
+- [x] 15. Floor sync and team floor names in the lift picker and the directory (`teamFloors.ts`, `floorSync.ts`, `floorNames.ts`, `floorLabel.ts`)
+- [x] 16. Wall task board (`boardRows.ts`, `boardCanvas.ts`, `boardPlace.ts`, `TaskBoard.tsx`, `TeamFloorExtras.tsx`)
 - [ ] 17. Web tests for the store, seating, labels and board
 - [ ] 18. Run backend and page together and walk the whole flow in both themes; run the page alone on the fake
 - [ ] 19. Optional models: board frame, hand-over folders, desk clutter, break corner (skip what is not light)
