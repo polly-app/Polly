@@ -45,6 +45,7 @@ import { Lift } from "./Lift";
 import { Decor } from "./Decor.tsx";
 import { Directory } from "./Directory";
 import { DressingLayer } from "./DressingLayer";
+import { ChiefOffice } from "../hub/office/ChiefOffice";
 import { InteriorAgents } from "./InteriorAgents";
 import { LobbyDecor } from "./LobbyDecor";
 import { FloorShade } from "./FloorShade";
@@ -194,6 +195,7 @@ function FloorInterior({ level, seed, theme, dollhouse, shown, seenFromOutside =
       <Suspense fallback={null}>
         {level === 0 && <LobbyDecor theme={theme} />}
         {(level === 0 || !isSpecialLevel(level)) && <InteriorAgents layout={layout} shown={shown} onFail={() => interiorStore.markReady(level)} />}
+        {level === CEO_LEVEL && <ChiefOffice theme={theme} shown={shown} />}
         <ReadyProbe onMounted={onMounted} />
       </Suspense>
     </group>

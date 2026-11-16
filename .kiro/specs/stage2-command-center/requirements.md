@@ -17,7 +17,7 @@ Words: the device is always "tablet". Never "iPad". The 3D model must not look l
 1. One key (Tab) opens the tablet from anywhere: outdoors, indoors, in world view. Esc (or Tab again) closes it.
 2. Opening plays a short camera zoom; closing undoes it. With "reduce motion" on, there is no zoom.
 3. While the tablet is open the player does not move, the mouse is free, and the world keys (C, H, P, WASD) do nothing.
-4. The tablet has tabs: People, Needs you, Chief, Map, Teams, Settings. Number keys 1 to 6 switch tabs when the cursor is not in a text field.
+4. The tablet has tabs: People, Needs you, Chief, Map, Teams, Settings. Number keys 1 to 6 switch tabs when the cursor is not in a text field; Option with a number switches from a text field too.
 5. People shows one live card per agent: name, state, current task. Agents that need the user come first, then stuck, working, idle, offline. A card updates as events arrive, without a reload.
 6. Needs you lists every pending approval and question from all agents. Each one can be answered inline with the keyboard alone: arrow keys move, a number or letter key picks an option, and a question takes typed text and Enter.
 7. The Needs you tab shows a count badge. The same count shows on a small button in the world HUD, so the user sees it with the tablet closed.

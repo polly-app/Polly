@@ -11,11 +11,11 @@
   - [x] 2.4 Scripted responder for when no harness is installed
   - [x] 2.5 Check: "hire me a researcher" creates an agent through `POST /agents` (checked with the scripted Chief and with a stand-in ACP agent calling the tool server; a real harness was not signed in on this machine)
 - [ ] 3. The tablet
-  - [ ] 3.1 Contract types, connection, hub store, web fake
-  - [ ] 3.2 Tablet screen: open and close keys, tabs, People
-  - [ ] 3.3 Needs you: inline keyboard answers, count badge, HUD button
-  - [ ] 3.4 Chat pane (Chief and any agent)
-  - [ ] 3.5 Map and Teams slots
+  - [x] 3.1 Contract types, connection, hub store, web fake
+  - [x] 3.2 Tablet screen: open and close keys, tabs, People
+  - [x] 3.3 Needs you: inline keyboard answers, count badge, HUD button
+  - [x] 3.4 Chat pane (Chief and any agent)
+  - [x] 3.5 Map and Teams slots
   - [ ] 3.6 Camera zoom
   - [ ] 3.7 Desk tablet and the Chief in the top-floor office
 - [ ] 4. Voice
@@ -25,6 +25,6 @@
   - [ ] 4.4 Voice with any agent (target choice, T key)
 - [ ] 5. Tests and checks
   - [x] 5.1 Backend tests (fake routes, MCP server, voice bridge with a stand-in session)
-  - [ ] 5.2 Web tests (key handling, sorting, target choice)
+  - [x] 5.2 Web tests (key handling, sorting, target choice)
   - [ ] 5.3 Run the web surface and backend together in both themes
 - [ ] 6. Optional: headset on a character in a voice conversation
