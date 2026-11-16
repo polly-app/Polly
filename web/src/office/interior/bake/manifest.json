@@ -1,0 +1,77 @@
+{
+  "version": 1,
+  "types": {
+    "office": {
+      "layoutKey": "e6f17561",
+      "texel": 0.0411,
+      "size": [
+        2048,
+        1024
+      ],
+      "themes": {
+        "default": {
+          "file": "office-default.webp",
+          "scale": 8.5576
+        },
+        "halloween": {
+          "file": "office-halloween.webp",
+          "scale": 1.5524
+        }
+      }
+    },
+    "lobby": {
+      "layoutKey": "21462a39",
+      "texel": 0.0433,
+      "size": [
+        2048,
+        1024
+      ],
+      "themes": {
+        "default": {
+          "file": "lobby-default.webp",
+          "scale": 8.5717
+        },
+        "halloween": {
+          "file": "lobby-halloween.webp",
+          "scale": 2.2402
+        }
+      }
+    },
+    "amenity": {
+      "layoutKey": "e230d0f6",
+      "texel": 0.0471,
+      "size": [
+        1536,
+        768
+      ],
+      "themes": {
+        "default": {
+          "file": "amenity-default.webp",
+          "scale": 8.6536
+        },
+        "halloween": {
+          "file": "amenity-halloween.webp",
+          "scale": 1.529
+        }
+      }
+    },
+    "ceo": {
+      "layoutKey": "c25f5cd2",
+      "texel": 0.0387,
+      "size": [
+        1536,
+        768
+      ],
+      "themes": {
+        "default": {
+          "file": "ceo-default.webp",
+          "scale": 6.6646
+        },
+        "halloween": {
+          "file": "ceo-halloween.webp",
+          "scale": 1.6316
+        }
+      }
+    }
+  }
+}

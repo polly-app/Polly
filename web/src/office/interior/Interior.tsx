@@ -43,6 +43,7 @@ import { DressingLayer } from "./DressingLayer";
 import { InteriorAgents } from "./InteriorAgents";
 import { LobbyDecor } from "./LobbyDecor";
 import { FloorShade } from "./FloorShade";
+import { RingPendants } from "./RingPendants";
 import { AMENITY_LEVEL, CEO_LEVEL, isSpecialLevel, plateFor } from "./specialFloors";
 import type { Theme } from "./themes";
 import { useTheme } from "./themeStore";
@@ -139,6 +140,7 @@ function FloorInterior({ level, seed, theme, dollhouse, shown }: FloorProps) {
       <FloorShade layout={layout} plate={plateFor(level)} theme={theme} />
       <DressingLayer layout={layout} theme={theme} />
       <Decor layout={layout} theme={theme} dollhouse={dollhouse} />
+      <RingPendants layout={layout} theme={theme} dollhouse={dollhouse} />
       {level === CEO_LEVEL && <WallScreen layout={layout} theme={theme} />}
       {level === 0 && shown && <Directory layout={layout} theme={theme} />}
       <Lift level={level} theme={theme} shown={shown} dollhouse={dollhouse} />

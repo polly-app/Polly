@@ -20,7 +20,7 @@ export const PENDANT_H = 0.62;
 
 /** Pendants over each kind of table, at (x, z) in its own frame, metres from its centre. */
 const PENDANTS: Partial<Record<FurnitureType, [number, number][]>> = {
-  meetingTable: [[-0.6, 0], [0.6, 0]],
+  // Meeting tables have an oval ring pendant instead (RingPendants.tsx).
   diningTable: [[0, 0]],
   receptionDesk: [[-0.8, 0], [0.8, 0]],
   // Over the main run of the L-desk.

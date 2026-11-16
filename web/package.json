@@ -8,7 +8,8 @@
     "build": "tsc --noEmit && node scripts/assets/optimize.mjs --if-available && vite build",
     "typecheck": "tsc --noEmit",
     "test": "vitest --run",
-    "assets": "node scripts/assets/optimize.mjs"
+    "assets": "node scripts/assets/optimize.mjs",
+    "bake": "node scripts/bake/bake-lightmaps.mjs"
   },
   "dependencies": {
     "@react-three/drei": "^10.7.9",

@@ -4,6 +4,7 @@
 // programs are built with the scene's actual lights, then removed again.
 
 import { type Camera, Group, InstancedMesh, Mesh, MeshBasicMaterial, type Scene, type WebGLRenderer } from "three";
+import { bakedMaterialsFor, uploadLightmaps } from "./bake/lightmaps";
 import { floorMaterial, patchMaterial } from "./floorTextures";
 import { shellMaterial, type ShellMaterial } from "./shellMaterials";
 import { kitFor } from "./furnitureKit";
@@ -31,6 +32,8 @@ export async function prewarmInterior(gl: WebGLRenderer, scene: Scene, camera: C
     themedMaterial(theme, "liftTrim"),
     glassMaterial(theme),
     shade,
+    // The shell's baked variants (lightmapped), and their lightmaps uploaded.
+    ...bakedMaterialsFor(theme),
   ];
   for (const m of plain) group.add(new Mesh(UNIT_BOX, m));
   const surfaces: Surface[] = ["oak", "walnut", "lacquer", "stone", "metal", "brass", "fabric", "ceramic", "leaf", "painted", "glow", "glass"];
@@ -42,7 +45,7 @@ export async function prewarmInterior(gl: WebGLRenderer, scene: Scene, camera: C
   for (const m of instanced) group.add(m);
   scene.add(group);
   try {
-    await gl.compileAsync(scene, camera);
+    await Promise.all([gl.compileAsync(scene, camera), uploadLightmaps(gl, theme)]);
   } catch {
     // A failed prewarm only means the first entry compiles on demand.
   } finally {

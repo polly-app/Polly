@@ -1,7 +1,9 @@
-// Office lighting for the inside of the HQ. The tower's own glass shades the whole interior from
-// the sun, so without help the floor is lit by the sky alone and everything looks flat. Two lights
-// stand in for the ceiling panels: a warm ambient fill, and a soft key light from almost straight
-// above (no shadows) that gives desks, sofas and people a lit top and darker sides.
+// Live lighting for what moves or changes inside the HQ. The room itself (floor, ceiling, Core,
+// columns) carries baked light (bake/lightmaps.ts), and its materials keep only a small share of
+// these lights. What is not baked, furniture and people, takes them: a warm ambient fill and a soft
+// key light from almost straight above (no shadows) that gives desks, sofas and people a lit top
+// and darker sides, both set low so they sit in the baked room rather than light it. Characters
+// stand on a soft contact blob (world/shadows/BlobShadows).
 //
 // Both lights are mounted for the whole session and only their intensity and colour change (0
 // outdoors), so the light count never changes and no material recompiles when the player walks in
@@ -18,8 +20,8 @@ import { useTheme } from "./themeStore";
 
 /** Intensities inside, per theme: the Halloween office is dim and lit warm. */
 const LEVELS: Record<Theme, { ambient: number; key: number }> = {
-  default: { ambient: 0.3, key: 0.9 },
-  halloween: { ambient: 0.16, key: 0.45 },
+  default: { ambient: 0.24, key: 0.7 },
+  halloween: { ambient: 0.08, key: 0.3 },
 };
 /** Direction the key light comes from (it is a directional light, so only the direction matters). */
 const KEY_FROM: [number, number, number] = [6, 20, 9];

@@ -5,9 +5,14 @@
 //
 // The canvas is drawn once per mount from the layout, the same data walkability uses, so the
 // shade always matches what is there. One texture per mounted floor, freed on unmount.
+//
+// Where the floor's shell is baked (bake/lightmaps.ts), the lightmap already holds the daylight by
+// the glass and the occlusion at the foot of the Core and the columns, so those are left out here;
+// the furniture and the glass partitions (which move from floor to floor) keep their shade.
 
 import { useEffect, useMemo } from "react";
 import { AdditiveBlending, CanvasTexture, MeshBasicMaterial, PlaneGeometry } from "three";
+import { bakedShellFor } from "./bake/lightmaps";
 import { visualBlocker } from "./furniture";
 import { floorY } from "./dimensions";
 import { wallLineCorners } from "./panelPosts";
@@ -65,7 +70,7 @@ function shadowFill(ctx: CanvasRenderingContext2D, path: () => void, alpha: numb
   ctx.restore();
 }
 
-function drawShade(layout: FloorLayout, plate: Plate): HTMLCanvasElement {
+function drawShade(layout: FloorLayout, plate: Plate, baked: boolean): HTMLCanvasElement {
   const canvas = document.createElement("canvas");
   canvas.width = RES;
   canvas.height = RES;
@@ -89,15 +94,17 @@ function drawShade(layout: FloorLayout, plate: Plate): HTMLCanvasElement {
   ctx.clip();
 
   // Along the foot of the curtain wall: a soft band inside the outline.
-  ctx.save();
-  ctx.lineWidth = 0.5 * px;
-  ctx.strokeStyle = "rgba(0, 0, 0, 0.12)";
-  ctx.shadowColor = "rgba(0, 0, 0, 0.18)";
-  ctx.shadowBlur = 0.6 * px;
-  ctx.beginPath();
-  outline();
-  ctx.stroke();
-  ctx.restore();
+  if (!baked) {
+    ctx.save();
+    ctx.lineWidth = 0.5 * px;
+    ctx.strokeStyle = "rgba(0, 0, 0, 0.12)";
+    ctx.shadowColor = "rgba(0, 0, 0, 0.18)";
+    ctx.shadowBlur = 0.6 * px;
+    ctx.beginPath();
+    outline();
+    ctx.stroke();
+    ctx.restore();
+  }
 
   /** A rectangle turned by `angle` about its centre, grown by `g` metres. */
   const turned = (r: { x0: number; z0: number; x1: number; z1: number }, angle: number, g = 0) => () => {
@@ -118,6 +125,8 @@ function drawShade(layout: FloorLayout, plate: Plate): HTMLCanvasElement {
   // The Core, the columns, the partition walls and the porch jambs: ambient occlusion at their base.
   for (const b of layout.walkable.blockers) {
     if (b.kind === "furniture") continue;
+    // Baked: the Core and the corner columns are in the lightmap.
+    if (baked && (b.kind === "core" || (!b.partition && b.angle !== undefined))) continue;
     shadowFill(ctx, turned(b.rect, b.angle ?? 0), b.glass ? 0.12 : 0.38, (b.glass ? 0.15 : 0.45) * px);
   }
 
@@ -192,13 +201,14 @@ function daylightOf(plate: Plate) {
 type Props = { layout: FloorLayout; plate: Plate; theme?: "default" | "halloween" };
 
 export function FloorShade({ layout, plate, theme = "default" }: Props) {
+  const baked = bakedShellFor(layout.level) !== null;
   const gfx = useMemo(() => {
-    const texture = new CanvasTexture(drawShade(layout, plate));
+    const texture = new CanvasTexture(drawShade(layout, plate, baked));
     texture.anisotropy = 4;
     const material = new MeshBasicMaterial({ map: texture, transparent: true, depthWrite: false, toneMapped: false });
     const geometry = new PlaneGeometry(plate.half * 2, plate.half * 2).rotateX(-Math.PI / 2);
     return { texture, material, geometry };
-  }, [layout, plate]);
+  }, [layout, plate, baked]);
   useEffect(
     () => () => {
       gfx.texture.dispose();
@@ -208,7 +218,7 @@ export function FloorShade({ layout, plate, theme = "default" }: Props) {
     [gfx],
   );
   const y = floorY(layout.level, 0) + SHADE_LIFT;
-  const day = theme === "default" ? daylightOf(plate) : null;
+  const day = theme === "default" && !baked ? daylightOf(plate) : null;
   return (
     <>
       <mesh geometry={gfx.geometry} material={gfx.material} position={[0, y, 0]} renderOrder={1} />

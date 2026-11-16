@@ -8,11 +8,19 @@
 //
 // Everything is in HQ-local coordinates with y up from the HQ base (the parent group sits there).
 // The CEO office has a Big_Window on its front face: no posts inside the span and no sill.
+//
+// Baked light: when the floor's type has a valid lightmap (bake/lightmaps.ts), the static parts
+// are drawn from the baked shell instead (same geometry with lightmap UVs, materials with the
+// lightmap) along with the designed fixtures (bake/fixtures.ts), and the zone patches take the
+// floor's lightmap UVs. Without one, the floor is drawn as before.
 
 import { useLayoutEffect, useMemo, useRef } from "react";
-import { Object3D, type InstancedMesh } from "three";
+import { type BufferGeometry, type Material, Object3D, type InstancedMesh } from "three";
+import { type BakedShell, type PartId } from "./bake/bakeScene";
+import { bakedMaterial, bakedShellFor, shellPartMaterial } from "./bake/lightmaps";
+import { planeUv1 } from "./bake/unwrap";
 import { ENTRANCE, ceilingY, floorY } from "./dimensions";
-import { floorMaterial, patchMaterial } from "./floorTextures";
+import { floorMaterial, patchMaterial, type FloorFinish } from "./floorTextures";
 import { baseFinish } from "./floorZones";
 import { LEAF_H } from "./Lift";
 import { panelPosts, wallLineCorners } from "./panelPosts";
@@ -37,8 +45,46 @@ type Props = {
   ceilingVisible?: boolean;
 };
 
+/** Parts hung from the ceiling: hidden with it in the Dollhouse. */
+const HUNG: ReadonlySet<PartId> = new Set(["ceiling", "soffit", "raftSlats"]);
+
+const patchUv = new WeakMap<BufferGeometry, BufferGeometry>();
+/** A zone patch with the floor's lightmap UVs (it lies on the floor, so the floor's mapping fits). */
+function bakedPatch(g: BufferGeometry, shell: BakedShell): BufferGeometry {
+  let out = patchUv.get(g);
+  if (!out) {
+    out = planeUv1(g.clone(), shell.floorMap);
+    patchUv.set(g, out);
+  }
+  return out;
+}
+
+/** The static shell with baked light. */
+function BakedParts({ shell, layout, theme, floor, ceilingVisible }: { shell: BakedShell; layout: FloorLayout; theme: Theme; floor: number; ceilingVisible: boolean }) {
+  const { level } = layout;
+  const patches = useMemo(() => patchGeometry(layout), [layout]);
+  const mat = (m: Material) => bakedMaterial(m, shell.type, theme);
+  const parts = shell.parts.map(({ id, geometry }) => (
+    <mesh key={id} name={id === "ceiling" ? CEILING_PLATE_NAME : undefined} geometry={geometry} material={mat(shellPartMaterial(id, level, theme))} position={[0, floor, 0]} receiveShadow={id === "floor"} />
+  ));
+  return (
+    <>
+      {parts.filter((_, i) => !HUNG.has(shell.parts[i].id))}
+      {Object.entries(patches).map(([finish, g]) => (
+        <mesh key={finish} geometry={bakedPatch(g, shell)} material={mat(patchMaterial(finish as FloorFinish, theme))} position={[0, floor + PATCH_LIFT, 0]} receiveShadow />
+      ))}
+      <group visible={ceilingVisible}>
+        {parts.filter((_, i) => HUNG.has(shell.parts[i].id))}
+        {shell.fixtures.glow && <mesh geometry={shell.fixtures.glow} material={shellMaterial(theme, "glow")} position={[0, floor, 0]} />}
+        {shell.fixtures.housing && <mesh geometry={shell.fixtures.housing} material={shellMaterial(theme, "dark")} position={[0, floor, 0]} />}
+      </group>
+    </>
+  );
+}
+
 export function FloorShell({ plate, layout, theme, ceilingVisible = true }: Props) {
   const { level } = layout;
+  const baked = useMemo(() => bakedShellFor(level), [level]);
   const floor = floorY(level, 0);
   const height = ceilingY(level, 0) - floor;
   const bigWindow = level === CEO_LEVEL;
@@ -77,6 +123,20 @@ export function FloorShell({ plate, layout, theme, ceilingVisible = true }: Prop
   }, [posts, floor, height]);
 
   const plaster = shellMaterial(theme, "plaster");
+  if (baked) {
+    return (
+      <group>
+        <BakedParts shell={baked} layout={layout} theme={theme} floor={floor} ceilingVisible={ceilingVisible} />
+        {/* The rafts' glow strips (their light is in the bake). */}
+        <group visible={ceilingVisible}>{rafts.glow && <mesh geometry={rafts.glow} material={shellMaterial(theme, "glow")} position={[0, floor, 0]} />}</group>
+        <instancedMesh key={posts.length} ref={postMesh} args={[UNIT_BOX, themedMaterial(theme, "mullion"), posts.length]} frustumCulled={false} />
+        {partitions.solid && <mesh geometry={partitions.solid} material={plaster} position={[0, floor, 0]} receiveShadow />}
+        {partitions.frame && <mesh geometry={partitions.frame} material={themedMaterial(theme, "mullion")} position={[0, floor, 0]} />}
+        {partitions.frost && <mesh geometry={partitions.frost} material={shellMaterial(theme, "frost")} position={[0, floor, 0]} renderOrder={2} />}
+        {partitions.glass && <mesh geometry={partitions.glass} material={shellMaterial(theme, "glass")} position={[0, floor, 0]} renderOrder={2} />}
+      </group>
+    );
+  }
   return (
     <group>
       {/* Floor: the base finish, and the zone patches over it. */}
