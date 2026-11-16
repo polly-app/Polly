@@ -10,7 +10,7 @@ import type { Theme } from "../themes";
 // A record keyed by every role: adding a role to SurfaceRole without listing it here fails to compile.
 const ROLE_SET: Record<SurfaceRole, true> = {
   floor: true, wall: true, ceiling: true, core: true, mullion: true, sill: true, deskTop: true, deskLeg: true,
-  chair: true, monitor: true, screen: true, sofa: true, counter: true, tableTop: true, pot: true, leaf: true,
+  chair: true, monitor: true, screen: true, sofa: true, counter: true, tableTop: true, pot: true, plantPot: true, leaf: true,
   reception: true, doorLeaf: true, liftTrim: true, fill: true, statusBusy: true, statusIdle: true,
   screenBackground: true, screenText: true, pumpkin: true, pumpkinStem: true, cobweb: true, cabinet: true, felt: true,
   floorStone: true, sofaAlt: true, rug: true, rugAlt: true, wood: true, metal: true, lamp: true, booth: true, gameTop: true, book: true, glass: true, panelDark: true, bronze: true, frost: true,

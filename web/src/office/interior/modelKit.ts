@@ -45,6 +45,10 @@ export type ModelSpec = {
 
 const Q = Math.PI / 2;
 
+/** Plant files' pot material (`potted_plant_0N_pot`) as the palette's plain ceramic. */
+const whitePot: ModelSpec["material"] = (name, _m, theme) =>
+  name.endsWith("_pot") ? solidSurface(theme, "ceramic", paletteFor(theme).plantPot) : null;
+
 /** Which types draw a model, and how. */
 export const MODEL_SPECS: Partial<Record<FurnitureType, ModelSpec>> = {
   desk: {
@@ -59,8 +63,9 @@ export const MODEL_SPECS: Partial<Record<FurnitureType, ModelSpec>> = {
   chair: { file: "office_chair", fit: "height", size: { h: 1.1 }, yaw: -Q },
   armchair: { file: "lounge_chair", fit: "height", size: { h: 0.92 } },
   coffeeTable: { file: "coffee_table", fit: "box", size: { h: 0.4 }, yaw: Q },
-  plant: { file: "plant_medium", fit: "height", size: { h: 1.0 } },
-  tallPlant: { file: "plant_large", fit: "height", size: { h: 1.85 } },
+  // The scanned terracotta urns become plain white ceramic; the leaves stay as scanned.
+  plant: { file: "plant_medium", fit: "height", size: { h: 1.0 }, material: whitePot },
+  tallPlant: { file: "plant_large", fit: "height", size: { h: 1.85 }, material: whitePot },
   shelf: { file: "shelf_steel", fit: "box" },
   // A curved velvet sofa on a brass base; its length runs along the file's z axis.
   sofa: {

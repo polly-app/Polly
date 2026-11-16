@@ -29,6 +29,7 @@ export type SurfaceRole =
   | "counter"
   | "tableTop"
   | "pot"
+  | "plantPot"
   | "leaf"
   | "reception"
   | "doorLeaf"
@@ -93,6 +94,7 @@ export function buildPalette(theme: Theme): Palette {
       counter: hex("#2d2433"),
       tableTop: hex("#46332a"),
       pot: hex("#1e1a22"),
+      plantPot: hex("#2b2433"), // the plant urns: dark glaze
       leaf: hex("#2f3a1c"),
       reception: hex("#2b1d18"),
       doorLeaf: hex("#2a2530"),
@@ -144,6 +146,7 @@ export function buildPalette(theme: Theme): Palette {
     counter: hex("#f1eee8"),
     tableTop: hex("#c8a578"),
     pot: hex("#2a2b2e"), // black planters
+    plantPot: hex("#ebe7e0"), // the plant urns: matte warm-white ceramic
     leaf: hex("#4f7a3a"),
     reception: hex("#6b4c36"), // walnut
     doorLeaf: hex("#a7abb0"), // brushed steel
