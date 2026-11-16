@@ -110,8 +110,11 @@ class Approval(Wire):
 
 
 class Decide(Wire):
-    decision: Decision
+    # "allow" or "deny"; or, additively, the id of one of the approval's own options.
+    decision: str
     option_id: str | None = None
+    # Free text for stages that resolve their own kinds of approval (a team sign-off's note).
+    text: str | None = None
 
 
 class Transcript(Wire):

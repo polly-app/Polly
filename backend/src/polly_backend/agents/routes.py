@@ -3,7 +3,16 @@
 from fastapi import APIRouter, HTTPException, Response, status
 
 from .manager import AgentManager, BadRequest, NotFound
-from .models import AgentRecord, Approval, CreateAgent, Decide, SendMessage, Transcript, UpdateAgent
+from .models import (
+    AgentRecord,
+    Approval,
+    CreateAgent,
+    Decide,
+    Message,
+    SendMessage,
+    Transcript,
+    UpdateAgent,
+)
 
 
 def build_router(manager: AgentManager) -> APIRouter:
@@ -45,6 +54,14 @@ def build_router(manager: AgentManager) -> APIRouter:
         except NotFound as e:
             raise missing(e) from e
 
+    @router.get("/agents/{agent_id}/messages", response_model_by_alias=True)
+    def messages(agent_id: str) -> list[Message]:
+        """The conversation's messages only (the transcript has the activity and files too)."""
+        try:
+            return manager.transcript(agent_id).messages
+        except NotFound as e:
+            raise missing(e) from e
+
     @router.post("/agents/{agent_id}/messages", status_code=status.HTTP_202_ACCEPTED)
     async def send_message(agent_id: str, body: SendMessage) -> dict:
         try:
@@ -70,6 +87,8 @@ def build_router(manager: AgentManager) -> APIRouter:
             manager.decide(approval_id, body)
         except NotFound as e:
             raise missing(e) from e
+        except BadRequest as e:
+            raise HTTPException(status.HTTP_400_BAD_REQUEST, str(e)) from e
         return {"ok": True}
 
     return router

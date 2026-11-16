@@ -46,6 +46,8 @@ Additive:
 - `PATCH /agents/{id}` with any of `name, appearance, instructions, role, teamId, desk` (Stage 3 moves agents between teams and floors with it).
 - `GET /agents/{id}/transcript` gives `{ messages, activities, files, approvals }` so a screen can reload a conversation.
 - `GET /approvals` lists pending approvals.
+- `GET /agents/{id}/messages` gives the conversation's messages only.
+- `POST /approvals/{id}`: `decision` may also be the id of one of the approval's own options, and an optional `text` is passed on to stages that resolve their own kinds of approval.
 
 ### `/ws` events
 
@@ -61,7 +63,18 @@ Every event is JSON with a `type`. Messages and activities are *upserts*: an eve
 | `approval.requested` | `approval: { id, agentId, title, detail, options: [{ id, label, kind }], ts }` |
 | `approval.resolved` | `id`, `agentId`, `decision: "allow" \| "deny" \| "cancelled"` |
 
-Additive: on connect the server sends `{ type: "hello", agents, approvals }` (a snapshot, so a client needs no extra GET). `ping` / `pong` stay as they are.
+Additive: on connect the server sends `{ type: "hello", agents, approvals }` (a snapshot, so a client needs no extra GET). `ping` / `pong` stay as they are. For clients written against slightly different names, some events carry aliases next to the fields above: `agent.message` also has `messageId`, `role`, `delta` (only the new text) and `done`; `agent.removed` also has `agentId`; `approval.resolved` also has `approvalId`.
+
+### Hooks for the other stages (backend)
+
+`AgentManager` (the `agents` object in `main.py`) has four optional lists a stage can append to, so the Chief and teams plug in without editing Stage 1 code:
+
+- `mcp_providers`: `(record) -> list` of extra MCP servers for that agent's ACP session.
+- `message_listeners`: `(agent_id, text)` called when the user messages an agent.
+- `auto_approvers`: `(record, approval) -> option id or None`, asked before the user about a permission request.
+- `approval_resolvers`: `(approval_id, body) -> bool`, asked about `POST /approvals/{id}` ids the manager does not know (a team sign-off).
+
+`agents.prompt(agent_id, text)` sends a message and returns an awaitable that ends with the agent's turn.
 
 ## Backend (`backend/src/polly_backend/agents/`)
 

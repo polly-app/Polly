@@ -8,7 +8,9 @@ import asyncio
 import contextlib
 import logging
 import shutil
+from collections.abc import Awaitable, Callable
 from pathlib import Path
+from typing import Any
 
 from .. import harnesses
 from .events import EventHub
@@ -70,9 +72,21 @@ class _Runtime:
     # --- SessionSink ---------------------------------------------------------------------------
 
     def message(self, message: Message) -> None:
+        previous = next((m.text for m in reversed(self.transcript.messages) if m.id == message.id), "")
         _upsert(self.transcript.messages, message)
         self.dirty = True
-        self.manager.hub.publish({"type": "agent.message", "agentId": self.record.id, "message": message.wire()})
+        self.manager.hub.publish(
+            {
+                "type": "agent.message",
+                "agentId": self.record.id,
+                "message": message.wire(),
+                # Additive, for clients that stitch chunks: the new text only, and whether it is over.
+                "messageId": message.id,
+                "role": message.role,
+                "delta": message.text.removeprefix(previous),
+                "done": not message.streaming,
+            }
+        )
 
     def activity(self, activity: Activity) -> None:
         _upsert(self.transcript.activities, activity)
@@ -85,6 +99,11 @@ class _Runtime:
         self.manager.hub.publish({"type": "agent.activity", "agentId": self.record.id, "activity": activity.wire()})
 
     async def approve(self, approval: Approval) -> str | None:
+        # A stage may answer some requests itself (the Chief's own tools are always allowed).
+        for decide in self.manager.auto_approvers:
+            chosen = decide(self.record, approval)
+            if chosen is not None:
+                return chosen
         future: asyncio.Future[str | None] = asyncio.get_running_loop().create_future()
         self.waiting[approval.id] = future
         self.transcript.approvals.append(approval)
@@ -115,6 +134,17 @@ class AgentManager:
         self.store = store
         self.agents: dict[str, _Runtime] = {}
         self.approvals: dict[str, _Runtime] = {}
+        # Extension points for the other stages (the Chief, teams). All optional.
+        # Extra MCP servers for an agent's session (items of ACP's `mcp_servers`).
+        self.mcp_providers: list[Callable[[AgentRecord], list[Any]]] = []
+        # Called with (agent id, text) when the user sends an agent a message.
+        self.message_listeners: list[Callable[[str, str], None]] = []
+        # Asked first about every permission request: return an option id to answer it without
+        # the user, or None to let the user decide.
+        self.auto_approvers: list[Callable[[AgentRecord, Approval], str | None]] = []
+        # Asked about `POST /approvals/{id}` ids this manager does not know (a team sign-off):
+        # return True when handled.
+        self.approval_resolvers: list[Callable[[str, Decide], bool]] = []
         for record in store.load_agents():
             record.state, record.state_detail = self._resting_state(record.harness)
             record.current_task = ""
@@ -187,7 +217,8 @@ class AgentManager:
         await self._halt(rt)
         self.store.forget(agent_id)
         self._save()
-        self.hub.publish({"type": "agent.removed", "id": agent_id})
+        # `agentId` is an additive alias of `id`.
+        self.hub.publish({"type": "agent.removed", "id": agent_id, "agentId": agent_id})
 
     def _free_desk(self) -> Desk:
         taken = {(rt.record.desk.level, rt.record.desk.index) for rt in self.agents.values()}
@@ -213,9 +244,25 @@ class AgentManager:
         rt = self._get(agent_id)
         message = Message(id=new_id("msg"), role="user", text=text)
         rt.message(message)
+        for listener in self.message_listeners:
+            try:
+                listener(agent_id, text)
+            except Exception:
+                log.exception("a message listener failed")
+        self._start_turn(rt, text)
+        return message.id
+
+    def _start_turn(self, rt: _Runtime, text: str) -> asyncio.Task[None]:
         task = asyncio.create_task(self._turn(rt, text))
         task.add_done_callback(lambda t: t.exception() if not t.cancelled() else None)
-        return message.id
+        return task
+
+    def prompt(self, agent_id: str, text: str) -> Awaitable[None]:
+        """For other stages (a Lead handing work to a member): sends `text` as a message and
+        returns an awaitable that finishes when the agent's turn ends."""
+        rt = self._get(agent_id)
+        rt.message(Message(id=new_id("msg"), role="user", text=text))
+        return self._start_turn(rt, text)
 
     async def _turn(self, rt: _Runtime, text: str) -> None:
         async with rt.lock:
@@ -255,7 +302,8 @@ class AgentManager:
             raise AgentError(f"Polly does not know the harness {rt.record.harness!r}.")
         if shutil.which(h.requires, path=harnesses.search_path()) is None:
             raise AgentError(f"{h.name} is not installed (`{h.requires}` was not found).")
-        session = AcpSession(rt.record.id, h, workspace, rt)
+        servers = [server for provide in self.mcp_providers for server in provide(rt.record)]
+        session = AcpSession(rt.record.id, h, workspace, rt, mcp_servers=servers)
         await session.start()
         rt.session = session
         return session
@@ -308,14 +356,21 @@ class AgentManager:
         rt = self.approvals.get(approval_id)
         approval = next((a for a in rt.transcript.approvals if a.id == approval_id), None) if rt else None
         if rt is None or approval is None:
+            if any(resolve(approval_id, body) for resolve in self.approval_resolvers):
+                return
             raise NotFound(f"no pending approval {approval_id!r}")
-        wanted = ("allow_once", "allow_always") if body.decision == "allow" else ("reject_once", "reject_always")
-        option = next((o for o in approval.options if o.id == body.option_id), None) if body.option_id else None
+        # `decision` is "allow" or "deny", or the id of one of the approval's options.
+        option_id = body.option_id or (body.decision if body.decision not in ("allow", "deny") else None)
+        option = next((o for o in approval.options if o.id == option_id), None) if option_id else None
+        if option_id and option is None:
+            raise BadRequest(f"approval {approval_id!r} has no option {option_id!r}")
+        decision = body.decision if option is None else ("deny" if option.kind.startswith("reject") else "allow")
+        wanted = ("allow_once", "allow_always") if decision == "allow" else ("reject_once", "reject_always")
         if option is None:
             ranked = sorted((o for o in approval.options if o.kind in wanted), key=lambda o: wanted.index(o.kind))
             option = ranked[0] if ranked else None
         # An agent that offers no way to say no is told the request was cancelled.
-        self._resolve(rt, approval_id, option.id if option else None, body.decision)
+        self._resolve(rt, approval_id, option.id if option else None, decision)
 
     def _resolve(self, rt: _Runtime, approval_id: str, option_id: str | None, decision: str) -> None:
         future = rt.waiting.get(approval_id)
@@ -323,7 +378,13 @@ class AgentManager:
             return
         future.set_result(option_id)
         self.hub.publish(
-            {"type": "approval.resolved", "id": approval_id, "agentId": rt.record.id, "decision": decision}
+            {
+                "type": "approval.resolved",
+                "id": approval_id,
+                "approvalId": approval_id,  # additive alias of `id`
+                "agentId": rt.record.id,
+                "decision": decision,
+            }
         )
 
     def _resolve_all(self, rt: _Runtime, option_id: str | None) -> None:

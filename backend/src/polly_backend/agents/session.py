@@ -63,7 +63,10 @@ class AcpSession:
     """Start it, `prompt` it any number of times, `stop` it. Not safe for two prompts at once:
     the manager runs one turn at a time per agent."""
 
-    def __init__(self, agent_id: str, harness: Harness, cwd: Path, sink: SessionSink) -> None:
+    def __init__(
+        self, agent_id: str, harness: Harness, cwd: Path, sink: SessionSink, mcp_servers: list[Any] | None = None
+    ) -> None:
+        self.mcp_servers = mcp_servers or []
         self.agent_id = agent_id
         self.harness = harness
         self.cwd = cwd
@@ -116,7 +119,7 @@ class AcpSession:
                     client_capabilities=schema.ClientCapabilities(),
                     client_info=schema.Implementation(name="polly", title="Polly", version=__version__),
                 )
-                created = await conn.new_session(cwd=str(self.cwd), mcp_servers=[])
+                created = await conn.new_session(cwd=str(self.cwd), mcp_servers=list(self.mcp_servers))
                 self._session_id = created.session_id
                 if not ready.done():
                     ready.set_result(None)
