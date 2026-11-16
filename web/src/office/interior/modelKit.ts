@@ -430,15 +430,16 @@ export const DECOR_SPECS: Record<DecorName, ModelSpec> = {
   bust: { file: "bust", fit: "height", size: { h: 0.42 } },
   vase_brass: { file: "vase_brass", fit: "height", size: { h: 0.38 } },
   plant_pot: { file: "plant_pot", fit: "height", size: { h: 0.32 } },
+  // Open about 100°, the keyboard toward +z and the display facing +z: the person sits on +z.
   laptop: {
     file: "laptop",
     fit: "width",
-    size: { w: 0.34 },
-    screen: "wallpeper",
+    size: { w: 0.33 },
+    screen: "Screen",
     material: (name, _m, theme) => {
-      if (name === "wallpeper") return null;
+      if (name === "Screen") return null;
       const p = paletteFor(theme);
-      return name.startsWith("color") ? solidSurface(theme, "metal", p.doorLeaf) : solidSurface(theme, "metal", p.monitor);
+      return name === "Body" || name === "Trackpad" ? solidSurface(theme, "metal", p.doorLeaf) : solidSurface(theme, "metal", p.monitor);
     },
   },
 };

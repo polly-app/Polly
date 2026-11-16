@@ -15,7 +15,7 @@ import { type InstanceGroup, kitFor } from "./furnitureKit";
 import { AssetGLTFLoader, optimizedUrl } from "../characters/loaders";
 import { DECOR_SPECS, measuredBounds, MODEL_SPECS, modelUrl, partsBounds, prepareModel } from "./modelKit";
 import { visualBoundsOf } from "./visualBounds";
-import { SCREEN_VARIANTS, screenMaterial } from "./screens";
+import { SCREEN_ASPECT, SCREEN_VARIANTS, screenMaterial } from "./screens";
 import { DECAL_OFFSET } from "./FloorShade";
 import { onInteriorEnvMap, type Surface, surfaceMaterial } from "./surfaces";
 import type { Theme } from "./themes";
@@ -84,19 +84,27 @@ function KitType({ group, theme }: { group: InstanceGroup; theme: Theme }) {
   );
 }
 
-/** Planar UVs across a screen's face (its x and y extent), so the canvas fills it edge to edge. */
+/**
+ * Planar UVs across a screen's face (its x and y extent), so the canvas fills it edge to edge.
+ * With `keepAspect`, a screen narrower than the canvas (a 16:10 laptop against the 21:9 canvas)
+ * shows the canvas's left part at its own proportions instead of squashing all of it.
+ */
 const screenUV = new WeakMap<BufferGeometry, BufferGeometry>();
-export function withScreenUV(g: BufferGeometry): BufferGeometry {
+export function withScreenUV(g: BufferGeometry, keepAspect = false): BufferGeometry {
   let out = screenUV.get(g);
   if (out) return out;
   out = g.clone();
   out.computeBoundingBox();
   const b = out.boundingBox!;
+  const w = Math.max(b.max.x - b.min.x, 1e-6);
+  const h = Math.max(b.max.y - b.min.y, 1e-6);
+  // A screen leaning back is taller than its y extent.
+  const span = keepAspect ? Math.min(w / Math.hypot(h, b.max.z - b.min.z) / SCREEN_ASPECT, 1) : 1;
   const pos = out.getAttribute("position");
   const uv = new Float32Array(pos.count * 2);
   for (let i = 0; i < pos.count; i++) {
-    uv[i * 2] = (pos.getX(i) - b.min.x) / Math.max(b.max.x - b.min.x, 1e-6);
-    uv[i * 2 + 1] = (pos.getY(i) - b.min.y) / Math.max(b.max.y - b.min.y, 1e-6);
+    uv[i * 2] = ((pos.getX(i) - b.min.x) / w) * span;
+    uv[i * 2 + 1] = (pos.getY(i) - b.min.y) / h;
   }
   out.setAttribute("uv", new Float32BufferAttribute(uv, 2));
   screenUV.set(g, out);
