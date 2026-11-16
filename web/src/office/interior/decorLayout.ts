@@ -9,7 +9,6 @@ import { liftFrame } from "./liftFrame";
 import type { DecorName } from "./modelKit";
 import { clearHeight, CORE_CLADDING } from "./shell";
 import { CEO_LEVEL, isSpecialLevel } from "./specialFloors";
-import { POD } from "./furniture";
 import type { FloorLayout, FurnitureType } from "./types";
 
 export type DecorProp = { name: DecorName; x: number; y: number; z: number; yaw: number };
@@ -68,11 +67,6 @@ export function selectDecor(layout: FloorLayout): { props: DecorProp[]; cords: C
       // A floor lamp just past one end of every sofa.
       const a = 1.28;
       props.push({ name: "floor_lamp", x: p.x + COS[p.rot] * a, y: 0, z: p.z - SIN[p.rot] * a, yaw: 0 });
-    }
-    if (p.type === "booth") {
-      // A reading lamp on each focus pod's ledge, its head over the bench.
-      const { ledge } = POD;
-      props.push(on(p, "desk_lamp", (ledge.x0 + ledge.x1) / 2, (ledge.z0 + ledge.z1) / 2 - 0.02, ledge.y, Math.PI / 2));
     }
     if (p.type === "receptionDesk") {
       const vx = p.x + COS[p.rot] * -1.15;

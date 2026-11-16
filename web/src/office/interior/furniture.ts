@@ -32,7 +32,7 @@ export const FURNITURE_SIZE: Record<FurnitureType, { w: number; d: number; h: nu
   planter: { w: 1.6, d: 0.5, h: 1.0 },
   tallPlant: { w: 0.82, d: 0.82, h: 2.0 },
   shelf: { w: 1.8, d: 0.4, h: 1.9 },
-  booth: { w: 1.2, d: 1.2, h: 2.2 },
+  booth: { w: 2.1, d: 0.95, h: 1.45 },
   fridge: { w: 0.75, d: 0.7, h: 1.9 },
   whiteboard: { w: 1.8, d: 0.5, h: 1.9 },
   stool: { w: 0.4, d: 0.4, h: 0.75 },
@@ -49,12 +49,13 @@ export const FURNITURE_SIZE: Record<FurnitureType, { w: number; d: number; h: nu
 };
 
 /**
- * Inside a focus pod (`booth`), in its frame (the opening faces +z): the oak ledge on its +x wall,
- * where the lamp stands, and the bench, as the centre of its seat and the height of its cushion.
+ * A booth (`booth`) in its frame (it faces +z): a two-seat sofa in a high upholstered back and side
+ * wings. `seat` is how far forward of the centre a sitter's hips are and the cushion's height;
+ * `seats` are the two places along its length.
  */
 export const POD = {
-  ledge: { x0: 0.128, x1: 0.528, z0: 0.05, z1: 0.495, y: 0.75 },
-  seat: { z: -0.18, y: 0.46 },
+  seat: { z: 0.06, y: 0.46 },
+  seats: [-0.5, 0.5],
 } as const;
 
 /** Triangle budget per type for the code-built kit pieces (rounded edges included). */

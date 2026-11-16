@@ -171,10 +171,30 @@ function sofa(b: CellBuilder, u: number, v: number, rot: number): void {
   for (const s of [-0.5, 0.5]) b.seat(u + au * s, v + av * s, rot, 0.42, 0.1);
 }
 
-/** A focus pod open toward `rot`, centred at (u, v), with a seat on its bench. */
-function pod(b: CellBuilder, u: number, v: number, rot: number): void {
+/** A high-backed booth sofa facing `rot`, centred at (u, v), with its two seats. */
+function booth(b: CellBuilder, u: number, v: number, rot: number): void {
   b.put("booth", u, v, rot);
-  b.seat(u, v, rot, POD.seat.y, POD.seat.z);
+  const [fu, fv] = FWD[r4(rot)];
+  // The seats sit along the booth's length, which runs across its facing direction.
+  const [au, av] = [fv, fu];
+  for (const s of POD.seats) b.seat(u + au * s, v + av * s, rot, POD.seat.y, POD.seat.z);
+}
+
+/**
+ * Two booths facing each other across a coffee table, centred at (u, v): a meeting nook for two to
+ * four. `along` is the axis they face each other on.
+ */
+function boothPair(b: CellBuilder, u: number, v: number, along: "u" | "v"): void {
+  const gap = 1.25;
+  if (along === "v") {
+    booth(b, u, v - gap, 0);
+    b.put("coffeeTable", u, v, 0);
+    booth(b, u, v + gap, 2);
+  } else {
+    booth(b, u - gap, v, 1);
+    b.put("coffeeTable", u, v, 1);
+    booth(b, u + gap, v, 3);
+  }
 }
 
 function armchair(b: CellBuilder, u: number, v: number, rot: number): void {
@@ -206,9 +226,8 @@ function windowNook(b: CellBuilder, rng: Rng): void {
     armchair(b, 1.2, 14.7, 3);
     b.put("coffeeTable", 0, 14.7, 1);
   } else {
-    // Two focus pods side by side, their backs to the glass, open toward the room.
-    pod(b, -0.65, 15.5, 2);
-    pod(b, 0.65, 15.5, 2);
+    // Two booths facing each other across a low table, side on to the glass.
+    boothPair(b, 0, 14.7, "u");
   }
 }
 
@@ -327,16 +346,15 @@ function lounge(b: CellBuilder, box: Box, edge: boolean, rng: Rng): void {
 function focus(b: CellBuilder, box: Box, edge: boolean): void {
   b.type = "focus";
   if (edge) {
-    // A row of three focus pods down each side, open toward the centre line, and a sofa by the
-    // glass on the centre line.
-    for (const side of [-1, 1] as const)
-      for (let i = 0; i < 3; i++) pod(b, side * 3.6, box.v0 + 1.0 + i * 1.35, side > 0 ? 3 : 1);
+    // A booth nook down each side (two booths facing across a table), the centre left open, and
+    // a sofa by the glass on the centre line.
+    for (const side of [-1, 1] as const) boothPair(b, side * 3.2, box.v0 + 2.25, "v");
     b.put("rugAlt", 0, 14.3, 1);
     sofa(b, 0, 15.75, 2);
     armchair(b, -1.6, 14.0, 1);
     armchair(b, 1.6, 14.0, 3);
   } else {
-    for (let i = 0; i < 3; i++) pod(b, box.u0 + 0.8 + i * 1.35, box.v1 - 0.7, 2);
+    boothPair(b, box.u0 + 2.25, box.v1 - 1.4, "u");
     armchair(b, box.u0 + 1.2, box.v0 + 2.2, 1);
     armchair(b, box.u0 + 1.2, box.v0 + 3.4, 1);
     cornerPlant(b);

@@ -284,52 +284,45 @@ const BUILDERS: Record<FurnitureType, Builder> = {
     }
     return out;
   },
-  // A focus pod: an upholstered shell (back, sides and roof) in quilted panels with dark seams,
-  // open at the front inside an oak frame, lined in a pale fabric, with a cushioned bench and a back
-  // cushion, an oak ledge on one wall for a laptop and a lamp (decorLayout.ts), and a light panel in
-  // the roof. Nothing in it is glass, so it reads as a seat, not a cubicle.
+  // A booth sofa: two seats in a high upholstered back and side wings (no roof, nothing in front),
+  // the back channel-tufted in vertical panels with dark seams, oak caps along the top edges, on
+  // four oak legs. Two face each other across a coffee table as a meeting nook (layout.ts).
   booth: (p, w, d, h) => {
-    const t = 0.08;
-    const base = 0.06;
-    const roof = 0.12;
-    const trim = 0.025;
-    const seam = 0.008;
-    const lining = 0.012;
-    const top = h - roof;
-    const xi = w / 2 - t;
-    const zb = -d / 2 + t;
-    const zf = d / 2 - trim;
+    const legH = 0.12;
+    const back = 0.14; // the back shell's thickness
+    const wing = 0.1; // each side wing's thickness
+    const cap = 0.02;
+    const seam = 0.012;
+    const seatTop = POD.seat.y;
+    const xi = w / 2 - wing;
+    const zb = -d / 2 + back;
+    const zf = d / 2 - 0.02;
     /** `n` panels side by side over [a, b], a seam between each. */
     const panels = (a: number, b: number, n: number): Span[] =>
       Array.from({ length: n }, (_, i) => [a + ((b - a) * i) / n + (i ? seam / 2 : 0), a + ((b - a) * (i + 1)) / n - (i < n - 1 ? seam / 2 : 0)] as const);
-    const out = [
-      // A recessed plinth, its top the pod's carpeted floor (matte, so it does not shine).
-      cube(p.rugAlt, [-w / 2 + 0.03, w / 2 - 0.03], [0, base], [-d / 2 + 0.03, d / 2 - 0.03]),
-      // The dark cores the seams show.
-      cube(p.panelDark, [-w / 2 + 0.012, -xi], [base, top], [zb, zf]),
-      cube(p.panelDark, [xi, w / 2 - 0.012], [base, top], [zb, zf]),
-      cube(p.panelDark, [-w / 2, w / 2], [base, top], [-d / 2 + 0.012, zb]),
-      // Quilted panels: three down each side, three across the back, the roof in one.
-      ...panels(zb, zf, 3).flatMap((z) => [cube(p.booth, [-w / 2, -xi], [base, top], z), cube(p.booth, [xi, w / 2], [base, top], z)]),
-      ...panels(-w / 2, w / 2, 3).map((x) => cube(p.booth, x, [base, top], [-d / 2, zb])),
-      cube(p.booth, [-w / 2, w / 2], [top, h], [-d / 2, zf]),
-      // The oak frame round the opening.
-      cube(p.wood, [-w / 2, -xi], [base, h], [zf, d / 2]),
-      cube(p.wood, [xi, w / 2], [base, h], [zf, d / 2]),
-      cube(p.wood, [-xi, xi], [top, h], [zf, d / 2]),
-      // The pale lining inside.
-      cube(p.sofaAlt, [-xi, xi], [base, top], [zb, zb + lining]),
-      cube(p.sofaAlt, [-xi, -xi + lining], [base, top], [zb + lining, zf]),
-      cube(p.sofaAlt, [xi - lining, xi], [base, top], [zb + lining, zf]),
-      // The bench, its seat and back cushions.
-      cube(p.booth, [-xi + lining, xi - lining], [base, 0.38], [zb + lining, zb + 0.5]),
-      cube(p.sofa, [-xi + lining + 0.01, xi - lining - 0.01], [0.38, POD.seat.y], [zb + lining, zb + 0.53]),
-      cube(p.sofa, [-xi + lining + 0.02, xi - lining - 0.02], [0.5, 1.02], [zb + lining, zb + lining + 0.1]),
-      // The ledge on the +x wall, beside the knees, and the light panel in the roof.
-      cube(p.wood, [POD.ledge.x0, POD.ledge.x1], [POD.ledge.y - 0.03, POD.ledge.y], [POD.ledge.z0, POD.ledge.z1]),
-      cube(p.lamp, [-0.28, 0.28], [top - 0.012, top], [-0.22, 0.22]),
+    const legs: Span[] = [
+      [-w / 2 + 0.04, -w / 2 + 0.1],
+      [w / 2 - 0.1, w / 2 - 0.04],
     ];
-    return out;
+    return [
+      // Oak legs at the four corners.
+      ...legs.flatMap((x) => [cube(p.wood, x, [0, legH], [-d / 2 + 0.04, -d / 2 + 0.1]), cube(p.wood, x, [0, legH], [d / 2 - 0.1, d / 2 - 0.04])]),
+      // The back shell and the wings, upholstered outside.
+      cube(p.booth, [-w / 2, w / 2], [legH, h - cap], [-d / 2, zb - 0.03]),
+      cube(p.booth, [-w / 2, -xi], [legH, h - cap], [-d / 2, zf]),
+      cube(p.booth, [xi, w / 2], [legH, h - cap], [-d / 2, zf]),
+      // Oak caps along the top of the back and the wings.
+      cube(p.wood, [-w / 2, w / 2], [h - cap, h], [-d / 2, zb - 0.03]),
+      cube(p.wood, [-w / 2, -xi], [h - cap, h], [-d / 2, zf]),
+      cube(p.wood, [xi, w / 2], [h - cap, h], [-d / 2, zf]),
+      // The inside of the back: dark seams behind channel-tufted panels.
+      cube(p.panelDark, [-xi, xi], [seatTop, h - cap - 0.04], [zb - 0.03, zb - 0.015]),
+      ...panels(-xi, xi, 6).map((x) => cube(p.booth, x, [seatTop, h - cap - 0.04], [zb - 0.015, zb])),
+      // The seat base, two seat cushions and a long back cushion.
+      cube(p.booth, [-xi, xi], [legH, seatTop - 0.08], [zb, zf]),
+      ...panels(-xi + 0.01, xi - 0.01, 2).map((x) => cube(p.sofaAlt, x, [seatTop - 0.08, seatTop], [zb + 0.1, zf])),
+      cube(p.sofaAlt, [-xi + 0.01, xi - 0.01], [seatTop - 0.02, seatTop + 0.5], [zb, zb + 0.1]),
+    ];
   },
   fridge: (p, w, d, h) => [
     cube(p.counter, [-w / 2, w / 2], [0, h], [-d / 2, d / 2 - 0.02]),
