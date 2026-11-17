@@ -1,7 +1,7 @@
 // The tablet's stage: the dimmed, blurred world behind, the DOM screen (`children`), and the 3D
 // iPad canvas over it. The DOM screen is laid out flat at its rest rectangle; every frame this
 // measures that rectangle (the 3D iPad sizes itself around it) and gives the screen the CSS 3D
-// transform that matches the iPad's pose. At rest the transform is none (or a whole-pixel sway),
+// transform that matches the iPad's pose. At rest the transform is none,
 // so text stays sharp. The stage stays up after closing until the iPad is fully lowered.
 //
 // The canvas is created once, when the browser is idle after load, and kept: opening never waits

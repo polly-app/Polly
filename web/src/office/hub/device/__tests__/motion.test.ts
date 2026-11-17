@@ -35,13 +35,13 @@ describe("iPad motion", () => {
     expect(domTransform(l, pose, screenMatrix(l, pose, new Matrix4()))).toBe("none");
   });
 
-  it("idle sway is whole pixels only, so text stays sharp", () => {
+  it("holds perfectly still once up, so the screen never drifts", () => {
     const c = freshClock();
     syncClock(true, 0, false, c);
+    const l = layoutFromDom(1440, 900, 177, 70, 1086, 754, 23);
     for (let t = OPEN_MS; t < OPEN_MS + 8000; t += 97) {
       const p = poseAt(c, t);
-      expect(Number.isInteger(p.swayX) && Number.isInteger(p.swayY)).toBe(true);
-      expect(Math.abs(p.swayY)).toBeLessThanOrEqual(2);
+      expect(domTransform(l, p, screenMatrix(l, p, new Matrix4()))).toBe("none");
     }
   });
 
