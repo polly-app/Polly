@@ -40,6 +40,8 @@ import { Terrain } from "./world/Terrain";
 import { Trees } from "./world/Trees";
 import { Vegetation } from "./world/Vegetation";
 import { Water } from "./world/Water";
+import { JoinPrompt, PresenceChip } from "./multiplayer/InvitePane";
+import { PresenceSender, RemotePeople } from "./multiplayer/RemotePeople";
 
 // The interior's development panel exists only in development: in a production build the condition
 // is false at build time, so the dynamic import and the module are dropped.
@@ -136,6 +138,10 @@ function IslandWorld() {
       <Interior />
       <ModelPrewarm />
       <InteriorFill />
+      <Suspense fallback={null}>
+        <RemotePeople />
+      </Suspense>
+      <PresenceSender />
       <OrbitControls
             ref={controls}
             makeDefault
@@ -205,6 +211,8 @@ export function OfficeScene() {
       <TeamsPanel />
       <MapOverlay />
       <DepartmentHint />
+      <PresenceChip />
+      <JoinPrompt />
       <PerfRoot />
       {DevPanel && (
         <Suspense fallback={null}>

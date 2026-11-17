@@ -4,6 +4,7 @@
 import { useEffect, useState } from "react";
 import { DaytonaKeyField } from "../computers/DaytonaKeyField";
 import { ConnectedApps } from "../apps/ConnectedApps";
+import { TogetherSection } from "../multiplayer/InvitePane";
 import type { VoiceProvider, VoiceSettings, VoiceSettingsUpdate } from "./contract";
 import { hubStore, useHub } from "./hubStore";
 
@@ -62,6 +63,7 @@ export function SettingsTab() {
 
   return (
     <div className="hub-settings">
+      <TogetherSection />
       <section>
         <h3>Voice</h3>
         <p>Talking with your agents uses Google's Gemini Live. Run it with a Gemini API key, or on your own Google Cloud project.</p>

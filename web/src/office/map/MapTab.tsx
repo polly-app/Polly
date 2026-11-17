@@ -23,7 +23,8 @@ import { IslandMap, type You } from "./IslandMap";
 import { MAP_KEY, NEXT_NEED_KEY } from "./mapKeys";
 import { buildMap, type Dot, dotOfAgent, type MapPoint, type MapState, projectFloor, projectWorld, type Seat, STATE_SIGN, worstState } from "./mapModel";
 import { mapNav, moveFocus, parseNav } from "./mapNav";
-import { chiefIdOf, collectAgents, collectAsks, collectFloors, collectLive, collectSeats, collectTeams, sameLive } from "./mapSources";
+import { chiefIdOf, collectAgents, collectAsks, collectFloors, collectLive, collectPeers, collectSeats, collectTeams, type PeerMarker, sameLive, samePeers } from "./mapSources";
+import { peers as sharedPeers } from "../multiplayer/session";
 import { mapUi, useMapUi } from "./mapUi";
 import { goToNextNeed } from "./nextNeedAction";
 import { orderedNeeds } from "./nextNeed";
@@ -102,8 +103,13 @@ export function MapTab() {
   // Live positions: read at a low rate, kept only when something moved.
   const [live, setLive] = useState<Record<string, Seat>>(() => collectLive(agents, chiefId));
   const [player, setPlayer] = useState<Player>(readPlayer);
+  const [others, setOthers] = useState<PeerMarker[]>(() => collectPeers(sharedPeers.values()));
   useEffect(() => {
     const read = () => {
+      setOthers((was) => {
+        const now = collectPeers(sharedPeers.values());
+        return samePeers(was, now) ? was : now;
+      });
       setLive((was) => {
         const now = collectLive(agents, chiefId);
         return sameLive(was, now) ? was : now;
@@ -132,6 +138,19 @@ export function MapTab() {
     const [lx, lz] = worldToLocal(player.x, player.z);
     return { level: player.level, at: projectFloor(lx, lz, floor.half) as MapPoint, heading: heading(worldYawToLocal(player.yaw)) };
   }, [player, floors]);
+
+  // --- Other people in a shared office -------------------------------------------------------
+  const othersOnIsland = useMemo(() => others.filter((o) => o.level === null).map((o) => ({ id: o.id, name: o.name, initial: o.initial, at: projectWorld(o.x, o.z) })), [others]);
+  const othersOnFloors = useMemo(
+    () =>
+      others.flatMap((o) => {
+        const floor = o.level === null ? undefined : floors.find((f) => f.level === o.level);
+        if (!floor || o.level === null) return [];
+        const [lx, lz] = worldToLocal(o.x, o.z);
+        return [{ id: o.id, name: o.name, initial: o.initial, level: o.level, at: projectFloor(lx, lz, floor.half) as MapPoint }];
+      }),
+    [others, floors],
+  );
 
   // --- Avatars -----------------------------------------------------------------------------
   const faces = useMemo(() => {
@@ -231,7 +250,7 @@ export function MapTab() {
   return (
     <div className="map-root" ref={root} data-going={going ? true : undefined}>
       <section className="map-island" aria-label="The island">
-        <IslandMap you={you} plaza={island.plaza} hq={island.hq} staff={inside} worst={worst} onPlace={goPlace} />
+        <IslandMap you={you} others={othersOnIsland} plaza={island.plaza} hq={island.hq} staff={inside} worst={worst} onPlace={goPlace} />
         <ul className="map-legend" aria-label="What the signs mean">
           {STATES.map((s) => (
             <li key={s}>
@@ -262,7 +281,7 @@ export function MapTab() {
             {waiting > 0 && <span className="hub-badge">{waiting}</span>}
           </button>
         </header>
-        <FloorStack floors={model.floors} you={youOnFloor} goingId={null} handlers={handlers} onPlace={goPlace} />
+        <FloorStack floors={model.floors} you={youOnFloor} others={othersOnFloors} goingId={null} handlers={handlers} onPlace={goPlace} />
         {model.unplaced.length > 0 && (
           <div className="map-unplaced">
             <span className="map-unplaced-title">No desk yet</span>

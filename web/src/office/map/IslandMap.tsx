@@ -62,8 +62,21 @@ export type You = {
 
 const pct = (v: number) => `${(v * 100).toFixed(2)}%`;
 
+/** Another person in a shared office, on a drawing. */
+export type Other = { id: string; name: string; initial: string; at: MapPoint };
+
+/** A hollow ring with the person's initial: a person, not an agent dot and not the player's arrow. */
+export function OtherMarker({ other }: { other: Other }) {
+  return (
+    <span className="map-peer" style={{ left: pct(other.at.x), top: pct(other.at.y) }} role="img" aria-label={other.name} title={other.name}>
+      {other.initial}
+    </span>
+  );
+}
+
 type Props = {
   you: You;
+  others?: readonly Other[];
   plaza: MapPoint;
   hq: MapPoint;
   /** How many people are in the HQ, and the state that most wants attention. */
@@ -72,7 +85,7 @@ type Props = {
   onPlace(placeId: string): void;
 };
 
-export function IslandMap({ you, plaza, hq, staff, worst, onPlace }: Props) {
+export function IslandMap({ you, others = [], plaza, hq, staff, worst, onPlace }: Props) {
   return (
     <div className="map-island-frame">
       <IslandArtwork />
@@ -88,6 +101,9 @@ export function IslandMap({ you, plaza, hq, staff, worst, onPlace }: Props) {
       <button type="button" className="map-pin map-pin-plaza" data-nav="0:1" tabIndex={-1} style={{ left: pct(plaza.x), top: pct(plaza.y) }} onClick={() => onPlace("plaza")} aria-label="Go to the plaza">
         <span className="map-pin-name">Plaza</span>
       </button>
+      {others.map((o) => (
+        <OtherMarker key={o.id} other={o} />
+      ))}
       {you.level === null ? (
         <span className="map-you" style={{ left: pct(you.island.x), top: pct(you.island.y) }} role="img" aria-label="You are here">
           <YouArrow heading={you.heading} />

@@ -43,6 +43,9 @@ import { raycastBuildings } from "../world/colliders";
 /** Where the player stands and the way it faces, shared with the world-view orbit target and the map. */
 export const playerPose = { x: 0, y: 0, z: 0, yaw: 0 };
 
+/** The player's body: clip, ground speed and jump tuck. Read by multiplayer to show the player to others. */
+export const playerMotion: { clip: ClipName; speed: number; air: number } = { clip: "idle", speed: 0, air: 0 };
+
 /**
  * Lets other code take hold of the player: the HQ interior locks input during a lift ride, moves
  * the player to a point (`glide`) and puts it down somewhere else (`place`). World coordinates.
@@ -301,6 +304,9 @@ export function Explorer() {
     playerPose.y = s.y;
     playerPose.z = s.z;
     playerPose.yaw = s.yaw;
+    playerMotion.clip = nextClip;
+    playerMotion.speed = m.speed;
+    playerMotion.air = m.air;
 
     // --- Camera ------------------------------------------------------------------------------
     const f = flight.current;

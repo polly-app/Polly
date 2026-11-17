@@ -834,3 +834,22 @@
     transition: none;
   }
 }
+
+/* Other people in a shared office: a hollow ring with an initial. */
+.map-peer {
+  position: absolute;
+  z-index: 3;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  box-sizing: border-box;
+  translate: -50% -50%;
+  border-radius: 50%;
+  border: 2.5px solid var(--pf-accent);
+  background: var(--pf-card);
+  color: var(--pf-accent);
+  font: 800 10px/1 var(--pf-font);
+  pointer-events: none;
+  filter: drop-shadow(0 2px 3px var(--map-shade));
+}

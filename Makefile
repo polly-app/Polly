@@ -1,4 +1,4 @@
-.PHONY: setup xcode project web-dev web-build backend-dev build run clean
+.PHONY: setup xcode project web-dev web-build backend-dev server-dev server-deploy build run clean
 
 MACOS_DIR := apps/macos
 DERIVED_DATA := $(MACOS_DIR)/build/DerivedData
@@ -8,6 +8,7 @@ APP := $(DERIVED_DATA)/Build/Products/Debug/Polly.app
 setup:
 	cd backend && uv sync
 	cd web && pnpm install
+	cd server && pnpm install
 	$(MAKE) project
 
 ## Generate the Xcode project from apps/macos/project.yml
@@ -29,6 +30,14 @@ web-build:
 ## Run the backend standalone on a fixed port (the app normally spawns it)
 backend-dev:
 	cd backend && POLLY_PORT=8765 POLLY_TOKEN=dev POLLY_PRACTICE_HARNESS=1 uv run polly-backend
+
+## Multiplayer Worker locally on :8787 (serves the built office from web/dist too)
+server-dev:
+	cd server && pnpm wrangler dev --port 8787
+
+## Build the web office and deploy the Worker (needs `pnpm wrangler login` once)
+server-deploy: web-build
+	cd server && pnpm wrangler deploy
 
 ## Command-line Debug build of the app
 build: web-build project

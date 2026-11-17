@@ -1,0 +1,245 @@
+// One shared office: a PartyServer Durable Object named by its invite code, with hibernation on.
+//
+// - Created flag: set only by `POST /api/offices` (through `onRequest`). A connect to an office
+//   that was never made is refused, so joining never makes an office.
+// - Join: the first message must be `hello` within 5 s. The person gets an id and a resume token,
+//   kept on the connection (`setState` survives hibernation), a `welcome` with everyone present,
+//   and the others get `joined`. A hello carrying a known resume token takes over that id and
+//   closes the old socket quietly, so a reconnect never shows a person twice.
+// - State: kept on the connection and marked dirty in memory; one `batch` per 100 ms tick goes to
+//   everyone. With nobody moving no timer runs and the object can hibernate.
+// - Ghosts: clients ping every 2 s and the runtime answers "pong" without waking the object. An
+//   alarm every 5 s, while anyone is connected, closes sockets silent for 6 s and says `left`.
+
+import { type Connection, type ConnectionContext, Server } from "partyserver";
+import {
+  CLOSE,
+  type ClientMessage,
+  codeHint,
+  type ErrorCode,
+  HELLO_TIMEOUT_MS,
+  MAX_PEOPLE,
+  MAX_SOCKETS,
+  parseClientMessage,
+  type Peer,
+  PING,
+  PONG,
+  PROTOCOL_VERSION,
+  type PeerState,
+  type ServerMessage,
+  SILENT_MS,
+  TICK_MS,
+  type Look,
+} from "@polly/net";
+import { admit, createLimiter, type Limiter } from "./limits";
+
+/** What each socket carries across hibernation (must stay well under PartyServer's 2 KB). */
+type ConnState =
+  | { joined: false; at: number }
+  | { joined: true; id: string; name: string; look: Look; s: PeerState | null; resume: string; last: number; quiet?: boolean };
+
+type Conn = Connection<ConnState>;
+/** The connection's state, typed: PartyServer hands it back as a deep-readonly copy. */
+const stateOf = (c: Connection<ConnState>): ConnState | null => c.state as ConnState | null;
+type Joined = Extract<ConnState, { joined: true }>;
+/** The state of a joined person still counted as here (not replaced or gone), else null. */
+const present = (c: Connection<ConnState>): Joined | null => {
+  const st = stateOf(c);
+  return st?.joined && !st.quiet ? st : null;
+};
+
+const ALARM_MS = 5000;
+
+const randomId = (bytes: number): string => {
+  const b = crypto.getRandomValues(new Uint8Array(bytes));
+  let s = "";
+  for (const x of b) s += x.toString(16).padStart(2, "0");
+  return s;
+};
+
+export class OfficeRoom extends Server<Env> {
+  static options = { hibernate: true };
+
+  private created = false;
+  /** Changes since the last broadcast, by person id. Empty after a wake from hibernation. */
+  private dirty = new Map<string, PeerState>();
+  private flushTimer: ReturnType<typeof setTimeout> | null = null;
+  private limiters = new Map<string, Limiter>();
+
+  async onStart() {
+    this.ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair(PING, PONG));
+    this.created = (await this.ctx.storage.get<boolean>("created")) === true;
+  }
+
+  async onRequest(request: Request): Promise<Response> {
+    const url = new URL(request.url);
+    if (request.method === "POST" && url.pathname.endsWith("/create")) {
+      await this.ctx.storage.put("created", true);
+      this.created = true;
+      return Response.json({ ok: true });
+    }
+    return new Response("Not found", { status: 404 });
+  }
+
+  async onConnect(conn: Conn, _ctx: ConnectionContext) {
+    if (!this.created) return this.refuse(conn, "no-office", CLOSE.noOffice);
+    if ([...this.getConnections()].length > MAX_SOCKETS) return this.refuse(conn, "full", CLOSE.full);
+    conn.setState({ joined: false, at: Date.now() });
+    await this.ensureAlarm();
+  }
+
+  async onMessage(conn: Conn, message: string | ArrayBuffer | ArrayBufferView) {
+    const now = Date.now();
+    const size = typeof message === "string" ? message.length : message.byteLength;
+    let limiter = this.limiters.get(conn.id);
+    if (!limiter) this.limiters.set(conn.id, (limiter = createLimiter(now)));
+    const verdict = admit(limiter, size, now);
+    if (verdict === "close-big") return this.refuse(conn, "too-big", CLOSE.tooBig);
+    if (verdict === "close-fast") return this.refuse(conn, "too-fast", CLOSE.tooFast);
+    if (verdict === "drop" || typeof message !== "string") return;
+
+    const msg = parseClientMessage(message);
+    const st = stateOf(conn);
+    if (!st) return;
+    if (!msg) {
+      if (!st.joined) this.refuse(conn, "bad-hello", CLOSE.badHello);
+      return;
+    }
+    if (!st.joined) {
+      if (msg.t !== "hello") return this.refuse(conn, "bad-hello", CLOSE.badHello);
+      return this.join(conn, msg, now);
+    }
+    if (msg.t === "state") this.takeState(conn, st, msg.s, now);
+  }
+
+  onClose(conn: Conn) {
+    this.limiters.delete(conn.id);
+    this.goodbye(conn);
+  }
+
+  onError(conn: Conn) {
+    this.limiters.delete(conn.id);
+    this.goodbye(conn);
+  }
+
+  async onAlarm() {
+    const now = Date.now();
+    let open = 0;
+    for (const conn of this.getConnections<ConnState>()) {
+      const st = stateOf(conn);
+      if (!st) continue;
+      if (!st.joined) {
+        if (now - st.at > HELLO_TIMEOUT_MS) this.close(conn, CLOSE.helloTimeout, "hello timeout");
+        else open++;
+        continue;
+      }
+      const pinged = this.ctx.getWebSocketAutoResponseTimestamp(conn)?.getTime() ?? 0;
+      if (now - Math.max(st.last, pinged) > SILENT_MS) {
+        this.goodbye(conn);
+        this.close(conn, CLOSE.silent, "silent");
+      } else open++;
+    }
+    if (open > 0) await this.ctx.storage.setAlarm(now + ALARM_MS);
+  }
+
+  // --- helpers -----------------------------------------------------------------------------------
+
+  private join(conn: Conn, hello: Extract<ClientMessage, { t: "hello" }>, now: number) {
+    if (hello.v !== PROTOCOL_VERSION) return this.refuse(conn, "bad-version", CLOSE.badVersion);
+
+    let id: string | null = null;
+    if (hello.resume) {
+      for (const other of this.getConnections<ConnState>()) {
+        const os = stateOf(other);
+        if (other.id !== conn.id && os?.joined && os.resume === hello.resume) {
+          id = os.id;
+          other.setState({ ...os, quiet: true });
+          this.close(other, CLOSE.replaced, "replaced");
+        }
+      }
+    }
+    if (!id && this.people().length >= MAX_PEOPLE) return this.refuse(conn, "full", CLOSE.full);
+
+    id ??= randomId(6);
+    const resume = randomId(16);
+    conn.setState({ joined: true, id, name: hello.name, look: hello.look, s: null, resume, last: now });
+    const peers = this.people().filter((p) => p.id !== id);
+    this.send(conn, { t: "welcome", selfId: id, resume, peers, serverTime: now });
+    this.sendAll({ t: "joined", peer: { id, name: hello.name, look: hello.look, s: null } }, conn.id);
+    console.log(`[office ${codeHint(this.name)}] join, ${peers.length + 1} in`);
+  }
+
+  private takeState(conn: Conn, st: Joined, s: PeerState, now: number) {
+    if (st.s && s.seq <= st.s.seq) return;
+    conn.setState({ ...st, s, last: now });
+    this.dirty.set(st.id, s);
+    this.flushTimer ??= setTimeout(() => this.flush(), TICK_MS);
+  }
+
+  private flush() {
+    this.flushTimer = null;
+    if (this.dirty.size === 0) return;
+    const msg: ServerMessage = { t: "batch", serverTime: Date.now(), states: [...this.dirty] };
+    this.dirty.clear();
+    this.sendAll(msg);
+  }
+
+  /** Tells the others a person left, once; quiet sockets (replaced by a resume) say nothing. */
+  private goodbye(conn: Conn) {
+    const st = stateOf(conn);
+    if (!st?.joined || st.quiet) return;
+    conn.setState({ ...st, quiet: true });
+    this.dirty.delete(st.id);
+    // A resumed socket with the same id may still be here: then the person did not leave.
+    const stillHere = [...this.getConnections<ConnState>()].some((c) => c.id !== conn.id && present(c)?.id === st.id);
+    if (!stillHere) this.sendAll({ t: "left", id: st.id }, conn.id);
+  }
+
+  /** Everyone joined, one entry per person id. */
+  private people(): Peer[] {
+    const out = new Map<string, Peer>();
+    for (const c of this.getConnections<ConnState>()) {
+      const st = stateOf(c);
+      if (st?.joined && !st.quiet) out.set(st.id, { id: st.id, name: st.name, look: st.look, s: st.s });
+    }
+    return [...out.values()];
+  }
+
+  private send(conn: Conn, msg: ServerMessage) {
+    try {
+      conn.send(JSON.stringify(msg));
+    } catch {
+      // The socket is closing; its close handler cleans up.
+    }
+  }
+
+  private sendAll(msg: ServerMessage, except?: string) {
+    const raw = JSON.stringify(msg);
+    for (const c of this.getConnections<ConnState>()) {
+      if (c.id === except || !present(c)) continue;
+      try {
+        c.send(raw);
+      } catch {
+        // As above.
+      }
+    }
+  }
+
+  private refuse(conn: Conn, code: ErrorCode, closeCode: number) {
+    this.send(conn, { t: "error", code });
+    this.goodbye(conn);
+    this.close(conn, closeCode, code);
+  }
+
+  private close(conn: Conn, code: number, reason: string) {
+    try {
+      conn.close(code, reason);
+    } catch {
+      // Already closed.
+    }
+  }
+
+  private async ensureAlarm() {
+    if ((await this.ctx.storage.getAlarm()) === null) await this.ctx.storage.setAlarm(Date.now() + ALARM_MS);
+  }
+}

@@ -17,18 +17,29 @@ A Cloudflare Worker in `server/` holds one Durable Object per office. Clients co
 
 Agents are untouched. Nothing from the local backend goes to the server.
 
-## To confirm (task 1)
+## Confirmed (task 1)
 
-These were not checked against the code or the live docs when this was written. Task 1 reads them and writes the findings here.
+Checked against the installed packages and the code on 2026-11-17.
 
-- PartyServer's current API: `Server` class, `onConnect`, `onMessage`, `onClose`, `static options = { hibernate: true }`, `connection.setState`, `routePartykitRequest`, `onBeforeConnect`. Check the version on npm.
-- Free Workers plan rules for Durable Objects: SQLite-backed classes only (`new_sqlite_classes` migration), the daily request and duration limits, and how incoming WebSocket messages are counted (believed 20 messages = 1 request).
-- `setWebSocketAutoResponse` and `getWebSocketAutoResponseTimestamp` for a ping that does not wake the object.
-- Workers static assets: `assets.directory`, `run_worker_first` for `/api/*`, `/join/*`, `/parties/*`.
-- How the player's pose, locomotion and space are exposed today: `explore/Explorer.tsx` (`playerPose`), `explore/movement.ts` (`locomotionFor`), `interior/interiorStore.ts` (`active`, `level`), `interior/towerVisit.ts` (which building).
-- How `characters/Crowd.tsx`, `detailTier.ts` and `LabelLayer.tsx` budget characters and labels, and where a peer can join that budget.
-- Whether WKWebView in a Debug build can open `ws://localhost:8787` (ATS), and what `Origin` header it sends from `polly://app`.
-- Where the tablet's "Invite people" action fits: People tab or Settings tab (`office/hub/PeopleTab.tsx`, `SettingsTab.tsx`).
+- **PartyServer 0.5.10.** As assumed: `Server` with `onStart`, `onConnect`, `onMessage`, `onClose`, `onError`, `onRequest`, `onAlarm`; `static options = { hibernate: true }`; `connection.setState` (up to 2 KB, read back as a deep-readonly copy); `routePartykitRequest` with `onBeforeConnect` / `onBeforeRequest`; `getServerByName`. The party name is the kebab-cased binding name, so the binding is `Office` (class `OfficeRoom`) to get `/parties/office/<code>`.
+- **Test pool.** `@cloudflare/vitest-pool-workers` is deprecated and renamed `@cloudflare/vitest-plugin` (1.8.x, `cloudflareTest({ wrangler })`). `server/` uses vitest 4 with it; the helpers come from `cloudflare:test` (`SELF`, `env`, `runInDurableObject`, `runDurableObjectAlarm`).
+- **Free plan.** SQLite-backed classes only (`new_sqlite_classes`), 100,000 requests a day, 5 GB storage. The 20-to-1 count for incoming WebSocket messages and whether auto-response pings are billed were not confirmed from the live pricing page; the budget table below still assumes 20-to-1.
+- **Create-route limit.** No rate-limit binding is relied on: a tiny `CreateLimit` Durable Object per IP allows 20 offices an hour.
+- **Static assets.** Need `html_handling: "none"`; by default `/office.html` answers 307 to `/office`, which would drop the page name from invite redirects.
+- **The player.** `playerPose` (world metres, `explore/Explorer.tsx`). Clip, ground speed and jump tuck were private to `Explorer`; it now also writes `playerMotion` `{ clip, speed, air }` each frame. Space: `interiorSession.active` and `.level`, building from `interiorStore.get().building` ("hq", or `<plotId>:<departmentId>` for a tower).
+- **Towers.** Department ids are each person's own, so a tower's space id is its plot id (`plot-tower-5`), the part before `:`.
+- **Looks.** `Appearance` is `{ avatar, badge }`. The server checks the avatar is a plain id (letters, digits, `_`); the client maps any id through `avatarById`, which falls back to an installed avatar, so a look can never become a URL. Badges are not sent.
+- **Characters and labels.** `Character` applies its own detail tiers per instance (frustum and distance), and its `label` prop goes through `LabelLayer`. Peers are mounted only while they share the player's space.
+- **WKWebView.** Not checked yet: ATS for `ws://localhost:8787` and the `Origin` sent from `polly://app` need a run of the Mac app (task 8.2). The server allows `polly://app`.
+- **Tablet spot.** A "Together" section at the top of the Settings tab.
+
+### Changes from the design while building
+
+- `PeerState` also carries `spd` (ground speed) and `air` (jump tuck), so a peer's walk and run play at the right rate and jumps show. `anim` is one of `idle`, `walk`, `run`, `sit`, `wave`, `talk`.
+- No `web/.env.development` / `.env.production`: the root `.gitignore` ignores `.env.*`. `multiplayer/config.ts` holds the defaults (localhost:8787 in dev, `https://polly.pollyos.workers.dev` in builds), a page served by the Worker uses its own origin, and `VITE_POLLY_SERVER_URL` (for example in an ignored `web/.env.local`) or `?server=` override them.
+- The interpolation delay is 120 ms. The server stamps each batch when it sends it, so a little over one tick keeps two states around render time.
+- Peers appear and disappear without the 300 ms fade (the shared character materials would need per-instance copies). While reconnecting they freeze; after 5 s they hide.
+- The join prompt for `?join=` shows once; after Leave it does not come back.
 
 ## Folder layout
 

@@ -12,6 +12,10 @@ apps/macos/              Swift app
       Agents/ Canvas/ Office/ MiniApps/
       Companion/         CompanionController, OverlayPanel, Permissions
     Resources/           Info.plist, Polly.entitlements, Assets.xcassets, AppIcon.icon
+server/                  Cloudflare Worker for multiplayer (own pnpm project, wrangler.jsonc)
+  src/                   index.ts (routes), officeRoom.ts (one office, PartyServer DO),
+                         createLimit.ts (offices per IP), limits.ts (per-socket), origin.ts
+  test/                  vitest inside workerd (@cloudflare/vitest-plugin)
 web/                     TypeScript surfaces (one Vite HTML entry each)
   office.html overlay.html canvas.html
   src/
@@ -22,7 +26,11 @@ web/                     TypeScript surfaces (one Vite HTML entry each)
                          voice/ (talking to agents), office/ (Chief and desk tablet on the top
                          floor), fake/ (built-in demo data when no backend answers)
     overlay/ canvas/     main.tsx per surface
+    office/multiplayer/  shared office: session.ts (socket, people), interp.ts (smoothing),
+                         RemotePeople.tsx (other people + sending your state), InvitePane.tsx
+                         (tablet section, join prompt, status chip), config.ts (server address)
     shared/              bridge.ts, brand.ts, base.css
+      net/               multiplayer wire protocol, guards, invite codes: pure, imported by server/
   public/brand/          wordmark SVGs (served at polly://app/brand/...)
   public/models/         3D models (Rocketbox characters, see LICENSE file)
   scripts/characters/    Python and shell pipeline that converts avatar/animation assets

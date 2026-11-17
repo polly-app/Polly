@@ -6,7 +6,7 @@ Order: confirm, shared module, server, client logic, drawing, tablet, wiring, ch
 
 ## Tasks
 
-- [ ] 1. Read the code and docs, confirm design assumptions
+- [x] 1. Read the code and docs, confirm design assumptions
   - Check every item in the design "To confirm" list
   - Read PartyServer, Durable Object hibernation, static assets and free plan limits on the live docs
   - Read `explore/Explorer.tsx`, `explore/movement.ts`, `interior/interiorStore.ts`, `interior/towerVisit.ts`
@@ -15,72 +15,72 @@ Order: confirm, shared module, server, client logic, drawing, tablet, wiring, ch
   - Write the findings into `design.md`
   - _Requirements: 2.3, 2.9, 4.4, 4.9, 5.1_
 
-- [ ] 2. Shared module `web/src/shared/net/`
-  - [ ] 2.1 `protocol.ts`: message types, `PROTOCOL_VERSION`, `Space`, `PeerState`, `Peer`
+- [x] 2. Shared module `web/src/shared/net/`
+  - [x] 2.1 `protocol.ts`: message types, `PROTOCOL_VERSION`, `Space`, `PeerState`, `Peer`
     - _Requirements: 2.1, 6.1, 6.3_
-  - [ ] 2.2 `validate.ts` with tests: one guard per message, clamps, catalog-id looks
+  - [x] 2.2 `validate.ts` with tests: one guard per message, clamps, catalog-id looks
     - _Requirements: 4.7, 4.8, 7.1_
-  - [ ] 2.3 `codes.ts` with tests: alphabet, format, `parseCode` for codes and links
+  - [x] 2.3 `codes.ts` with tests: alphabet, format, `parseCode` for codes and links
     - _Requirements: 1.3, 1.4_
 
-- [ ] 3. Server project `server/`
-  - [ ] 3.1 `package.json`, `wrangler.jsonc` (DO binding, sqlite migration, assets, `run_worker_first`), `tsconfig.json` alias, `vitest.config.ts`
+- [x] 3. Server project `server/`
+  - [x] 3.1 `package.json`, `wrangler.jsonc` (DO binding, sqlite migration, assets, `run_worker_first`), `tsconfig.json` alias, `vitest.config.ts`
     - _Requirements: 5.6, 6.2_
-  - [ ] 3.2 `origin.ts` and `index.ts` routes: `POST /api/offices`, `/join/<code>` redirect, `/parties/*`, assets, CORS
+  - [x] 3.2 `origin.ts` and `index.ts` routes: `POST /api/offices`, `/join/<code>` redirect, `/parties/*`, assets, CORS
     - _Requirements: 1.1, 1.2, 5.1_
-  - [ ] 3.3 `limits.ts` with tests: size limit, token bucket, close rules
+  - [x] 3.3 `limits.ts` with tests: size limit, token bucket, close rules
     - _Requirements: 4.5, 4.6_
-  - [ ] 3.4 `officeRoom.ts`: created flag, hello timeout, join, cap 16, welcome snapshot, joined, resume, state, batch flush, leave
+  - [x] 3.4 `officeRoom.ts`: created flag, hello timeout, join, cap 16, welcome snapshot, joined, resume, state, batch flush, leave
     - _Requirements: 1.6, 1.7, 3.1, 3.2, 3.3, 3.5, 4.3, 4.4_
-  - [ ] 3.5 Ghost removal: ping auto-response, 5 s alarm while occupied
+  - [x] 3.5 Ghost removal: ping auto-response, 5 s alarm while occupied
     - _Requirements: 3.4_
-  - [ ] 3.6 Create-route limit per IP
+  - [x] 3.6 Create-route limit per IP
     - _Requirements: 4.9_
-  - [ ] 3.7 Pool-workers tests for the room and routes
+  - [x] 3.7 Pool-workers tests for the room and routes
     - _Requirements: 7.2, 7.3_
 
-- [ ] 4. Checkpoint: server tests pass, `wrangler dev` runs, two `wscat` sockets see each other
+- [x] 4. Checkpoint: server tests pass, `wrangler dev` runs, two `wscat` sockets see each other
 
-- [ ] 5. Client logic `web/src/office/multiplayer/`
-  - [ ] 5.1 `config.ts`, `web/.env.development`, `web/.env.production`
+- [x] 5. Client logic `web/src/office/multiplayer/`
+  - [x] 5.1 `config.ts`, `web/.env.development`, `web/.env.production`
     - _Requirements: 5.2_
-  - [ ] 5.2 `connection.ts`: partysocket, hello, resume token, status, guards
+  - [x] 5.2 `connection.ts`: partysocket, hello, resume token, status, guards
     - _Requirements: 3.5, 3.6_
-  - [ ] 5.3 `presenceStore.ts` with tests
+  - [x] 5.3 `presenceStore.ts` with tests
     - _Requirements: 3.1, 3.2, 3.3_
-  - [ ] 5.4 `space.ts` with tests
+  - [x] 5.4 `space.ts` with tests
     - _Requirements: 2.1, 2.2_
-  - [ ] 5.5 `localState.ts`: on-change send, 10 Hz cap, thresholds; tests on the pure part
+  - [x] 5.5 `localState.ts`: on-change send, 10 Hz cap, thresholds; tests on the pure part
     - _Requirements: 4.1, 4.2_
-  - [ ] 5.6 `interp.ts` with tests (fast-check): 100 ms buffer, clock offset, hold, snap
+  - [x] 5.6 `interp.ts` with tests (fast-check): 100 ms buffer, clock offset, hold, snap
     - _Requirements: 2.5, 2.6, 7.1_
 
 - [ ] 6. Drawing
-  - [ ] 6.1 `RemotePeople.tsx`: Character per peer in my space, fade in and out
+  - [x] 6.1 `RemotePeople.tsx`: Character per peer in my space, fade in and out
     - _Requirements: 2.2, 2.3, 3.3_
-  - [ ] 6.2 Person name tags through `LabelLayer.tsx`
+  - [x] 6.2 Person name tags through `LabelLayer.tsx`
     - _Requirements: 2.4_
   - [ ] 6.3 Peers in the detail-tier budget; run the perf benchmark with 15 fake peers
     - _Requirements: 2.9_
   - [ ] 6.4 Check both themes
     - _Requirements: 2.8_
-  - [ ] 6.5 Peer dots: `collectPeers`, `peer` dot kind, floor stack
+  - [x] 6.5 Peer dots: `collectPeers`, `peer` dot kind, floor stack
     - _Requirements: 2.7_
 
-- [ ] 7. Tablet
-  - [ ] 7.1 `InvitePane.tsx`: invite, copy link and code, join by code or link, name, people list, leave, errors
+- [x] 7. Tablet
+  - [x] 7.1 `InvitePane.tsx`: invite, copy link and code, join by code or link, name, people list, leave, errors
     - _Requirements: 1.1, 1.3, 1.5, 1.8, 1.9, 5.3_
-  - [ ] 7.2 Browser `?join=<code>` flow
+  - [x] 7.2 Browser `?join=<code>` flow
     - _Requirements: 1.2_
-  - [ ] 7.3 Confirm no agent data is sent (grep the client for what it sends)
+  - [x] 7.3 Confirm no agent data is sent (grep the client for what it sends)
     - _Requirements: 1.10_
 
 - [ ] 8. Wiring and docs
-  - [ ] 8.1 Makefile: `server-dev`, `server-deploy`, `setup` installs `server/`
+  - [x] 8.1 Makefile: `server-dev`, `server-deploy`, `setup` installs `server/`
     - _Requirements: 5.4_
   - [ ] 8.2 ATS exception in `project.yml` only if task 1 found it needed; `make project`
     - _Requirements: 5.1_
-  - [ ] 8.3 Update `.kiro/steering/tech.md` and `.kiro/steering/structure.md`
+  - [x] 8.3 Update `.kiro/steering/tech.md` and `.kiro/steering/structure.md`
     - _Requirements: 5.5_
 
 - [ ] 9. Final checks

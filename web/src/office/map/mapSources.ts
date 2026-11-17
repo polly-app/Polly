@@ -159,3 +159,32 @@ export function agentSpot(agent: Pick<MapAgent, "id" | "state">, assignment: Rea
   if (live && live.level === level) return { level, pose: { x: live.brain.pose.x, z: live.brain.pose.z, yaw: live.brain.pose.yaw }, fallback };
   return { level, pose: { x: desk.seat[0], z: desk.seat[1], yaw: desk.facing }, fallback };
 }
+
+/** Another person in the shared office, where the map should show them. */
+export type PeerMarker = { id: string; name: string; initial: string; level: number | null; x: number; z: number };
+
+/**
+ * Other people, from their latest known states: those inside the HQ on their floor (`level`),
+ * everyone else on the island (people in a department's tower show at the tower, like the player).
+ * Positions rounded to a metre so the map only redraws when someone really moves.
+ */
+export function collectPeers(peers: Iterable<{ id: string; name: string; track: { samples: { s: { p: [number, number, number]; sp: { k: string; id?: string; level?: number } } }[] } }>): PeerMarker[] {
+  const out: PeerMarker[] = [];
+  for (const p of peers) {
+    const s = p.track.samples.at(-1)?.s;
+    if (!s) continue;
+    const inHq = s.sp.k === "building" && s.sp.id === "hq";
+    out.push({
+      id: p.id,
+      name: p.name,
+      initial: Array.from(p.name.trim())[0]?.toUpperCase() ?? "?",
+      level: inHq ? (s.sp.level ?? 0) : null,
+      x: Math.round(s.p[0] * 4) / 4,
+      z: Math.round(s.p[2] * 4) / 4,
+    });
+  }
+  return out;
+}
+
+export const samePeers = (a: readonly PeerMarker[], b: readonly PeerMarker[]): boolean =>
+  a.length === b.length && a.every((m, i) => m.id === b[i].id && m.level === b[i].level && m.x === b[i].x && m.z === b[i].z && m.name === b[i].name);

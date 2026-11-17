@@ -4,7 +4,7 @@
 
 import { memo } from "react";
 import { Face } from "../hub/Face";
-import { YouArrow } from "./IslandMap";
+import { type Other, OtherMarker, YouArrow } from "./IslandMap";
 import { type Dot, type FloorRow, floorPlaceId, type MapPoint, STATE_SIGN } from "./mapModel";
 import { StateSign } from "./StateSign";
 
@@ -62,12 +62,14 @@ type RowProps = {
   navRow: number;
   /** Where the player is on this floor, or null when it is elsewhere. */
   you: { at: MapPoint; heading: number } | null;
+  /** Other people in a shared office on this floor. */
+  others: readonly Other[];
   goingId: string | null;
   handlers: DotHandlers;
   onPlace(placeId: string): void;
 };
 
-const Floor = memo(function Floor({ floor, navRow, you, goingId, handlers, onPlace }: RowProps) {
+const Floor = memo(function Floor({ floor, navRow, you, others, goingId, handlers, onPlace }: RowProps) {
   const people = floor.dots.length + floor.overflow;
   const summary = floor.team ? `${floor.team.count} on the team` : people ? `${people} ${people === 1 ? "person" : "people"}` : floor.kind === "office" ? "Nobody here" : "";
   return (
@@ -97,6 +99,9 @@ const Floor = memo(function Floor({ floor, navRow, you, goingId, handlers, onPla
             <AgentDot key={dot.agentId} dot={dot} face={floor.mode === "face"} nav={`${navRow}:${i + 1}`} going={goingId === dot.agentId} style={{ left: pct(dot.point.x), top: pct(dot.point.y) }} handlers={handlers} />
           ))}
           {floor.overflow > 0 && <span className="map-more">+{floor.overflow}</span>}
+          {others.map((o) => (
+            <OtherMarker key={o.id} other={o} />
+          ))}
           {you && (
             <span className="map-you" style={{ left: pct(you.at.x), top: pct(you.at.y) }} role="img" aria-label="You are here">
               <YouArrow heading={you.heading} />
@@ -112,16 +117,17 @@ type Props = {
   floors: readonly FloorRow[];
   /** The floor the player is on, where on it, and the way it faces. */
   you: { level: number; at: MapPoint; heading: number } | null;
+  others?: readonly (Other & { level: number })[];
   goingId: string | null;
   handlers: DotHandlers;
   onPlace(placeId: string): void;
 };
 
-export function FloorStack({ floors, you, goingId, handlers, onPlace }: Props) {
+export function FloorStack({ floors, you, others = [], goingId, handlers, onPlace }: Props) {
   return (
     <ol className="map-stack" aria-label="Floors of the HQ, top floor first">
       {floors.map((floor, i) => (
-        <Floor key={floor.level} floor={floor} navRow={i + 1} you={you && you.level === floor.level ? you : null} goingId={goingId} handlers={handlers} onPlace={onPlace} />
+        <Floor key={floor.level} floor={floor} navRow={i + 1} you={you && you.level === floor.level ? you : null} others={others.filter((o) => o.level === floor.level)} goingId={goingId} handlers={handlers} onPlace={onPlace} />
       ))}
     </ol>
   );
