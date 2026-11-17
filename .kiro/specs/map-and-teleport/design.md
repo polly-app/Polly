@@ -63,6 +63,17 @@ On arrival the tablet is not forced open. A small prompt names the agent and its
 - `buildMap` is memoised on its inputs. Dot count is small (up to 40).
 - The next-need key handler is one listener and does no work until pressed.
 
+### Measured (task 6.4)
+
+The office's own benchmark (perf overlay, `?perf`), headless Chromium with Metal GPU, 1440 x 900, 60 Hz, demo data, map closed. Two runs each; `main` at b339f11 against this branch.
+
+| | idle on plaza | outdoor | walk-in | ride 1 | ride 26 | ride 27 |
+| --- | --- | --- | --- | --- | --- | --- |
+| main, fps / p95 ms / calls | 60 / 16.8-17.5 / 113 | 60 / 17.2-17.6 / 182 | 60 / 17.5-17.6 / 211 | 59-60 / 17.6 / 188-191 | 60 / 17.4-17.6 / 159 | 59 / 17.6 / 159 |
+| branch, fps / p95 ms / calls | 60 / 16.9-17.7 / 113-115 | 60 / 17.2-17.5 / 182 | 60 / 17.5 / 211 | 59-60 / 17.4-17.5 / 191-192 | 60 / 16.8-17.2 / 159 | 58-60 / 16.8-17.6 / 159 |
+
+Triangles and texture memory are the same per segment (1.71M outdoor, 1.87M walk-in, 1753 to 1929 MB). Program counts do not grow. The longest frames on rides (100 to 360 ms, both builds) are the existing floor-mount hitch and vary run to run. With the map open on the plaza: 60 fps, p95 17.5 ms. A teleport to a floor that is not mounted takes about 550 ms from the click to the player standing there; on a mounted floor about 190 ms (the dust lead).
+
 ## Web files
 
 | File | Job |

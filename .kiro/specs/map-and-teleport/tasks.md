@@ -60,10 +60,10 @@ Needs `command-center` and `teams-and-floors` finished. Web only. Order: read an
   - [x] 5.3 Show the key in the map and the key help
     - _Requirements: 3.7_
 
-- [ ] 6. Checks
-  - [ ] 6.1 `cd web && pnpm typecheck && pnpm test`
-  - [ ] 6.2 `make web-build`
-  - [ ] 6.3 Check both themes and a plain browser with demo data
+- [x] 6. Checks
+  - [x] 6.1 `cd web && pnpm typecheck && pnpm test`
+  - [x] 6.2 `make web-build`
+  - [x] 6.3 Check both themes and a plain browser with demo data
     - _Requirements: 5.1_
-  - [ ] 6.4 Manual: frame rate with the map closed is unchanged; dots match real agents and update on state change; a click lands facing the right agent on another floor; the key walks through Needs you oldest first and wraps
+  - [x] 6.4 Manual: frame rate with the map closed is unchanged; dots match real agents and update on state change; a click lands facing the right agent on another floor; the key walks through Needs you oldest first and wraps
     - _Requirements: 1.6, 2.1, 3.1, 3.4, 4.1, 4.4_
