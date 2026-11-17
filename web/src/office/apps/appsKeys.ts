@@ -48,7 +48,8 @@ function controls(root: HTMLElement): HTMLElement[] {
 /** Handles one key press for the apps screens. True when the key was theirs (and is used up). */
 export function appsKey(e: KeyboardEvent, open: boolean, tab: string): boolean {
   if (!open || tab !== "settings" || e.metaKey || e.ctrlKey || e.altKey) return false;
-  const root = document.querySelector<HTMLElement>("[data-apps-keys]");
+  // The Access screen, when it is open, covers the settings (which stay mounted underneath).
+  const root = document.querySelector<HTMLElement>('[data-apps-keys="access"]') ?? document.querySelector<HTMLElement>("[data-apps-keys]");
   if (!root) return false;
   const take = () => {
     e.preventDefault();

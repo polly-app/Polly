@@ -1,6 +1,7 @@
 """The Composio key and which client is in use.
 
-The key comes from `COMPOSIO_API_KEY` (the environment or `backend/.env`) or from the tablet's
+The key comes from `COMPOSIO_API_KEY` (the environment, which `config.py` fills from
+`backend/.env`) or from the tablet's
 Settings tab, which stores it in the same `settings.json` as the voice key (user-only file,
 never in the repo). The environment wins. The key is never returned, logged or sent in an
 event: callers get `AppsSettings` (set or not, and from where)."""
@@ -27,10 +28,9 @@ def is_fake() -> bool:
 
 class ClientProvider:
     """Hands out the client for the key in force right now, so a key saved in Settings works
-    without a restart. `env_key` is the key `config.py` read from `backend/.env`."""
+    without a restart. `config.py` has already loaded `backend/.env` into the environment."""
 
-    def __init__(self, env_key: str = "", client: AppsClient | None = None) -> None:
-        self._env_key = env_key
+    def __init__(self, client: AppsClient | None = None) -> None:
         # A fixed client (tests, the fake). None: build a Composio client from the key.
         self._fixed = client or (FakeClient.from_env() if is_fake() else None)
         self._built: tuple[str, AppsClient] | None = None
@@ -39,8 +39,6 @@ class ClientProvider:
         for name in _ENV_KEYS:
             if os.environ.get(name):
                 return os.environ[name], "env"
-        if self._env_key:
-            return self._env_key, "env"
         stored = _store().get("apps", {}).get("apiKey", "")
         return (stored, "file") if stored else ("", None)
 

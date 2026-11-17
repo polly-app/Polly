@@ -257,6 +257,10 @@
 }
 
 /* --- The Access screen ----------------------------------------------------------------------- */
+/* It sits in the tablet's body next to the settings (ConnectedApps.tsx), which hide meanwhile. */
+.hub-body:has(> .apps-access) > .hub-settings {
+  display: none;
+}
 .apps-access {
   display: grid;
   grid-template-rows: auto minmax(0, 1fr) auto;

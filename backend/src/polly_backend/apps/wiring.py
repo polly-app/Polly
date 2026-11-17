@@ -128,13 +128,12 @@ def install(
     require_token: Callable,
     manager: AgentManager,
     token: str = "",
-    env_key: str = "",
     client: AppsClient | None = None,
 ) -> Apps:
-    """`env_key` is `COMPOSIO_API_KEY` as `config.py` read it. Tests pass their own `client`."""
+    """Tests pass their own `client`."""
     global installed
     _state["token"] = token
-    provider = ClientProvider(env_key, client)
+    provider = ClientProvider(client)
     fake = provider.settings().fake
     staff = EngineStaff(manager)
     grants = GrantStore(Path(manager.store.root))

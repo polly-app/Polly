@@ -3,12 +3,14 @@
 // starts it and shows when it is done.
 
 import { useState } from "react";
+import { createPortal } from "react-dom";
 import { isNative } from "../../shared/bridge";
 import { useHub } from "../hub/hubStore";
 import { peopleWithAccess } from "./accessRows";
 import { AppIcon } from "./appIcons";
 import { appsStore, type AppsState, useApps } from "./appsStore";
-import { appsUi } from "./appsUi";
+import { AccessScreen } from "./AccessScreen";
+import { appsUi, useAccessOpen } from "./appsUi";
 import { appLine, keyLine, STATE_LABEL } from "./askText";
 import type { App } from "./types";
 import "./apps.css";
@@ -183,8 +185,17 @@ function KeyField({ apps }: { apps: AppsState }) {
   );
 }
 
+/** The Access screen over the whole Settings tab: put in the tablet's body, next to the settings,
+ *  which apps.css hides while it is there. */
+function AccessLayer({ anchor }: { anchor: HTMLElement | null }) {
+  const body = anchor?.closest(".hub-body");
+  return body ? createPortal(<AccessScreen />, body) : null;
+}
+
 export function ConnectedApps() {
   const apps = useApps();
+  const accessOpen = useAccessOpen();
+  const [anchor, setAnchor] = useState<HTMLElement | null>(null);
   const { data, status } = useHub();
   const offline = status.source === "fake" || apps.status === "offline";
   const loading = !offline && (apps.status === "idle" || apps.status === "loading");
@@ -192,7 +203,8 @@ export function ConnectedApps() {
   const linked = apps.apps.filter((a) => a.state === "linked").length;
 
   return (
-    <section className="apps-section" data-apps-keys="settings" aria-labelledby="apps-title">
+    <section ref={setAnchor} className="apps-section" data-apps-keys="settings" aria-labelledby="apps-title">
+      {accessOpen && <AccessLayer anchor={anchor} />}
       <header className="apps-head">
         <h3 id="apps-title">Connected apps</h3>
         {apps.status === "ready" && !offline && (

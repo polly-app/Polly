@@ -182,3 +182,35 @@ def test_the_key_is_stored_privately_and_never_returned(server: str) -> None:
     cleared = httpx.put(f"{server}/settings/voice", headers=AUTH, json={"apiKey": "", "model": "m"})
     assert cleared.json()["hasKey"] is False and cleared.json()["model"] == "m"
     assert httpx.get(f"{server}/settings/voice").status_code == 401
+
+
+def test_vertex_needs_a_project_and_a_sign_in_not_a_key(server: str, tmp_path: Path) -> None:
+    creds = tmp_path / "adc.json"
+    os.environ["GOOGLE_APPLICATION_CREDENTIALS"] = str(creds)
+    try:
+        r = httpx.put(f"{server}/settings/voice", headers=AUTH, json={"provider": "vertex"})
+        body = r.json()
+        assert body["provider"] == "vertex" and body["model"] == settings_store.DEFAULT_VERTEX_MODEL
+        assert body["location"] == "us-central1" and body["ready"] is False
+        assert "project id" in settings_store.not_ready_message()
+
+        r = httpx.put(f"{server}/settings/voice", headers=AUTH, json={"project": "my-project"})
+        assert r.json()["project"] == "my-project" and r.json()["ready"] is False
+        assert "gcloud auth application-default login" in settings_store.not_ready_message()
+
+        creds.write_text("{}")
+        assert httpx.get(f"{server}/settings/voice", headers=AUTH).json()["ready"] is True
+
+        # Each provider keeps its own model.
+        httpx.put(f"{server}/settings/voice", headers=AUTH, json={"model": "vertex-model"})
+        back = httpx.put(f"{server}/settings/voice", headers=AUTH, json={"provider": "gemini"})
+        assert back.json()["model"] != "vertex-model" and back.json()["ready"] is False
+        again = httpx.put(f"{server}/settings/voice", headers=AUTH, json={"provider": "vertex"})
+        assert again.json()["model"] == "vertex-model"
+    finally:
+        os.environ.pop("GOOGLE_APPLICATION_CREDENTIALS", None)
+        httpx.put(
+            f"{server}/settings/voice",
+            headers=AUTH,
+            json={"provider": "gemini", "project": "", "model": ""},
+        )

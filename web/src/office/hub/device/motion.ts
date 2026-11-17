@@ -1,4 +1,4 @@
-// How the iPad moves: the raise and lower, the settle, the idle sway, and how the DOM screen
+// How the iPad moves: the raise and lower, the settle, and how the DOM screen
 // follows the 3D one. Pure functions of time plus one small clock, so the DOM loop
 // (DeviceStage), the 3D loop (IPad) and the world camera (HubCamera) all agree on the pose in
 // the same frame without talking to each other.
@@ -12,7 +12,7 @@ import { Euler, MathUtils, Matrix4, Quaternion, Vector3 } from "three";
 
 /** The iPad camera's vertical field of view. Also sets the CSS perspective. */
 export const DEVICE_FOV = 34;
-/** Screen width in metres (an 11-inch iPad's display). Fixes the real size of body and hands. */
+/** Screen width in metres (an 11-inch iPad's display). Fixes the real size of the body. */
 export const SCREEN_W_M = 0.245;
 export const OPEN_MS = 450;
 export const CLOSE_MS = 340;
@@ -86,9 +86,6 @@ export type Pose = {
   rx: number;
   ry: number;
   rz: number;
-  /** Idle sway in whole CSS pixels (kept whole so text stays sharp). */
-  swayX: number;
-  swayY: number;
   /** Overall opacity (reduced motion fades) and the world's dim, 0 to 1. */
   opacity: number;
   dim: number;
@@ -100,8 +97,6 @@ export function poseAt(c: DeviceClock, now: number, out: Pose = blankPose()): Po
   const p = progressAt(c, now);
   const u = phaseAt(c, now);
   out.x = 0;
-  out.swayX = 0;
-  out.swayY = 0;
   if (c.reduced) {
     out.y = out.z = out.rx = out.ry = out.rz = out.motion = 0;
     out.opacity = clamp01(p);
@@ -120,20 +115,11 @@ export function poseAt(c: DeviceClock, now: number, out: Pose = blankPose()): Po
   out.opacity = 1;
   out.dim = clamp01(p);
   out.motion = phaseAt(c, now) >= 1 ? 0 : Math.sin(Math.PI * u);
-  if (c.open && u >= 1) {
-    // Breathing: a slow rise and fall, and a slower drift side to side, eased in after the settle.
-    const t = (now - c.at - OPEN_MS) / 1000;
-    const amp = clamp01(t / 1.5);
-    out.swayY = Math.round(amp * 2 * Math.sin(t * 1.45));
-    out.swayX = Math.round(amp * 1.2 * Math.sin(t * 0.83 + 0.7));
-  }
   return out;
 }
 
-export const blankPose = (): Pose => ({ x: 0, y: 0, z: 0, rx: 0, ry: 0, rz: 0, swayX: 0, swayY: 0, opacity: 0, dim: 0, motion: 0 });
+export const blankPose = (): Pose => ({ x: 0, y: 0, z: 0, rx: 0, ry: 0, rz: 0, opacity: 0, dim: 0, motion: 0 });
 
-/** Slow drift of the reflections while held, radians; the pointer adds to it. */
-export const swayLight = (now: number) => ({ x: 0.04 * Math.sin(now / 2300), y: 0.07 * Math.sin(now / 3100 + 1.3) });
 
 // --- Layout -------------------------------------------------------------------------------------
 
@@ -179,10 +165,11 @@ export function layoutFromDom(stageW: number, stageH: number, left: number, top:
 
 /** The layout the screen will have in a stage of this size, before the DOM screen exists. */
 export function guessLayout(stageW: number, stageH: number): Layout {
-  // Mirrors device.css: padding 44 / 100 / 112, an aspect of 1.44, at most 1560 wide.
-  const w = Math.max(1, Math.min(stageW - 200, (stageH - 156) * 1.44, 1560));
-  const h = w / 1.44;
-  return layoutFromDom(stageW, stageH, (stageW - w) / 2, 44 + (stageH - 156 - h) / 2, w, h, 23);
+  // Mirrors device.css: a 16 px margin, room for the bezel on every side, a shape between 16:10
+  // and 4:3.
+  const w = Math.max(1, Math.min((stageW - 32) / 1.0506, (stageH - 32) * 1.4808));
+  const h = Math.max(1, Math.min(stageH - 32 - w * 0.0506, w * 0.75));
+  return layoutFromDom(stageW, stageH, (stageW - w) / 2, (stageH - h) / 2, w, h, 23);
 }
 
 // --- Matrices -----------------------------------------------------------------------------------
@@ -196,8 +183,8 @@ const _v = new Vector3();
 
 /** The screen's frame in iPad camera space: origin at the screen centre, on the glass. */
 export function screenMatrix(l: Layout, pose: Pose, out: Matrix4): Matrix4 {
-  _v.set(l.rest.x + pose.x + pose.swayX / l.scale, l.rest.y + pose.y - pose.swayY / l.scale, l.rest.z + pose.z);
-  // Rotate about the bottom edge, where the hands are.
+  _v.set(l.rest.x + pose.x, l.rest.y + pose.y, l.rest.z + pose.z);
+  // Rotate about the bottom edge, like a tablet tipped up from the lap.
   const pivotY = -l.hM / 2;
   out.makeTranslation(_v.x, _v.y, _v.z);
   _pivot.makeTranslation(0, pivotY, 0);
@@ -227,9 +214,9 @@ export function cssTransform(l: Layout, screen: Matrix4): string {
   return str + ")";
 }
 
-/** What the DOM screen's `transform` should be: none when flat (sharp), else the 3D match. */
+/** What the DOM screen's `transform` should be: none at rest (sharp), else the 3D match. */
 export function domTransform(l: Layout, pose: Pose, screen: Matrix4): string {
   const flat = pose.x === 0 && pose.y === 0 && pose.z === 0 && pose.rx === 0 && pose.ry === 0 && pose.rz === 0;
-  if (flat) return pose.swayX || pose.swayY ? `translate(${pose.swayX}px, ${pose.swayY}px)` : "none";
+  if (flat) return "none";
   return cssTransform(l, screen);
 }

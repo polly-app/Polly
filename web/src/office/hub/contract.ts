@@ -44,7 +44,22 @@ export type HubEvent =
   | { type: "approval.requested"; approval: Approval }
   | { type: "approval.resolved"; approvalId: string; decision: string };
 
-export type VoiceSettings = { hasKey: boolean; source: string | null; model: string; voiceName: string };
+export type VoiceProvider = "gemini" | "vertex";
+export type VoiceSettings = {
+  hasKey: boolean;
+  source: string | null;
+  model: string;
+  voiceName: string;
+  /** Where Gemini Live runs: a Gemini API key, or a Google Cloud project (Vertex AI). */
+  provider?: VoiceProvider;
+  project?: string;
+  location?: string;
+  /** Vertex: a Google Cloud sign-in was found on this Mac. */
+  signedIn?: boolean;
+  /** A voice call can start. Older backends leave it out; `hasKey` stands in. */
+  ready?: boolean;
+};
+export type VoiceSettingsUpdate = { apiKey?: string; model?: string; voiceName?: string; provider?: VoiceProvider; project?: string; location?: string };
 
 export type Snapshot = { agents: Agent[]; approvals: Approval[] };
 
@@ -59,7 +74,7 @@ export type HubSource = {
   cancel(agentId: string): Promise<void>;
   resolve(approvalId: string, decision: string, text?: string): Promise<void>;
   voiceSettings(): Promise<VoiceSettings>;
-  saveVoiceSettings(update: { apiKey?: string; model?: string; voiceName?: string }): Promise<VoiceSettings>;
+  saveVoiceSettings(update: VoiceSettingsUpdate): Promise<VoiceSettings>;
   /** The `/voice` socket address for an agent, or null when this source cannot do voice. */
   voiceUrl(agentId: string): string | null;
 };

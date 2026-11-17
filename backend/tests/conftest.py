@@ -7,12 +7,20 @@ from pathlib import Path
 
 import pytest
 
+# Keep the developer's `backend/.env` (real keys) out of the tests.
+os.environ["POLLY_SKIP_ENV_FILE"] = "1"
 os.environ.setdefault("POLLY_TOKEN", "test")
 # Every agent in the tests, the Chief included, runs on the stand-in ACP agent next to this file.
 os.environ["POLLY_CHIEF_HARNESS"] = "test-agent"
 os.environ["POLLY_DEFAULT_HARNESS"] = "test-agent"
 os.environ["POLLY_DATA_DIR"] = tempfile.mkdtemp(prefix="polly-test-")
-for name in ("POLLY_GEMINI_API_KEY", "GEMINI_API_KEY"):
+for name in (
+    "POLLY_GEMINI_API_KEY",
+    "GEMINI_API_KEY",
+    "POLLY_VOICE_PROVIDER",
+    "GOOGLE_CLOUD_PROJECT",
+    "GOOGLE_CLOUD_LOCATION",
+):
     os.environ.pop(name, None)
 
 from polly_backend import harnesses

@@ -388,8 +388,6 @@ def test_the_key_is_stored_for_the_user_only_and_never_returned(keyless: Path, m
     monkeypatch.setenv("COMPOSIO_API_KEY", "ck_env")
     assert client.get("/apps/settings").json() == {"hasKey": True, "source": "env", "fake": False}
     monkeypatch.delenv("COMPOSIO_API_KEY")
-    # The key `config.py` read from `backend/.env` counts as the environment too.
-    assert ClientProvider(env_key="ck_dotenv").settings().source == "env"
 
     # Forgetting it. The voice settings in the same file are left alone.
     path.write_text(json.dumps({**json.loads(path.read_text()), "voice": {"model": "m"}}))

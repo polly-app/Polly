@@ -67,7 +67,7 @@ app.include_router(build_agent_router(agents), dependencies=[Depends(require_tok
 chief.mount(app, require_token, settings.token, agents, hub)
 teams.install(app, require_token, agents, token=settings.token)
 # Connected apps: outside apps through Composio, used by agents by permission.
-apps.install(app, require_token, agents, token=settings.token, env_key=settings.composio_api_key)
+apps.install(app, require_token, agents, token=settings.token)
 
 
 @app.websocket("/ws")
