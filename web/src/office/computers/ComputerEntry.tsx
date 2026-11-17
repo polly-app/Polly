@@ -62,7 +62,14 @@ export function ComputerChip({ agent }: { agent: Agent }) {
   const asking = computer.loginAsk !== null && computer.control === "agent";
   const word = asking ? "Needs a login" : stateWord(computer);
   return (
-    <button type="button" className="cmp-chip" tabIndex={-1} data-asking={asking || undefined} aria-label={`${agent.name}'s computer: ${word}. Open it.`} onClick={() => computerUi.open(agent.id, agent.role === "chief")}>
+    <button
+      type="button"
+      className="cmp-chip"
+      tabIndex={-1}
+      data-asking={asking || undefined}
+      aria-label={`${agent.name}'s computer: ${word}. Open it.`}
+      onClick={() => computerUi.open(agent.id, agent.role === "chief")}
+    >
       <ComputerGlyph size={14} />
       <i className="cmp-dot" data-state={computer.state} data-control={computer.control} aria-hidden />
       {word}

@@ -111,7 +111,13 @@ export function upsertAction(actions: readonly ComputerAction[], action: Compute
 // --- Input -------------------------------------------------------------------------------------
 
 /** A point in the live view (CSS pixels) as a point on the computer's screen. */
-export function toScreen(clientX: number, clientY: number, rect: { left: number; top: number; width: number; height: number }, screenW: number, screenH: number): { x: number; y: number } {
+export function toScreen(
+  clientX: number,
+  clientY: number,
+  rect: { left: number; top: number; width: number; height: number },
+  screenW: number,
+  screenH: number,
+): { x: number; y: number } {
   const fx = rect.width > 0 ? (clientX - rect.left) / rect.width : 0;
   const fy = rect.height > 0 ? (clientY - rect.top) / rect.height : 0;
   const clamp = (v: number, max: number) => Math.min(max - 1, Math.max(0, Math.round(v)));

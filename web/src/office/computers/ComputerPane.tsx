@@ -77,13 +77,20 @@ export function ComputerPane({ agentId }: { agentId: string }) {
     },
   };
   useEffect(() => {
-    computerUi.setPaneKeys({ enter: () => keys.current.enter(), escape: (e) => keys.current.escape(e) });
+    computerUi.setPaneKeys({
+      enter: () => keys.current.enter(),
+      escape: (e) => keys.current.escape(e),
+    });
     return () => computerUi.setPaneKeys(null);
   }, []);
 
   const count = model.driving && computer ? idleCountdown(now, lastInput.current, computer.idleSeconds) : null;
   const streamUrl = model.live ? computerStore.api()?.streamUrl(agentId) : undefined;
   const ask = computer?.loginAsk ?? null;
+  // Beside a state card, the actions list shows only once there is something in it.
+  const hasActions = !!computer && computer.state !== "none" && computer.lastActions.length > 0;
+  // An error about the key is fixed in Settings, so that is offered next to Try again.
+  const keyProblem = model.screen === "error" && /\bkey\b/i.test(computer?.lastError ?? "") && model.primary !== "settings";
 
   return (
     <section className="cmp-layer" ref={root} tabIndex={-1} aria-label={`${name}'s computer`} data-screen={model.screen}>
@@ -174,7 +181,7 @@ export function ComputerPane({ agentId }: { agentId: string }) {
           <Actions computer={computer} name={name} now={now} />
         </div>
       ) : (
-        <div className={computer && computer.state !== "none" ? "cmp-main" : "cmp-main is-single"}>
+        <div className={hasActions ? "cmp-main" : "cmp-main is-single"}>
           <div className="cmp-stage is-centered">
             <StateCard
               screen={model.screen}
@@ -188,17 +195,29 @@ export function ComputerPane({ agentId }: { agentId: string }) {
                   </button>
                 ) : (
                   model.primary && (
-                    <button type="button" className="hub-option is-allow" tabIndex={-1} disabled={!!busy || (!store.online && model.primary !== "settings")} onClick={() => press(model.primary!)}>
-                      {busy === model.primary ? "Starting…" : BUTTON_LABEL[model.primary]} <kbd className="hub-kbd">↵</kbd>
-                    </button>
+                    <>
+                      <button
+                        type="button"
+                        className="hub-option is-allow"
+                        tabIndex={-1}
+                        disabled={!!busy || (!store.online && model.primary !== "settings")}
+                        onClick={() => press(model.primary!)}
+                      >
+                        {busy === model.primary ? "Starting…" : model.screen === "stopped" && model.primary === "start" ? "Wake computer" : BUTTON_LABEL[model.primary]}{" "}
+                        <kbd className="hub-kbd">↵</kbd>
+                      </button>
+                      {keyProblem && (
+                        <button type="button" className="hub-option" tabIndex={-1} onClick={() => press("settings")}>
+                          {BUTTON_LABEL.settings}
+                        </button>
+                      )}
+                    </>
                   )
                 )
               }
             />
           </div>
-          {computer && computer.state !== "none" && (
-            <Actions computer={computer} name={name} now={now} />
-          )}
+          {hasActions && <Actions computer={computer} name={name} now={now} />}
         </div>
       )}
       {computer && computer.state !== "none" && link === "backend" && (
@@ -222,7 +241,7 @@ export function ComputerPane({ agentId }: { agentId: string }) {
 function headline(screen: string, computer: Computer | undefined, agent: Agent | undefined): string {
   if (screen === "running" && agent?.state === "working" && agent.currentTask) return `Working on: ${agent.currentTask}`;
   if (screen === "running") return computer?.control === "user" ? "You have the mouse and keyboard" : "A private computer only this agent uses";
-  if (screen === "stopped") return "Asleep. Files and sign-ins are kept.";
+  if (screen === "stopped") return "Not running right now";
   if (screen === "starting") return "Starting…";
   return "";
 }
@@ -245,7 +264,10 @@ function StateCard({ screen, name, computer, failed, primary }: { screen: string
       title: "No computers here",
       body: "This is the built-in demo, so there is no backend to run a computer. Open Polly with its backend running to give agents a computer.",
     },
-    loading: { title: `Looking for ${name}'s computer`, body: failed ?? "One moment." },
+    loading: {
+      title: `Looking for ${name}'s computer`,
+      body: failed ?? "One moment.",
+    },
     no_key: {
       title: "Add your Daytona key",
       body: `Each agent gets its own computer from Daytona, with a browser you can watch and take over. Add your key in Settings and ${name} can have one.`,
@@ -254,10 +276,16 @@ function StateCard({ screen, name, computer, failed, primary }: { screen: string
       title: `${name} has no computer yet`,
       body: `It gets one the first time it needs it. You can also start one now. It stops by itself after ${computer?.autoStopMinutes ?? 15} minutes without use.`,
     },
-    starting: { title: `Starting ${name}'s computer`, body: "This usually takes a few seconds. The screen appears here as soon as it is up." },
+    starting: {
+      title: `Starting ${name}'s computer`,
+      body: "This usually takes a few seconds. The screen appears here as soon as it is up.",
+    },
     stopped: {
       title: `${name}'s computer is asleep`,
-      body: computer?.available === false ? "Its files and sign-ins are kept. Add your Daytona key in Settings to wake it." : "Its files and sign-ins are kept. It wakes when it is next used, or you can wake it now.",
+      body:
+        computer?.available === false
+          ? "Its files and sign-ins are kept. Add your Daytona key in Settings to wake it."
+          : "Its files and sign-ins are kept. It wakes when it is next used, or you can wake it now.",
     },
     error: {
       title: "The computer has a problem",

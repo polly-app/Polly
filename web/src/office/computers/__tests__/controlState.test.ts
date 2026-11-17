@@ -1,5 +1,19 @@
 import { describe, expect, it } from "vitest";
-import { ago, clock, driverLabel, idleCountdown, keyOutcome, type KeyLike, latestActions, networkLine, paneModel, stateWord, toScreen, upsertAction, wheelSteps } from "../controlState";
+import {
+  ago,
+  clock,
+  driverLabel,
+  idleCountdown,
+  keyOutcome,
+  type KeyLike,
+  latestActions,
+  networkLine,
+  paneModel,
+  stateWord,
+  toScreen,
+  upsertAction,
+  wheelSteps,
+} from "../controlState";
 import type { Computer, ComputerAction } from "../types";
 
 const computer = (patch: Partial<Computer> = {}): Computer => ({

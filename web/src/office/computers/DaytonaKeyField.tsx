@@ -44,8 +44,8 @@ export function DaytonaKeyField() {
     <section>
       <h3>Computers</h3>
       <p>
-        Each agent can have its own computer: a private Daytona sandbox with a browser you can watch and take over. Paste a Daytona API key here (from app.daytona.io, under Keys). It is
-        stored on this Mac in your Polly app-support folder and is never shown again.
+        Each agent can have its own computer: a private Daytona sandbox with a browser you can watch and take over. Paste a Daytona API key here (from app.daytona.io, under Keys).
+        It is stored on this Mac in your Polly app-support folder and is never shown again.
       </p>
       {demo && <p className="hub-error">This is the built-in demo: there is no backend to keep a key or run a computer.</p>}
       <form

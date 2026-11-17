@@ -21,6 +21,11 @@
   outline: none;
   animation: cmp-in 0.2s var(--pf-ease) both;
 }
+/* The pane takes the focus when it opens (so keys never reach the chat under it); that is not a
+   focus the user moved, so it gets no ring. */
+.pf .cmp-layer:focus-visible {
+  outline: none;
+}
 @keyframes cmp-in {
   from {
     opacity: 0;
@@ -376,14 +381,14 @@
   background: var(--pf-warn);
 }
 
-/* --- The bottom strip: where the tab dock sits on other screens, clear of the thumbs ---------- */
+/* --- The bottom strip: where the tab dock sits on other screens ------------------------------- */
 .cmp-foot {
   justify-self: center;
   display: flex;
   align-items: center;
   gap: 8px;
   box-sizing: border-box;
-  max-width: calc(100% - 210px);
+  max-width: calc(100% - 40px);
   min-height: 50px;
   padding: 6px 6px 6px 18px;
   border-radius: 999px;
@@ -460,14 +465,15 @@
 .hub-people > li:has(> .cmp-chip) {
   position: relative;
 }
-/* The chip sits on the card's task line, so that line makes room for it. */
-.hub-people > li:has(> .cmp-chip) .hub-card-task {
-  padding-right: 150px;
+/* The chip gets its own row inside the card, under the task line and in line with the name, so
+   the task line keeps its full width. */
+.hub-people > li:has(> .cmp-chip) .hub-card {
+  padding-bottom: 48px;
 }
 .cmp-chip {
   position: absolute;
-  right: 14px;
-  bottom: 12px;
+  left: 92px;
+  bottom: 14px;
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -489,16 +495,35 @@
   transform: translateY(-1px) scale(1.03);
 }
 .cmp-chip[data-asking] {
-  background: color-mix(in srgb, var(--pf-accent) 16%, var(--pf-card));
+  background: color-mix(in srgb, var(--pf-warn) 18%, var(--pf-card));
+}
+.cmp-chip[data-asking] .cmp-dot {
+  background: var(--pf-warn);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--pf-warn) 22%, transparent);
 }
 
-/* A narrow tablet: the actions go under the screen. */
+/* A narrow tablet: the screen keeps the room; the actions become a short strip under it. */
 @container (max-width: 700px) {
+  .cmp-layer {
+    gap: 8px;
+    padding: 12px 12px 10px;
+  }
   .cmp-main:not(.is-single) {
     grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: minmax(0, 1fr) minmax(0, 150px);
+    grid-template-rows: minmax(0, 1fr) minmax(0, 92px);
+    gap: 8px;
   }
-  .cmp-driver-text > span,
+  .cmp-side {
+    gap: 4px;
+    padding: 8px 12px;
+  }
+  .cmp-actions li {
+    padding: 3px 6px;
+  }
+  .cmp-stage {
+    gap: 8px;
+  }
+  .cmp-head .hub-chat-doing,
   .cmp-foot p {
     display: none;
   }

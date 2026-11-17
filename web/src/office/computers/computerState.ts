@@ -18,7 +18,7 @@ export type ComputersState = {
 
 export const EMPTY_COMPUTERS: ComputersState = { link: "connecting", online: false, computers: {}, busy: {}, failed: {} };
 
-export const without = <T,>(record: Record<string, T>, key: string): Record<string, T> => {
+export const without = <T>(record: Record<string, T>, key: string): Record<string, T> => {
   const { [key]: _gone, ...rest } = record;
   return rest;
 };
