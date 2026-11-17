@@ -11,15 +11,18 @@ import { modeStore } from "../explore/mode";
 import { useTheme } from "../interior/themeStore";
 import { perform } from "./actions";
 import { ChatPane } from "./ChatPane";
+import { DeviceStage } from "./device/DeviceStage";
 import { hubKey } from "./hubKeys";
 import { chiefOf } from "./hubState";
 import { hubStore, useHub } from "./hubStore";
-import { HUB_TABS, hubUi, TAB_LABEL, useHubUi } from "./hubUi";
+import { hubUi, useHubUi } from "./hubUi";
 import { NeedsYouTab } from "./NeedsYouTab";
 import { PeopleTab } from "./PeopleTab";
+import { ScreenTitle, TabDock } from "./ScreenChrome";
 import { SettingsTab } from "./SettingsTab";
 import { SlotTab } from "./SlotTab";
 import { VoicePill } from "./voice/VoicePill";
+import "../ui/puffy.css";
 import "./hub.css";
 
 const isEditable = (t: EventTarget | null): boolean => {
@@ -83,7 +86,7 @@ export function HubOverlay() {
 
   return (
     <div className="hub-root" data-theme={theme}>
-      <div className="hub-hud">
+      <div className="hub-hud pf">
         {!ui.open && (
           <button
             type="button"
@@ -108,28 +111,10 @@ export function HubOverlay() {
         <VoicePill />
       </div>
 
-      {ui.open && (
-        <div className="hub-backdrop" onKeyDown={(e) => e.stopPropagation()} onPointerDown={(e) => e.target === e.currentTarget && hubUi.close()}>
-          <div className="hub-device" role="dialog" aria-label="Your tablet" aria-modal="true">
-            <div className="hub-screen" ref={screen} tabIndex={-1}>
+      <DeviceStage open={ui.open} onDismiss={() => hubUi.close()}>
+            <div className="hub-screen pf" ref={screen} tabIndex={-1}>
               <header className="hub-bar">
-                <nav className="hub-tabs" role="tablist" aria-label="Tablet">
-                  {HUB_TABS.map((tab, i) => (
-                    <button
-                      key={tab}
-                      type="button"
-                      role="tab"
-                      className="hub-tab"
-                      aria-selected={ui.tab === tab}
-                      tabIndex={-1}
-                      onClick={() => hubUi.setTab(tab)}
-                    >
-                      {TAB_LABEL[tab]}
-                      {tab === "needs" && needs > 0 && <span className="hub-badge">{needs}</span>}
-                      <kbd className="hub-kbd">{i + 1}</kbd>
-                    </button>
-                  ))}
-                </nav>
+                <ScreenTitle />
                 <div className="hub-bar-end">
                   {status.source === "fake" && <span className="hub-chip" title="No backend answered, so this is built-in sample data.">Demo data</span>}
                   {status.source === "backend" && !status.online && <span className="hub-chip is-warn">Reconnecting</span>}
@@ -161,10 +146,9 @@ export function HubOverlay() {
                   <SlotTab slot={ui.tab} />
                 )}
               </main>
+              <TabDock />
             </div>
-          </div>
-        </div>
-      )}
+      </DeviceStage>
     </div>
   );
 }

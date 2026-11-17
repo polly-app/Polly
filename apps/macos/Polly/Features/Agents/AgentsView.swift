@@ -15,19 +15,18 @@ struct AgentsView: View {
             } label: {
                 Label("Refresh", systemImage: "arrow.clockwise")
             }
-            .buttonStyle(SoftButtonStyle())
+            .buttonStyle(RoundIconButtonStyle(size: 44))
             .disabled(loading)
+            .help("Refresh")
         } content: {
             backendCard
 
-            HStack(alignment: .firstTextBaseline) {
+            HStack(alignment: .center, spacing: 10) {
                 SectionLabel(text: "Harnesses")
-                Spacer()
                 if !harnesses.isEmpty {
-                    Text("\(installedCount) of \(harnesses.count) ready")
-                        .font(UI.caption)
-                        .foregroundStyle(.secondary)
+                    CountBadge(text: "\(installedCount) of \(harnesses.count) ready")
                 }
+                Spacer()
             }
             .padding(.top, 6)
 
@@ -35,15 +34,15 @@ struct AgentsView: View {
                 PollyCard {
                     Label(error, systemImage: "exclamationmark.triangle.fill")
                         .font(UI.body)
-                        .foregroundStyle(.red)
+                        .foregroundStyle(Brand.bad)
                 }
             }
 
             if harnesses.isEmpty && error == nil {
                 PollyCard {
                     HStack(spacing: 10) {
-                        if case .running = app.backend.state { ProgressView().controlSize(.small) }
-                        Text(emptyText).font(UI.body).foregroundStyle(.secondary)
+                        if case .running = app.backend.state { ProgressView().controlSize(.small).tint(Brand.purple) }
+                        Text(emptyText).font(UI.body).foregroundStyle(Brand.muted)
                     }
                 }
             } else {
@@ -68,9 +67,9 @@ struct AgentsView: View {
     }
 
     private var backendCard: some View {
-        PollyCard(padding: 20) {
+        PollyCard(padding: 22, radius: 32) {
             HStack(spacing: 16) {
-                IconTile(systemImage: "bolt.horizontal.fill", color: statusColor, size: 46)
+                IconTile(systemImage: "bolt.horizontal.fill", color: Brand.purple, size: 50)
                 VStack(alignment: .leading, spacing: 4) {
                     HStack(spacing: 8) {
                         Text("Backend").font(UI.heading)
@@ -78,7 +77,7 @@ struct AgentsView: View {
                     }
                     Text(statusDetail)
                         .font(UI.body)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Brand.muted)
                         .lineLimit(2)
                         .textSelection(.enabled)
                 }
@@ -100,15 +99,15 @@ struct AgentsView: View {
                     withAnimation(.spring(duration: 0.3)) { showLog.toggle() }
                 } label: {
                     HStack {
-                        Image(systemName: "terminal.fill").foregroundStyle(.secondary)
+                        Image(systemName: "terminal.fill").foregroundStyle(Brand.purple)
                         Text("Backend log").font(UI.heading)
                         Spacer()
                         Image(systemName: "chevron.down")
                             .font(.system(size: 12, weight: .bold))
                             .rotationEffect(.degrees(showLog ? 180 : 0))
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Brand.purple)
                     }
-                    .padding(18)
+                    .padding(20)
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
@@ -123,7 +122,7 @@ struct AgentsView: View {
                             .padding(14)
                     }
                     .frame(height: 200)
-                    .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Color(white: 0.08)))
+                    .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(Brand.ink))
                     .padding([.horizontal, .bottom], 14)
                     .transition(.opacity)
                 }
@@ -156,10 +155,10 @@ struct AgentsView: View {
 
     private var statusColor: Color {
         switch app.backend.state {
-        case .running: .green
-        case .starting: Brand.yellow
-        case .stopped: .gray
-        case .failed: .red
+        case .running: Brand.good
+        case .starting: Brand.wait
+        case .stopped: Brand.muted
+        case .failed: Brand.bad
         }
     }
 
@@ -195,34 +194,34 @@ private struct HarnessCard: View {
                     VStack(alignment: .leading, spacing: 3) {
                         Text(harness.name).font(UI.heading)
                         if harness.installed {
-                            Pill(text: "Ready", color: .green, systemImage: "checkmark")
+                            Pill(text: "Ready", color: Brand.good)
                         } else {
-                            Pill(text: "Not installed", color: .secondary)
+                            Pill(text: "Not installed", color: Brand.muted)
                         }
                     }
                     Spacer(minLength: 0)
                 }
                 Text(harness.command.joined(separator: " "))
-                    .font(.system(size: 11, design: .monospaced))
-                    .foregroundStyle(.secondary)
+                    .font(.system(size: 11, weight: .medium, design: .monospaced))
+                    .foregroundStyle(Brand.muted)
                     .lineLimit(1)
                     .truncationMode(.middle)
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 5)
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 7)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(.primary.opacity(0.05)))
+                    .insetWell()
                     .help(harness.command.joined(separator: " "))
                 if !harness.installed, let url = URL(string: harness.docs) {
                     Link(destination: url) {
                         Label("How to install", systemImage: "arrow.up.right")
-                            .font(.system(size: 12, weight: .bold, design: .rounded))
+                            .font(.urbanist(13, 700))
                     }
                     .foregroundStyle(Brand.purple)
                 }
             }
         }
-        .opacity(harness.installed ? 1 : 0.85)
-        .scaleEffect(hovering ? 1.01 : 1)
+        .opacity(harness.installed ? 1 : 0.9)
+        .offset(y: hovering ? -2 : 0)
         .animation(.spring(duration: 0.25), value: hovering)
         .onHover { hovering = $0 }
     }
@@ -246,15 +245,20 @@ private struct Monogram: View {
     let color: Color
 
     var body: some View {
-        RoundedRectangle(cornerRadius: 12, style: .continuous)
-            .fill(color.gradient)
-            .frame(width: 40, height: 40)
+        // A round sticker: coloured face, thick white edge, soft shadow.
+        Circle()
+            .fill(
+                LinearGradient(colors: [color.mix(with: .white, by: 0.25), color], startPoint: .top, endPoint: .bottom)
+                    .shadow(.inner(color: .white.opacity(0.45), radius: 0, y: 2))
+            )
+            .frame(width: 44, height: 44)
             .overlay(
                 Text(String(name.prefix(1)))
-                    .font(.system(size: 18, weight: .heavy, design: .rounded))
-                    .foregroundStyle(.white)
+                    .font(.anton(22))
+                    .foregroundStyle(IconTile.glyph(on: color))
             )
-            .shadow(color: color.opacity(0.35), radius: 5, y: 2)
+            .overlay(Circle().strokeBorder(.white, lineWidth: 3))
+            .shadow(color: Brand.shadow.opacity(0.3), radius: 6, y: 4)
             .accessibilityHidden(true)
     }
 }

@@ -1,6 +1,8 @@
 import { StrictMode, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import "../shared/base.css";
+import "../office/ui/puffy.css";
+import "./overlay.css";
 import { subscribe } from "../shared/bridge";
 
 // Rendered in a transparent, click-through panel above all apps. The companion will push
@@ -24,22 +26,9 @@ function Overlay() {
 
   if (!card) return null;
   return (
-    <div
-      style={{
-        position: "absolute",
-        right: 32,
-        top: 48,
-        width: 320,
-        padding: 16,
-        borderRadius: 16,
-        background: "rgba(20, 22, 28, 0.82)",
-        color: "white",
-        boxShadow: "0 12px 40px rgba(0,0,0,.35)",
-        backdropFilter: "blur(20px)",
-      }}
-    >
-      <div style={{ fontWeight: 600, marginBottom: 6 }}>{card.title}</div>
-      <div style={{ fontSize: 13, opacity: 0.85, lineHeight: 1.4 }}>{card.body}</div>
+    <div className="overlay-card pf">
+      <h1>{card.title}</h1>
+      <p>{card.body}</p>
     </div>
   );
 }

@@ -18,6 +18,8 @@ import { useTeamFloorNames } from "../teams/floorNames";
 import { tabletEntries } from "./tabletEntries";
 import { tabletKey } from "./tabletKeys";
 import { decideSelection } from "./tabletState";
+import { useTheme } from "./themeStore";
+import "../ui/puffy.css";
 import "./tablet.css";
 
 const isEditable = (el: Element | null): boolean =>
@@ -36,6 +38,7 @@ export function Tablet() {
   const roster = useRoster();
   const teamNames = useTeamFloorNames();
   const { assignment } = useDeskState();
+  const theme = useTheme();
   // The Dollhouse looks down on the floor from outside the lift: no tablet there.
   const shown = active && tablet.shown && !dollhouse;
 
@@ -121,7 +124,7 @@ export function Tablet() {
 
   if (!shown) return null;
   return (
-    <aside className="tablet" role="dialog" aria-label="Floors">
+    <aside className="tablet pf" role="dialog" aria-label="Floors" data-theme={theme}>
       <h2 className="tablet-title">Floors</h2>
       <ul className="tablet-list" ref={list}>
         {entries.map((e) => (

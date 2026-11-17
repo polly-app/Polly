@@ -1,35 +1,64 @@
-// The short camera zoom that goes with the tablet. It eases the camera's field of view in while
-// the tablet is open and back out when it closes. Field of view (not position) on purpose: the
-// follow camera, the orbit controls and the lift ride all own the camera's position at different
-// times, and none of them touch its lens, so this works from anywhere without fighting them.
+// The world camera's part in the tablet: while the iPad is up, the eyes look down at it. The
+// world tips up a few degrees, the lens closes a touch, and a slow breathing sway keeps it alive
+// behind the dimmed glass. Applied as a render hook (world/renderHooks.ts) to the camera's
+// render matrices only, right before culling and the shadow fit, and undone after the render:
+// the follow camera, the orbit controls and the lift ride keep owning the camera's position and
+// rotation and never see the offset. It follows the iPad's own raise (device/motion.ts).
 
-import { useFrame, useThree } from "@react-three/fiber";
-import { useRef } from "react";
-import { type PerspectiveCamera } from "three";
+import { useThree } from "@react-three/fiber";
+import { useEffect } from "react";
+import { type Camera, Matrix4, type PerspectiveCamera } from "three";
+import { addRenderHook } from "../world/renderHooks";
+import { progressAt, syncClock } from "./device/motion";
 import { hubUi } from "./hubUi";
 
-/** How far the lens closes: 1 is no zoom. */
-const ZOOM = 0.72;
-/** Seconds for the zoom in or out. */
-const TIME = 0.32;
+/** Runs before the shadow fit (0) and culling (10), so both use the looked-down view. */
+const HUB_LOOK_HOOK_ORDER = -20;
+/** How far the gaze drops (radians) and how much the lens closes (1 is none). */
+const PITCH = 0.085;
+const ZOOM = 0.94;
 
-const reducedMotion = () =>
-  typeof window !== "undefined" && typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+const saved = { world: new Matrix4(), inverse: new Matrix4(), projection: new Matrix4() };
+const look = new Matrix4();
+const turn = new Matrix4();
 
 export function HubCamera() {
-  const camera = useThree((s) => s.camera) as PerspectiveCamera;
-  /** The lens the scene asked for, kept from before the first zoom; and the zoom, 0 out to 1 in. */
-  const lens = useRef<{ base: number; t: number } | null>(null);
-  useFrame((_, dt) => {
-    if (!camera.isPerspectiveCamera) return;
-    const l = (lens.current ??= { base: camera.fov, t: 0 });
-    const target = hubUi.get().open && !reducedMotion() ? 1 : 0;
-    if (l.t === target) return;
-    const step = Math.min(dt, 0.1) / TIME;
-    l.t = target > l.t ? Math.min(l.t + step, 1) : Math.max(l.t - step, 0);
-    const k = l.t * l.t * (3 - 2 * l.t);
-    camera.fov = l.base * (1 + (ZOOM - 1) * k);
-    camera.updateProjectionMatrix();
-  });
+  const scene = useThree((s) => s.scene);
+  useEffect(() => {
+    let applied: Camera | null = null;
+    return addRenderHook(
+      scene,
+      HUB_LOOK_HOOK_ORDER,
+      (_gl, _scene, camera, target) => {
+        if (target !== null || !(camera as PerspectiveCamera).isPerspectiveCamera) return;
+        const now = performance.now();
+        const c = syncClock(hubUi.get().open, now);
+        const k = Math.max(0, Math.min(progressAt(c, now), 1.04));
+        if (k <= 0 || c.reduced) return;
+        saved.world.copy(camera.matrixWorld);
+        saved.inverse.copy(camera.matrixWorldInverse);
+        saved.projection.copy(camera.projectionMatrix);
+        // Look down (about the camera's own x axis) plus a slow, small breathing sway.
+        const t = now / 1000;
+        const pitch = -PITCH * k + 0.0035 * k * Math.sin(t * 1.45);
+        const yaw = 0.0025 * k * Math.sin(t * 0.83 + 0.7);
+        look.makeRotationX(pitch);
+        turn.makeRotationY(yaw);
+        camera.matrixWorld.multiply(turn).multiply(look);
+        camera.matrixWorldInverse.copy(camera.matrixWorld).invert();
+        const z = 1 / (1 + (ZOOM - 1) * Math.min(k, 1));
+        camera.projectionMatrix.elements[0] *= z;
+        camera.projectionMatrix.elements[5] *= z;
+        applied = camera;
+      },
+      (_gl, _scene, camera) => {
+        if (applied !== camera) return;
+        camera.matrixWorld.copy(saved.world);
+        camera.matrixWorldInverse.copy(saved.inverse);
+        camera.projectionMatrix.copy(saved.projection);
+        applied = null;
+      },
+    );
+  }, [scene]);
   return null;
 }

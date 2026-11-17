@@ -37,6 +37,15 @@ enum NavItem: String, CaseIterable, Identifiable {
         }
     }
 
+    /// The page's background gradient.
+    var sky: PageSky {
+        switch self {
+        case .agents: .lilac
+        case .miniApps: .lime
+        case .office, .companion, .canvas: .sky
+        }
+    }
+
     /// One line under the page title.
     var subtitle: String {
         switch self {

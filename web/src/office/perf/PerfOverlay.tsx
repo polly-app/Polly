@@ -6,6 +6,7 @@ import { frameBudget } from "./frameStats";
 import { readRenderStats, type RenderStats } from "./renderStats";
 import { serializeReport } from "./report";
 import { notifyPerf, perfState, usePerfVersion } from "./state";
+import "../ui/puffy.css";
 import "./perf.css";
 
 const REFRESH_MS = 250;
@@ -104,7 +105,7 @@ export function PerfOverlay() {
     notifyPerf();
   };
   return (
-    <div className="perf-overlay" onKeyDown={(e) => e.stopPropagation()}>
+    <div className="perf-overlay pf" onKeyDown={(e) => e.stopPropagation()}>
       <div className="perf-title">Performance</div>
       {s && (
         <>

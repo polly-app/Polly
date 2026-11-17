@@ -1,38 +1,46 @@
-/* The flat Teams view and its temporary launcher. Colours are the brand tokens from
-   shared/base.css only; the Halloween theme changes the 3D world, not this panel. */
+/* The flat Teams view (the tablet's Teams tab) and its temporary launcher, in Sticker + Puffy.
+   The view root also has `pf`, so it reads the --pf-* tokens in office/ui/puffy.css; the
+   Halloween set comes from an ancestor's data-theme (the tablet root sets it). */
 .teams-launch {
   position: absolute;
   top: 18px;
   right: 18px;
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 9px 14px;
-  border: 1px solid color-mix(in srgb, var(--polly-white) 22%, transparent);
+  gap: 9px;
+  height: 46px;
+  padding: 0 8px 0 16px;
+  box-sizing: border-box;
+  border: 0;
   border-radius: 999px;
-  background: color-mix(in srgb, var(--polly-purple) 88%, transparent);
-  color: var(--polly-white);
-  font: 700 14px/1 ui-rounded, "SF Pro Rounded", -apple-system, system-ui, sans-serif;
+  background: color-mix(in srgb, var(--polly-white) 84%, transparent);
+  box-shadow: 0 10px 18px -8px rgb(70 55 190 / 0.45), inset 0 2px 0 var(--polly-white);
+  color: var(--polly-ink);
+  font: 800 14px/1 "Urbanist", system-ui, sans-serif;
   cursor: pointer;
   pointer-events: auto;
-  backdrop-filter: blur(18px) saturate(150%);
-  -webkit-backdrop-filter: blur(18px) saturate(150%);
+  backdrop-filter: blur(18px) saturate(160%);
+  -webkit-backdrop-filter: blur(18px) saturate(160%);
 }
 .teams-launch kbd {
-  padding: 2px 6px;
-  border-radius: 6px;
-  background: color-mix(in srgb, var(--polly-white) 16%, transparent);
+  padding: 3px 7px;
+  border-radius: 8px;
+  background: var(--polly-white);
+  box-shadow: 0 3px 6px -3px rgb(70 55 190 / 0.45);
   font: inherit;
   font-size: 11px;
 }
 .teams-launch-count {
-  min-width: 18px;
-  padding: 2px 5px;
+  display: inline-grid;
+  place-items: center;
+  min-width: 26px;
+  height: 26px;
+  padding: 0 7px;
+  box-sizing: border-box;
   border-radius: 999px;
-  background: var(--polly-yellow);
-  color: var(--polly-purple);
+  background: var(--polly-purple);
+  color: var(--polly-white);
   font-size: 12px;
-  text-align: center;
 }
 .teams-panel {
   position: absolute;
@@ -43,37 +51,36 @@
   width: min(560px, calc(100% - 36px));
   display: flex;
   flex-direction: column;
-  border-radius: 22px;
-  background: color-mix(in srgb, var(--polly-purple) 30%, #14101f 70%);
-  border: 1px solid color-mix(in srgb, var(--polly-white) 18%, transparent);
-  color: var(--polly-white);
-  box-shadow: 0 18px 50px color-mix(in srgb, var(--polly-purple) 40%, transparent);
+  border-radius: 36px;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--polly-lilac) 92%, transparent), color-mix(in srgb, var(--polly-white) 92%, transparent));
+  box-shadow: 0 30px 60px -30px rgb(40 30 120 / 0.5), inset 0 3px 0 var(--polly-white);
+  color: var(--polly-ink);
   pointer-events: auto;
   overflow: hidden;
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
 }
 .teams-panel-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 14px 16px 10px;
+  padding: 20px 20px 12px;
 }
 .teams-panel-head h2 {
   margin: 0;
-  font: 800 13px/1 ui-rounded, "SF Pro Rounded", -apple-system, system-ui, sans-serif;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  font: 400 34px/1 "Anton", Impact, sans-serif;
 }
 .teams-panel .teams-view {
   overflow-y: auto;
-  padding: 0 16px 16px;
+  padding: 0 20px 20px;
 }
 
 .teams-view {
   display: grid;
-  gap: 12px;
+  gap: 16px;
   align-content: start;
-  color: var(--polly-white);
-  font: 500 14px/1.4 ui-rounded, "SF Pro Rounded", -apple-system, system-ui, sans-serif;
+  color: var(--pf-ink);
+  font: 500 14px/1.4 var(--pf-font);
 }
 .teams-view h3,
 .teams-view h4,
@@ -81,76 +88,114 @@
   margin: 0;
 }
 .teams-view h3 {
-  font-size: 16px;
-  font-weight: 800;
+  font: 400 26px/1 var(--pf-display);
+  letter-spacing: -0.005em;
 }
 .teams-view h4 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
   margin-top: 4px;
-  font-size: 11px;
+  font-size: 14px;
   font-weight: 800;
-  letter-spacing: 0.07em;
-  text-transform: uppercase;
-  color: color-mix(in srgb, var(--polly-white) 70%, transparent);
+  letter-spacing: -0.01em;
 }
 .teams-dim {
-  color: color-mix(in srgb, var(--polly-white) 62%, transparent);
+  color: var(--pf-muted);
   font-weight: 500;
 }
 .teams-note {
-  padding: 8px 12px;
-  border-radius: 10px;
-  background: color-mix(in srgb, var(--polly-yellow) 16%, transparent);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 16px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--pf-card) 84%, transparent);
+  box-shadow: var(--pf-btn-shadow);
   font-size: 13px;
+  font-weight: 600;
+}
+.teams-note::before {
+  content: "";
+  flex: none;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--pf-warn);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--pf-warn) 20%, transparent);
 }
 .teams-none {
-  padding: 18px 4px;
+  padding: 22px 4px;
   text-align: center;
 }
 .teams-error {
-  padding: 8px 10px;
-  border-radius: 10px;
-  background: color-mix(in srgb, var(--polly-purple) 26%, transparent);
+  padding: 10px 14px;
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--pf-bad) 12%, var(--pf-card));
+  color: var(--pf-bad);
   font-weight: 700;
 }
 .teams-card,
 .teams-goal {
   display: grid;
-  gap: 10px;
-  padding: 14px;
-  border-radius: 16px;
-  background: color-mix(in srgb, var(--polly-white) 7%, transparent);
-  border: 1px solid color-mix(in srgb, var(--polly-white) 12%, transparent);
+  gap: 12px;
+  padding: 20px;
+  border-radius: var(--pf-r-lg);
+  background: var(--pf-card);
+  box-shadow: var(--pf-card-shadow);
+}
+.teams-goal > label {
+  font: 400 26px/1 var(--pf-display);
+  letter-spacing: -0.005em;
+  color: var(--pf-ink);
+}
+.teams-goal > .teams-btn {
+  justify-self: start;
 }
 .teams-proposal {
-  border-color: color-mix(in srgb, var(--polly-yellow) 55%, transparent);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--pf-hi) 16%, var(--pf-card)), var(--pf-card) 140px);
 }
-.teams-goal label,
 .teams-two label {
   display: grid;
   gap: 6px;
-  font-size: 12px;
-  font-weight: 700;
-  color: color-mix(in srgb, var(--polly-white) 78%, transparent);
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--pf-ink);
 }
+/* Inputs: no border, a white lift and a soft purple glow on focus. */
 .teams-view textarea,
 .teams-input {
   box-sizing: border-box;
   width: 100%;
   min-width: 0;
-  padding: 8px 10px;
-  border: 1px solid color-mix(in srgb, var(--polly-white) 20%, transparent);
-  border-radius: 10px;
-  background: color-mix(in srgb, #000 28%, transparent);
-  color: var(--polly-white);
+  padding: 11px 16px;
+  border: 0;
+  border-radius: 18px;
+  background: var(--pf-card);
+  box-shadow: var(--pf-btn-shadow);
+  color: var(--pf-ink);
   font: inherit;
   resize: vertical;
+  transition: box-shadow 0.16s ease;
 }
-.teams-view textarea:focus-visible,
-.teams-input:focus-visible,
+.teams-input {
+  height: 40px;
+  padding: 0 14px;
+  border-radius: 999px;
+}
+.teams-view textarea::placeholder,
+.teams-input::placeholder {
+  color: var(--pf-muted);
+}
+.teams-view textarea:focus,
+.teams-input:focus {
+  outline: none;
+  box-shadow: var(--pf-btn-shadow), 0 0 0 4px color-mix(in srgb, var(--pf-accent) 28%, transparent);
+}
 .teams-btn:focus-visible,
 .teams-launch:focus-visible {
-  outline: 3px solid var(--polly-yellow);
-  outline-offset: 1px;
+  outline: 3px solid var(--pf-accent, var(--polly-purple));
+  outline-offset: 2px;
 }
 .teams-card-head {
   display: flex;
@@ -166,71 +211,105 @@
   font-size: 15px;
 }
 .teams-floor {
-  padding: 3px 9px;
+  display: inline-grid;
+  place-items: center;
+  height: 26px;
+  padding: 0 11px;
   border-radius: 999px;
-  background: color-mix(in srgb, var(--polly-white) 12%, transparent);
+  background: var(--pf-accent);
+  box-shadow: inset 0 2px 0 rgb(255 255 255 / 0.4);
+  color: var(--pf-cta-ink);
   font-size: 12px;
-  font-weight: 700;
-}
-.teams-chip {
-  padding: 3px 9px;
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--polly-blue) 70%, transparent);
-  font-size: 11px;
   font-weight: 800;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
+}
+/* Status chips: a dot (green good, yellow waiting, red bad) on a soft pill. */
+.teams-chip {
+  --chip: var(--pf-good);
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 28px;
+  padding: 0 12px;
+  border-radius: 999px;
+  background: var(--pf-card-2);
+  font-size: 12px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+.teams-chip::before {
+  content: "";
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--chip);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--chip) 22%, transparent);
 }
 .teams-chip[data-status="needs_you"],
 .teams-chip[data-status="proposal"] {
-  background: var(--polly-yellow);
-  color: var(--polly-purple);
+  --chip: var(--pf-warn);
 }
 .teams-chip[data-status="stuck"] {
-  background: var(--polly-purple);
+  --chip: var(--pf-bad);
 }
 .teams-chip[data-status="delivered"],
 .teams-chip[data-status="kept"] {
-  background: var(--polly-white);
-  color: var(--polly-purple);
+  --chip: var(--pf-accent);
 }
 .teams-goal-text {
-  font-size: 14px;
+  font-size: 15px;
+  font-weight: 600;
 }
+/* Buttons: white puffy pills; the main one is a glossy purple pill. */
 .teams-btn {
-  padding: 8px 12px;
-  border: 1px solid color-mix(in srgb, var(--polly-white) 26%, transparent);
-  border-radius: 10px;
-  background: color-mix(in srgb, var(--polly-white) 12%, transparent);
-  color: var(--polly-white);
-  font: 700 13px/1 ui-rounded, "SF Pro Rounded", -apple-system, system-ui, sans-serif;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 38px;
+  padding: 0 16px;
+  box-sizing: border-box;
+  border: 0;
+  border-radius: 999px;
+  background: var(--pf-card);
+  box-shadow: var(--pf-btn-shadow);
+  color: var(--pf-ink);
+  font: 700 13px/1 var(--pf-font);
   cursor: pointer;
   white-space: nowrap;
+  transition: transform 0.14s var(--pf-ease);
 }
 .teams-btn:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--polly-white) 22%, transparent);
+  transform: translateY(-1px) scale(1.02);
+}
+.teams-btn:active:not(:disabled) {
+  transform: translateY(1px) scale(0.98);
 }
 .teams-btn:disabled {
-  opacity: 0.5;
+  opacity: 0.45;
   cursor: default;
 }
 .teams-btn-main {
-  border-color: transparent;
-  background: var(--polly-yellow);
-  color: var(--polly-purple);
-}
-.teams-btn-main:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--polly-yellow) 85%, var(--polly-white));
+  height: 42px;
+  padding: 0 20px;
+  background: var(--pf-cta);
+  box-shadow: var(--pf-go-shadow);
+  color: var(--pf-cta-ink);
+  font-size: 14px;
 }
 .teams-btn-danger {
-  border-color: transparent;
-  background: var(--polly-purple);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--pf-bad) 75%, var(--polly-white)), var(--pf-bad));
+  box-shadow: inset 0 2px 0 rgb(255 255 255 / 0.4), inset 0 -4px 0 rgb(0 0 0 / 0.15),
+    0 8px 14px -6px color-mix(in srgb, var(--pf-bad) 70%, transparent);
+  color: var(--polly-white);
 }
 .teams-btn-quiet {
-  border-color: transparent;
+  height: 32px;
+  padding: 0 10px;
   background: transparent;
-  color: color-mix(in srgb, var(--polly-white) 78%, transparent);
-  padding: 6px 8px;
+  box-shadow: none;
+  color: var(--pf-muted);
+}
+.teams-btn-quiet:hover:not(:disabled) {
+  color: var(--pf-accent);
 }
 .teams-actions {
   display: flex;
@@ -242,29 +321,33 @@
 .teams-people,
 .teams-activity ul {
   display: grid;
-  gap: 6px;
+  gap: 8px;
   margin: 0;
   padding: 0;
   list-style: none;
 }
 .teams-people-edit li {
   display: grid;
-  grid-template-columns: 1fr 1.2fr 96px auto;
-  gap: 6px;
+  grid-template-columns: 1fr 1.2fr 104px auto;
+  gap: 8px;
 }
 .teams-two {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 10px;
+  gap: 12px;
 }
 .teams-people li {
   display: grid;
   grid-template-columns: 10px auto 1fr auto;
   align-items: center;
-  gap: 8px;
+  gap: 10px;
+  min-height: 44px;
+  padding: 2px 6px 2px 14px;
+  border-radius: 18px;
+  background: var(--pf-card-2);
 }
 .teams-person {
-  font-weight: 700;
+  font-weight: 800;
   white-space: nowrap;
 }
 .teams-doing {
@@ -277,33 +360,43 @@
   width: 9px;
   height: 9px;
   border-radius: 50%;
-  background: color-mix(in srgb, var(--polly-white) 35%, transparent);
+  background: var(--pf-muted);
 }
 .teams-people li[data-state="working"] .teams-dot {
-  background: var(--polly-purple);
+  background: var(--pf-good);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--pf-good) 22%, transparent);
 }
 .teams-people li[data-state="needs_you"] .teams-dot {
-  background: var(--polly-yellow);
+  background: var(--pf-warn);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--pf-warn) 22%, transparent);
+}
+.teams-people li[data-state="stuck"] .teams-dot {
+  background: var(--pf-bad);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--pf-bad) 22%, transparent);
 }
 .teams-talk {
   display: grid;
   grid-template-columns: 1fr auto;
-  gap: 6px;
+  gap: 8px;
 }
 .teams-signoff {
   display: grid;
-  gap: 6px;
-  padding: 12px;
-  border-radius: 12px;
-  background: color-mix(in srgb, var(--polly-yellow) 18%, transparent);
-  border: 1px solid color-mix(in srgb, var(--polly-yellow) 60%, transparent);
+  gap: 8px;
+  padding: 16px;
+  border-radius: var(--pf-r);
+  background: color-mix(in srgb, var(--pf-hi) 22%, var(--pf-card));
+  box-shadow: var(--pf-card-shadow);
+}
+.teams-signoff strong {
+  font-weight: 800;
 }
 .teams-handover {
   display: grid;
-  gap: 6px;
-  padding: 12px;
-  border-radius: 12px;
-  background: color-mix(in srgb, var(--polly-blue) 20%, transparent);
+  gap: 8px;
+  padding: 16px;
+  border-radius: var(--pf-r);
+  background: var(--pf-card-2);
+  box-shadow: var(--pf-well-shadow);
 }
 .teams-handover pre {
   max-height: 180px;
@@ -315,49 +408,86 @@
 .teams-board {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 8px;
+  gap: 10px;
 }
 .teams-board section {
   display: grid;
-  gap: 6px;
+  gap: 8px;
   align-content: start;
-  padding: 8px;
-  border-radius: 12px;
-  background: color-mix(in srgb, #000 22%, transparent);
+  padding: 12px 10px;
+  border-radius: var(--pf-r);
+  background: var(--pf-card-2);
+  box-shadow: var(--pf-well-shadow);
+}
+.teams-board h4 {
+  margin: 0 0 2px 4px;
+}
+.teams-board h4 .teams-dim {
+  display: inline-grid;
+  place-items: center;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 6px;
+  box-sizing: border-box;
+  border-radius: 999px;
+  background: var(--pf-accent);
+  box-shadow: inset 0 2px 0 rgb(255 255 255 / 0.4);
+  color: var(--pf-cta-ink);
+  font-size: 11px;
+  font-weight: 800;
 }
 .teams-empty {
+  padding: 0 4px;
   font-size: 12px;
 }
 .teams-task {
+  --task: var(--pf-muted);
+  position: relative;
   display: grid;
   gap: 2px;
-  padding: 7px 8px;
-  border-left: 3px solid var(--polly-blue);
-  border-radius: 8px;
-  background: color-mix(in srgb, var(--polly-white) 9%, transparent);
+  padding: 9px 12px 9px 24px;
+  border-radius: 16px;
+  background: var(--pf-card);
+  box-shadow: var(--pf-btn-shadow);
   font-size: 12.5px;
-  font-weight: 600;
+  font-weight: 700;
   overflow-wrap: anywhere;
+}
+.teams-task::before {
+  content: "";
+  position: absolute;
+  left: 10px;
+  top: 14px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--task);
 }
 .teams-task .teams-dim {
   font-size: 11.5px;
 }
 .teams-task[data-status="doing"] {
-  border-left-color: var(--polly-purple);
+  --task: var(--pf-accent);
 }
 .teams-task[data-status="blocked"] {
-  border-left-color: var(--polly-yellow);
+  --task: var(--pf-bad);
 }
 .teams-task[data-status="done"] {
-  border-left-color: var(--polly-white);
+  --task: var(--pf-good);
   opacity: 0.8;
 }
 .teams-activity li {
+  padding: 8px 12px;
+  border-radius: 16px;
+  background: var(--pf-card-2);
   font-size: 12.5px;
   overflow-wrap: anywhere;
 }
 .teams-activity li[data-kind="direct_notice"] {
-  padding: 4px 8px;
-  border-radius: 8px;
-  background: color-mix(in srgb, var(--polly-yellow) 14%, transparent);
+  background: color-mix(in srgb, var(--pf-hi) 22%, var(--pf-card));
+}
+@media (prefers-reduced-motion: reduce) {
+  .teams-btn {
+    transition: none;
+  }
 }

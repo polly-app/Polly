@@ -34,3 +34,43 @@ extension Color {
         )
     }
 }
+
+// MARK: - Sticker + Puffy tokens (UI overhaul). Mirrors `--pf-*` in web/src/office/ui/puffy.css.
+extension Brand {
+    /// Deeper lilac: top of the lilac page gradient.
+    static let lilacDeep = Color(hex: 0x9E8CFF)
+    /// Lighter purple: top of the glossy primary pill.
+    static let purpleLight = Color(hex: 0x8475FF)
+    /// Secondary text on light screens.
+    static let muted = Color(hex: 0x6F69A0)
+    /// Faint lilac fill for wells and secondary surfaces inside cards.
+    static let card2 = Color(hex: 0xF2F0FF)
+    /// Bottom of a puffy card (the faint inner shade).
+    static let cardBottom = Color(hex: 0xF7F6FF)
+    /// Lilac-tinted drop shadow for cards and buttons.
+    static let shadow = Color(hex: 0x4637BE)
+    /// Status: good / wait / bad.
+    static let good = Color(hex: 0x2FBF71)
+    static let wait = Color(hex: 0xF5B400)
+    static let bad = Color(hex: 0xE5484D)
+
+    /// Page backgrounds: soft vertical gradients, strong at the top, near white at the bottom.
+    static let skyGradient = LinearGradient(
+        stops: [.init(color: Color(hex: 0x5AA2FF), location: 0),
+                .init(color: Color(hex: 0xA9D0FF), location: 0.42),
+                .init(color: Color(hex: 0xF4F9FF), location: 1)],
+        startPoint: .top, endPoint: .bottom
+    )
+    static let lilacGradient = LinearGradient(
+        stops: [.init(color: Color(hex: 0x9E8CFF), location: 0),
+                .init(color: Color(hex: 0xCFC6FF), location: 0.42),
+                .init(color: Color(hex: 0xF6F4FF), location: 1)],
+        startPoint: .top, endPoint: .bottom
+    )
+    static let limeGradient = LinearGradient(
+        stops: [.init(color: Color(hex: 0xD8FF3A), location: 0),
+                .init(color: Color(hex: 0xF2FFA6), location: 0.42),
+                .init(color: Color(hex: 0xFDFFF2), location: 1)],
+        startPoint: .top, endPoint: .bottom
+    )
+}

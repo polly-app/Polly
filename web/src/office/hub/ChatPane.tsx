@@ -2,8 +2,8 @@
 // and a microphone button for the voice layer. Used for the Chief and for anyone opened from People.
 
 import { useEffect, useRef, useState } from "react";
-import { thumbUrl } from "../characters/catalog";
 import { useAgentAvatars } from "./avatars";
+import { Face } from "./Face";
 import { hubStore, useHub } from "./hubStore";
 import { hubUi } from "./hubUi";
 import { StatePill } from "./PeopleTab";
@@ -44,14 +44,16 @@ export function ChatPane({ agentId, onBack }: { agentId: string; onBack?: () => 
     <section className="hub-chat" aria-label={`Chat with ${agent.name}`}>
       <header className="hub-chat-head">
         {onBack && (
-          <button type="button" className="hub-close" tabIndex={-1} onClick={onBack}>
+          <button type="button" className="hub-close hub-back" tabIndex={-1} onClick={onBack}>
             ← People <kbd className="hub-kbd">Esc</kbd>
           </button>
         )}
-        <img className="hub-face is-small" src={thumbUrl(avatarOf(agent))} alt="" />
-        <span className="hub-card-name">{agent.name}</span>
+        <Face avatar={avatarOf(agent)} />
+        <span className="hub-chat-who">
+          <span className="hub-card-name">{agent.name}</span>
+          <span className="hub-chat-doing">{busy ? agent.currentTask || data.activity[agentId] : agent.role === "chief" && agent.name !== "Chief of Staff" ? "Chief of Staff" : ""}</span>
+        </span>
         <StatePill agent={agent} />
-        <span className="hub-chat-doing">{busy ? agent.currentTask || data.activity[agentId] : ""}</span>
         <MicButton agentId={agentId} />
       </header>
       <div className="hub-log" ref={log} aria-live="polite">

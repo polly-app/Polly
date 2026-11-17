@@ -8,6 +8,7 @@ import { connectTeams, teamsApi } from "./connect";
 import { boardColumns } from "./boardRows";
 import { boardTasks, nameOf, type TeamsState, useTeams } from "./teamsStore";
 import { ALLOW, DENY, MAX_MEMBERS, type Proposal, type ProposedMember, type Team, type TeamStatus } from "./types";
+import "../ui/puffy.css";
 import "./teams.css";
 
 const STATUS_LABEL: Record<TeamStatus, string> = { working: "Working", needs_you: "Needs you", stuck: "Stuck", delivered: "Delivered", kept: "Kept" };
@@ -310,7 +311,7 @@ export function TeamsView() {
   const order: TeamStatus[] = ["needs_you", "stuck", "delivered", "working", "kept"];
   const teams = [...state.teams].sort((a, b) => order.indexOf(a.status) - order.indexOf(b.status) || a.floor - b.floor);
   return (
-    <div className="teams-view">
+    <div className="teams-view pf">
       {state.source === "fake" && <p className="teams-note">Demo: no backend is running, so these teams are played by the page.</p>}
       <GoalBox />
       {state.proposals.map((p) => (

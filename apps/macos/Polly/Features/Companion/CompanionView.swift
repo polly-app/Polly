@@ -45,17 +45,17 @@ struct CompanionView: View {
 
     private var overlayCard: some View {
         let on = app.companion.isOverlayVisible
-        return PollyCard(padding: 20) {
+        return PollyCard(padding: 22, radius: 32) {
             HStack(spacing: 16) {
-                IconTile(systemImage: "sparkles", color: Brand.lime, size: 46)
+                IconTile(systemImage: "sparkles", color: Brand.purple, size: 50)
                 VStack(alignment: .leading, spacing: 4) {
                     HStack(spacing: 8) {
                         Text("Companion overlay").font(UI.heading)
-                        if on { Pill(text: "On", color: .green) }
+                        if on { Pill(text: "On", color: Brand.good) }
                     }
                     Text("A floating layer above your other apps, where Polly can drop cards and tips.")
                         .font(UI.body)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Brand.muted)
                 }
                 Spacer(minLength: 12)
                 Button("Send a test card") {
@@ -64,7 +64,6 @@ struct CompanionView: View {
                 }
                 .buttonStyle(SoftButtonStyle())
                 .disabled(!on)
-                .opacity(on ? 1 : 0.5)
                 Toggle("Show companion overlay", isOn: Binding(
                     get: { on },
                     set: { $0 ? app.companion.showOverlay() : app.companion.hideOverlay() }
@@ -97,15 +96,15 @@ private struct PermissionCard: View {
                     IconTile(systemImage: systemImage, color: color, size: 38)
                     Spacer()
                     if granted {
-                        Pill(text: "Granted", color: .green, systemImage: "checkmark")
+                        Pill(text: "Granted", color: Brand.good)
                     } else {
-                        Pill(text: "Not granted", color: .orange)
+                        Pill(text: "Not granted", color: Brand.wait)
                     }
                 }
                 Text(title).font(UI.heading)
                 Text(detail)
                     .font(UI.body)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Brand.muted)
                     .fixedSize(horizontal: false, vertical: true)
                 if !granted {
                     Button("Grant access…", action: request)

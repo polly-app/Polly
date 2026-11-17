@@ -1,29 +1,22 @@
 /* The flat screens of the agents feature: Staff button and panel, and the chat screen.
-   Colours are the brand tokens from shared/base.css mixed with a neutral ink; the Halloween
-   theme swaps the surface and accent through [data-theme]. */
+   Sticker + Puffy: the layer root also has `pf`, so it reads the --pf-* tokens from
+   office/ui/puffy.css, and its data-theme="halloween" swaps them for the night set. */
 .agents-layer {
-  --ag-ink: rgb(18 16 26);
-  --ag-accent: var(--polly-purple);
-  --ag-surface: color-mix(in srgb, var(--polly-purple) 9%, rgb(250 249 253));
-  --ag-raised: var(--polly-white);
-  --ag-text: var(--ag-ink);
-  --ag-dim: color-mix(in srgb, var(--ag-ink) 58%, transparent);
-  --ag-line: color-mix(in srgb, var(--ag-ink) 12%, transparent);
-  --ag-warn: color-mix(in srgb, var(--polly-yellow) 70%, var(--polly-purple));
+  --ag-accent: var(--pf-accent);
+  --ag-surface: var(--pf-sky-lilac);
+  --ag-raised: var(--pf-card);
+  --ag-text: var(--pf-ink);
+  --ag-dim: var(--pf-muted);
+  --ag-line: var(--pf-line);
+  --ag-warn: var(--pf-warn);
+  --ag-frost: color-mix(in srgb, var(--pf-card) 84%, transparent);
+  --ag-glow: 0 0 0 4px color-mix(in srgb, var(--pf-accent) 28%, transparent);
   position: absolute;
   inset: 0;
   pointer-events: none;
-  font: 500 14px/1.45 ui-rounded, "SF Pro Rounded", -apple-system, system-ui, sans-serif;
+  font: 500 14px/1.45 var(--pf-font);
   color: var(--ag-text);
   z-index: 30;
-}
-.agents-layer[data-theme="halloween"] {
-  --ag-accent: color-mix(in srgb, var(--polly-purple) 42%, var(--polly-yellow));
-  --ag-surface: color-mix(in srgb, var(--polly-purple) 14%, rgb(14 12 20));
-  --ag-raised: color-mix(in srgb, var(--polly-purple) 16%, rgb(26 22 36));
-  --ag-text: color-mix(in srgb, var(--polly-white) 92%, transparent);
-  --ag-dim: color-mix(in srgb, var(--polly-white) 58%, transparent);
-  --ag-line: color-mix(in srgb, var(--polly-white) 14%, transparent);
 }
 .agents-layer > * {
   pointer-events: auto;
@@ -36,108 +29,155 @@
   color: inherit;
 }
 .agents-layer :focus-visible {
-  outline: 3px solid var(--polly-yellow);
+  outline: 3px solid var(--ag-accent);
   outline-offset: 2px;
 }
 .agents-layer kbd {
-  padding: 1px 6px;
-  border-radius: 6px;
-  border: 1px solid var(--ag-line);
-  font: 700 11px/1.4 ui-rounded, system-ui, sans-serif;
+  display: inline-grid;
+  place-items: center;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 6px;
+  box-sizing: border-box;
+  border-radius: 8px;
+  background: var(--pf-card);
+  box-shadow: var(--pf-btn-shadow);
+  color: var(--pf-ink);
+  font: 800 11px/1 var(--pf-font);
 }
 
-/* --- Staff button ------------------------------------------------------------------------- */
+/* --- Staff button: a frosted white pill with a purple count ---------------------------- */
 .staff-button {
   position: absolute;
-  top: 18px;
+  bottom: 80px;
   right: 18px;
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 8px 14px 8px 12px;
-  border: 1px solid color-mix(in srgb, var(--polly-white) 22%, transparent);
+  gap: 9px;
+  height: 46px;
+  padding: 0 8px 0 16px;
+  box-sizing: border-box;
+  border: 0;
   border-radius: 999px;
-  background: color-mix(in srgb, var(--polly-purple) 88%, transparent);
-  color: var(--polly-white) !important;
-  font-weight: 700 !important;
+  background: var(--ag-frost);
+  color: var(--pf-ink) !important;
+  font: 800 15px/1 var(--pf-font) !important;
   cursor: pointer;
-  box-shadow: 0 8px 24px color-mix(in srgb, var(--polly-purple) 35%, transparent);
-  backdrop-filter: blur(18px) saturate(150%);
-  -webkit-backdrop-filter: blur(18px) saturate(150%);
+  box-shadow: var(--pf-btn-shadow);
+  backdrop-filter: blur(18px) saturate(160%);
+  -webkit-backdrop-filter: blur(18px) saturate(160%);
+  transition: transform 0.14s var(--pf-ease);
+}
+.staff-button:hover {
+  transform: translateY(-1px) scale(1.02);
+}
+.staff-button:active {
+  transform: translateY(1px) scale(0.98);
 }
 .staff-button b {
-  min-width: 20px;
-  padding: 0 6px;
+  display: inline-grid;
+  place-items: center;
+  min-width: 26px;
+  height: 26px;
+  padding: 0 7px;
+  box-sizing: border-box;
   border-radius: 999px;
-  background: color-mix(in srgb, var(--polly-white) 20%, transparent);
-  text-align: center;
+  background: var(--pf-accent);
+  box-shadow: inset 0 2px 0 rgb(255 255 255 / 0.4);
+  color: var(--pf-cta-ink);
+  font: 800 12px/1 var(--pf-font);
+  font-variant-numeric: tabular-nums;
 }
 .staff-button em {
-  padding: 1px 9px;
+  display: inline-grid;
+  place-items: center;
+  height: 26px;
+  padding: 0 11px;
   border-radius: 999px;
-  background: var(--polly-yellow);
-  color: var(--ag-ink);
+  background: var(--pf-hi);
+  box-shadow: inset 0 2px 0 rgb(255 255 255 / 0.5);
+  color: var(--polly-ink);
+  font: 800 12px/1 var(--pf-font);
   font-style: normal;
 }
 .staff-button-dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--polly-white) 40%, transparent);
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--pf-muted);
 }
 .staff-button-dot[data-connection="connected"] {
-  background: var(--polly-yellow);
+  background: var(--pf-good);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--pf-good) 20%, transparent);
 }
 
 /* --- Shared bits -------------------------------------------------------------------------- */
 .chat-btn {
-  padding: 8px 16px;
-  border: 1px solid var(--ag-line);
-  border-radius: 12px;
-  background: var(--ag-raised);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 40px;
+  padding: 0 18px;
+  box-sizing: border-box;
+  border: 0;
+  border-radius: 999px;
+  background: var(--pf-card);
+  box-shadow: var(--pf-btn-shadow);
   font-weight: 700 !important;
+  white-space: nowrap;
   cursor: pointer;
+  transition: transform 0.14s var(--pf-ease);
+}
+.chat-btn:hover:not(:disabled) {
+  transform: translateY(-1px) scale(1.02);
+}
+.chat-btn:active:not(:disabled) {
+  transform: translateY(1px) scale(0.98);
 }
 .chat-btn:disabled {
   opacity: 0.45;
   cursor: default;
 }
 .chat-btn.is-primary {
-  border-color: transparent;
-  background: var(--ag-accent);
-  color: var(--polly-white) !important;
-}
-.agents-layer[data-theme="halloween"] .chat-btn.is-primary {
-  color: var(--ag-ink) !important;
+  background: var(--pf-cta);
+  box-shadow: var(--pf-go-shadow);
+  color: var(--pf-cta-ink) !important;
 }
 .chat-btn.is-stop {
-  border-color: transparent;
-  background: var(--polly-purple);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--pf-bad) 75%, var(--polly-white)), var(--pf-bad));
+  box-shadow: inset 0 2px 0 rgb(255 255 255 / 0.4), inset 0 -4px 0 rgb(0 0 0 / 0.15),
+    0 8px 14px -6px color-mix(in srgb, var(--pf-bad) 70%, transparent);
   color: var(--polly-white) !important;
 }
 .chat-close {
-  display: flex;
+  display: inline-flex;
   align-items: center;
   gap: 8px;
-  padding: 6px 10px;
+  height: 40px;
+  padding: 0 8px 0 16px;
+  box-sizing: border-box;
   border: 0;
-  border-radius: 10px;
-  background: transparent;
-  color: var(--ag-dim) !important;
+  border-radius: 999px;
+  background: var(--pf-card);
+  box-shadow: var(--pf-btn-shadow);
+  color: var(--ag-text) !important;
   font-weight: 700 !important;
   cursor: pointer;
+  transition: transform 0.14s var(--pf-ease);
 }
 .chat-close:hover {
-  background: var(--ag-line);
+  transform: translateY(-1px) scale(1.02);
 }
+/* Status colours: green good, yellow waiting, red bad, muted off. */
 [data-state="working"] {
-  --state: var(--polly-blue);
+  --state: var(--pf-good);
 }
 [data-state="needs_you"] {
   --state: var(--ag-warn);
 }
 [data-state="stuck"] {
-  --state: var(--polly-purple);
+  --state: var(--pf-bad);
 }
 [data-state="idle"],
 [data-state="offline"] {
@@ -148,7 +188,7 @@
 .agents-scrim {
   position: absolute;
   inset: 0;
-  background: color-mix(in srgb, var(--ag-ink) 35%, transparent);
+  background: color-mix(in srgb, var(--polly-ink) 22%, transparent);
   animation: ag-fade 0.18s ease both;
 }
 .staff {
@@ -156,17 +196,17 @@
   top: 18px;
   right: 18px;
   bottom: 18px;
-  width: min(420px, calc(100% - 36px));
+  width: min(440px, calc(100% - 36px));
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
-  gap: 12px;
-  padding: 16px;
-  border-radius: 20px;
+  gap: 14px;
+  padding: 22px 20px 20px;
+  border-radius: var(--pf-r-lg);
   background: var(--ag-surface);
-  border: 1px solid var(--ag-line);
-  box-shadow: 0 24px 60px color-mix(in srgb, var(--ag-ink) 40%, transparent);
+  box-shadow: var(--pf-card-shadow), 0 30px 60px -30px rgb(40 30 120 / 0.5);
   overflow-y: auto;
+  animation: ag-rise 0.26s var(--pf-ease) both;
 }
 .staff > header,
 .chat-head {
@@ -174,22 +214,23 @@
   align-items: center;
   gap: 12px;
 }
-.staff h2,
-.chat-who h2 {
+.staff h2 {
   flex: 1;
   margin: 0;
-  font: 800 18px/1.2 ui-rounded, system-ui, sans-serif;
+  font: 400 40px/0.95 var(--pf-display);
+  letter-spacing: -0.005em;
 }
 .staff-note {
   margin: 0;
-  padding: 14px;
-  border-radius: 14px;
+  padding: 16px 18px;
+  border-radius: var(--pf-r);
   background: var(--ag-raised);
+  box-shadow: var(--pf-card-shadow);
   color: var(--ag-dim);
 }
 .staff-list {
   display: grid;
-  gap: 6px;
+  gap: 10px;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -198,51 +239,54 @@
   display: flex;
   align-items: center;
   gap: 6px;
-  border-radius: 14px;
+  border-radius: 22px;
   background: var(--ag-raised);
-  border: 1px solid var(--ag-line);
+  box-shadow: var(--pf-card-shadow);
 }
 .staff-open {
   flex: 1;
   min-width: 0;
   display: grid;
-  grid-template-columns: 44px 1fr;
+  grid-template-columns: 48px 1fr;
   grid-template-rows: auto auto;
-  column-gap: 10px;
+  column-gap: 12px;
   align-items: center;
-  padding: 8px;
+  padding: 10px;
   border: 0;
-  border-radius: 14px;
+  border-radius: 22px;
   background: transparent;
   text-align: left;
   cursor: pointer;
 }
 .staff-open:hover {
-  background: color-mix(in srgb, var(--ag-accent) 8%, transparent);
+  background: color-mix(in srgb, var(--ag-accent) 6%, transparent);
 }
+/* Faces are sticker portraits: a white edge and a soft lilac shadow. */
 .staff-open img,
 .chat-face {
   grid-row: 1 / 3;
-  width: 44px;
-  height: 44px;
-  border-radius: 12px;
+  width: 48px;
+  height: 48px;
+  border-radius: 16px;
   object-fit: cover;
   object-position: top;
-  background: var(--ag-line);
+  background: var(--pf-card-2);
+  box-shadow: 0 0 0 3px var(--polly-white), 0 6px 10px -4px rgb(70 55 190 / 0.4);
 }
 .staff-name {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 7px;
   font-weight: 800;
+  font-size: 15px;
 }
 .staff-name i,
 .chat-harness {
   display: inline-block;
-  width: 8px;
-  height: 8px;
-  border-radius: 999px;
-  border: 1px solid var(--ag-line);
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  box-shadow: 0 0 0 2px var(--pf-card);
 }
 .staff-line {
   overflow: hidden;
@@ -253,42 +297,59 @@
 }
 .staff-line b {
   margin-right: 8px;
-  color: var(--state);
+  color: var(--ag-text);
+}
+.staff-line b::before {
+  content: "";
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 6px;
+  border-radius: 50%;
+  background: var(--state);
+  vertical-align: 1px;
 }
 .staff-fire {
-  width: 32px;
-  height: 32px;
-  margin-right: 8px;
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 36px;
+  height: 36px;
+  margin-right: 10px;
   border: 0;
-  border-radius: 10px;
-  background: transparent;
+  border-radius: 50%;
+  background: var(--pf-card);
+  box-shadow: var(--pf-btn-shadow);
   color: var(--ag-dim) !important;
+  font-size: 13px;
   cursor: pointer;
+  transition: transform 0.14s var(--pf-ease);
 }
 .staff-fire:hover {
-  background: color-mix(in srgb, var(--polly-purple) 16%, transparent);
-  color: var(--polly-purple) !important;
+  color: var(--pf-bad) !important;
+  transform: scale(1.06);
 }
 .staff-confirm {
   display: flex;
   gap: 6px;
-  margin-right: 8px;
+  margin-right: 10px;
 }
 .staff-confirm .chat-btn {
-  padding: 6px 10px;
+  height: 34px;
+  padding: 0 12px;
 }
 .staff-hire-btn {
   align-self: flex-start;
 }
 .staff-hire {
   display: grid;
-  gap: 12px;
+  gap: 14px;
 }
 .staff-hire label,
 .staff-hire legend {
   display: grid;
-  gap: 5px;
-  font-weight: 700;
+  gap: 6px;
+  font-weight: 800;
   font-size: 13px;
 }
 .staff-hire fieldset {
@@ -298,37 +359,65 @@
 }
 .staff-hire legend {
   padding: 0;
-  margin-bottom: 5px;
+  margin-bottom: 6px;
 }
+/* Inputs: no border, a white lift and a soft purple glow on focus. */
 .staff-hire input,
 .staff-hire select,
 .staff-hire textarea,
 .chat-compose textarea {
   box-sizing: border-box;
   width: 100%;
-  padding: 9px 11px;
-  border: 1px solid var(--ag-line);
-  border-radius: 12px;
-  background: var(--ag-raised);
+  padding: 11px 16px;
+  border: 0;
+  border-radius: 18px;
+  background: var(--pf-card);
+  box-shadow: var(--pf-btn-shadow);
   font-weight: 500;
   resize: none;
+  transition: box-shadow 0.16s ease;
+}
+.staff-hire input,
+.staff-hire select {
+  height: 44px;
+  border-radius: 999px;
+}
+.staff-hire input::placeholder,
+.staff-hire textarea::placeholder,
+.chat-compose textarea::placeholder {
+  color: var(--ag-dim);
+}
+.staff-hire input:focus,
+.staff-hire select:focus,
+.staff-hire textarea:focus,
+.chat-compose textarea:focus {
+  outline: none;
+  box-shadow: var(--pf-btn-shadow), var(--ag-glow);
 }
 .staff-looks {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(48px, 1fr));
-  gap: 6px;
-  max-height: 172px;
-  padding: 4px;
+  grid-template-columns: repeat(auto-fill, minmax(52px, 1fr));
+  gap: 10px;
+  max-height: 190px;
+  padding: 6px;
   overflow-y: auto;
+  border-radius: var(--pf-r);
+  background: var(--pf-card-2);
+  box-shadow: var(--pf-well-shadow);
 }
 .staff-look {
   padding: 0;
-  border: 2px solid transparent;
-  border-radius: 12px;
-  background: var(--ag-line);
+  border: 0;
+  border-radius: 16px;
+  background: var(--pf-card);
+  box-shadow: 0 0 0 3px var(--polly-white), 0 6px 10px -5px rgb(70 55 190 / 0.4);
   cursor: pointer;
   overflow: hidden;
   aspect-ratio: 1;
+  transition: transform 0.14s var(--pf-ease);
+}
+.staff-look:hover {
+  transform: scale(1.05);
 }
 .staff-look img {
   display: block;
@@ -338,8 +427,7 @@
   object-position: top;
 }
 .staff-look[aria-pressed="true"] {
-  border-color: var(--ag-accent);
-  box-shadow: 0 0 0 2px color-mix(in srgb, var(--ag-accent) 35%, transparent);
+  box-shadow: 0 0 0 3px var(--polly-white), 0 0 0 6px var(--ag-accent);
 }
 .staff-hire-actions {
   display: flex;
@@ -348,7 +436,7 @@
 }
 .staff-error {
   margin: 0;
-  color: var(--polly-purple);
+  color: var(--pf-bad);
   font-weight: 700;
 }
 
@@ -379,16 +467,17 @@
   flex-direction: column;
   width: min(1100px, 100%);
   margin: 0 auto;
-  padding: 18px 22px 20px;
+  padding: 26px 28px 24px;
   box-sizing: border-box;
 }
 .chat-head {
-  padding-bottom: 14px;
-  border-bottom: 1px solid var(--ag-line);
+  gap: 16px;
+  padding-bottom: 18px;
 }
 .chat-face {
-  width: 48px;
-  height: 48px;
+  width: 60px;
+  height: 60px;
+  border-radius: 20px;
 }
 .chat-who {
   flex: 1;
@@ -397,18 +486,38 @@
 .chat-who h2 {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 10px;
+  margin: 0;
+  font: 400 38px/0.95 var(--pf-display);
+  letter-spacing: -0.005em;
 }
 .chat-who p {
   display: flex;
+  align-items: center;
   gap: 10px;
-  margin: 2px 0 0;
+  margin: 6px 0 0;
   color: var(--ag-dim);
   font-size: 13px;
 }
 .chat-state {
-  color: var(--state);
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 26px;
+  padding: 0 11px;
+  border-radius: 999px;
+  background: var(--pf-card);
+  box-shadow: var(--pf-btn-shadow);
+  color: var(--ag-text);
   font-weight: 800;
+}
+.chat-state::before {
+  content: "";
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--state);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--state) 22%, transparent);
 }
 .chat-task {
   overflow: hidden;
@@ -419,35 +528,38 @@
   flex: 1;
   min-height: 0;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 240px;
-  gap: 20px;
-  padding-top: 14px;
+  grid-template-columns: minmax(0, 1fr) 260px;
+  gap: 22px;
 }
 .chat-main {
   min-height: 0;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 12px;
 }
 .chat-scroll {
   flex: 1;
   min-height: 0;
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  padding: 4px 6px 4px 0;
+  gap: 10px;
+  padding: 6px 8px 10px 4px;
   overflow-y: auto;
 }
 .chat-empty {
   margin: auto;
+  padding: 14px 20px;
+  border-radius: 999px;
+  background: var(--ag-frost);
   color: var(--ag-dim);
+  font-weight: 600;
 }
 .chat-msg {
   max-width: 78%;
-  padding: 10px 14px;
-  border-radius: 16px;
+  padding: 12px 16px;
+  border-radius: 22px;
   background: var(--ag-raised);
-  border: 1px solid var(--ag-line);
+  box-shadow: var(--pf-card-shadow);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   user-select: text;
@@ -455,17 +567,14 @@
 }
 .chat-msg[data-role="user"] {
   align-self: flex-end;
-  border-color: transparent;
-  background: var(--ag-accent);
-  color: var(--polly-white);
-  border-bottom-right-radius: 6px;
-}
-.agents-layer[data-theme="halloween"] .chat-msg[data-role="user"] {
-  color: var(--ag-ink);
+  background: var(--pf-cta);
+  box-shadow: var(--pf-go-shadow);
+  color: var(--pf-cta-ink);
+  border-bottom-right-radius: 8px;
 }
 .chat-msg[data-role="agent"] {
   align-self: flex-start;
-  border-bottom-left-radius: 6px;
+  border-bottom-left-radius: 8px;
 }
 .chat-msg[data-streaming]::after {
   content: "▍";
@@ -476,8 +585,9 @@
 .chat-step {
   align-self: flex-start;
   max-width: 78%;
-  padding: 2px 0 2px 12px;
-  border-left: 2px solid var(--ag-line);
+  padding: 7px 14px;
+  border-radius: 18px;
+  background: var(--ag-frost);
   color: var(--ag-dim);
   font-size: 13px;
 }
@@ -499,21 +609,21 @@ details.chat-step > .chat-step-head {
 }
 .chat-step[data-status="running"] .chat-step-mark,
 .chat-step[data-status="pending"] .chat-step-mark {
-  color: var(--polly-blue);
+  color: var(--ag-warn);
 }
 .chat-step[data-status="done"] .chat-step-mark {
-  color: var(--ag-accent);
+  color: var(--pf-good);
 }
 .chat-step[data-status="failed"] .chat-step-mark {
-  color: var(--polly-purple);
+  color: var(--pf-bad);
 }
 .chat-step-title {
   color: var(--ag-text);
   font-weight: 700;
 }
 .chat-step[data-kind="thought"] .chat-step-title {
+  color: var(--ag-dim);
   font-weight: 500;
-  font-style: italic;
 }
 .chat-step-files {
   overflow: hidden;
@@ -523,10 +633,12 @@ details.chat-step > .chat-step-head {
 .chat-step-detail,
 .chat-approval pre {
   max-height: 220px;
-  margin: 6px 0 4px;
-  padding: 8px 10px;
-  border-radius: 10px;
-  background: color-mix(in srgb, var(--ag-ink) 6%, var(--ag-raised));
+  margin: 8px 0 4px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: var(--pf-card-2);
+  box-shadow: var(--pf-well-shadow);
+  color: var(--ag-text);
   font: 500 12px/1.5 ui-monospace, "SF Mono", Menlo, monospace;
   white-space: pre-wrap;
   overflow: auto;
@@ -539,9 +651,9 @@ details.chat-step > .chat-step-head {
   padding: 6px 2px;
 }
 .chat-working i {
-  width: 7px;
-  height: 7px;
-  border-radius: 999px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
   background: var(--ag-accent);
   animation: ag-bounce 1s ease-in-out infinite;
 }
@@ -552,27 +664,42 @@ details.chat-step > .chat-step-head {
   animation-delay: 0.3s;
 }
 .chat-banner {
+  display: flex;
+  align-items: center;
+  gap: 10px;
   margin: 0;
-  padding: 9px 12px;
-  border-radius: 12px;
-  border: 1px solid color-mix(in srgb, var(--state) 45%, transparent);
-  background: color-mix(in srgb, var(--state) 12%, var(--ag-raised));
+  padding: 11px 16px;
+  border-radius: 18px;
+  background: var(--ag-raised);
+  box-shadow: var(--pf-card-shadow);
   font-weight: 600;
+}
+.chat-banner::before {
+  content: "";
+  flex: none;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--state);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--state) 22%, transparent);
 }
 .chat-approval {
   display: flex;
   align-items: flex-start;
   gap: 12px;
-  padding: 12px 14px;
-  border-radius: 14px;
-  border: 2px solid var(--ag-warn);
-  background: color-mix(in srgb, var(--polly-yellow) 16%, var(--ag-raised));
+  padding: 14px 16px;
+  border-radius: var(--pf-r);
+  background: color-mix(in srgb, var(--pf-hi) 22%, var(--ag-raised));
+  box-shadow: var(--pf-card-shadow);
 }
 .chat-approval-text {
   flex: 1;
   min-width: 0;
   display: grid;
   gap: 2px;
+}
+.chat-approval-text strong {
+  font-weight: 800;
 }
 .chat-approval-text summary {
   color: var(--ag-dim);
@@ -590,21 +717,23 @@ details.chat-step > .chat-step-head {
 }
 .chat-compose textarea {
   flex: 1;
+  border-radius: 22px;
 }
 .chat-files {
   min-height: 0;
-  padding: 12px 14px;
-  border-radius: 16px;
+  align-self: start;
+  max-height: 100%;
+  box-sizing: border-box;
+  padding: 16px 18px;
+  border-radius: var(--pf-r);
   background: var(--ag-raised);
-  border: 1px solid var(--ag-line);
+  box-shadow: var(--pf-card-shadow);
   overflow-y: auto;
 }
 .chat-files h3 {
-  margin: 0 0 8px;
-  font: 800 12px/1 ui-rounded, system-ui, sans-serif;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--ag-dim);
+  margin: 0 0 10px;
+  font: 800 17px/1 var(--pf-font);
+  letter-spacing: -0.01em;
 }
 .chat-files p {
   margin: 0;
@@ -620,6 +749,9 @@ details.chat-step > .chat-step-head {
 }
 .chat-files li {
   display: grid;
+  padding: 8px 12px;
+  border-radius: 14px;
+  background: var(--pf-card-2);
   user-select: text;
   -webkit-user-select: text;
 }
@@ -646,25 +778,38 @@ details.chat-step > .chat-step-head {
 .tablet-hint {
   position: absolute;
   left: 50%;
-  bottom: 96px;
+  bottom: 100px;
   transform: translateX(-50%);
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 7px 14px;
+  gap: 9px;
+  height: 42px;
+  padding: 0 18px 0 9px;
+  box-sizing: border-box;
   border-radius: 999px;
-  background: color-mix(in srgb, var(--polly-purple) 88%, transparent);
-  color: var(--polly-white);
-  font-weight: 700;
+  background: var(--ag-frost);
+  box-shadow: var(--pf-btn-shadow);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  color: var(--pf-ink);
+  font-weight: 800;
   pointer-events: none;
 }
 .tablet-hint kbd {
-  border-color: color-mix(in srgb, var(--polly-white) 40%, transparent);
+  background: var(--pf-cta);
+  box-shadow: var(--pf-go-shadow);
+  color: var(--pf-cta-ink);
 }
 
 @keyframes ag-fade {
   from {
     opacity: 0;
+  }
+}
+@keyframes ag-rise {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.98);
   }
 }
 @keyframes ag-blink {
@@ -685,7 +830,15 @@ details.chat-step > .chat-step-head {
 }
 @media (prefers-reduced-motion: reduce) {
   .chat-working i,
-  .chat-msg[data-streaming]::after {
+  .chat-msg[data-streaming]::after,
+  .staff {
     animation: none;
+  }
+  .chat-btn,
+  .chat-close,
+  .staff-button,
+  .staff-fire,
+  .staff-look {
+    transition: none;
   }
 }

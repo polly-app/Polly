@@ -1,0 +1,20 @@
+/* The video canvas placeholder, in Sticker + Puffy (office/ui/puffy.css): a sky screen with
+   one white puffy card in the middle. */
+.canvas-app {
+  display: grid;
+  place-items: center;
+  height: 100%;
+}
+.canvas-card {
+  max-width: 440px;
+  padding: 28px 32px;
+  border-radius: var(--pf-r-lg);
+  text-align: center;
+}
+.canvas-card h1 {
+  margin: 0 0 8px;
+}
+.canvas-card p {
+  margin: 0;
+  color: var(--pf-muted);
+}

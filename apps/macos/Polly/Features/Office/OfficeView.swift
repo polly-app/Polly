@@ -111,7 +111,7 @@ private struct OfficeLoadingOverlay: View {
 
     var body: some View {
         ZStack {
-            PollyBackdrop()
+            PollyBackdrop(sky: .sky)
             VStack(spacing: 18) {
                 Image("Wordmark")
                     .resizable()
@@ -120,25 +120,36 @@ private struct OfficeLoadingOverlay: View {
                     .offset(y: bob ? -4 : 4)
                     .accessibilityLabel("Polly")
                 if failed {
-                    Text("The office couldn't load")
-                        .font(.system(size: 17, weight: .bold, design: .rounded))
-                    Text("Check that the web bundle is built (make web-build) or the dev server is running.")
-                        .font(UI.body)
-                        .foregroundStyle(.secondary)
-                    Button("Try again", action: retry)
-                        .buttonStyle(PrimaryButtonStyle())
-                } else {
-                    HStack(spacing: 8) {
-                        ProgressView().controlSize(.small)
-                        Text("Opening the office…")
-                            .font(.system(size: 14, weight: .semibold, design: .rounded))
-                            .foregroundStyle(.secondary)
+                    VStack(spacing: 12) {
+                        Text("The office couldn't load")
+                            .font(.anton(34))
+                        Text("Check that the web bundle is built (make web-build) or the dev server is running.")
+                            .font(UI.body)
+                            .foregroundStyle(Brand.muted)
+                        Button("Try again", action: retry)
+                            .buttonStyle(PrimaryButtonStyle())
+                            .padding(.top, 4)
                     }
+                    .padding(.horizontal, 32)
+                    .padding(.vertical, 26)
+                    .frame(maxWidth: 440)
+                    .background(PuffySurface(shape: RoundedRectangle(cornerRadius: 32, style: .continuous)))
+                } else {
+                    HStack(spacing: 10) {
+                        ProgressView().controlSize(.small).tint(Brand.purple)
+                        Text("Opening the office…")
+                            .font(.urbanist(14, 700))
+                    }
+                    .padding(.horizontal, 18)
+                    .padding(.vertical, 11)
+                    .background(PuffySurface(shape: Capsule(), lift: 0.6))
                 }
             }
+            .foregroundStyle(Brand.ink)
             .multilineTextAlignment(.center)
             .padding(32)
         }
+        .environment(\.colorScheme, .light)
         .onAppear {
             withAnimation(.easeInOut(duration: 1.1).repeatForever(autoreverses: true)) { bob = true }
         }

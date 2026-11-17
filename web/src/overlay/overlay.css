@@ -1,0 +1,37 @@
+/* The companion overlay card, in Sticker + Puffy (office/ui/puffy.css). The window itself is
+   transparent and click-through, so the card is a frosted white puff that reads on any app. */
+.overlay-card {
+  position: absolute;
+  right: 32px;
+  top: 48px;
+  box-sizing: border-box;
+  width: 340px;
+  padding: 18px 20px 20px;
+  border-radius: var(--pf-r);
+  background: color-mix(in srgb, var(--pf-card) 90%, transparent);
+  box-shadow: var(--pf-card-shadow);
+  backdrop-filter: blur(20px) saturate(160%);
+  -webkit-backdrop-filter: blur(20px) saturate(160%);
+  animation: overlay-in 0.28s var(--pf-ease) both;
+}
+.overlay-card h1 {
+  margin: 0 0 6px;
+  font: 400 28px/1 var(--pf-display);
+  letter-spacing: -0.005em;
+}
+.overlay-card p {
+  margin: 0;
+  color: var(--pf-muted);
+  font: 500 14px/1.45 var(--pf-font);
+}
+@keyframes overlay-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.98);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .overlay-card {
+    animation: none;
+  }
+}

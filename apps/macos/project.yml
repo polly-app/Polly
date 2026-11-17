@@ -52,6 +52,13 @@ targets:
           else
             echo "warning: web/dist not found. Run 'make web-build' (or 'make web-dev' for the dev server)."
           fi
+          # The native UI uses the brand fonts too (Info.plist ATSApplicationFontsPath = web/fonts),
+          # so copy them even when web/dist is missing.
+          FONTS="${SRCROOT}/../../web/public/fonts"
+          if [ -d "$FONTS" ]; then
+            mkdir -p "$DEST/fonts"
+            rsync -a "$FONTS/" "$DEST/fonts/"
+          fi
 
 schemes:
   Polly:

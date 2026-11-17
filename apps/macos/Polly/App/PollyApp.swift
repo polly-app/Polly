@@ -4,6 +4,10 @@ import SwiftUI
 struct PollyApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
 
+    init() {
+        BrandFonts.register()
+    }
+
     var body: some Scene {
         WindowGroup("Polly", id: "main") {
             RootView()

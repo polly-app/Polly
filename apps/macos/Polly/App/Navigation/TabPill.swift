@@ -1,6 +1,7 @@
 import SwiftUI
 
-/// The app's navigation: one glass capsule in the middle of the toolbar, a tab per section.
+/// The app's navigation: one white puffy capsule in the middle of the toolbar, a tab per section.
+/// The selected tab is a glossy purple pill.
 struct TabPill: View {
     @Environment(AppState.self) private var app
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -14,7 +15,8 @@ struct TabPill: View {
             }
         }
         .padding(4)
-        .glassEffect(.regular, in: .capsule)
+        .background(PuffySurface(shape: Capsule(), lift: 0.6))
+        .environment(\.colorScheme, .light)
     }
 
     private func tab(_ item: NavItem) -> some View {
@@ -27,21 +29,25 @@ struct TabPill: View {
                     .font(.system(size: 12, weight: .bold))
                     .symbolRenderingMode(.hierarchical)
                 Text(item.title)
-                    .font(.system(size: 13, weight: selected ? .bold : .semibold, design: .rounded))
+                    .font(.urbanist(13.5, selected ? 800 : 650))
                     .lineLimit(1)
                     .fixedSize()
             }
-            .foregroundStyle(selected ? AnyShapeStyle(.white) : AnyShapeStyle(.primary.opacity(hovered == item ? 0.95 : 0.7)))
-            .padding(.horizontal, 13)
+            .foregroundStyle(selected ? Color.white : Brand.ink.opacity(hovered == item ? 0.95 : 0.7))
+            .padding(.horizontal, 14)
             .padding(.vertical, 7)
             .background {
                 if selected {
                     Capsule()
-                        .fill(Brand.purple.gradient)
-                        .shadow(color: Brand.purple.opacity(0.45), radius: 6, y: 2)
+                        .fill(
+                            LinearGradient(colors: [Brand.purpleLight, Brand.purple], startPoint: .top, endPoint: .bottom)
+                                .shadow(.inner(color: .white.opacity(0.45), radius: 0, y: 2))
+                                .shadow(.inner(color: .black.opacity(0.18), radius: 0, y: -3))
+                        )
+                        .shadow(color: Brand.purple.opacity(0.45), radius: 6, y: 3)
                         .matchedGeometryEffect(id: "selected", in: selection)
                 } else if hovered == item {
-                    Capsule().fill(.primary.opacity(0.07))
+                    Capsule().fill(Brand.card2)
                 }
             }
             .contentShape(Capsule())
@@ -68,15 +74,16 @@ struct StatusChip: View {
             HStack(spacing: 7) {
                 StatusDot(color: color, pulsing: pulsing)
                 Text(label)
-                    .font(.system(size: 12, weight: .semibold, design: .rounded))
-                    .foregroundStyle(.primary.opacity(0.8))
+                    .font(.urbanist(13, 700))
+                    .foregroundStyle(Brand.ink)
             }
-            .padding(.horizontal, 12)
-            .padding(.vertical, 7)
+            .padding(.horizontal, 14)
+            .padding(.vertical, 9)
+            .background(PuffySurface(shape: Capsule(), lift: 0.6))
             .contentShape(Capsule())
         }
         .buttonStyle(.plain)
-        .glassEffect(.regular, in: .capsule)
+        .environment(\.colorScheme, .light)
         .help("Backend status. Click for agents and harnesses.")
     }
 
@@ -91,10 +98,10 @@ struct StatusChip: View {
 
     private var color: Color {
         switch app.backend.state {
-        case .running: .green
-        case .starting: Brand.yellow
-        case .stopped: .gray
-        case .failed: .red
+        case .running: Brand.good
+        case .starting: Brand.wait
+        case .stopped: Brand.muted
+        case .failed: Brand.bad
         }
     }
 

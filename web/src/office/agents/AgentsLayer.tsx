@@ -11,6 +11,7 @@ import { connectRoster } from "./rosterSync";
 import { StaffPanel } from "./StaffPanel";
 import { useNearTablet } from "./tabletAnchors";
 import { tabletFocus, useTabletFocus } from "./tabletFocus";
+import "../ui/puffy.css";
 import "./agentsUi.css";
 
 const isEditable = (el: EventTarget | null): boolean => {
@@ -71,7 +72,7 @@ export function AgentsLayer() {
   }, [open]);
 
   return (
-    <div className="agents-layer" data-theme={theme}>
+    <div className="agents-layer pf" data-theme={theme}>
       {!open && (
         <button type="button" className="staff-button" onClick={() => setStaff(true)} data-needs={approvals.length > 0 || undefined}>
           <span className="staff-button-dot" data-connection={connection} />

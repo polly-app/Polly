@@ -1,76 +1,93 @@
-/* The floor tablet and the lift counter. Colours are the brand tokens from shared/base.css only. */
+/* The floor tablet in the lift, in Sticker + Puffy. The root also has `pf`, so it reads the
+   --pf-* tokens in office/ui/puffy.css (and the Halloween set through data-theme). */
 .tablet {
   position: absolute;
   top: 50%;
   right: 24px;
   transform: translateY(-50%);
   box-sizing: border-box;
-  width: 300px;
+  width: 320px;
   max-height: calc(100% - 48px);
   overflow-y: auto;
-  padding: 14px 12px 12px;
-  border-radius: 20px;
-  background: color-mix(in srgb, var(--polly-purple) 88%, transparent);
-  border: 1px solid color-mix(in srgb, var(--polly-white) 22%, transparent);
-  color: var(--polly-white);
-  font: 600 14px/1.25 ui-rounded, "SF Pro Rounded", -apple-system, system-ui, sans-serif;
-  box-shadow: 0 14px 40px color-mix(in srgb, var(--polly-purple) 45%, transparent);
-  backdrop-filter: blur(18px) saturate(150%);
-  -webkit-backdrop-filter: blur(18px) saturate(150%);
+  padding: 20px 14px 14px;
+  border-radius: var(--pf-r-lg);
+  background: color-mix(in srgb, var(--pf-card) 84%, transparent);
+  color: var(--pf-ink);
+  font: 600 14px/1.25 var(--pf-font);
+  box-shadow: var(--pf-card-shadow), 0 30px 60px -30px rgb(40 30 120 / 0.5);
+  backdrop-filter: blur(18px) saturate(160%);
+  -webkit-backdrop-filter: blur(18px) saturate(160%);
   user-select: none;
   -webkit-user-select: none;
   pointer-events: auto;
 }
 .tablet-title {
-  margin: 0 4px 10px;
-  font: 800 12px/1 ui-rounded, "SF Pro Rounded", -apple-system, system-ui, sans-serif;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: color-mix(in srgb, var(--polly-white) 78%, transparent);
+  margin: 0 8px 14px;
+  font: 400 36px/0.95 var(--pf-display);
+  letter-spacing: -0.005em;
 }
 .tablet-list {
   display: grid;
-  gap: 4px;
+  gap: 8px;
   margin: 0;
   padding: 0;
   list-style: none;
 }
 .tablet-entry {
   display: grid;
-  grid-template-columns: 2.2em 1fr auto auto;
+  grid-template-columns: 36px 1fr auto auto;
   align-items: center;
-  gap: 8px;
+  column-gap: 10px;
+  row-gap: 2px;
   width: 100%;
   box-sizing: border-box;
-  padding: 9px 10px;
+  padding: 8px 10px 8px 8px;
   border: 0;
-  border-radius: 12px;
-  background: color-mix(in srgb, var(--polly-white) 8%, transparent);
+  border-radius: 20px;
+  background: var(--pf-card);
+  box-shadow: var(--pf-btn-shadow);
   color: inherit;
   font: inherit;
   text-align: left;
   cursor: pointer;
-  transition: background 0.12s ease;
+  transition: transform 0.14s var(--pf-ease);
 }
 .tablet-entry:hover {
-  background: color-mix(in srgb, var(--polly-white) 18%, transparent);
+  transform: translateY(-1px) scale(1.01);
+}
+.tablet-entry:active {
+  transform: translateY(1px) scale(0.99);
 }
 .tablet-entry:focus-visible {
-  outline: 3px solid var(--polly-yellow);
-  outline-offset: 1px;
+  outline: 3px solid var(--pf-accent);
+  outline-offset: 2px;
 }
 .tablet-entry[data-current="true"] {
-  background: color-mix(in srgb, var(--polly-yellow) 24%, transparent);
-  box-shadow: inset 4px 0 0 var(--polly-yellow);
+  background: color-mix(in srgb, var(--pf-accent) 10%, var(--pf-card));
+  box-shadow: var(--pf-btn-shadow), inset 0 0 0 2px color-mix(in srgb, var(--pf-accent) 35%, transparent);
 }
 .tablet-num {
-  font-weight: 800;
+  grid-row: 1 / 3;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: var(--pf-card-2);
+  box-shadow: var(--pf-well-shadow);
+  font: 400 17px/1 var(--pf-display);
   font-variant-numeric: tabular-nums;
+}
+.tablet-entry[data-current="true"] .tablet-num {
+  background: var(--pf-cta);
+  box-shadow: var(--pf-go-shadow);
+  color: var(--pf-cta-ink);
 }
 .tablet-label {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  font-weight: 800;
 }
 .tablet-detail {
   grid-column: 2 / 5;
@@ -78,21 +95,25 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: 11px;
+  font-size: 11.5px;
   font-weight: 600;
-  color: color-mix(in srgb, var(--polly-white) 72%, transparent);
+  color: var(--pf-muted);
 }
 .tablet-here {
-  font-weight: 700;
-  color: var(--polly-yellow);
+  font-weight: 800;
+  color: var(--pf-accent);
 }
 .tablet-new {
   grid-column: 3;
   grid-row: 1;
-  padding: 2px 7px;
+  display: inline-grid;
+  place-items: center;
+  height: 22px;
+  padding: 0 9px;
   border-radius: 999px;
-  background: var(--polly-purple);
-  color: var(--polly-white);
+  background: var(--pf-accent);
+  box-shadow: inset 0 2px 0 rgb(255 255 255 / 0.4);
+  color: var(--pf-cta-ink);
   font-size: 11px;
   font-weight: 800;
 }
@@ -101,15 +122,14 @@
   grid-row: 1;
   display: inline-grid;
   place-items: center;
-  min-width: 22px;
-  height: 22px;
+  min-width: 24px;
+  height: 24px;
   padding: 0 6px;
   box-sizing: border-box;
-  border-radius: 7px;
-  background: color-mix(in srgb, var(--polly-white) 16%, transparent);
-  border: 1px solid color-mix(in srgb, var(--polly-white) 30%, transparent);
-  border-bottom-width: 2px;
-  font: 800 11px/1 ui-rounded, "SF Pro Rounded", -apple-system, system-ui, sans-serif;
+  border-radius: 9px;
+  background: var(--pf-card);
+  box-shadow: var(--pf-btn-shadow);
+  font: 800 11px/1 var(--pf-font);
 }
 @media (prefers-reduced-motion: reduce) {
   .tablet-entry {

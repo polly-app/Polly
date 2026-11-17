@@ -3,10 +3,10 @@
 // the options and Enter takes the focused one. A question focuses its answer box: type, Enter.
 
 import { useEffect, useRef, useState } from "react";
-import { thumbUrl } from "../characters/catalog";
 import { selectedNeed } from "./actions";
 import { useAgentAvatars } from "./avatars";
 import type { Approval } from "./contract";
+import { Face } from "./Face";
 import { hubStore, useHub } from "./hubStore";
 import { hubUi, useHubUi } from "./hubUi";
 
@@ -60,7 +60,7 @@ export function NeedsYouTab() {
           return (
             <article key={need.id} className="hub-need" data-selected={selected} onPointerDown={() => hubUi.selectNeed(index)}>
               <header>
-                {agent && <img className="hub-face is-small" src={thumbUrl(avatarOf(agent))} alt="" />}
+                {agent && <Face avatar={avatarOf(agent)} size="sm" />}
                 <span className="hub-need-who">{agent?.name ?? "An agent"}</span>
                 <span className="hub-need-kind">{need.kind === "question" ? "asks" : "wants approval"}</span>
               </header>

@@ -1,12 +1,14 @@
 // Heads-up display over the 3D office: the camera mode switch, a controls card whose keys light up
 // as you press them, and a hint for capturing the mouse.
 import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
+import "../ui/puffy.css";
 import "./hud.css";
 import { AvatarPanel } from "../characters/AvatarPanel";
 import { avatarById, thumbUrl } from "../characters/catalog";
 import { useCharacterState } from "../characters/store";
 import { type HudKey, onShortcut, releaseMouse, useHeldKeys, useLook } from "./input";
 import { useInterior } from "../interior/interiorStore";
+import { useTheme } from "../interior/themeStore";
 import { type Mode, modeStore, useAvailability, useFlying, useMode } from "./mode";
 
 const PREF_KEY = "polly.hud.controls";
@@ -32,9 +34,10 @@ export function Hud() {
   const mode = useMode();
   const availability = useAvailability();
   const flying = useFlying();
+  const theme = useTheme();
   if (availability === "failed") return null;
   return (
-    <div className={`hud${flying ? " is-flying" : ""}`}>
+    <div className={`hud pf${flying ? " is-flying" : ""}`} data-theme={theme}>
       {availability === "ready" && <ControlsCard mode={mode} />}
       {availability === "ready" && mode === "explore" && !flying && <MouseHint />}
       {availability === "ready" && <CharacterPicker />}
@@ -70,9 +73,6 @@ function ModeSwitch({ mode, disabled }: { mode: Mode; disabled: boolean }) {
           <GlobeIcon /> World
         </button>
       </div>
-      <span className="hud-switch-key">
-        <Key>C</Key> to switch
-      </span>
     </div>
   );
 }
@@ -119,9 +119,8 @@ function ControlsCard({ mode }: { mode: Mode }) {
   const insideHq = useInterior().active;
   const dollhouse = mode === "world" && insideHq;
   const [pref, setPref] = useState<Pref>(readPref);
-  const [autoClosed, setAutoClosed] = useState(false);
-  const timer = useRef<number | null>(null);
-  const open = pref ? pref === "open" : !autoClosed;
+  // Closed until the player opens it (H): the world comes first.
+  const open = pref === "open";
 
   const toggle = () => {
     const next = open ? "closed" : "open";
@@ -131,14 +130,6 @@ function ControlsCard({ mode }: { mode: Mode }) {
   const toggleRef = useRef(toggle);
   toggleRef.current = toggle;
   useEffect(() => onShortcut("KeyH", () => toggleRef.current()), []);
-
-  // First time round, tuck the card away a little while after the player starts moving.
-  const moving = keys.isHeld("forward") || keys.isHeld("back") || keys.isHeld("left") || keys.isHeld("right");
-  useEffect(() => {
-    if (pref || autoClosed || !moving || timer.current !== null) return;
-    timer.current = window.setTimeout(() => setAutoClosed(true), 9000);
-  }, [moving, pref, autoClosed]);
-  useEffect(() => () => void (timer.current !== null && window.clearTimeout(timer.current)), []);
 
   if (!open) {
     return (
@@ -186,6 +177,10 @@ function ControlsCard({ mode }: { mode: Mode }) {
             <Key>Esc</Key>
             <span>Free the cursor</span>
           </li>
+          <li>
+            <Key>C</Key>
+            <span>World view</span>
+          </li>
         </ul>
       ) : (
         <ul>
@@ -217,7 +212,15 @@ function ControlsCard({ mode }: { mode: Mode }) {
 
 function MouseHint() {
   const look = useLook();
-  if (look.looking) return null;
+  // Shown for a few seconds each time look is lost, then it gets out of the way.
+  const [shown, setShown] = useState(true);
+  useEffect(() => {
+    if (look.looking) return;
+    setShown(true);
+    const t = window.setTimeout(() => setShown(false), 3500);
+    return () => window.clearTimeout(t);
+  }, [look.looking, look.armed]);
+  if (look.looking || !shown) return null;
   return (
     <div className="hud-hint" aria-live="polite">
       <MouseIcon /> {look.armed ? "Move the mouse over the world to look around" : "Click the world to look around again"}

@@ -1,8 +1,8 @@
 // People: one live card per agent. Whoever needs the user comes first.
 
-import { thumbUrl } from "../characters/catalog";
 import { useAgentAvatars } from "./avatars";
 import type { Agent } from "./contract";
+import { Face } from "./Face";
 import { sortPeople, STATE_LABEL } from "./hubState";
 import { useHub } from "./hubStore";
 import { hubUi } from "./hubUi";
@@ -29,7 +29,7 @@ export function PeopleTab() {
         return (
           <li key={agent.id}>
             <button type="button" className="hub-card" data-state={agent.state} onClick={() => hubUi.openChat(agent.id, agent.role === "chief")}>
-              <img className="hub-face" src={thumbUrl(avatarOf(agent))} alt="" />
+              <Face avatar={avatarOf(agent)} size="lg" />
               <span className="hub-card-name">
                 {agent.name}
                 {agent.role !== "member" && <span className="hub-role">{agent.role === "chief" ? "Chief" : "Lead"}</span>}

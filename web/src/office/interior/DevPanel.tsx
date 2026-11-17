@@ -19,6 +19,7 @@ import { rosterStore, useRoster } from "./roster";
 import { SEED_MAX, SEED_MIN } from "./seed";
 import { themeStore, useTheme } from "./themeStore";
 import type { Theme } from "./themes";
+import "../ui/puffy.css";
 import "./devpanel.css";
 
 const THEMES: readonly Theme[] = ["default", "halloween"];
@@ -164,7 +165,7 @@ export default function DevPanel() {
   }, []);
 
   return (
-    <details className="dev-panel" open>
+    <details className="dev-panel pf" open data-theme={theme}>
       <summary>Interior (dev)</summary>
 
       <div className="dev-row">

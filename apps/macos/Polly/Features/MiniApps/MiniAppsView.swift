@@ -14,7 +14,7 @@ struct MiniAppsView: View {
         }
     }
 
-    private var palette: [Color] { [Brand.blue, Brand.lime, Brand.purple, Brand.yellow] }
+    private var palette: [Color] { [Brand.blue, Brand.purple, Brand.yellow, Brand.lilac] }
 }
 
 private struct MiniAppCard: View {
@@ -27,7 +27,7 @@ private struct MiniAppCard: View {
         PollyCard {
             VStack(alignment: .leading, spacing: 12) {
                 HStack {
-                    IconTile(systemImage: mini.systemImage, color: color, size: 44)
+                    IconTile(systemImage: mini.systemImage, color: color, size: 48)
                     Spacer()
                     Toggle(mini.name, isOn: Binding(get: { running }, set: { $0 ? mini.start() : mini.stop() }))
                         .toggleStyle(.switch)
@@ -37,20 +37,20 @@ private struct MiniAppCard: View {
                 VStack(alignment: .leading, spacing: 4) {
                     HStack(spacing: 8) {
                         Text(mini.name).font(UI.heading)
-                        if running { Pill(text: "Running", color: .green) }
+                        if running { Pill(text: "Running", color: Brand.good) }
                     }
                     Text(mini.summary)
                         .font(UI.body)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Brand.muted)
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
         }
         .overlay(
             RoundedRectangle(cornerRadius: UI.cardRadius, style: .continuous)
-                .strokeBorder(Brand.purple.opacity(running ? 0.55 : 0), lineWidth: 1.5)
+                .strokeBorder(Brand.purple.opacity(running ? 0.6 : 0), lineWidth: 2)
         )
-        .scaleEffect(hovering ? 1.01 : 1)
+        .offset(y: hovering ? -2 : 0)
         .animation(.spring(duration: 0.25), value: hovering)
         .animation(.easeOut(duration: 0.2), value: running)
         .onHover { hovering = $0 }
@@ -62,19 +62,23 @@ private struct ComingSoonCard: View {
         VStack(alignment: .leading, spacing: 10) {
             Image(systemName: "plus")
                 .font(.system(size: 18, weight: .bold))
-                .foregroundStyle(.secondary)
-                .frame(width: 44, height: 44)
-                .background(RoundedRectangle(cornerRadius: 13, style: .continuous).strokeBorder(.secondary.opacity(0.4), style: StrokeStyle(lineWidth: 1.5, dash: [5, 4])))
+                .foregroundStyle(Brand.purple)
+                .frame(width: 48, height: 48)
+                .background(PuffySurface(shape: Circle(), lift: 0.5))
             Text("More on the way").font(UI.heading)
             Text("A marketplace for community mini apps is planned.")
                 .font(UI.body)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Brand.muted)
         }
-        .padding(18)
+        .padding(20)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .background(
             RoundedRectangle(cornerRadius: UI.cardRadius, style: .continuous)
-                .strokeBorder(.primary.opacity(0.12), style: StrokeStyle(lineWidth: 1.5, dash: [6, 5]))
+                .fill(.white.opacity(0.35))
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: UI.cardRadius, style: .continuous)
+                .strokeBorder(Brand.ink.opacity(0.22), style: StrokeStyle(lineWidth: 2.5, dash: [8, 6]))
         )
     }
 }

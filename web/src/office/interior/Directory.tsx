@@ -6,7 +6,7 @@
 //
 // Coordinates are HQ-local with y up from the HQ base, as in the other floor components.
 
-import { useEffect, useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { CanvasTexture, MeshBasicMaterial, PlaneGeometry, SRGBColorSpace } from "three";
 import { useAmenity } from "./amenityStore";
 import { useDeskState } from "./deskStore";
@@ -29,6 +29,28 @@ const FACE = { w: KIOSK.w - 0.1, y0: 0.3, y1: KIOSK.h - 0.08 };
 
 type Row = { key: string; label: string; detail: string; isNew: boolean };
 
+/** Brand type (shared/base.css): Anton for the big title and floor keys, Urbanist for the rest. */
+const DISPLAY = '"Anton", Impact, sans-serif';
+const TEXT = '"Urbanist", -apple-system, system-ui, sans-serif';
+
+/** Becomes true once the bundled fonts are loaded, so the canvas can be drawn again with them. */
+function useBrandFonts(): boolean {
+  const [ready, setReady] = useState(false);
+  useEffect(() => {
+    const fonts = typeof document !== "undefined" ? document.fonts : undefined;
+    if (!fonts) return;
+    let live = true;
+    Promise.all([fonts.load(`400 44px ${DISPLAY}`), fonts.load(`800 28px ${TEXT}`)]).then(
+      () => live && setReady(true),
+      () => {},
+    );
+    return () => {
+      live = false;
+    };
+  }, []);
+  return ready;
+}
+
 function draw(canvas: HTMLCanvasElement, rows: Row[], theme: Theme) {
   const ctx = canvas.getContext("2d");
   if (!ctx) return;
@@ -40,10 +62,10 @@ function draw(canvas: HTMLCanvasElement, rows: Row[], theme: Theme) {
   ctx.fillRect(36, 92, W - 72, 4);
   ctx.fillStyle = css(p.screenText);
   ctx.textBaseline = "middle";
-  ctx.font = "800 44px -apple-system, system-ui, sans-serif";
+  ctx.font = `400 48px ${DISPLAY}`;
   ctx.fillText("Polly HQ", 36, 50);
   ctx.globalAlpha = 0.6;
-  ctx.font = "600 22px -apple-system, system-ui, sans-serif";
+  ctx.font = `700 22px ${TEXT}`;
   ctx.textAlign = "right";
   ctx.fillText("DIRECTORY", W - 36, 52);
   ctx.textAlign = "left";
@@ -61,11 +83,11 @@ function draw(canvas: HTMLCanvasElement, rows: Row[], theme: Theme) {
     ctx.globalAlpha = 1;
     ctx.fillStyle = css(p.screenBackground);
     ctx.textAlign = "center";
-    ctx.font = "800 28px -apple-system, system-ui, sans-serif";
+    ctx.font = `400 28px ${DISPLAY}`;
     ctx.fillText(row.key, 64, y + 29);
     ctx.textAlign = "left";
     ctx.fillStyle = css(p.screenText);
-    ctx.font = "700 28px -apple-system, system-ui, sans-serif";
+    ctx.font = `800 28px ${TEXT}`;
     ctx.fillText(row.label, 110, y + (row.detail ? 16 : 29));
     if (row.isNew) {
       const x = 118 + ctx.measureText(row.label).width;
@@ -74,12 +96,12 @@ function draw(canvas: HTMLCanvasElement, rows: Row[], theme: Theme) {
       ctx.roundRect(x, y + 3, 58, 26, 13);
       ctx.fill();
       ctx.fillStyle = css(p.screenText);
-      ctx.font = "800 16px -apple-system, system-ui, sans-serif";
+      ctx.font = `800 16px ${TEXT}`;
       ctx.fillText("NEW", x + 10, y + 17);
     }
     if (row.detail) {
       ctx.globalAlpha = 0.65;
-      ctx.font = "500 19px -apple-system, system-ui, sans-serif";
+      ctx.font = `600 19px ${TEXT}`;
       ctx.fillText(row.detail, 110, y + 44, W - 140);
       ctx.globalAlpha = 1;
     }
@@ -93,6 +115,7 @@ export function Directory({ layout, theme }: { layout: FloorLayout; theme: Theme
   const { assignment } = useDeskState();
   const amenity = useAmenity();
   const { top, newFloors } = useInterior();
+  const fontsReady = useBrandFonts();
 
   const gfx = useMemo(() => {
     const canvas = document.createElement("canvas");
@@ -124,7 +147,7 @@ export function Directory({ layout, theme }: { layout: FloorLayout; theme: Theme
     }));
     draw(gfx.canvas, rows, theme);
     gfx.texture.needsUpdate = true;
-  }, [gfx, top, newFloors, roster, assignment, amenity, theme, teamNames]);
+  }, [gfx, top, newFloors, roster, assignment, amenity, theme, teamNames, fontsReady]);
 
   if (!kiosk) return null;
   const yaw = (kiosk.rot * Math.PI) / 2;
