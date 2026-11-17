@@ -29,7 +29,7 @@ import { StaggeredReveal } from "./reveal";
 import { useAmenity } from "./amenityStore";
 import { floorY } from "./dimensions";
 import { FloorShell } from "./FloorShell";
-import { cachedFloors, EMPTY_CACHE, levelOfKey, type CacheState } from "./floorCache";
+import { cachedFloors, EMPTY_CACHE, floorBytes, levelOfKey, touch, type CacheState } from "./floorCache";
 import { floorKey } from "./floorKey";
 import { collidersBuiltFor, warmupFloor } from "./floorWarmup";
 import { NOT_READY, type ReadyParts } from "./destinationReady";
@@ -214,8 +214,12 @@ export function Interior() {
     if (!active) {
       // Outdoors the lobby stays mounted, hidden and warmed, so walking in builds and compiles
       // nothing: entering keeps the same key, and React keeps the same floor.
-      cache.current = EMPTY_CACHE;
-      return [floorKey(0, seed, theme)];
+      // A floor being prepared for a teleport (`pending`) is warmed beside it, and the cache starts
+      // with both, so arriving straight on that floor keeps the lobby mounted too.
+      let outdoors = touch(EMPTY_CACHE, floorKey(0, seed, theme), floorBytes(0));
+      if (pending !== null && pending !== 0) outdoors = touch(outdoors, floorKey(pending, seed, theme), floorBytes(pending));
+      cache.current = outdoors;
+      return outdoors.order;
     }
     cache.current = cachedFloors(cache.current, { level, seed, theme, pending, listed: (l) => l !== AMENITY_LEVEL || amenityListed(amenity, level) });
     return cache.current.order;

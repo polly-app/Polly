@@ -39,8 +39,8 @@ import { type CameraTarget, interiorSession } from "../interior/interiorStore";
 import { LOTS, lotPoint } from "../world/city";
 import { raycastBuildings } from "../world/colliders";
 
-/** Where the player stands, shared with the world-view orbit target. */
-export const playerPose = { x: 0, y: 0, z: 0 };
+/** Where the player stands and the way it faces, shared with the world-view orbit target and the map. */
+export const playerPose = { x: 0, y: 0, z: 0, yaw: 0 };
 
 /**
  * Lets other code take hold of the player: the HQ interior locks input during a lift ride, moves
@@ -298,6 +298,7 @@ export function Explorer() {
     playerPose.x = s.x;
     playerPose.y = s.y;
     playerPose.z = s.z;
+    playerPose.yaw = s.yaw;
 
     // --- Camera ------------------------------------------------------------------------------
     const f = flight.current;

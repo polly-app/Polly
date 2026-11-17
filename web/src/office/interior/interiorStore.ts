@@ -187,6 +187,25 @@ export const interiorStore = {
     const newFloors = s.level >= 1 && s.level <= 25 ? s.newFloors.filter((l) => l !== s.level) : s.newFloors;
     commit({ ...s, ride: null, pending: null, tablet: tabletReduce(s.tablet, "rideDone"), newFloors: newFloors.length === s.newFloors.length ? s.newFloors : newFloors });
   },
+  /**
+   * Mounts `level` hidden and warms it without a ride (the map's teleport), exactly as a ride's
+   * destination is; null stops. The floor reports through `ready` as usual. Refused during a ride.
+   */
+  prepare(level: number | null) {
+    if (state.ride !== null) return;
+    commit({ ...state, pending: level });
+  },
+  /**
+   * Puts the player on `level` without a ride (the map's teleport): inside, on that floor, nothing
+   * pending. The caller places the player. Refused (false) during a ride and for a level outside 0 to 27.
+   */
+  arrive(level: number): boolean {
+    const s = state;
+    if (s.ride !== null || !Number.isInteger(level) || level < 0 || level > CEO_LEVEL) return false;
+    const ready = s.ready[level] ? s.ready : { ...s.ready, [level]: false };
+    commit({ ...s, active: true, level, dollhouse: false, tablet: INITIAL_TABLET, pending: null, ready });
+    return true;
+  },
   /** For tests: back to the initial state. */
   reset() {
     commit(initial(HQ_SEED_DEFAULT));

@@ -18,6 +18,7 @@ import { useCharacterState } from "../characters/store";
 import { playerPose } from "../explore/Explorer";
 import { mulberry32 } from "../world/noise";
 import { AgentBrain, type AgentClip, createClaims } from "./agentBehavior";
+import { liveAgents } from "./agentPoses";
 import { agentLevel, useDeskState } from "./deskStore";
 import { floorY } from "./dimensions";
 import { worldToLocal } from "./hqFrame";
@@ -131,6 +132,7 @@ function FloorAgents({ layout, shown }: { layout: FloorLayout; shown: boolean })
       const body = bodyFor(agent);
       entry = { desk: deskId, brain: new AgentBrain(agent.id, { layout, ...claims }, desk, body.atDesk, rng, body.stance) };
       brains.current.set(agent.id, entry);
+      liveAgents.set(agent.id, { level, brain: entry.brain });
     }
     current.set(agent.id, entry.brain);
   }
@@ -138,10 +140,14 @@ function FloorAgents({ layout, shown }: { layout: FloorLayout; shown: boolean })
     if (!current.has(id)) {
       entry.brain.dispose();
       brains.current.delete(id);
+      if (liveAgents.get(id)?.brain === entry.brain) liveAgents.delete(id);
     }
   useEffect(
     () => () => {
-      for (const entry of brains.current.values()) entry.brain.dispose();
+      for (const [id, entry] of brains.current) {
+        entry.brain.dispose();
+        if (liveAgents.get(id)?.brain === entry.brain) liveAgents.delete(id);
+      }
       brains.current.clear();
     },
     [],

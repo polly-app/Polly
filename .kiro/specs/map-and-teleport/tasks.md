@@ -28,13 +28,13 @@ Needs `command-center` and `teams-and-floors` finished. Web only. Order: read an
     - Text field and modifier rules; no clash with `hubKeys`
     - _Requirements: 3.2, 3.3, 3.8_
 
-- [ ] 3. Teleport
-  - [ ] 3.1 Add the small outside API to set the player pose if task 1 found none
+- [x] 3. Teleport
+  - [x] 3.1 Add the small outside API to set the player pose if task 1 found none
     - _Requirements: 2.1, 2.2_
-  - [ ] 3.2 Add `teleport.ts`
+  - [x] 3.2 Add `teleport.ts`
     - Close blocking view, wait for floor ready, land, close map
     - _Requirements: 2.4, 2.5, 2.8, 2.9_
-  - [ ] 3.3 Add `DustEffect.tsx`
+  - [x] 3.3 Add `DustEffect.tsx`
     - Mounted only while playing; under 1 second total
     - _Requirements: 2.3, 4.1_
 

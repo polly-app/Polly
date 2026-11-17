@@ -1,0 +1,10 @@
+// Where the agents of the mounted floors are right now. `InteriorAgents` puts each agent's brain
+// here while its floor is mounted and takes it out again; the map and its teleport read
+// `brain.pose` (HQ-local metres) from it. A plain map: nothing subscribes, nothing runs per frame.
+
+import type { Pose } from "./agentBehavior";
+
+export type LiveAgent = { level: number; brain: { readonly pose: Pose } };
+
+/** Agent id to its floor and brain, for agents on mounted floors only. */
+export const liveAgents = new Map<string, LiveAgent>();
