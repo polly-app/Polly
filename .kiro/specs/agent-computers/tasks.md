@@ -25,17 +25,17 @@ Needs `agents-one-real-agent`, `command-center` and `teams-and-floors` finished.
     - Key never logged
     - _Requirements: 1.5, 5.6_
 
-- [ ] 3. Service
-  - [ ] 3.1 Add `store.py` and `service.py`
+- [x] 3. Service
+  - [x] 3.1 Add `store.py` and `service.py`
     - `ensure` with a per-agent lock, find by labels, atomic `computers.json`
     - _Requirements: 1.1, 1.3, 6.3_
-  - [ ] 3.2 Lifecycle: stop, delete, auto-restart, error handling
+  - [x] 3.2 Lifecycle: stop, delete, auto-restart, error handling
     - _Requirements: 1.6, 2.2, 2.6, 2.7_
-  - [ ] 3.3 Delete on agent removal and startup orphan cleanup
+  - [x] 3.3 Delete on agent removal and startup orphan cleanup
     - _Requirements: 2.3, 2.4, 2.5_
-  - [ ] 3.4 Control model: takeover, handback, 2 minute timer, agent note
+  - [x] 3.4 Control model: takeover, handback, 2 minute timer, agent note
     - _Requirements: 4.2, 4.3, 4.4, 4.6_
-  - [ ] 3.5 Tests with the fake provider
+  - [x] 3.5 Tests with the fake provider
     - Parallel `ensure`, restart, cleanup, control timer
     - _Requirements: 6.4_
 

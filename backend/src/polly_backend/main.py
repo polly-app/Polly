@@ -16,6 +16,7 @@ from .agents.manager import AgentManager
 from .agents.routes import build_router as build_agent_router
 from .agents.store import StaffStore, default_data_dir
 from .config import Settings, load_settings
+from .sandboxes import wiring as computers
 from .teams import wiring as teams
 
 settings: Settings = load_settings()
@@ -65,6 +66,7 @@ app.include_router(build_agent_router(agents), dependencies=[Depends(require_tok
 # events on its hub, so `/ws` carries one stream.
 chief.mount(app, require_token, settings.token, agents, hub)
 teams.install(app, require_token, agents, token=settings.token)
+computers.install(app, require_token, agents, settings, token=settings.token)
 
 
 @app.websocket("/ws")

@@ -14,14 +14,19 @@ SandboxState = Literal["starting", "started", "stopping", "stopped", "error"]
 
 LABEL_POLLY = "polly"
 LABEL_AGENT = "agent"
+# Which Polly install made the sandbox. Two Macs can share one Daytona account: each cleans up
+# only what it made, so one never deletes the other's computers.
+LABEL_HOME = "polly_home"
 
 
-def labels_for(agent_id: str) -> dict[str, str]:
+def labels_for(agent_id: str, home: str) -> dict[str, str]:
     """The labels every sandbox Polly creates carries, so it can be found again and cleaned up."""
-    return {LABEL_POLLY: "1", LABEL_AGENT: agent_id}
+    return {LABEL_POLLY: "1", LABEL_AGENT: agent_id, LABEL_HOME: home}
 
 
-POLLY_LABELS = {LABEL_POLLY: "1"}
+def home_labels(home: str) -> dict[str, str]:
+    """Every sandbox this install made."""
+    return {LABEL_POLLY: "1", LABEL_HOME: home}
 
 
 class ProviderError(Exception):
