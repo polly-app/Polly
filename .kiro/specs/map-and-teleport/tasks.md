@@ -14,17 +14,17 @@ Needs `command-center` and `teams-and-floors` finished. Web only. Order: read an
   - Write the findings into `design.md`
   - _Requirements: 1.3, 2.5, 2.7, 3.8, 4.5_
 
-- [ ] 2. Pure logic
-  - [ ] 2.1 Add `mapModel.ts` with tests
+- [x] 2. Pure logic
+  - [x] 2.1 Add `mapModel.ts` with tests
     - Projection, places, dots, spread, cap, team markers, state signs
     - _Requirements: 1.1, 1.2, 1.3, 1.4, 1.5, 1.9_
-  - [ ] 2.2 Add `nextNeed.ts` with tests
+  - [x] 2.2 Add `nextNeed.ts` with tests
     - Order by `createdAt`, dedupe by agent, wrap
     - _Requirements: 3.1, 3.4, 3.5_
-  - [ ] 2.3 Add `landingSpot.ts` with tests
+  - [x] 2.3 Add `landingSpot.ts` with tests
     - Ring search, facing, fallbacks
     - _Requirements: 2.1, 2.7_
-  - [ ] 2.4 Add `mapKeys.ts` with tests
+  - [x] 2.4 Add `mapKeys.ts` with tests
     - Text field and modifier rules; no clash with `hubKeys`
     - _Requirements: 3.2, 3.3, 3.8_
 
