@@ -4,11 +4,14 @@ Names checked against SDK 0.232 (see the design's "Confirmed in implementation")
 handed to `DaytonaConfig` and stays inside the client: it is never logged, never put in an
 error message and never sent into a sandbox."""
 
+import asyncio
 import base64
 import contextlib
 import shlex
+import time
 from collections.abc import Awaitable, Callable
 from functools import wraps
+from pathlib import Path
 from typing import Any
 
 from daytona import (
@@ -47,6 +50,8 @@ STOP_TIMEOUT = 60
 LIVE_QUALITY, SHOT_QUALITY = 55, 80
 MAX_FRAME_WIDTH = 1280
 MAX_NODES = 250
+# Seconds `browser_open` waits for the page to load.
+PAGE_WAIT = 15
 BROWSERS = ("chromium", "chromium-browser", "google-chrome", "google-chrome-stable", "firefox")
 # Roles worth showing the agent. Everything else in the tree is layout.
 _ROLES = {
@@ -55,6 +60,10 @@ _ROLES = {
     "document web", "paragraph", "label", "static",
 }  # fmt: skip
 _FIELD_ROLES = {"entry", "text", "password text", "combo box"}
+# How the browser names itself on the accessibility bus.
+_BROWSER_APPS = ("chromium", "chrome", "firefox")
+# The window's own title-bar buttons, not part of the page.
+_WINDOW_BUTTONS = {"Minimize", "Maximize", "Restore", "Close"}
 
 _STATES: dict[str, SandboxState] = {
     "started": "started",
@@ -102,15 +111,21 @@ def _guard[**P, T](call: Callable[P, Awaitable[T]]) -> Callable[P, Awaitable[T]]
         except DaytonaError as e:
             raise _plain(e, self._key) from None
         except (OSError, TimeoutError) as e:
-            raise ProviderError("Could not reach Daytona. Check your connection and try again.") from e
+            raise ProviderError(
+                "Could not reach Daytona. Check your connection and try again."
+            ) from e
 
     return run
 
 
 class DaytonaProvider:
-    def __init__(self, api_key: str, *, api_url: str = "", target: str = "", browser: str = "") -> None:
+    def __init__(
+        self, api_key: str, *, api_url: str = "", target: str = "", browser: str = ""
+    ) -> None:
         self._key = api_key
-        self._config = DaytonaConfig(api_key=api_key, api_url=api_url or None, target=target or None)
+        self._config = DaytonaConfig(
+            api_key=api_key, api_url=api_url or None, target=target or None
+        )
         self._client: AsyncDaytona | None = None
         self._boxes: dict[str, Any] = {}
         # Sandboxes whose desktop (Xvfb, window manager) this process has started.
@@ -211,7 +226,8 @@ class DaytonaProvider:
     async def delete(self, sandbox_id: str) -> None:
         try:
             sb = await self._sb(sandbox_id)
-            await sb.delete(timeout=STOP_TIMEOUT)
+            # Wait until Daytona has removed it, so "deleted" never means "still billing".
+            await sb.delete(timeout=STOP_TIMEOUT, wait=True)
         except DaytonaNotFoundError:
             pass
         finally:
@@ -220,7 +236,9 @@ class DaytonaProvider:
     # --- Shell and files -------------------------------------------------------------------------
 
     @_guard
-    async def exec(self, sandbox_id: str, command: str, cwd: str | None, timeout: int) -> ExecResult:
+    async def exec(
+        self, sandbox_id: str, command: str, cwd: str | None, timeout: int
+    ) -> ExecResult:
         sb = await self._sb(sandbox_id)
         res = await sb.process.exec(command, cwd=cwd or None, timeout=timeout)
         return ExecResult(exit_code=int(res.exit_code), output=str(res.result or ""))
@@ -259,42 +277,100 @@ class DaytonaProvider:
             )
         # The same profile folder every time, so sign-ins stay on the sandbox disk. A second
         # launch hands the address to the browser that is already open.
+        # --no-sandbox: Chromium's own sandbox cannot start inside the container (the container is
+        # the boundary); --test-type hides the warning bar that flag brings. --disable-quic: the
+        # sandbox firewall drops QUIC, so pages would fail to load. Accessibility is forced on so
+        # `browser_snapshot` can read the page.
         launch = (
             'd=$(ls /tmp/.X11-unix 2>/dev/null | head -n 1); export DISPLAY=":${d#X}"; '
+            "export ACCESSIBILITY_ENABLED=1; "
             f"nohup {shlex.quote(binary[0])} --no-first-run --no-default-browser-check "
-            "--force-renderer-accessibility --password-store=basic --no-sandbox "
+            "--force-renderer-accessibility --password-store=basic --no-sandbox --test-type "
+            "--disable-quic --start-maximized "
             '--user-data-dir="$HOME/.polly-browser" '
             f"{shlex.quote(url)} >/dev/null 2>&1 &"
         )
         await sb.process.exec(launch, timeout=30)
+        await self._wait_for_page(sb)
+
+    async def _wait_for_page(self, sb: Any) -> None:
+        """Returns once the browser shows a page that has finished loading, or after
+        `PAGE_WAIT` seconds (a slow page is then read as far as it got)."""
+        end = time.monotonic() + PAGE_WAIT
+        while time.monotonic() < end:
+            await asyncio.sleep(0.8)
+            try:
+                found = await sb.computer_use.accessibility.find_nodes(
+                    scope="all", role="document web", limit=20
+                )
+            except DaytonaError:
+                continue
+            for node in found.matches or []:
+                states = {str(s).lower() for s in node.states or []}
+                box = node.bounds
+                if (
+                    node.name
+                    and "showing" in states
+                    and "busy" not in states
+                    and box is not None
+                    and (box.width or 0) > 0
+                ):
+                    return
 
     @_guard
     async def browser_snapshot(self, sandbox_id: str) -> PageSnapshot:
         sb = await self._ready(sandbox_id)
-        tree = await sb.computer_use.accessibility.get_tree(scope="focused", max_depth=60)
+        # "focused" is whatever window has the focus, often the window manager: read the whole
+        # desktop and keep the browser's own part.
+        tree = await sb.computer_use.accessibility.get_tree(scope="all", max_depth=80)
+        wanted = (Path(self._browser).name.lower(),) if self._browser else _BROWSER_APPS
+        apps = [
+            child
+            for child in (tree.root.children if tree.root is not None else None) or []
+            if str(child.role or "").lower() == "application"
+            and any(w in str(child.name or "").lower() for w in wanted)
+        ]
         nodes: dict[str, PageNode] = {}
         bounds: dict[str, tuple[int, int]] = {}
+        title = ""
 
         def walk(node: Any) -> None:
+            nonlocal title
             if node is None or len(nodes) >= MAX_NODES:
                 return
             role = str(node.role or "").lower()
             name = " ".join(str(node.name or "").split())[:160]
-            if node.id and role in _ROLES and (name or role in _FIELD_ROLES):
-                nodes[node.id] = PageNode(ref=node.id, role=role, name=name, password="password" in role)
-                if node.bounds is not None and node.bounds.width and node.bounds.height:
-                    bounds[node.id] = (
-                        int(node.bounds.x + node.bounds.width / 2),
-                        int(node.bounds.y + node.bounds.height / 2),
-                    )
+            states = {str(s).lower() for s in node.states or []}
+            box = node.bounds
+            seen = box is not None and (box.width or 0) > 0 and (box.height or 0) > 0
+            if role == "frame" and name and not title:
+                title = name
+            # A text leaf that repeats its link's or heading's name adds nothing.
+            repeat = role == "static" and nodes and name == next(reversed(nodes.values())).name
+            if (
+                node.id
+                and seen
+                and "showing" in states
+                and role in _ROLES
+                and (name or role in _FIELD_ROLES)
+                and not repeat
+                and name not in _WINDOW_BUTTONS
+            ):
+                password = role == "password text" or "protected" in states
+                nodes[node.id] = PageNode(ref=node.id, role=role, name=name, password=password)
+                bounds[node.id] = (int(box.x + box.width / 2), int(box.y + box.height / 2))
             for child in node.children or []:
                 walk(child)
 
-        walk(tree.root)
+        for app in apps:
+            walk(app)
         self._nodes[sandbox_id], self._bounds[sandbox_id] = nodes, bounds
-        title = " ".join(str(getattr(tree.root, "name", "") or "").split())[:200]
+        if not apps:
+            title = "No browser window is open. Call browser_open first."
         truncated = bool(tree.truncated) or len(nodes) >= MAX_NODES
-        return PageSnapshot(title=title, url="", nodes=list(nodes.values()), truncated=truncated)
+        return PageSnapshot(
+            title=title[:200], url="", nodes=list(nodes.values()), truncated=truncated
+        )
 
     async def node(self, sandbox_id: str, ref: str) -> PageNode | None:
         return self._nodes.get(sandbox_id, {}).get(ref)
@@ -326,7 +402,10 @@ class DaytonaProvider:
         if size is None:
             info = await sb.computer_use.display.get_info()
             first = (info.displays or [None])[0]
-            size = (int(getattr(first, "width", 0) or 1024), int(getattr(first, "height", 0) or 768))
+            size = (
+                int(getattr(first, "width", 0) or 1024),
+                int(getattr(first, "height", 0) or 768),
+            )
             self._size[sb.id] = size
         return size
 
@@ -360,11 +439,18 @@ class DaytonaProvider:
         elif event.kind == "click":
             await mouse.click(event.x, event.y, event.button, event.double)
         elif event.kind == "scroll" and event.steps:
-            await mouse.scroll(event.x, event.y, "down" if event.steps > 0 else "up", min(abs(event.steps), 10))
+            await mouse.scroll(
+                event.x, event.y, "down" if event.steps > 0 else "up", min(abs(event.steps), 10)
+            )
         elif event.kind == "text" and event.text:
             await keyboard.type(event.text)
         elif event.kind == "key" and event.key:
             await keyboard.press(event.key, event.modifiers or None)
+
+    @_guard
+    async def keep_awake(self, sandbox_id: str) -> None:
+        sb = await self._sb(sandbox_id)
+        await sb.refresh_activity()
 
     async def close(self) -> None:
         client, self._client = self._client, None

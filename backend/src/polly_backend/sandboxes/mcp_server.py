@@ -48,7 +48,9 @@ class Backend:
                 return e.code, {"detail": raw.decode(errors="replace")}
 
     def tools(self) -> list[dict]:
-        status, data = self._request("GET", "/computer/tools?agentId=" + urllib.parse.quote(self.agent_id))
+        status, data = self._request(
+            "GET", "/computer/tools?agentId=" + urllib.parse.quote(self.agent_id)
+        )
         if status != 200 or not isinstance(data, list):
             raise RuntimeError(f"backend answered {status}")
         return data
@@ -65,7 +67,13 @@ class Backend:
             image = result.pop("image", None)
             content: list[dict] = [{"type": "text", "text": json.dumps(result, indent=2)}]
             if isinstance(image, dict) and isinstance(image.get("base64"), str):
-                content.append({"type": "image", "data": image["base64"], "mimeType": image.get("mime", "image/jpeg")})
+                content.append(
+                    {
+                        "type": "image",
+                        "data": image["base64"],
+                        "mimeType": image.get("mime", "image/jpeg"),
+                    }
+                )
             return True, content
         detail = data.get("detail") if isinstance(data, dict) else data
         text = detail if isinstance(detail, str) else json.dumps(detail)
@@ -125,7 +133,11 @@ def main() -> None:
         try:
             msg = json.loads(line)
         except ValueError:
-            reply: dict | None = {"jsonrpc": "2.0", "id": None, "error": {"code": -32700, "message": "parse error"}}
+            reply: dict | None = {
+                "jsonrpc": "2.0",
+                "id": None,
+                "error": {"code": -32700, "message": "parse error"},
+            }
         else:
             reply = handle(backend, msg) if isinstance(msg, dict) else None
         if reply is not None:

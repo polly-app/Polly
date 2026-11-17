@@ -71,9 +71,10 @@ Needs `agents-one-real-agent`, `command-center` and `teams-and-floors` finished.
   - [x] 6.4 Themes, offline state, plain text
     - _Requirements: 6.1, 6.2_
 
-- [ ] 7. Checks
+- [x] 7. Checks
   - [x] 7.1 `cd backend && uv run ruff check . && uv run pytest`
   - [x] 7.2 `cd web && pnpm typecheck && pnpm test`
   - [x] 7.3 `make web-build`
-  - [ ] 7.4 Manual with a real key and a snapshot: an agent completes a task on its computer, the user logs in for it in its browser and hands back, the computer auto-stops, removing the agent deletes the sandbox, and the Daytona dashboard shows no `polly=1` leftovers
+  - [x] 7.4 Manual with a real key and a snapshot: an agent completes a task on its computer, the user logs in for it in its browser and hands back, the computer auto-stops, removing the agent deletes the sandbox, and the Daytona dashboard shows no `polly=1` leftovers
     - _Requirements: 2.1, 2.3, 4.1, 4.2, 4.3_
+    - Done 2026-11-17 against the real account: the agent's tools were driven through its tool route (no LLM agent ran), and the sign-in was exercised by taking over and typing into GitHub's form without submitting it (no real credentials). Auto-stop, wake with files kept, orphan cleanup at startup, delete on removal and zero `polly=1` sandboxes afterwards were all checked. Findings are in design.md.

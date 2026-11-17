@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { EMPTY_COMPUTERS, loginToOpen, reduce } from "../computerState";
+import { EMPTY_COMPUTERS, loginToOpen, mergeComputer, reduce } from "../computerState";
 import type { Computer, ComputerAction } from "../types";
 
 const computer = (agentId: string, patch: Partial<Computer> = {}): Computer => ({
@@ -50,5 +50,29 @@ describe("computer events", () => {
     expect(loginToOpen({ type: "approval.resolved", approvalId: "login-1", agentId: "a", decision: "not_now" })).toBeNull();
     expect(loginToOpen({ type: "approval.resolved", id: "signoff-1", agentId: "a", decision: "open_computer" })).toBeNull();
     expect(loginToOpen({ type: "computer.state", agentId: "a" })).toBeNull();
+  });
+});
+
+describe("an HTTP reply merged into the page's state", () => {
+  it("never sets back an action the page saw finish, and keeps actions only the page has", () => {
+    const current = computer("a", {
+      control: "agent",
+      lastActions: [
+        { ...action("ask", "done"), ts: 1 },
+        { ...action("handed", "done"), ts: 3 },
+      ],
+    });
+    const reply = computer("a", { control: "agent", lastActions: [{ ...action("ask", "running"), ts: 1 }] });
+    const merged = mergeComputer(current, reply);
+    expect(merged.lastActions.map((a) => [a.id, a.status])).toEqual([
+      ["ask", "done"],
+      ["handed", "done"],
+    ]);
+    // A newer status in the reply still wins, and so does the rest of the reply.
+    expect(mergeComputer(computer("a", { lastActions: [action("x", "running")] }), computer("a", { state: "stopped", lastActions: [action("x", "done")] }))).toMatchObject({
+      state: "stopped",
+      lastActions: [{ id: "x", status: "done" }],
+    });
+    expect(mergeComputer(undefined, reply)).toBe(reply);
   });
 });

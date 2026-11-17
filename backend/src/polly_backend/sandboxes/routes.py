@@ -1,11 +1,11 @@
 """HTTP routes of agent computers. Every route needs the token.
 
-    GET    /computers                          every computer that exists
-    GET    /agents/{id}/computer               one agent's computer (state read fresh)
-    POST   /agents/{id}/computer/start|stop|takeover|handback
-    DELETE /agents/{id}/computer
-    GET    /computer/tools?agentId=            the agent tools (for the stdio tool server)
-    POST   /computer/tools/{name}              one tool call by one agent
+GET    /computers                          every computer that exists
+GET    /agents/{id}/computer               one agent's computer (state read fresh)
+POST   /agents/{id}/computer/start|stop|takeover|handback
+DELETE /agents/{id}/computer
+GET    /computer/tools?agentId=            the agent tools (for the stdio tool server)
+POST   /computer/tools/{name}              one tool call by one agent
 """
 
 from collections.abc import Callable
@@ -89,7 +89,10 @@ def make_router(service: ComputerService, require_token: Callable[..., None]) ->
     async def call_tool(name: str, body: ToolCall) -> dict:
         """One tool call by one agent. The stdio tool server forwards calls here."""
         try:
-            return {"ok": True, "result": await tools.call_tool(service, body.agentId, name, body.args)}
+            return {
+                "ok": True,
+                "result": await tools.call_tool(service, body.agentId, name, body.args),
+            }
         except ComputerError as e:
             raise _refuse(e) from e
 

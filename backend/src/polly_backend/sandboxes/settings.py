@@ -35,7 +35,9 @@ class SandboxSettings:
             snapshot=settings.sandbox_snapshot.strip(),
             # Never 0 ("never stop"): a computer nobody uses must stop billing.
             auto_stop_minutes=max(1, settings.sandbox_autostop_minutes),
-            allow_domains=[d.strip() for d in settings.sandbox_allow_domains.split(",") if d.strip()],
+            allow_domains=[
+                d.strip() for d in settings.sandbox_allow_domains.split(",") if d.strip()
+            ],
             browser=settings.sandbox_browser.strip(),
             # Daytona's own variable name, read from the process environment (`config.py` loads
             # `backend/.env` into it). Never logged.

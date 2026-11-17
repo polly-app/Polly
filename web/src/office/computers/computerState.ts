@@ -49,3 +49,21 @@ export function loginToOpen(event: { type: string; [key: string]: unknown }): st
   const id = typeof event.approvalId === "string" ? event.approvalId : typeof event.id === "string" ? event.id : "";
   return id.startsWith("login-") && typeof event.agentId === "string" ? event.agentId : null;
 }
+
+/**
+ * A computer read over HTTP, merged into what the page already has. An HTTP reply can be older
+ * than an event that came over the socket meanwhile (Hand back replies after the agent's waiting
+ * call has finished), so an action the page already saw finish is not set back to running, and
+ * actions only the page has are kept.
+ */
+export function mergeComputer(current: Computer | undefined, fresh: Computer): Computer {
+  if (!current) return fresh;
+  const known = new Map(current.lastActions.map((a) => [a.id, a]));
+  const merged = fresh.lastActions.map((a) => {
+    const seen = known.get(a.id);
+    return seen && a.status === "running" ? seen : a;
+  });
+  const ids = new Set(merged.map((a) => a.id));
+  const extra = current.lastActions.filter((a) => !ids.has(a.id));
+  return { ...fresh, lastActions: [...merged, ...extra].sort((x, y) => x.ts - y.ts).slice(-30) };
+}

@@ -39,6 +39,8 @@ log = logging.getLogger("polly.computers")
 WAIT_FOR_CONTROL = 40.0
 # How long `request_login` waits for the user before it returns "still waiting".
 LOGIN_WAIT = 240.0
+# While the user drives, the provider hears they are active at most this often (seconds).
+KEEP_AWAKE_EVERY = 60.0
 # A state read from the provider is trusted for this long.
 FRESH_FOR = 20.0
 
@@ -86,7 +88,9 @@ class LoginAsk:
     # True once the user pressed "Open computer": the ask has left Needs you, the login is on.
     accepted: bool = False
     # "done" (handed back), "not_now", or "gone" (the computer or the agent went away).
-    outcome: asyncio.Future[str] = field(default_factory=lambda: asyncio.get_running_loop().create_future())
+    outcome: asyncio.Future[str] = field(
+        default_factory=lambda: asyncio.get_running_loop().create_future()
+    )
 
 
 class _Live:
@@ -109,6 +113,8 @@ class _Live:
         # Monotonic time of the last thing that happened on the screen side (input, an action).
         self.activity = 0.0
         self.ask: LoginAsk | None = None
+        # Monotonic time the provider was last told the user is active.
+        self.awake = -KEEP_AWAKE_EVERY
 
 
 class ComputerService:
@@ -223,7 +229,9 @@ class ComputerService:
         self._announce(agent_id)
 
     def _announce(self, agent_id: str) -> None:
-        self.publish({"type": "computer.state", "agentId": agent_id, "computer": self.view(agent_id)})
+        self.publish(
+            {"type": "computer.state", "agentId": agent_id, "computer": self.view(agent_id)}
+        )
 
     def _spawn(self, coro: Awaitable[object]) -> None:
         task = asyncio.ensure_future(coro)
@@ -238,18 +246,24 @@ class ComputerService:
 
     # --- Actions list ----------------------------------------------------------------------------
 
-    def _line(self, agent_id: str, tool: str, text: str, *, by: str = "agent", status: str = "running") -> Action:
+    def _line(
+        self, agent_id: str, tool: str, text: str, *, by: str = "agent", status: str = "running"
+    ) -> Action:
         action = Action(tool=tool, text=" ".join(text.split())[:140], by=by, status=status)  # type: ignore[arg-type]
         record = self._record(agent_id)
         record.lastActions = [*record.lastActions, action][-ACTIONS_KEPT:]
         self._of(agent_id).activity = time.monotonic()
-        self.publish({"type": "computer.action", "agentId": agent_id, "action": action.model_dump()})
+        self.publish(
+            {"type": "computer.action", "agentId": agent_id, "action": action.model_dump()}
+        )
         return action
 
     def _end(self, agent_id: str, action: Action, status: str) -> None:
         action.status = status  # type: ignore[assignment]
         self._save()
-        self.publish({"type": "computer.action", "agentId": agent_id, "action": action.model_dump()})
+        self.publish(
+            {"type": "computer.action", "agentId": agent_id, "action": action.model_dump()}
+        )
 
     # --- Lifecycle -------------------------------------------------------------------------------
 
@@ -264,7 +278,11 @@ class ComputerService:
     async def _ensure(self, agent_id: str, live: _Live) -> bool:
         provider = self._provider()
         record = self._record(agent_id)
-        if record.state == "running" and record.sandboxId and time.monotonic() - live.checked < self.fresh_for:
+        if (
+            record.state == "running"
+            and record.sandboxId
+            and time.monotonic() - live.checked < self.fresh_for
+        ):
             return False
         try:
             info: SandboxInfo | None = None
@@ -280,7 +298,11 @@ class ComputerService:
                 self._set(agent_id, sandboxId=info.id, state="running", lastError="")
                 return False
             self._set(agent_id, sandboxId=info.id if info else None, state="starting", lastError="")
-            info = await self._create(provider, agent_id) if info is None else await provider.start(info.id)
+            info = (
+                await self._create(provider, agent_id)
+                if info is None
+                else await provider.start(info.id)
+            )
             if info.state != "started":
                 raise ProviderError(info.error or "The computer did not start.")
         except ProviderError as e:
@@ -368,7 +390,9 @@ class ComputerService:
                     if not agent_gone:
                         self._set(agent_id, lastError=str(e))
                         raise ComputerError(str(e)) from e
-                    log.warning("could not delete the computer of a removed agent; the next start will")
+                    log.warning(
+                        "could not delete the computer of a removed agent; the next start will"
+                    )
             self.records.pop(agent_id, None)
             self._save()
         if agent_gone:
@@ -401,7 +425,9 @@ class ComputerService:
         except (ProviderError, TimeoutError):
             return
         live.checked = time.monotonic()
-        state: ComputerState = {"started": "running", "starting": "starting", "error": "error"}.get(info.state, "stopped")  # type: ignore[assignment]
+        state: ComputerState = {"started": "running", "starting": "starting", "error": "error"}.get(
+            info.state, "stopped"
+        )  # type: ignore[assignment]
         if state != "running" and record.control == "user":
             self.handback(agent_id, "stopped")
         error = (info.error or "The computer is in an error state.") if state == "error" else ""
@@ -420,7 +446,9 @@ class ComputerService:
             try:
                 found = await provider.find_by_label(home_labels(self.home))
             except ProviderError:
-                log.warning("computer cleanup: could not list sandboxes; will try at the next start")
+                log.warning(
+                    "computer cleanup: could not list sandboxes; will try at the next start"
+                )
                 found = []
             for info in found:
                 if info.labels.get(LABEL_AGENT) in alive:
@@ -581,7 +609,11 @@ class ComputerService:
         }
 
     def pending_asks(self) -> list[dict]:
-        return [self._ask_wire(live.ask) for live in self._live.values() if live.ask and not live.ask.accepted]
+        return [
+            self._ask_wire(live.ask)
+            for live in self._live.values()
+            if live.ask and not live.ask.accepted
+        ]
 
     def _resolved(self, ask: LoginAsk, decision: str) -> None:
         self.publish(
@@ -619,7 +651,9 @@ class ComputerService:
             raise
         live = self._of(agent_id)
         if live.ask is None:
-            live.ask = LoginAsk(id=f"login-{uuid.uuid4().hex[:8]}", agent_id=agent_id, site=site, why=why)
+            live.ask = LoginAsk(
+                id=f"login-{uuid.uuid4().hex[:8]}", agent_id=agent_id, site=site, why=why
+            )
             self.publish({"type": "approval.requested", "approval": self._ask_wire(live.ask)})
             if self.set_needs_you is not None:
                 self.set_needs_you(agent_id, True)
@@ -675,11 +709,23 @@ class ComputerService:
     async def send_input(self, agent_id: str, event: InputEvent) -> bool:
         """Passes one input event on. Dropped (False) unless the user holds control."""
         record = self.records.get(agent_id)
-        if record is None or record.control != "user" or record.state != "running" or not record.sandboxId:
+        if (
+            record is None
+            or record.control != "user"
+            or record.state != "running"
+            or not record.sandboxId
+        ):
             return False
         self.touch(agent_id)
+        live = self._of(agent_id)
         with contextlib.suppress(ProviderError, ComputerError):
-            await self._provider().send_input(record.sandboxId, event)
+            provider = self._provider()
+            await provider.send_input(record.sandboxId, event)
+            # Mouse and keyboard may not count as use for Daytona's idle timer: say so, so the
+            # computer does not stop under the user's hands mid-login.
+            if time.monotonic() - live.awake >= KEEP_AWAKE_EVERY:
+                live.awake = time.monotonic()
+                await provider.keep_awake(record.sandboxId)
         return True
 
     # --- Shutdown --------------------------------------------------------------------------------

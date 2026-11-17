@@ -84,6 +84,9 @@ export function idleCountdown(nowMs: number, lastInputMs: number, idleSeconds: n
   return { left, show: left <= Math.min(COUNTDOWN_SHOWS_FOR, idleSeconds / 2) };
 }
 
+/** 1 -> "1 minute", 15 -> "15 minutes". */
+export const minutes = (n: number): string => `${n} minute${n === 1 ? "" : "s"}`;
+
 /** 75 -> "1:15". */
 export const clock = (seconds: number): string => `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, "0")}`;
 

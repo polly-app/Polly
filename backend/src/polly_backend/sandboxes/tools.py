@@ -30,14 +30,21 @@ _STR = {"type": "string"}
 
 
 def _schema(required: list[str], **props: dict) -> dict:
-    return {"type": "object", "properties": props, "required": required, "additionalProperties": False}
+    return {
+        "type": "object",
+        "properties": props,
+        "required": required,
+        "additionalProperties": False,
+    }
 
 
 # name -> (description, input schema)
 TOOLS: dict[str, tuple[str, dict]] = {
     "computer_run": (
-        ("Run a shell command on your own computer (a Linux sandbox that is yours alone). Returns "
-        "the exit code and the output. Commands stop after 60 seconds."),
+        (
+            "Run a shell command on your own computer (a Linux sandbox that is yours alone). Returns "
+            "the exit code and the output. Commands stop after 60 seconds."
+        ),
         _schema(["command"], command=_STR, cwd=_STR),
     ),
     "computer_read_file": (
@@ -49,13 +56,17 @@ TOOLS: dict[str, tuple[str, dict]] = {
         _schema(["path", "text"], path=_STR, text=_STR),
     ),
     "browser_open": (
-        ("Open a web page in the browser on your computer. Returns the page's title and the things "
-        "on it you can click or type into, each with a ref."),
+        (
+            "Open a web page in the browser on your computer. Returns the page's title and the things "
+            "on it you can click or type into, each with a ref."
+        ),
         _schema(["url"], url=_STR),
     ),
     "browser_snapshot": (
-        ("Look at the page that is open now: its title and the things you can click or type into, "
-        "each with a ref. Take a new one after the page changes."),
+        (
+            "Look at the page that is open now: its title and the things you can click or type into, "
+            "each with a ref. Take a new one after the page changes."
+        ),
         _schema([]),
     ),
     "browser_click": (
@@ -63,9 +74,11 @@ TOOLS: dict[str, tuple[str, dict]] = {
         _schema(["ref"], ref=_STR),
     ),
     "browser_type": (
-        ("Type text into a field on the page. `ref` comes from the latest browser_snapshot. Set "
-        "`enter` to press Enter afterwards. Never type a password, a sign-in code or a card "
-        "number: password fields are refused. Use request_login instead."),
+        (
+            "Type text into a field on the page. `ref` comes from the latest browser_snapshot. Set "
+            "`enter` to press Enter afterwards. Never type a password, a sign-in code or a card "
+            "number: password fields are refused. Use request_login instead."
+        ),
         _schema(["ref", "text"], ref=_STR, text=_STR, enter={"type": "boolean"}),
     ),
     "browser_screenshot": (
@@ -73,9 +86,11 @@ TOOLS: dict[str, tuple[str, dict]] = {
         _schema([]),
     ),
     "request_login": (
-        ("Ask the user to sign in to a site for you (also for sign-in codes and CAPTCHAs). They "
-        "take over your computer, sign in themselves and hand it back. Name the site and say "
-        "briefly why you need it. Waits for the user."),
+        (
+            "Ask the user to sign in to a site for you (also for sign-in codes and CAPTCHAs). They "
+            "take over your computer, sign in themselves and hand it back. Name the site and say "
+            "briefly why you need it. Waits for the user."
+        ),
         _schema(["site"], site=_STR, why=_STR),
     ),
 }
@@ -91,7 +106,10 @@ class Refused(ComputerError):
 
 def tools_for(agent_id: str) -> list[dict]:
     """Every agent has the same computer tools, in MCP `tools/list` shape."""
-    return [{"name": name, "description": text, "inputSchema": schema} for name, (text, schema) in TOOLS.items()]
+    return [
+        {"name": name, "description": text, "inputSchema": schema}
+        for name, (text, schema) in TOOLS.items()
+    ]
 
 
 def _cut(text: str, limit: int) -> tuple[str, bool]:
@@ -125,7 +143,9 @@ def _page(snapshot: PageSnapshot) -> dict:
     }
 
 
-async def call_tool(service: ComputerService, agent_id: str, name: str, args: dict[str, Any]) -> dict:
+async def call_tool(
+    service: ComputerService, agent_id: str, name: str, args: dict[str, Any]
+) -> dict:
     """Runs one tool for one agent. Raises `ComputerError` with a message the agent can act on."""
     if name not in TOOLS:
         raise Refused(f'There is no tool "{name}".')
@@ -141,7 +161,9 @@ async def call_tool(service: ComputerService, agent_id: str, name: str, args: di
     return result
 
 
-async def _run(service: ComputerService, agent_id: str, name: str, args: dict[str, Any]) -> tuple[dict, list[str]]:
+async def _run(
+    service: ComputerService, agent_id: str, name: str, args: dict[str, Any]
+) -> tuple[dict, list[str]]:
     if name == "computer_run":
         command = _text(args, "command", 8000)
         cwd = _text(args, "cwd", 1024, required=False) or None
@@ -149,7 +171,12 @@ async def _run(service: ComputerService, agent_id: str, name: str, args: dict[st
         async def run(provider: SandboxProvider, sandbox_id: str) -> dict:
             done = await provider.exec(sandbox_id, command, cwd, RUN_TIMEOUT)
             output, cut = _cut(done.output, OUTPUT_LIMIT)
-            return {"exitCode": done.exit_code, "output": output, "truncated": cut, "about": FROM_COMPUTER}
+            return {
+                "exitCode": done.exit_code,
+                "output": output,
+                "truncated": cut,
+                "about": FROM_COMPUTER,
+            }
 
         return await service.act(agent_id, name, f"Ran: {command}", run)
 
@@ -183,7 +210,9 @@ async def _run(service: ComputerService, agent_id: str, name: str, args: dict[st
             await provider.browser_open(sandbox_id, url)
             return _page(await provider.browser_snapshot(sandbox_id))
 
-        return await service.act(agent_id, name, f"Opened {parsed.hostname}{parsed.path}", open_page)
+        return await service.act(
+            agent_id, name, f"Opened {parsed.hostname}{parsed.path}", open_page
+        )
 
     if name == "browser_snapshot":
 
@@ -202,7 +231,9 @@ async def _run(service: ComputerService, agent_id: str, name: str, args: dict[st
         async def touch(provider: SandboxProvider, sandbox_id: str) -> dict:
             node = await provider.node(sandbox_id, ref)
             if node is None:
-                raise Refused(f'There is no "{ref}" in your latest snapshot. Take a browser_snapshot and use a ref from it.')
+                raise Refused(
+                    f'There is no "{ref}" in your latest snapshot. Take a browser_snapshot and use a ref from it.'
+                )
             label["name"] = node.name or node.role
             if typing and node.password:
                 raise Refused(NO_PASSWORDS, line="Refused to type into a password field")
@@ -217,7 +248,9 @@ async def _run(service: ComputerService, agent_id: str, name: str, args: dict[st
             name,
             "Typing into a field" if typing else "Clicking",
             touch,
-            describe=lambda _: f"Typed into {label['name']}" if typing else f"Clicked {label['name']}",
+            describe=lambda _: (
+                f"Typed into {label['name']}" if typing else f"Clicked {label['name']}"
+            ),
         )
 
     if name == "browser_screenshot":
@@ -245,4 +278,6 @@ async def _run(service: ComputerService, agent_id: str, name: str, args: dict[st
         "waiting": "The user has not answered yet. Do not ask again: the request stays in their "
         "list and you will get a message when they have signed in and handed back.",
     }
-    return {"outcome": outcome, "message": messages[outcome]} | ({"waiting": True} if outcome == "waiting" else {}), []
+    return {"outcome": outcome, "message": messages[outcome]} | (
+        {"waiting": True} if outcome == "waiting" else {}
+    ), []

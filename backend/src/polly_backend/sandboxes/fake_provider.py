@@ -104,7 +104,9 @@ class FakeProvider:
         self._trip("create")
         self.created += 1
         info = SandboxInfo(id=f"fake-{self.created}", state="started", labels=dict(labels))
-        box = _Box(info=info, snapshot=snapshot, auto_stop_minutes=auto_stop_minutes, network=network)
+        box = _Box(
+            info=info, snapshot=snapshot, auto_stop_minutes=auto_stop_minutes, network=network
+        )
         self.boxes[info.id] = box
         self._show_start_page(box)
         return _copy(info)
@@ -138,7 +140,9 @@ class FakeProvider:
 
     # --- Shell and files -------------------------------------------------------------------------
 
-    async def exec(self, sandbox_id: str, command: str, cwd: str | None, timeout: int) -> ExecResult:
+    async def exec(
+        self, sandbox_id: str, command: str, cwd: str | None, timeout: int
+    ) -> ExecResult:
         box = self._running(sandbox_id)
         self._trip("exec", sandbox_id)
         box.commands.append(command)
@@ -226,7 +230,10 @@ class FakeProvider:
     async def browser_snapshot(self, sandbox_id: str) -> PageSnapshot:
         box = self._running(sandbox_id)
         self._trip("browser_snapshot", sandbox_id)
-        nodes = [PageNode(n.ref, n.role, n.name, "" if n.password else n.value, n.password) for n in box.nodes]
+        nodes = [
+            PageNode(n.ref, n.role, n.name, "" if n.password else n.value, n.password)
+            for n in box.nodes
+        ]
         return PageSnapshot(title=box.title, url=box.url, nodes=nodes)
 
     async def node(self, sandbox_id: str, ref: str) -> PageNode | None:
@@ -295,7 +302,12 @@ class FakeProvider:
 
     async def screen(self, sandbox_id: str, live: bool = True) -> Frame:
         box = self._running(sandbox_id)
-        return Frame(data=_draw(self, box).encode(), mime="image/svg+xml", width=WIDTH, height=HEIGHT)
+        return Frame(
+            data=_draw(self, box).encode(), mime="image/svg+xml", width=WIDTH, height=HEIGHT
+        )
+
+    async def keep_awake(self, sandbox_id: str) -> None:
+        self._trip("keep_awake", sandbox_id)
 
     async def close(self) -> None:
         return None
@@ -309,24 +321,36 @@ def _draw(provider: FakeProvider, box: _Box) -> str:
     """The screen as an SVG: a desktop, one browser window, the page, the pointer."""
     font = "font-family='-apple-system, Helvetica, Arial, sans-serif'"
     out = [
-        (f"<svg xmlns='http://www.w3.org/2000/svg' width='{WIDTH}' height='{HEIGHT}' "
-        f"viewBox='0 0 {WIDTH} {HEIGHT}'>"),
-        ("<defs><linearGradient id='d' x1='0' y1='0' x2='0' y2='1'>"
-        "<stop offset='0' stop-color='#3b4a8f'/><stop offset='1' stop-color='#1d2247'/>"
-        "</linearGradient></defs>"),
+        (
+            f"<svg xmlns='http://www.w3.org/2000/svg' width='{WIDTH}' height='{HEIGHT}' "
+            f"viewBox='0 0 {WIDTH} {HEIGHT}'>"
+        ),
+        (
+            "<defs><linearGradient id='d' x1='0' y1='0' x2='0' y2='1'>"
+            "<stop offset='0' stop-color='#3b4a8f'/><stop offset='1' stop-color='#1d2247'/>"
+            "</linearGradient></defs>"
+        ),
         f"<rect width='{WIDTH}' height='{HEIGHT}' fill='url(#d)'/>",
-        (f"<text x='20' y='24' {font} font-size='13' fill='#c9cff5'>Pretend computer "
-        f"({escape(box.info.id)}). Nothing here is real.</text>"),
+        (
+            f"<text x='20' y='24' {font} font-size='13' fill='#c9cff5'>Pretend computer "
+            f"({escape(box.info.id)}). Nothing here is real.</text>"
+        ),
         "<rect x='40' y='40' width='944' height='568' rx='14' fill='#ffffff'/>",
         "<rect x='40' y='40' width='944' height='56' rx='14' fill='#e9ebf5'/>",
         "<rect x='40' y='76' width='944' height='20' fill='#e9ebf5'/>",
-        ("<circle cx='66' cy='68' r='6' fill='#ff6b6b'/><circle cx='86' cy='68' r='6' fill='#ffc145'/>"
-        "<circle cx='106' cy='68' r='6' fill='#3ecf7a'/>"),
+        (
+            "<circle cx='66' cy='68' r='6' fill='#ff6b6b'/><circle cx='86' cy='68' r='6' fill='#ffc145'/>"
+            "<circle cx='106' cy='68' r='6' fill='#3ecf7a'/>"
+        ),
         "<rect x='134' y='52' width='820' height='32' rx='16' fill='#ffffff'/>",
-        (f"<text x='152' y='73' {font} font-size='14' fill='#4a4f6b'>"
-        f"{escape(box.url or 'Search or type a web address')}</text>"),
-        (f"<text x='512' y='176' text-anchor='middle' {font} font-size='30' font-weight='700' "
-        f"fill='#1c1f3a'>{escape(box.title)}</text>"),
+        (
+            f"<text x='152' y='73' {font} font-size='14' fill='#4a4f6b'>"
+            f"{escape(box.url or 'Search or type a web address')}</text>"
+        ),
+        (
+            f"<text x='512' y='176' text-anchor='middle' {font} font-size='30' font-weight='700' "
+            f"fill='#1c1f3a'>{escape(box.title)}</text>"
+        ),
     ]
     if box.note:
         out.append(

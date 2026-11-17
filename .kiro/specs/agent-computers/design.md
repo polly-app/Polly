@@ -23,6 +23,15 @@ A new backend package `backend/src/polly_backend/sandboxes/` owns every Daytona 
 - **Idle timer.** The 2 minute timer resets on user input in the live view, not on a heartbeat from an open page, so a forgotten pane also hands back. The page shows a countdown for the last minute with "Keep control".
 - **Web folder.** `web/src/office/computers/` as below. The pane is a layer over the agent's chat in the People tab, opened from the chat header or the card.
 
+**Found in the real-key check (task 7.4, 2026-11-17):**
+
+- **Default snapshot.** It has the desktop (Xvfb, xfce4, x11vnc) and Chromium at `/usr/bin/chromium`, so no custom snapshot is needed to start. Daytona adds a `code-toolbox-language` label of its own; Polly's labels are kept as given.
+- **Network.** On this account's tier, outbound HTTPS reached `github.com` and `pypi.org` but not `example.com` or `www.google.com`, and GitHub's asset host was blocked too (its pages load unstyled). That is the org's network tier, not Polly; the Computer view already says when no allow list is set.
+- **Browser launch.** Chromium needs `--no-sandbox` in the container (with `--test-type` to hide the warning bar it brings) and `--disable-quic` (the firewall drops QUIC). `browser_open` waits up to 15 s for the page to finish loading before it reads it.
+- **Page snapshot.** `accessibility.get_tree(scope="focused")` returns the window manager, not the browser. Polly reads `scope="all"` and keeps the browser application's subtree. Chromium reports password inputs with the role `password text`, so the password refusal works on real pages (checked on GitHub's sign-in page).
+- **Delete.** `sandbox.delete()` returns before the sandbox is gone unless `wait=True`; Polly waits, so "deleted" never means "still billing".
+- **Auto-stop and the live view.** Screenshots do not count as use: a sandbox stops on schedule even while someone watches it. While the user drives, Polly calls `refresh_activity()` at most once a minute so it does not stop mid-login. When it stops anyway, the live view reads the new state and the pane shows its "asleep" screen.
+
 ## Architecture
 
 ```mermaid

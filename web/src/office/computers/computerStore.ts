@@ -7,7 +7,7 @@ import { useSyncExternalStore } from "react";
 import { type BackendInfo, discoverBackend, openSocket, type Socket } from "../agents/backend";
 import { onBackendConfig } from "../hub/connection";
 import { type ComputerApi, computerApi, sayWhy } from "./computerApi";
-import { type ComputersState, EMPTY_COMPUTERS, loginToOpen, reduce, without } from "./computerState";
+import { type ComputersState, EMPTY_COMPUTERS, loginToOpen, mergeComputer, reduce, without } from "./computerState";
 import type { PaneButton } from "./controlState";
 
 let state: ComputersState = EMPTY_COMPUTERS;
@@ -80,7 +80,7 @@ export const computerStore = {
     if (!using) return;
     try {
       const computer = await using.get(agentId);
-      if (api === using) set({ ...state, link: "backend", computers: { ...state.computers, [agentId]: computer } });
+      if (api === using) set({ ...state, link: "backend", computers: { ...state.computers, [agentId]: mergeComputer(state.computers[agentId], computer) } });
     } catch (error) {
       if (api === using && state.link === "backend") set({ ...state, failed: { ...state.failed, [agentId]: sayWhy(error) } });
     }
@@ -93,7 +93,7 @@ export const computerStore = {
     const call = { start: using.start, retry: using.start, stop: using.stop, takeover: using.takeover, handback: using.handback, delete: using.remove }[button];
     try {
       const computer = await call(agentId);
-      if (api === using) set({ ...state, computers: { ...state.computers, [agentId]: computer } });
+      if (api === using) set({ ...state, computers: { ...state.computers, [agentId]: mergeComputer(state.computers[agentId], computer) } });
     } catch (error) {
       if (api === using) set({ ...state, failed: { ...state.failed, [agentId]: sayWhy(error) } });
     } finally {

@@ -10,7 +10,7 @@ import { useHub } from "../hub/hubStore";
 import { hubUi } from "../hub/hubUi";
 import { computerStore, useComputers } from "./computerStore";
 import { computerUi } from "./computerUi";
-import { ago, BUTTON_LABEL, clock, driverLabel, idleCountdown, latestActions, networkLine, type PaneButton, paneModel, stateWord } from "./controlState";
+import { ago, BUTTON_LABEL, clock, minutes, driverLabel, idleCountdown, latestActions, networkLine, type PaneButton, paneModel, stateWord } from "./controlState";
 import { ComputerGlyph } from "./ComputerGlyph";
 import { LiveView, type LiveViewHandle } from "./LiveView";
 import type { Computer } from "./types";
@@ -274,7 +274,7 @@ function StateCard({ screen, name, computer, failed, primary }: { screen: string
     },
     none: {
       title: `${name} has no computer yet`,
-      body: `It gets one the first time it needs it. You can also start one now. It stops by itself after ${computer?.autoStopMinutes ?? 15} minutes without use.`,
+      body: `It gets one the first time it needs it. You can also start one now. It stops by itself after ${minutes(computer?.autoStopMinutes ?? 15)} without use.`,
     },
     starting: {
       title: `Starting ${name}'s computer`,
@@ -369,7 +369,7 @@ function Foot({
   return (
     <footer className="cmp-foot">
       <p>
-        {running ? `Stops by itself after ${computer.autoStopMinutes} minutes without use. ` : ""}
+        {running ? `Stops by itself after ${minutes(computer.autoStopMinutes)} without use. ` : ""}
         {networkLine(computer)}
       </p>
       {running && (

@@ -40,7 +40,11 @@ _KINDS = ("move", "down", "up", "click", "scroll", "key", "text")
 
 
 def _int(value: object, low: int, high: int) -> int:
-    return max(low, min(high, int(value))) if isinstance(value, int | float) and not isinstance(value, bool) else low
+    return (
+        max(low, min(high, int(value)))
+        if isinstance(value, int | float) and not isinstance(value, bool)
+        else low
+    )
 
 
 def parse_input(msg: dict) -> InputEvent | None:
@@ -125,8 +129,13 @@ async def bridge(
                 frame = await service.frame(agent_id)
             except ComputerError:
                 failures += 1
+                # The computer may have stopped by itself: read its state, so the loop above
+                # ends the view with that state instead of retrying a screen that is gone.
+                await service.refresh(agent_id)
                 if failures in (1, 5):
-                    await send_json({"type": "error", "message": "Could not read the screen. Trying again."})
+                    await send_json(
+                        {"type": "error", "message": "Could not read the screen. Trying again."}
+                    )
                 await asyncio.sleep(min(failures, 5))
                 continue
             if failures:
@@ -136,7 +145,14 @@ async def bridge(
             if mark != last and len(frame.data) <= MAX_FRAME_BYTES:
                 if shape != (frame.width, frame.height, frame.mime):
                     shape = (frame.width, frame.height, frame.mime)
-                    await send_json({"type": "screen", "width": frame.width, "height": frame.height, "mime": frame.mime})
+                    await send_json(
+                        {
+                            "type": "screen",
+                            "width": frame.width,
+                            "height": frame.height,
+                            "mime": frame.mime,
+                        }
+                    )
                 await send_bytes(frame.data)
                 last, seen["at"] = mark, time.monotonic()
             driving = service.control_of(agent_id) == "user"
@@ -147,7 +163,12 @@ async def bridge(
                 await resume.wait()
                 last = None
                 continue
-            await asyncio.sleep(max(0.02, (drive_interval if driving else watch_interval) - (time.monotonic() - began)))
+            await asyncio.sleep(
+                max(
+                    0.02,
+                    (drive_interval if driving else watch_interval) - (time.monotonic() - began),
+                )
+            )
 
     tasks = [asyncio.create_task(job()) for job in (read, pass_input, frames)]
     try:

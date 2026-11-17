@@ -62,7 +62,10 @@ def mcp_config(agent_id: str, token: str, base_url: str | None = None) -> dict:
         "command": sys.executable,
         "args": ["-m", "polly_backend.sandboxes.mcp_server"],
         "env": [
-            {"name": "POLLY_BACKEND_URL", "value": base_url or os.environ.get("POLLY_BACKEND_URL", "")},
+            {
+                "name": "POLLY_BACKEND_URL",
+                "value": base_url or os.environ.get("POLLY_BACKEND_URL", ""),
+            },
             {"name": "POLLY_TOKEN", "value": token},
             {"name": "POLLY_AGENT_ID", "value": agent_id},
         ],
