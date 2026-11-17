@@ -1,8 +1,14 @@
-"""Voice settings: the Gemini API key, the live model and the voice.
+"""Voice settings: where Gemini Live runs, the key or project, the live model and the voice.
 
 Stored in the user's app-support folder (`settings.json`, readable by the user only), never in
 the repo. A key in the environment (`POLLY_GEMINI_API_KEY`, `GEMINI_API_KEY`) wins over the
 file. The routes never return the key, only whether one is set.
+
+Two providers:
+- `gemini`: the Gemini Developer API, with an API key.
+- `vertex`: Google Cloud (Vertex AI, now "Gemini Enterprise Agent Platform"), billed to a
+  Cloud project. No key: it signs in with Application Default Credentials
+  (`gcloud auth application-default login`) and needs a project id and a location.
 """
 
 import json
@@ -14,7 +20,10 @@ from fastapi import APIRouter, Depends
 from pydantic import BaseModel
 
 DEFAULT_MODEL = "gemini-3.1-flash-live-preview"
+DEFAULT_VERTEX_MODEL = "gemini-3.8-live"
+DEFAULT_VERTEX_LOCATION = "us-central1"
 DEFAULT_VOICE = "Aoede"
+PROVIDERS = ("gemini", "vertex")
 _ENV_KEYS = ("POLLY_GEMINI_API_KEY", "GEMINI_API_KEY")
 
 
@@ -50,8 +59,17 @@ class VoiceSettings(BaseModel):
     hasKey: bool
     # Where the key comes from: the environment, the settings file, or nowhere.
     source: str | None
+    # The live model of the chosen provider.
     model: str
     voiceName: str
+    provider: str = "gemini"
+    # Vertex only: the Cloud project and location, and whether a Google Cloud sign-in is on
+    # this Mac.
+    project: str = ""
+    location: str = DEFAULT_VERTEX_LOCATION
+    signedIn: bool = False
+    # Whether a voice call can start: a key for `gemini`, a project and a sign-in for `vertex`.
+    ready: bool = False
 
 
 class VoiceSettingsUpdate(BaseModel):
@@ -59,6 +77,9 @@ class VoiceSettingsUpdate(BaseModel):
     apiKey: str | None = None
     model: str | None = None
     voiceName: str | None = None
+    provider: str | None = None
+    project: str | None = None
+    location: str | None = None
 
 
 def api_key() -> tuple[str, str | None]:
@@ -73,15 +94,61 @@ def api_key() -> tuple[str, str | None]:
     return (stored, "file") if stored else ("", None)
 
 
+def _provider(voice: dict) -> str:
+    chosen = os.environ.get("POLLY_VOICE_PROVIDER") or voice.get("provider") or "gemini"
+    return chosen if chosen in PROVIDERS else "gemini"
+
+
+def google_signed_in() -> bool:
+    """Whether Application Default Credentials are on this Mac. A file check only: it does not
+    prove the account can use the project, which the first call finds out."""
+    explicit = os.environ.get("GOOGLE_APPLICATION_CREDENTIALS")
+    if explicit:
+        return os.path.isfile(explicit)
+    config = os.environ.get("CLOUDSDK_CONFIG") or os.path.expanduser("~/.config/gcloud")
+    return os.path.isfile(os.path.join(config, "application_default_credentials.json"))
+
+
 def voice_settings() -> VoiceSettings:
     voice = _read().get("voice", {})
     key, source = api_key()
+    provider = _provider(voice)
+    project = voice.get("project") or os.environ.get("GOOGLE_CLOUD_PROJECT", "")
+    location = (
+        voice.get("location")
+        or os.environ.get("GOOGLE_CLOUD_LOCATION")
+        or DEFAULT_VERTEX_LOCATION
+    )
+    signed_in = google_signed_in()
+    if source == "fake":
+        ready = True
+    elif provider == "vertex":
+        ready = bool(project) and signed_in
+    else:
+        ready = bool(key)
     return VoiceSettings(
         hasKey=bool(key),
         source=source,
-        model=voice.get("model") or DEFAULT_MODEL,
+        model=(voice.get("vertexModel") or DEFAULT_VERTEX_MODEL)
+        if provider == "vertex"
+        else (voice.get("model") or DEFAULT_MODEL),
         voiceName=voice.get("voiceName") or DEFAULT_VOICE,
+        provider=provider,
+        project=project,
+        location=location,
+        signedIn=signed_in,
+        ready=ready,
     )
+
+
+def not_ready_message() -> str:
+    """What to tell the user when a voice call cannot start."""
+    settings = voice_settings()
+    if settings.provider != "vertex":
+        return "Add a Gemini API key in Settings to talk."
+    if not settings.project:
+        return "Add your Google Cloud project id in Settings to talk."
+    return "Sign in to Google Cloud on this Mac first: gcloud auth application-default login"
 
 
 def update_voice(update: VoiceSettingsUpdate) -> VoiceSettings:
@@ -92,8 +159,16 @@ def update_voice(update: VoiceSettingsUpdate) -> VoiceSettings:
             voice["apiKey"] = update.apiKey.strip()
         else:
             voice.pop("apiKey", None)
+    if update.provider is not None and update.provider in PROVIDERS:
+        voice["provider"] = update.provider
+    if update.project is not None:
+        voice["project"] = update.project.strip()
+    if update.location is not None:
+        voice["location"] = update.location.strip()
     if update.model is not None:
-        voice["model"] = update.model.strip()
+        # Each provider keeps its own model, so switching back and forth loses nothing.
+        slot = "vertexModel" if _provider(voice) == "vertex" else "model"
+        voice[slot] = update.model.strip()
     if update.voiceName is not None:
         voice["voiceName"] = update.voiceName.strip()
     value["voice"] = voice

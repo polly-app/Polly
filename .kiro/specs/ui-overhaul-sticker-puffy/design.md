@@ -30,9 +30,9 @@ the end, never change existing values. Re-read a file right before editing it (o
 - Glass: a CSS highlight layer over the DOM screen (soft diagonal sheen that shifts with sway and
   pointer), plus `MeshPhysicalMaterial` (clearcoat, low roughness) and an environment map on the
   body so edges catch light.
-- Hands: hold the bottom corners, thumbs on the bezel. Reuse the player avatar's skinned hands if
-  that is practical; otherwise simple well-shaded hands. If hands look worse than none, ship
-  without them and say so.
+- No hands: both simple shaped hands and a posed rigged hand model were tried and looked worse
+  than none, so the iPad floats on its own. It holds still once raised (no idle sway) and fills
+  the window, 16 px from the edges, its shape following the window between 16:10 and 4:3.
 - Camera: replace the FOV-only zoom with a short dolly-free "look down at the tablet" ease
   (lens plus a small pitch offset applied after other camera owners), with a soft background blur
   or dim behind the iPad.
