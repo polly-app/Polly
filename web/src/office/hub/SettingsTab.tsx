@@ -2,6 +2,9 @@
 // app-support folder; it is never sent back to this page.
 
 import { useEffect, useState } from "react";
+import { AccessScreen } from "../apps/AccessScreen";
+import { useAccessOpen } from "../apps/appsUi";
+import { ConnectedApps } from "../apps/ConnectedApps";
 import type { VoiceSettings } from "./contract";
 import { hubStore, useHub } from "./hubStore";
 
@@ -13,6 +16,7 @@ export function SettingsTab() {
   const [voiceName, setVoiceName] = useState("");
   const [note, setNote] = useState("");
   const source = hubStore.source();
+  const accessOpen = useAccessOpen();
 
   useEffect(() => {
     source?.voiceSettings().then(
@@ -36,6 +40,7 @@ export function SettingsTab() {
     }
   };
 
+  if (accessOpen) return <AccessScreen />;
   return (
     <div className="hub-settings">
       <section>
@@ -93,6 +98,7 @@ export function SettingsTab() {
           {note}
         </p>
       </section>
+      <ConnectedApps />
       <section>
         <h3>Keys</h3>
         <p className="hub-keys">

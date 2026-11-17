@@ -155,6 +155,11 @@ def make_router(apps: "Apps", require_token: Callable) -> APIRouter:
             args = body.get("args") if isinstance(body.get("args"), dict) else {}
             name = str(body.get("tool") or "app_run")
             call = {"app": body.get("app"), "action": body.get("action"), "args": args}
-            return await apps.tools.call(str(body.get("agentId", "")), name, call if name == "app_run" else args)
+            agent_id = str(body.get("agentId", ""))
+            result = await apps.tools.call(agent_id, name, call if name == "app_run" else args)
+            # Like the agents' tool server: keep waiting until the user has answered.
+            while "pending" in result:
+                result = await apps.tools.wait(agent_id, result["pending"])
+            return result
 
     return router

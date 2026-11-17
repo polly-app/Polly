@@ -52,24 +52,24 @@ Needs `agents-one-real-agent`, `command-center` and `teams-and-floors` finished.
   - [x] 4.4 Route tests
     - _Requirements: 6.2_
 
-- [ ] 5. Web
-  - [ ] 5.1 Add `appsApi.ts`, `appsStore.ts`, `accessRows.ts`, `askText.ts` with tests
+- [x] 5. Web
+  - [x] 5.1 Add `appsApi.ts`, `appsStore.ts`, `accessRows.ts`, `askText.ts` with tests
     - _Requirements: 4.1, 4.5, 4.6_
-  - [ ] 5.2 Add `ConnectedApps.tsx` to `SettingsTab`
+  - [x] 5.2 Add `ConnectedApps.tsx` to `SettingsTab`
     - Link, unlink, key field, states
     - _Requirements: 1.1, 1.2, 1.3, 1.6_
-  - [ ] 5.3 Show the new asks and the "Connect now" button in Needs you
+  - [x] 5.3 Show the new asks and the "Connect now" button in Needs you
     - Same keys as other asks
     - _Requirements: 3.5, 3.7_
-  - [ ] 5.4 Add `AccessScreen.tsx`
+  - [x] 5.4 Add `AccessScreen.tsx`
     - One tap remove; add grant; team defaults
     - _Requirements: 4.1, 4.2, 4.4_
-  - [ ] 5.5 Themes, offline state, plain text
+  - [x] 5.5 Themes, offline state, plain text
     - _Requirements: 6.4, 6.5_
 
 - [ ] 6. Checks
   - [ ] 6.1 `cd backend && uv run ruff check . && uv run pytest`
   - [ ] 6.2 `cd web && pnpm typecheck && pnpm test`
-  - [ ] 6.3 `make web-build`
+  - [x] 6.3 `make web-build`
   - [ ] 6.4 Manual with a real key: link one app and see it connected; an agent asks and the ask is answered once, for the project and always; "Connect now" works on an unlinked app; a send always asks; removing access in Access stops the next call at once
     - _Requirements: 1.5, 3.3, 3.4, 3.5, 4.3_
