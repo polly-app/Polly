@@ -1,0 +1,196 @@
+import { describe, expect, it } from "vitest";
+import { cardsOf, focusOrder, layoutCanvas, trayOf } from "../canvasLayout";
+import { createDemoApi, demoPicture } from "../demo";
+import { departmentParts, EMPTY_DEPARTMENTS, fromSnapshot, readDepartmentEvent, reduce, waitingCount } from "../departmentState";
+import { latestOf } from "../latest";
+import { freePlots, nearestPlot, PLOTS, plotById } from "../plots";
+import { isDeptAskId, type Item, type Job } from "../types";
+import { LOTS } from "../../world/city";
+import { bannerSpots, buildDressing, buildVacancy, landmarkSpot, totemSpot } from "../world/departmentGeometry";
+
+const job = (id: string, patch: Partial<Job> = {}): Job => ({
+  id,
+  departmentId: "d1",
+  from: { kind: "user", id: "", name: "", agentId: "" },
+  brief: `brief ${id}`,
+  count: 2,
+  status: "review",
+  reason: "",
+  takenAsIs: false,
+  createdAt: 1,
+  updatedAt: 1,
+  ...patch,
+});
+
+const item = (id: string, jobId: string, patch: Partial<Item> = {}): Item => ({
+  id,
+  jobId,
+  departmentId: "d1",
+  kind: "image",
+  brief: "b",
+  group: id,
+  version: 1,
+  versionOf: null,
+  file: `${id}.png`,
+  state: "review",
+  comment: "",
+  reason: "",
+  madeBy: "",
+  createdAt: 1,
+  updatedAt: 1,
+  ...patch,
+});
+
+describe("plots", () => {
+  it("are the towers around the HQ, with stable ids and plain names", () => {
+    expect(PLOTS.length).toBe(LOTS.length - 1);
+    expect(PLOTS.some((p) => p.lot.style === "hq")).toBe(false);
+    expect(new Set(PLOTS.map((p) => p.id)).size).toBe(PLOTS.length);
+    for (const p of PLOTS) {
+      expect(p.id).toMatch(/^plot-tower-\d+$/);
+      expect(p.name).toMatch(/tower, (north|south|east|west|north-east|north-west|south-east|south-west) · \d+ m$/);
+      // The door is in front of the tower, on its entrance plaza.
+      const ahead = (p.door.x - p.x) * Math.sin(p.ry) + (p.door.z - p.z) * Math.cos(p.ry);
+      expect(ahead).toBeGreaterThan(p.lot.d / 2);
+    }
+  });
+
+  it("are free until a department moves in", () => {
+    expect(freePlots([]).map((p) => p.id)).toEqual(PLOTS.map((p) => p.id));
+    expect(freePlots([{ plotId: "plot-tower-1" }]).map((p) => p.id)).not.toContain("plot-tower-1");
+    expect(freePlots(PLOTS.map((p) => ({ plotId: p.id })))).toEqual([]);
+    expect(plotById("plot-nope")).toBeUndefined();
+  });
+
+  it("finds the tower whose door the player stands at", () => {
+    const one = PLOTS[0];
+    expect(nearestPlot(one.door.x + 2, one.door.z - 1, 11)?.id).toBe(one.id);
+    expect(nearestPlot(0, 0, 11)).toBeNull();
+  });
+});
+
+describe("canvas layout", () => {
+  it("groups versions of one result into a card, newest first", () => {
+    const a = item("a", "j1", { state: "commented", createdAt: 1 });
+    const a2 = item("a2", "j1", { group: "a", version: 2, versionOf: "a", createdAt: 3 });
+    const b = item("b", "j1", { createdAt: 2 });
+    const cards = cardsOf([a2, b, a]);
+    expect(cards.map((c) => c.group)).toEqual(["a", "b"]);
+    expect(cards[0].versions.map((v) => v.id)).toEqual(["a2", "a"]);
+    expect(cards[0].newest.id).toBe("a2");
+    expect(latestOf([a, a2, b]).map((i) => i.id)).toEqual(["a2", "b"]);
+  });
+
+  it("puts open jobs first, newest first, with ghosts for results not started", () => {
+    const done = job("done", { status: "done", createdAt: 5 });
+    const making = job("making", { status: "making", count: 3, createdAt: 2 });
+    const review = job("review", { createdAt: 3 });
+    const items = [item("m1", "making", { state: "making" }), item("r1", "review"), item("r2", "review", { state: "approved" }), item("d1", "done", { state: "approved" })];
+    const rows = layoutCanvas([done, making, review], items);
+    expect(rows.map((r) => r.job.id)).toEqual(["review", "making", "done"]);
+    expect(rows[1].ghosts).toBe(2);
+    expect(rows[0].waiting).toBe(1);
+    expect(focusOrder(rows).map((c) => c.group)).toEqual(["r1", "r2", "m1", "d1"]);
+  });
+
+  it("lists the review tray oldest first", () => {
+    const rows = layoutCanvas([job("j")], [item("x", "j", { updatedAt: 9 }), item("y", "j", { updatedAt: 4 }), item("z", "j", { state: "approved" })]);
+    expect(trayOf(rows).map((t) => t.card.group)).toEqual(["y", "x"]);
+  });
+});
+
+describe("department state", () => {
+  const snap = {
+    kinds: [],
+    departments: [{ id: "d1", kindId: "k", plotId: "plot-west", name: "Studio", status: "ready" as const, residentIds: [], grantIds: [], settings: { teamsWithoutAsking: false }, createdAt: 1 }],
+    jobs: [job("j1")],
+    items: [item("i1", "j1"), item("i2", "j1", { state: "approved" })],
+    images: { ready: true, provider: "fake", model: "m", message: "" },
+    motion: false,
+  };
+
+  it("reads only its own, well-formed events", () => {
+    expect(readDepartmentEvent({ type: "agent.updated" })).toBeNull();
+    expect(readDepartmentEvent({ type: "item.state" })).toBeNull();
+    expect(readDepartmentEvent({ type: "item.state", item: { id: "x" } })).not.toBeNull();
+    expect(readDepartmentEvent({ type: "department.removed", id: "d1" })).not.toBeNull();
+  });
+
+  it("applies events and drops a removed department's jobs and items", () => {
+    let data = fromSnapshot(snap);
+    expect(waitingCount(data, "d1")).toBe(1);
+    data = reduce(data, { type: "item.state", item: item("i1", "j1", { state: "approved" }) });
+    expect(waitingCount(data, "d1")).toBe(0);
+    data = reduce(data, { type: "department.removed", id: "d1" });
+    expect(data.departments).toEqual({});
+    expect(departmentParts(data, "d1")).toEqual({ jobs: [], items: [] });
+    expect(reduce(EMPTY_DEPARTMENTS, { type: "job.state", job: job("j9") }).jobs.j9.id).toBe("j9");
+  });
+
+  it("knows the studio's asks in Needs you", () => {
+    expect(isDeptAskId("deptreview-job-1")).toBe(true);
+    expect(isDeptAskId("deptjob-job-1")).toBe(true);
+    expect(isDeptAskId("appask-1")).toBe(false);
+  });
+});
+
+describe("demo", () => {
+  it("runs a job, a comment and an approval in memory", async () => {
+    const demo = createDemoApi(0);
+    const events: string[] = [];
+    demo.subscribe((e) => events.push(e.type), () => {}, () => {});
+    const snap = await demo.snapshot();
+    expect(snap.departments).toHaveLength(1);
+    const dept = snap.departments[0];
+    const made = await demo.newJob(dept.id, "a kite", 2);
+    await new Promise((r) => setTimeout(r, 10));
+    const items = (await demo.snapshot()).items.filter((i) => i.jobId === made.id);
+    expect(items.map((i) => i.state)).toEqual(["review", "review"]);
+    const v2 = await demo.comment(items[0].id, "bluer");
+    expect(v2.versionOf).toBe(items[0].id);
+    expect(v2.version).toBe(2);
+    await expect(demo.place("demo-studio", "plot-north")).rejects.toThrow(/already a Design Studio/);
+    expect(events).toContain("item.state");
+    expect(demoPicture("x")).toMatch(/^data:image\/svg\+xml/);
+  });
+});
+
+describe("geometry", () => {
+  it("keeps a dressing and every vacancy sign inside the triangle budget", () => {
+    let vacancies = 0;
+    for (const p of PLOTS) {
+      const studio = buildDressing("studio", "purple", p.lot);
+      const workshop = buildDressing("workshop", "yellow", p.lot);
+      expect(studio.triangles).toBeLessThan(3000);
+      expect(workshop.triangles).toBeLessThan(3000);
+      if (p === PLOTS[0]) console.info(`[budget] studio dressing ${studio.triangles} triangles, workshop ${workshop.triangles}`);
+      vacancies += buildVacancy(p.lot).triangles;
+    }
+    console.info(`[budget] ${PLOTS.length} vacancy signs ${vacancies} triangles`);
+    expect(vacancies).toBeLessThan(3000);
+  });
+
+  it("hangs banners on the facade, beside the canopy, and keeps the sign and landmark off the tower", () => {
+    for (const p of PLOTS) {
+      const spots = bannerSpots(p.lot);
+      expect(spots).toHaveLength(2);
+      for (const s of spots) expect(Math.abs(s.x)).toBeGreaterThan(3);
+      const t = totemSpot(p.lot);
+      expect(t.z).toBeGreaterThan(p.lot.d / 2 + 4);
+      const l = landmarkSpot(p.lot);
+      expect(Math.abs(l.x)).toBeGreaterThan(p.lot.w / 2 + 4);
+    }
+  });
+});
+
+describe("the kit in the web", () => {
+  it("never names a kind of department", () => {
+    // Requirement 1.2: the web draws and runs departments from config only.
+    const sources = import.meta.glob("../../../**/*.{ts,tsx,css}", { query: "?raw", import: "default", eager: true }) as Record<string, string>;
+    expect(Object.keys(sources).length).toBeGreaterThan(100);
+    const hits = Object.entries(sources)
+      .filter(([path, text]) => !path.includes("__tests__") && text.includes("design" + "-studio"))
+      .map(([path]) => path);
+    expect(hits).toEqual([]);
+  });
+});

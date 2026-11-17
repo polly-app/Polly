@@ -11,6 +11,8 @@ import { armMouseLook, exploreInput, releaseMouse } from "../explore/input";
 import { modeStore } from "../explore/mode";
 import { ComputerLayer } from "../computers/ComputerEntry";
 import { computerKeys } from "../computers/computerUi";
+import { DepartmentLayer } from "../departments/DepartmentLayer";
+import { departmentKey } from "../departments/deptUi";
 import { useTheme } from "../interior/themeStore";
 import { perform } from "./actions";
 import { ChatPane } from "./ChatPane";
@@ -54,6 +56,8 @@ export function HubOverlay() {
       const editable = isEditable(e.target) || isEditable(document.activeElement);
       // The map's keys (office/map): G, M, and on the Map tab the arrows and Enter.
       if (mapKeyDown(e, editable)) return;
+      // The Buildings layer (office/departments): B, E at a plot, and its own views' keys.
+      if (departmentKey(e, editable)) return;
       const result = hubKey({
         code: e.code,
         modified: e.metaKey || e.ctrlKey,
@@ -158,6 +162,7 @@ export function HubOverlay() {
               </main>
               <TabDock />
               <ComputerLayer />
+              <DepartmentLayer />
             </div>
       </DeviceStage>
     </div>

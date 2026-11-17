@@ -16,7 +16,7 @@ from pydantic import BaseModel, Field
 # The building looks the kit can draw. A new kind picks one; a new look is web work, not a kind.
 Look = Literal["studio", "workshop"]
 # Brand token names the web knows (`brand.ts`). The web maps a name to a colour per theme.
-Accent = Literal["purple", "pink", "blue", "yellow", "lime", "lilac"]
+Accent = Literal["purple", "lilac", "blue", "lime", "yellow"]
 ItemKind = Literal["image", "video"]
 
 

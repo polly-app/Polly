@@ -58,27 +58,27 @@ Needs `teams-and-floors` and `connected-apps` finished. Order: read and confirm,
   - [x] 4.5 Kit test: add a dummy second kind by config only and place it
     - _Requirements: 1.2_
 
-- [ ] 5. Web kit
-  - [ ] 5.1 Add `departmentApi.ts`, `departmentStore.ts`, `plots.ts` with tests
+- [x] 5. Web kit
+  - [x] 5.1 Add `departmentApi.ts`, `departmentStore.ts`, `plots.ts` with tests
     - _Requirements: 2.1, 2.5_
-  - [ ] 5.2 Add `PlotMarkers.tsx` and `DepartmentBuilding.tsx`
+  - [x] 5.2 Add `PlotMarkers.tsx` and `DepartmentBuilding.tsx`
     - Look-driven; colliders and culling; both themes
     - _Requirements: 2.1, 2.4, 2.8_
-  - [ ] 5.3 Add `BuildCatalog.tsx`
+  - [x] 5.3 Add `BuildCatalog.tsx`
     - Kinds, plot pick, confirm, no-plot state, remove with confirm
     - _Requirements: 2.2, 2.3, 2.6, 2.7_
-  - [ ] 5.4 Confirm no kind id appears in `web/src`
+  - [x] 5.4 Confirm no kind id appears in `web/src`
     - _Requirements: 1.2_
 
 - [ ] 6. Web studio
-  - [ ] 6.1 Add `canvasLayout.ts` with tests
+  - [x] 6.1 Add `canvasLayout.ts` with tests
     - _Requirements: 3.3, 3.5_
-  - [ ] 6.2 Add `StudioCanvas.tsx` and `ReviewTray.tsx`
+  - [x] 6.2 Add `StudioCanvas.tsx` and `ReviewTray.tsx`
     - Items, versions, approve, comment, redo, new job form, no-key and failed states
     - _Requirements: 3.3, 3.4, 3.5, 3.7, 3.9, 3.10_
   - [ ] 6.3 Show review items and job approvals in Needs you
     - _Requirements: 3.6, 4.4_
-  - [ ] 6.4 Studio setting "teams may use without asking"
+  - [x] 6.4 Studio setting "teams may use without asking"
     - _Requirements: 4.3, 4.4_
   - [ ] 6.5 Themes, demo data in a plain browser, plain text
     - _Requirements: 5.5, 5.6_

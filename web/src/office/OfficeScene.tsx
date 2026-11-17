@@ -22,6 +22,8 @@ import { InteriorRuntime } from "./interior/InteriorRuntime";
 import { ModelPrewarm } from "./interior/ModelPrewarm";
 import { Tablet } from "./interior/Tablet";
 import { TeamsPanel } from "./teams/TeamsPanel";
+import { DepartmentHint } from "./departments/DepartmentHint";
+import { DepartmentsWorld } from "./departments/world/DepartmentsWorld";
 import { useAdaptiveDpr } from "./perf/dprStore";
 import { PerfProbe } from "./perf/PerfProbe";
 import { PerfRoot } from "./perf/PerfRoot";
@@ -116,6 +118,7 @@ function IslandWorld() {
       <Terrain />
       <Roads />
       <Buildings />
+      <DepartmentsWorld />
       <Vegetation />
       <Suspense fallback={null}>
         <Trees />
@@ -201,6 +204,7 @@ export function OfficeScene() {
       <HubOverlay />
       <TeamsPanel />
       <MapOverlay />
+      <DepartmentHint />
       <PerfRoot />
       {DevPanel && (
         <Suspense fallback={null}>

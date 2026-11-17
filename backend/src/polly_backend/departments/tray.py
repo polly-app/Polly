@@ -86,7 +86,7 @@ def _send_back(svc: DepartmentService, item: Item, comment: str) -> Item:
                     await turn
         current = svc.store.items.get(version.id)
         if current is not None and current.state == "making" and current.id not in svc.making:
-            await svc.make(current, brief, by="" if not maker else None)
+            await svc.make(current, brief, by="")
 
     svc.spawn(item.departmentId, work())
     return version

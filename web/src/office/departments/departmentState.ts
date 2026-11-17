@@ -1,0 +1,85 @@
+// The kit's data on the page, and how a `/ws` event changes it. Pure.
+
+import type { Department, DepartmentKind, DepartmentsSnapshot, ImagesStatus, Item, Job } from "./types";
+
+export type DepartmentsData = {
+  kinds: DepartmentKind[];
+  departments: Record<string, Department>;
+  jobs: Record<string, Job>;
+  items: Record<string, Item>;
+  images: ImagesStatus;
+  motion: boolean;
+};
+
+export const EMPTY_DEPARTMENTS: DepartmentsData = {
+  kinds: [],
+  departments: {},
+  jobs: {},
+  items: {},
+  images: { ready: false, provider: "", model: "", message: "" },
+  motion: false,
+};
+
+const byId = <T extends { id: string }>(list: readonly T[]): Record<string, T> => Object.fromEntries(list.map((x) => [x.id, x]));
+
+export function fromSnapshot(s: DepartmentsSnapshot): DepartmentsData {
+  return { kinds: s.kinds, departments: byId(s.departments), jobs: byId(s.jobs), items: byId(s.items), images: s.images, motion: s.motion };
+}
+
+export type DepartmentEvent =
+  | { type: "department.state"; department: Department }
+  | { type: "department.removed"; id: string }
+  | { type: "job.state"; job: Job }
+  | { type: "item.state"; item: Item };
+
+const TYPES = new Set(["department.state", "department.removed", "job.state", "item.state"]);
+
+/** The event, when it is one of the kit's and well formed; else null. */
+export function readDepartmentEvent(raw: { type: string } & Record<string, unknown>): DepartmentEvent | null {
+  if (!TYPES.has(raw.type)) return null;
+  const has = (key: string) => typeof raw[key] === "object" && raw[key] !== null && typeof (raw[key] as { id?: unknown }).id === "string";
+  if (raw.type === "department.removed") return typeof raw.id === "string" ? (raw as unknown as DepartmentEvent) : null;
+  if (raw.type === "department.state") return has("department") ? (raw as unknown as DepartmentEvent) : null;
+  if (raw.type === "job.state") return has("job") ? (raw as unknown as DepartmentEvent) : null;
+  return has("item") ? (raw as unknown as DepartmentEvent) : null;
+}
+
+export function reduce(data: DepartmentsData, e: DepartmentEvent): DepartmentsData {
+  switch (e.type) {
+    case "department.state":
+      return { ...data, departments: { ...data.departments, [e.department.id]: e.department } };
+    case "department.removed": {
+      const { [e.id]: _gone, ...departments } = data.departments;
+      const jobs = Object.fromEntries(Object.entries(data.jobs).filter(([, j]) => j.departmentId !== e.id));
+      const items = Object.fromEntries(Object.entries(data.items).filter(([, i]) => i.departmentId !== e.id));
+      return { ...data, departments, jobs, items };
+    }
+    case "job.state":
+      return { ...data, jobs: { ...data.jobs, [e.job.id]: e.job } };
+    case "item.state":
+      return { ...data, items: { ...data.items, [e.item.id]: e.item } };
+  }
+}
+
+/** A department's jobs and items, as lists. */
+export function departmentParts(data: DepartmentsData, deptId: string): { jobs: Job[]; items: Item[] } {
+  return {
+    jobs: Object.values(data.jobs).filter((j) => j.departmentId === deptId),
+    items: Object.values(data.items).filter((i) => i.departmentId === deptId),
+  };
+}
+
+/** How many results wait for the user in a department. */
+export function waitingCount(data: DepartmentsData, deptId: string): number {
+  const newest = new Map<string, Item>();
+  for (const item of Object.values(data.items)) {
+    if (item.departmentId !== deptId) continue;
+    const key = item.group || item.id;
+    const seen = newest.get(key);
+    if (!seen || item.version > seen.version) newest.set(key, item);
+  }
+  const open = new Set(Object.values(data.jobs).filter((j) => j.departmentId === deptId && j.status !== "done" && j.status !== "cancelled").map((j) => j.id));
+  return [...newest.values()].filter((i) => i.state === "review" && open.has(i.jobId)).length;
+}
+
+export const kindOf = (data: DepartmentsData, dept: Department): DepartmentKind | undefined => data.kinds.find((k) => k.id === dept.kindId);
