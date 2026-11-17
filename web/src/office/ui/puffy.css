@@ -1,0 +1,270 @@
+/* Sticker + Puffy: the shared look for flat screens (see design-lab/DIRECTION.md).
+   Put `pf` on a screen's root element. The Halloween theme is picked up from any
+   ancestor with data-theme="halloween" (the hub root sets it).
+   Tokens are --pf-*, classes are .pf-*. Feature styles read the tokens; they do not
+   redefine them. Fonts fall back to system faces until Anton and Urbanist are bundled. */
+
+.pf {
+  --pf-ink: #0d0d14;
+  --pf-muted: #5d6676;
+  --pf-card: #ffffff;
+  --pf-card-2: #f3f6fb;
+  --pf-line: color-mix(in srgb, var(--pf-ink) 10%, transparent);
+  --pf-sky: linear-gradient(180deg, #5aa2ff 0%, #a9d0ff 48%, #f4f9ff 100%);
+  --pf-sky-pink: linear-gradient(180deg, #ff9ec2 0%, #ffc9dc 45%, #fff4f8 100%);
+  --pf-sky-lime: linear-gradient(180deg, #e6ff3d 0%, #f2ffa6 45%, #fdfff2 100%);
+  --pf-accent: #3d7bff;
+  --pf-hi: #ffd23f;
+  --pf-good: #2fbf71;
+  --pf-warn: #ff9f1a;
+  --pf-bad: #ff5a5a;
+  --pf-cta: linear-gradient(180deg, #3a3a52, #0d0d14);
+  --pf-cta-ink: #ffffff;
+  --pf-card-shadow: 0 22px 36px -18px rgb(20 60 150 / 0.45), inset 0 3px 0 #fff,
+    inset 0 -10px 18px rgb(60 120 230 / 0.12);
+  --pf-btn-shadow: 0 10px 18px -8px rgb(20 60 150 / 0.45), inset 0 2px 0 #fff,
+    inset 0 -5px 10px rgb(60 120 230 / 0.14);
+  --pf-go-shadow: inset 0 2px 0 rgb(255 255 255 / 0.4), inset 0 -4px 0 rgb(0 0 0 / 0.25),
+    0 8px 14px -6px rgb(0 0 0 / 0.4);
+  --pf-well-shadow: inset 0 3px 6px rgb(60 120 230 / 0.12);
+  --pf-r-sm: 14px;
+  --pf-r: 24px;
+  --pf-r-lg: 36px;
+  --pf-font: "Urbanist", ui-rounded, "SF Pro Rounded", -apple-system, system-ui, sans-serif;
+  --pf-display: "Anton", "Impact", "Haettenschweiler", "Arial Narrow Bold", sans-serif;
+  --pf-ease: cubic-bezier(0.2, 0.9, 0.3, 1.2);
+  color: var(--pf-ink);
+  font: 500 15px/1.4 var(--pf-font);
+  -webkit-font-smoothing: antialiased;
+}
+
+[data-theme="halloween"] .pf,
+.pf[data-theme="halloween"] {
+  --pf-ink: #f6f2ff;
+  --pf-muted: #a49cc8;
+  --pf-card: #241d4a;
+  --pf-card-2: #2f2760;
+  --pf-sky: radial-gradient(700px 420px at 80% -10%, #4a3aa8, transparent 70%),
+    linear-gradient(180deg, #1c1640 0%, #120f26 100%);
+  --pf-sky-pink: var(--pf-sky);
+  --pf-sky-lime: var(--pf-sky);
+  --pf-accent: #ff8a1f;
+  --pf-hi: #ff8a1f;
+  --pf-cta: linear-gradient(180deg, #ffab52, #ff7a00);
+  --pf-cta-ink: #1c1030;
+  --pf-card-shadow: 0 24px 40px -20px rgb(0 0 0 / 0.7), inset 0 2px 0 rgb(255 255 255 / 0.08),
+    inset 0 -10px 18px rgb(0 0 0 / 0.25);
+  --pf-btn-shadow: 0 10px 18px -8px rgb(0 0 0 / 0.6), inset 0 1px 0 rgb(255 255 255 / 0.1);
+  --pf-go-shadow: inset 0 2px 0 rgb(255 255 255 / 0.4), inset 0 -4px 0 rgb(0 0 0 / 0.2),
+    0 8px 18px -6px rgb(255 138 31 / 0.6);
+  --pf-well-shadow: inset 0 3px 6px rgb(0 0 0 / 0.3);
+}
+
+/* Screen background. Add pf-pink or pf-lime to swap the gradient. */
+.pf-sky {
+  background: var(--pf-sky);
+}
+.pf-sky.pf-pink {
+  background: var(--pf-sky-pink);
+}
+.pf-sky.pf-lime {
+  background: var(--pf-sky-lime);
+}
+
+/* Type */
+.pf-mega {
+  margin: 0;
+  font: 400 54px/0.92 var(--pf-display);
+  letter-spacing: -0.005em;
+}
+.pf-title {
+  margin: 0;
+  font: 800 22px/1.15 var(--pf-font);
+  letter-spacing: -0.02em;
+}
+.pf-muted {
+  color: var(--pf-muted);
+}
+.pf-num {
+  font: 400 1em/1 var(--pf-display);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Surfaces */
+.pf-card {
+  border-radius: var(--pf-r);
+  background: var(--pf-card);
+  box-shadow: var(--pf-card-shadow);
+}
+.pf-card.pf-lg {
+  border-radius: var(--pf-r-lg);
+}
+.pf-card.pf-tilt {
+  rotate: -1.6deg;
+}
+.pf-well {
+  border-radius: var(--pf-r);
+  background: var(--pf-card-2);
+  box-shadow: var(--pf-well-shadow);
+}
+.pf-empty {
+  border-radius: var(--pf-r);
+  border: 3px dashed color-mix(in srgb, var(--pf-ink) 25%, transparent);
+  color: var(--pf-muted);
+}
+.pf-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 56px;
+  padding: 8px 14px;
+  border-radius: 20px;
+  background: var(--pf-card);
+  box-shadow: var(--pf-card-shadow);
+}
+
+/* Buttons. All are real <button>s; transitions touch transform only. */
+.pf-btn,
+.pf-btn-soft,
+.pf-icon {
+  border: 0;
+  cursor: pointer;
+  font: 700 14px/1 var(--pf-font);
+  transition: transform 0.14s var(--pf-ease);
+}
+.pf-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 40px;
+  padding: 0 18px;
+  border-radius: 999px;
+  background: var(--pf-cta);
+  color: var(--pf-cta-ink);
+  box-shadow: var(--pf-go-shadow);
+}
+.pf-btn.pf-accent {
+  background: var(--pf-accent);
+  color: #fff;
+}
+.pf-btn.pf-danger {
+  background: linear-gradient(180deg, #ff7a7a, #f03d3d);
+  color: #fff;
+}
+.pf-btn-soft {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 40px;
+  padding: 0 16px;
+  border-radius: 999px;
+  background: var(--pf-card);
+  color: var(--pf-ink);
+  box-shadow: var(--pf-btn-shadow);
+}
+.pf-icon {
+  display: inline-grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: var(--pf-card);
+  color: var(--pf-ink);
+  box-shadow: var(--pf-btn-shadow);
+}
+.pf-btn:hover,
+.pf-btn-soft:hover,
+.pf-icon:hover {
+  transform: translateY(-1px) scale(1.02);
+}
+.pf-btn:active,
+.pf-btn-soft:active,
+.pf-icon:active {
+  transform: translateY(1px) scale(0.98);
+}
+.pf-btn:disabled,
+.pf-btn-soft:disabled,
+.pf-icon:disabled {
+  opacity: 0.45;
+  cursor: default;
+  transform: none;
+}
+.pf :focus-visible {
+  outline: 3px solid var(--pf-accent);
+  outline-offset: 2px;
+}
+
+/* Small parts */
+.pf-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 12px;
+  border-radius: 999px;
+  background: var(--pf-card-2);
+  font: 700 13px/1 var(--pf-font);
+}
+.pf-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--pf-good);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--pf-good) 20%, transparent);
+}
+.pf-dot.pf-warn {
+  background: var(--pf-warn);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--pf-warn) 20%, transparent);
+}
+.pf-dot.pf-bad {
+  background: var(--pf-bad);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--pf-bad) 20%, transparent);
+}
+.pf-dot.pf-off {
+  background: var(--pf-muted);
+  box-shadow: none;
+}
+.pf-count {
+  display: inline-grid;
+  place-items: center;
+  min-width: 24px;
+  height: 24px;
+  padding: 0 7px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #ff7aa5, #ff3f7f);
+  box-shadow: inset 0 2px 0 rgb(255 255 255 / 0.4);
+  color: #fff;
+  font: 800 12px/1 var(--pf-font);
+  font-variant-numeric: tabular-nums;
+}
+.pf-input {
+  height: 44px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--pf-card-2);
+  box-shadow: var(--pf-well-shadow);
+  color: var(--pf-ink);
+  font: 500 15px/1 var(--pf-font);
+}
+.pf-input::placeholder {
+  color: var(--pf-muted);
+}
+/* Agent portrait with the white sticker edge. Use on an <img>. */
+.pf-sticker {
+  object-fit: contain;
+  object-position: center bottom;
+  filter: drop-shadow(0 0 0 #fff) drop-shadow(2px 0 0 #fff) drop-shadow(-2px 0 0 #fff)
+    drop-shadow(0 2px 0 #fff) drop-shadow(0 -2px 0 #fff)
+    drop-shadow(0 6px 8px rgb(20 60 150 / 0.3));
+  user-select: none;
+  -webkit-user-drag: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pf-btn,
+  .pf-btn-soft,
+  .pf-icon {
+    transition: none;
+  }
+}

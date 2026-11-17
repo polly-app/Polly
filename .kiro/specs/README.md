@@ -17,3 +17,14 @@ HQ polish round (one spec per parallel session). No code is changed by these fil
 | 12 | hq-game-room-furniture | game room |
 
 Overlaps: 4 and 5 share palette files; 4 and 6 share the laptop; 8 and 12 both edit `specialLayout.ts`. Run those in order or in separate worktrees.
+
+## Stage 4 to 6 (one spec per parallel session)
+
+| Stage | Spec | Builds on |
+| --- | --- | --- |
+| 4a | agent-computers (Daytona) | agents-one-real-agent, command-center, teams-and-floors |
+| 4b | connected-apps (Composio) | agents-one-real-agent, command-center, teams-and-floors |
+| 5 | map-and-teleport | command-center, teams-and-floors |
+| 6 | departments-design-studio | teams-and-floors, connected-apps |
+
+Overlaps: 4b and 6 share the grants code. 4a and 4b both add a pane or section to the tablet and both add tools to the local tool server. Run 6 after 4b.
