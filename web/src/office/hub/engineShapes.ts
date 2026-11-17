@@ -1,0 +1,66 @@
+// Pure: no React, no network, no bridge.
+
+import type { Approval, ApprovalOption, ChatMessage, HubEvent } from "./contract";
+
+// The agent engine's wire shapes, read into the tablet's own. Each reader accepts both, so the
+// in-page demo and older events still pass through unchanged.
+export type Wire = Record<string, unknown>;
+const str = (v: unknown, fallback = ""): string => (typeof v === "string" ? v : fallback);
+
+const optionKind = (kind: string): ApprovalOption["kind"] => (kind.startsWith("allow") ? "allow" : /^(deny|reject)/.test(kind) ? "deny" : "other");
+
+export function readApproval(a: Wire): Approval {
+  const options = Array.isArray(a.options) ? (a.options as Wire[]) : [];
+  return {
+    id: str(a.id),
+    agentId: str(a.agentId),
+    kind: a.kind === "question" ? "question" : "approval",
+    title: str(a.title),
+    detail: str(a.detail),
+    options: options.map((o) => ({ id: str(o.id), label: str(o.label), kind: optionKind(str(o.kind)) })),
+    createdAt: typeof a.createdAt === "number" ? a.createdAt : typeof a.ts === "number" ? a.ts : 0,
+  };
+}
+
+export function readMessage(agentId: string, m: Wire): ChatMessage {
+  return {
+    id: str(m.id),
+    agentId: str(m.agentId, agentId),
+    role: m.role === "user" ? "user" : "agent",
+    text: str(m.text),
+    done: typeof m.done === "boolean" ? m.done : m.streaming !== true,
+  };
+}
+
+/** One `/ws` event as the tablet reads it, or null for an event it does not use. */
+export function readEvent(e: Wire): HubEvent | null {
+  switch (e.type) {
+    case "agent.created":
+    case "agent.updated":
+      return e as unknown as HubEvent;
+    case "agent.removed":
+      return { type: "agent.removed", agentId: str(e.agentId, str(e.id)) };
+    case "agent.message": {
+      const message = (e.message ?? {}) as Wire;
+      return {
+        type: "agent.message",
+        agentId: str(e.agentId),
+        messageId: str(e.messageId, str(message.id)),
+        role: (e.role ?? message.role) === "user" ? "user" : "agent",
+        // A chunk carries only the new text: the engine calls it `delta`.
+        text: typeof e.delta === "string" ? e.delta : str(e.text),
+        done: typeof e.done === "boolean" ? e.done : message.streaming !== true,
+      };
+    }
+    case "agent.activity": {
+      const activity = (e.activity ?? {}) as Wire;
+      return { type: "agent.activity", agentId: str(e.agentId), text: str(e.text, str(activity.title)) };
+    }
+    case "approval.requested":
+      return { type: "approval.requested", approval: readApproval((e.approval ?? {}) as Wire) };
+    case "approval.resolved":
+      return { type: "approval.resolved", approvalId: str(e.approvalId, str(e.id)), decision: str(e.decision) };
+    default:
+      return null;
+  }
+}

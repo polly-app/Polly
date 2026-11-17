@@ -3,6 +3,7 @@
 
 import { useSyncExternalStore } from "react";
 import { isNative, send } from "../../shared/bridge";
+import { discoverBackend } from "../agents/backend";
 import { type BackendConfig, configFromApp, configFromSearch, createBackendSource, onBackendConfig, reachable } from "./connection";
 import type { HubSource } from "./contract";
 import { createFakeSource } from "./fake/fakeBackend";
@@ -90,6 +91,11 @@ export const hubStore = {
         // The app may answer now, or push the address later, once its backend is up.
         onBackendConfig((config) => {
           addCandidate(config);
+          if (source?.kind !== "backend") void tryBackend();
+        });
+        // The same address the agent store uses (agents/backend.ts), so the three surfaces agree.
+        discoverBackend((info) => {
+          addCandidate(info);
           if (source?.kind !== "backend") void tryBackend();
         });
         addCandidate(await configFromApp());

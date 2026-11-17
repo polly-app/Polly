@@ -14,7 +14,8 @@ export function connectRoster(): () => void {
     const s = agentStore.get();
     if (!s.everConnected || s.agents === last) return;
     last = s.agents;
-    rosterStore.replace(s.agents.map(specOf));
+    // The Chief of Staff sits in the top-floor office and is drawn there (hub/office).
+    rosterStore.replace(s.agents.filter((a) => a.role !== "chief").map(specOf));
   };
   sync();
   return agentStore.subscribe(sync);

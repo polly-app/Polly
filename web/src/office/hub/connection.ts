@@ -3,7 +3,8 @@
 // does the same, and a dev build also tries the `make backend-dev` address on its own.
 
 import { isNative, send, subscribe } from "../../shared/bridge";
-import type { Agent, Approval, ChatMessage, HubEvent, HubSource, VoiceSettings } from "./contract";
+import type { Agent, HubSource, VoiceSettings } from "./contract";
+import { readApproval, readEvent, readMessage, type Wire } from "./engineShapes";
 
 export type BackendConfig = { url: string; token: string };
 
@@ -70,7 +71,7 @@ export function createBackendSource(config: BackendConfig): HubSource {
     if (!r.ok) throw new Error(`${method} ${path}: ${r.status}`);
     return (await r.json()) as T;
   };
-  const snapshot = async () => ({ agents: await call<Agent[]>("GET", "/agents"), approvals: await call<Approval[]>("GET", "/approvals") });
+  const snapshot = async () => ({ agents: await call<Agent[]>("GET", "/agents"), approvals: (await call<Wire[]>("GET", "/approvals")).map(readApproval) });
 
   return {
     kind: "backend",
@@ -87,8 +88,9 @@ export function createBackendSource(config: BackendConfig): HubSource {
         };
         ws.onmessage = (m) => {
           try {
-            const e = JSON.parse(String(m.data)) as HubEvent;
-            if (e && typeof e.type === "string") handlers.event(e);
+            const raw = JSON.parse(String(m.data)) as Wire | null;
+            const e = raw && typeof raw.type === "string" ? readEvent(raw) : null;
+            if (e) handlers.event(e);
           } catch {
             // Not ours.
           }
@@ -106,7 +108,7 @@ export function createBackendSource(config: BackendConfig): HubSource {
       if (retry) clearTimeout(retry);
       socket?.close();
     },
-    history: (id) => call<ChatMessage[]>("GET", `/agents/${encodeURIComponent(id)}/messages`),
+    history: async (id) => (await call<Wire[]>("GET", `/agents/${encodeURIComponent(id)}/messages`)).map((m) => readMessage(id, m)),
     send: async (id, text) => void (await call("POST", `/agents/${encodeURIComponent(id)}/messages`, { text })),
     cancel: async (id) => void (await call("POST", `/agents/${encodeURIComponent(id)}/cancel`)),
     resolve: async (id, decision, text) => void (await call("POST", `/approvals/${encodeURIComponent(id)}`, { decision, text })),

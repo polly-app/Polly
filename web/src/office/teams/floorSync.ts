@@ -1,7 +1,8 @@
 // Puts teams into the building: their people join the office roster, sit at their team's desks,
 // and leave both when the team is dismissed. Runs on every change of the teams store.
 //
-// Merge point: when Stage 1's agent store feeds the roster itself, only the seats part stays.
+// With the real backend the agent store feeds the roster (agents/rosterSync.ts), so only the
+// seats are set here; the in-page demo has no agent store, so it adds its people itself.
 
 import { deskStore } from "../interior/deskStore";
 import { rosterStore } from "../interior/roster";
@@ -12,13 +13,14 @@ import { teamsStore } from "./teamsStore";
 export function startFloorSync(): () => void {
   let seatKey = "";
   const sync = () => {
-    const { teams, agents } = teamsStore.get();
+    const { teams, agents, source } = teamsStore.get();
     const seats = teamSeats(teams);
     const key = JSON.stringify(seats);
     if (key !== seatKey) {
       seatKey = key;
       deskStore.setTeamSeats(seats);
     }
+    if (source === "backend") return;
     const wanted = new Set<string>();
     for (const team of teams)
       for (const agent of teamRoster(team, agents)) {

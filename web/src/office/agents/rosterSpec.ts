@@ -26,5 +26,6 @@ export function specOf(a: AgentRecord): AgentSpec {
     currentTask: a.currentTask,
     appearance: a.appearance || undefined,
     desk: deskIdOf(a.desk),
+    ...(a.teamId ? { teamId: a.teamId } : {}),
   };
 }
