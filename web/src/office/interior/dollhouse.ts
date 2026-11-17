@@ -6,7 +6,7 @@
 
 import { Vector3 } from "three";
 import { floorY } from "./dimensions";
-import { HQ } from "./hqFrame";
+import { frameLot } from "./hqFrame";
 
 const deg = (d: number) => (d * Math.PI) / 180;
 
@@ -25,5 +25,6 @@ export const DOLLHOUSE = {
 
 /** The point the Dollhouse camera looks at: the middle of the floor, a little above it. */
 export function dollhouseCenter(level: number, out = new Vector3()): Vector3 {
-  return out.set(HQ.x, floorY(level, HQ.baseY) + 0.8, HQ.z);
+  const lot = frameLot();
+  return out.set(lot.x, floorY(level, lot.baseY) + 0.8, lot.z);
 }

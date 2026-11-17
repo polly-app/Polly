@@ -2,6 +2,7 @@
 // material per palette role. They live for the whole session and are never disposed, so mounting
 // or unmounting a floor only creates and frees per-mount buffers (see Requirement 8).
 
+import { lookKey } from "./building";
 import { BoxGeometry, CylinderGeometry, MeshBasicMaterial, MeshStandardMaterial, Shape, ShapeGeometry, SphereGeometry } from "three";
 import { GLASS_DIAG, GLASS_HALF, WALL_INSET } from "./dimensions";
 import { Palette, paletteFor, type SurfaceRole } from "./palette";
@@ -56,7 +57,7 @@ const themed = new Map<string, MeshStandardMaterial>();
  * two themes' worth.
  */
 export function themedMaterial(theme: Theme, role: SurfaceRole): MeshStandardMaterial {
-  const key = `${theme}:${role}`;
+  const key = `${lookKey(theme)}:${role}`;
   let m = themed.get(key);
   if (!m) {
     m = new MeshStandardMaterial({ color: paletteFor(theme)[role], roughness: 0.85, metalness: 0 });
@@ -72,7 +73,7 @@ const glowing = new Map<string, MeshBasicMaterial>();
  * like they glow whatever the lighting. One per (theme, role), kept for the session.
  */
 export function glowMaterial(theme: Theme, role: SurfaceRole): MeshBasicMaterial {
-  const key = `${theme}:${role}`;
+  const key = `${lookKey(theme)}:${role}`;
   let m = glowing.get(key);
   if (!m) {
     m = new MeshBasicMaterial({ color: paletteFor(theme)[role], toneMapped: false });
@@ -81,11 +82,11 @@ export function glowMaterial(theme: Theme, role: SurfaceRole): MeshBasicMaterial
   return m;
 }
 
-const glassPanes = new Map<Theme, MeshStandardMaterial>();
+const glassPanes = new Map<string, MeshStandardMaterial>();
 
 /** Interior glass (meeting rooms): faintly tinted, glossy, see-through. One per theme. */
 export function glassMaterial(theme: Theme): MeshStandardMaterial {
-  let m = glassPanes.get(theme);
+  let m = glassPanes.get(lookKey(theme));
   if (!m) {
     m = new MeshStandardMaterial({
       color: paletteFor(theme).glass,
@@ -95,7 +96,7 @@ export function glassMaterial(theme: Theme): MeshStandardMaterial {
       metalness: 0.1,
       depthWrite: false,
     });
-    glassPanes.set(theme, m);
+    glassPanes.set(lookKey(theme), m);
   }
   return m;
 }

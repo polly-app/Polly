@@ -1,0 +1,190 @@
+// The floors of a department's tower, drawn for its compact plate (building.ts): a lobby and the
+// studio floors. Pure and deterministic: no seed, the same building gives the same layouts.
+//
+// Every floor has the lift in its Core against the back face, as in the HQ. Out of the lift on a
+// studio floor: the review corner on the left, a lounge facing the big wall screen (the canvas,
+// placed by `studioScreen`); the residents' workplaces on the right; a shared table toward the
+// front glass with storage either side of it, plants in the corners. The lobby: a doormat inside
+// the front doors (walking onto it takes the player back out), planters along the walk to the
+// lift, a reception desk on the left before the department's accent wall, a lounge on the right.
+//
+// Sizes follow the plate: a wider tower gets the same plan with more room round it. Which pieces
+// stand where comes from the department's look (`StudioFurniture`). Coordinates are building-local
+// metres, +z toward the tower's front.
+
+import type { Building, StudioFurniture } from "./building";
+import { featureBlockers, featureWall } from "./featureWalls";
+import { furnitureBlockers, place, type Rot } from "./furniture";
+import { liftFrame } from "./liftFrame";
+import { clearHeight, columnBlockers, coreBlockers } from "./shell";
+import type { CellId, Desk, DeskId, Feature, FloorLayout, FurnitureType, Placement, Rect } from "./types";
+
+/** The look's furniture when a department names none. */
+export const DEFAULT_STUDIO_FURNITURE: StudioFurniture = {
+  workplace: "desk",
+  lounge: "sofa",
+  table: "meetingTable",
+  plant: "tallPlant",
+  rug: "rugLarge",
+  storage: "shelf",
+};
+
+/** Workplaces on each studio floor. */
+export const STUDIO_DESKS = 4;
+
+/** The big wall screen of a studio floor: its centre (building-local, y above the floor), size and facing. */
+export type StudioScreenSpot = { x: number; y: number; z: number; w: number; h: number; yaw: number };
+
+/** The doormat inside the front doors: walking onto it leaves the tower. */
+export type LobbyDoor = { exit: Rect; arrive: { x: number; z: number; yaw: number } };
+
+const rect = (x0: number, z0: number, x1: number, z1: number): Rect => ({ x0, z0, x1, z1 });
+const furnitureOf = (b: Building): StudioFurniture => b.look?.furniture ?? DEFAULT_STUDIO_FURNITURE;
+const halfOf = (b: Building): number => b.plates[0].half;
+
+/** The front doors of a tower's lobby, and where the player stands on coming in (facing the lift). */
+export function lobbyDoor(b: Building): LobbyDoor {
+  const front = halfOf(b) - 0.1;
+  return { exit: rect(-1.3, front - 0.85, 1.3, front + 0.2), arrive: { x: 0, z: front - 2.6, yaw: Math.PI } };
+}
+
+/** Where the studio floor's wall screen hangs, in front of its review wall, facing the lounge (+x). */
+export function studioScreen(b: Building, level: number): StudioScreenSpot {
+  const wallX = -(halfOf(b) - 1.0);
+  const h = Math.min(2.7, clearHeight(level) - 0.55);
+  return { x: wallX + REVIEW_WALL_T / 2 + 0.04, y: 0.32 + h / 2, z: 0, w: (h * 16) / 9, h, yaw: Math.PI / 2 };
+}
+
+/** Thickness of the review wall. */
+const REVIEW_WALL_T = 0.16;
+
+type Builder = { items: Placement[]; desks: Omit<Desk, "id" | "ordinal">[] };
+
+const put = (o: Builder, type: FurnitureType, x: number, z: number, rot: Rot, cell: CellId, yaw?: number) => o.items.push(place(type, x, z, rot, cell, yaw));
+
+/** Forward direction of a quarter turn: 0 is +z, 1 is +x. */
+const FWD: Record<Rot, [number, number]> = { 0: [0, 1], 1: [1, 0], 2: [0, -1], 3: [-1, 0] };
+
+/** A workplace: the piece, its chair, a monitor on a desk; the resident sits facing `rot`. */
+function workplace(o: Builder, kind: StudioFurniture["workplace"], x: number, z: number, rot: Rot, cell: CellId) {
+  const [fx, fz] = FWD[rot];
+  put(o, kind, x, z, rot, cell);
+  if (kind === "desk") put(o, "monitor", x + fx * 0.18, z + fz * 0.18, ((rot + 2) % 4) as Rot, cell);
+  const cx = x - fx * 0.82;
+  const cz = z - fz * 0.82;
+  put(o, "chair", cx, cz, rot, cell);
+  o.desks.push({ cell, x, z, rot, seat: [cx, cz], approach: [cx - fx * 0.9, cz - fz * 0.9], facing: (rot * Math.PI) / 2 });
+}
+
+function studioFurniture(b: Building, level: number): { items: Placement[]; desks: Desk[]; features: Feature[] } {
+  const f = furnitureOf(b);
+  const lift = liftFrame(level);
+  const h = halfOf(b);
+  const s = h - 10.25; // extra room over the smallest plate
+  const o: Builder = { items: [], desks: [] };
+
+  // The review corner: the screen wall, a rug, the lounge facing it, two armchairs, a low table.
+  const wallX = -(h - 1.0);
+  const loungeX = wallX + 5.0;
+  put(o, f.rug, wallX + 3.1, 0, 1, "review");
+  put(o, f.lounge, loungeX, 0, 3, "review");
+  put(o, "armchair", wallX + 3.0, -2.0, 0, "review", 0.35);
+  put(o, "armchair", wallX + 3.0, 2.0, 2, "review", Math.PI - 0.35);
+  put(o, "coffeeTable", wallX + 3.0, 0, 1, "review");
+
+  // The residents' workplaces: a pod of four, two face to face across their screens.
+  const podX = 6.2 + s * 0.6;
+  for (const dz of [-0.8, 0.8]) {
+    workplace(o, f.workplace, podX - 0.45, dz, 1, "studio");
+    workplace(o, f.workplace, podX + 0.45, dz, 3, "studio");
+  }
+
+  // The shared table toward the front glass, chairs round it, storage either side.
+  const tableZ = 5.6 + s * 0.5;
+  put(o, f.rug, 0, tableZ, 0, "worktable");
+  put(o, f.table, 0, tableZ, 0, "worktable");
+  const half = f.table === "meetingTable" ? 0.62 : 0.47;
+  for (const dx of f.table === "meetingTable" ? [-0.75, 0.75] : [-0.45, 0.45]) {
+    put(o, "chair", dx, tableZ - half - 0.3, 0, "worktable");
+    put(o, "chair", dx, tableZ + half + 0.3, 2, "worktable");
+  }
+  for (const sx of [-1, 1]) put(o, f.storage, sx * 5.4, h - 0.85, 2, "worktable");
+
+  // A pin-up board for the pod, and plants framing the lift.
+  put(o, "whiteboard", podX, 3.3, 2, "studio");
+  for (const sx of [-1, 1]) put(o, f.plant, sx * 3.3, lift.core.z1 + 0.5, 0, "common");
+
+  // Plants in the four corners, clear of the Core.
+  const c = 7.0 + s * 0.6;
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) put(o, f.plant, sx * c, sz * c, 0, "common");
+
+  // The review wall: a free-standing wall in the department's accent, the screen hung on it.
+  const wall = featureWall(wallX, -3.0, wallX, 3.0, clearHeight(level), "accentLobby");
+  const scr = studioScreen(b, level);
+  const bezel: Feature = { rect: rect(wallX + REVIEW_WALL_T / 2, -scr.w / 2 - 0.06, wallX + REVIEW_WALL_T / 2 + 0.035, scr.w / 2 + 0.06), y0: scr.y - scr.h / 2 - 0.06, y1: scr.y + scr.h / 2 + 0.06, finish: "display" };
+  const desks = o.desks.slice(0, STUDIO_DESKS).map((d, i) => ({ ...d, ordinal: i + 1, id: `L${level}-DS${String(i + 1).padStart(2, "0")}` as DeskId }));
+  return { items: o.items, desks, features: [wall, bezel] };
+}
+
+function lobbyFurniture(b: Building): { items: Placement[]; features: Feature[] } {
+  const f = furnitureOf(b);
+  const h = halfOf(b);
+  const s = h - 10.25;
+  const o: Builder = { items: [], desks: [] };
+  const door = lobbyDoor(b);
+  // At the doors: a mat, planters along the walk to the lift.
+  put(o, "rugAlt", 0, door.exit.z0 - 0.6, 0, "common");
+  for (const sx of [-1, 1]) put(o, "planter", sx * 2.7, h - 3.2, 1, "common");
+  // Reception on the left, before the accent wall.
+  const rx = -(4.8 + s * 0.5);
+  put(o, "receptionDesk", rx, 2.6, 0, "reception");
+  put(o, "monitor", rx, 2.43, 2, "reception");
+  put(o, "credenza", rx, 0.95, 0, "reception");
+  // The lounge on the right.
+  const lx = 5.0 + s * 0.5;
+  put(o, f.rug, lx, 2.4, 0, "lounge");
+  put(o, f.lounge, lx, 0.95, 0, "lounge");
+  put(o, "armchair", lx - 1.9, 2.7, 1, "lounge", Math.PI / 2 + 0.3);
+  put(o, "armchair", lx + 1.9, 2.7, 3, "lounge", -Math.PI / 2 - 0.3);
+  put(o, "coffeeTable", lx, 2.4, 0, "lounge");
+  // Plants framing the lift, storage by the back glass.
+  for (const sx of [-1, 1]) put(o, f.plant, sx * 5.2, -(h - 3.6), 0, "common");
+  for (const sx of [-1, 1]) put(o, f.storage, sx * (7.0 + s * 0.5), -2.6, sx < 0 ? 1 : 3, "common");
+  const wall = featureWall(rx - 2.6, 0.45, rx + 2.6, 0.45, Math.min(3.4, clearHeight(0)), "accentLobby");
+  return { items: o.items, features: [wall] };
+}
+
+/** The layout of a department tower's level: 0 is the lobby, 1 and up the studio floors. */
+export function deptLayout(b: Building, level: number): FloorLayout {
+  if (!Number.isInteger(level) || level < 0 || level > b.maxLevel) throw new RangeError(`deptLayout: level ${level} is not an integer in 0..${b.maxLevel}`);
+  const lift = liftFrame(level);
+  const height = clearHeight(level);
+  const lobby = level === 0;
+  const { items, features, desks } = lobby ? { ...lobbyFurniture(b), desks: [] as Desk[] } : studioFurniture(b, level);
+  const h = halfOf(b);
+  const zones: FloorLayout["zones"] = lobby
+    ? [
+        { cell: "reception", type: "open", rect: rect(-(h - 0.5), -1, -1.5, 4.2) },
+        { cell: "lounge", type: "lounge", rect: rect(1.5, -0.2, h - 0.5, 4.2) },
+        { cell: "common", type: "open", rect: rect(-(h - 0.5), -(h - 0.5), h - 0.5, h - 0.5) },
+      ]
+    : [
+        { cell: "review", type: "lounge", rect: rect(-(h - 0.5), -3.2, -2.0, 3.2) },
+        { cell: "studio", type: "deskPod", rect: rect(3.0, -2.5, h - 0.5, 2.5) },
+        { cell: "worktable", type: "meeting", rect: rect(-4.0, 3.5, 4.0, h - 0.4) },
+        { cell: "common", type: "open", rect: rect(-(h - 0.5), -(h - 0.5), h - 0.5, h - 0.5) },
+      ];
+  return {
+    level,
+    seed: 0,
+    zones,
+    furniture: items,
+    desks,
+    walkable: {
+      blockers: [...coreBlockers(lift, height), ...columnBlockers(b.plates[0], height), ...featureBlockers(features.filter((x) => x.finish !== "display")), ...furnitureBlockers(items)],
+      extensions: [],
+    },
+    liftLobby: { ...lift.liftLobby },
+    features,
+  };
+}

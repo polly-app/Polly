@@ -10,6 +10,10 @@ import { interiorSession, interiorStore } from "../interior/interiorStore";
 import { entryLevels } from "../interior/tabletEntries";
 import { themeStore } from "../interior/themeStore";
 import { BenchmarkRun } from "./benchmarkRun";
+import { departmentStore } from "../departments/departmentStore";
+import { towerBuildingAt } from "../departments/interior/towerBuilding";
+import { plotById } from "../departments/plots";
+import { towerVisit } from "../interior/towerVisit";
 import { displayRate, frameBudget } from "./frameStats";
 import { notifyPerf, perfState } from "./state";
 
@@ -37,10 +41,27 @@ export function startBenchmark(seed: number, gl: WebGLRenderer): boolean {
     notifyPerf();
     return false;
   }
+  // A department's tower instead of the HQ: E at its door, then one ride per floor of the tower.
+  const plot = perfState.tower ? plotById(perfState.tower) : undefined;
+  const tower = plot ? towerBuildingAt(departmentStore.get().data, plot.id) : null;
+  if (perfState.tower && !tower) {
+    perfState.message = "That tower has no department you can walk into.";
+    notifyPerf();
+    return false;
+  }
   modeStore.set("explore");
   perfState.message = "";
   perfState.result = null;
-  perfState.run = new BenchmarkRun(seed, activeFloors(), {
+  const floors = tower ? Array.from({ length: tower.maxLevel }, (_, i) => i + 1) : activeFloors();
+  const enter =
+    tower && plot
+      ? () => {
+          playerControl.place = { x: plot.door.x, z: plot.door.z, yaw: plot.ry + Math.PI };
+          // A frame later, so the move lands before the visit checks where the player is.
+          requestAnimationFrame(() => void towerVisit.enter(tower));
+        }
+      : undefined;
+  perfState.run = new BenchmarkRun(seed, floors, {
     player: playerControl,
     input: exploreInput,
     interior: {
@@ -51,6 +72,7 @@ export function startBenchmark(seed: number, gl: WebGLRenderer): boolean {
     },
     keys: window as unknown as ConstructorParameters<typeof BenchmarkRun>[2]["keys"],
     frame: { localToWorld, localYawToWorld, ground: (x, z) => surfaceHeight(x, z) },
+    enter,
     header: () => {
       const ft = perfState.frames.values();
       const rate = perfState.refreshRate || displayRate(ft);
@@ -61,6 +83,7 @@ export function startBenchmark(seed: number, gl: WebGLRenderer): boolean {
         displayRate: Math.round(rate * 10) / 10,
         frameBudget: frameBudget(rate),
         surface: surface(),
+        ...(tower ? { building: tower.name } : {}),
       };
     },
     onEnd: (report, partial) => {

@@ -3,7 +3,8 @@
 // `departmentKey` first. No listener of its own.
 //
 //   B            open the departments from anywhere (a department's canvas, or New department)
-//   E            at a tower's door outdoors: move a department in, or open the one inside
+//   E            at a tower's door outdoors: move a department in, go into the one inside (or open
+//                its canvas when its tower cannot be walked into)
 //   Esc          leave a view (close an open picture first)
 // The canvas and the catalog register their own keys while mounted (`setViewKeys`).
 
@@ -14,6 +15,8 @@ import { selectedNeed } from "../hub/actions";
 import { departmentStore } from "./departmentStore";
 import { waitingCount } from "./departmentState";
 import { REVIEW_ASK } from "./types";
+import { towerBuildingAt } from "./interior/towerBuilding";
+import { towerVisit } from "../interior/towerVisit";
 
 export type DeptView = { kind: "build"; plotId: string | null } | { kind: "studio"; deptId: string };
 
@@ -149,7 +152,10 @@ export function departmentKey(e: KeyboardEvent, editable: boolean): boolean {
   }
   if (e.code === "KeyE" && !hub.open && state.nearPlot && !e.repeat) {
     take(e);
-    deptUi.open(plotView(state.nearPlot));
+    // A department that can be walked into: E goes in (its canvas is on B and on its wall screens).
+    const building = towerBuildingAt(departmentStore.get().data, state.nearPlot);
+    if (building) void towerVisit.enter(building);
+    else deptUi.open(plotView(state.nearPlot));
     return true;
   }
   return false;

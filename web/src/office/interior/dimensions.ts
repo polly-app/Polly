@@ -3,6 +3,7 @@
 // "Core, lift and entrance numbers" tables.
 
 import { HQ_GRID, HQ_SEED } from "../world/hqGrid";
+import { currentBuilding } from "./building";
 import { PLATES, rowStart } from "./specialFloors";
 import type { Rect } from "./types";
 
@@ -57,17 +58,19 @@ export const MAX_LEVEL = 25;
 /**
  * Floor surface height of a level. The lobby skin sits 0.02 m over the forecourt paving. Levels
  * 1 to 27 sit on their facade row (`rowStart`), so the Amenity floor (26) and the CEO office (27)
- * land in their own tiers.
+ * land in their own tiers. In a department's tower, on its own grid (see building.ts).
  */
 export function floorY(level: number, baseY: number): number {
-  if (level <= 0) return baseY + 0.02;
-  return baseY + rowStart(level) + HQ_GRID.slab;
+  const b = currentBuilding();
+  if (level <= 0) return baseY + b.lobbyLift;
+  return baseY + rowStart(level) + b.grid.slab;
 }
 
 /** Underside of the ceiling of a level: the top of its row, where the next spandrel band starts. */
 export function ceilingY(level: number, baseY: number): number {
-  if (level <= 0) return baseY + LOBBY_H;
-  return baseY + rowStart(level) + FLOOR_H;
+  const g = currentBuilding().grid;
+  if (level <= 0) return baseY + g.lobbyH;
+  return baseY + rowStart(level) + g.floorH;
 }
 
 /** Clear height between a level's floor surface and its ceiling underside. */

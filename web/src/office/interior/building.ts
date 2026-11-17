@@ -1,0 +1,215 @@
+// The building the interior is in. The HQ is the default and is built from the same constants as
+// before this file existed, so everything keyed to it behaves as it did. A department's tower is
+// the other kind: one compact plate for all its levels (derived from the tower's lot), its own
+// facade grid (replayed from the tower's seed), a few floors capped by its first tier, entered
+// with E at its door rather than through a doorway, and its own look over the theme.
+//
+// Exactly one building is current; the interior, its frame, its caches and the per-frame code all
+// read `currentBuilding()`. It changes only through `interiorStore.setBuilding`, which also clears
+// the floors' ready state. Pure: imports only the island data and the facade grids.
+
+import { type Lot, LOTS } from "../world/city";
+import { HQ_GRID } from "../world/hqGrid";
+import { type FacadeGrid, towerGrid } from "../world/towerGrid";
+
+export type Plate = {
+  /**
+   * Unique over every building: the cache key of everything built for this plate (the lift frame,
+   * the shell, the daylight shade). The HQ's plates are "0", "1" and "2", as their index was.
+   */
+  id: string;
+  index: 0 | 1 | 2;
+  /** Half width of the square the octagon is cut from, at the glass line. */
+  half: number;
+  /** Glass-line limit on |x| + |z|. Always `2 * half - chamfer`. */
+  diag: number;
+  chamfer: number;
+  /** Distance from the building's axis to the farthest vertex: `hypot(half, half - chamfer)`. */
+  radius: number;
+  /** Height range above `baseY` that the tier covers, in metres. */
+  y0: number;
+  y1: number;
+};
+
+export const makePlate = (id: string, index: 0 | 1 | 2, half: number, diag: number, chamfer: number, y0: number, y1: number): Plate => ({
+  id,
+  index,
+  half,
+  diag,
+  chamfer,
+  radius: Math.hypot(half, half - chamfer),
+  y0,
+  y1,
+});
+
+/** The HQ's plates: Plate_0 is the lowest tier (34 m), Plate_1 the middle (27.2 m), Plate_2 the top (20.4 m). */
+export const PLATES: readonly [Plate, Plate, Plate] = [
+  makePlate("0", 0, 17, 27, 7, 0, 110.2),
+  makePlate("1", 1, 13.6, 21.7, 5.5, 110.2, 159.6),
+  makePlate("2", 2, 10.2, 16.4, 4.0, 159.6, 190),
+];
+
+/**
+ * A department's look inside its tower, from the kind's config (`look.interior`): surface colours
+ * over the theme's palette (role name to hex, per theme) and its furniture choices. `key` names the
+ * look in every palette, material and kit cache.
+ */
+export type InteriorLook = {
+  key: string;
+  /** Role colours over the default theme's palette. */
+  palette: Readonly<Record<string, string>>;
+  /** Role colours over the Halloween palette (fewer: the theme keeps its mood). */
+  halloween: Readonly<Record<string, string>>;
+  furniture: StudioFurniture;
+};
+
+/** The pieces a department's studio floor and lobby are furnished with (FurnitureType names). */
+export type StudioFurniture = {
+  /** Where each resident works: "desk" (a desk with a monitor) or "diningTable" (a work table). */
+  workplace: "desk" | "diningTable";
+  /** The review corner's seats in front of the wall screen. */
+  lounge: "sofa" | "leatherSofa";
+  /** The shared table at the front. */
+  table: "meetingTable" | "diningTable";
+  /** Plants in the corners. */
+  plant: "tallPlant" | "planter" | "plant";
+  rug: "rug" | "rugAlt" | "rugLarge";
+  /** Against the walls. */
+  storage: "shelf" | "bookcase" | "credenza";
+};
+
+export type Building = {
+  /** "hq", or `plotId:deptId` for a department's tower (a new department in the same tower is a new building). */
+  id: string;
+  lot: Lot;
+  /** The plates bottom to top. A department tower has one, for every level. */
+  plates: readonly Plate[];
+  grid: FacadeGrid;
+  /** The highest level the lift serves. */
+  maxLevel: number;
+  /** How the player gets in: through the HQ's doorway, or with E at a tower's door. */
+  entrance: "doorway" | "door";
+  /** The department's look over the theme, or null (the theme's own palette). */
+  look: InteriorLook | null;
+  /** Whether it has the HQ's special floors (the Amenity floor and the CEO office). */
+  special: boolean;
+  /** The department inside, if any. */
+  deptId: string | null;
+  /** What the tablet and the sign call it. */
+  name: string;
+  /** Height of the lobby floor above the base (the HQ's skin; a tower's floor sits over its granite base course). */
+  lobbyLift: number;
+};
+
+export const HQ_BUILDING_ID = "hq";
+
+export const HQ_BUILDING: Building = {
+  id: HQ_BUILDING_ID,
+  lot: LOTS[0],
+  plates: PLATES,
+  grid: HQ_GRID,
+  maxLevel: 27,
+  entrance: "doorway",
+  look: null,
+  special: true,
+  deptId: null,
+  name: "Polly HQ",
+  lobbyLift: 0.02,
+};
+
+// --- Department towers ----------------------------------------------------------------------
+
+/** The glass line of a compact plate stays this far inside the tower's facade. */
+const FACADE_MARGIN = 0.3;
+/** The smallest plate the compact layouts are drawn for: the HQ's CEO floor plate. */
+export const MIN_COMPACT_HALF = PLATES[2].half;
+/** And the largest: wider towers get the same plate, with more room around it. */
+export const MAX_COMPACT_HALF = 12;
+/** Floors above the lobby, at most. */
+export const DEPT_FLOOR_CAP = 4;
+/** The tower's granite base course is 0.55 m tall and capped: the lobby floor sits just over it. */
+const TOWER_LOBBY_LIFT = 0.57;
+
+/** The chamfer of a tower's lowest tier (`tiersFor` in Buildings.tsx), or 0 for a rectangle. */
+const towerChamfer = (lot: Lot): number => (lot.style === "chamfer" ? Math.min(lot.w, lot.d) * 0.22 : 0);
+
+/**
+ * The compact plate of a tower: an octagon as wide as the tower's narrow side allows (between the
+ * CEO floor's plate and `MAX_COMPACT_HALF`), cut to clear a chamfered tower's corners. Null when
+ * the tower cannot take one: round and terraced towers (a round shaft, or a front far from the
+ * plate), and any tower narrower than the smallest plate.
+ */
+export function compactPlate(id: string, lot: Lot): Plate | null {
+  if (lot.style !== "chamfer" && lot.style !== "setback") return null;
+  const half = Math.min(Math.min(lot.w, lot.d) / 2 - FACADE_MARGIN, MAX_COMPACT_HALF);
+  if (half < MIN_COMPACT_HALF) return null;
+  // |x| + |z| of the tower's chamfer line, less the margin measured square to it.
+  const towerDiag = lot.w / 2 + lot.d / 2 - towerChamfer(lot) - FACADE_MARGIN * Math.SQRT2;
+  const chamfer = Math.max(Math.round(half * 0.39 * 10) / 10, Math.ceil((2 * half - towerDiag) * 10) / 10);
+  const grid = towerGrid(lot);
+  return makePlate(id, 2, half, 2 * half - chamfer, chamfer, 0, grid.firstTierTop);
+}
+
+/** Levels above the lobby that fit under the tower's first tier, capped at `DEPT_FLOOR_CAP`. */
+export function towerFloors(lot: Lot): number {
+  const g = towerGrid(lot);
+  return Math.max(0, Math.min(DEPT_FLOOR_CAP, Math.floor((g.firstTierTop - g.lobbyH) / g.floorH)));
+}
+
+/** Whether a department moving into this tower can be walked into. */
+export const towerHasInterior = (lot: Lot): boolean => compactPlate("check", lot) !== null && towerFloors(lot) >= 1;
+
+/** The building of a department in the tower `plotId` (whose lot is `lot`), or null if it has no interior. */
+export function departmentBuilding(plotId: string, lot: Lot, dept: { id: string; name: string }, look: InteriorLook | null): Building | null {
+  const plate = compactPlate(plotId, lot);
+  const floors = towerFloors(lot);
+  if (!plate || floors < 1) return null;
+  return {
+    id: `${plotId}:${dept.id}`,
+    lot,
+    plates: [plate],
+    grid: towerGrid(lot),
+    maxLevel: floors,
+    entrance: "door",
+    look,
+    special: false,
+    deptId: dept.id,
+    name: dept.name,
+    lobbyLift: TOWER_LOBBY_LIFT,
+  };
+}
+
+// --- The current building -------------------------------------------------------------------
+
+let current: Building = HQ_BUILDING;
+
+/** The building the interior is in (the HQ unless the player went into a department's tower). */
+export const currentBuilding = (): Building => current;
+
+/** True for the HQ (the default). */
+export const isHq = (b: Building = current): boolean => b.id === HQ_BUILDING_ID;
+
+/** Only `interiorStore.setBuilding` calls this: it also clears what was ready in the old building. */
+export function setCurrentBuilding(b: Building): void {
+  current = b;
+}
+
+/** A prefix for cache keys: empty for the HQ (its keys are what they always were), else the building's id. */
+export const buildingKey = (b: Building = current): string => (isHq(b) ? "" : `${b.id}|`);
+
+/** The look part of a cache key: the theme for the HQ, `theme|look` for a department's look. */
+export const lookKey = <T extends string>(theme: T, b: Building = current): T | `${T}|${string}` => (b.look ? `${theme}|${b.look.key}` : theme);
+
+/**
+ * Runs `fn` with the HQ as the building, whatever is current: for the code that is always about
+ * the HQ (who sits at which HQ desk, the map's floors), so it never reads a tower's floors.
+ */
+export function inHq<T>(fn: () => T): T {
+  const prev = current;
+  current = HQ_BUILDING;
+  try {
+    return fn();
+  } finally {
+    current = prev;
+  }
+}

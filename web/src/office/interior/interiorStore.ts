@@ -10,10 +10,11 @@
 import { useSyncExternalStore } from "react";
 import { amenityStore } from "./amenityStore";
 import { amenityListed } from "./amenity";
+import { type Building, currentBuilding, HQ_BUILDING, isHq, setCurrentBuilding } from "./building";
 import { HQ_SEED_DEFAULT } from "./dimensions";
 import { ridePath } from "./ride";
 import { clampSeed } from "./seed";
-import { AMENITY_LEVEL, CEO_LEVEL } from "./specialFloors";
+import { AMENITY_LEVEL } from "./specialFloors";
 import { entryLevels } from "./tabletEntries";
 import { INITIAL_TABLET, tabletReduce, type TabletEvent, type TabletState } from "./tabletState";
 
@@ -47,7 +48,19 @@ export type InteriorState = {
   top: number;
   /** Office floors that show a New badge. */
   newFloors: number[];
+  /** The id of the building the interior is in (`currentBuilding()`): "hq" unless in a department's tower. */
+  building: string;
 };
+
+/**
+ * The floors the lift serves in the current building, highest first: the tablet's list in the HQ,
+ * every level of a department's tower.
+ */
+export function liftLevels(top: number, amenitySetting: boolean, current: number): number[] {
+  const b = currentBuilding();
+  if (isHq(b)) return entryLevels(top, amenitySetting, current);
+  return Array.from({ length: b.maxLevel + 1 }, (_, i) => b.maxLevel - i);
+}
 
 
 /** What the per-frame code reads. Mutated only by the store's actions. */
@@ -84,6 +97,7 @@ const initial = (seed: number): InteriorState => ({
   pending: null,
   top: 1,
   newFloors: [],
+  building: currentBuilding().id,
 });
 
 let state: InteriorState = initial(HQ_SEED_DEFAULT);
@@ -168,10 +182,10 @@ export const interiorStore = {
    */
   startRide(to: number): boolean {
     const s = state;
-    if (!s.active || s.ride !== null || s.dollhouse || !Number.isInteger(to) || to < 0 || to > CEO_LEVEL || to === s.level) return false;
+    if (!s.active || s.ride !== null || s.dollhouse || !Number.isInteger(to) || to < 0 || to > currentBuilding().maxLevel || to === s.level) return false;
     const setting = amenityStore.get();
-    if (to === AMENITY_LEVEL && !amenityListed(setting, s.level)) return false;
-    const path = ridePath(entryLevels(s.top, setting, s.level), s.level, to);
+    if (isHq() && to === AMENITY_LEVEL && !amenityListed(setting, s.level)) return false;
+    const path = ridePath(liftLevels(s.top, setting, s.level), s.level, to);
     interiorSession.counter = s.level;
     interiorSession.ticks = 0;
     interiorSession.direction = to > s.level ? 1 : -1;
@@ -184,7 +198,7 @@ export const interiorStore = {
     const s = state;
     if (s.ride === null) return;
     // Special floors never carry a badge, so there is nothing to clear for them.
-    const newFloors = s.level >= 1 && s.level <= 25 ? s.newFloors.filter((l) => l !== s.level) : s.newFloors;
+    const newFloors = isHq() && s.level >= 1 && s.level <= 25 ? s.newFloors.filter((l) => l !== s.level) : s.newFloors;
     commit({ ...s, ride: null, pending: null, tablet: tabletReduce(s.tablet, "rideDone"), newFloors: newFloors.length === s.newFloors.length ? s.newFloors : newFloors });
   },
   /**
@@ -201,13 +215,26 @@ export const interiorStore = {
    */
   arrive(level: number): boolean {
     const s = state;
-    if (s.ride !== null || !Number.isInteger(level) || level < 0 || level > CEO_LEVEL) return false;
+    if (s.ride !== null || !Number.isInteger(level) || level < 0 || level > currentBuilding().maxLevel) return false;
     const ready = s.ready[level] ? s.ready : { ...s.ready, [level]: false };
     commit({ ...s, active: true, level, dollhouse: false, tablet: INITIAL_TABLET, pending: null, ready });
     return true;
   },
+  /**
+   * Moves the interior into another building (the HQ, or a department's tower). Outdoors only:
+   * whatever was mounted or ready belongs to the old building, so readiness, the pending floor and
+   * any ride are cleared and the level goes back to the lobby. Refused (false) while inside.
+   */
+  setBuilding(b: Building): boolean {
+    if (b === currentBuilding()) return true;
+    if (state.active) return false;
+    setCurrentBuilding(b);
+    commit({ ...state, building: b.id, level: 0, ride: null, pending: null, ready: {}, dollhouse: false, tablet: INITIAL_TABLET });
+    return true;
+  },
   /** For tests: back to the initial state. */
   reset() {
+    setCurrentBuilding(HQ_BUILDING);
     commit(initial(HQ_SEED_DEFAULT));
   },
 };

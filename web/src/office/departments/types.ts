@@ -12,7 +12,7 @@ export type DepartmentKind = {
   summary: string;
   /** What it makes, plural ("pictures"). */
   makesWhat: string;
-  look: { model: Look; accent: Accent; sign: string };
+  look: { model: Look; accent: Accent; sign: string; interior?: InteriorLookSpec };
   workspace: string;
   allowedApps: { app: string; level: "read" | "write"; why: string }[];
   residents: { name: string; title: string; takesJobs: boolean; makes: boolean; harness: string }[];
@@ -20,6 +20,17 @@ export type DepartmentKind = {
   trayActions: TrayAction[];
   itemKind: ItemKind;
   maxCount: number;
+};
+
+/**
+ * How a kind's tower looks inside (`look.interior` in its config): surface colours over the theme's
+ * palette (role name to hex; `halloween` over the Halloween palette) and its furniture choices.
+ * Everything is optional: a kind without it gets the theme's palette and the default furniture.
+ */
+export type InteriorLookSpec = {
+  palette?: Record<string, string>;
+  halloween?: Record<string, string>;
+  furniture?: Partial<Record<"workplace" | "lounge" | "table" | "plant" | "rug" | "storage", string>>;
 };
 
 export type DepartmentStatus = "starting" | "ready" | "removing";

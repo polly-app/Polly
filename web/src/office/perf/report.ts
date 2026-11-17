@@ -34,6 +34,8 @@ export type BenchmarkReport = {
   displayRate: number;
   frameBudget: number;
   surface: "release" | "dev" | "browser";
+  /** Set when the run went into a department's tower instead of the HQ: its name. */
+  building?: string;
   segments: SegmentReport[];
   dprChanges: DprChange[];
 };

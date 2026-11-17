@@ -24,7 +24,8 @@ import { floorMaterial, patchMaterial, type FloorFinish } from "./floorTextures"
 import { baseFinish } from "./floorZones";
 import { LEAF_H } from "./Lift";
 import { panelPosts, wallLineCorners } from "./panelPosts";
-import { octagonPlate, partitionGeometry, POST_SIZE, sillGeometry } from "./shellGeometry";
+import { curtainGeometry, octagonPlate, partitionGeometry, POST_SIZE, sillGeometry } from "./shellGeometry";
+import { isHq } from "./building";
 import { columnGeometry, coreCladding, coreGeometry, featureGeometry, fixtureGeometry, patchGeometry, raftGeometry, soffitGeometry } from "./shellFinish";
 import { shellMaterial } from "./shellMaterials";
 import { themedMaterial, UNIT_BOX } from "./sharedGfx";
@@ -84,7 +85,10 @@ function BakedParts({ shell, layout, theme, floor, ceilingVisible }: { shell: Ba
 
 export function FloorShell({ plate, layout, theme, ceilingVisible = true }: Props) {
   const { level } = layout;
-  const baked = useMemo(() => bakedShellFor(level), [level]);
+  // A department tower's floors are never baked (the bakes are of the HQ's shells): live light, and
+  // its own curtain glass (the HQ's facade is its glass).
+  const hq = isHq();
+  const baked = useMemo(() => (hq ? bakedShellFor(level) : null), [level, hq]);
   const floor = floorY(level, 0);
   const height = ceilingY(level, 0) - floor;
   const bigWindow = level === CEO_LEVEL;
@@ -92,11 +96,11 @@ export function FloorShell({ plate, layout, theme, ceilingVisible = true }: Prop
   const lobby = level === 0;
   const posts = useMemo(() => {
     // The lobby keeps its doorway clear of posts.
-    if (lobby) return panelPosts(plate).filter(([x, z]) => !(z > 0 && Math.abs(x) < ENTRANCE.porchHalf));
+    if (lobby) return panelPosts(plate).filter(([x, z]) => !(z > 0 && Math.abs(x) < (hq ? ENTRANCE.porchHalf : 1.3)));
     if (!bigWindow) return panelPosts(plate);
     const [, , , , a, b] = wallLineCorners(plate);
     return panelPosts(plate, { skipSpan: { edge: "front", x0: a[0], x1: b[0] } });
-  }, [plate, bigWindow, lobby]);
+  }, [plate, bigWindow, lobby, hq]);
   // The lobby has the granite base course outside instead of sills, and a doorway in front.
   const sills = useMemo(() => (lobby ? null : sillGeometry(plate, bigWindow)), [plate, bigWindow, lobby]);
   const partitions = useMemo(() => partitionGeometry(layout), [layout]);
@@ -108,6 +112,7 @@ export function FloorShell({ plate, layout, theme, ceilingVisible = true }: Prop
   const soffit = useMemo(() => soffitGeometry(plate, height), [plate, height]);
   const columns = useMemo(() => columnGeometry(plate, height), [plate, height]);
   const clad = useMemo(() => coreCladding(plate, height, LEAF_H), [plate, height]);
+  const curtain = useMemo(() => (hq ? null : curtainGeometry(plate, height, lobby ? 1.3 : 0)), [hq, plate, height, lobby]);
 
   const postMesh = useRef<InstancedMesh>(null);
   useLayoutEffect(() => {
@@ -180,6 +185,9 @@ export function FloorShell({ plate, layout, theme, ceilingVisible = true }: Prop
 
       {/* Feature walls: the one painted accent wall of a room, and its display. */}
       {featureMeshes}
+
+      {/* A department tower's own curtain glass. */}
+      {curtain && <mesh geometry={curtain} material={shellMaterial(theme, "glass")} position={[0, floor, 0]} renderOrder={2} />}
     </group>
   );
 }

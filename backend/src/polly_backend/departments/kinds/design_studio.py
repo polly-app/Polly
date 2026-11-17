@@ -1,6 +1,13 @@
 """The Design Studio: makes pictures from a brief, for the user and for team Leads."""
 
-from ..models import AllowedApp, BuildingLook, DepartmentKind, ResidentSpec
+from ..models import (
+    AllowedApp,
+    BuildingLook,
+    DepartmentKind,
+    InteriorFurniture,
+    InteriorLook,
+    ResidentSpec,
+)
 
 KNOW_HOW = """You work in Polly's Design Studio, a department that makes pictures.
 - A job has a brief and a count. Every picture lands on the studio's canvas, where the user
@@ -19,7 +26,30 @@ DESIGN_STUDIO = DepartmentKind(
     summary="Pictures on request. An art director and an image maker turn a brief into "
     "pictures you approve, comment on or send back.",
     makesWhat="pictures",
-    look=BuildingLook(model="studio", accent="purple", sign="Design Studio"),
+    look=BuildingLook(
+        model="studio",
+        accent="purple",
+        sign="Design Studio",
+        # A creative studio in warm colours: a terracotta review wall, mustard and terracotta
+        # upholstery on a rose rug, warm plaster; desks with screens for the residents and a
+        # pin-up table at the front.
+        interior=InteriorLook(
+            palette={
+                "accentLobby": "#c8674e",
+                "accentMeeting": "#c8674e",
+                "sofa": "#d9a441",
+                "sofaAlt": "#c8674e",
+                "rug": "#c9a49a",
+                "rugAlt": "#e3cfc2",
+                "chair": "#3a3434",
+                "wall": "#f1ece4",
+                "core": "#ece4dc",
+                "booth": "#b07a5a",
+            },
+            halloween={"accentLobby": "#3e1a4a", "accentMeeting": "#3e1a4a", "sofa": "#6a2a1e", "rug": "#2c1838"},
+            furniture=InteriorFurniture(storage="bookcase", plant="tallPlant", rug="rugLarge"),
+        ),
+    ),
     workspace="design-studio",
     allowedApps=[
         AllowedApp(app="googledrive", level="write", why="save approved pictures"),

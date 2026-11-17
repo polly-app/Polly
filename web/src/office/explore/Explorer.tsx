@@ -27,6 +27,7 @@ import {
   wrapAngle,
 } from "./followCamera";
 import { armMouseLook, attachMouseLook, exploreInput, lookMotion } from "./input";
+import { buildingKey } from "../interior/building";
 import { interiorCameraWorld } from "./interiorCamera";
 import { interiorSlideWorld } from "./interiorObstacles";
 import { modeStore } from "./mode";
@@ -359,7 +360,8 @@ export function Explorer() {
     // Inside the HQ the camera collides with the interior, not with the island.
     let rw: ReturnType<typeof interiorCameraWorld> | undefined;
     if (interiorSession.active) {
-      const key = `${interiorSession.level}:${interiorSession.seed}`;
+      // Keyed by the building too (its prefix is empty for the HQ), so two buildings never share it.
+      const key = `${buildingKey()}${interiorSession.level}:${interiorSession.seed}`;
       if (rayWorld.current?.key !== key) rayWorld.current = { key, world: interiorCameraWorld(interiorSession.level, interiorSession.seed) };
       rw = rayWorld.current.world;
     }

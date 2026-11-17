@@ -89,4 +89,22 @@ describe("BenchmarkRun", () => {
     expect(f.state.level).toBe(0);
     expect(run.pathTime).toBeGreaterThan(28 - PATH_TICK);
   });
+
+  it("goes into a department's tower instead of walking through the HQ's doors when asked", () => {
+    const f = fakes();
+    let entered = 0;
+    f.deps.enter = () => {
+      entered++;
+      f.state.active = true;
+    };
+    const run = new BenchmarkRun(3, [1, 2], f.deps);
+    let ticks = 0;
+    while (run.running && ticks < 100000) {
+      run.tick(frame());
+      ticks++;
+    }
+    expect(entered).toBe(1);
+    expect(f.ended[0].report.segments.map((s) => s.id)).toEqual(["outdoor", "walk-in", "ride-1", "ride-2"]);
+    expect(f.state.level).toBe(0);
+  });
 });

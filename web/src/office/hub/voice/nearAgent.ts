@@ -6,6 +6,7 @@ import { useRef } from "react";
 import { playerPose } from "../../explore/Explorer";
 import { deskStore } from "../../interior/deskStore";
 import { worldToLocal } from "../../interior/hqFrame";
+import { isHq } from "../../interior/building";
 import { interiorSession } from "../../interior/interiorStore";
 import { layoutFor } from "../../interior/layouts";
 import { CEO_LEVEL } from "../../interior/specialFloors";
@@ -39,7 +40,8 @@ export function NearAgentProbe() {
     since.current += dt;
     if (since.current < 0.25) return;
     since.current = 0;
-    if (!interiorSession.active || interiorSession.ride || interiorSession.level === 0) {
+    // In a department's tower there are no HQ desks around (its residents sit at their own places).
+    if (!interiorSession.active || interiorSession.ride || interiorSession.level === 0 || !isHq()) {
       nearAgent.id = null;
       return;
     }

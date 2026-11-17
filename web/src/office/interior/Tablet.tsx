@@ -12,10 +12,11 @@ import { useAmenity } from "./amenityStore";
 import { primeDing } from "./ding";
 import { useDeskState } from "./deskStore";
 import { floorDetail, floorLabel, floorSummary } from "./floorLabel";
-import { interiorStore, useInterior } from "./interiorStore";
+import { interiorStore, useInterior, liftLevels } from "./interiorStore";
 import { useRoster } from "./roster";
 import { useTeamFloorNames } from "../teams/floorNames";
 import { tabletEntries } from "./tabletEntries";
+import { currentBuilding, isHq } from "./building";
 import { tabletKey } from "./tabletKeys";
 import { decideSelection } from "./tabletState";
 import { useTheme } from "./themeStore";
@@ -33,7 +34,7 @@ function focusedEntryLevel(): number | null {
 }
 
 export function Tablet() {
-  const { active, level, tablet, top, newFloors, dollhouse } = useInterior();
+  const { active, level, tablet, top, newFloors, dollhouse, building } = useInterior();
   const amenity = useAmenity();
   const roster = useRoster();
   const teamNames = useTeamFloorNames();
@@ -42,14 +43,20 @@ export function Tablet() {
   // The Dollhouse looks down on the floor from outside the lift: no tablet there.
   const shown = active && tablet.shown && !dollhouse;
 
-  const entries = useMemo(
-    () =>
-      tabletEntries(top, newFloors, level, (l) => floorLabel(l, roster, assignment, teamNames), amenity).map((e) => ({
+  const entries = useMemo(() => {
+    const b = currentBuilding();
+    // A department's tower: its own floors, named after it.
+    if (!isHq(b))
+      return tabletEntries(0, [], level, (l) => (l === 0 ? "Lobby" : b.name), false, liftLevels(0, false, level)).map((e) => ({
         ...e,
-        detail: e.level >= 1 && e.level <= 25 ? floorDetail(floorSummary(e.level, roster, assignment)) : e.level === 0 ? "Reception" : "",
-      })),
-    [top, newFloors, level, roster, assignment, amenity, teamNames],
-  );
+        detail: e.level === 0 ? "Front doors" : `Studio floor ${e.level}`,
+      }));
+    return tabletEntries(top, newFloors, level, (l) => floorLabel(l, roster, assignment, teamNames), amenity).map((e) => ({
+      ...e,
+      detail: e.level >= 1 && e.level <= 25 ? floorDetail(floorSummary(e.level, roster, assignment)) : e.level === 0 ? "Reception" : "",
+    }));
+    // `building`: the list is the current building's.
+  }, [top, newFloors, level, roster, assignment, amenity, teamNames, building]);
   const entriesRef = useRef(entries);
   entriesRef.current = entries;
   const list = useRef<HTMLUListElement>(null);

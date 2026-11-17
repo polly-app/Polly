@@ -12,7 +12,7 @@ import { measuredBounds } from "./modelKit";
 import { playerControl } from "../explore/Explorer";
 import { useAmenity, amenityStore } from "./amenityStore";
 import { useDeskState } from "./deskStore";
-import { HQ, localToWorld, localYawToWorld } from "./hqFrame";
+import { frameLot, localToWorld, localYawToWorld } from "./hqFrame";
 import { devRenderer } from "./devRenderer";
 import { interiorStore, useInterior } from "./interiorStore";
 import { rosterStore, useRoster } from "./roster";
@@ -103,7 +103,7 @@ export function photo(view: PhotoView | null): void {
   cam.updateMatrixWorld = (force?: boolean) => {
     const v = pinned;
     if (v) {
-      const base = floorY(interiorStore.get().level, HQ.baseY);
+      const base = floorY(interiorStore.get().level, frameLot().baseY);
       const [x, z] = localToWorld(v.x, v.z);
       const [tx, tz] = localToWorld(v.tx, v.tz);
       cam.position.set(x, base + v.y, z);

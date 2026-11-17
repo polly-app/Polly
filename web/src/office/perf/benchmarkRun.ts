@@ -14,6 +14,11 @@ export type RunDeps = {
   /** Where the capture-phase Escape listener goes (the window). */
   keys: { addEventListener(type: "keydown", l: (e: { key: string; stopPropagation?(): void; preventDefault?(): void }) => void, capture: boolean): void; removeEventListener(type: "keydown", l: (e: { key: string }) => void, capture: boolean): void };
   frame: PathFrame;
+  /**
+   * Instead of the walk through the HQ's doors: go into a department's tower (E at its door). The
+   * walk-in segment then measures that, and the rides are the tower's.
+   */
+  enter?: () => void;
   /** Report header values read at the end of the run. */
   header(): Omit<BenchmarkReport, "version" | "segments" | "seed" | "dprChanges">;
   onEnd(report: BenchmarkReport, partial: boolean): void;
@@ -172,6 +177,10 @@ export class BenchmarkRun {
     } else if (seg.kind === "walk-in") {
       if (!this.walkStarted && !this.deps.interior.active()) {
         this.walkStarted = true;
+        if (this.deps.enter) {
+          this.deps.enter();
+          return;
+        }
         const from = samplePath(this.seed, seg.start, this.segments, this.deps.frame).player;
         const to = samplePath(this.seed, seg.end - PATH_TICK, this.segments, this.deps.frame).player;
         p.place = { x: from.x, z: from.z, yaw: from.yaw };

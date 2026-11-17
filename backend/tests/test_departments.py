@@ -558,3 +558,15 @@ def test_render_motion_is_offered_only_with_raea_and_lands_a_video(tmp_path, mon
 
     monkeypatch.setenv("POLLY_RAEA_BIN", str(tmp_path / "missing-raea"))
     assert not motion.available()
+
+
+def test_a_kind_sets_how_its_tower_looks_inside() -> None:
+    # The studio's interior look travels to the web with the kind: colours over the theme and
+    # its furniture choices.
+    look = DESIGN_STUDIO.model_dump()["look"]["interior"]
+    assert look["palette"]["accentLobby"].startswith("#")
+    assert look["furniture"]["storage"] == "bookcase"
+    # A kind that says nothing gets the theme's colours and the default furniture.
+    plain = BuildingLook(sign="Plain").model_dump()["interior"]
+    assert plain["palette"] == {} and plain["halloween"] == {}
+    assert plain["furniture"]["workplace"] == "desk"

@@ -46,12 +46,14 @@ export function tabletEntries(
   current: number,
   labelOf: (level: number) => string,
   amenitySetting: boolean,
+  /** The levels to list, highest first, when they are not the HQ's (a department's tower). */
+  levels?: readonly number[],
 ): TabletEntry[] {
   const badges = new Set(newFloors);
-  return entryLevels(top, amenitySetting, current).map((level) => {
+  return (levels ?? entryLevels(top, amenitySetting, current)).map((level) => {
     const label = labelOf(level);
     const key = keyOf(level);
-    const isNew = isOfficeLevel(level) && badges.has(level);
+    const isNew = !levels && isOfficeLevel(level) && badges.has(level);
     const isCurrent = level === current;
     const special = level === CEO_LEVEL || level === AMENITY_LEVEL;
     const name = `Floor ${level}, ${label}${special ? `, key ${key}` : ""}${isNew ? ", new" : ""}${isCurrent ? ", current floor" : ""}`;

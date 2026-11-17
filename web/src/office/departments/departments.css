@@ -1008,6 +1008,15 @@
   fill: color-mix(in srgb, var(--pf-ink) 60%, var(--pf-card));
   stroke: none;
 }
+/* A tower no department can be walked into (round or terraced): shown, not offered. */
+.dpt-island .di-plot[data-off] {
+  cursor: default;
+  opacity: 0.35;
+}
+.dpt-island .di-plot[data-off] rect {
+  stroke-dasharray: none;
+  stroke-width: 1.5;
+}
 .dpt-island .di-plus {
   stroke: var(--pf-accent);
   stroke-width: 2.5;
@@ -1170,4 +1179,22 @@
   .dpt-full-root {
     animation: none;
   }
+}
+
+/* Going into a department's tower and back out: the screen fades while the interior moves. */
+.dpt-fade {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  background: var(--pf-ink);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.28s ease;
+}
+.dpt-fade[data-theme="halloween"] {
+  background: var(--pf-card);
+}
+.dpt-fade[data-dark] {
+  opacity: 1;
+  pointer-events: auto;
 }

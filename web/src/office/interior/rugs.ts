@@ -11,6 +11,7 @@
 // The material takes the same depth offset as the floor patches (DECAL_OFFSET), so its height
 // above them decides the order at every viewing angle. Browser only (canvas); kept for the session.
 
+import { lookKey } from "./building";
 import { BufferGeometry, CanvasTexture, ClampToEdgeWrapping, Color, Float32BufferAttribute, MeshStandardMaterial, SRGBColorSpace } from "three";
 import { mulberry32 } from "../world/noise";
 import { DECAL_OFFSET } from "./FloorShade";
@@ -152,7 +153,7 @@ const materials = new Map<string, MeshStandardMaterial>();
 
 /** The material of a rug type in a theme: built on first use, kept for the session. */
 export function rugMaterial(type: RugType, theme: Theme): MeshStandardMaterial {
-  const key = `${type}:${theme}`;
+  const key = `${type}:${lookKey(theme)}`;
   let m = materials.get(key);
   if (m) return m;
   const { w, d } = FURNITURE_SIZE[type];

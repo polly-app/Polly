@@ -4,6 +4,7 @@
 //
 // Coordinates are HQ-local with y up from the floor of the level (the group lifts it there).
 
+import { lookKey } from "./building";
 import { useLayoutEffect, useMemo, useRef } from "react";
 import {
   BufferGeometry,
@@ -34,7 +35,7 @@ const paint = (g: BufferGeometry, c: Color) => {
 };
 
 type Gfx = { pumpkin: BufferGeometry; pumpkinMaterial: MeshStandardMaterial; cobweb: BufferGeometry; cobwebMaterial: MeshBasicMaterial };
-const kits = new Map<Theme, Gfx>();
+const kits = new Map<string, Gfx>();
 
 /** A quarter web drawn from the top-left corner of the canvas: radial threads and sagging rings. */
 function webTexture(): CanvasTexture {
@@ -76,7 +77,7 @@ function webTexture(): CanvasTexture {
 }
 
 function gfxFor(theme: Theme): Gfx {
-  let g = kits.get(theme);
+  let g = kits.get(lookKey(theme));
   if (g) return g;
   const p = paletteFor(theme);
   // A ribbed pumpkin (a squashed sphere) and its stem; 1 unit is a desk pumpkin.
@@ -97,7 +98,7 @@ function gfxFor(theme: Theme): Gfx {
     cobweb,
     cobwebMaterial: new MeshBasicMaterial({ map: webTexture(), color: p.cobweb, transparent: true, side: DoubleSide, depthWrite: false }),
   };
-  kits.set(theme, g);
+  kits.set(lookKey(theme), g);
   return g;
 }
 

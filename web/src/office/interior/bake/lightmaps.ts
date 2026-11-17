@@ -13,6 +13,7 @@
 // takes them back to the bake's units. No mipmaps (the maps are smooth, and mip levels would
 // bleed between charts); loaded once per (type, theme) and kept for the session.
 
+import { isHq } from "../building";
 import { LinearFilter, type Material, MeshStandardMaterial, SRGBColorSpace, Texture, type WebGLRenderer } from "three";
 import { floorMaterial, patchMaterial } from "../floorTextures";
 import { baseFinish, PATCH_FINISHES } from "../floorZones";
@@ -50,6 +51,9 @@ const warned = new Set<BakeType>();
  */
 export function bakedShellFor(level: number): BakedShell | null {
   if (typeof document === "undefined") return null;
+  // The bakes are of the HQ's shells: a department's tower has none (and must not check the HQ's
+  // bakes against its own floors, which would mark them stale for the session).
+  if (!isHq()) return null;
   const type = bakeTypeFor(level);
   if (shells.has(type)) return shells.get(type) ?? null;
   const entry = MANIFEST.types[type];

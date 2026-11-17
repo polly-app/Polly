@@ -3,7 +3,8 @@ import { cardsOf, focusOrder, layoutCanvas, trayOf } from "../canvasLayout";
 import { createDemoApi, demoPicture } from "../demo";
 import { departmentParts, EMPTY_DEPARTMENTS, fromSnapshot, readDepartmentEvent, reduce, waitingCount } from "../departmentState";
 import { latestOf } from "../latest";
-import { freePlots, nearestPlot, PLOTS, plotById } from "../plots";
+import { freePlots, freeTowers, nearestPlot, OFFERED_PLOTS, PLOTS, plotById } from "../plots";
+import { interiorLook, towerBuildingAt } from "../interior/towerBuilding";
 import { isDeptAskId, type Item, type Job } from "../types";
 import { screenKey, screenSummary } from "../interior/studioScreen";
 import { LOTS } from "../../world/city";
@@ -218,3 +219,31 @@ describe("the studio's wall screen", () => {
   });
 });
 
+describe("a department's tower inside", () => {
+  it("offers only towers that can be walked into, and keeps every tower on the island", () => {
+    expect(OFFERED_PLOTS.length).toBeGreaterThanOrEqual(6);
+    expect(OFFERED_PLOTS.every((p) => p.interior && (p.lot.style === "chamfer" || p.lot.style === "setback"))).toBe(true);
+    expect(PLOTS.filter((p) => p.lot.style === "round" || p.lot.style === "tiers").every((p) => !p.interior)).toBe(true);
+    expect(freeTowers([{ plotId: OFFERED_PLOTS[0].id }]).map((p) => p.id)).not.toContain(OFFERED_PLOTS[0].id);
+  });
+
+  it("reads a kind's interior look from its config, leaving out what it does not know", () => {
+    const look = interiorLook({ id: "k", look: { model: "studio", accent: "purple", sign: "S", interior: { palette: { sofa: "#c8674e", wall: "plaster" }, furniture: { storage: "bookcase", lounge: "throne" } } } });
+    expect(look.palette).toEqual({ sofa: "#c8674e" });
+    expect(look.furniture.storage).toBe("bookcase");
+    expect(look.furniture.lounge).toBe("sofa");
+    expect(interiorLook({ id: "k", look: { model: "studio", accent: "purple", sign: "S" } }).palette).toEqual({});
+  });
+
+  it("gives a taken tower a building only when it can be walked into, the same one each time", () => {
+    const kind = { id: "k", look: { model: "studio" as const, accent: "purple" as const, sign: "S" } } as never;
+    const dept = (plotId: string) => ({ id: "d1", kindId: "k", plotId, name: "Studio", status: "ready" as const, residentIds: [], grantIds: [], settings: { teamsWithoutAsking: false }, createdAt: 1 });
+    const data = (plotId: string) => ({ kinds: [kind], departments: { d1: dept(plotId) }, jobs: {}, items: {}, images: { ready: true, provider: "", model: "", message: "" }, motion: false }) as never;
+    const inside = OFFERED_PLOTS[0].id;
+    const b = towerBuildingAt(data(inside), inside);
+    expect(b?.deptId).toBe("d1");
+    expect(towerBuildingAt(data(inside), inside)).toBe(b);
+    const round = PLOTS.find((p) => !p.interior)!.id;
+    expect(towerBuildingAt(data(round), round)).toBeNull();
+  });
+});

@@ -18,6 +18,8 @@ export const perfState = {
   run: null as BenchmarkRun | null,
   /** A seed the overlay asked to start a run with; the probe starts it on its next frame. */
   pendingStart: null as number | null,
+  /** The department tower (plot id) the next run goes into instead of the HQ, or null for the HQ. */
+  tower: null as string | null,
   result: null as RunResult | null,
   /** A note for the overlay (why a run could not start). */
   message: "",

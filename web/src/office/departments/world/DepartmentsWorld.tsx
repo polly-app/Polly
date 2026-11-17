@@ -10,7 +10,8 @@ import { interiorSession } from "../../interior/interiorStore";
 import { departmentStore, useDepartments } from "../departmentStore";
 import { kindOf } from "../departmentState";
 import { deptUi } from "../deptUi";
-import { freePlots, nearestPlot, PLOTS, plotById } from "../plots";
+import { freeTowers, nearestPlot, PLOTS, plotById } from "../plots";
+import { TowerDoor } from "../interior/TowerDoor";
 import { DepartmentTower } from "./DepartmentTower";
 import { TowerPeople } from "./TowerPeople";
 import { VacantTowers } from "./VacantTowers";
@@ -25,7 +26,11 @@ export function DepartmentsWorld() {
   useEffect(() => departmentStore.start(), []);
 
   const depts = useMemo(() => Object.values(data.departments).filter((d) => d.status !== "removing"), [data.departments]);
-  const free = useMemo(() => freePlots(depts), [depts]);
+  const free = useMemo(() => freeTowers(depts), [depts]);
+  // E works at a free tower a department can move into, and at every taken one.
+  const reachable = useMemo(() => PLOTS.filter((p) => p.interior || depts.some((d) => d.plotId === p.id)), [depts]);
+  const reachableRef = useRef(reachable);
+  reachableRef.current = reachable;
   // Departments that were already there when the office loaded stand still; new ones move in.
   const known = useRef<Set<string> | null>(null);
   if (known.current === null && status !== "connecting") known.current = new Set(depts.map((d) => d.id));
@@ -35,7 +40,7 @@ export function DepartmentsWorld() {
   useEffect(() => {
     const timer = setInterval(() => {
       const outside = modeStore.get() === "explore" && !interiorSession.active;
-      const plot = outside ? nearestPlot(playerPose.x, playerPose.z, REACH, PLOTS) : null;
+      const plot = outside ? nearestPlot(playerPose.x, playerPose.z, REACH, reachableRef.current) : null;
       deptUi.setNearPlot(plot?.id ?? null);
       const near = outside
         ? PLOTS.filter((p) => Math.hypot(p.door.x - playerPose.x, p.door.z - playerPose.z) < PEOPLE_REACH)
@@ -51,6 +56,7 @@ export function DepartmentsWorld() {
   return (
     <>
       <VacantTowers plots={free} />
+      <TowerDoor />
       {depts.map((d) => {
         const plot = plotById(d.plotId);
         const kind = kindOf(data, d);

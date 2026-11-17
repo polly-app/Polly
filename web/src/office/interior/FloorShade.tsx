@@ -252,11 +252,11 @@ function drawDaylight(plate: Plate): HTMLCanvasElement {
   return canvas;
 }
 
-const daylight = new Map<number, { texture: CanvasTexture; material: MeshBasicMaterial; geometry: PlaneGeometry }>();
+const daylight = new Map<string, { texture: CanvasTexture; material: MeshBasicMaterial; geometry: PlaneGeometry }>();
 
 /** The daylight band of a plate: built once and kept for the session. */
 function daylightOf(plate: Plate) {
-  let d = daylight.get(plate.index);
+  let d = daylight.get(plate.id);
   if (!d) {
     const texture = new CanvasTexture(drawDaylight(plate));
     const material = new MeshBasicMaterial({ map: texture, transparent: true, depthWrite: false, toneMapped: false, blending: AdditiveBlending });
@@ -265,7 +265,7 @@ function daylightOf(plate: Plate) {
     material.polygonOffsetUnits = DECAL_OFFSET.units;
     const geometry = new PlaneGeometry(plate.half * 2, plate.half * 2).rotateX(-Math.PI / 2);
     d = { texture, material, geometry };
-    daylight.set(plate.index, d);
+    daylight.set(plate.id, d);
   }
   return d;
 }

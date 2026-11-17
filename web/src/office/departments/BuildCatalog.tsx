@@ -11,13 +11,13 @@ import { appName } from "./appNames";
 import { departmentStore, useDepartments } from "./departmentStore";
 import { deptUi } from "./deptUi";
 import { KindPicture } from "./KindPicture";
-import { freePlots, PLOTS, plotById } from "./plots";
+import { freeTowers, OFFERED_PLOTS, PLOTS, plotById } from "./plots";
 import type { DepartmentKind } from "./types";
 
 export function BuildCatalog({ plotId }: { plotId: string | null }) {
   const { data, busy, status } = useDepartments();
   const built = useMemo(() => Object.values(data.departments), [data.departments]);
-  const free = useMemo(() => freePlots(built), [built]);
+  const free = useMemo(() => freeTowers(built), [built]);
   const builtKinds = new Set(built.map((d) => d.kindId));
   const [kindIndex, setKindIndex] = useState(0);
   const [plot, setPlot] = useState<string | null>(plotId && free.some((p) => p.id === plotId) ? plotId : (free[0]?.id ?? null));
@@ -133,7 +133,7 @@ export function BuildCatalog({ plotId }: { plotId: string | null }) {
               <p className="dpt-chosen" aria-live="polite">
                 <b>{chosenPlot.name.split(" · ")[0]}</b>
                 <em>
-                  {chosenPlot.name.split(" · ")[1]} · free · {free.length} of {PLOTS.length} towers free
+                  {chosenPlot.name.split(" · ")[1]} · free · {free.length} of {OFFERED_PLOTS.length} towers free
                 </em>
                 <span className="dpt-quiet">
                   <kbd className="hub-kbd">↑</kbd>
@@ -200,10 +200,10 @@ function watchItRise(name: string, plotId: string) {
     const away = p.lot.d / 2 + p.lot.front + 16;
     playerControl.place = { x: p.x + fx * away, z: p.z + fz * away, yaw: Math.atan2(-fx, -fz) };
   }
-  mapUi.say(`The ${name} has moved in. Walk up to its door and press E to see its canvas.`);
+  mapUi.say(`The ${name} has moved in. Walk up to its door and press E to go in.`);
 }
 
-/** The island from above (north up, the HQ in the middle) with every tower that can take a department. */
+/** The island from above (north up, the HQ in the middle): the towers a department can take, the taken ones, and the rest dimmed. */
 function IslandPlots({ chosen, onPick }: { chosen: string | null; onPick(id: string): void }) {
   const { data } = useDepartments();
   const taken = new Map(Object.values(data.departments).map((d) => [d.plotId, d.name]));
@@ -215,9 +215,17 @@ function IslandPlots({ chosen, onPick }: { chosen: string | null; onPick(id: str
       <rect x="-15" y="-15" width="30" height="30" rx="5" className="di-hq" transform="rotate(70)" />
       <text y="4" className="di-label">HQ</text>
       {PLOTS.map((p) => (
-        <g key={p.id} transform={`translate(${p.x} ${p.z})`} className="di-plot" data-chosen={p.id === chosen || undefined} data-taken={taken.has(p.id) || undefined} onClick={() => !taken.has(p.id) && onPick(p.id)}>
+        <g
+          key={p.id}
+          transform={`translate(${p.x} ${p.z})`}
+          className="di-plot"
+          data-chosen={p.id === chosen || undefined}
+          data-taken={taken.has(p.id) || undefined}
+          data-off={(!p.interior && !taken.has(p.id)) || undefined}
+          onClick={() => !taken.has(p.id) && p.interior && onPick(p.id)}
+        >
           <rect x="-16" y="-16" width="32" height="32" rx="6" transform={`rotate(${(-p.ry * 180) / Math.PI})`} />
-          {taken.has(p.id) ? <path d="M-8 6v-8l8-7 8 7v8z" className="di-house" /> : <path d="M-7 0h14M0 -7v14" className="di-plus" />}
+          {taken.has(p.id) ? <path d="M-8 6v-8l8-7 8 7v8z" className="di-house" /> : p.interior ? <path d="M-7 0h14M0 -7v14" className="di-plus" /> : null}
         </g>
       ))}
     </svg>

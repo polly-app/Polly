@@ -456,13 +456,102 @@ the entrance corridor extended to its facade (`walkable.extensions` supports one
 8. **Checks**: the HQ benchmark unchanged; a new benchmark segment that enters a department tower
    and rides its lift, reported next to the HQ's.
 
-### Done so far for this part
+### Built (tasks 9.2 to 10.3)
 
-- The full-screen canvas over the office (`StudioFullScreen.tsx`, F at a wall screen, Esc).
-- The wall screen (`interior/StudioWallScreen.tsx`, `studioScreen.ts`): a 1600 × 900 canvas
-  texture of the newest results, what waits and what is being made, redrawn only when that changes,
-  with the walk-up F prompt. It is not mounted anywhere yet: it goes on the studio floors (step 7).
-- Outside: the lit lobby and the residents by the door (task 8).
+Built on 2026-11-17, on `dev/department-interiors-32c87d`.
 
-Steps 1 to 6 and 8 are not done: they reach into about 40 interior files and the caches the HQ's
-floors depend on, and are left for a follow-up so the HQ stays as it is on this branch.
+- **The current building** (`interior/building.ts`). A `Building` is `{ id, lot, plates, grid,
+  maxLevel, entrance, look, special, deptId, name, lobbyLift }`. `HQ_BUILDING` is built from the
+  constants that were there before (`LOTS[0]`, `PLATES`, `HQ_GRID`, 27 levels, the doorway, no
+  look) and is the default. `plateFor`, `slabRow`, `rowStart`, `floorY`, `ceilingY`, `layoutFor`,
+  `hqFrame` (`worldToLocal`, `localToWorld`, the yaws; `frameLot()` for the inlined copies in
+  `interiorCamera`, `interiorRayWorld`, `interiorObstacles`, `interiorWorld`, `dollhouse`,
+  `Interior`, `InteriorRuntime`, `DevPanel`, `teleport`) read the current building. Plates have a
+  unique `id` (the HQ's are "0", "1", "2", as their index was, so its cache keys are unchanged);
+  `liftFrame`, `liftCabin`, `shellGeometry`, `shellFinish`, `FloorShade`'s daylight and
+  `interiorRay`'s planes are keyed by it. `floorKey`, the layout memo and `Explorer`'s camera-ray
+  cache take a building prefix that is empty for the HQ. `interiorStore.setBuilding` (outdoors
+  only) switches it and clears `ready`, `pending`, the ride and the level. Code that is always about
+  the HQ (the desk assignment, the map's floors, the teleport's targets) runs in `inHq(...)`.
+  `bakedShellFor` returns null in a tower: checking the HQ's bakes against a tower's floors would
+  have marked them stale for the session.
+- **Which towers.** A compact plate per tower (`compactPlate`): an octagon as wide as the tower's
+  narrow side allows less 0.3 m (between the CEO plate's half 10.2 and 12), cut to clear a
+  chamfered tower's corners; one plate for every level; floors under the first tier, at most 4. The
+  chamfered and stepped towers fit: 2, 4, 5, 6, 8, 9, 10, 11. **Round towers (1, 7) and terraced
+  towers (3, 12) are not offered to a new department** (`OFFERED_PLOTS`; New department shows them
+  dimmed): a round shaft has no octagon worth the name, tower 12 is too narrow, and tower 3's front
+  is 4 m from any plate that fits. A department already in one keeps working from outside, and E
+  there still opens its canvas.
+- **Going in and out** (`interior/towerVisit.ts`, `departments/interior/TowerDoor.tsx`). At a taken
+  tower's door E says "Go into the Design Studio" (the canvas stays on B and on the wall screens).
+  The screen fades (0.28 s), the interior moves into the tower (the HQ's lobby unmounts, the
+  tower's mounts hidden and warms exactly as the HQ's lobby does outdoors), and once it reports
+  ready the player stands inside the front doors and the screen clears. Walking onto the doormat
+  inside the doors does the same the other way (the HQ's lobby mounts and warms behind the fade)
+  and puts the player on the doorstep. One interior is live at a time. The HQ's walk-in is
+  unchanged (its doorway, its glass reveal); a tower has no doorway, so its entrance is a fade, not
+  the reveal. The world view (the Dollhouse) is refused in a tower (its cut plane is the HQ's). The
+  map's teleport leaves the tower first; the interior's error boundary puts the player on the
+  doorstep; a department moving out takes the player out.
+- **Layouts** (`interior/deptLayouts.ts`). The lobby: a doormat, planters along the walk to the
+  lift, reception before the department's accent wall, a lounge. A studio floor: the review corner
+  (a free-standing wall in the accent colour with the big wall screen, a lounge, armchairs, a low
+  table), a pod of four workplaces for the residents, a pin-up board, a shared table toward the
+  front glass with storage either side, plants. Drawn for the plate, so a wider tower gets the same
+  plan with more room. The lobby floor sits 0.57 m up, over the tower's capped granite base course.
+  The tower's floors are unbaked (live lights, the daylight shade, the furniture AO stamps) and get
+  their own curtain glass (the HQ's facade is its glass).
+- **Look** (`look.interior` in the kind's config, `towerBuilding.ts`). Colours by surface role over
+  the default theme and, separately, over Halloween; furniture choices (workplace, lounge, table,
+  plant, rug, storage). `paletteFor` and the caches built from it (`sharedGfx`, `shellMaterials`,
+  `furnitureKit`, `modelKit`, `DressingLayer`, `rugs`) take a look key: the theme for the HQ (its
+  keys are unchanged), `theme|look` in a tower. `Theme` signatures are unchanged. Halloween's shell
+  is taken darker in a tower, because live light lifts it well above the HQ's baked dusk.
+- **Residents** sit at the workplaces of the first studio floor, then the next, with their
+  names and titles. They are the office's characters seated with the sit clip; they do not walk
+  about (the HQ's agent behaviour needs the HQ's roster and desk store).
+- **Wall screen** (`StudioWallScreen`) on every studio floor's review wall, sized to the ceiling;
+  F at it opens the canvas full screen.
+- **Benchmark.** The perf overlay has an "In" choice: the HQ, or a department's tower. A tower run
+  plays the same outdoor loop, then goes in with E at the door (instead of the walk-in) and rides to
+  every floor of the tower and back.
+
+
+### Checks (task 10.3)
+
+Run on 2026-11-17: `cd web && pnpm typecheck && pnpm test` (562 passed; every HQ test unchanged),
+`make web-build`, `cd backend && uv run ruff check . && uv run pytest` (211 passed). In the browser
+pane with demo data: walked from the plaza into the Design Studio's tower (tower 5), rode its lift,
+used the wall screen and F, walked out over the doormat, and walked into the HQ; default theme and
+Halloween. The office's benchmark, seed 1, 1440×900 at DPR 2, 60 Hz, default theme, the pane in
+view. For the HQ runs the demo studio was moved back to tower 1, where it stood for the baseline.
+
+| Segment | HQ before (`main`): calls · triangles | HQ after: fps · p95 · frames > 50 ms · calls · triangles |
+| --- | --- | --- |
+| outdoor | 181 · 1,687,067 | 60.0 · 18.0 ms · 0 · 181 · 1,686,857 |
+| walk-in | 209 · 1,809,261 | 60.0 · 17.9 ms · 0 · 209 · 1,809,051 |
+| ride-1 | 196 · 2,446,684 | 60.0 · 17.9 ms · 0 · 190 · 2,437,542 |
+| ride-26 | 162 · 1,679,713 | 60.0 · 18.6 ms · 0 · 162 · 1,679,503 |
+| ride-27 | 162 · 1,782,178 | 59.9 · 18.4 ms · 1 (53 ms) · 162 · 1,781,968 |
+
+The baseline was taken with the pane hidden, so its frame times are not comparable (calls and
+triangles are). No new shader program in any segment beyond the baseline's 120 (one program that
+the baseline had compiled before it started compiles during ride-1 in the after runs).
+
+Design Studio tower (tower 5), the "In: Design Studio" run:
+
+| Segment | fps · p95 · frames > 50 ms · calls · triangles |
+| --- | --- |
+| outdoor | 57.0 · 22.4 ms · 2 (149 ms, page still settling) · 181 · 1,686,787 |
+| going in (E, fade) | 59.6 · 18.1 ms · 1 (100 ms, behind the fade) · 235 · 1,822,982 |
+| ride-1 | 59.9 · 18.2 ms · 1 (51 ms) · 125 · 1,371,245 |
+| ride-2 | 60.0 · 18.0 ms · 0 · 122 · 1,362,937 |
+| ride-3 | 60.0 · 18.0 ms · 0 · 122 · 1,362,693 |
+| ride-4 | 60.0 · 18.0 ms · 0 · 122 · 1,362,617 |
+
+No new shader program (117 throughout). Going in has one long frame while the screen is dark (the
+tower's lobby mounting, about 100 ms; about 380 ms the first time in a session, when the tower's
+shell and look are first built). Found while benchmarking: a placement across the HQ's threshold
+plane (the benchmark jumping to a tower's door) counted as walking through the HQ's doors; steps
+over 2 m between two frames no longer count.

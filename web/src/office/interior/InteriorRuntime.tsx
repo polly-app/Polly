@@ -21,7 +21,8 @@ import { deskStore } from "./deskStore";
 import { devRenderer } from "./devRenderer";
 import { entranceCrossing } from "./entrance";
 import { rectContains } from "./geom";
-import { HQ, localToWorld, localYawToWorld, worldToLocal } from "./hqFrame";
+import { HQ, hqWorldToLocal, localToWorld, localYawToWorld, worldToLocal } from "./hqFrame";
+import { isHq } from "./building";
 import { interiorSession, interiorStore, type RideInfo, useInterior } from "./interiorStore";
 import { nearestWalkable, isInteriorWalkable } from "./interiorWalkable";
 import { liftFrame } from "./liftFrame";
@@ -36,6 +37,8 @@ import { startStatusTicker } from "./roster";
 
 /** Seconds the player takes to walk to the stand point when a ride starts (before the doors close at 0.5 s). */
 const GLIDE_TIME = 0.35;
+/** A step longer than this between two frames is a placement, not a walk through the doors (metres). */
+const MAX_DOOR_STEP = 2;
 /** The largest frame step a ride clock takes, so a stalled frame cannot skip ticks. */
 const MAX_RIDE_STEP = 0.1;
 
@@ -199,7 +202,10 @@ export function InteriorRuntime() {
 
     // Walking through the door only counts in explore mode, once the camera has landed.
     const ready = modeStore.availability() === "ready" && modeStore.get() === "explore" && !modeStore.flying();
-    if (last && ready) {
+    // Only the HQ has a doorway to walk through; a department's tower is entered at its door (E).
+    // A jump (a placement: a teleport, the benchmark going to a tower's door) is not a walk through
+    // the doors, even when the line between the two points happens to cross the threshold.
+    if (last && ready && isHq() && Math.hypot(cur[0] - last[0], cur[1] - last[1]) < MAX_DOOR_STEP) {
       const crossing = entranceCrossing(last, cur, state.active, state.level);
       if (crossing === "enter") {
         interiorStore.enter();
@@ -209,11 +215,15 @@ export function InteriorRuntime() {
     }
     // The approach: near the HQ the lobby shows through the ground-floor glass (approach.ts).
     const dt = Math.min(rawDt, MAX_RIDE_STEP);
-    if (state.active) {
+    if (!isHq()) {
+      // In a department's tower: the HQ's lobby is not mounted, so its glass stays painted.
+      lobbyGlass.value = stepOpen(lobbyGlass.value, 0, dt);
+      approachStore.set(false);
+    } else if (state.active) {
       // Inside, the lobby glass is open while the lobby is the floor on show.
       lobbyGlass.value = stepOpen(lobbyGlass.value, state.level === 0 ? 1 : 0, dt);
     } else {
-      const [cx, cz] = worldToLocal(camera.position.x, camera.position.z);
+      const [cx, cz] = hqWorldToLocal(camera.position.x, camera.position.z);
       const dist = Math.hypot(cx, camera.position.y - HQ.baseY - APPROACH.centreY, cz);
       near.current = nearLobby(near.current, dist);
       const step = approachStep(near.current, approachStore.get(), lobbyReveal.done, lobbyGlass.value, dt);
@@ -221,7 +231,7 @@ export function InteriorRuntime() {
       approachStore.set(step.show);
     }
     // The Dollhouse cut: the tower above the current floor's ceiling is clipped away.
-    CUT_PLANE.constant = cutConstant(state.active && state.dollhouse, state.level, HQ.baseY);
+    CUT_PLANE.constant = cutConstant(state.active && state.dollhouse && isHq(), state.level, HQ.baseY);
     if (!state.active) return;
     detailCull.update(playerPose.x, playerPose.z);
 

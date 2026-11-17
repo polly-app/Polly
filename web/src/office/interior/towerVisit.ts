@@ -1,0 +1,143 @@
+// Going into a department's tower and back out. No tower has a doorway (the towers are never
+// rebuilt), so the player goes in with E at the door: the screen fades, the interior moves into
+// the tower (`interiorStore.setBuilding`, which unmounts the HQ's lobby and mounts the tower's,
+// hidden), the tower's lobby warms up exactly as the HQ's does outdoors (programs compiled, textures
+// uploaded, colliders ready), and only then is the player put inside its front doors and the screen
+// cleared. Leaving is the same the other way: walking onto the doormat inside the doors, the screen
+// fades, the HQ becomes the building again (its lobby mounts and warms behind the fade), and the
+// player stands on the tower's doorstep. One interior is live at a time.
+//
+// Whatever the mount and the warm-up cost happens behind the fade. The fade itself is DOM
+// (`TowerFade`), driven by `towerVisit.get().dark`.
+
+import { useSyncExternalStore } from "react";
+import { playerControl } from "../explore/Explorer";
+import { modeStore } from "../explore/mode";
+import { lotPoint } from "../world/city";
+import { type Building, currentBuilding, HQ_BUILDING, isHq } from "./building";
+import { lobbyDoor } from "./deptLayouts";
+import { interiorSession, interiorStore } from "./interiorStore";
+
+/** Seconds the screen takes to fade out or in (matches `.dpt-fade` in departments.css). */
+export const FADE_S = 0.28;
+/** The longest wait for the new lobby to warm up; floors report ready within 5 s at worst. */
+const READY_TIMEOUT_MS = 6000;
+/** How far in front of the tower's facade the player stands on leaving. */
+const DOORSTEP = 3.2;
+
+type State = { dark: boolean; busy: boolean };
+let state: State = { dark: false, busy: false };
+const listeners = new Set<() => void>();
+const set = (patch: Partial<State>) => {
+  state = { ...state, ...patch };
+  listeners.forEach((l) => l());
+};
+
+const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
+const frames = (n: number) =>
+  new Promise<void>((resolve) => {
+    const step = (k: number) => (k <= 0 ? resolve() : requestAnimationFrame(() => step(k - 1)));
+    step(n);
+  });
+
+/** Resolves once `ok()` holds (checked on store changes and every 100 ms), or after `ms`. */
+function until(ok: () => boolean, ms: number): Promise<boolean> {
+  if (ok()) return Promise.resolve(true);
+  return new Promise((resolve) => {
+    const done = (v: boolean) => {
+      off();
+      clearInterval(poll);
+      clearTimeout(timer);
+      resolve(v);
+    };
+    const check = () => ok() && done(true);
+    const off = interiorStore.subscribe(check);
+    const poll = setInterval(check, 100);
+    const timer = setTimeout(() => done(ok()), ms);
+  });
+}
+
+async function fade(dark: boolean) {
+  set({ dark });
+  await sleep(FADE_S * 1000 + 20);
+}
+
+const lobbyReady = () => interiorStore.get().ready[0] === true;
+
+/** Where the player stands outside a tower's front doors, facing away from them. */
+export function doorstep(b: Building): { x: number; z: number; yaw: number } {
+  const [x, z] = lotPoint(b.lot, 0, b.lot.d / 2 + DOORSTEP);
+  return { x, z, yaw: b.lot.ry };
+}
+
+export const towerVisit = {
+  get: (): State => state,
+  subscribe(l: () => void) {
+    listeners.add(l);
+    return () => void listeners.delete(l);
+  },
+
+  /**
+   * Takes the player into `b` (a department's tower), standing inside its front doors facing the
+   * lift. Refused (false) indoors, in the world view, or while another visit is under way.
+   */
+  async enter(b: Building): Promise<boolean> {
+    if (state.busy || interiorSession.active || isHq(b) || modeStore.get() !== "explore" || modeStore.flying()) return false;
+    set({ busy: true });
+    const wasLocked = playerControl.locked;
+    playerControl.locked = true;
+    try {
+      await fade(true);
+      if (!interiorStore.setBuilding(b)) return false;
+      await until(lobbyReady, READY_TIMEOUT_MS);
+      const door = lobbyDoor(b);
+      const [x, z] = lotPoint(b.lot, door.arrive.x, door.arrive.z);
+      interiorStore.enter();
+      playerControl.place = { x, z, yaw: b.lot.ry + door.arrive.yaw };
+      await frames(2);
+      return true;
+    } finally {
+      playerControl.locked = wasLocked;
+      await fade(false);
+      set({ busy: false });
+    }
+  },
+
+  /** Takes the player out of the department's tower onto its doorstep. False when not in one. */
+  async leave(): Promise<boolean> {
+    const b = currentBuilding();
+    if (state.busy || isHq(b) || interiorSession.ride) return false;
+    set({ busy: true });
+    const wasLocked = playerControl.locked;
+    playerControl.locked = true;
+    try {
+      await fade(true);
+      towerVisit.leaveNow();
+      await until(lobbyReady, READY_TIMEOUT_MS);
+      await frames(2);
+      return true;
+    } finally {
+      playerControl.locked = wasLocked;
+      await fade(false);
+      set({ busy: false });
+    }
+  },
+
+  /**
+   * Out of a department's tower at once, onto its doorstep, with the HQ as the building again (the
+   * map's teleport, which has its own effect, and the interior's error boundary). No-op in the HQ.
+   */
+  leaveNow(): void {
+    const b = currentBuilding();
+    if (isHq(b)) return;
+    interiorStore.exit();
+    interiorStore.setBuilding(HQ_BUILDING);
+    playerControl.place = doorstep(b);
+  },
+};
+
+export const useTowerVisit = (): State => useSyncExternalStore(towerVisit.subscribe, towerVisit.get);
+
+// Dev only: lets the console walk into a tower (like `__map`, `__explore`).
+if (import.meta.env.DEV && typeof window !== "undefined")
+  (window as unknown as { __towers?: unknown }).__towers = { towerVisit, interiorStore, playerControl, currentBuilding, doorstep };

@@ -7,6 +7,7 @@
 // Every geometry is centred on its footprint with y = 0 on the floor, and faces its local +z (a
 // sofa's seat, a screen, a focus pod's opening; a desk's modesty panel and a chair's open side). Sizes come from `FURNITURE_SIZE` and triangle limits from `FURNITURE_TRIANGLES`.
 
+import { lookKey } from "./building";
 import { BoxGeometry, BufferGeometry, CylinderGeometry, Float32BufferAttribute, IcosahedronGeometry, type Color } from "three";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
@@ -384,7 +385,7 @@ export type Kit = {
   geometries: Record<FurnitureType, BufferGeometry>;
 };
 
-const kits = new Map<Theme, Kit>();
+const kits = new Map<string, Kit>();
 
 const WHITE = { r: 1, g: 1, b: 1 } as Color;
 
@@ -427,10 +428,12 @@ function buildKit(theme: Theme): Kit {
  * most one kit per theme exists, so a theme change never grows the cache past two kits.
  */
 export function kitFor(theme: Theme): Kit {
-  let kit = kits.get(theme);
+  // Keyed by the look too: a department's colours are baked into its kit's vertex colours.
+  const key = lookKey(theme);
+  let kit = kits.get(key);
   if (!kit) {
     kit = buildKit(theme);
-    kits.set(theme, kit);
+    kits.set(key, kit);
   }
   return kit;
 }

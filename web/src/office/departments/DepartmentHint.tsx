@@ -8,6 +8,8 @@ import { useTheme } from "../interior/themeStore";
 import { departmentStore, useDepartments } from "./departmentStore";
 import { useDeptUi } from "./deptUi";
 import { StudioFullScreen } from "./StudioFullScreen";
+import { towerBuildingAt } from "./interior/towerBuilding";
+import { useTowerVisit } from "../interior/towerVisit";
 import "./departments.css";
 
 /** The kit's DOM over the world: the E prompt at a tower, the F prompt at a wall screen, and a
@@ -20,8 +22,16 @@ export function DepartmentHint() {
       <PlotHint />
       <ScreenHint />
       <StudioFullScreen />
+      <TowerFade />
     </>
   );
+}
+
+/** The fade while the player goes into a department's tower or back out (interior/towerVisit.ts). */
+function TowerFade() {
+  const { dark } = useTowerVisit();
+  const theme = useTheme();
+  return <div className="pf dpt-fade" data-theme={theme} data-dark={dark || undefined} aria-hidden="true" />;
 }
 
 function ScreenHint() {
@@ -43,7 +53,8 @@ function PlotHint() {
   const theme = useTheme();
   if (!nearPlot || hub.open || status === "connecting") return null;
   const dept = Object.values(data.departments).find((d) => d.plotId === nearPlot);
-  const text = dept ? `Open the ${dept.name}` : status === "offline" ? "Free tower (Polly's backend is not running)" : "Move a department into this tower";
+  const inside = dept ? towerBuildingAt(data, nearPlot) !== null : false;
+  const text = dept ? (inside ? `Go into the ${dept.name}` : `Open the ${dept.name}`) : status === "offline" ? "Free tower (Polly's backend is not running)" : "Move a department into this tower";
   return (
     <div className="pf dpt-hint" data-theme={theme} aria-live="polite">
       <kbd className="dpt-kbd">E</kbd> {text}

@@ -22,7 +22,8 @@ export const STUDIO_SCREEN = { w: 4.8, h: 2.7 } as const;
 const REACH = 4.5;
 
 const COLOURS: Record<Theme, ScreenColours> = {
-  default: { background: brand.ink, panel: "#2b2463", text: brand.white, muted: "#a49cc8", accent: brand.purple, good: "#2fbf71", warn: brand.yellow },
+  // A warm charcoal screen (no navy): the pictures carry the colour.
+  default: { background: "#1f1b1b", panel: "#2f2928", text: brand.white, muted: "#b8aca7", accent: brand.purple, good: "#2fbf71", warn: brand.yellow },
   halloween: { background: "#120f26", panel: "#241d4a", text: "#f6f2ff", muted: "#a49cc8", accent: "#ff8a1f", good: "#2fbf71", warn: "#ff8a1f" },
 };
 
@@ -33,9 +34,11 @@ type Props = {
   /** Centre of the screen in world metres, for the walk-up prompt. */
   world: { x: number; y: number; z: number };
   theme: Theme;
+  /** The plane's size in metres (default `STUDIO_SCREEN`): a low ceiling takes a smaller screen. */
+  size?: { w: number; h: number };
 };
 
-export function StudioWallScreen({ deptId, position, rotationY, world, theme }: Props) {
+export function StudioWallScreen({ deptId, position, rotationY, world, theme, size = STUDIO_SCREEN }: Props) {
   const gfx = useMemo(() => {
     const canvas = document.createElement("canvas");
     canvas.width = SCREEN_W;
@@ -115,7 +118,7 @@ export function StudioWallScreen({ deptId, position, rotationY, world, theme }: 
   return (
     <group position={position} rotation-y={rotationY}>
       <mesh material={gfx.material}>
-        <planeGeometry args={[STUDIO_SCREEN.w, STUDIO_SCREEN.h]} />
+        <planeGeometry args={[size.w, size.h]} />
       </mesh>
     </group>
   );

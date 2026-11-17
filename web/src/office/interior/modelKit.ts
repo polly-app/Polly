@@ -6,6 +6,7 @@
 //
 // Sources: Poly Haven (CC0) and Sketchfab (CC-BY, credited in public/models/interior/CREDITS.md).
 
+import { lookKey } from "./building";
 import { Box3, BufferGeometry, Float32BufferAttribute, Matrix4, type Material, type Mesh, type MeshPhysicalMaterial, type MeshStandardMaterial, type Object3D, type Texture, Vector3 } from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { FURNITURE_SIZE } from "./furniture";
@@ -253,7 +254,7 @@ const prepared = new Map<string, ModelPart[]>();
  * a material merged. Cached per (key, theme); `key` is a furniture type or a decor name.
  */
 export function prepareModel(key0: string, spec: ModelSpec, theme: Theme, scene: Object3D): ModelPart[] {
-  const key = `${key0}:${theme}`;
+  const key = `${key0}:${lookKey(theme)}`;
   const hit = prepared.get(key);
   if (hit) return hit;
   const meshes = meshesOf(scene);

@@ -11,7 +11,17 @@ const KIND: DepartmentKind = {
   name: "Design Studio",
   summary: "Pictures on request. An art director and an image maker turn a brief into pictures you approve, comment on or send back.",
   makesWhat: "pictures",
-  look: { model: "studio", accent: "purple", sign: "Design Studio" },
+  look: {
+    model: "studio",
+    accent: "purple",
+    sign: "Design Studio",
+    // As the backend's config (kinds/design_studio.py).
+    interior: {
+      palette: { accentLobby: "#c8674e", accentMeeting: "#c8674e", sofa: "#d9a441", sofaAlt: "#c8674e", rug: "#c9a49a", rugAlt: "#e3cfc2", chair: "#3a3434", wall: "#f1ece4", core: "#ece4dc", booth: "#b07a5a" },
+      halloween: { accentLobby: "#3e1a4a", accentMeeting: "#3e1a4a", sofa: "#6a2a1e", rug: "#2c1838" },
+      furniture: { workplace: "desk", lounge: "sofa", table: "meetingTable", plant: "tallPlant", rug: "rugLarge", storage: "bookcase" },
+    },
+  },
   workspace: "demo-studio",
   allowedApps: [
     { app: "googledrive", level: "write", why: "save approved pictures" },
@@ -131,7 +141,7 @@ export function createDemoApi(delay = 1400): DepartmentApi {
   };
 
   // A studio already standing, with one job reviewed and one waiting.
-  const studio: Department = { id: "dept-demo", kindId: KIND.id, plotId: "plot-tower-1", name: KIND.name, status: "ready", residentIds: ["agent-iris", "agent-theo"], grantIds: [], settings: { teamsWithoutAsking: false }, createdAt: now() - 3600 };
+  const studio: Department = { id: "dept-demo", kindId: KIND.id, plotId: "plot-tower-5", name: KIND.name, status: "ready", residentIds: ["agent-iris", "agent-theo"], grantIds: [], settings: { teamsWithoutAsking: false }, createdAt: now() - 3600 };
   departments.set(studio.id, studio);
   const seed = (brief: string, count: number, states: Item["state"][], from: Job["from"] = { kind: "user", id: "", name: "", agentId: "" }) => {
     const job: Job = { id: id("job"), departmentId: studio.id, from, brief, count, status: "review", reason: "", takenAsIs: false, createdAt: now() - 600 + n, updatedAt: now() };

@@ -1,6 +1,8 @@
 // The perf overlay: live render stats (4 Hz) and the benchmark controls and report. DOM, outside the
 // canvas. Colors come from the brand tokens (`var(--polly-*)`).
 import { useEffect, useState } from "react";
+import { useDepartments } from "../departments/departmentStore";
+import { towerBuildingAt } from "../departments/interior/towerBuilding";
 import { dprStore } from "./dprStore";
 import { frameBudget } from "./frameStats";
 import { readRenderStats, type RenderStats } from "./renderStats";
@@ -52,7 +54,7 @@ function Report() {
   return (
     <div className="perf-report">
       <div className="perf-title">
-        Report{result.partial ? " (stopped)" : ""} · {r.surface} · {r.displayRate} Hz · {r.window.width}×{r.window.height}@{r.window.dpr}
+        Report{result.partial ? " (stopped)" : ""}{r.building ? ` · ${r.building}` : ""} · {r.surface} · {r.displayRate} Hz · {r.window.width}×{r.window.height}@{r.window.dpr}
       </div>
       <table>
         <thead>
@@ -95,6 +97,33 @@ function Report() {
   );
 }
 
+/** Which building the run goes into: the HQ, or a department's tower that can be walked into. */
+function TowerPick() {
+  usePerfVersion();
+  const { data } = useDepartments();
+  const towers = Object.values(data.departments).filter((d) => towerBuildingAt(data, d.plotId) !== null);
+  if (towers.length === 0) return null;
+  return (
+    <label>
+      In{" "}
+      <select
+        value={perfState.tower ?? ""}
+        onChange={(e) => {
+          perfState.tower = e.target.value || null;
+          notifyPerf();
+        }}
+      >
+        <option value="">HQ</option>
+        {towers.map((d) => (
+          <option key={d.id} value={d.plotId}>
+            {d.name}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+}
+
 export function PerfOverlay() {
   usePerfVersion();
   const s = useLiveStats();
@@ -127,6 +156,7 @@ export function PerfOverlay() {
             <label>
               Seed <input type="number" value={seed} onChange={(e) => setSeed(Number(e.target.value) || 0)} />
             </label>
+            <TowerPick />
             <button type="button" onClick={start}>
               Start benchmark
             </button>

@@ -1,6 +1,7 @@
 // Explore / world camera mode, shared between the scene, the toggle button and the native app.
 import { useSyncExternalStore } from "react";
 import { send, subscribe as bridgeSubscribe, type BridgeMessage } from "../../shared/bridge";
+import { isHq } from "../interior/building";
 import { interiorSession } from "../interior/interiorStore";
 import { exploreInput, releaseMouse } from "./input";
 
@@ -73,7 +74,9 @@ export function createModeStore(deps: Deps) {
 
 export const modeStore = createModeStore({
   send,
-  worldBlocked: () => interiorSession.active && interiorSession.ride,
+  // The world view inside is the Dollhouse, which only the HQ has (its cut plane): in a
+  // department's tower the request is ignored, as during a ride.
+  worldBlocked: () => interiorSession.active && (interiorSession.ride || !isHq()),
   onChange(mode) {
     exploreInput.enabled = mode === "explore";
     exploreInput.reset();

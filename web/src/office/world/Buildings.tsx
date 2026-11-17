@@ -38,6 +38,7 @@ import { courtLayout, DRIVEWAY_WIDTH, HQ_PLAZA, LOTS, type Lot } from "./city";
 import { addCollider } from "./colliders";
 import { detailCull } from "./detailCull";
 import { type EnvUniforms, glassMaterial } from "./glass";
+import { towerGrid } from "./towerGrid";
 import { HQ_DOORWAY, HQ_PORCH_OPENINGS, hqPorch, hqPorchRoof } from "./hqEntrance";
 import { HQ_GRID } from "./hqGrid";
 import { lobbyGlass } from "../interior/approach";
@@ -459,6 +460,11 @@ function buildTower(lot: Lot, paving: Mesher) {
     // The special floors sit on these tier boundaries and widths: warn when the drawing drifts.
     const drawn = { tiers: tiers.map((t) => ({ y0: t.y0, y1: t.y1, width: bounds(t.poly).w })), crown: HQ_CROWN_H };
     for (const message of checkHqTiers(drawn)) console.warn(message);
+  }
+  if (!hq && import.meta.env.DEV) {
+    // Department interiors put their slabs on this grid (towerGrid.ts): warn when it drifts.
+    const g = towerGrid(lot);
+    if (g.floorH !== floorH || g.spandrel !== spandrel || g.firstTierTop !== tiers[0].y1) console.warn(`Tower facade grid drifted from towerGrid.ts (lot seed ${lot.seed}).`);
   }
   const build: Build = { lot, f, k, glass, solid, paving, r, facade, panelW };
 

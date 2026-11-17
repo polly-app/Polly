@@ -6,12 +6,13 @@
 import type { RayWorld } from "./followCamera";
 import { cameraLayout } from "./interiorObstacles";
 import { floorY } from "../interior/dimensions";
-import { HQ } from "../interior/hqFrame";
+import { frameLot } from "../interior/hqFrame";
 import { interiorCast } from "../interior/interiorRay";
 import { layoutFor } from "../interior/layouts";
 
 export function interiorCameraWorld(level: number, seed: number): RayWorld {
   const layout = cameraLayout(layoutFor(level, seed));
+  const HQ = frameLot();
   const floor = floorY(level, HQ.baseY);
   const c = Math.cos(HQ.ry);
   const s = Math.sin(HQ.ry);

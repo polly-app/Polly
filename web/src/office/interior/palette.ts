@@ -7,6 +7,7 @@
 // status lights and the screens. The Halloween theme takes the same roles into a dark purple shell
 // lit by pumpkin orange.
 
+import { currentBuilding, lookKey } from "./building";
 import { Color } from "three";
 import { brand } from "../../shared/brand";
 import type { Theme } from "./themes";
@@ -183,14 +184,44 @@ export function buildPalette(theme: Theme): Palette {
 /** The default theme's mapping. */
 export const defaultPalette = (): Palette => buildPalette("default");
 
-const cache = new Map<Theme, Palette>();
+const cache = new Map<string, Palette>();
 
-/** The palette of a theme, built on first use and kept. Treat it as read-only. */
+/**
+ * The look's colours over a theme's palette (a department's tower, see building.ts): each role it
+ * names gets a new colour; unknown roles and bad values are left out. The HQ has no look.
+ */
+export function withLook(p: Palette, overrides: Readonly<Record<string, string>>): Palette {
+  const out = { ...p };
+  for (const [role, hexValue] of Object.entries(overrides)) {
+    if (!(role in out) || !/^#[0-9a-f]{6}$/i.test(hexValue)) continue;
+    out[role as SurfaceRole] = new Color(hexValue);
+  }
+  return out;
+}
+
+/**
+ * A department tower's floors are lit live (they have no bake: see building.ts). Under live light
+ * the Halloween shell's purple dusk turns a strong dark blue, so a tower's ceiling, walls and Core
+ * are a warm charcoal instead (the pumpkins and the orange light strips carry the mood); the
+ * default theme needs nothing.
+ */
+function towerBase(p: Palette, theme: Theme): Palette {
+  if (theme !== "halloween") return p;
+  return { ...p, ceiling: hex("#1e1a1b"), wall: hex("#2c2526"), core: hex("#332a2a"), sill: hex("#2a2022") };
+}
+
+/**
+ * The palette of a theme, built on first use and kept. Treat it as read-only. In a department's
+ * tower it is the theme's palette with the department's colours over it, cached under its own key
+ * (`lookKey`), so the HQ's palette is never touched.
+ */
 export function paletteFor(theme: Theme): Palette {
-  let p = cache.get(theme);
+  const key = lookKey(theme);
+  let p = cache.get(key);
   if (!p) {
-    p = buildPalette(theme);
-    cache.set(theme, p);
+    const look = currentBuilding().look;
+    p = look ? withLook(towerBase(buildPalette(theme), theme), theme === "halloween" ? look.halloween : look.palette) : buildPalette(theme);
+    cache.set(key, p);
   }
   return p;
 }

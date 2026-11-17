@@ -6,6 +6,7 @@
 // throughout. Pure: no React, Three.js or DOM imports.
 
 import { growRect, clipRectToOctagon } from "./geom";
+import { isHq } from "./building";
 import { liftFrame } from "./liftFrame";
 import { AMENITY_LEVEL, CEO_LEVEL, plateFor } from "./specialFloors";
 import type { CellId, FloorLayout, Rect, ZoneType } from "./types";
@@ -58,6 +59,17 @@ export function floorPatches(layout: FloorLayout): Patch[] {
     const polygon = clipRectToOctagon(r, 0.02, plate);
     if (polygon.length >= 3) out.push({ finish, polygon });
   };
+  if (!isHq()) {
+    // A department's tower (deptLayouts.ts): a terrazzo walk from the doors to the lift in the
+    // lobby, smoked oak under the lounges.
+    if (layout.level === 0) add("terrazzo", { x0: -1.8, z0: lift.liftLobby.z0, x1: 1.8, z1: plate.half });
+    for (const z of layout.zones) {
+      if (z.type !== "lounge") continue;
+      const e = extentOf(layout, z.cell);
+      if (e) add("smoked", intersect(growRect(e, MARGIN), z.rect));
+    }
+    return out;
+  }
   if (layout.level === 0) {
     // The lobby: a terrazzo walkway from the doorway to the lift, light oak under the lounges.
     add("terrazzo", { x0: -2.6, z0: lift.liftLobby.z0, x1: 2.6, z1: 17 });

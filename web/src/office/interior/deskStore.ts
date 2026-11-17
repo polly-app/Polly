@@ -11,6 +11,7 @@
 import { useSyncExternalStore } from "react";
 import { activeFloors, assignDesks, clearBadge as clearBadgeOf, type DeskState, EMPTY_DESK_STATE, pinLevelFor } from "./assignment";
 import { MAX_LEVEL } from "./dimensions";
+import { inHq, isHq } from "./building";
 import { interiorStore } from "./interiorStore";
 import { layoutFor } from "./layouts";
 import { rosterStore } from "./roster";
@@ -63,7 +64,7 @@ export function createDeskStore(storage: KeyValueStorage | null = browserStorage
 
   const publish = () => {
     const s = interiorStore.get();
-    const floors = activeFloors(state, s.active ? s.level : 0);
+    const floors = activeFloors(state, s.active && isHq() ? s.level : 0);
     interiorStore.setFloors(floors[floors.length - 1], state.newFloors);
   };
 
@@ -85,8 +86,9 @@ export function createDeskStore(storage: KeyValueStorage | null = browserStorage
   /** Re-runs the assignment against the current roster, seed and the player's floor. */
   const refresh = () => {
     const s = interiorStore.get();
-    const pin = s.active ? pinLevelFor(s.level) : 0;
-    commit(assignDesks(state, rosterStore.get(), (level) => layoutFor(level, s.seed), pin, teamSeats));
+    // Desks are the HQ's, wherever the player is: in a department's tower nothing is pinned.
+    const pin = s.active && isHq() ? pinLevelFor(s.level) : 0;
+    commit(assignDesks(state, rosterStore.get(), (level) => inHq(() => layoutFor(level, s.seed)), pin, teamSeats));
   };
 
   return {

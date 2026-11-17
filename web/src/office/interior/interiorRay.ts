@@ -4,6 +4,7 @@
 //
 // Coordinates are HQ-local, with y measured up from the floor surface of the level.
 
+import { isHq } from "./building";
 import { ENTRANCE, WALL_INSET } from "./dimensions";
 import { turn } from "./footprint";
 import { insideOctagon } from "./geom";
@@ -31,7 +32,12 @@ function wallPlanes(plate: Plate): readonly WallPlane[] {
   ];
 }
 
-const PLANES_BY_PLATE: readonly (readonly WallPlane[])[] = PLATES.map(wallPlanes);
+const PLANES_BY_PLATE = new Map<string, readonly WallPlane[]>(PLATES.map((p) => [p.id, wallPlanes(p)]));
+const planesOf = (plate: Plate): readonly WallPlane[] => {
+  let planes = PLANES_BY_PLATE.get(plate.id);
+  if (!planes) PLANES_BY_PLATE.set(plate.id, (planes = wallPlanes(plate)));
+  return planes;
+};
 
 /** Index of the +z face, the one with the front doorway on the lobby level. */
 const FRONT = 2;
@@ -49,7 +55,9 @@ export function interiorCast(
   let best = Math.max(maxDist, 0);
   const height = clearHeight(layout.level);
   const plate = plateFor(layout.level);
-  const planes = PLANES_BY_PLATE[plate.index];
+  const planes = planesOf(plate);
+  // Only the HQ's lobby has a doorway in its front face; a tower is entered at its door (E).
+  const doorway = layout.level === 0 && isHq();
 
   // Walls: two-sided, only where the hit lies on the edge itself. The lobby's front face has the
   // doorway: no wall there below the door height.
@@ -62,7 +70,7 @@ export function interiorCast(
     const hx = ox + dx * t;
     const hz = oz + dz * t;
     if (!insideOctagon(hx, hz, -1e-6, plate)) continue;
-    if (i === FRONT && layout.level === 0 && Math.abs(hx) < ENTRANCE.halfWidth && oy + dy * t < ENTRANCE.height) continue;
+    if (i === FRONT && doorway && Math.abs(hx) < ENTRANCE.halfWidth && oy + dy * t < ENTRANCE.height) continue;
     best = t;
   }
 

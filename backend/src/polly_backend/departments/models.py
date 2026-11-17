@@ -20,11 +20,38 @@ Accent = Literal["purple", "lilac", "blue", "lime", "yellow"]
 ItemKind = Literal["image", "video"]
 
 
+class InteriorFurniture(BaseModel):
+    """The pieces a department's tower is furnished with (the web's furniture kit names)."""
+
+    # Where each resident works: a desk with a monitor, or a work table.
+    workplace: Literal["desk", "diningTable"] = "desk"
+    # The seats facing the big wall screen.
+    lounge: Literal["sofa", "leatherSofa"] = "sofa"
+    # The shared table toward the front glass.
+    table: Literal["meetingTable", "diningTable"] = "meetingTable"
+    plant: Literal["tallPlant", "planter", "plant"] = "tallPlant"
+    rug: Literal["rug", "rugAlt", "rugLarge"] = "rugLarge"
+    storage: Literal["shelf", "bookcase", "credenza"] = "shelf"
+
+
+class InteriorLook(BaseModel):
+    """How the inside of a department's tower looks, over the office's theme. Colours are hex values
+    for the interior's surface roles (the web's `palette.ts`: "wall", "sofa", "rug",
+    "accentLobby", ...); roles left out keep the theme's colour. `halloween` is laid over the
+    Halloween theme instead of `palette`."""
+
+    palette: dict[str, str] = Field(default_factory=dict)
+    halloween: dict[str, str] = Field(default_factory=dict)
+    furniture: InteriorFurniture = Field(default_factory=InteriorFurniture)
+
+
 class BuildingLook(BaseModel):
     model: Look = "studio"
     accent: Accent = "purple"
     # The words on the building's sign.
     sign: str
+    # Inside its tower.
+    interior: InteriorLook = Field(default_factory=InteriorLook)
 
 
 class AllowedApp(BaseModel):

@@ -6,6 +6,7 @@ import type { HubData } from "../hub/hubState";
 import { CHIEF_SEAT, CHIEF_STAND } from "../hub/office/chiefSeat";
 import { liveAgents } from "../interior/agentPoses";
 import { deskLevel } from "../interior/assignment";
+import { inHq } from "../interior/building";
 import { floorLabel } from "../interior/floorLabel";
 import { layoutFor } from "../interior/layouts";
 import type { AgentSpec } from "../interior/roster";
@@ -61,7 +62,7 @@ export function collectAgents(hub: HubData, roster: readonly AgentSpec[], teams:
 export function deskOf(deskId: string | undefined, seed: number): { level: number; desk: Desk } | null {
   const level = deskId ? deskLevel(deskId) : null;
   if (level === null) return null;
-  const desk = layoutFor(level, seed).desks.find((d) => d.id === deskId);
+  const desk = inHq(() => layoutFor(level, seed)).desks.find((d) => d.id === deskId);
   return desk ? { level, desk } : null;
 }
 
@@ -117,7 +118,7 @@ export function collectFloors(
 ): FloorInput[] {
   const names = teamFloorNames(teams.teams);
   // The same words as the lift's floor picker, so a floor has one name everywhere.
-  const floor = (level: number, kind: FloorInput["kind"]): FloorInput => ({ level, label: floorLabel(level, roster, assignment, names), kind, half: plateFor(level).half });
+  const floor = (level: number, kind: FloorInput["kind"]): FloorInput => ({ level, label: floorLabel(level, roster, assignment, names), kind, half: inHq(() => plateFor(level)).half });
   const floors: FloorInput[] = [floor(0, "lobby")];
   for (let level = 1; level <= top; level++) floors.push(floor(level, "office"));
   if (amenityListed) floors.push(floor(AMENITY_LEVEL, "amenity"));

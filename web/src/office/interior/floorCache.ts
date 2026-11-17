@@ -61,8 +61,8 @@ export function floorBytes(level: number): number {
   return Math.round(shade + screen + agents);
 }
 
-/** The level of a floor key (`level:seed:theme` or `level:theme`). */
-export const levelOfKey = (key: FloorKey): number => Number(key.split(":")[0]);
+/** The level of a floor key (`level:seed:theme` or `level:theme`, after a building prefix `id|`). */
+export const levelOfKey = (key: FloorKey): number => Number(key.slice(key.lastIndexOf("|") + 1).split(":")[0]);
 
 /**
  * The floors to keep mounted, least recently visited first: the cache after visiting the current

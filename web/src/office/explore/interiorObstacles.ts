@@ -14,7 +14,7 @@ import { type Box2, type Obstacle, obstaclesNear } from "./slide";
 import { isCameraOccluder } from "./occlusionEase";
 import { floorY, WALL_INSET } from "../interior/dimensions";
 import { insideOctagon, rectContains } from "../interior/geom";
-import { HQ, localToWorld, worldToLocal } from "../interior/hqFrame";
+import { frameLot, localToWorld, worldToLocal } from "../interior/hqFrame";
 import { interiorSession } from "../interior/interiorStore";
 import { layoutFor } from "../interior/layouts";
 import { plateFor } from "../interior/specialFloors";
@@ -166,7 +166,7 @@ export function toWorld(o: Obstacle): Obstacle {
     return { kind: "circle", x, z, r: o.r };
   }
   const [cx, cz] = localToWorld(o.box.cx, o.box.cz);
-  return { kind: "box", box: { ...o.box, cx, cz, yaw: o.box.yaw + HQ.ry } };
+  return { kind: "box", box: { ...o.box, cx, cz, yaw: o.box.yaw + frameLot().ry } };
 }
 
 const worldCache = new WeakMap<FloorLayout, Obstacle[]>();
@@ -195,7 +195,7 @@ export const interiorSlideWorld: World = {
     const [lx, lz] = worldToLocal(x, z);
     return onInteriorFloor(layoutFor(interiorSession.level, interiorSession.seed), lx, lz);
   },
-  groundHeight: () => floorY(interiorSession.level, HQ.baseY),
+  groundHeight: () => floorY(interiorSession.level, frameLot().baseY),
   obstacles(x, _y, z, range) {
     return obstaclesNear(interiorObstacles(layoutFor(interiorSession.level, interiorSession.seed)), x, z, range);
   },

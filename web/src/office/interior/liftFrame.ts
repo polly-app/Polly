@@ -57,11 +57,11 @@ export type LiftFrame = {
 /** The Back_Line of a plate. */
 export const backLine = (plate: Plate): number => -(plate.half - WALL_INSET);
 
-const frames = new Map<number, LiftFrame>();
+const frames = new Map<string, LiftFrame>();
 
 /** The lift numbers of a plate. Cached: the same object for the same plate. */
 export function liftFrameFor(plate: Plate): LiftFrame {
-  const hit = frames.get(plate.index);
+  const hit = frames.get(plate.id);
   if (hit) return hit;
   const b = backLine(plate);
   const front = b + CORE_DEPTH;
@@ -80,7 +80,7 @@ export function liftFrameFor(plate: Plate): LiftFrame {
     cabinZone: { x0: -1, z0: cz - 1, x1: 1, z1: cz + 1 },
     aisle: { x0: -AISLE_HALF, z0: front, x1: AISLE_HALF, z1: front + AISLE_LENGTH },
   };
-  frames.set(plate.index, frame);
+  frames.set(plate.id, frame);
   return frame;
 }
 

@@ -15,8 +15,10 @@ import { amenityListed } from "../interior/amenity";
 import { amenityStore } from "../interior/amenityStore";
 import { deskStore } from "../interior/deskStore";
 import { floorY, INTERIOR_CAM } from "../interior/dimensions";
-import { HQ, localToWorld, localYawToWorld } from "../interior/hqFrame";
+import { frameLot, localToWorld, localYawToWorld } from "../interior/hqFrame";
 import { interiorStore } from "../interior/interiorStore";
+import { inHq, isHq } from "../interior/building";
+import { towerVisit } from "../interior/towerVisit";
 import { isWalkableIn, nearestWalkable } from "../interior/interiorWalkable";
 import { layoutFor } from "../interior/layouts";
 import { liftFrame } from "../interior/liftFrame";
@@ -216,11 +218,11 @@ export async function teleportTo(target: TeleportTarget, options: TeleportOption
   // 1. Is there anywhere to go? (Before anything closes: a dimmed dot changes nothing.)
   let level: number | null;
   if (target.kind === "agent") {
-    const found = agentLevel(target.agentId);
+    const found = inHq(() => agentLevel(target.agentId));
     if (typeof found === "string") return stop(found, "unreachable");
     level = found;
   } else {
-    const found = placeLanding(target.placeId);
+    const found = inHq(() => placeLanding(target.placeId));
     if (typeof found === "string") return stop(found, "unreachable");
     level = found.level;
   }
@@ -229,6 +231,11 @@ export async function teleportTo(target: TeleportTarget, options: TeleportOption
   const blocked = await clearTheWay();
   if (!mine()) return { status: "cancelled" };
   if (blocked) return stop(blocked, "blocked");
+  // Every place on the map is in the HQ or outdoors: out of a department's tower first.
+  if (!isHq()) {
+    if (towerVisit.get().busy) return stop("Wait for the doors, then try again.", "blocked");
+    towerVisit.leaveNow();
+  }
 
   // 3. The floor must be there before the player is.
   if (level !== null) {
@@ -270,7 +277,7 @@ export async function teleportTo(target: TeleportTarget, options: TeleportOption
     deskStore.clearBadge(landing.level);
   }
   playerControl.place = { x: wx, z: wz, yaw: wyaw, ...(landing.cam === undefined ? {} : { cam: indoors ? localYawToWorld(landing.cam) : landing.cam }) };
-  if (dust) mapUi.burst({ x: wx, y: landing.level === null ? surfaceHeight(wx, wz) : floorY(landing.level, HQ.baseY), z: wz }, "land");
+  if (dust) mapUi.burst({ x: wx, y: landing.level === null ? surfaceHeight(wx, wz) : floorY(landing.level, frameLot().baseY), z: wz }, "land");
 
   // 6. The map closes and the player has control.
   if (!options.keepTablet) hubUi.close();

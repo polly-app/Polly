@@ -112,7 +112,7 @@ const soffits = new Map<string, BufferGeometry>();
 
 /** The soffit: a dropped band along the glass with a fascia on its inner edge. */
 export function soffitGeometry(plate: Plate, height: number): BufferGeometry {
-  const key = `${plate.index}:${height}`;
+  const key = `${plate.id}:${height}`;
   const hit = soffits.get(key);
   if (hit) return hit;
   const outer = wallLineCorners(plate);
@@ -198,7 +198,7 @@ export function raftGeometry(layout: FloorLayout, height: number): { slats: Buff
 const columns = new Map<string, BufferGeometry>();
 
 export function columnGeometry(plate: Plate, height: number): BufferGeometry {
-  const key = `${plate.index}:${height}`;
+  const key = `${plate.id}:${height}`;
   const hit = columns.get(key);
   if (hit) return hit;
   const parts = columnCentres(plate).map(({ x, z, yaw }) =>
@@ -222,7 +222,7 @@ const cladding = new Map<string, CoreCladding>();
 
 /** The Core's cladding for a plate and a clear height. */
 export function coreCladding(plate: Plate, height: number, doorTop: number): CoreCladding {
-  const key = `${plate.index}:${height}:${doorTop}`;
+  const key = `${plate.id}:${height}:${doorTop}`;
   const hit = cladding.get(key);
   if (hit) return hit;
   const f: LiftFrame = liftFrameFor(plate);
@@ -300,7 +300,7 @@ const coreBodies = new Map<string, BufferGeometry>();
 
 /** The Core's blocks (from `coreBlockers`) as one merged geometry, resting on y = 0. */
 export function coreGeometry(plate: Plate, blocks: readonly { rect: Rect; height: number }[]): BufferGeometry {
-  const key = `${plate.index}:${blocks[0]?.height ?? 0}`;
+  const key = `${plate.id}:${blocks[0]?.height ?? 0}`;
   const hit = coreBodies.get(key);
   if (hit) return hit;
   const g = merge(blocks.map(({ rect, height }) => box(rect.x0, rect.x1, 0, height, rect.z0, rect.z1)))!;

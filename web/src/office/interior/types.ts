@@ -21,7 +21,12 @@ export type SpecialZoneId =
   | "library"
   | "assistant"
   | "bar"
-  | "common";
+  | "common"
+  // A department tower's floors (deptLayouts.ts).
+  | "review"
+  | "studio"
+  | "worktable"
+  | "reception";
 export type CellId = GridCellId | SpecialZoneId;
 export type ZoneType =
   | "open"

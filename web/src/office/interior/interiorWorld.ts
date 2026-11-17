@@ -4,7 +4,7 @@
 
 import type { World } from "../explore/movement";
 import { floorY } from "./dimensions";
-import { HQ, worldToLocal } from "./hqFrame";
+import { frameLot, worldToLocal } from "./hqFrame";
 import { interiorSession } from "./interiorStore";
 import { isInteriorWalkable } from "./interiorWalkable";
 
@@ -13,5 +13,5 @@ export const interiorWorld: World = {
     const [lx, lz] = worldToLocal(x, z);
     return isInteriorWalkable(lx, lz, interiorSession.level, interiorSession.seed);
   },
-  groundHeight: () => floorY(interiorSession.level, HQ.baseY),
+  groundHeight: () => floorY(interiorSession.level, frameLot().baseY),
 };

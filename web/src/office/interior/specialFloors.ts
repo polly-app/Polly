@@ -1,8 +1,8 @@
 // The three plate shells of the HQ and the two special floors in its upper tiers: the Amenity
 // floor (level 26, Plate_1) and the CEO office (level 27, Plate_2). Also the per-level row lookup
-// that `floorY` and `ceilingY` use. Pure: imports only the facade grid, so Node can load it.
+// that `floorY` and `ceilingY` use (in the current building, see building.ts). Pure.
 
-import { HQ_GRID } from "../world/hqGrid";
+import { currentBuilding, isHq, type Plate, PLATES } from "./building";
 import type { Rect } from "./types";
 
 export const AMENITY_LEVEL = 26;
@@ -13,41 +13,21 @@ export const isSpecialLevel = (l: number): l is SpecialLevel => l === AMENITY_LE
 /** The highest level this module knows. Levels 0 to 25 are the lobby and the office floors. */
 const TOP_LEVEL = CEO_LEVEL;
 
-export type Plate = {
-  index: 0 | 1 | 2;
-  /** Half width of the square the octagon is cut from, at the glass line. */
-  half: number;
-  /** Glass-line limit on |x| + |z|. Always `2 * half - chamfer`. */
-  diag: number;
-  chamfer: number;
-  /** Distance from the HQ axis to the farthest vertex: `hypot(half, half - chamfer)`. */
-  radius: number;
-  /** Height range above `baseY` that the tier covers, in metres. */
-  y0: number;
-  y1: number;
-};
-
-const plate = (index: 0 | 1 | 2, half: number, diag: number, chamfer: number, y0: number, y1: number): Plate => ({
-  index,
-  half,
-  diag,
-  chamfer,
-  radius: Math.hypot(half, half - chamfer),
-  y0,
-  y1,
-});
-
-/** Plate_0 is the lowest tier (34 m), Plate_1 the middle (27.2 m), Plate_2 the top (20.4 m). */
-export const PLATES: readonly [Plate, Plate, Plate] = [
-  plate(0, 17, 27, 7, 0, 110.2),
-  plate(1, 13.6, 21.7, 5.5, 110.2, 159.6),
-  plate(2, 10.2, 16.4, 4.0, 159.6, 190),
-];
+export type { Plate } from "./building";
+export { PLATES };
 
 const isLevel = (level: number): boolean => Number.isInteger(level) && level >= 0 && level <= TOP_LEVEL;
 
-/** The plate shell of a level: Plate_0 for 0 to 25, Plate_1 for 26, Plate_2 for 27. */
+/**
+ * The plate shell of a level: Plate_0 for 0 to 25, Plate_1 for 26, Plate_2 for 27. In a department's
+ * tower (see building.ts), its one compact plate for every level up to its top.
+ */
 export function plateFor(level: number): Plate {
+  const b = currentBuilding();
+  if (!isHq(b)) {
+    if (!Number.isInteger(level) || level < 0 || level > b.maxLevel) throw new RangeError(`plateFor: level ${level} is not an integer in 0..${b.maxLevel}`);
+    return b.plates[0];
+  }
   if (!isLevel(level)) throw new RangeError(`plateFor: level ${level} is not an integer in 0..${TOP_LEVEL}`);
   return level === AMENITY_LEVEL ? PLATES[1] : level === CEO_LEVEL ? PLATES[2] : PLATES[0];
 }
@@ -58,12 +38,20 @@ export function plateFor(level: number): Plate {
  * the lowest rows that start at or above their plate's lower tier boundary.
  */
 export function slabRow(level: number): number {
+  const b = currentBuilding();
+  if (!isHq(b)) {
+    if (!Number.isInteger(level) || level < 1 || level > b.maxLevel) throw new RangeError(`slabRow: level ${level} is not an integer in 1..${b.maxLevel}`);
+    return level - 1;
+  }
   if (!isLevel(level) || level < 1) throw new RangeError(`slabRow: level ${level} is not an integer in 1..${TOP_LEVEL}`);
   return level === AMENITY_LEVEL ? 26 : level === CEO_LEVEL ? 38 : level - 1;
 }
 
 /** Height above `baseY` where the facade row of a level starts. */
-export const rowStart = (level: number): number => HQ_GRID.lobbyH + slabRow(level) * HQ_GRID.floorH;
+export const rowStart = (level: number): number => {
+  const g = currentBuilding().grid;
+  return g.lobbyH + slabRow(level) * g.floorH;
+};
 
 /** The word the tablet shows for a special floor, else null. */
 export function specialLabel(level: number): string | null {

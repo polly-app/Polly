@@ -14,6 +14,7 @@ import { useAmenity } from "../interior/amenityStore";
 import { useDeskState } from "../interior/deskStore";
 import { worldToLocal, worldYawToLocal } from "../interior/hqFrame";
 import { interiorSession, useInterior } from "../interior/interiorStore";
+import { isHq } from "../interior/building";
 import { useRoster } from "../interior/roster";
 import { useTeams } from "../teams/teamsStore";
 import { findSpawn } from "../explore/walkable";
@@ -49,8 +50,10 @@ type Player = { level: number | null; x: number; z: number; yaw: number };
 /** The player, rounded so standing still changes nothing. */
 function readPlayer(): Player {
   const q = (v: number, step: number) => Math.round(v / step) * step;
+  // In a department's tower the player is shown on the island, at the tower: the map's floors are the HQ's.
+  const inHq = interiorSession.active && isHq();
   return {
-    level: interiorSession.active ? interiorSession.level : null,
+    level: inHq ? interiorSession.level : null,
     x: q(playerPose.x, interiorSession.active ? 0.25 : 1),
     z: q(playerPose.z, interiorSession.active ? 0.25 : 1),
     yaw: q(playerPose.yaw, Math.PI / 36),

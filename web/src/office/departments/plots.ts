@@ -2,6 +2,7 @@
 // tower; the tower itself is not changed, it gets the department's dressing (banners, a sign at its
 // entrance, a landmark on its forecourt). Island data, derived from the city's lots. Pure.
 
+import { towerHasInterior } from "../interior/building";
 import { type Lot, LOTS, lotPoint } from "../world/city";
 import type { Department } from "./types";
 
@@ -17,6 +18,12 @@ export type Plot = {
   /** What the catalog and the sign call it. */
   name: string;
   lot: Lot;
+  /**
+   * Whether a department in it can be walked into (interior/building.ts): the chamfered and stepped
+   * towers wide enough for a compact plate. Only these are offered to a new department; a round or
+   * terraced tower is not (a round shaft, or a front far from any plate that fits).
+   */
+  interior: boolean;
 };
 
 const COMPASS = ["north", "north-east", "east", "south-east", "south", "south-west", "west", "north-west"];
@@ -35,8 +42,12 @@ export const PLOTS: readonly Plot[] = LOTS.filter((lot) => lot.style !== "hq").m
     door: { x: dx, z: dz },
     name: `${STYLE_WORD[lot.style] ?? "Tower"}, ${bearing(lot.x, lot.z)} · ${Math.round(lot.height)} m`,
     lot,
+    interior: towerHasInterior(lot),
   };
 });
+
+/** The towers a new department may move into: those it can be walked into. */
+export const OFFERED_PLOTS: readonly Plot[] = PLOTS.filter((p) => p.interior);
 
 export const plotById = (id: string): Plot | undefined => PLOTS.find((p) => p.id === id);
 
@@ -45,6 +56,9 @@ export function freePlots(departments: readonly Pick<Department, "plotId">[], pl
   const taken = new Set(departments.map((d) => d.plotId));
   return plots.filter((p) => !taken.has(p.id));
 }
+
+/** Offered towers no department has moved into (what New department lists). */
+export const freeTowers = (departments: readonly Pick<Department, "plotId">[]): Plot[] => freePlots(departments, OFFERED_PLOTS);
 
 /** The tower whose entrance is within `reach` metres of (x, z), nearest first, or null. */
 export function nearestPlot(x: number, z: number, reach: number, plots: readonly Plot[] = PLOTS): Plot | null {

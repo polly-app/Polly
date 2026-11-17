@@ -19,7 +19,7 @@ const caps = new Map<string, ShapeGeometry>();
 
 /** The floor (`up`) or ceiling (`down`) cap of a plate: its wall octagon, in the plane y = 0. */
 export function octagonPlate(plate: Plate, facing: "up" | "down"): ShapeGeometry {
-  const key = `${plate.index}:${facing}`;
+  const key = `${plate.id}:${facing}`;
   let g = caps.get(key);
   if (!g) {
     const pts = wallLineCorners(plate);
@@ -40,7 +40,7 @@ const sills = new Map<string, BufferGeometry | null>();
  * face (the CEO office's Big_Window) has no sill. Returns null when there is nothing to draw.
  */
 export function sillGeometry(plate: Plate, skipFront: boolean): BufferGeometry | null {
-  const key = `${plate.index}:${skipFront}`;
+  const key = `${plate.id}:${skipFront}`;
   if (sills.has(key)) return sills.get(key) ?? null;
   const corners = wallLineCorners(plate);
   const parts: BufferGeometry[] = [];
@@ -65,6 +65,37 @@ export function sillGeometry(plate: Plate, skipFront: boolean): BufferGeometry |
   for (const p of parts) p.dispose();
   sills.set(key, merged);
   return merged;
+}
+
+const curtains = new Map<string, BufferGeometry>();
+
+/**
+ * A department tower's own curtain glass along the wall line, from y = 0 to `height`, as thin
+ * panes (both faces). The HQ's plates need none: its facade is the glass. With `doorHalf` the front
+ * face keeps a doorway that wide open in the middle (a tower's lobby).
+ */
+export function curtainGeometry(plate: Plate, height: number, doorHalf = 0): BufferGeometry {
+  const key = `${plate.id}:${height}:${doorHalf}`;
+  let g = curtains.get(key);
+  if (!g) {
+    const corners = wallLineCorners(plate);
+    const spans: [number, number, number, number][] = [];
+    for (let k = 0; k < 8; k++) {
+      const [ax, az] = corners[k];
+      const [bx, bz] = corners[(k + 1) % 8];
+      // Edge 4 is the front face, from +x to -x at z = +half.
+      if (k === 4 && doorHalf > 0) {
+        spans.push([ax, az, doorHalf, bz], [-doorHalf, az, bx, bz]);
+      } else spans.push([ax, az, bx, bz]);
+    }
+    const parts = spans.map(([ax, az, bx, bz]) =>
+      new BoxGeometry(Math.hypot(bx - ax, bz - az), height, 0.012).rotateY(-Math.atan2(bz - az, bx - ax)).translate((ax + bx) / 2, height / 2, (az + bz) / 2),
+    );
+    g = mergeGeometries(parts) as BufferGeometry;
+    for (const p of parts) p.dispose();
+    curtains.set(key, g);
+  }
+  return g;
 }
 
 /** Glass partitions: mullion spacing limit, frame sizes and the frosted bands at eye height. */

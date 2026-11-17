@@ -91,7 +91,7 @@ const cache = new Map<string, CabinParts>();
  * doors `doorTop` high and leaves `leafT` thick sliding in the middle of the front wall.
  */
 export function cabinParts(plate: Plate, clear: number, doorTop: number, leafT: number): CabinParts {
-  const key = `${plate.index}:${clear}:${doorTop}:${leafT}`;
+  const key = `${plate.id}:${clear}:${doorTop}:${leafT}`;
   const hit = cache.get(key);
   if (hit) return hit;
   const { cabin: c, cabinFrontZ, doorHalf } = liftFrameFor(plate);

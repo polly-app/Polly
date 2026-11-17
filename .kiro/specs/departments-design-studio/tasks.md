@@ -96,22 +96,22 @@ Needs `teams-and-floors` and `connected-apps` finished. Order: read and confirm,
   - [x] 8.2 People near the door: the residents stand by the entrance, with the office's own characters
     - _Requirements: 2.4_
 
-- [ ] 9. Inside a department tower (read and plan first)
+- [x] 9. Inside a department tower (read and plan first)
   - [x] 9.1 Read the interior code; check where the HQ shell fits in each tower; write the findings and the plan into `design.md`
     - _Requirements: 6.1, 6.5_
-  - [ ] 9.2 A "current building" for the interior, with the HQ as the default and HQ behaviour unchanged
+  - [x] 9.2 A "current building" for the interior, with the HQ as the default and HQ behaviour unchanged
     - Frame, entrance, store, camera and obstacles follow the building the player is in; one interior live at a time
     - _Requirements: 6.1_
-  - [ ] 9.3 Walk into a taken tower through its front door; lobby, lift and floors as in the HQ
+  - [x] 9.3 Walk into a taken tower through its front door; lobby, lift and floors as in the HQ
     - _Requirements: 6.1_
-  - [ ] 9.4 The department's palette and furniture dressing, from its config; both themes; HQ bakes reused
+  - [x] 9.4 The department's palette and furniture dressing, from its config; both themes; HQ bakes reused
     - _Requirements: 6.2, 6.6_
 
-- [ ] 10. The studio's wall screen
-  - [ ] 10.1 A wall screen on every studio floor showing the canvas, redrawn only on change
+- [x] 10. The studio's wall screen
+  - [x] 10.1 A wall screen on every studio floor showing the canvas, redrawn only on change
     - _Requirements: 6.3_
   - [x] 10.2 Walk-up prompt and a full-screen canvas over the 3D (the tablet's canvas, Esc closes)
     - _Requirements: 6.4_
-  - [ ] 10.3 Benchmark: enter and ride the lift in a department tower and in the HQ; checks
+  - [x] 10.3 Benchmark: enter and ride the lift in a department tower and in the HQ; checks
     - _Requirements: 6.6_
 

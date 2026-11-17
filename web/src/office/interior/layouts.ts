@@ -3,6 +3,8 @@
 // (the Amenity floor and the CEO office): all three ignore the seed. Levels 1 to 25 are the
 // office floors, each `layoutFloor(seed + level, level)`, so one seed gives the whole building.
 
+import { buildingKey, currentBuilding, isHq } from "./building";
+import { deptLayout } from "./deptLayouts";
 import { layoutFloor, validateOfficeLayout } from "./layout";
 import { lobbyLayout } from "./lobby";
 import { CEO_LEVEL, isSpecialLevel } from "./specialFloors";
@@ -11,6 +13,8 @@ import type { FloorLayout } from "./types";
 
 /** Violations of a layout, as readable messages. The lobby is hand-checked by its tests. */
 export function validateLayout(layout: FloorLayout): string[] {
+  // A department tower's floors are checked by their own tests (deptLayouts.test.ts).
+  if (!isHq()) return [];
   if (isSpecialLevel(layout.level)) return validateSpecialLayout(layout);
   return layout.level >= 1 ? validateOfficeLayout(layout) : [];
 }
@@ -31,6 +35,17 @@ const specials = new Map<number, FloorLayout>();
  * `RangeError` unless `level` is an integer in 0 to 27.
  */
 export function layoutFor(level: number, seed: number): FloorLayout {
+  const b = currentBuilding();
+  if (!isHq(b)) {
+    // A department's tower: its own compact floors, no seed.
+    const key = `${buildingKey(b)}${level}`;
+    const hit = memo.get(key);
+    if (hit) return hit;
+    const layout = deptLayout(b, level);
+    if (memo.size >= MEMO_LIMIT) memo.clear();
+    memo.set(key, layout);
+    return layout;
+  }
   if (!Number.isInteger(level) || level < 0 || level > CEO_LEVEL) {
     throw new RangeError(`layoutFor: level ${level} is not an integer in 0..${CEO_LEVEL}`);
   }
@@ -46,7 +61,7 @@ export function layoutFor(level: number, seed: number): FloorLayout {
     }
     return layout;
   }
-  const key = level === 0 ? "lobby" : `${seed}:${level}`;
+  const key = buildingKey() + (level === 0 ? "lobby" : `${seed}:${level}`);
   const hit = memo.get(key);
   if (hit) return hit;
   const layout = level === 0 ? lobbyLayout() : layoutFloor(seed + level, level);

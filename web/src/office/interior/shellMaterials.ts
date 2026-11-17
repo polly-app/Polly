@@ -3,6 +3,7 @@
 // ceiling and the glass are lit by the soft room light from every side, not only by the two
 // lights (a downward-facing ceiling otherwise shows the outdoor ground colour).
 
+import { lookKey } from "./building";
 import { CanvasTexture, Color, DoubleSide, MeshBasicMaterial, MeshStandardMaterial, RepeatWrapping, SRGBColorSpace } from "three";
 import { mulberry32 } from "../world/noise";
 import { paletteFor } from "./palette";
@@ -147,7 +148,7 @@ function build(theme: Theme, kind: ShellMaterial): MeshStandardMaterial | MeshBa
 
 /** The shell material of a kind in a theme. One per (theme, kind), kept for the session. */
 export function shellMaterial(theme: Theme, kind: ShellMaterial): MeshStandardMaterial | MeshBasicMaterial {
-  const key = `${theme}:${kind}`;
+  const key = `${lookKey(theme)}:${kind}`;
   let m = cache.get(key);
   if (!m) {
     m = build(theme, kind);
