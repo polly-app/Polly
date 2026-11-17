@@ -39,8 +39,8 @@ import { type CameraTarget, interiorSession } from "../interior/interiorStore";
 import { LOTS, lotPoint } from "../world/city";
 import { raycastBuildings } from "../world/colliders";
 
-/** Where the player stands, shared with the world-view orbit target. */
-export const playerPose = { x: 0, y: 0, z: 0 };
+/** Where the player stands and the way it faces, shared with the world-view orbit target and the map. */
+export const playerPose = { x: 0, y: 0, z: 0, yaw: 0 };
 
 /**
  * Lets other code take hold of the player: the HQ interior locks input during a lift ride, moves
@@ -50,7 +50,8 @@ export const playerPose = { x: 0, y: 0, z: 0 };
 export const playerControl: {
   /** True: keyboard input and mouse look are ignored. */
   locked: boolean;
-  place: { x: number; z: number; yaw: number } | null;
+  /** `cam`: the camera's yaw after the placement, when it should not sit straight behind the player. */
+  place: { x: number; z: number; yaw: number; cam?: number } | null;
   glide: { x: number; z: number; yaw: number; duration: number } | null;
 } = { locked: false, place: null, glide: null };
 
@@ -240,7 +241,7 @@ export function Explorer() {
       s.vy = 0;
       s.grounded = true;
       visualY.current = s.y;
-      rig.current = { ...rig.current, yaw: placed.yaw };
+      rig.current = { ...rig.current, yaw: placed.cam ?? placed.yaw };
       follow.current.initialised = false; // snap the camera, don't sweep it across the room
     }
     const asked = control.glide;
@@ -298,6 +299,7 @@ export function Explorer() {
     playerPose.x = s.x;
     playerPose.y = s.y;
     playerPose.z = s.z;
+    playerPose.yaw = s.yaw;
 
     // --- Camera ------------------------------------------------------------------------------
     const f = flight.current;

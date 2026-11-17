@@ -18,6 +18,7 @@ import { useCharacterState } from "../characters/store";
 import { playerPose } from "../explore/Explorer";
 import { mulberry32 } from "../world/noise";
 import { AgentBrain, type AgentClip, createClaims } from "./agentBehavior";
+import { liveAgents } from "./agentPoses";
 import { agentLevel, useDeskState } from "./deskStore";
 import { floorY } from "./dimensions";
 import { worldToLocal } from "./hqFrame";
@@ -146,6 +147,14 @@ function FloorAgents({ layout, shown }: { layout: FloorLayout; shown: boolean })
     },
     [],
   );
+  // The brains that drive the characters on screen are readable from outside (agentPoses.ts):
+  // the map shows where each agent is, and its teleport lands next to them.
+  useEffect(() => {
+    for (const [id, brain] of current) liveAgents.set(id, { level, brain });
+    return () => {
+      for (const [id, brain] of current) if (liveAgents.get(id)?.brain === brain) liveAgents.delete(id);
+    };
+  });
 
   return (
     <group>

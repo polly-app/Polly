@@ -19,6 +19,7 @@ import { hubKey } from "./hubKeys";
 import { chiefOf } from "./hubState";
 import { hubStore, useHub } from "./hubStore";
 import { hubUi, useHubUi } from "./hubUi";
+import { mapKeyDown } from "../map/mapKeyDown";
 import { NeedsYouTab } from "./NeedsYouTab";
 import { PeopleTab } from "./PeopleTab";
 import { ScreenTitle, TabDock } from "./ScreenChrome";
@@ -51,6 +52,8 @@ export function HubOverlay() {
       // The apps screens (Settings) move focus with the arrows; they take their keys first.
       if (appsKey(e, now.open, now.tab)) return;
       const editable = isEditable(e.target) || isEditable(document.activeElement);
+      // The map's keys (office/map): G, M, and on the Map tab the arrows and Enter.
+      if (mapKeyDown(e, editable)) return;
       const result = hubKey({
         code: e.code,
         modified: e.metaKey || e.ctrlKey,

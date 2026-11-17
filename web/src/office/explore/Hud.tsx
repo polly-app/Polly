@@ -181,6 +181,14 @@ function ControlsCard({ mode }: { mode: Mode }) {
             <Key>C</Key>
             <span>World view</span>
           </li>
+          <li>
+            <Key>G</Key>
+            <span>Go to who needs you</span>
+          </li>
+          <li>
+            <Key>M</Key>
+            <span>Map</span>
+          </li>
         </ul>
       ) : (
         <ul>

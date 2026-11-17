@@ -160,6 +160,12 @@ export function SettingsTab() {
           <span>
             <kbd className="hub-kbd">T</kbd> talk
           </span>
+          <span>
+            <kbd className="hub-kbd">G</kbd> go to who needs you next
+          </span>
+          <span>
+            <kbd className="hub-kbd">M</kbd> map
+          </span>
         </p>
       </section>
     </div>

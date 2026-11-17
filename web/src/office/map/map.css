@@ -1,0 +1,836 @@
+/* The Map tab and the map's bits over the world, in the Sticker + Puffy look (ui/puffy.css).
+   Every colour is a --pf-* or --polly-* token, or a mix of them: the --map-* names below are the
+   map's own paints, mixed from the tokens, so the Halloween theme (which swaps --pf-*) turns the
+   island to night without a rule of its own. Nothing here redefines a shared token. */
+
+.map-root,
+.map-overlay {
+  --map-sea: color-mix(in srgb, var(--polly-blue) 56%, var(--pf-card));
+  --map-sea-deep: color-mix(in srgb, var(--polly-blue) 82%, var(--pf-card));
+  --map-shallows: color-mix(in srgb, var(--polly-blue) 30%, var(--pf-card));
+  --map-sand: color-mix(in srgb, var(--polly-yellow) 42%, var(--pf-card));
+  --map-grass: color-mix(in srgb, color-mix(in srgb, var(--polly-lime) 46%, var(--pf-good)) 62%, var(--pf-card));
+  --map-woods: color-mix(in srgb, var(--pf-good) 80%, var(--polly-ink));
+  --map-woods-lit: color-mix(in srgb, var(--pf-good) 78%, var(--polly-lime));
+  --map-road: color-mix(in srgb, var(--pf-card) 92%, var(--pf-ink));
+  --map-road-edge: color-mix(in srgb, var(--polly-ink) 26%, transparent);
+  --map-plaza: var(--pf-card-2);
+  --map-lot: color-mix(in srgb, var(--polly-lilac) 78%, var(--pf-card));
+  --map-shade: color-mix(in srgb, var(--polly-ink) 30%, transparent);
+  --map-idle: var(--polly-blue);
+  --map-working: var(--pf-good);
+  --map-needs: var(--pf-warn);
+  --map-stuck: var(--pf-bad);
+  --map-offline: var(--pf-muted);
+}
+
+/* --- The tab ---------------------------------------------------------------------------------- */
+.map-root {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1.04fr) minmax(408px, 1fr);
+  grid-template-rows: minmax(0, 1fr) auto;
+  gap: 12px 18px;
+  height: 100%;
+  min-height: 400px;
+  box-sizing: border-box;
+  color: var(--pf-ink);
+}
+:where(.map-root, .map-overlay) button {
+  font: inherit;
+  color: inherit;
+}
+
+/* --- The island ------------------------------------------------------------------------------- */
+.map-island {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-height: 0;
+  border-radius: var(--pf-r-lg);
+  background: radial-gradient(120% 120% at 50% 45%, var(--map-sea) 0%, var(--map-sea-deep) 100%);
+  box-shadow: var(--pf-card-shadow);
+  overflow: hidden;
+  container-type: size;
+}
+.map-island-frame {
+  position: relative;
+  width: min(100cqw, 100cqh);
+  aspect-ratio: 1;
+  /* The island leaves a rim of open sea in its square; this brings it closer. */
+  scale: 1.07;
+}
+.map-art {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.map-art-shallows {
+  fill: var(--map-shallows);
+}
+.map-art-sand {
+  fill: var(--map-sand);
+  stroke: var(--pf-card);
+  stroke-width: 5;
+  stroke-linejoin: round;
+}
+.map-art-grass {
+  fill: var(--map-grass);
+}
+.map-art-woods circle {
+  fill: var(--map-woods);
+}
+.map-art-woods-lit circle {
+  fill: var(--map-woods-lit);
+}
+.map-art-lot-shadows > * {
+  fill: var(--map-shade);
+  opacity: 0.55;
+}
+.map-art-road-edge path,
+.map-art-road path {
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.map-art-road-edge path {
+  stroke: var(--map-road-edge);
+}
+.map-art-road path {
+  stroke: var(--map-road);
+}
+.map-art-plaza {
+  fill: var(--map-plaza);
+  stroke: var(--pf-card);
+  stroke-width: 4;
+}
+.map-art-plaza-ring {
+  fill: none;
+  stroke: var(--map-road-edge);
+  stroke-width: 3;
+  stroke-dasharray: 2 10;
+  stroke-linecap: round;
+}
+.map-art-lots > * {
+  fill: var(--map-lot);
+  stroke: var(--pf-card);
+  stroke-width: 3.5;
+  stroke-linejoin: round;
+}
+.map-art-hq-shadow {
+  fill: var(--map-shade);
+}
+.map-art-hq {
+  fill: var(--pf-accent);
+  stroke: var(--pf-card);
+  stroke-width: 5;
+  stroke-linejoin: round;
+}
+.map-art-door {
+  fill: var(--pf-hi);
+  stroke: var(--pf-card);
+  stroke-width: 2.5;
+}
+
+/* Places on the island: white sticker pills with a tail to their spot. */
+.map-pin {
+  position: absolute;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 30px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--pf-card);
+  box-shadow: var(--pf-btn-shadow);
+  font-weight: 800;
+  font-size: 13px;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: scale 0.14s var(--pf-ease);
+}
+.map-root .map-pin {
+  color: var(--pf-ink);
+}
+.map-pin::after {
+  content: "";
+  position: absolute;
+  width: 10px;
+  height: 10px;
+  background: var(--pf-card);
+  rotate: 45deg;
+}
+.map-pin-hq {
+  translate: -50% calc(-100% - 24px);
+}
+.map-pin-hq::after {
+  left: calc(50% - 5px);
+  bottom: -4px;
+}
+.map-pin-plaza {
+  translate: 16px -50%;
+}
+.map-pin-plaza::after {
+  left: -4px;
+  top: calc(50% - 5px);
+}
+.map-pin:hover {
+  scale: 1.06;
+}
+.map-pin-count {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 8px 3px 6px;
+  margin-right: -6px;
+  border-radius: 999px;
+  background: var(--pf-card-2);
+  font-size: 15px;
+}
+
+/* The player. */
+.map-you {
+  position: absolute;
+  z-index: 4;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  translate: -50% -50%;
+  pointer-events: none;
+  filter: drop-shadow(0 3px 4px var(--map-shade));
+}
+.map-you::before {
+  content: "";
+  position: absolute;
+  inset: -7px;
+  border-radius: 50%;
+  border: 2.5px solid var(--pf-accent);
+  opacity: 0;
+  animation: map-ping 1.8s ease-out infinite;
+}
+.map-you-disc {
+  fill: var(--pf-card);
+  stroke: var(--pf-accent);
+  stroke-width: 2;
+}
+.map-you-arrow {
+  fill: var(--pf-accent);
+}
+/* Inside the HQ: a ring round it on the island; the arrow is on the floor. */
+.map-you-inside {
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  border: 3px solid var(--pf-card);
+  filter: none;
+}
+@keyframes map-ping {
+  0% {
+    scale: 0.6;
+    opacity: 0.9;
+  }
+  100% {
+    scale: 1.5;
+    opacity: 0;
+  }
+}
+
+.map-legend {
+  position: absolute;
+  left: 14px;
+  right: 14px;
+  bottom: 14px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  pointer-events: none;
+}
+.map-legend li {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 26px;
+  padding: 0 10px 0 7px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--pf-card) 88%, transparent);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+/* --- State signs: a shape and a colour each ---------------------------------------------------- */
+.map-sign {
+  flex: none;
+  display: block;
+  fill: var(--map-idle);
+  stroke: none;
+}
+.map-sign-line {
+  fill: none;
+  stroke: var(--map-idle);
+  stroke-width: 2.8;
+}
+.map-sign-dash {
+  stroke-width: 2.2;
+  stroke-dasharray: 2.6 2.2;
+}
+.map-sign[data-state="working"] {
+  fill: var(--map-working);
+}
+.map-sign[data-state="working"] .map-sign-line {
+  stroke: var(--map-working);
+}
+.map-sign[data-state="needs_you"] {
+  fill: var(--map-needs);
+}
+.map-sign[data-state="stuck"] {
+  fill: var(--map-stuck);
+}
+.map-sign[data-state="offline"] .map-sign-line {
+  stroke: var(--map-offline);
+}
+
+/* --- The tower -------------------------------------------------------------------------------- */
+.map-tower {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  gap: 10px;
+  min-height: 0;
+}
+.map-tower-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 2px 4px 0;
+}
+.map-tower-title {
+  margin: 0;
+  font: 400 30px/1 var(--pf-display);
+}
+.map-tower-sub {
+  margin: 6px 0 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--pf-muted);
+}
+.map-next {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 40px;
+  padding: 0 14px 0 10px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--pf-card);
+  box-shadow: var(--pf-btn-shadow);
+  font-weight: 700;
+  font-size: 13.5px;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: transform 0.14s var(--pf-ease);
+}
+.map-root .map-next {
+  color: var(--pf-muted);
+}
+.map-next[data-waiting] {
+  background: var(--pf-cta);
+  box-shadow: var(--pf-go-shadow);
+}
+.map-root .map-next[data-waiting] {
+  color: var(--pf-cta-ink);
+}
+.map-next:hover {
+  transform: translateY(-1px) scale(1.02);
+}
+
+.map-stack {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 4px 4px 10px;
+  list-style: none;
+  overflow: auto;
+}
+.map-floor {
+  position: relative;
+  /* Rows grow to fill a short stack and shrink to their least height in a tall one, which scrolls. */
+  flex: 1 0 76px;
+  max-height: 104px;
+  box-sizing: border-box;
+  display: grid;
+  grid-template-columns: 146px minmax(0, 1fr);
+  align-items: center;
+  gap: 10px;
+  padding: 6px 8px 6px 6px;
+  border-radius: 22px;
+  background: var(--pf-card);
+  box-shadow: var(--pf-btn-shadow);
+  transition: transform 0.14s var(--pf-ease);
+}
+.map-floor:hover {
+  transform: translateY(-1px);
+}
+.map-floor[data-here] {
+  box-shadow:
+    var(--pf-btn-shadow),
+    0 0 0 3px color-mix(in srgb, var(--pf-accent) 60%, transparent);
+}
+.map-floor-hit {
+  position: absolute;
+  inset: 0;
+  border: 0;
+  border-radius: inherit;
+  background: none;
+  cursor: pointer;
+}
+.map-floor-label {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  pointer-events: none;
+}
+.map-floor-num {
+  flex: none;
+  width: 40px;
+  text-align: center;
+  font-size: 28px;
+  color: var(--pf-accent);
+}
+.map-floor-text {
+  display: grid;
+  min-width: 0;
+}
+.map-floor-name {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  font-weight: 800;
+  font-size: 14px;
+  line-height: 1.15;
+  letter-spacing: -0.01em;
+}
+.map-floor-meta {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 16px;
+  overflow: hidden;
+  white-space: nowrap;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--pf-muted);
+}
+.map-strip {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  align-self: stretch;
+  min-height: 64px;
+  pointer-events: none;
+}
+/* The floor seen from above: the lift at the top edge, the front at the bottom. */
+.map-plate {
+  position: relative;
+  height: 100%;
+  container-type: inline-size;
+}
+.map-plate::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: color-mix(in srgb, var(--pf-card-2) 82%, var(--pf-accent) 9%);
+  /* The tower's floors are squares with the corners cut. */
+  clip-path: polygon(14px 0, calc(100% - 14px) 0, 100% 14px, 100% calc(100% - 14px), calc(100% - 14px) 100%, 14px 100%, 0 calc(100% - 14px), 0 14px);
+}
+.map-plate-lift,
+.map-plate-door {
+  position: absolute;
+  left: 50%;
+  width: 24px;
+  height: 6px;
+  translate: -50% 0;
+  background: color-mix(in srgb, var(--pf-ink) 20%, transparent);
+}
+.map-plate-lift {
+  top: 0;
+  border-radius: 0 0 6px 6px;
+}
+.map-plate-door {
+  bottom: 0;
+  border-radius: 6px 6px 0 0;
+  background: var(--pf-hi);
+}
+.map-more {
+  position: absolute;
+  right: 5px;
+  bottom: 4px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: var(--pf-card);
+  font-size: 11px;
+  font-weight: 800;
+  color: var(--pf-muted);
+}
+
+/* --- Dots ------------------------------------------------------------------------------------- */
+.map-dot {
+  position: absolute;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  translate: -50% -50%;
+  cursor: pointer;
+  pointer-events: auto;
+  transition: scale 0.14s var(--pf-ease);
+}
+.map-dot:not([data-face]) .map-sign {
+  filter: drop-shadow(0 0 0.6px var(--pf-card)) drop-shadow(0 0 0.6px var(--pf-card)) drop-shadow(0 1px 1.5px var(--map-shade));
+}
+/* A face is as large as its grid cell allows: eight across the plate, two rows. */
+.map-dot[data-face] {
+  width: clamp(24px, 12.5cqw - 3px, 36px);
+  height: auto;
+  aspect-ratio: 1;
+  border-radius: 11px;
+}
+.map-dot[data-face] .hub-face {
+  width: 100%;
+  height: 100%;
+  border-width: 2px;
+  border-radius: 11px;
+}
+.map-unplaced .map-dot[data-face] {
+  width: 30px;
+}
+.map-dot[data-face][data-state="needs_you"] .hub-face {
+  box-shadow: 0 0 0 2.5px var(--map-needs);
+}
+.map-dot[data-face][data-state="stuck"] .hub-face {
+  box-shadow: 0 0 0 2.5px var(--map-stuck);
+}
+.map-dot-sign {
+  position: absolute;
+  right: -6px;
+  bottom: -6px;
+  display: grid;
+  place-items: center;
+  width: 17px;
+  height: 17px;
+  border-radius: 50%;
+  background: var(--pf-card);
+  box-shadow: 0 1px 3px var(--map-shade);
+}
+.map-dot:hover,
+.map-dot:focus-visible {
+  z-index: 3;
+  scale: 1.16;
+}
+.map-dot[data-state="needs_you"]::after {
+  content: "";
+  position: absolute;
+  inset: -4px;
+  border-radius: inherit;
+  border: 2px solid var(--map-needs);
+  opacity: 0;
+  animation: map-ping 1.6s ease-out infinite;
+  pointer-events: none;
+}
+.map-dot[data-dimmed] {
+  opacity: 0.48;
+  filter: grayscale(1);
+  cursor: help;
+}
+
+.map-unplaced {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 12px;
+  border-radius: 18px;
+  border: 2px dashed color-mix(in srgb, var(--pf-ink) 22%, transparent);
+}
+.map-unplaced-title {
+  flex: none;
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--pf-muted);
+}
+.map-unplaced-dots {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.map-unplaced .map-dot {
+  position: relative;
+  translate: none;
+}
+
+.map-keys {
+  grid-column: 1 / -1;
+  justify-self: center;
+  padding: 8px 16px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--pf-card) 70%, transparent);
+}
+
+/* --- The card over a dot ---------------------------------------------------------------------- */
+.map-card {
+  position: absolute;
+  z-index: 6;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px 10px;
+  width: 268px;
+  box-sizing: border-box;
+  padding: 12px;
+  border-radius: 22px;
+  background: var(--pf-card);
+  box-shadow:
+    var(--pf-card-shadow),
+    0 0 0 1px var(--pf-line);
+  translate: -50% calc(-100% - 12px);
+  animation: map-pop 0.16s var(--pf-ease);
+}
+.map-card[data-below] {
+  translate: -50% 12px;
+}
+.map-card-text {
+  display: grid;
+  min-width: 0;
+}
+.map-card-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 800;
+  font-size: 16px;
+  letter-spacing: -0.01em;
+}
+.map-card-role {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--pf-muted);
+}
+.map-card-doing {
+  grid-column: 1 / -1;
+  margin: 0;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  font-size: 13.5px;
+  font-weight: 500;
+}
+.map-card[data-dimmed] .map-card-doing {
+  color: var(--pf-muted);
+}
+.map-card-go {
+  grid-column: 1 / -1;
+  justify-self: start;
+  height: 36px;
+}
+.map-card-go .hub-kbd,
+.map-next[data-waiting] .hub-kbd,
+.map-prompt .pf-btn .hub-kbd {
+  background: color-mix(in srgb, var(--pf-cta-ink) 22%, transparent);
+  box-shadow: none;
+  color: var(--pf-cta-ink);
+}
+@keyframes map-pop {
+  from {
+    opacity: 0;
+    scale: 0.94;
+  }
+}
+
+/* --- Over the world: messages and the arrival prompt ------------------------------------------- */
+.map-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 60;
+  pointer-events: none;
+  color: var(--pf-ink);
+}
+.map-toasts {
+  position: absolute;
+  top: 18px;
+  left: 50%;
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  width: max-content;
+  max-width: calc(100% - 40px);
+  translate: -50% 0;
+}
+.map-toast {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  box-sizing: border-box;
+  padding: 8px 18px;
+  border-radius: 999px;
+  background: var(--pf-card);
+  box-shadow: var(--pf-btn-shadow), 0 14px 30px -14px var(--map-shade);
+  font-weight: 700;
+  text-align: center;
+  animation: map-drop 0.2s var(--pf-ease);
+}
+.map-spinner {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  border: 2.5px solid color-mix(in srgb, var(--pf-accent) 25%, transparent);
+  border-top-color: var(--pf-accent);
+  animation: map-spin 0.8s linear infinite;
+}
+@keyframes map-drop {
+  from {
+    opacity: 0;
+    translate: 0 -8px;
+  }
+}
+@keyframes map-spin {
+  to {
+    rotate: 360deg;
+  }
+}
+
+.map-prompt {
+  position: absolute;
+  left: 50%;
+  bottom: 88px;
+  width: min(460px, calc(100% - 40px));
+  box-sizing: border-box;
+  padding: 14px 16px 16px;
+  border-radius: var(--pf-r);
+  background: var(--pf-card);
+  box-shadow: var(--pf-card-shadow), 0 0 0 3px color-mix(in srgb, var(--map-needs) 70%, transparent);
+  translate: -50% 0;
+  pointer-events: auto;
+  animation: map-rise 0.22s var(--pf-ease);
+}
+/* By the desk tablet on the top floor the "E" hint is in the same place: sit above it. */
+.map-prompt[data-raised] {
+  bottom: 176px;
+}
+.is-mouse-looking .map-prompt {
+  pointer-events: none;
+}
+.map-prompt header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.map-prompt-who {
+  flex: 1;
+  min-width: 0;
+  font-weight: 600;
+  color: var(--pf-muted);
+}
+.map-prompt-who b {
+  font-weight: 800;
+  color: var(--pf-ink);
+}
+.map-prompt-close {
+  flex: none;
+  width: 30px;
+  height: 30px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--pf-card-2);
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
+}
+.map-overlay .map-prompt-close {
+  color: var(--pf-muted);
+}
+.map-prompt h3 {
+  margin: 10px 0 0;
+  font: 800 17px/1.25 var(--pf-font);
+  letter-spacing: -0.01em;
+}
+.map-prompt p {
+  margin: 4px 0 0;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  font-size: 13.5px;
+  color: var(--pf-muted);
+}
+.map-prompt-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
+}
+.map-prompt-actions .pf-btn,
+.map-prompt-actions .pf-btn-soft {
+  height: 38px;
+}
+.map-overlay .map-prompt-actions .pf-btn {
+  color: var(--pf-cta-ink);
+}
+.map-prompt-open {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+  padding: 0 4px;
+  border: 0;
+  background: none;
+  font-weight: 700;
+  font-size: 13px;
+  cursor: pointer;
+}
+.map-overlay .map-prompt-open {
+  color: var(--pf-muted);
+}
+@keyframes map-rise {
+  from {
+    opacity: 0;
+    translate: -50% 10px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .map-you::before,
+  .map-dot[data-state="needs_you"]::after,
+  .map-spinner,
+  .map-card,
+  .map-toast,
+  .map-prompt {
+    animation: none;
+  }
+  .map-pin,
+  .map-next,
+  .map-floor,
+  .map-dot {
+    transition: none;
+  }
+}
