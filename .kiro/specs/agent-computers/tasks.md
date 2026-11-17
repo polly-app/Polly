@@ -72,8 +72,8 @@ Needs `agents-one-real-agent`, `command-center` and `teams-and-floors` finished.
     - _Requirements: 6.1, 6.2_
 
 - [ ] 7. Checks
-  - [ ] 7.1 `cd backend && uv run ruff check . && uv run pytest`
-  - [ ] 7.2 `cd web && pnpm typecheck && pnpm test`
-  - [ ] 7.3 `make web-build`
+  - [x] 7.1 `cd backend && uv run ruff check . && uv run pytest`
+  - [x] 7.2 `cd web && pnpm typecheck && pnpm test`
+  - [x] 7.3 `make web-build`
   - [ ] 7.4 Manual with a real key and a snapshot: an agent completes a task on its computer, the user logs in for it in its browser and hands back, the computer auto-stops, removing the agent deletes the sandbox, and the Daytona dashboard shows no `polly=1` leftovers
     - _Requirements: 2.1, 2.3, 4.1, 4.2, 4.3_
