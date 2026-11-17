@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Polly design lab</title>
+<!--
+  Throwaway style exploration. Not part of the app build.
+  Every variant renders the same screen so they can be compared fairly.
+-->
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Urbanist:wght@400;500;600;700;800;900&family=Onest:wght@400;500;600&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="./lab.css" />
+</head>
+<body>
+<header class="lab-head">
+  <div>
+    <div class="lab-kicker">Polly · design lab</div>
+    <h1>Round 2 · the Lime Night shape</h1>
+    <p>Same font and bold blocks as Lime Night. New colors, plus clean, puffy and blocky takes.</p>
+  </div>
+  <nav class="lab-nav" id="nav"></nav>
+</header>
+
+<main id="variants"></main>
+
+<!-- One screen, styled by data-variant. -->
+<template id="screen">
+  <div class="app">
+    <aside class="rail">
+      <div class="logo">P</div>
+      <span class="ic on"><svg viewBox="0 0 24 24"><path d="M3 11.5 12 4l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/></svg></span>
+      <span class="ic"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5"/><circle cx="17" cy="9" r="2.5"/><path d="M16 14.6c2.6.1 4.6 1.8 5.3 4.9"/></svg></span>
+      <span class="ic"><svg viewBox="0 0 24 24"><path d="M9 4 3 6.5v13.5L9 17.5l6 2.5 6-2.5V4l-6 2.5z"/><path d="M9 4v13.5M15 6.5V20"/></svg></span>
+      <span class="ic"><svg viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z"/></svg></span>
+      <span class="ic"><svg viewBox="0 0 24 24"><path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4z"/><path d="M10 20a2 2 0 0 0 4 0"/></svg></span>
+      <span class="ic"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/></svg></span>
+      <span class="me">A</span>
+    </aside>
+
+    <main>
+      <header class="top">
+        <div>
+          <div class="eyebrow">Polly HQ · Tuesday</div>
+          <h1 class="title">Good morning, <mark>Adi</mark></h1>
+        </div>
+        <div class="search">
+          <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg>
+          Ask Chief or jump to an agent
+          <kbd>⌘K</kbd>
+        </div>
+        <div class="chip xpchip"><span class="bolt">⚡</span> 1,240 XP</div>
+        <button class="cta">+ Hire agent</button>
+      </header>
+
+      <section class="grid">
+        <div class="card world">
+          <div class="map"></div>
+          <div class="layer">
+            <div class="wtop">
+              <h3>The island</h3>
+              <span class="live"><i></i> 5 agents working</span>
+            </div>
+
+            <div class="callout">
+              <b>Standup · Meeting room</b>
+              <span>4 agents · started 12 min ago</span>
+            </div>
+
+            <div class="pin" style="left:32%;top:40%;--c:var(--c1)"><span class="xp">+5<small>XP</small></span><span class="orb">M</span><span class="tag">Mia · Support</span></div>
+            <div class="pin" style="left:62%;top:36%;--c:var(--c5)"><span class="xp">+2<small>XP</small></span><span class="orb">P</span><span class="tag">Pip · Design</span></div>
+            <div class="pin" data-s="needs" style="left:79%;top:44%;--c:var(--c3)"><span class="orb">R</span><span class="tag">Rae · Marketing</span></div>
+            <div class="pin" style="left:27%;top:72%;--c:var(--c4)"><span class="xp">+8<small>XP</small></span><span class="orb">J</span><span class="tag">Juno · Research</span></div>
+            <div class="pin" style="left:57%;top:62%;--c:var(--c2)"><span class="orb">O</span><span class="tag">Otto · Inbox</span></div>
+
+            <div class="filters">
+              <span class="f on">All</span><span class="f">Working</span><span class="f">Needs you</span><span class="f">Meetings</span>
+            </div>
+
+            <div class="companion">
+              <span class="c-orb"></span>
+              <div class="c-bubble">
+                <b>Polly</b>
+                <span>That test keeps failing. Send Juno to fix it?</span>
+                <div class="c-acts"><em>Send Juno</em><u>Not now</u></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card needs">
+          <div class="head"><h3>Needs you</h3><span class="count">3</span></div>
+          <div class="sub">Agents are waiting on these</div>
+          <div class="item"><span class="ib">$</span><div class="it"><b>Approve refund for #4821</b><span>Mia · Support · 4 min</span></div><span class="act">Review</span></div>
+          <div class="item"><span class="ib">✦</span><div class="it"><b>Pick a launch hero image</b><span>Pip · Design · 18 min</span></div><span class="act">Pick</span></div>
+          <div class="item"><span class="ib">↗</span><div class="it"><b>Post the launch thread?</b><span>Rae · Marketing · 1 h</span></div><span class="act">Read</span></div>
+        </div>
+
+        <div class="card team">
+          <div class="head"><h3>Your team</h3><span class="sub inline">5 of 6 desks filled</span></div>
+          <div class="agents">
+            <div class="agent" style="--c:var(--c1)"><span class="av">M</span><b>Mia</b><span class="role">Support · Claude Code</span><span class="st"><i class="on"></i>12 tickets</span><span class="bar"><s style="width:72%"></s></span></div>
+            <div class="agent" style="--c:var(--c2)"><span class="av">O</span><b>Otto</b><span class="role">Inbox · Kiro</span><span class="st"><i class="on"></i>Sorting mail</span><span class="bar"><s style="width:40%"></s></span></div>
+            <div class="agent" style="--c:var(--c3)"><span class="av">R</span><b>Rae</b><span class="role">Marketing · Gemini</span><span class="st"><i class="wait"></i>Needs you</span><span class="bar"><s style="width:90%"></s></span></div>
+            <div class="agent" style="--c:var(--c4)"><span class="av">J</span><b>Juno</b><span class="role">Research · Codex</span><span class="st"><i class="on"></i>Reading docs</span><span class="bar"><s style="width:55%"></s></span></div>
+            <div class="agent" style="--c:var(--c5)"><span class="av">P</span><b>Pip</b><span class="role">Design · Goose</span><span class="st"><i class="on"></i>Hero options</span><span class="bar"><s style="width:64%"></s></span></div>
+          </div>
+        </div>
+
+        <div class="card chat">
+          <div class="head"><h3>Chief</h3><span class="sub inline">Chief of Staff</span></div>
+          <div class="msgs">
+            <div class="msg me">Who is free after lunch?</div>
+            <div class="msg them">Rae and Otto. Want me to book the meeting room for 2 pm?</div>
+            <div class="msg me">Yes, and invite Pip.</div>
+          </div>
+          <div class="input">Message Chief<span class="mic">●</span></div>
+        </div>
+      </section>
+    </main>
+  </div>
+</template>
+
+<script src="./lab.js"></script>
+</body>
+</html>

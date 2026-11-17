@@ -91,6 +91,7 @@ function studioFurniture(b: Building, level: number): { items: Placement[]; desk
   put(o, "armchair", wallX + 3.0, -2.0, 0, "review", 0.35);
   put(o, "armchair", wallX + 3.0, 2.0, 2, "review", Math.PI - 0.35);
   put(o, "coffeeTable", wallX + 3.0, 0, 1, "review");
+  for (const sz of [-1, 1]) put(o, "sideTable", loungeX, sz * 1.4, 0, "review");
 
   // The residents' workplaces: a pod of four, two face to face across their screens.
   const podX = 6.2 + s * 0.6;
@@ -118,6 +119,34 @@ function studioFurniture(b: Building, level: number): { items: Placement[]; desk
   const c = 7.0 + s * 0.6;
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) put(o, f.plant, sx * c, sz * c, 0, "common");
 
+  // The middle of the floor, between the lift and the shared table: a layout table to spread
+  // prints on, stools round it, on a large rug. Walkways stay open on both sides.
+  put(o, "rugLarge", 0, 0.3, 0, "common");
+  put(o, "diningTable", 0, 0.3, 0, "common");
+  for (const dx of [-0.45, 0.45]) {
+    put(o, "stool", dx, -0.5, 0, "common");
+    put(o, "stool", dx, 1.1, 2, "common");
+  }
+
+  // Back left, behind the review corner: a coffee point (counter, fridge, two stools).
+  const kx = -(h - 1.25);
+  put(o, "kitchenCounter", kx, -4.1, 1, "common");
+  put(o, "fridge", kx + 0.1, -5.95, 1, "common");
+  for (const z of [-3.5, -4.6]) put(o, "stool", kx + 1.0, z, 3, "common");
+
+  // Back right, behind the pod: reference shelves on the side glass, a printer, a plant by the pod.
+  const bx = h - 0.85;
+  for (const z of [-3.6, -4.9]) put(o, "bookcase", bx, z, 3, "studio");
+  put(o, "kiosk", podX - 0.2, -4.5, 0, "studio");
+  put(o, "plant", podX + 2.6, -2.4, 0, "studio");
+
+  // Toward the front glass, either side of the shared table: a reading chair and a side table.
+  for (const sx of [-1, 1]) {
+    const rx = sx * (7.2 + s * 0.4);
+    put(o, "loungeChair", rx, 4.8, sx < 0 ? 1 : 3, "common");
+    put(o, "sideTable", rx, 5.85, 0, "common");
+  }
+
   // The review wall: a free-standing wall in the department's accent, the screen hung on it.
   const wall = featureWall(wallX, -3.0, wallX, 3.0, clearHeight(level), "accentLobby");
   const scr = studioScreen(b, level);
@@ -140,6 +169,9 @@ function lobbyFurniture(b: Building): { items: Placement[]; features: Feature[] 
   put(o, "receptionDesk", rx, 2.6, 0, "reception");
   put(o, "monitor", rx, 2.43, 2, "reception");
   put(o, "credenza", rx, 0.95, 0, "reception");
+  for (const dx of [-0.7, 0.7]) put(o, "guestChair", rx + dx, 4.0, 2, "reception");
+  // A directory stand by the walk in.
+  put(o, "kiosk", -2.7, 4.6, 0, "common");
   // The lounge on the right.
   const lx = 5.0 + s * 0.5;
   put(o, f.rug, lx, 2.4, 0, "lounge");
@@ -147,6 +179,7 @@ function lobbyFurniture(b: Building): { items: Placement[]; features: Feature[] 
   put(o, "armchair", lx - 1.9, 2.7, 1, "lounge", Math.PI / 2 + 0.3);
   put(o, "armchair", lx + 1.9, 2.7, 3, "lounge", -Math.PI / 2 - 0.3);
   put(o, "coffeeTable", lx, 2.4, 0, "lounge");
+  for (const sx of [-1, 1]) put(o, "sideTable", lx + sx * 1.45, 0.95, 0, "lounge");
   // Plants framing the lift, storage by the back glass.
   for (const sx of [-1, 1]) put(o, f.plant, sx * 5.2, -(h - 3.6), 0, "common");
   for (const sx of [-1, 1]) put(o, f.storage, sx * (7.0 + s * 0.5), -2.6, sx < 0 ? 1 : 3, "common");
