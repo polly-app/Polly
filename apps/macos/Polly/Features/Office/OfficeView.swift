@@ -87,6 +87,12 @@ struct OfficeView: View {
             }
         case "backend.get":
             model.sendBackend(app.backend)
+        case "office.backendRequest":
+            // The tablet asks where the backend is. No answer while it is still starting: the
+            // page asks again.
+            if let webView = model.webView, let url = app.backend.baseURL {
+                WebSurfaces.send(["type": "office.backend", "url": url.absoluteString, "token": app.backend.token], to: webView)
+            }
         case "office.ready":
             // The page is listening: give it the mode the app last knew, and the keyboard.
             model.sendMode(app.officeMode)

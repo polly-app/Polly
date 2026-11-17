@@ -1,0 +1,218 @@
+"""The Chief of Staff's tools, as a stdio MCP server.
+
+Run as `python -m polly_backend.chief.mcp_server` by the Chief's ACP harness. Standard library
+only, so it starts fast and needs nothing installed beyond this package. Every tool goes
+through the backend's own HTTP routes (`POLLY_URL`, `POLLY_TOKEN` in the environment), so an
+agent hired here is created by the contract's `POST /agents` like any other.
+
+MCP over stdio is newline-delimited JSON-RPC 2.0. Only what a tool server needs is handled:
+`initialize`, `ping`, `tools/list`, `tools/call`.
+"""
+
+import json
+import os
+import sys
+import urllib.error
+import urllib.request
+from collections.abc import Callable
+from typing import Any
+
+SERVER_NAME = "polly"
+PROTOCOL_VERSION = "2025-06-18"
+
+
+class ToolError(Exception):
+    pass
+
+
+_config = {"url": "", "token": ""}
+
+
+def configure(url: str, token: str) -> None:
+    """For use inside the backend process (the scripted Chief), instead of the environment."""
+    _config.update(url=url, token=token)
+
+
+def call_backend(method: str, path: str, body: dict | None = None) -> Any:
+    base = (_config["url"] or os.environ.get("POLLY_URL", "")).rstrip("/")
+    token = _config["token"] or os.environ.get("POLLY_TOKEN", "")
+    if not base or not token:
+        raise ToolError("POLLY_URL and POLLY_TOKEN are not set")
+    request = urllib.request.Request(
+        base + path,
+        method=method,
+        data=None if body is None else json.dumps(body).encode(),
+        headers={"Authorization": f"Bearer {token}", "Content-Type": "application/json"},
+    )
+    try:
+        with urllib.request.urlopen(request, timeout=20) as response:
+            return json.loads(response.read() or b"null")
+    except urllib.error.HTTPError as error:
+        detail = error.read().decode(errors="replace")[:300]
+        raise ToolError(f"{method} {path} failed ({error.code}): {detail}") from error
+    except urllib.error.URLError as error:
+        raise ToolError(f"cannot reach the Polly backend: {error.reason}") from error
+
+
+def _brief(agent: dict) -> dict:
+    keys = ("id", "name", "role", "harness", "teamId", "state", "currentTask", "instructions")
+    return {k: agent.get(k) for k in keys}
+
+
+def list_agents() -> Any:
+    return [_brief(a) for a in call_backend("GET", "/agents")]
+
+
+def list_harnesses() -> Any:
+    return [
+        {"id": h["id"], "name": h["name"], "installed": h["installed"]}
+        for h in call_backend("GET", "/harnesses")
+    ]
+
+
+def hire_agent(name: str, instructions: str, harness: str = "", brief: str = "") -> Any:
+    """Creates the agent, then (optionally) sends it a first brief."""
+    if not harness:
+        installed = [h["id"] for h in call_backend("GET", "/harnesses") if h["installed"]]
+        harness = installed[0] if installed else ""
+    agent = call_backend(
+        "POST",
+        "/agents",
+        {"name": name, "instructions": instructions, "harness": harness, "role": "member"},
+    )
+    if brief.strip():
+        call_backend("POST", f"/agents/{agent['id']}/messages", {"text": brief})
+    return {"hired": _brief(agent), "briefed": bool(brief.strip())}
+
+
+def brief_agent(agent_id: str, message: str) -> Any:
+    call_backend("POST", f"/agents/{agent_id}/messages", {"text": message})
+    return {"sent": True, "agentId": agent_id}
+
+
+def remove_agent(agent_id: str) -> Any:
+    call_backend("DELETE", f"/agents/{agent_id}")
+    return {"removed": agent_id}
+
+
+def _schema(properties: dict, required: list[str]) -> dict:
+    return {"type": "object", "properties": properties, "required": required}
+
+
+_STR = {"type": "string"}
+
+TOOLS: dict[str, tuple[str, dict, Callable[..., Any]]] = {
+    "list_agents": (
+        "List everyone who works here: id, name, role, state and what they are doing.",
+        _schema({}, []),
+        list_agents,
+    ),
+    "list_harnesses": (
+        "List the agent CLIs (harnesses) and whether each is installed on this Mac.",
+        _schema({}, []),
+        list_harnesses,
+    ),
+    "hire_agent": (
+        (
+            "Hire a new agent. Give it a short first name, standing instructions that describe "
+            "its job, and optionally a first brief to start on. Leave harness empty for the default."
+        ),
+        _schema(
+            {
+                "name": {**_STR, "description": "Short display name, for example 'Rhea'."},
+                "instructions": {**_STR, "description": "The agent's standing job description."},
+                "harness": {**_STR, "description": "Harness id from list_harnesses. Optional."},
+                "brief": {
+                    **_STR,
+                    "description": "First task to send right after hiring. Optional.",
+                },
+            },
+            ["name", "instructions"],
+        ),
+        hire_agent,
+    ),
+    "brief_agent": (
+        "Send an instruction to an existing agent. The agent's reply shows in its own chat.",
+        _schema({"agent_id": _STR, "message": _STR}, ["agent_id", "message"]),
+        brief_agent,
+    ),
+    "remove_agent": (
+        "Let an agent go. This cannot be undone and asks the boss for approval first.",
+        _schema({"agent_id": _STR}, ["agent_id"]),
+        remove_agent,
+    ),
+}
+
+
+def call_tool(name: str, arguments: dict) -> Any:
+    """Runs one tool by name. Raises ToolError for anything the caller should read."""
+    if name not in TOOLS:
+        raise ToolError(f"unknown tool {name!r}")
+    try:
+        return TOOLS[name][2](**arguments)
+    except TypeError as error:
+        raise ToolError(f"bad arguments for {name}: {error}") from error
+
+
+def handle(message: dict) -> dict | None:
+    """One JSON-RPC message in, the response out (None for notifications)."""
+    method = message.get("method")
+    msg_id = message.get("id")
+    if msg_id is None:
+        return None
+
+    def ok(result: Any) -> dict:
+        return {"jsonrpc": "2.0", "id": msg_id, "result": result}
+
+    if method == "initialize":
+        params = message.get("params") or {}
+        return ok(
+            {
+                "protocolVersion": params.get("protocolVersion") or PROTOCOL_VERSION,
+                "capabilities": {"tools": {}},
+                "serverInfo": {"name": SERVER_NAME, "version": "0.1.0"},
+            }
+        )
+    if method == "ping":
+        return ok({})
+    if method == "tools/list":
+        return ok(
+            {
+                "tools": [
+                    {"name": name, "description": description, "inputSchema": schema}
+                    for name, (description, schema, _) in TOOLS.items()
+                ]
+            }
+        )
+    if method == "tools/call":
+        params = message.get("params") or {}
+        try:
+            result = call_tool(params.get("name", ""), params.get("arguments") or {})
+            text, is_error = json.dumps(result, indent=1), False
+        except ToolError as error:
+            text, is_error = str(error), True
+        return ok({"content": [{"type": "text", "text": text}], "isError": is_error})
+    return {
+        "jsonrpc": "2.0",
+        "id": msg_id,
+        "error": {"code": -32601, "message": f"method not found: {method}"},
+    }
+
+
+def main() -> None:
+    for line in sys.stdin:
+        line = line.strip()
+        if not line:
+            continue
+        try:
+            message = json.loads(line)
+        except json.JSONDecodeError:
+            continue
+        response = handle(message) if isinstance(message, dict) else None
+        if response is not None:
+            sys.stdout.write(json.dumps(response) + "\n")
+            sys.stdout.flush()
+
+
+if __name__ == "__main__":
+    main()

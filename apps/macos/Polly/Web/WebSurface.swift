@@ -29,6 +29,7 @@ enum WebSurfaces {
 
         let webView = SurfaceWebView(frame: .zero, configuration: config)
         webView.navigationDelegate = coordinator
+        webView.uiDelegate = coordinator
         #if DEBUG
         webView.isInspectable = true
         #endif
@@ -63,7 +64,7 @@ enum WebSurfaces {
         #endif
     }
 
-    final class Coordinator: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
+    final class Coordinator: NSObject, WKScriptMessageHandler, WKNavigationDelegate, WKUIDelegate {
         nonisolated(unsafe) static var key: UInt8 = 0
 
         let page: String
@@ -84,6 +85,15 @@ enum WebSurfaces {
 
         func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: any Error) {
             onLoadState(.failed)
+        }
+
+        /// The voice layer records the microphone in the page. Only Polly's own pages may: the
+        /// bundle (`polly://`) and the local dev server. macOS still asks the user once.
+        func webView(_ webView: WKWebView, requestMediaCapturePermissionFor origin: WKSecurityOrigin,
+                     initiatedByFrame frame: WKFrameInfo, type: WKMediaCaptureType,
+                     decisionHandler: @escaping @MainActor (WKPermissionDecision) -> Void) {
+            let ours = origin.protocol == PollySchemeHandler.scheme || origin.host == "localhost" || origin.host == "127.0.0.1"
+            decisionHandler(ours && type == .microphone ? .grant : .deny)
         }
 
         func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {

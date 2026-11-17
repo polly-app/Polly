@@ -11,6 +11,7 @@ import { CharacterPreload } from "./characters/preload";
 import { attachWindowKeys, exploreInput } from "./explore/input";
 import { ExploreBoundary, Explorer } from "./explore/Explorer";
 import { Hud } from "./explore/Hud";
+import { HubOverlay, HubScene } from "./hub";
 import { modeStore, useAvailability, useFlying, useMode, wireBridge } from "./explore/mode";
 import { DOLLHOUSE, dollhouseCenter } from "./interior/dollhouse";
 import { Interior } from "./interior/Interior";
@@ -188,11 +189,13 @@ export function OfficeScene() {
         shadows="soft" dpr={dpr} gl={{ toneMapping: TONE_MAPPING, toneMappingExposure: EXPOSURE }} camera={{ position: [270, 170, 270], fov: 42, near: 0.3, far: 30000 }}>
         <IslandWorld />
         <TabletZoom />
+        <HubScene />
         <PerfProbe />
       </Canvas>
       <Hud />
       <Tablet />
       <AgentsLayer />
+      <HubOverlay />
       <PerfRoot />
       {DevPanel && (
         <Suspense fallback={null}>
