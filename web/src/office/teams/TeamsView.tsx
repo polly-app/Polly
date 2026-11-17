@@ -248,7 +248,7 @@ function TeamCard({ team, state }: { team: Team; state: TeamsState }) {
             {activity.map((m) => (
               <li key={m.id} data-kind={m.kind}>
                 <span className="teams-dim">
-                  {nameOf(team, m.fromId)} → {nameOf(team, m.toId)}
+                  {m.kind === "nudge" ? "Polly" : nameOf(team, m.fromId)} → {nameOf(team, m.toId)}
                   {m.kind === "direct_notice" ? " (the Lead was told)" : ""}
                 </span>{" "}
                 {m.text}

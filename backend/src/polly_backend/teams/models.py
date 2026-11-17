@@ -47,6 +47,8 @@ class AgentRecord(BaseModel):
     desk: Desk | None = None
     state: AgentState = "idle"
     currentTask: str = ""
+    # Why the agent is stuck or offline, in words the user can act on.
+    stateDetail: str = ""
 
 
 class ProposedMember(BaseModel):

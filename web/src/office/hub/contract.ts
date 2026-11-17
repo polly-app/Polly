@@ -16,6 +16,8 @@ export type Agent = {
   desk: { level: number; index: number };
   state: AgentState;
   currentTask: string;
+  /** Why the agent is stuck or offline, in words the user can act on. */
+  stateDetail?: string;
 };
 
 export type ApprovalOption = { id: string; label: string; kind: "allow" | "deny" | "other" };

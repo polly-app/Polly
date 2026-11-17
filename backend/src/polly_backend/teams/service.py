@@ -320,6 +320,8 @@ class TeamService:
                 text = "\n\n".join(
                     m.text
                     if m.kind == "goal"
+                    else f"[reminder from Polly]\n{m.text}"
+                    if m.kind == "nudge"
                     else f"[{m.kind} from {self._name(team, m.fromId)}]\n{m.text}"
                     for m in batch
                 )
@@ -332,6 +334,15 @@ class TeamService:
                     self._set_status(team, "stuck")
                     who = self._name(team, agent_id)
                     self._post(team, agent_id, USER, "message", f"{who} could not run: {e}")
+                    return
+                # The engine does not raise when the agent's CLI is missing or not signed in:
+                # the agent is left stuck or offline. Nudging it again would fail the same way.
+                agent = self.gateway.get_agent(agent_id)
+                if agent is not None and agent.state in ("stuck", "offline"):
+                    self._set_status(team, "stuck")
+                    who = self._name(team, agent_id)
+                    why = agent.stateDetail or "its agent could not start."
+                    self._post(team, agent_id, USER, "message", f"{who} could not run: {why}")
                     return
         finally:
             if self._workers.get(agent_id) is asyncio.current_task():

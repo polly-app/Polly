@@ -24,7 +24,8 @@ export function PeopleTab() {
     <ul className="hub-people">
       {people.map((agent) => {
         const waiting = data.approvals.filter((a) => a.agentId === agent.id).length;
-        const line = agent.state === "idle" ? "Free. Open to give them something to do." : agent.currentTask || data.activity[agent.id] || "";
+        const trouble = agent.state === "stuck" || agent.state === "offline" ? agent.stateDetail : "";
+        const line = agent.state === "idle" ? "Free. Open to give them something to do." : trouble || agent.currentTask || data.activity[agent.id] || "";
         return (
           <li key={agent.id}>
             <button type="button" className="hub-card" data-state={agent.state} onClick={() => hubUi.openChat(agent.id, agent.role === "chief")}>

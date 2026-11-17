@@ -145,6 +145,9 @@
   position: absolute;
   inset: 0;
   display: grid;
+  /* One track the size of the window. Without it the track takes its size from the tablet's
+     content, and WebKit then lets the tablet grow past the window when a tab gets long. */
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
   place-items: center;
   pointer-events: auto;
   background: rgb(10 8 18 / 0.42);
@@ -158,6 +161,7 @@
   box-sizing: border-box;
   width: min(1060px, calc(100% - 56px));
   height: min(700px, calc(100% - 56px));
+  max-height: calc(100% - 56px);
   padding: 12px;
   border-radius: 34px;
   background: linear-gradient(160deg, rgb(52 50 60), rgb(20 19 26));
@@ -168,8 +172,9 @@
 }
 .hub-screen {
   display: grid;
-  grid-template-rows: auto 1fr;
+  grid-template-rows: auto minmax(0, 1fr);
   height: 100%;
+  min-height: 0;
   border-radius: 23px;
   overflow: hidden;
   outline: none;

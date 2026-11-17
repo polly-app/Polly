@@ -52,3 +52,23 @@ def test_a_team_runs_on_the_engine(server: str) -> None:
     # Dismissing the team removes its agents from the engine.
     assert httpx.post(f"{server}/teams/{team['id']}/dismiss", headers=AUTH).status_code == 200
     wait_for(lambda: all(a["id"] not in ids for a in agents(server)))
+
+
+def test_a_team_whose_agents_cannot_run_says_so(server: str) -> None:
+    """An agent on a harness that is not installed never starts: the team is stuck at once,
+    with the reason, instead of being nudged."""
+    members = [
+        {"name": "Ada", "role": "lead", "title": "Lead", "harness": "goose"},
+        {"name": "Bo", "role": "member", "title": "Writer", "harness": "goose"},
+    ]
+    proposal = httpx.post(
+        f"{server}/teams/proposals", headers=AUTH, json={"goal": GOAL, "members": members}
+    ).json()
+    team = httpx.post(f"{server}/teams/proposals/{proposal['id']}/approve", headers=AUTH).json()
+    snapshot = lambda: httpx.get(f"{server}/teams/snapshot", headers=AUTH).json()
+    status = lambda: next(t for t in snapshot()["teams"] if t["id"] == team["id"])["status"]
+    wait_for(lambda: status() == "stuck")
+    notes = [m["text"] for m in snapshot()["messages"] if m["teamId"] == team["id"]]
+    assert any("could not run" in n and "not installed" in n for n in notes), notes
+    assert not any(m["kind"] == "nudge" for m in snapshot()["messages"] if m["teamId"] == team["id"])
+    httpx.post(f"{server}/teams/{team['id']}/dismiss", headers=AUTH)

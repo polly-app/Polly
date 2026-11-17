@@ -72,6 +72,11 @@ export function ChatPane({ agentId, onBack }: { agentId: string; onBack?: () => 
           {agent.name} is waiting for your answer. Go to Needs you <kbd className="hub-kbd">2</kbd>
         </button>
       )}
+      {(agent.state === "stuck" || agent.state === "offline") && agent.stateDetail && (
+        <p className="hub-error" role="status">
+          {agent.stateDetail}
+        </p>
+      )}
       {error && <p className="hub-error">{error}</p>}
       <form
         className="hub-composer"
