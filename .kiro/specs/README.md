@@ -28,3 +28,13 @@ Overlaps: 4 and 5 share palette files; 4 and 6 share the laptop; 8 and 12 both e
 | 6 | departments-design-studio | teams-and-floors, connected-apps |
 
 Overlaps: 4b and 6 share the grants code. 4a and 4b both add a pane or section to the tablet and both add tools to the local tool server. Run 6 after 4b.
+
+## Multiplayer (Cloudflare Worker in `server/`)
+
+| Spec | What | Builds on |
+| --- | --- | --- |
+| A. multiplayer-presence | shared office, see each other walk | none |
+| B. voice-and-boardroom | LiveKit proximity voice, cameras, boardroom screen share | A |
+| C. game-floor | table tennis, phone paddle | A |
+
+Run A first. B and C can then run in parallel. Both edit `officeRoom.ts` and `web/src/shared/net/protocol.ts`, so merge with care.

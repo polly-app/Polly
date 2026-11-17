@@ -27,3 +27,8 @@ __pycache__/
 .env
 .env.*
 !.env.example
+# Cloudflare Worker local secrets (server/)
+.dev.vars
+.dev.vars.*
+!.dev.vars.example
+.wrangler/
