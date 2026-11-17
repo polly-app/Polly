@@ -13,15 +13,15 @@ Needs `agents-one-real-agent`, `command-center` and `teams-and-floors` finished.
   - `uv add "daytona<1"` in `backend/`
   - _Requirements: 4.1, 5.3_
 
-- [ ] 2. Provider layer
-  - [ ] 2.1 Add `provider.py` interface and models
+- [x] 2. Provider layer
+  - [x] 2.1 Add `provider.py` interface and models
     - _Requirements: 6.4_
-  - [ ] 2.2 Add `fake_provider.py` and `POLLY_SANDBOX_FAKE`
+  - [x] 2.2 Add `fake_provider.py` and `POLLY_SANDBOX_FAKE`
     - _Requirements: 6.4_
-  - [ ] 2.3 Add `daytona_provider.py` with `AsyncDaytona`
+  - [x] 2.3 Add `daytona_provider.py` with `AsyncDaytona`
     - Labels, snapshot, auto-stop, network lists from settings
     - _Requirements: 1.2, 1.4, 2.1, 5.1_
-  - [ ] 2.4 Add settings in `config.py` and `.env.example`
+  - [x] 2.4 Add settings in `config.py` and `.env.example`
     - Key never logged
     - _Requirements: 1.5, 5.6_
 
