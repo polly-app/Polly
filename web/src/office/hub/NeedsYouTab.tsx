@@ -3,6 +3,8 @@
 // the options and Enter takes the focused one. A question focuses its answer box: type, Enter.
 
 import { useEffect, useRef, useState } from "react";
+import { AppAskBody } from "../apps/AppAsk";
+import { isAppAskId } from "../apps/types";
 import { selectedNeed } from "./actions";
 import { useAgentAvatars } from "./avatars";
 import type { Approval } from "./contract";
@@ -65,8 +67,10 @@ export function NeedsYouTab() {
                 <span className="hub-need-kind">{need.kind === "question" ? "asks" : "wants approval"}</span>
               </header>
               <h3>{need.title}</h3>
-              {need.detail && <p>{need.detail}</p>}
-              {need.kind === "question" ? (
+              {need.detail && !isAppAskId(need.id) && <p>{need.detail}</p>}
+              {isAppAskId(need.id) ? (
+                <AppAskBody need={need} selected={selected} optionIndex={ui.optionIndex} />
+              ) : need.kind === "question" ? (
                 <Question need={need} selected={selected} />
               ) : (
                 <div className="hub-options">

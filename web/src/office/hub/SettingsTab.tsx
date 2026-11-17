@@ -3,6 +3,7 @@
 
 import { useEffect, useState } from "react";
 import { DaytonaKeyField } from "../computers/DaytonaKeyField";
+import { ConnectedApps } from "../apps/ConnectedApps";
 import type { VoiceProvider, VoiceSettings, VoiceSettingsUpdate } from "./contract";
 import { hubStore, useHub } from "./hubStore";
 
@@ -139,6 +140,7 @@ export function SettingsTab() {
         </p>
       </section>
       <DaytonaKeyField />
+      <ConnectedApps />
       <section>
         <h3>Keys</h3>
         <p className="hub-keys">

@@ -6,6 +6,7 @@
 // the tablet is open nothing reaches the world (no walking, no camera switch).
 
 import { useEffect, useRef } from "react";
+import { appsKey } from "../apps/appsKeys";
 import { armMouseLook, exploreInput, releaseMouse } from "../explore/input";
 import { modeStore } from "../explore/mode";
 import { ComputerLayer } from "../computers/ComputerEntry";
@@ -47,6 +48,8 @@ export function HubOverlay() {
       // An open computer pane takes its own keys first (all of them while the user drives it).
       if (computerKeys.handle(e)) return;
       const now = hubUi.get();
+      // The apps screens (Settings) move focus with the arrows; they take their keys first.
+      if (appsKey(e, now.open, now.tab)) return;
       const editable = isEditable(e.target) || isEditable(document.activeElement);
       const result = hubKey({
         code: e.code,

@@ -1,0 +1,711 @@
+/* Connected apps: the Settings section, the Access screen and the app ask in Needs you.
+   Sticker + Puffy (ui/puffy.css). Every colour comes from the --pf-* and --polly-* tokens, so
+   the Halloween theme, which swaps the tokens, needs nothing here. Motion is transform and
+   opacity only, and is off under reduced motion. */
+
+/* --- Small parts ----------------------------------------------------------------------------- */
+.apps-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.apps-icon {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 15px;
+  background: color-mix(in srgb, var(--pf-accent) 13%, var(--pf-card));
+  box-shadow: var(--pf-well-shadow);
+  color: var(--pf-accent);
+  font: 400 22px/1 var(--pf-display);
+}
+.apps-icon svg {
+  width: 24px;
+  height: 24px;
+}
+.apps-icon[data-size="sm"] {
+  width: 28px;
+  height: 28px;
+  border-radius: 10px;
+  font-size: 15px;
+}
+.apps-icon[data-size="sm"] svg {
+  width: 17px;
+  height: 17px;
+}
+
+/* A small pill button. `is-go` is the glossy call to action, `is-danger` a quiet red. */
+.apps-btn {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 36px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--pf-card-2);
+  box-shadow: var(--pf-well-shadow);
+  font-weight: 700;
+  font-size: 13.5px;
+  white-space: nowrap;
+  transition: transform 0.14s var(--pf-ease);
+}
+.hub-root .apps-btn {
+  color: var(--pf-ink);
+}
+.hub-root .apps-btn.is-go {
+  background: var(--pf-cta);
+  box-shadow: var(--pf-go-shadow);
+  color: var(--pf-cta-ink);
+}
+.hub-root .apps-btn.is-danger {
+  color: color-mix(in srgb, var(--pf-bad) 80%, var(--pf-ink));
+}
+.apps-btn:hover:not(:disabled) {
+  transform: translateY(-1px) scale(1.02);
+}
+.apps-btn:active:not(:disabled) {
+  transform: translateY(1px) scale(0.98);
+}
+.apps-btn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.apps-btn .hub-kbd {
+  background: var(--pf-card);
+}
+
+.apps-note {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin: 0 0 12px;
+  padding: 12px 16px;
+  border-radius: 18px;
+  background: var(--pf-card-2);
+  color: var(--pf-ink);
+  font-weight: 600;
+}
+.hub-settings .apps-note {
+  color: var(--pf-ink);
+}
+.apps-note.is-warn {
+  background: color-mix(in srgb, var(--pf-warn) 16%, var(--pf-card));
+}
+.apps-note.is-bad,
+.hub-settings .apps-note.is-bad {
+  background: color-mix(in srgb, var(--pf-bad) 12%, var(--pf-card));
+  color: color-mix(in srgb, var(--pf-bad) 75%, var(--pf-ink));
+}
+
+/* --- Settings: the section ------------------------------------------------------------------- */
+.apps-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 8px;
+}
+.hub-settings .apps-head h3 {
+  margin: 0;
+}
+.apps-list {
+  display: grid;
+  gap: 8px;
+  margin: 0 0 14px;
+  padding: 0;
+  list-style: none;
+}
+.apps-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  min-height: 60px;
+  box-sizing: border-box;
+  padding: 8px 12px 8px 8px;
+  border-radius: 20px;
+  background: var(--pf-card-2);
+}
+.apps-row.is-ghost {
+  animation: apps-breathe 1.4s ease-in-out infinite;
+}
+.apps-row-text {
+  flex: 1 1 180px;
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.apps-row-name {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 800;
+  font-size: 16px;
+  letter-spacing: -0.01em;
+  color: var(--pf-ink);
+}
+.apps-row-line {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--pf-muted);
+  overflow-wrap: anywhere;
+}
+.apps-row[data-state="error"] .apps-row-line {
+  color: color-mix(in srgb, var(--pf-bad) 75%, var(--pf-ink));
+}
+.apps-row-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 6px;
+  margin-left: auto;
+}
+.apps-row .apps-btn {
+  background: var(--pf-card);
+  box-shadow: var(--pf-btn-shadow);
+}
+
+/* The state of an app: a dot and a word. */
+.apps-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 22px;
+  padding: 0 9px;
+  border-radius: 999px;
+  background: var(--pf-card);
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0;
+  color: var(--pf-muted);
+  white-space: nowrap;
+}
+.apps-pill::before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--pf-muted);
+}
+.apps-pill[data-state="linked"] {
+  color: var(--pf-ink);
+}
+.apps-pill[data-state="linked"]::before {
+  background: var(--pf-good);
+}
+.apps-pill[data-state="linking"] {
+  color: var(--pf-ink);
+}
+.apps-pill[data-state="linking"]::before {
+  background: var(--pf-warn);
+  animation: apps-pulse 1.2s ease-in-out infinite;
+}
+.apps-pill[data-state="error"] {
+  background: color-mix(in srgb, var(--pf-bad) 14%, var(--pf-card));
+  color: color-mix(in srgb, var(--pf-bad) 75%, var(--pf-ink));
+}
+.apps-pill[data-state="error"]::before {
+  background: var(--pf-bad);
+}
+
+.apps-key {
+  margin-top: 4px;
+  padding-top: 14px;
+  border-top: 2px solid var(--pf-line);
+}
+/* Before the list (no key yet) it needs no rule above it, and room below. */
+.apps-note + .apps-key {
+  margin: 0 0 16px;
+  padding-top: 0;
+  border-top: 0;
+}
+.apps-steps {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding-left: 20px;
+  font-size: 13.5px;
+  font-weight: 500;
+  color: var(--pf-muted);
+}
+.apps-steps b {
+  color: var(--pf-ink);
+  user-select: text;
+  -webkit-user-select: text;
+}
+.apps-key-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+}
+.apps-key-line,
+.hub-settings .apps-key-line {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--pf-muted);
+}
+
+/* --- The Access screen ----------------------------------------------------------------------- */
+/* It sits in the tablet's body next to the settings (ConnectedApps.tsx), which hide meanwhile. */
+.hub-body:has(> .apps-access) > .hub-settings {
+  display: none;
+}
+.apps-access {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  gap: 12px;
+  height: 100%;
+  max-width: 1120px;
+  margin: 0 auto;
+  animation: apps-rise 0.22s var(--pf-ease) both;
+}
+.apps-access-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 16px;
+  padding: 2px 4px 0;
+}
+.apps-access-head .apps-btn {
+  margin-top: 2px;
+  background: var(--pf-card);
+  box-shadow: var(--pf-btn-shadow);
+}
+.apps-access-title {
+  margin: 0;
+  font: 800 22px/1.15 var(--pf-font);
+  letter-spacing: -0.02em;
+}
+.apps-access-head p {
+  margin: 4px 0 0;
+  max-width: 640px;
+  font-size: 13.5px;
+  font-weight: 500;
+  color: var(--pf-muted);
+}
+.apps-table-wrap {
+  min-height: 0;
+  overflow: auto;
+  border-radius: var(--pf-r);
+  background: var(--pf-card);
+  box-shadow: var(--pf-card-shadow);
+}
+.apps-table {
+  /* Fixed columns, so giving or changing a level never moves the rest of the table. */
+  table-layout: fixed;
+  width: 100%;
+  min-width: 900px;
+  border-collapse: separate;
+  border-spacing: 0;
+  text-align: left;
+}
+.apps-table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  padding: 14px 10px 12px;
+  background: var(--pf-card);
+  box-shadow: inset 0 -2px 0 var(--pf-line);
+  font-weight: 800;
+  font-size: 13.5px;
+  vertical-align: bottom;
+  white-space: nowrap;
+}
+.apps-table thead th:first-child {
+  width: 27%;
+}
+.apps-col {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.apps-col-off {
+  display: block;
+  margin-top: 4px;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: color-mix(in srgb, var(--pf-warn) 70%, var(--pf-ink));
+}
+.apps-table th[data-linked="false"] .apps-col {
+  opacity: 0.55;
+}
+.apps-group th {
+  padding: 16px 16px 4px;
+  font-size: 11.5px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--pf-muted);
+}
+.apps-person th,
+.apps-person td {
+  padding: 8px 10px;
+  box-shadow: inset 0 -1px 0 var(--pf-line);
+  vertical-align: middle;
+}
+.apps-person th {
+  padding-left: 16px;
+  font-weight: inherit;
+}
+tbody:last-child .apps-person:last-child th,
+tbody:last-child .apps-person:last-child td {
+  box-shadow: none;
+}
+.apps-person[data-kind="team"] th,
+.apps-person[data-kind="team"] td {
+  background: color-mix(in srgb, var(--pf-card-2) 60%, var(--pf-card));
+}
+.apps-who {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+.apps-who-text {
+  display: grid;
+  min-width: 0;
+}
+.apps-who-name {
+  font-weight: 800;
+  font-size: 15px;
+  letter-spacing: -0.01em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.apps-who-note {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--pf-muted);
+}
+.apps-team-mark {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 14px;
+  background: var(--pf-cta);
+  box-shadow: var(--pf-go-shadow);
+  color: var(--pf-cta-ink);
+}
+
+/* A cell: the level as a chip to tap, and a cross to remove it. */
+.apps-cell-main {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 42px;
+}
+.apps-grant {
+  display: inline-grid;
+  justify-items: start;
+  align-content: center;
+  gap: 2px;
+  min-height: 42px;
+  padding: 4px 12px;
+  border: 0;
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--pf-accent) 13%, var(--pf-card));
+  font-weight: 800;
+  font-size: 13.5px;
+  line-height: 1.1;
+  text-align: left;
+  white-space: nowrap;
+  transition: transform 0.14s var(--pf-ease);
+  animation: apps-pop 0.18s var(--pf-ease) both;
+}
+.hub-root .apps-grant {
+  color: var(--pf-ink);
+}
+.apps-grant small {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--pf-muted);
+}
+.hub-root .apps-grant[data-level="write"]:not(.is-team) {
+  background: var(--pf-cta);
+  box-shadow: var(--pf-go-shadow);
+  color: var(--pf-cta-ink);
+}
+.apps-grant[data-level="write"]:not(.is-team) small {
+  color: inherit;
+  opacity: 0.8;
+}
+.apps-grant.is-team {
+  background: transparent;
+  box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--pf-ink) 16%, transparent);
+}
+.apps-grant.is-none {
+  justify-items: center;
+  width: 42px;
+  padding: 0;
+  background: transparent;
+  box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--pf-ink) 10%, transparent);
+  animation: none;
+}
+.hub-root .apps-grant.is-none {
+  color: color-mix(in srgb, var(--pf-ink) 35%, transparent);
+}
+.hub-root .apps-person:hover .apps-grant.is-none,
+.hub-root .apps-grant.is-none:focus-visible {
+  color: var(--pf-accent);
+  box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--pf-accent) 45%, transparent);
+}
+.apps-grant:hover:not(:disabled) {
+  transform: translateY(-1px) scale(1.03);
+}
+.apps-grant:active:not(:disabled) {
+  transform: scale(0.96);
+}
+.apps-grant:disabled,
+.apps-remove:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.apps-remove {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  transition: transform 0.14s var(--pf-ease);
+}
+.hub-root .apps-remove {
+  color: var(--pf-muted);
+}
+.hub-root .apps-remove:hover:not(:disabled),
+.hub-root .apps-remove:focus-visible {
+  background: color-mix(in srgb, var(--pf-bad) 14%, var(--pf-card));
+  color: color-mix(in srgb, var(--pf-bad) 80%, var(--pf-ink));
+  transform: scale(1.1);
+}
+.apps-once {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 3px;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--pf-muted);
+  white-space: nowrap;
+}
+.apps-once-remove {
+  display: inline-grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--pf-card-2);
+}
+.hub-root .apps-once-remove {
+  color: var(--pf-muted);
+}
+
+.apps-access-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  min-height: 40px;
+  padding: 0 4px;
+}
+.apps-undo {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 40px;
+  font-weight: 700;
+}
+.apps-undo > * {
+  animation: apps-rise 0.2s var(--pf-ease) both;
+}
+.apps-undo .apps-btn {
+  background: var(--pf-card);
+  box-shadow: var(--pf-btn-shadow);
+}
+.apps-undo-bad {
+  color: color-mix(in srgb, var(--pf-bad) 75%, var(--pf-ink));
+}
+
+/* --- The ask in Needs you -------------------------------------------------------------------- */
+.apps-ask-kind,
+.hub-need .apps-ask-kind {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 8px 0 0;
+  font-weight: 600;
+  color: var(--pf-muted);
+}
+.apps-ask-app {
+  font-weight: 800;
+  color: var(--pf-ink);
+}
+.apps-class {
+  display: inline-flex;
+  align-items: center;
+  height: 24px;
+  padding: 0 10px;
+  border-radius: 999px;
+  background: var(--pf-card-2);
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--pf-ink);
+  white-space: nowrap;
+}
+.apps-class[data-class="read"] {
+  background: color-mix(in srgb, var(--pf-good) 18%, var(--pf-card));
+}
+.apps-class[data-class="write"] {
+  background: color-mix(in srgb, var(--pf-accent) 16%, var(--pf-card));
+}
+.apps-class[data-class="ask"] {
+  background: color-mix(in srgb, var(--pf-warn) 24%, var(--pf-card));
+}
+.apps-ask-explain {
+  flex: 1 1 240px;
+  font-size: 13.5px;
+}
+.apps-fields {
+  display: grid;
+  gap: 8px;
+  margin: 12px 0 0;
+  padding: 14px 16px;
+  border-radius: 18px;
+  background: var(--pf-card-2);
+  box-shadow: var(--pf-well-shadow);
+}
+.apps-fields > div {
+  display: grid;
+  grid-template-columns: 92px minmax(0, 1fr);
+  gap: 12px;
+}
+.apps-fields dt {
+  font-size: 12.5px;
+  font-weight: 800;
+  line-height: 1.6;
+  color: var(--pf-muted);
+}
+.apps-fields dd {
+  margin: 0;
+  max-height: 168px;
+  overflow: auto;
+  font-weight: 600;
+  color: var(--pf-ink);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  user-select: text;
+  -webkit-user-select: text;
+}
+.hub-root .hub-option.is-allow.apps-quiet {
+  background: var(--pf-card);
+  box-shadow: var(--pf-btn-shadow);
+  color: var(--pf-accent);
+}
+.hub-option.apps-quiet .hub-kbd {
+  background: var(--pf-card-2);
+  box-shadow: inset 0 -2px 0 var(--pf-line);
+  color: var(--pf-muted);
+}
+.apps-ask-plain,
+.hub-need .apps-ask-plain {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.apps-ask-wait,
+.hub-need .apps-ask-wait {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+  margin: 12px 0 0;
+  padding: 10px 14px;
+  border-radius: 18px;
+  background: color-mix(in srgb, var(--pf-warn) 14%, var(--pf-card));
+  font-weight: 700;
+  color: var(--pf-ink);
+}
+.apps-ask-wait > span:nth-child(2) {
+  flex: 1 1 220px;
+}
+.apps-ask-wait .apps-btn {
+  background: var(--pf-card);
+  box-shadow: var(--pf-btn-shadow);
+}
+.apps-ask .apps-note {
+  margin: 12px 0 0;
+}
+.apps-pulse {
+  flex: none;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--pf-warn);
+  animation: apps-pulse 1.2s ease-in-out infinite;
+}
+.apps-ask-hint,
+.hub-need .apps-ask-hint {
+  min-height: 1.4em;
+  margin: 10px 0 0;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+@keyframes apps-pulse {
+  50% {
+    transform: scale(1.5);
+    opacity: 0.55;
+  }
+}
+@keyframes apps-breathe {
+  50% {
+    opacity: 0.45;
+  }
+}
+@keyframes apps-pop {
+  from {
+    transform: scale(0.86);
+    opacity: 0;
+  }
+}
+@keyframes apps-rise {
+  from {
+    transform: translateY(6px);
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .apps-btn,
+  .apps-grant,
+  .apps-remove {
+    transition: none;
+  }
+  .apps-access,
+  .apps-undo > *,
+  .apps-grant,
+  .apps-row.is-ghost,
+  .apps-pulse,
+  .apps-pill[data-state="linking"]::before {
+    animation: none;
+  }
+}
