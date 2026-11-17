@@ -9,7 +9,7 @@
   --ag-text: var(--ag-ink);
   --ag-dim: color-mix(in srgb, var(--ag-ink) 58%, transparent);
   --ag-line: color-mix(in srgb, var(--ag-ink) 12%, transparent);
-  --ag-warn: color-mix(in srgb, var(--polly-yellow) 70%, var(--polly-pink));
+  --ag-warn: color-mix(in srgb, var(--polly-yellow) 70%, var(--polly-purple));
   position: absolute;
   inset: 0;
   pointer-events: none;
@@ -18,7 +18,7 @@
   z-index: 30;
 }
 .agents-layer[data-theme="halloween"] {
-  --ag-accent: color-mix(in srgb, var(--polly-pink) 42%, var(--polly-yellow));
+  --ag-accent: color-mix(in srgb, var(--polly-purple) 42%, var(--polly-yellow));
   --ag-surface: color-mix(in srgb, var(--polly-purple) 14%, rgb(14 12 20));
   --ag-raised: color-mix(in srgb, var(--polly-purple) 16%, rgb(26 22 36));
   --ag-text: color-mix(in srgb, var(--polly-white) 92%, transparent);
@@ -112,7 +112,7 @@
 }
 .chat-btn.is-stop {
   border-color: transparent;
-  background: var(--polly-pink);
+  background: var(--polly-purple);
   color: var(--polly-white) !important;
 }
 .chat-close {
@@ -137,7 +137,7 @@
   --state: var(--ag-warn);
 }
 [data-state="stuck"] {
-  --state: var(--polly-pink);
+  --state: var(--polly-purple);
 }
 [data-state="idle"],
 [data-state="offline"] {
@@ -266,8 +266,8 @@
   cursor: pointer;
 }
 .staff-fire:hover {
-  background: color-mix(in srgb, var(--polly-pink) 16%, transparent);
-  color: var(--polly-pink) !important;
+  background: color-mix(in srgb, var(--polly-purple) 16%, transparent);
+  color: var(--polly-purple) !important;
 }
 .staff-confirm {
   display: flex;
@@ -348,7 +348,7 @@
 }
 .staff-error {
   margin: 0;
-  color: var(--polly-pink);
+  color: var(--polly-purple);
   font-weight: 700;
 }
 
@@ -505,7 +505,7 @@ details.chat-step > .chat-step-head {
   color: var(--ag-accent);
 }
 .chat-step[data-status="failed"] .chat-step-mark {
-  color: var(--polly-pink);
+  color: var(--polly-purple);
 }
 .chat-step-title {
   color: var(--ag-text);

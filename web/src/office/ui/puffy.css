@@ -2,31 +2,32 @@
    Put `pf` on a screen's root element. The Halloween theme is picked up from any
    ancestor with data-theme="halloween" (the hub root sets it).
    Tokens are --pf-*, classes are .pf-*. Feature styles read the tokens; they do not
-   redefine them. Fonts fall back to system faces until Anton and Urbanist are bundled. */
+   redefine them. Anton and Urbanist are bundled (see shared/base.css).
+   Palette: sky blue (default), lilac and lime screens. No pink. */
 
 .pf {
-  --pf-ink: #0d0d14;
-  --pf-muted: #5d6676;
+  --pf-ink: var(--polly-ink);
+  --pf-muted: #6f69a0;
   --pf-card: #ffffff;
-  --pf-card-2: #f3f6fb;
+  --pf-card-2: #f2f0ff;
   --pf-line: color-mix(in srgb, var(--pf-ink) 10%, transparent);
   --pf-sky: linear-gradient(180deg, #5aa2ff 0%, #a9d0ff 48%, #f4f9ff 100%);
-  --pf-sky-pink: linear-gradient(180deg, #ff9ec2 0%, #ffc9dc 45%, #fff4f8 100%);
-  --pf-sky-lime: linear-gradient(180deg, #e6ff3d 0%, #f2ffa6 45%, #fdfff2 100%);
-  --pf-accent: #3d7bff;
-  --pf-hi: #ffd23f;
+  --pf-sky-lilac: linear-gradient(180deg, #9e8cff 0%, var(--polly-lilac) 48%, #f6f4ff 100%);
+  --pf-sky-lime: linear-gradient(180deg, var(--polly-lime) 0%, #efff9c 48%, #fbfff0 100%);
+  --pf-accent: var(--polly-purple);
+  --pf-hi: var(--polly-yellow);
   --pf-good: #2fbf71;
   --pf-warn: #ff9f1a;
   --pf-bad: #ff5a5a;
-  --pf-cta: linear-gradient(180deg, #3a3a52, #0d0d14);
+  --pf-cta: linear-gradient(180deg, #8475ff, var(--polly-purple));
   --pf-cta-ink: #ffffff;
-  --pf-card-shadow: 0 22px 36px -18px rgb(20 60 150 / 0.45), inset 0 3px 0 #fff,
-    inset 0 -10px 18px rgb(60 120 230 / 0.12);
-  --pf-btn-shadow: 0 10px 18px -8px rgb(20 60 150 / 0.45), inset 0 2px 0 #fff,
-    inset 0 -5px 10px rgb(60 120 230 / 0.14);
-  --pf-go-shadow: inset 0 2px 0 rgb(255 255 255 / 0.4), inset 0 -4px 0 rgb(0 0 0 / 0.25),
-    0 8px 14px -6px rgb(0 0 0 / 0.4);
-  --pf-well-shadow: inset 0 3px 6px rgb(60 120 230 / 0.12);
+  --pf-card-shadow: 0 22px 36px -18px rgb(70 55 190 / 0.45), inset 0 3px 0 #fff,
+    inset 0 -10px 18px rgb(110 95 230 / 0.12);
+  --pf-btn-shadow: 0 10px 18px -8px rgb(70 55 190 / 0.45), inset 0 2px 0 #fff,
+    inset 0 -5px 10px rgb(110 95 230 / 0.14);
+  --pf-go-shadow: inset 0 2px 0 rgb(255 255 255 / 0.45), inset 0 -4px 0 rgb(0 0 0 / 0.18),
+    0 8px 14px -6px rgb(91 75 255 / 0.7);
+  --pf-well-shadow: inset 0 3px 6px rgb(110 95 230 / 0.12);
   --pf-r-sm: 14px;
   --pf-r: 24px;
   --pf-r-lg: 36px;
@@ -46,7 +47,7 @@
   --pf-card-2: #2f2760;
   --pf-sky: radial-gradient(700px 420px at 80% -10%, #4a3aa8, transparent 70%),
     linear-gradient(180deg, #1c1640 0%, #120f26 100%);
-  --pf-sky-pink: var(--pf-sky);
+  --pf-sky-lilac: var(--pf-sky);
   --pf-sky-lime: var(--pf-sky);
   --pf-accent: #ff8a1f;
   --pf-hi: #ff8a1f;
@@ -60,12 +61,12 @@
   --pf-well-shadow: inset 0 3px 6px rgb(0 0 0 / 0.3);
 }
 
-/* Screen background. Add pf-pink or pf-lime to swap the gradient. */
+/* Screen background. Add pf-lilac or pf-lime to swap the gradient. */
 .pf-sky {
   background: var(--pf-sky);
 }
-.pf-sky.pf-pink {
-  background: var(--pf-sky-pink);
+.pf-sky.pf-lilac {
+  background: var(--pf-sky-lilac);
 }
 .pf-sky.pf-lime {
   background: var(--pf-sky-lime);
@@ -231,7 +232,7 @@
   height: 24px;
   padding: 0 7px;
   border-radius: 999px;
-  background: linear-gradient(180deg, #ff7aa5, #ff3f7f);
+  background: var(--pf-accent);
   box-shadow: inset 0 2px 0 rgb(255 255 255 / 0.4);
   color: #fff;
   font: 800 12px/1 var(--pf-font);
@@ -256,7 +257,7 @@
   object-position: center bottom;
   filter: drop-shadow(0 0 0 #fff) drop-shadow(2px 0 0 #fff) drop-shadow(-2px 0 0 #fff)
     drop-shadow(0 2px 0 #fff) drop-shadow(0 -2px 0 #fff)
-    drop-shadow(0 6px 8px rgb(20 60 150 / 0.3));
+    drop-shadow(0 6px 8px rgb(70 55 190 / 0.3));
   user-select: none;
   -webkit-user-drag: none;
 }

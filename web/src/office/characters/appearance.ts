@@ -15,7 +15,7 @@ export const HARNESS_COLORS: Record<Harness, string> = {
   codex: "#10a37f",
   "gemini-cli": brand.blue,
   opencode: "#f5a524",
-  goose: brand.pink,
+  goose: brand.lime,
 };
 
 export type Appearance = {

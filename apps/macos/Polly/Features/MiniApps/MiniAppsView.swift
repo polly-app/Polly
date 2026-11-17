@@ -14,7 +14,7 @@ struct MiniAppsView: View {
         }
     }
 
-    private var palette: [Color] { [Brand.blue, Brand.pink, Brand.purple, Brand.yellow] }
+    private var palette: [Color] { [Brand.blue, Brand.lime, Brand.purple, Brand.yellow] }
 }
 
 private struct MiniAppCard: View {

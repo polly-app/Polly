@@ -26,7 +26,7 @@
   opacity: 0.75;
 }
 .agent-tag[data-status="busy"] .agent-tag-status {
-  color: color-mix(in srgb, var(--polly-pink) 55%, var(--polly-white));
+  color: color-mix(in srgb, var(--polly-purple) 55%, var(--polly-white));
   opacity: 1;
 }
 .agent-tag[data-state="needs_you"] .agent-tag-status {
@@ -34,6 +34,6 @@
   opacity: 1;
 }
 .agent-tag[data-state="stuck"] .agent-tag-status {
-  color: color-mix(in srgb, var(--polly-pink) 70%, var(--polly-white));
+  color: color-mix(in srgb, var(--polly-purple) 70%, var(--polly-white));
   opacity: 1;
 }

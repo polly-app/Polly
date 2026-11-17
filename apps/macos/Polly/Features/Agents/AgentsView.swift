@@ -35,7 +35,7 @@ struct AgentsView: View {
                 PollyCard {
                     Label(error, systemImage: "exclamationmark.triangle.fill")
                         .font(UI.body)
-                        .foregroundStyle(Brand.pink)
+                        .foregroundStyle(.red)
                 }
             }
 
@@ -159,7 +159,7 @@ struct AgentsView: View {
         case .running: .green
         case .starting: Brand.yellow
         case .stopped: .gray
-        case .failed: Brand.pink
+        case .failed: .red
         }
     }
 
@@ -235,7 +235,7 @@ private struct HarnessCard: View {
         case "codex": Color(hex: 0x10A37F)
         case "gemini": Brand.blue
         case "opencode": Color(hex: 0xF5A524)
-        case "goose": Brand.pink
+        case "goose": Brand.lime
         default: .gray
         }
     }

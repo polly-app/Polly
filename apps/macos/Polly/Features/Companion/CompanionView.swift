@@ -47,7 +47,7 @@ struct CompanionView: View {
         let on = app.companion.isOverlayVisible
         return PollyCard(padding: 20) {
             HStack(spacing: 16) {
-                IconTile(systemImage: "sparkles", color: Brand.pink, size: 46)
+                IconTile(systemImage: "sparkles", color: Brand.lime, size: 46)
                 VStack(alignment: .leading, spacing: 4) {
                     HStack(spacing: 8) {
                         Text("Companion overlay").font(UI.heading)

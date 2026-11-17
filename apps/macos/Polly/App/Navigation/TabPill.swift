@@ -94,7 +94,7 @@ struct StatusChip: View {
         case .running: .green
         case .starting: Brand.yellow
         case .stopped: .gray
-        case .failed: Brand.pink
+        case .failed: .red
         }
     }
 

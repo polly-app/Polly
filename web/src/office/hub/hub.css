@@ -15,7 +15,7 @@
   color: var(--hub-ink);
 }
 .hub-root[data-theme="halloween"] {
-  --hub-accent: color-mix(in srgb, var(--polly-pink) 45%, var(--polly-yellow));
+  --hub-accent: color-mix(in srgb, var(--polly-purple) 45%, var(--polly-yellow));
 }
 .hub-root button {
   font: inherit;
@@ -43,7 +43,7 @@
   padding: 0 6px;
   box-sizing: border-box;
   border-radius: 999px;
-  background: var(--polly-pink);
+  background: var(--polly-purple);
   color: var(--polly-white);
   font: 800 12px/1 var(--hub-font);
   font-variant-numeric: tabular-nums;
@@ -101,7 +101,7 @@
   background: var(--polly-blue);
 }
 .hub-voice[data-status="listening"] .hub-voice-dot {
-  background: var(--polly-pink);
+  background: var(--polly-purple);
   animation: hub-pulse 1.2s ease-in-out infinite;
 }
 .hub-voice[data-status="speaking"] .hub-voice-dot {
@@ -298,8 +298,8 @@
   outline-offset: 1px;
 }
 .hub-card[data-state="needs_you"] {
-  border-color: color-mix(in srgb, var(--polly-pink) 80%, transparent);
-  box-shadow: inset 4px 0 0 var(--polly-pink);
+  border-color: color-mix(in srgb, var(--polly-purple) 80%, transparent);
+  box-shadow: inset 4px 0 0 var(--polly-purple);
 }
 .hub-face {
   grid-row: 1 / 3;
@@ -358,10 +358,10 @@
   background: var(--polly-blue);
 }
 .hub-state[data-state="needs_you"] {
-  background: color-mix(in srgb, var(--polly-pink) 30%, transparent);
+  background: color-mix(in srgb, var(--polly-purple) 30%, transparent);
 }
 .hub-state[data-state="needs_you"]::before {
-  background: var(--polly-pink);
+  background: var(--polly-purple);
 }
 .hub-state[data-state="stuck"]::before {
   background: var(--polly-yellow);
@@ -437,7 +437,7 @@
   border-color: transparent;
 }
 .hub-option.is-deny {
-  border-color: color-mix(in srgb, var(--polly-pink) 70%, transparent);
+  border-color: color-mix(in srgb, var(--polly-purple) 70%, transparent);
 }
 .hub-option[data-focused="true"] {
   outline: 3px solid var(--polly-yellow);
@@ -548,9 +548,9 @@
   align-items: center;
   gap: 8px;
   padding: 9px 12px;
-  border: 1px solid color-mix(in srgb, var(--polly-pink) 80%, transparent);
+  border: 1px solid color-mix(in srgb, var(--polly-purple) 80%, transparent);
   border-radius: 12px;
-  background: color-mix(in srgb, var(--polly-pink) 22%, transparent);
+  background: color-mix(in srgb, var(--polly-purple) 22%, transparent);
   font-weight: 700;
   text-align: left;
 }
@@ -570,8 +570,8 @@
   font-weight: 700;
 }
 .hub-mic.is-live {
-  background: color-mix(in srgb, var(--polly-pink) 45%, transparent);
-  border-color: var(--polly-pink);
+  background: color-mix(in srgb, var(--polly-purple) 45%, transparent);
+  border-color: var(--polly-purple);
 }
 
 /* --- Slots and settings ---------------------------------------------------------------------- */

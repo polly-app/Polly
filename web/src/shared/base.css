@@ -1,23 +1,39 @@
+/* Bundled fonts (SIL OFL, see public/fonts). Anton for big headlines, Urbanist for the rest. */
+@font-face {
+  font-family: "Anton";
+  src: url("/fonts/Anton-Regular.ttf") format("truetype");
+  font-weight: 400;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Urbanist";
+  src: url("/fonts/Urbanist.ttf") format("truetype");
+  font-weight: 100 900;
+  font-display: swap;
+}
+
 :root {
   /* Brand palette. Keep in sync with brand.ts and Brand.swift. */
-  --polly-pink: #f01b79;
-  --polly-yellow: #feeb30;
+  --polly-purple: #5b4bff;
+  --polly-lilac: #cfc6ff;
+  --polly-blue: #5aa2ff;
+  --polly-lime: #d8ff3a;
+  --polly-yellow: #ffd23f;
   --polly-white: #ffffff;
-  --polly-blue: #4da7e2;
-  --polly-purple: #7717ef;
+  --polly-ink: #1a1446;
   --polly-accent: var(--polly-purple);
-  /* Wordmark gradient, top to bottom. */
+  /* Brand gradient, top to bottom. */
   --polly-gradient: linear-gradient(
     180deg,
     var(--polly-purple),
     var(--polly-blue),
     var(--polly-white),
     var(--polly-yellow),
-    var(--polly-pink)
+    var(--polly-lime)
   );
 
   color-scheme: light dark;
-  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", sans-serif;
+  font-family: "Urbanist", -apple-system, BlinkMacSystemFont, "SF Pro Text", sans-serif;
   -webkit-font-smoothing: antialiased;
 }
 

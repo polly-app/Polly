@@ -16,7 +16,7 @@ export const SCREEN_ASPECT = W / H;
 type Colors = { bg: string; panel: string; text: string; dim: string; accents: string[] };
 
 const COLORS: Record<Theme, Colors> = {
-  default: { bg: "#14131b", panel: "#1d1c27", text: "#e8e6f0", dim: "#6d6a80", accents: [brand.purple, brand.blue, brand.pink, brand.yellow, "#3ecf8e"] },
+  default: { bg: "#14131b", panel: "#1d1c27", text: "#e8e6f0", dim: "#6d6a80", accents: [brand.purple, brand.blue, brand.lime, brand.yellow, "#3ecf8e"] },
   halloween: { bg: "#120a14", panel: "#1c1020", text: "#f3e6d8", dim: "#7a5f6e", accents: ["#ff8a1f", "#b14cff", brand.yellow, "#ff5a5a", "#7ad14a"] },
 };
 

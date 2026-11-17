@@ -50,7 +50,7 @@ describe("theme palettes", () => {
       expect(luminance(paletteFor("default")[role])).toBeGreaterThan(0.5);
       expect(sat(paletteFor("default")[role])).toBeLessThan(0.3);
     }
-    expect(paletteFor("default").statusBusy.equals(new Color(brand.pink))).toBe(true);
+    expect(paletteFor("default").statusBusy.equals(new Color(brand.purple))).toBe(true);
     expect(paletteFor("default").statusIdle.equals(new Color(brand.blue))).toBe(true);
   });
 
@@ -81,12 +81,11 @@ describe("theme palettes", () => {
     expect(paletteFor("halloween").floor.equals(halloweenFloor)).toBe(true);
   });
 
-  it("builds pumpkin between pink and yellow and cobweb as a dimmed white", () => {
-    const pink = new Color(brand.pink);
-    const yellow = new Color(brand.yellow);
+  it("builds pumpkin as a fixed orange and cobweb as a dimmed white", () => {
+    const orange = new Color("#ff8a1f");
     const white = new Color(brand.white);
     for (const theme of THEMES) {
-      expect(paletteFor(theme).pumpkin.equals(pink.clone().lerp(yellow, 0.62))).toBe(true);
+      expect(paletteFor(theme).pumpkin.equals(orange)).toBe(true);
       expect(paletteFor(theme).cobweb.equals(white.clone().multiplyScalar(0.8))).toBe(true);
     }
   });

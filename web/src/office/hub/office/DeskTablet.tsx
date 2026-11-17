@@ -28,7 +28,7 @@ function screenTexture(theme: Theme, needs: number): CanvasTexture {
   c.width = 256;
   c.height = 180;
   const g = c.getContext("2d")!;
-  const accent = theme === "halloween" ? brand.pink : brand.purple;
+  const accent = theme === "halloween" ? brand.yellow : brand.purple;
   g.fillStyle = "rgb(20, 16, 32)";
   g.fillRect(0, 0, c.width, c.height);
   g.fillStyle = accent;
@@ -48,7 +48,7 @@ function screenTexture(theme: Theme, needs: number): CanvasTexture {
   cards.forEach(([x, y], i) => {
     g.fillStyle = "rgba(255, 255, 255, 0.12)";
     g.fillRect(x, y, 110, 38);
-    g.fillStyle = i < needs ? brand.pink : i % 3 === 1 ? brand.blue : "rgba(255, 255, 255, 0.5)";
+    g.fillStyle = i < needs ? brand.lime : i % 3 === 1 ? brand.blue : "rgba(255, 255, 255, 0.5)";
     g.fillRect(x + 8, y + 8, 22, 22);
     g.fillStyle = "rgba(255, 255, 255, 0.7)";
     g.fillRect(x + 38, y + 10, 56, 6);
@@ -101,7 +101,7 @@ export function DeskTablet({ theme, shown }: { theme: Theme; shown: boolean }) {
         </mesh>
         <mesh ref={dot} position={[W / 2 - 0.02, H / 2 - 0.02, THICK / 2 + 0.0012]}>
           <circleGeometry args={[0.007, 16]} />
-          <meshBasicMaterial color={brand.pink} transparent opacity={0} toneMapped={false} />
+          <meshBasicMaterial color={brand.lime} transparent opacity={0} toneMapped={false} />
         </mesh>
       </group>
     </group>

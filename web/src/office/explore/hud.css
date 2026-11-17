@@ -91,7 +91,7 @@
   left: 4px;
   width: calc(50% - 4px);
   border-radius: 999px;
-  background: linear-gradient(135deg, var(--polly-purple), color-mix(in srgb, var(--polly-purple) 70%, var(--polly-pink)));
+  background: linear-gradient(135deg, var(--polly-purple), color-mix(in srgb, var(--polly-purple) 70%, var(--polly-blue)));
   box-shadow: 0 4px 14px color-mix(in srgb, var(--polly-purple) 55%, transparent), inset 0 1px 0 rgba(255, 255, 255, 0.25);
   transition: transform 0.32s cubic-bezier(0.3, 1.35, 0.5, 1);
 }

@@ -26,7 +26,7 @@ struct PollyBackdrop: View {
                 ZStack {
                     blob(Brand.purple, size: w * 0.55, x: w * 0.12, y: -h * 0.05, opacity: strength)
                     blob(Brand.blue, size: w * 0.45, x: w * 0.85, y: h * 0.08, opacity: strength * 0.9)
-                    blob(Brand.pink, size: w * 0.4, x: w * 0.92, y: h * 0.95, opacity: strength * 0.6)
+                    blob(Brand.lime, size: w * 0.4, x: w * 0.92, y: h * 0.95, opacity: strength * 0.6)
                     blob(Brand.yellow, size: w * 0.35, x: w * 0.05, y: h * 0.98, opacity: strength * 0.55)
                 }
             }

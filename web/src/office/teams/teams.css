@@ -109,7 +109,7 @@
 .teams-error {
   padding: 8px 10px;
   border-radius: 10px;
-  background: color-mix(in srgb, var(--polly-pink) 26%, transparent);
+  background: color-mix(in srgb, var(--polly-purple) 26%, transparent);
   font-weight: 700;
 }
 .teams-card,
@@ -187,7 +187,7 @@
   color: var(--polly-purple);
 }
 .teams-chip[data-status="stuck"] {
-  background: var(--polly-pink);
+  background: var(--polly-purple);
 }
 .teams-chip[data-status="delivered"],
 .teams-chip[data-status="kept"] {
@@ -224,7 +224,7 @@
 }
 .teams-btn-danger {
   border-color: transparent;
-  background: var(--polly-pink);
+  background: var(--polly-purple);
 }
 .teams-btn-quiet {
   border-color: transparent;
@@ -280,7 +280,7 @@
   background: color-mix(in srgb, var(--polly-white) 35%, transparent);
 }
 .teams-people li[data-state="working"] .teams-dot {
-  background: var(--polly-pink);
+  background: var(--polly-purple);
 }
 .teams-people li[data-state="needs_you"] .teams-dot {
   background: var(--polly-yellow);
@@ -343,7 +343,7 @@
   font-size: 11.5px;
 }
 .teams-task[data-status="doing"] {
-  border-left-color: var(--polly-pink);
+  border-left-color: var(--polly-purple);
 }
 .teams-task[data-status="blocked"] {
   border-left-color: var(--polly-yellow);

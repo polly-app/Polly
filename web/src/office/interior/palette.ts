@@ -68,8 +68,8 @@ const mix = (a: string, b: string, t: number) => new Color(a).lerp(new Color(b),
 
 /** The role mapping of a theme. Builds fresh colours each call; `paletteFor` memoises. */
 export function buildPalette(theme: Theme): Palette {
-  // Orange is not a brand token: it sits between pink and yellow. Cobweb is a dimmed white.
-  const pumpkin = () => mix(brand.pink, brand.yellow, 0.62);
+  // Orange is not a brand token (the palette has no red). Cobweb is a dimmed white.
+  const pumpkin = () => new Color("#ff8a1f");
   const cobweb = () => new Color(brand.white).multiplyScalar(0.8);
   if (theme === "halloween") {
     // Near-black aubergine: the brand purple's hue, very dark and quiet, so the pumpkins and the
@@ -152,7 +152,7 @@ export function buildPalette(theme: Theme): Palette {
     doorLeaf: hex("#a7abb0"), // brushed steel
     liftTrim: hex("#c6a15b"), // brass
     fill: hex("#fff6ea"),
-    statusBusy: new Color(brand.pink),
+    statusBusy: new Color(brand.purple),
     statusIdle: new Color(brand.blue),
     screenBackground: hex("#17141f"),
     screenText: new Color(brand.white),

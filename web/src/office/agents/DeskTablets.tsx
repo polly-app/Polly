@@ -56,7 +56,7 @@ const STATE_COLOR: Record<AgentState, string> = {
   idle: brand.blue,
   working: brand.blue,
   needs_you: brand.yellow,
-  stuck: brand.pink,
+  stuck: "#ff5a5a",
   offline: "#8a8794",
 };
 

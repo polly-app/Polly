@@ -31,7 +31,7 @@
   opacity: 0.75;
 }
 .perf-overlay [data-warn] {
-  color: var(--polly-pink);
+  color: var(--polly-purple);
 }
 .perf-bench {
   display: flex;

@@ -33,7 +33,7 @@ export function atAll(kits: Kit[], x: number, y: number, z: number, ry: number, 
 
 /** Bloom colours, from the brand palette, softened toward white the way petals are. */
 const PETAL_COLORS = [
-  new Color(brand.pink).lerp(new Color(brand.white), 0.25),
+  new Color(brand.lime).lerp(new Color(brand.white), 0.25),
   new Color(brand.yellow),
   new Color(brand.white).multiplyScalar(0.95),
   new Color(brand.purple).lerp(new Color(brand.white), 0.45),

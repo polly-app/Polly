@@ -31,7 +31,7 @@ enum NavItem: String, CaseIterable, Identifiable {
         switch self {
         case .office: Brand.purple
         case .agents: Brand.blue
-        case .companion: Brand.pink
+        case .companion: Brand.lime
         case .canvas: Brand.yellow
         case .miniApps: Brand.blue
         }

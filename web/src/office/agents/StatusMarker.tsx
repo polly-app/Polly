@@ -34,7 +34,7 @@ const LOOKS: Record<Exclude<MarkerKind, "none">, Look> = {
     },
   },
   alert: { fill: brand.yellow, ink: "#1a1622", draw: glyph("!") },
-  question: { fill: brand.pink, ink: brand.white, draw: glyph("?") },
+  question: { fill: brand.purple, ink: brand.white, draw: glyph("?") },
   dash: {
     fill: "#8a8794",
     ink: brand.white,
