@@ -5,6 +5,7 @@
 
 import { useSyncExternalStore } from "react";
 import { type BackendInfo, discoverBackend, openSocket, type Socket } from "../agents/backend";
+import { onBackendConfig } from "../hub/connection";
 import { type ComputerApi, computerApi, sayWhy } from "./computerApi";
 import { type ComputersState, EMPTY_COMPUTERS, loginToOpen, reduce, without } from "./computerState";
 import type { PaneButton } from "./controlState";
@@ -32,7 +33,12 @@ async function load(using: ComputerApi) {
   }
 }
 
+let address = "";
+
 function connect(info: BackendInfo) {
+  // The same address may arrive from more than one place.
+  if (`${info.url} ${info.token}` === address) return;
+  address = `${info.url} ${info.token}`;
   socket?.close();
   const using = (api = computerApi(info));
   socket = openSocket(info, {
@@ -58,6 +64,8 @@ export const computerStore = {
     if (started) return;
     started = true;
     discoverBackend(connect);
+    // The tablet's own channel for the backend address, in case that one answers first.
+    onBackendConfig(connect);
     // A plain browser with no backend address has none coming.
     setTimeout(() => state.link === "connecting" && api === null && set({ ...state, link: "demo" }), 2500);
   },

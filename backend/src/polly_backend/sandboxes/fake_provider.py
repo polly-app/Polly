@@ -264,7 +264,8 @@ class FakeProvider:
         box.inputs.append(event)
         if event.kind in ("move", "down", "up", "click"):
             box.cursor = (max(0, min(WIDTH, event.x)), max(0, min(HEIGHT, event.y)))
-        if event.kind == "click":
+        # The page sends a press as "down" then "up": the release is what clicks.
+        if event.kind in ("click", "up"):
             for index, node in enumerate(box.nodes):
                 x, y, w, h = self._bounds(index)
                 if x <= event.x <= x + w and y <= event.y <= y + h:

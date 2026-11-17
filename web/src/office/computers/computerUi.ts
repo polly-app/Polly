@@ -18,7 +18,7 @@ const set = (next: State) => {
 };
 
 /** The open pane's keys, registered while it is mounted. */
-type PaneKeys = { enter(): void; escape(): void };
+type PaneKeys = { enter(): void; escape(e: KeyboardEvent): void };
 /** The live view's keys: returns true when it took the key for the computer. */
 type LiveKeys = (e: KeyboardEvent) => boolean;
 let pane: PaneKeys | null = null;
@@ -58,12 +58,14 @@ export const computerKeys = {
     };
     if (e.code === "Escape") {
       take();
-      if (!e.repeat) (pane?.escape ?? computerUi.close)();
+      if (e.repeat) return true;
+      if (pane) pane.escape(e);
+      else computerUi.close();
       return true;
     }
     if (e.code === "Enter" || e.code === "NumpadEnter") {
       // A focused button answers Enter itself.
-      if (document.activeElement instanceof HTMLButtonElement) return false;
+      if (document.activeElement instanceof HTMLButtonElement && document.activeElement.closest(".cmp-layer")) return false;
       take();
       if (!e.repeat) pane?.enter();
       return true;

@@ -8,6 +8,8 @@
 import { useEffect, useRef } from "react";
 import { armMouseLook, exploreInput, releaseMouse } from "../explore/input";
 import { modeStore } from "../explore/mode";
+import { ComputerLayer } from "../computers/ComputerEntry";
+import { computerKeys } from "../computers/computerUi";
 import { useTheme } from "../interior/themeStore";
 import { perform } from "./actions";
 import { ChatPane } from "./ChatPane";
@@ -42,6 +44,8 @@ export function HubOverlay() {
   // Keys: Tab opens from anywhere; while open, everything stays in the tablet.
   useEffect(() => {
     const down = (e: KeyboardEvent) => {
+      // An open computer pane takes its own keys first (all of them while the user drives it).
+      if (computerKeys.handle(e)) return;
       const now = hubUi.get();
       const editable = isEditable(e.target) || isEditable(document.activeElement);
       const result = hubKey({
@@ -147,6 +151,7 @@ export function HubOverlay() {
                 )}
               </main>
               <TabDock />
+              <ComputerLayer />
             </div>
       </DeviceStage>
     </div>

@@ -1,0 +1,521 @@
+/* Agent computers: the full-screen Computer pane on the tablet, its live view, and the small
+   ways in (the chat button, the People chip). Sticker + Puffy: colours come from the --pf-* and
+   --polly-* tokens only, so the Halloween theme works with no rules of its own. Motion is
+   transform and opacity only, and stops under reduced motion. */
+
+/* --- The pane: a layer over the whole tablet screen ------------------------------------------ */
+.cmp-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  gap: 12px;
+  box-sizing: border-box;
+  padding: 18px 20px 16px;
+  border-radius: inherit;
+  overflow: hidden;
+  background: var(--hub-screen-bg);
+  color: var(--pf-ink);
+  container-type: inline-size;
+  outline: none;
+  animation: cmp-in 0.2s var(--pf-ease) both;
+}
+@keyframes cmp-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.985);
+  }
+}
+.cmp-head {
+  min-width: 0;
+}
+.cmp-layer h2,
+.cmp-layer h3,
+.cmp-layer p {
+  margin: 0;
+}
+.cmp-layer h3 {
+  font: 800 13px/1 var(--pf-font);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--pf-muted);
+}
+.cmp-quiet {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--pf-muted);
+}
+.cmp-card {
+  box-sizing: border-box;
+  padding: 14px 16px;
+  border-radius: var(--pf-r);
+  background: var(--pf-card);
+  box-shadow: var(--pf-card-shadow);
+}
+.cmp-link {
+  flex: none;
+  padding: 0;
+  border: 0;
+  background: none;
+  font-weight: 800;
+  text-decoration: underline;
+}
+
+/* State dot: one colour language everywhere (pane header, chat button, People chip). */
+.cmp-dot,
+.cmp-state-pill::before {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--pf-muted);
+}
+.cmp-dot[data-state="running"],
+.cmp-state-pill[data-state="running"]::before {
+  background: var(--pf-good);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--pf-good) 22%, transparent);
+}
+.cmp-dot[data-state="running"][data-control="user"],
+.cmp-state-pill[data-state="running"][data-control="user"]::before {
+  background: var(--pf-accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--pf-accent) 22%, transparent);
+}
+.cmp-dot[data-state="starting"],
+.cmp-state-pill[data-state="starting"]::before {
+  background: var(--pf-warn);
+  animation: cmp-pulse 1.1s ease-in-out infinite;
+}
+.cmp-dot[data-state="error"],
+.cmp-state-pill[data-state="error"]::before {
+  background: var(--pf-bad);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--pf-bad) 22%, transparent);
+}
+@keyframes cmp-pulse {
+  50% {
+    opacity: 0.35;
+    transform: scale(0.8);
+  }
+}
+.cmp-state-pill {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 26px;
+  padding: 0 11px;
+  border-radius: 999px;
+  background: var(--pf-card-2);
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.cmp-state-pill::before {
+  content: "";
+}
+
+/* --- Layout: the screen on the left, actions and controls beside it -------------------------- */
+.cmp-main {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 272px;
+  gap: 14px;
+  min-height: 0;
+}
+.cmp-main.is-single {
+  grid-template-columns: minmax(0, 1fr);
+}
+.cmp-stage {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  grid-auto-rows: auto;
+  gap: 10px;
+  min-width: 0;
+  min-height: 0;
+}
+.cmp-stage:has(> .cmp-failure) {
+  grid-template-rows: auto auto minmax(0, 1fr);
+}
+.cmp-stage.is-centered {
+  grid-template-rows: minmax(0, 1fr);
+  place-items: center;
+  overflow: auto;
+}
+.cmp-failure {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+/* Who is driving. The whole bar changes when the user takes over, so it cannot be missed. */
+.cmp-driver {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  padding: 7px 7px 7px 12px;
+  border-radius: 999px;
+  background: var(--pf-card);
+  box-shadow: var(--pf-btn-shadow);
+}
+.cmp-driver[data-control="user"] {
+  box-shadow:
+    var(--pf-btn-shadow),
+    0 0 0 3px var(--pf-accent);
+}
+.cmp-you {
+  flex: none;
+  width: 30px;
+  height: 30px;
+  border-radius: 10px;
+  background: var(--pf-cta);
+  box-shadow: var(--pf-go-shadow);
+}
+.cmp-driver-text {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  line-height: 1.2;
+}
+.cmp-driver-text strong {
+  font-weight: 800;
+  font-size: 15px;
+}
+.cmp-driver-text > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--pf-muted);
+}
+.cmp-count {
+  font-size: 15px;
+  color: var(--pf-ink);
+}
+.cmp-driver .hub-option {
+  flex: none;
+  height: 38px;
+}
+
+/* --- The live view --------------------------------------------------------------------------- */
+/* The frame is a size container so the view can be as large as fits, at the screen's own shape. */
+.cmp-frame {
+  display: grid;
+  place-items: start center;
+  min-width: 0;
+  min-height: 0;
+  container-type: size;
+}
+.cmp-view {
+  --cmp-ratio: 1.6;
+  position: relative;
+  width: min(100cqw, calc(100cqh * var(--cmp-ratio)));
+  aspect-ratio: var(--cmp-ratio);
+  border-radius: 16px;
+  overflow: hidden;
+  background: var(--pf-card-2);
+  box-shadow: var(--pf-card-shadow);
+}
+.cmp-view[data-driving="true"] {
+  box-shadow:
+    var(--pf-card-shadow),
+    0 0 0 3px var(--pf-accent);
+}
+.cmp-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.cmp-view[data-driving="true"] .cmp-canvas {
+  cursor: crosshair;
+}
+/* Holds the keyboard focus while the user drives. Never seen. */
+.cmp-view .cmp-keys {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 1px;
+  height: 1px;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  opacity: 0;
+  box-shadow: none;
+  pointer-events: none;
+}
+.cmp-veil {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 12px;
+  padding: 20px;
+  border: 0;
+  background: color-mix(in srgb, var(--pf-card-2) 90%, transparent);
+  font-weight: 700;
+  font-size: 15px;
+  text-align: center;
+}
+.hub-root .cmp-veil {
+  color: var(--pf-muted);
+}
+.cmp-veil.is-soft {
+  background: color-mix(in srgb, var(--pf-card-2) 62%, transparent);
+}
+.cmp-veil-go {
+  display: inline-flex;
+  align-items: center;
+  height: 38px;
+  padding: 0 18px;
+  border-radius: 999px;
+  background: var(--pf-cta);
+  box-shadow: var(--pf-go-shadow);
+  color: var(--pf-cta-ink);
+  font-weight: 800;
+}
+.cmp-view-note {
+  position: absolute;
+  left: 50%;
+  bottom: 12px;
+  transform: translateX(-50%);
+  padding: 7px 14px;
+  border-radius: 999px;
+  background: var(--pf-card);
+  box-shadow: var(--pf-btn-shadow);
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.cmp-view-note.is-warn {
+  color: color-mix(in srgb, var(--pf-bad) 75%, var(--pf-ink));
+}
+.cmp-spin {
+  width: 24px;
+  height: 24px;
+  box-sizing: border-box;
+  border-radius: 50%;
+  border: 3px solid color-mix(in srgb, var(--pf-accent) 22%, transparent);
+  border-top-color: var(--pf-accent);
+  animation: cmp-turn 0.8s linear infinite;
+}
+@keyframes cmp-turn {
+  to {
+    transform: rotate(1turn);
+  }
+}
+
+/* --- Beside the screen: the agent's last actions ---------------------------------------------- */
+.cmp-side {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: 10px;
+  min-height: 0;
+}
+.cmp-actions {
+  display: grid;
+  align-content: start;
+  gap: 2px;
+  margin: 0 -6px;
+  padding: 0;
+  overflow: auto;
+  list-style: none;
+}
+.cmp-actions li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: 8px;
+  padding: 6px;
+  border-radius: 10px;
+  font-size: 13.5px;
+  font-weight: 600;
+  line-height: 1.3;
+}
+.cmp-actions li:first-child {
+  background: var(--pf-card-2);
+}
+.cmp-action-text {
+  overflow-wrap: anywhere;
+}
+.cmp-action-text em {
+  font-style: normal;
+  font-weight: 600;
+  color: var(--pf-muted);
+}
+.cmp-actions time {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--pf-muted);
+  white-space: nowrap;
+}
+.cmp-mark {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--pf-good);
+  translate: 0 -1px;
+}
+.cmp-actions li[data-by="user"] .cmp-mark {
+  border-radius: 3px;
+  background: var(--pf-accent);
+}
+.cmp-actions li[data-status="running"] .cmp-mark {
+  background: var(--pf-accent);
+  animation: cmp-pulse 1.1s ease-in-out infinite;
+}
+.cmp-actions li[data-status="failed"] .cmp-mark {
+  background: var(--pf-bad);
+}
+.cmp-actions li[data-status="waiting"] .cmp-mark {
+  background: var(--pf-warn);
+}
+
+/* --- The bottom strip: where the tab dock sits on other screens, clear of the thumbs ---------- */
+.cmp-foot {
+  justify-self: center;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  box-sizing: border-box;
+  max-width: calc(100% - 210px);
+  min-height: 50px;
+  padding: 6px 6px 6px 18px;
+  border-radius: 999px;
+  background: var(--pf-card);
+  box-shadow: var(--pf-btn-shadow);
+}
+.cmp-foot p {
+  min-width: 0;
+  margin-right: 6px;
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1.3;
+  color: var(--pf-muted);
+}
+.cmp-foot.is-asking p {
+  color: var(--pf-ink);
+}
+.cmp-foot .hub-option {
+  flex: none;
+  height: 38px;
+  padding: 0 16px;
+}
+
+/* --- Screens with no live view: one card, one next step -------------------------------------- */
+.cmp-state {
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  width: min(100%, 460px);
+  padding: 30px 30px 26px;
+  border-radius: var(--pf-r-lg);
+  text-align: center;
+}
+.cmp-state h2 {
+  font: 400 30px/1 var(--pf-display);
+  letter-spacing: 0.005em;
+  text-wrap: balance;
+}
+.cmp-state p {
+  max-width: 380px;
+  font-size: 15px;
+  font-weight: 500;
+  color: var(--pf-muted);
+  text-wrap: pretty;
+}
+.cmp-state .hub-options {
+  margin-top: 8px;
+  justify-content: center;
+}
+.cmp-state-art {
+  display: grid;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  margin-bottom: 4px;
+  border-radius: 22px;
+  background: var(--pf-card-2);
+  box-shadow: var(--pf-well-shadow);
+  color: var(--pf-accent);
+  rotate: -3deg;
+}
+.cmp-state-art[data-screen="error"] {
+  color: var(--pf-bad);
+}
+.cmp-state-art[data-screen="stopped"],
+.cmp-state-art[data-screen="offline"] {
+  color: var(--pf-muted);
+}
+
+/* --- Ways in: the chat header button and the People chip ------------------------------------- */
+.cmp-open .cmp-dot {
+  margin-left: 2px;
+}
+.hub-people > li:has(> .cmp-chip) {
+  position: relative;
+}
+/* The chip sits on the card's task line, so that line makes room for it. */
+.hub-people > li:has(> .cmp-chip) .hub-card-task {
+  padding-right: 150px;
+}
+.cmp-chip {
+  position: absolute;
+  right: 14px;
+  bottom: 12px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 26px;
+  padding: 0 10px 0 8px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--pf-card-2);
+  box-shadow: inset 0 -2px 0 var(--pf-line);
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+  transition: transform 0.14s var(--pf-ease);
+}
+.hub-root .cmp-chip {
+  color: var(--pf-ink);
+}
+.cmp-chip:hover {
+  transform: translateY(-1px) scale(1.03);
+}
+.cmp-chip[data-asking] {
+  background: color-mix(in srgb, var(--pf-accent) 16%, var(--pf-card));
+}
+
+/* A narrow tablet: the actions go under the screen. */
+@container (max-width: 700px) {
+  .cmp-main:not(.is-single) {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr) minmax(0, 150px);
+  }
+  .cmp-driver-text > span,
+  .cmp-foot p {
+    display: none;
+  }
+  .cmp-foot.is-asking p {
+    display: block;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cmp-layer,
+  .cmp-spin,
+  .cmp-dot,
+  .cmp-state-pill::before,
+  .cmp-mark {
+    animation: none !important;
+  }
+  .cmp-chip {
+    transition: none;
+  }
+}
