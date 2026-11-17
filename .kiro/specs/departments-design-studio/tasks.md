@@ -90,10 +90,10 @@ Needs `teams-and-floors` and `connected-apps` finished. Order: read and confirm,
   - [x] 7.4 Manual with a real Gemini key: move the Design Studio into a tower; request an image set and approve it on the canvas; comment on one item and get a new version; a team Lead sends a job and gets the result back; moving it out keeps the files
     - _Requirements: 2.3, 2.7, 3.3, 3.5, 4.2_
 
-- [ ] 8. A taken tower, outside
-  - [ ] 8.1 Lit lobby: the tower's ground-floor glazing glows in the department's colour, without touching the tower's meshes
+- [x] 8. A taken tower, outside
+  - [x] 8.1 Lit lobby: the tower's ground-floor glazing glows in the department's colour, without touching the tower's meshes
     - _Requirements: 2.4_
-  - [ ] 8.2 People near the door: the residents stand by the entrance, with the office's own characters
+  - [x] 8.2 People near the door: the residents stand by the entrance, with the office's own characters
     - _Requirements: 2.4_
 
 - [ ] 9. Inside a department tower (read and plan first)

@@ -6,7 +6,7 @@
 
 import { useFrame } from "@react-three/fiber";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { BufferGeometry, type Group, type Mesh, MeshBasicMaterial, PlaneGeometry } from "three";
+import { AdditiveBlending, BufferGeometry, Color, type Group, type Mesh, MeshBasicMaterial, PlaneGeometry } from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { prefersReducedMotion } from "../../agents/tabletFocus";
 import { hubUi } from "../../hub/hubUi";
@@ -19,7 +19,7 @@ import { SHADOW_STATIC } from "../../world/shadows/layers";
 import { markSceneChange } from "../../world/shadows/sceneChange";
 import type { Plot } from "../plots";
 import type { Accent, Look } from "../types";
-import { ACCENT, BANNER, bannerSpots, buildDressing, TOTEM_FACE, totemSpot } from "./departmentGeometry";
+import { ACCENT, BANNER, bannerSpots, buildDressing, LOBBY_GLOW, lobbyGlowPanels, TOTEM_FACE, totemSpot } from "./departmentGeometry";
 import { lightMaterial, solidMaterial } from "./materials";
 import { brandFontsReady, drawBanner, drawSign, makeSignTexture } from "./signTexture";
 
@@ -84,6 +84,25 @@ export function DepartmentTower({ plot, look, accent, sign, name, moveIn }: { pl
     [signs],
   );
 
+  // The lit lobby: additive glow panels in the accent, faded in with the move-in.
+  const glow = useMemo(() => {
+    const quads = lobbyGlowPanels(lot).map((p) => new PlaneGeometry(p.w, LOBBY_GLOW.h).translate(0, LOBBY_GLOW.y + LOBBY_GLOW.h / 2, 0).rotateY(p.ry).translate(p.x, 0, p.z));
+    const geometry = mergeGeometries(quads) as BufferGeometry;
+    quads.forEach((q) => q.dispose());
+    const material = new MeshBasicMaterial({ color: new Color(1, 1, 1), transparent: true, opacity: progress.current >= 1 ? 0.32 : 0, blending: AdditiveBlending, depthWrite: false, toneMapped: false });
+    return { geometry, material };
+  }, [lot]);
+  useEffect(() => {
+    glow.material.color.set(theme === "halloween" ? "#ff8a1f" : accentHex).multiplyScalar(1.1);
+  }, [glow, theme, accentHex]);
+  useEffect(
+    () => () => {
+      glow.geometry.dispose();
+      glow.material.dispose();
+    },
+    [glow],
+  );
+
   const dust = () => {
     for (const [lx, lz] of [[spot.x, spot.z], [spot.x - 1.6, spot.z + 0.6], [spot.x + 1.6, spot.z + 0.6]]) {
       const [x, z] = lotPoint(lot, lx, lz);
@@ -100,6 +119,7 @@ export function DepartmentTower({ plot, look, accent, sign, name, moveIn }: { pl
     const t = progress.current;
     banners.current.scale.y = Math.max(0.001, easeOut(Math.min(1, t * 1.25)));
     totem.current.scale.setScalar(Math.max(0.001, easeOutBack(Math.min(1, t * 1.6))));
+    glow.material.opacity = 0.32 * t;
     if (t >= 1) setSettled(true);
   });
 
@@ -123,6 +143,7 @@ export function DepartmentTower({ plot, look, accent, sign, name, moveIn }: { pl
     <group position={[lot.x, lot.baseY, lot.z]} rotation-y={lot.ry}>
       <mesh ref={solid} geometry={built.solid} material={solidMaterial()} castShadow receiveShadow />
       {built.lights && <mesh geometry={built.lights} material={lightMaterial(theme)} />}
+      <mesh geometry={glow.geometry} material={glow.material} renderOrder={11} />
       <group ref={banners} position-y={top} scale={[1, start, 1]}>
         <mesh geometry={signs.bannerGeometry} material={signs.bannerMaterial} />
       </group>

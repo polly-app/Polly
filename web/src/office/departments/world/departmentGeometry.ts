@@ -144,6 +144,30 @@ export function buildDressing(look: Look, accent: Accent, lot: Lot): Built {
   return finish(k);
 }
 
+/**
+ * The lit lobby: glow panels just outside the ground-floor glazing of the front, either side of
+ * the entrance, drawn additively in the accent (`DepartmentTower.tsx`), so the lobby reads as lit
+ * and busy without touching the tower's own meshes. Local frame, positions only.
+ */
+export function lobbyGlowPanels(lot: Lot): { x: number; z: number; ry: number; w: number }[] {
+  if (lot.style === "round") {
+    const r = lot.w / 2 + 0.06;
+    return [-52, -30, 30, 52].map((deg) => {
+      const a = (deg * Math.PI) / 180;
+      return { x: Math.sin(a) * r, z: Math.cos(a) * r, ry: a, w: r * 0.36 };
+    });
+  }
+  const half = lot.d / 2 + 0.06;
+  const chamferCut = lot.style === "chamfer" ? Math.min(lot.w, lot.d) * 0.22 : 0;
+  const inner = 3.7;
+  const outer = lot.w / 2 - chamferCut - 0.9;
+  const w = Math.max(1, outer - inner);
+  return [-1, 1].map((side) => ({ x: side * (inner + w / 2), z: half, ry: 0, w }));
+}
+
+/** Height of the glowing lobby band. */
+export const LOBBY_GLOW = { y: 0.8, h: 3.3 } as const;
+
 /** The small sign at a free tower's entrance: a slim stand with a lit edge. */
 export function buildVacancy(lot: Lot): Built {
   const k = local();
