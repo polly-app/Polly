@@ -17,21 +17,23 @@ Read on 2026-11-17 against `main` 465e10f (Stages 1 to 5 merged).
   3 to 4 m (`world/island.ts`). Roads are a ring (radius about 150 m), three avenues, two beach
   roads and twelve driveways (`ROADS`). `groundHeight(x, z)` gives the terrain height.
 - The terrain mesh is built once (`getTerrain()` is cached; `addPads` and `addRoads` must run
-  before it). A building added at run time cannot level the ground. **Plots therefore sit on
-  flat ground found by sampling**: inside a 9.5 m radius, ground above 2.7 m, height spread
-  under 0.6 m, 1.5 m clear of roads and sidewalks, 2 m beyond every lot's `clear`, no tree
-  canopy. Three such plots, all near the plaza so a placed building is seen:
-  `plot-west` (-60, 15), `plot-north` (-15, 60), `plot-southwest` (-111, -63). The building
-  stands on a plinth with a skirt that goes below the lowest ground point, and the plot pad is a
-  terrain-following grid (heights from `groundHeight`), so nothing floats or sinks.
+  before it), so a new building cannot level its ground at run time.
+- **Decision (from the user, 2026-11-17): a department moves into one of the existing towers; no
+  new building is put up.** The "plots" are the 12 towers around the HQ (`LOTS` without the HQ),
+  `plot-tower-1` to `plot-tower-12` in the city's seeded order. The tower itself is never rebuilt
+  or changed: the department adds a dressing in the tower's own frame (`lotPoint`, `courtLayout`):
+  two tall banners in its accent down the front facade either side of the entrance canopy, a sign
+  totem at the front of the entrance plaza (mirroring the tower's own granite pylon), and its
+  look's landmark on the lawn at the front corner (the studio's is a 10 m pencil). A free tower
+  has a small "Free tower" sign in the totem's place. E works within 11 m of the middle of a
+  tower's entrance plaza. An earlier version of this branch put a new studio building on three
+  sampled plots; it was replaced the same day.
 - Towers are `LOTS` (`world/city.ts`), drawn by `buildTower` in `Buildings.tsx` as merged
-  world-space geometry from the `Kit` in `towerKit.ts` (boxes, bevelled boxes, cylinders) with the
-  `COL` palette (`towerParts.ts`): one solid mesh with the shared `towerSolidMaterial()` (vertex
-  colours, per-vertex finish, program key `polly-tower-solid-3`), one lights mesh with
-  `MeshBasicMaterial({ vertexColors: true })`, and glass with a per-tower reflection probe. LOTS
-  is read once (Buildings, the map art, `walkable.ts`), so **a department building is not a lot**.
-  It is drawn by its own component from the same Kit and the same two materials (no new shader
-  program, no reflection probe: its windows are lit panels and dark glazing from the palette).
+  world-space geometry from the `Kit` in `towerKit.ts` with the `COL` palette (`towerParts.ts`):
+  one solid mesh with the shared `towerSolidMaterial()` (program key `polly-tower-solid-3`), one
+  lights mesh with `MeshBasicMaterial({ vertexColors: true })`, glass with a reflection probe.
+  The dressing uses the same Kit, palette and both materials, so moving in compiles no new shader
+  program; the banner and sign faces are canvas textures on unlit planes, like the lobby directory.
 - Colliders: `addCollider(mesh)` (`world/colliders.ts`) works at run time (the BVH builds in
   the background in slices under 4 ms; until then the mesh's box answers). The player's ray fans
   (`explore/outdoorObstacles.ts`) and the follow camera (`raycastBuildings`) see it. The tower
@@ -44,11 +46,11 @@ Read on 2026-11-17 against `main` 465e10f (Stages 1 to 5 merged).
   per frame over all passes, frame p95 inside the display's budget, no new shader program during
   a benchmark segment, no frame over 50 ms on load. Measured outdoors before this stage: 68 to 142
   calls. Towers' largest mesh is about 7 k triangles.
-- **Budget for this stage:** a building is at most 6 k triangles and 2 draw calls (solid,
-  lights) plus 1 for its sign; all empty plots together are at most 3 k triangles and 3 draw
-  calls (pads and posts merged into one solid mesh, one lights mesh, one sign mesh with the three
-  signs). Nothing runs per frame once the build animation has ended; the proximity check for the
-  E prompt runs at 5 Hz on a timer, outdoors only.
+- **Budget for this stage:** a department's dressing is at most 3 k triangles (measured: 344 for
+  the studio) and 4 draw calls (solid, lights, the two banners as one mesh, the totem face); all
+  free-tower signs together at most 3 k triangles (measured: 816 for 12) and 3 draw calls (merged).
+  Nothing runs per frame once the move-in has played; the E check runs at 5 Hz on a timer, outdoors
+  on foot only.
 - Signs: there is no text library in the office; `interior/Directory.tsx` draws text into a
   `CanvasTexture` on an unlit plane, redrawn only on change, after `useBrandFonts()`. Plot and
   building signs do the same (one canvas each, drawn once).
@@ -56,8 +58,9 @@ Read on 2026-11-17 against `main` 465e10f (Stages 1 to 5 merged).
   plaza's glow does. Department buildings take their accent colour from the kind's `look.accent`
   (a brand token name) per theme, and the lit parts (sign, windows, plot posts) switch to the
   Halloween orange like the plaza's glow.
-- Reduced motion: `prefersReducedMotion()` in `agents/tabletFocus.ts`. The "building rises"
-  moment (about 0.9 s, scale and dust) is skipped under it.
+- Reduced motion: `prefersReducedMotion()` in `agents/tabletFocus.ts`. The move-in moment (the
+  tablet closes, the player stands in front of the tower, the banners unfurl and the totem pops
+  up with the map's dust, about 1.1 s) is skipped under it.
 - The map (`web/src/office/map/`) draws its island art once from `LOTS` and has hard-coded pins
   (HQ, Plaza); it has no list to append a place to. **This stage does not change the map**; the
   ways to a building are listed under "Web" below.
@@ -113,8 +116,9 @@ Read on 2026-11-17 against `main` 465e10f (Stages 1 to 5 merged).
 - **Decision:** the kit gets one flat layer over the tablet screen, like an agent's computer pane
   (`computers/ComputerEntry.tsx`): "Buildings". It has two views, the **Build catalog** and a
   department's **canvas**. `Hub.tsx` gets one line to mount it and one line in its key handler.
-  Ways in: **B** from anywhere (opens the tablet on the layer); **E** next to a plot (Build, with
-  that plot chosen) or a building (its canvas); "Open the canvas" on a review in Needs you.
+  Ways in: **B** from anywhere (opens the tablet on the layer); **E** at a tower's door (New
+  department with that tower chosen, or the canvas of the department inside); "Open the canvas" on
+  a review in Needs you. The catalog is called "New department" on screen.
 - Needs you: studio asks come from the backend as approvals (`approval_sources`), so they join
   the existing list, its badge, its keys and G (go to who needs you). `NeedsYouTab.tsx` gets two
   lines to draw a review's thumbnails, like app asks.
@@ -298,8 +302,9 @@ New folder `web/src/office/departments/`.
    in asks go through `apps.wiring.installed` (gate, connections, staff), nothing lower.
 3. **raea as an optional studio tool** (`motion.py`, `render_motion`), offered only when the
    program is on the PATH. Its results are `video` items with the same review actions.
-4. **Plots are web data.** Plot positions are island data in the web (`plots.ts`); the backend
-   checks a plot id's form and that no two buildings share a plot. One building per kind: a
+4. **Plots are towers, and they are web data.** A department moves into an existing tower (the
+   user's call; no new building). The tower list comes from the city's lots in the web
+   (`plots.ts`); the backend checks a plot id's form and that no two departments share a tower. One building per kind: a
    second Design Studio is refused (a Lead names a department by name, so two would be
    ambiguous); removing it and building it again reuses its folder.
 5. **A job always gets its results.** The resident who takes jobs gets the brief as a message;
@@ -311,5 +316,55 @@ New folder `web/src/office/departments/`.
 7. **Needs you shows one review ask per job**, not per item ("New pictures from the Design Studio
    are ready for review", with the job's thumbnails and "Approve all"), so four pictures are one
    line, not four.
-8. **Where it lives in the tablet:** a "Buildings" layer (B), not a new tab. See "Findings".
+8. **Where it lives in the tablet:** a layer over the tablet (B), not a new tab. See "Findings".
+9. **The map tab is unchanged.** It draws its art once from `LOTS` and has no list of places; the
+   New department screen has its own island map with the towers instead.
 
+
+## Checks (task 7)
+
+Run on 2026-11-17 on this branch.
+
+- `cd backend && uv run ruff check . && uv run pytest`: clean, 210 passed (27 new: the kit with
+  stand-in ports, the HTTP routes, the stdio tool server, and a team Lead's job end to end).
+- `cd web && pnpm typecheck && pnpm test`: clean, 547 passed (13 new). `make web-build` builds.
+- Browser (Vite dev server against a backend with a throwaway data folder, `POLLY_IMAGES_FAKE=1`,
+  1440×900, default and Halloween): a free tower's sign and E prompt; New department from E at a
+  tower's door (the tower chosen) and from B; moving the Design Studio in (tablet closes, banners
+  unfurl, totem rises, notice); a job of 2 and of 3 pictures; approve (A), comment (C, Enter), redo
+  (R), compare (Enter), versions; the review ask in Needs you with thumbnails and "Approve all"
+  (A); moving out (residents gone, no agent process left, files still on disk); the plain-browser
+  demo (`?backend=fake`). Residents are real Claude Code agents here; Claude Code is not signed in
+  for that throwaway backend, so their turns failed with "not signed in" and the kit made the
+  pictures, as designed (credited to "the studio").
+- A team Lead's job is checked end to end in `test_a_team_lead_sends_a_job_and_gets_the_result_back`
+  (real HTTP, real stdio tool server, only the model is a stand-in): `send_job` waits for the
+  user's yes in Needs you, the pictures are made, "Approve all" finishes it, and the Lead gets a
+  message with both file paths; `job_status` agrees. Not driven by a live model in the browser.
+
+### Real Google Cloud check (task 7.4)
+
+One real request, through `images.maker()` with the user's own settings (voice provider
+`vertex`, project from the voice settings, the Mac's Google Cloud sign-in from `backend/.env`):
+model `gemini-3.1-flash-lite-image`, location `global`, size `1K`, one picture. It answered in
+5.5 s with a 1408×768 JPEG (77 KB) of the brief. No other real request was made; everything else
+ran on the stand-in. Pictures come back wider than square, so the canvas cards are 4:3 and the
+compare view shows the whole picture.
+
+### Frame rate and draw calls (the office's own benchmark, seed 1, 1440×900 at DPR 2, 60 Hz)
+
+Before: no department, 12 free-tower signs. After: the Design Studio moved into
+`plot-tower-11` (the stepped tower east of the plaza), 11 free-tower signs. Peak values are over
+all passes, shadows included.
+
+| Segment | Before: fps · p95 · peak calls · peak triangles | After |
+| --- | --- | --- |
+| outdoor | 60.0 · 18.6 ms · 181 · 1,687,137 | 60.0 · 17.6 ms · 182 · 1,687,399 |
+| walk-in | 60.0 · 18.6 ms · 209 · 1,809,499 | 60.0 · 17.3 ms · 210 · 1,809,761 |
+
+Moving in costs one draw call and 262 triangles at the benchmark's peak (the dressing is 4 calls
+when it is in view); no new shader program is compiled in any segment, and no frame over 50 ms
+outdoors or on the walk-in. The lift rides show the same 1 s frames before and after (1 to 6 per
+run), which come from loading floors, not from this stage. The browser pane was hidden on the
+user's screen during the runs, so frame times are indicative; calls and triangles are exact. The
+outdoor peak of 181 calls was already over the 150 budget before this stage.

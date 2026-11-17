@@ -147,3 +147,86 @@ def test_the_tool_server_lists_a_residents_tools_over_stdio(server: str) -> None
         assert svc.department_of(resident) is not None
     finally:
         httpx.delete(f"{server}/departments/{dept['id']}", headers=AUTH)
+
+
+def _studio_tools(server: str, agent_id: str):
+    """Runs the agent's own `polly-studio` tool server over stdio and returns a caller."""
+    from polly_backend import main
+
+    record = main.agents.agents[agent_id].record
+    servers = [s for provide in main.agents.mcp_providers for s in provide(record)]
+    studio = next(s for s in servers if s.name == "polly-studio")
+    env = {**os.environ, **{e.name: e.value for e in studio.env}, "POLLY_BACKEND_URL": server}
+
+    def call(name: str, args: dict) -> tuple[bool, object]:
+        lines = [
+            {"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {}},
+            {"jsonrpc": "2.0", "id": 2, "method": "tools/call", "params": {"name": name, "arguments": args}},
+        ]
+        out = subprocess.run(
+            [sys.executable, "-m", "polly_backend.departments.mcp_server"],
+            input="\n".join(json.dumps(m) for m in lines) + "\n",
+            capture_output=True,
+            check=False,
+            text=True,
+            env=env,
+            timeout=60,
+        ).stdout.splitlines()
+        result = json.loads(out[1])["result"]
+        text = result["content"][0]["text"]
+        return (not result["isError"]), (text if result["isError"] else json.loads(text))
+
+    return call
+
+
+def test_a_team_lead_sends_a_job_and_gets_the_result_back(server: str) -> None:
+    """End to end over HTTP and the real tool server: only the model is a stand-in."""
+    from polly_backend import main
+
+    team = None
+    dept = httpx.post(f"{server}/departments", headers=AUTH, json={"kindId": "design-studio", "plotId": "plot-tower-3"}).json()
+    try:
+        made = httpx.post(
+            f"{server}/teams/proposals",
+            headers=AUTH,
+            json={"goal": "Launch page", "name": "Launch team", "members": [{"name": "Lena", "role": "lead"}, {"name": "Max"}], "deliverables": ["page"], "signoffs": []},
+        ).json()
+        team = httpx.post(f"{server}/teams/proposals/{made['id']}/approve", headers=AUTH, json={}).json()
+        lead = team["leadId"]
+        call = _studio_tools(server, lead)
+        # A member is not a Lead: it gets no studio tools at all.
+        member = next(p["id"] for p in team["people"] if p["role"] == "member")
+        assert not [s for p in main.agents.mcp_providers for s in p(main.agents.agents[member].record) if s.name == "polly-studio"]
+
+        ok, sent = call("send_job", {"department": "Design Studio", "brief": "three icons for the launch page", "count": 2})
+        assert ok, sent
+        assert sent["status"] == "waiting_approval"
+        job_id = sent["jobId"]
+        asks = {a["id"]: a for a in httpx.get(f"{server}/approvals", headers=AUTH).json()}
+        ask = asks[f"deptjob-{job_id}"]
+        assert ask["agentId"] == lead and ask["title"] == "Launch team asks the Design Studio for 2 pictures"
+
+        # The user says yes in Needs you; the studio makes the pictures.
+        assert httpx.post(f"{server}/approvals/deptjob-{job_id}", headers=AUTH, json={"decision": "start"}).status_code < 300
+        wait_for(lambda: f"deptreview-{job_id}" in {a["id"] for a in httpx.get(f"{server}/approvals", headers=AUTH).json()}, timeout=60)
+        ok, status = call("job_status", {"job_id": job_id})
+        assert ok and status["status"] == "review"
+
+        # Approving them in Needs you finishes the job, and the Lead is told with the paths.
+        assert httpx.post(f"{server}/approvals/deptreview-{job_id}", headers=AUTH, json={"decision": "approve_all"}).status_code < 300
+
+        def told() -> str | None:
+            texts = [m.text for m in main.agents.transcript(lead).messages if m.role == "user"]
+            return next((t for t in texts if job_id in t and "finished your job" in t), None)
+
+        report = wait_for(told, timeout=30)
+        assert report.count(".png") == 2 and "Approved by the user" in report
+        ok, status = call("job_status", {"job_id": job_id})
+        assert ok and status["status"] == "done" and all(i["file"].endswith(".png") for i in status["items"])
+        # An unbuilt department is refused plainly, and the Lead can pass that on.
+        ok, text = call("send_job", {"department": "Video Studio", "brief": "x"})
+        assert not ok and "no department called" in str(text)
+    finally:
+        httpx.delete(f"{server}/departments/{dept['id']}", headers=AUTH)
+        if team:
+            httpx.post(f"{server}/teams/{team['id']}/dismiss", headers=AUTH)

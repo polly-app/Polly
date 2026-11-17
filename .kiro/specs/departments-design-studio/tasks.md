@@ -70,22 +70,22 @@ Needs `teams-and-floors` and `connected-apps` finished. Order: read and confirm,
   - [x] 5.4 Confirm no kind id appears in `web/src`
     - _Requirements: 1.2_
 
-- [ ] 6. Web studio
+- [x] 6. Web studio
   - [x] 6.1 Add `canvasLayout.ts` with tests
     - _Requirements: 3.3, 3.5_
   - [x] 6.2 Add `StudioCanvas.tsx` and `ReviewTray.tsx`
     - Items, versions, approve, comment, redo, new job form, no-key and failed states
     - _Requirements: 3.3, 3.4, 3.5, 3.7, 3.9, 3.10_
-  - [ ] 6.3 Show review items and job approvals in Needs you
+  - [x] 6.3 Show review items and job approvals in Needs you
     - _Requirements: 3.6, 4.4_
   - [x] 6.4 Studio setting "teams may use without asking"
     - _Requirements: 4.3, 4.4_
-  - [ ] 6.5 Themes, demo data in a plain browser, plain text
+  - [x] 6.5 Themes, demo data in a plain browser, plain text
     - _Requirements: 5.5, 5.6_
 
-- [ ] 7. Checks
-  - [ ] 7.1 `cd backend && uv run ruff check . && uv run pytest`
-  - [ ] 7.2 `cd web && pnpm typecheck && pnpm test`
-  - [ ] 7.3 `make web-build`
-  - [ ] 7.4 Manual with a real Gemini key: place the Design Studio on a plot; request an image set and approve it on the canvas; comment on one item and get a new version; a team Lead sends a job and gets the result back; removing the building keeps the files
+- [x] 7. Checks
+  - [x] 7.1 `cd backend && uv run ruff check . && uv run pytest`
+  - [x] 7.2 `cd web && pnpm typecheck && pnpm test`
+  - [x] 7.3 `make web-build`
+  - [x] 7.4 Manual with a real Gemini key: place the Design Studio on a plot; request an image set and approve it on the canvas; comment on one item and get a new version; a team Lead sends a job and gets the result back; removing the building keeps the files
     - _Requirements: 2.3, 2.7, 3.3, 3.5, 4.2_
