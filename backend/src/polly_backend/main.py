@@ -17,6 +17,7 @@ from .agents.routes import build_router as build_agent_router
 from .agents.store import StaffStore, default_data_dir
 from .apps import wiring as apps
 from .config import Settings, load_settings
+from .departments import wiring as departments
 from .sandboxes import wiring as computers
 from .teams import wiring as teams
 
@@ -70,6 +71,8 @@ teams.install(app, require_token, agents, token=settings.token)
 computers.install(app, require_token, agents, settings, token=settings.token)
 # Connected apps: outside apps through Composio, used by agents by permission.
 apps.install(app, require_token, agents, token=settings.token)
+# Departments: buildings on the island with resident agents (after teams and apps, which it uses).
+departments.install(app, require_token, agents, token=settings.token)
 
 
 @app.websocket("/ws")

@@ -204,6 +204,7 @@ class AgentManager:
             instructions=body.instructions,
             role=body.role,
             team_id=body.team_id,
+            department_id=body.department_id,
             desk=body.desk or self._free_desk(),
             state=state,
             state_detail=detail,

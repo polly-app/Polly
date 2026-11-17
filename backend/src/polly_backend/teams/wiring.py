@@ -42,7 +42,8 @@ def install(
         hub = manager.hub
         # Teams live in memory, so none survives a restart: neither do their agents.
         for record in manager.all():
-            if record.team_id is not None:
+            # A department's residents carry its id as `teamId`, and departments are saved.
+            if record.team_id is not None and record.department_id is None:
                 manager.discard(record.id)
     assert gateway is not None and hub is not None
     service = TeamService(gateway, hub, default_harness=harnesses.default_id())
