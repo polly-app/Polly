@@ -6,7 +6,7 @@ Needs `teams-and-floors` and `connected-apps` finished. Order: read and confirm,
 
 ## Tasks
 
-- [ ] 1. Read the code and confirm design assumptions
+- [x] 1. Read the code and confirm design assumptions
   - Read the files listed in the design "To confirm" note
   - Find how a building and empty plots can be added to the island at run time
   - Read the `google-genai` image docs for the installed version and pick the model setting name
