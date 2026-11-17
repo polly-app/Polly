@@ -1,7 +1,7 @@
 // The 3D iPad, drawn in its own transparent canvas over the DOM screen: aluminium body, black
-// glass bezel, a glass sheen over the screen, and the hands. The screen opening is cut out of the
-// canvas (a depth-only mask), so the DOM screen underneath shows through and stays crisp and
-// clickable; the sheen and the thumbs are drawn over it, like real glass and real thumbs.
+// glass bezel and a glass sheen over the screen. The screen opening is cut out of the canvas (a
+// depth-only mask), so the DOM screen underneath shows through and stays crisp and clickable;
+// the sheen is drawn over it, like real glass.
 
 import { Environment, Lightformer } from "@react-three/drei";
 import { useFrame, useThree } from "@react-three/fiber";
@@ -10,8 +10,7 @@ import { Color, type Group, Matrix4, MeshBasicMaterial, MeshPhysicalMaterial, No
 import { brand } from "../../../shared/brand";
 import { hubUi } from "../hubUi";
 import { buildDevice } from "./geometry";
-import { Hands } from "./Hands";
-import { blankPose, guessLayout, type Layout, poseAt, screenMatrix, swayLight, syncClock } from "./motion";
+import { blankPose, guessLayout, type Layout, poseAt, screenMatrix, syncClock } from "./motion";
 
 export type DeviceShared = {
   /** The screen's rest layout, measured from the DOM by DeviceStage (null until it exists). */
@@ -122,11 +121,10 @@ export function IPad({ shared }: { shared: RefObject<DeviceShared> }) {
       g.matrix.copy(m);
       g.matrixWorldNeedsUpdate = true;
     }
-    // Reflections drift slowly while held and lean toward the pointer, so light slides across the
-    // bezel, the aluminium edges and the screen glass even when the screen itself is still.
+    // Reflections lean toward the pointer, so light slides across the bezel, the aluminium edges
+    // and the screen glass when the mouse moves. Nothing moves on its own while the iPad is up.
     const p = shared.current?.pointer;
-    const drift = swayLight(now);
-    light.current.lerp(aim.set(drift.x + (p?.x ?? 0) * 0.22, drift.y + (p?.y ?? 0) * 0.12), 0.08);
+    light.current.lerp(aim.set((p?.x ?? 0) * 0.22, (p?.y ?? 0) * 0.12), 0.08);
     scene.environmentRotation.set(light.current.y + pose.rx * 0.5, light.current.x * 2.2, 0);
     const u = mats.sheen.uniforms;
     u.uLight.value.copy(light.current);
@@ -157,7 +155,6 @@ export function IPad({ shared }: { shared: RefObject<DeviceShared> }) {
         {/* Depth only: hides the body behind the opening, leaves the canvas clear there. */}
         <mesh geometry={geo.screen} material={mats.mask} renderOrder={-1} frustumCulled={false} />
         <mesh geometry={geo.screen} material={mats.sheen} position-z={0.0002} renderOrder={2} frustumCulled={false} />
-        <Hands outerW={geo.outerW} outerH={geo.outerH} />
       </group>
     </>
   );

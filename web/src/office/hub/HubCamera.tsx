@@ -1,6 +1,5 @@
 // The world camera's part in the tablet: while the iPad is up, the eyes look down at it. The
-// world tips up a few degrees, the lens closes a touch, and a slow breathing sway keeps it alive
-// behind the dimmed glass. Applied as a render hook (world/renderHooks.ts) to the camera's
+// world tips up a few degrees and the lens closes a touch, behind the dimmed glass. Applied as a render hook (world/renderHooks.ts) to the camera's
 // render matrices only, right before culling and the shadow fit, and undone after the render:
 // the follow camera, the orbit controls and the lift ride keep owning the camera's position and
 // rotation and never see the offset. It follows the iPad's own raise (device/motion.ts).
@@ -20,7 +19,6 @@ const ZOOM = 0.94;
 
 const saved = { world: new Matrix4(), inverse: new Matrix4(), projection: new Matrix4() };
 const look = new Matrix4();
-const turn = new Matrix4();
 
 export function HubCamera() {
   const scene = useThree((s) => s.scene);
@@ -38,13 +36,9 @@ export function HubCamera() {
         saved.world.copy(camera.matrixWorld);
         saved.inverse.copy(camera.matrixWorldInverse);
         saved.projection.copy(camera.projectionMatrix);
-        // Look down (about the camera's own x axis) plus a slow, small breathing sway.
-        const t = now / 1000;
-        const pitch = -PITCH * k + 0.0035 * k * Math.sin(t * 1.45);
-        const yaw = 0.0025 * k * Math.sin(t * 0.83 + 0.7);
-        look.makeRotationX(pitch);
-        turn.makeRotationY(yaw);
-        camera.matrixWorld.multiply(turn).multiply(look);
+        // Look down, about the camera's own x axis.
+        look.makeRotationX(-PITCH * k);
+        camera.matrixWorld.multiply(look);
         camera.matrixWorldInverse.copy(camera.matrixWorld).invert();
         const z = 1 / (1 + (ZOOM - 1) * Math.min(k, 1));
         camera.projectionMatrix.elements[0] *= z;
