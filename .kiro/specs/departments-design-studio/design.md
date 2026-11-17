@@ -368,3 +368,101 @@ outdoors or on the walk-in. The lift rides show the same 1 s frames before and a
 run), which come from loading floors, not from this stage. The browser pane was hidden on the
 user's screen during the runs, so frame times are indicative; calls and triangles are exact. The
 outdoor peak of 181 calls was already over the 150 budget before this stage.
+
+## Inside a department tower (task 9.1: findings and plan)
+
+Added on 2026-11-17 at the user's request: department towers are enterable and work like the HQ
+inside (lobby, lift, floors), with the department's palette and furniture, and a big wall screen on
+every studio floor that opens the canvas full screen. Read against this branch.
+
+### What ties the interior to the HQ
+
+- **Frame.** `interior/hqFrame.ts` reads `HQ = LOTS[0]` for `worldToLocal`, `localToWorld` and
+  `localYawToWorld`. The same transform is inlined in `explore/interiorCamera.ts`,
+  `interior/interiorRayWorld.ts`, `explore/interiorObstacles.ts` (yaw and `HQ.baseY`),
+  `interior/interiorWorld.ts`, `interior/dollhouse.ts`, `map/teleport.ts` and `DevPanel.tsx`.
+- **Plates are fixed numbers, not the lot.** `specialFloors.ts` `PLATES`: P0 half 17 (levels 0 to
+  25), P1 half 13.6 (26), P2 half 10.2 (27); `dimensions.ts` (`GLASS_HALF`, `CELL_LINES`,
+  `ENTRANCE` at z 17 to 20.3), `layout.ts` (ring 6.3, outer 16.3, 9 cells), `lobby.ts` and
+  `floorZones.ts` are drawn for half 17. The shell, lift, nav and walkable code already take
+  `plateFor(level)`, but only the hand-authored special layouts use the small plates; the office
+  generator and the lobby do not.
+- **Heights.** `world/hqGrid.ts` replays the HQ's random draws to get its floor height (4.047 m)
+  and spandrel; `floorY` / `rowStart` put slabs on the HQ's spandrel bands. A tower needs its own
+  grid (its draws come in another order: tint and panel width first).
+- **Keys that would collide between buildings.** `floorKey`, `floorCache`, `interiorStore.ready`
+  and `pending`, the `layouts.ts` memo, `shellFinish`, `bakedShellFor`, `Explorer`'s camera-ray
+  cache, and every cache keyed by `plate.index` (`liftFrame`, `liftCabin`, `shellGeometry`,
+  `shellFinish`, `FloorShade`).
+- **Bakes.** `FloorShell.tsx` draws the baked HQ shell's own geometry when a bake exists, so a
+  department tower must get no baked shell. Lightmaps are diffuse light without surface colour
+  (multiplied by albedo), so a recoloured palette could reuse them, but only on the same shell
+  geometry; a department plate is a different shell. The furniture AO stamps are geometry only and
+  reusable anywhere.
+- **Palette.** `paletteFor(theme)` and every cache under it (`sharedGfx`, `shellMaterials`,
+  `surfaces`, `furnitureKit`, `modelKit`, `DressingLayer`, `floorKey`) are keyed by `Theme`.
+  `surfaceOfRole` maps by `Color` object identity.
+- **Entrance.** Only the HQ has an open porch, a doorway cut in its first tier and its own clipped
+  materials (Dollhouse cut, see-through lobby glass). Other towers have a closed glass vestibule.
+
+### Where the HQ shell fits
+
+| # | Style | w × d | First tier | Rows above a 7 m lobby | HQ P0 (34) | P1 (27.2) | P2 (20.4) |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 1 | round | 25.1 Ø | 57.2 m | 13 | no | no | yes |
+| 2 | setback | 30.8 × 21.4 | 65.3 m | 14 | no | no | yes |
+| 3 | tiers | 22.5 × 29.9 | 29.8 m | 6 | no | no | yes (front gap) |
+| 4 | setback | 32.6 × 29.4 | 58.7 m | 13 | no | yes | yes |
+| 5 | chamfer | 28.5 × 25.8 | 88.5 m | 21 | no | no | yes |
+| 6 | chamfer | 24.2 × 24.2 | 63.7 m | 13 | no | no | yes |
+| 7 | round | 25.6 Ø | 49.3 m | 11 | no | no | yes |
+| 8 | setback | 21.1 × 21.5 | 47.8 m | 10 | no | no | yes |
+| 9 | setback | 22.0 × 21.2 | 38.6 m | 7 | no | no | yes |
+| 10 | chamfer | 21.7 × 21.7 | 61.5 m | 13 | no | no | yes |
+| 11 | setback | 29.6 × 21.1 | 67.4 m | 15 | no | no | yes |
+| 12 | tiers | 32.5 × 20.1 | 82.7 m | 18 | no | no | no (half 10.05) |
+
+The HQ's office plate fits no tower. **Plan: department towers use the small plate P2 (half 10.2,
+the CEO floor's plate, which the shell, lift and nav already support) and a compact studio floor
+plan made for it.** Tower 12 cannot take it and is not offered once interiors exist; tower 3 needs
+the entrance corridor extended to its facade (`walkable.extensions` supports one).
+
+### Plan
+
+1. **`interior/building.ts`**: `Building = { id, lot, plates, grid, maxLevel, entrance, look }`,
+   `HQ_BUILDING` from today's constants, and a current-building store (HQ by default). Department
+   buildings get P2 plates, a grid replayed for their lot, and as many floors as their first tier
+   holds (capped, for example at 6).
+2. **Frame and keys**: `hqFrame` and the inlined copies read the current building; `floorKey`,
+   `floorCache`, the layout memo, `shellFinish`, the camera-ray cache and plate-keyed caches take
+   the building id; `interiorStore` gains `building` and clears `ready` when it changes. The HQ's
+   values and keys stay identical, so its tests keep passing unchanged.
+3. **Entering**: no tower is rebuilt, so there is no doorway to walk through. At a taken tower's
+   door, E becomes "Go inside" (the canvas stays on B and on the wall screens): the glass reveal and
+   the floor warm-up run as for the HQ's lobby, then the player is placed in the department's lobby
+   with the current building switched while the old interior is unmounted. One interior is live at
+   a time; leaving puts the player back on the doorstep.
+4. **Layouts**: a compact lobby (reception, lift, a lounge corner in the department's colour) and a
+   studio floor for P2 (worktables for the residents, a review wall with the big screen facing the
+   lift, plants), chosen in `layoutFor` by building; no Amenity or CEO floor.
+5. **Look**: the cache key becomes a look key, the theme for the HQ and `theme|department` for a
+   department; `paletteFor(look)` is the theme palette with the department's overrides (accent,
+   upholstery, rugs, wood), each a new `Color` object. Halloween keeps its own branch.
+6. **Bakes**: department floors run on the unbaked path (live lights and the daylight shade), with
+   the furniture AO stamps reused. A baked look for P2 department floors would need a new bake
+   type; it is not run here.
+7. **Wall screen**: `StudioWallScreen` (built, see below) is placed on each studio floor's review
+   wall; F opens the canvas full screen (built).
+8. **Checks**: the HQ benchmark unchanged; a new benchmark segment that enters a department tower
+   and rides its lift, reported next to the HQ's.
+
+### Done so far for this part
+
+- The full-screen canvas over the office (`StudioFullScreen.tsx`, F at a wall screen, Esc).
+- The wall screen (`interior/StudioWallScreen.tsx`, `studioScreen.ts`): a 1600 × 900 canvas
+  texture of the newest results, what waits and what is being made, redrawn only when that changes,
+  with the walk-up F prompt. It is not mounted anywhere yet: it goes on the studio floors (step 7).
+- Outside: the lit lobby and the residents by the door (task 8).
+
+Steps 1 to 6 and 8 are not done: they reach into about 40 interior files and the caches the HQ's
+floors depend on, and are left for a follow-up so the HQ stays as it is on this branch.

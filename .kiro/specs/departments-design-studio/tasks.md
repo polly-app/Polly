@@ -97,7 +97,7 @@ Needs `teams-and-floors` and `connected-apps` finished. Order: read and confirm,
     - _Requirements: 2.4_
 
 - [ ] 9. Inside a department tower (read and plan first)
-  - [ ] 9.1 Read the interior code; check where the HQ shell fits in each tower; write the findings and the plan into `design.md`
+  - [x] 9.1 Read the interior code; check where the HQ shell fits in each tower; write the findings and the plan into `design.md`
     - _Requirements: 6.1, 6.5_
   - [ ] 9.2 A "current building" for the interior, with the HQ as the default and HQ behaviour unchanged
     - Frame, entrance, store, camera and obstacles follow the building the player is in; one interior live at a time
@@ -110,7 +110,7 @@ Needs `teams-and-floors` and `connected-apps` finished. Order: read and confirm,
 - [ ] 10. The studio's wall screen
   - [ ] 10.1 A wall screen on every studio floor showing the canvas, redrawn only on change
     - _Requirements: 6.3_
-  - [ ] 10.2 Walk-up prompt and a full-screen canvas over the 3D (the tablet's canvas, Esc closes)
+  - [x] 10.2 Walk-up prompt and a full-screen canvas over the 3D (the tablet's canvas, Esc closes)
     - _Requirements: 6.4_
   - [ ] 10.3 Benchmark: enter and ride the lift in a department tower and in the HQ; checks
     - _Requirements: 6.6_
