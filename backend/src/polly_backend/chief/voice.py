@@ -309,7 +309,13 @@ async def gemini_connect(agent: Agent) -> AsyncIterator[LiveSession]:
 
     key, _ = settings_store.api_key()
     settings = settings_store.voice_settings()
-    client = genai.Client(api_key=key)
+    if settings.provider == "vertex":
+        # Google Cloud: no key. The SDK signs in with Application Default Credentials.
+        client = genai.Client(
+            enterprise=True, project=settings.project, location=settings.location
+        )
+    else:
+        client = genai.Client(api_key=key)
     config = types.LiveConnectConfig(
         response_modalities=["AUDIO"],
         system_instruction=system_instruction(agent),
@@ -348,12 +354,12 @@ def mount(
             return
         live_connect = connect
         if live_connect is None:
-            if not settings_store.api_key()[0]:
+            if not settings_store.voice_settings().ready:
                 await ws.send_json(
                     {
                         "type": "voice.error",
                         "code": "no_key",
-                        "message": "Add a Gemini API key in Settings to talk.",
+                        "message": settings_store.not_ready_message(),
                     }
                 )
                 await ws.close()

@@ -55,7 +55,9 @@ export const voiceStore = {
     try {
       const settings = await source!.voiceSettings();
       if (mine !== session) return;
-      if (!settings.hasKey) return fail("no_key", "Add a Gemini API key in Settings to talk.");
+      if (!(settings.ready ?? settings.hasKey)) {
+        return fail("no_key", settings.provider === "vertex" ? "Finish the Google Cloud setup in Settings to talk." : "Add a Gemini API key in Settings to talk.");
+      }
     } catch {
       // The socket will say what is wrong.
     }
