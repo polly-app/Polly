@@ -1145,3 +1145,29 @@
   height: 17px;
   font-size: 10px;
 }
+
+/* --- Full screen: the canvas over the 3D, from a wall screen ---------------------------------- */
+.dpt-full-root {
+  position: absolute;
+  inset: 0;
+  z-index: 40;
+  display: grid;
+  place-items: center;
+  padding: 28px;
+  background: color-mix(in srgb, var(--polly-ink) 35%, transparent);
+  backdrop-filter: blur(6px);
+  animation: dpt-in 0.2s var(--pf-ease) both;
+}
+.dpt-layer.dpt-full {
+  position: relative;
+  inset: auto;
+  width: min(1500px, 100%);
+  height: min(940px, 100%);
+  border-radius: var(--pf-r-lg);
+  box-shadow: var(--pf-card-shadow);
+}
+@media (prefers-reduced-motion: reduce) {
+  .dpt-full-root {
+    animation: none;
+  }
+}

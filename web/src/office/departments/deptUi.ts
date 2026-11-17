@@ -19,15 +19,19 @@ export type DeptView = { kind: "build"; plotId: string | null } | { kind: "studi
 
 type State = {
   view: DeptView | null;
+  /** A department's canvas full screen over the 3D (from its wall screen), or null. */
+  fullScreen: string | null;
   /** The plot the player stands at outdoors (within reach), or null. */
   nearPlot: string | null;
+  /** The department whose wall screen the player stands at (indoors), or null. */
+  nearScreen: string | null;
 };
 
-let state: State = { view: null, nearPlot: null };
+let state: State = { view: null, fullScreen: null, nearPlot: null, nearScreen: null };
 const listeners = new Set<() => void>();
 const set = (patch: Partial<State>) => {
   const next = { ...state, ...patch };
-  if (next.view === state.view && next.nearPlot === state.nearPlot) return;
+  if ((Object.keys(next) as (keyof State)[]).every((k) => next[k] === state[k])) return;
   state = next;
   listeners.forEach((l) => l());
 };
@@ -68,6 +72,17 @@ export const deptUi = {
   setNearPlot(nearPlot: string | null) {
     set({ nearPlot });
   },
+  setNearScreen(nearScreen: string | null) {
+    set({ nearScreen });
+  },
+  /** Opens a department's canvas full screen over the 3D (the tablet stays closed). */
+  openFullScreen(deptId: string) {
+    if (hubUi.get().open) hubUi.close();
+    set({ fullScreen: deptId });
+  },
+  closeFullScreen() {
+    set({ fullScreen: null });
+  },
   setViewKeys(keys: ViewKeys | null) {
     viewKeys = keys;
   },
@@ -82,6 +97,21 @@ const take = (e: KeyboardEvent) => {
 export function departmentKey(e: KeyboardEvent, editable: boolean): boolean {
   if (e.metaKey || e.ctrlKey || e.altKey) return false;
   const hub = hubUi.get();
+  // Full screen: every key is the canvas's (or closes it); the world hears none.
+  if (state.fullScreen) {
+    if (viewKeys?.(e, editable)) {
+      take(e);
+      return true;
+    }
+    if (e.code === "Escape" && !e.repeat) {
+      take(e);
+      deptUi.closeFullScreen();
+      return true;
+    }
+    if (!editable) take(e);
+    else e.stopImmediatePropagation();
+    return !editable;
+  }
   if (state.view && hub.open) {
     if (viewKeys?.(e, editable)) {
       take(e);
@@ -107,9 +137,14 @@ export function departmentKey(e: KeyboardEvent, editable: boolean): boolean {
       return true;
     }
   }
-  if (e.code === "KeyB" && !e.repeat && departmentStore.get().status !== "connecting") {
+  if (e.code === "KeyB" && !e.repeat) {
     take(e);
     deptUi.open(homeView());
+    return true;
+  }
+  if (e.code === "KeyF" && !hub.open && state.nearScreen && !e.repeat) {
+    take(e);
+    deptUi.openFullScreen(state.nearScreen);
     return true;
   }
   if (e.code === "KeyE" && !hub.open && state.nearPlot && !e.repeat) {
@@ -121,3 +156,6 @@ export function departmentKey(e: KeyboardEvent, editable: boolean): boolean {
 }
 
 export const useDeptUi = (): State => useSyncExternalStore(deptUi.subscribe, deptUi.get);
+
+// Dev only: lets the console open views and read the store (like `__map`, `__explore`).
+if (import.meta.env.DEV && typeof window !== "undefined") (window as unknown as { __departments?: unknown }).__departments = { deptUi, departmentStore };
