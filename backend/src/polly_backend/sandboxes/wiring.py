@@ -22,7 +22,8 @@ from ..agents.manager import AgentManager
 from ..agents.models import AgentRecord, Approval, Decide
 from ..agents.store import default_data_dir
 from ..config import Settings
-from . import mcp_server, routes
+from . import mcp_server, routes, stream
+from . import settings as computer_settings
 from .service import ComputerService
 from .settings import Providers, SandboxSettings
 from .store import ComputerStore
@@ -136,6 +137,8 @@ def install(
     )
 
     app.include_router(routes.make_router(svc, require_token))
+    app.include_router(computer_settings.build_router(providers, require_token, svc.key_changed))
+    stream.mount(app, svc, token)
     manager.mcp_providers.append(lambda record: _tool_servers(record, token))
     manager.auto_approvers.append(_auto_approve)
     manager.approval_sources.append(svc.pending_asks)

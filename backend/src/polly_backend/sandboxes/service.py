@@ -200,6 +200,11 @@ class ComputerService:
         live = self._live.get(agent_id)
         return live.activity if live else 0.0
 
+    def key_changed(self) -> None:
+        """The Daytona key was saved or forgotten in Settings: every open pane hears it."""
+        for agent_id in self.agent_ids():
+            self._announce(agent_id)
+
     # --- Writing state ---------------------------------------------------------------------------
 
     def _save(self) -> None:

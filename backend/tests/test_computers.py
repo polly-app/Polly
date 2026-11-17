@@ -506,3 +506,131 @@ def test_the_stdio_tool_server_speaks_mcp() -> None:
     called = mcp_server.handle(Stub(), {"jsonrpc": "2.0", "id": 3, "method": "tools/call", "params": {"name": "browser_snapshot"}})
     assert called["result"] == {"content": [{"type": "text", "text": "browser_snapshot"}], "isError": False}
     assert mcp_server.handle(Stub(), {"jsonrpc": "2.0", "method": "notifications/initialized"}) is None
+
+
+# --- Live view -----------------------------------------------------------------------------------
+
+
+class Page:
+    """The page's end of the live view, without a socket."""
+
+    def __init__(self) -> None:
+        self.json: list[dict] = []
+        self.frames: list[bytes] = []
+        self.outbox: asyncio.Queue[dict | None] = asyncio.Queue()
+
+    async def send_json(self, msg: dict) -> None:
+        self.json.append(msg)
+
+    async def send_bytes(self, data: bytes) -> None:
+        self.frames.append(data)
+
+    async def incoming(self):
+        while (msg := await self.outbox.get()) is not None:
+            yield msg
+
+    def kinds(self) -> list[str]:
+        return [m["type"] for m in self.json]
+
+
+def test_the_live_view_sends_frames_and_drops_input_from_a_watcher(tmp_path: Path) -> None:
+    from polly_backend.sandboxes import stream
+
+    async def run() -> None:
+        w = World(tmp_path)
+        await w.service.ensure("a")
+        page = Page()
+        task = asyncio.create_task(
+            stream.bridge(w.service, "a", page.send_json, page.send_bytes, page.incoming(), drive_interval=0.01, watch_interval=0.01)
+        )
+        await asyncio.sleep(0.08)
+        # One frame, sent once: an unchanged screen is not sent again.
+        assert page.json == [{"type": "screen", "width": 1024, "height": 640, "mime": "image/svg+xml"}]
+        assert len(page.frames) == 1 and page.frames[0].startswith(b"<svg")
+        click = {"type": "input", "kind": "click", "x": 400, "y": 280}
+        # Watching: input is dropped.
+        await page.outbox.put(click)
+        await asyncio.sleep(0.05)
+        assert w.fake.boxes["fake-1"].inputs == [] and len(page.frames) == 1
+        # Driving: it reaches the computer, in order, and the screen follows.
+        await w.service.takeover("a")
+        for msg in (click, {"type": "input", "kind": "text", "text": "me@x.com"}, {"type": "input", "kind": "key", "key": "tab"}):
+            await page.outbox.put(msg)
+        await page.outbox.put({"type": "input", "kind": "nonsense"})
+        await page.outbox.put({"type": "input", "kind": "key", "key": "x" * 99})
+        await asyncio.sleep(0.08)
+        assert [e.kind for e in w.fake.boxes["fake-1"].inputs] == ["click", "text", "key"]
+        assert len(page.frames) > 1
+        # Handed back: dropped again.
+        w.service.handback("a")
+        await page.outbox.put(click)
+        await asyncio.sleep(0.05)
+        assert len(w.fake.boxes["fake-1"].inputs) == 3
+        # The computer stops: the bridge says so and ends.
+        await w.service.stop("a")
+        await asyncio.wait_for(task, 1)
+        assert page.json[-1] == {"type": "ended", "state": "stopped"}
+
+    asyncio.run(run())
+
+
+def test_the_live_view_pauses_when_nothing_happens_and_ends_with_the_page(tmp_path: Path) -> None:
+    from polly_backend.sandboxes import stream
+
+    async def run() -> None:
+        w = World(tmp_path)
+        await w.service.ensure("a")
+        page = Page()
+        task = asyncio.create_task(
+            stream.bridge(w.service, "a", page.send_json, page.send_bytes, page.incoming(), watch_interval=0.01, pause_after=0.05)
+        )
+        await asyncio.sleep(0.15)
+        assert page.kinds() == ["screen", "paused"]
+        polls = len(page.frames)
+        await asyncio.sleep(0.05)
+        assert len(page.frames) == polls
+        await page.outbox.put({"type": "resume"})
+        await asyncio.sleep(0.03)
+        assert len(page.frames) == polls + 1
+        # The page closes: the bridge ends and the computer is untouched.
+        await page.outbox.put(None)
+        await asyncio.wait_for(task, 1)
+        assert w.fake.boxes["fake-1"].info.state == "started"
+
+    asyncio.run(run())
+
+
+def test_a_screen_that_cannot_be_read_is_reported_once(tmp_path: Path) -> None:
+    from polly_backend.sandboxes import stream
+
+    async def run() -> None:
+        w = World(tmp_path)
+        await w.service.ensure("a")
+        real = w.fake.screen
+        calls = {"n": 0}
+
+        async def flaky(sandbox_id: str, live: bool = True):
+            calls["n"] += 1
+            if calls["n"] == 1:
+                raise stream.ComputerError("boom") from None
+            return await real(sandbox_id, live)
+
+        w.service.frame = lambda agent_id: flaky("fake-1")  # type: ignore[method-assign]
+        page = Page()
+        task = asyncio.create_task(stream.bridge(w.service, "a", page.send_json, page.send_bytes, page.incoming(), watch_interval=0.01))
+        await asyncio.sleep(1.2)
+        assert page.kinds()[:3] == ["error", "ok", "screen"] and len(page.frames) == 1
+        task.cancel()
+
+    asyncio.run(run())
+
+
+def test_input_messages_are_checked_and_clamped() -> None:
+    from polly_backend.sandboxes.stream import parse_input
+
+    event = parse_input({"kind": "click", "x": -5, "y": 1e9, "button": "side", "double": True})
+    assert (event.x, event.y, event.button, event.double) == (0, 10000, "left", True)
+    assert parse_input({"kind": "scroll", "x": 1, "y": 2, "steps": 99}).steps == 10
+    assert parse_input({"kind": "key", "key": "c", "modifiers": ["ctrl", "hyper", 3]}).modifiers == ["ctrl"]
+    for bad in ({}, {"kind": "exec"}, {"kind": "key"}, {"kind": "text", "text": ""}, {"kind": "text", "text": "a" * 2001}):
+        assert parse_input(bad) is None

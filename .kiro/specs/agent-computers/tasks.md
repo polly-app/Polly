@@ -51,13 +51,13 @@ Needs `agents-one-real-agent`, `command-center` and `teams-and-floors` finished.
   - [x] 4.4 Record last actions
     - _Requirements: 4.7_
 
-- [ ] 5. Routes and stream
-  - [ ] 5.1 Add routes with `Depends(require_token)` and `computer.*` events
+- [x] 5. Routes and stream
+  - [x] 5.1 Add routes with `Depends(require_token)` and `computer.*` events
     - _Requirements: 5.5_
-  - [ ] 5.2 Add `stream.py` live view proxy
+  - [x] 5.2 Add `stream.py` live view proxy
     - Input only while `control == user`; frame cap; token never reaches the page
     - _Requirements: 4.1, 4.5, 5.3, 5.6_
-  - [ ] 5.3 Route and stream tests
+  - [x] 5.3 Route and stream tests
     - _Requirements: 5.5_
 
 - [ ] 6. Web
