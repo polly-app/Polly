@@ -1,5 +1,6 @@
 // People: one live card per agent. Whoever needs the user comes first.
 
+import { ComputerChip } from "../computers/ComputerEntry";
 import { useAgentAvatars } from "./avatars";
 import type { Agent } from "./contract";
 import { Face } from "./Face";
@@ -37,6 +38,7 @@ export function PeopleTab() {
               <StatePill agent={agent} />
               <span className="hub-card-task">{waiting > 0 ? `Waiting for your answer${waiting > 1 ? ` (${waiting})` : ""}` : line}</span>
             </button>
+            <ComputerChip agent={agent} />
           </li>
         );
       })}

@@ -2,6 +2,7 @@
 // and a microphone button for the voice layer. Used for the Chief and for anyone opened from People.
 
 import { useEffect, useRef, useState } from "react";
+import { ComputerButton } from "../computers/ComputerEntry";
 import { useAgentAvatars } from "./avatars";
 import { Face } from "./Face";
 import { hubStore, useHub } from "./hubStore";
@@ -54,6 +55,7 @@ export function ChatPane({ agentId, onBack }: { agentId: string; onBack?: () => 
           <span className="hub-chat-doing">{busy ? agent.currentTask || data.activity[agentId] : agent.role === "chief" && agent.name !== "Chief of Staff" ? "Chief of Staff" : ""}</span>
         </span>
         <StatePill agent={agent} />
+        <ComputerButton agentId={agentId} />
         <MicButton agentId={agentId} />
       </header>
       <div className="hub-log" ref={log} aria-live="polite">

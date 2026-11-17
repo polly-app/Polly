@@ -65,3 +65,8 @@
 .hub-device-canvas canvas {
   pointer-events: none;
 }
+/* The 3D canvas sits over the DOM screen. react-three-fiber wraps it in divs that take pointer
+   events through an inline style, which would swallow every click meant for the screen. */
+.hub-device-canvas * {
+  pointer-events: none !important;
+}

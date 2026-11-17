@@ -2,6 +2,7 @@
 // stores it in the user's app-support folder; it is never sent back to this page.
 
 import { useEffect, useState } from "react";
+import { DaytonaKeyField } from "../computers/DaytonaKeyField";
 import type { VoiceProvider, VoiceSettings, VoiceSettingsUpdate } from "./contract";
 import { hubStore, useHub } from "./hubStore";
 
@@ -137,6 +138,7 @@ export function SettingsTab() {
           {stateLine(voice, provider)} {note}
         </p>
       </section>
+      <DaytonaKeyField />
       <section>
         <h3>Keys</h3>
         <p className="hub-keys">

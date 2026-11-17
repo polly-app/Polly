@@ -14,12 +14,15 @@ os.environ.setdefault("POLLY_TOKEN", "test")
 os.environ["POLLY_CHIEF_HARNESS"] = "test-agent"
 os.environ["POLLY_DEFAULT_HARNESS"] = "test-agent"
 os.environ["POLLY_DATA_DIR"] = tempfile.mkdtemp(prefix="polly-test-")
+# Agent computers run on the in-memory provider: no Daytona key, no network.
+os.environ["POLLY_SANDBOX_FAKE"] = "1"
 for name in (
     "POLLY_GEMINI_API_KEY",
     "GEMINI_API_KEY",
     "POLLY_VOICE_PROVIDER",
     "GOOGLE_CLOUD_PROJECT",
     "GOOGLE_CLOUD_LOCATION",
+    "DAYTONA_API_KEY",
 ):
     os.environ.pop(name, None)
 
