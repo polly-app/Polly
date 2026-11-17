@@ -58,25 +58,48 @@ export const clearBadge = (state: DeskState, level: number): DeskState =>
  * holding an agent of the same department, the free desk with the lowest ordinal in that pod;
  * (b) else the free desk with the lowest ordinal on the lowest active floor that has one;
  * (c) else the first desk of floor `top + 1` (marked new), when that is within `MAX_LEVEL`.
+ *
+ * `teamSeats` (agent id to desk) seats the agents of teams exactly where their team sits. The
+ * levels of those desks belong to the teams: nobody else keeps or gets a desk there.
  */
 export function assignDesks(
   prev: DeskState,
   roster: readonly AgentSpec[],
   layoutOf: (level: number) => FloorLayout,
   pinLevel: number,
+  teamSeats: Readonly<Record<string, DeskId>> = {},
 ): DeskState {
   const pin = pinLevelFor(pinLevel);
   const assignment: Record<string, DeskId> = {};
   const taken = new Set<DeskId>();
+  const reserved = new Set<number>();
+  for (const id of Object.values(teamSeats)) {
+    const level = deskLevel(id);
+    if (level !== null) reserved.add(level);
+  }
+
+  // 0. Team agents sit at their team's desks.
+  for (const agent of roster) {
+    const id = teamSeats[agent.id];
+    const level = id === undefined ? null : deskLevel(id);
+    if (id === undefined || level === null || taken.has(id)) continue;
+    if (!layoutOf(level).desks.some((d) => d.id === id)) continue;
+    assignment[agent.id] = id;
+    taken.add(id);
+  }
 
   // 1. Normalise: only desks that exist, one agent per desk (the earlier in roster order wins).
   //    An agent's own desk (its backend record names one) comes before any earlier assignment.
+  //    Neither may land on a floor that belongs to a team.
   const usable = (id: DeskId | undefined): id is DeskId => {
     const level = id === undefined ? null : deskLevel(id);
-    return id !== undefined && level !== null && !taken.has(id) && layoutOf(level).desks.some((d) => d.id === id);
+    return (
+      id !== undefined && level !== null && !taken.has(id) && !reserved.has(level) &&
+      layoutOf(level).desks.some((d) => d.id === id)
+    );
   };
   for (const agent of roster) {
-    if (!usable(agent.desk)) continue;
+    if (assignment[agent.id] !== undefined || !usable(agent.desk)) continue;
     assignment[agent.id] = agent.desk;
     taken.add(agent.desk);
   }
@@ -98,6 +121,7 @@ export function assignDesks(
 
     // (a) a pod that already holds the same department
     for (let level = 1; level <= top && chosen === null; level++) {
+      if (reserved.has(level)) continue;
       const desks = layoutOf(level).desks;
       const podHasDepartment = (cell: string) =>
         desks.some((d) => d.cell === cell && Object.entries(assignment).some(([who, id]) => id === d.id && departmentOf.get(who) === agent.department));
@@ -106,15 +130,18 @@ export function assignDesks(
     }
     // (b) the lowest free desk
     for (let level = 1; level <= top && chosen === null; level++) {
+      if (reserved.has(level)) continue;
       const free = layoutOf(level).desks.filter((d) => !taken.has(d.id));
       if (free.length > 0) chosen = free.reduce((a, b) => (b.ordinal < a.ordinal ? b : a)).id;
     }
     // (c) a new floor
-    if (chosen === null && top + 1 <= MAX_LEVEL) {
-      const desks = layoutOf(top + 1).desks;
+    let fresh = top + 1;
+    while (reserved.has(fresh)) fresh += 1;
+    if (chosen === null && fresh <= MAX_LEVEL) {
+      const desks = layoutOf(fresh).desks;
       if (desks.length > 0) {
         chosen = desks.reduce((a, b) => (b.ordinal < a.ordinal ? b : a)).id;
-        newFloors.add(top + 1);
+        newFloors.add(fresh);
       }
     }
     if (chosen !== null) {

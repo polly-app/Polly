@@ -58,6 +58,8 @@ export function createDeskStore(storage: KeyValueStorage | null = browserStorage
     }
   })();
   const listeners = new Set<() => void>();
+  /** Where the agents of teams sit (office/teams/floorSync.ts sets it). */
+  let teamSeats: Readonly<Record<string, DeskId>> = {};
 
   const publish = () => {
     const s = interiorStore.get();
@@ -84,7 +86,7 @@ export function createDeskStore(storage: KeyValueStorage | null = browserStorage
   const refresh = () => {
     const s = interiorStore.get();
     const pin = s.active ? pinLevelFor(s.level) : 0;
-    commit(assignDesks(state, rosterStore.get(), (level) => layoutFor(level, s.seed), pin));
+    commit(assignDesks(state, rosterStore.get(), (level) => layoutFor(level, s.seed), pin, teamSeats));
   };
 
   return {
@@ -94,6 +96,11 @@ export function createDeskStore(storage: KeyValueStorage | null = browserStorage
       return () => void listeners.delete(listener);
     },
     refresh,
+    /** Seats the agents of teams (agent id to desk) and keeps everyone else off their floors. */
+    setTeamSeats(seats: Readonly<Record<string, DeskId>>) {
+      teamSeats = seats;
+      refresh();
+    },
     /** The player arrived on `level`: its New badge goes. */
     clearBadge(level: number) {
       commit(clearBadgeOf(state, level));

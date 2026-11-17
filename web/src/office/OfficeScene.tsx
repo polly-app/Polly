@@ -20,6 +20,7 @@ import { InteriorFill } from "./interior/InteriorFill";
 import { InteriorRuntime } from "./interior/InteriorRuntime";
 import { ModelPrewarm } from "./interior/ModelPrewarm";
 import { Tablet } from "./interior/Tablet";
+import { TeamsPanel } from "./teams/TeamsPanel";
 import { useAdaptiveDpr } from "./perf/dprStore";
 import { PerfProbe } from "./perf/PerfProbe";
 import { PerfRoot } from "./perf/PerfRoot";
@@ -196,6 +197,7 @@ export function OfficeScene() {
       <Tablet />
       <AgentsLayer />
       <HubOverlay />
+      <TeamsPanel />
       <PerfRoot />
       {DevPanel && (
         <Suspense fallback={null}>

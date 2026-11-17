@@ -14,6 +14,7 @@ import { useDeskState } from "./deskStore";
 import { floorDetail, floorLabel, floorSummary } from "./floorLabel";
 import { interiorStore, useInterior } from "./interiorStore";
 import { useRoster } from "./roster";
+import { useTeamFloorNames } from "../teams/floorNames";
 import { tabletEntries } from "./tabletEntries";
 import { tabletKey } from "./tabletKeys";
 import { decideSelection } from "./tabletState";
@@ -33,17 +34,18 @@ export function Tablet() {
   const { active, level, tablet, top, newFloors, dollhouse } = useInterior();
   const amenity = useAmenity();
   const roster = useRoster();
+  const teamNames = useTeamFloorNames();
   const { assignment } = useDeskState();
   // The Dollhouse looks down on the floor from outside the lift: no tablet there.
   const shown = active && tablet.shown && !dollhouse;
 
   const entries = useMemo(
     () =>
-      tabletEntries(top, newFloors, level, (l) => floorLabel(l, roster, assignment), amenity).map((e) => ({
+      tabletEntries(top, newFloors, level, (l) => floorLabel(l, roster, assignment, teamNames), amenity).map((e) => ({
         ...e,
         detail: e.level >= 1 && e.level <= 25 ? floorDetail(floorSummary(e.level, roster, assignment)) : e.level === 0 ? "Reception" : "",
       })),
-    [top, newFloors, level, roster, assignment, amenity],
+    [top, newFloors, level, roster, assignment, amenity, teamNames],
   );
   const entriesRef = useRef(entries);
   entriesRef.current = entries;
