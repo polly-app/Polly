@@ -229,6 +229,33 @@ grant}`, `grant.once {once}`, `grant.changed` (reload), plus the shared `approva
   leaves Access. In Needs you an app ask uses the same keys as every ask: A is "allow once", D is
   "deny", left and right and Enter reach "for this project" and "always".
 
+### Real-key check (task 6.4, read-only)
+
+Run on 2026-11-17 with the real `COMPOSIO_API_KEY`, loaded into one process only and never
+printed, under a throwaway Composio user id (not this install's). Nothing was signed in to,
+sent, written or deleted in any real account.
+
+- `ComposioClient.list_apps()` answers (no apps linked for a new user).
+- `list_actions` returns real actions for all five apps, with `tags` and a dated `version`
+  (for example `20261116_00`), so `execute` gets a pinned version.
+- The tags are the MCP-style hints the SDK names (`readOnlyHint`, `createHint`, `updateHint`,
+  `idempotentHint`, `openWorldHint`) mixed with free labels (`important`, `messages`,
+  `deprecated`). No `destructiveHint` was seen on the sampled actions. **Sending carries
+  `createHint` only** (`GMAIL_SEND_EMAIL`, `SLACK_CHAT_POST_MESSAGE`), so the hints alone would
+  have made a send a "write". The name rule catches both as always-ask. These real tag sets are now
+  rows in `test_classify`.
+- One read is over-asked: `GMAIL_SETTINGS_SEND_AS_GET` (read-only hint, but "send" comes before
+  the reading verb). Left that way on purpose: asking too often is the safe side.
+- `describe` refuses an action of another app (`SLACK_SEND_MESSAGE` asked of Gmail).
+- `start_link("linear")` returns an https sign-in page on `connect.composio.dev` and a
+  connected-account id (`ca_...`); its status reads "pending". The sign-in was not opened or
+  finished; Composio lets an unfinished link expire after 10 minutes. If the project had no auth
+  config for Linear, this step created one with Composio-managed auth (the same as linking from
+  the tablet would).
+
+Not checked (needs the user's own sign-in): a finished link and the account name shown for it,
+running an action, unlinking, and an agent's ask answered against a real account.
+
 ## Error handling
 
 | Case | Result |

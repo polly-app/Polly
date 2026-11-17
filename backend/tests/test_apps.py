@@ -78,6 +78,22 @@ CASES = [
     ("googledrive", "GOOGLEDRIVE_DELETE_FILE", (), "ask"),
     ("googledrive", "GOOGLEDRIVE_EMPTY_TRASH", (), "ask"),
     ("googledrive", "GOOGLEDRIVE_ADD_FILE_SHARING_PREFERENCE", (), "ask"),
+    # Tag sets as Composio returned them with a real key (Nov 2026). A send or a post carries only
+    # a create hint, so the name has to catch it.
+    ("gmail", "GMAIL_SEND_EMAIL", ("important", "openWorldHint", "createHint"), "ask"),
+    ("slack", "SLACK_CHAT_POST_MESSAGE", ("chat", "important", "openWorldHint", "createHint"), "ask"),
+    ("slack", "SLACK_CLOSE_DM", ("conversations", "updateHint", "openWorldHint"), "ask"),
+    ("linear", "LINEAR_ARCHIVE_ISSUE", ("updateHint", "openWorldHint", "idempotentHint", "issues"), "ask"),
+    ("googledrive", "GOOGLEDRIVE_ADD_FILE_SHARING_PREFERENCE", ("openWorldHint", "important", "updateHint"), "ask"),
+    ("gmail", "GMAIL_FETCH_EMAILS", ("important", "openWorldHint", "readOnlyHint"), "read"),
+    ("gmail", "GMAIL_LIST_SEND_AS", ("readOnlyHint", "openWorldHint", "send_as_aliases"), "read"),
+    # Read-only, but "send" comes before the reading verb: asked about, to be safe.
+    ("gmail", "GMAIL_SETTINGS_SEND_AS_GET", ("readOnlyHint", "openWorldHint", "send_as_aliases"), "ask"),
+    ("gmail", "GMAIL_IMPORT_MESSAGE", ("openWorldHint", "messages", "createHint"), "write"),
+    ("slack", "SLACK_ADD_REACTION_TO_AN_ITEM", ("important", "openWorldHint", "reactions", "updateHint"), "write"),
+    ("notion", "NOTION_ADD_MULTIPLE_PAGE_CONTENT", ("important", "openWorldHint", "createHint"), "write"),
+    ("linear", "LINEAR_CREATE_LINEAR_ISSUE", ("openWorldHint", "createHint"), "write"),
+    ("googledrive", "GOOGLEDRIVE_COPY_FILE_ADVANCED", ("openWorldHint", "file", "createHint"), "write"),
     # Not recognised at all: never allowed quietly.
     ("gmail", "GMAIL_FROBNICATE", (), "ask"),
     ("gmail", "", (), "ask"),

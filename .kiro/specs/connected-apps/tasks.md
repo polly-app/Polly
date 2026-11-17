@@ -68,8 +68,9 @@ Needs `agents-one-real-agent`, `command-center` and `teams-and-floors` finished.
     - _Requirements: 6.4, 6.5_
 
 - [ ] 6. Checks
-  - [ ] 6.1 `cd backend && uv run ruff check . && uv run pytest`
-  - [ ] 6.2 `cd web && pnpm typecheck && pnpm test`
+  - [x] 6.1 `cd backend && uv run ruff check . && uv run pytest`
+  - [x] 6.2 `cd web && pnpm typecheck && pnpm test`
   - [x] 6.3 `make web-build`
   - [ ] 6.4 Manual with a real key: link one app and see it connected; an agent asks and the ask is answered once, for the project and always; "Connect now" works on an unlinked app; a send always asks; removing access in Access stops the next call at once
+    - Read-only part done with the real key (see "Real-key check" in the design); the rest needs the user's own sign-in
     - _Requirements: 1.5, 3.3, 3.4, 3.5, 4.3_
