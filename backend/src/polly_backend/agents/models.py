@@ -46,6 +46,8 @@ class AgentRecord(Wire):
     instructions: str = ""
     role: Role = "member"
     team_id: str | None = None
+    # Additive: the department a resident works in (its `teamId` is the same id).
+    department_id: str | None = None
     desk: Desk
     state: AgentState = "idle"
     current_task: str = ""
@@ -61,6 +63,7 @@ class CreateAgent(Wire):
     instructions: str = Field(default="", max_length=20000)
     role: Role = "member"
     team_id: str | None = None
+    department_id: str | None = None
     desk: Desk | None = None
 
 

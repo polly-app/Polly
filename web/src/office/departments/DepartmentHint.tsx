@@ -1,0 +1,52 @@
+// The small prompt at the bottom of the screen when the player stands at a tower's entrance:
+// "E Move a department in" or "E Open the Design Studio". DOM, next to the tablet's own hints;
+// only while near one.
+
+import { useEffect } from "react";
+import { useHubUi } from "../hub/hubUi";
+import { useTheme } from "../interior/themeStore";
+import { departmentStore, useDepartments } from "./departmentStore";
+import { useDeptUi } from "./deptUi";
+import { StudioFullScreen } from "./StudioFullScreen";
+import "./departments.css";
+
+/** The kit's DOM over the world: the E prompt at a tower, the F prompt at a wall screen, and a
+ * canvas opened full screen. */
+export function DepartmentHint() {
+  // Connect as soon as the page is up, not when the 3D world has loaded.
+  useEffect(() => departmentStore.start(), []);
+  return (
+    <>
+      <PlotHint />
+      <ScreenHint />
+      <StudioFullScreen />
+    </>
+  );
+}
+
+function ScreenHint() {
+  const { nearScreen, fullScreen } = useDeptUi();
+  const hub = useHubUi();
+  const theme = useTheme();
+  if (!nearScreen || fullScreen || hub.open) return null;
+  return (
+    <div className="pf dpt-hint" data-theme={theme} aria-live="polite">
+      <kbd className="dpt-kbd">F</kbd> View the canvas full screen
+    </div>
+  );
+}
+
+function PlotHint() {
+  const { nearPlot } = useDeptUi();
+  const hub = useHubUi();
+  const { data, status } = useDepartments();
+  const theme = useTheme();
+  if (!nearPlot || hub.open || status === "connecting") return null;
+  const dept = Object.values(data.departments).find((d) => d.plotId === nearPlot);
+  const text = dept ? `Open the ${dept.name}` : status === "offline" ? "Free tower (Polly's backend is not running)" : "Move a department into this tower";
+  return (
+    <div className="pf dpt-hint" data-theme={theme} aria-live="polite">
+      <kbd className="dpt-kbd">E</kbd> {text}
+    </div>
+  );
+}
