@@ -160,6 +160,75 @@ New folder `web/src/office/apps/`.
 - Colors: `var(--polly-*)`. No brand hex.
 - Plain browser: both views show an offline state.
 
+## As built
+
+### Interfaces for other stages
+
+`apps.wiring.install(app, require_token, manager, token=...)` returns an `Apps` object (also kept as
+`apps.wiring.installed`). A stage that sets or checks app access (the departments spec: a
+department's `allowedApps` as its residents' default) uses these and nothing lower:
+
+| Call | What it does |
+| --- | --- |
+| `apps.gate.add_grant(subject, app, level, scope="always")` | Saves a grant and publishes `grant.added`. `subject` is `Subject(kind="agent" \| "team", id)`, `level` is `"read"` or `"write"`, `scope` is `"project"` or `"always"`. One grant per subject and app: a new one replaces the old. Calls waiting on an ask that the grant now covers go on at once. |
+| `apps.gate.remove_grant(grant_id)` | Removes it and publishes `grant.removed`. Calls waiting on it are refused; the next call asks again. Returns the grant, or None. |
+| `apps.grants.find(subject, app)` | That subject's own grant, or None. |
+| `apps.grants.level_for(agent_id, team_id, app)` | The level that decides for an agent: its own grant, else its team's, else None. |
+| `apps.grants.allows(agent_id, team_id, app, action_class)` | The grant that covers a `read` or `write` action, or None. Always None for `ask`. |
+| `apps.gate.run(agent_id, app, action, args)` | Runs one app action through every check (asks the user when it must). Returns `Outcome(ok, text)`, never raises for a refusal. An agent's own `app_run` comes through here. |
+| `apps.connections.apps()` / `is_linked(slug)` | The apps and their link state (the second asks Composio, never a cache). Use it to cap a default at what is linked. |
+| `apps.staff.team_namers.append(fn)` | `fn(team_id) -> str \| None`: names a team that is not one of the engine's (a department), for "for this project" in asks. |
+| `apps.staff.subject_checks.append(fn)` | `fn(Subject) -> bool`: True keeps the grants of a subject with no agents yet (a department before its residents are hired). Without it, such grants are pruned. |
+
+How a department maps on: give it a team id (its residents get `teamId` = that id), then call
+`add_grant(Subject(kind="team", id=department_id), app, level, "project")` for each allowed
+app. Residents inherit it; a resident's own grant still wins; sending and deleting still ask.
+"Not more than the user granted" is the caller's rule: only add defaults for apps that are
+linked, and never above the level the user chose.
+
+Events on `/ws`: `app.state {app}`, `app.ask {ask}`, `grant.added {grant}`, `grant.removed {id,
+grant}`, `grant.once {once}`, `grant.changed` (reload), plus the shared `approval.requested` /
+`approval.resolved` for the asks (ids start with `appask-`).
+
+### Where it departs from the plan above
+
+- **Opening the sign-in page.** No bridge message was added and Swift is unchanged (the user
+  could not be asked from the build session). The backend opens the page with `webbrowser.open`
+  (https only, URL from Composio, never from a request), and the tablet shows "Open the sign-in
+  page" and "Copy link" as the fallback. In a plain browser "Open" uses `window.open`. A bridge
+  message can take over later without a backend change.
+- **Its own tool server.** The app tools are a separate stdio MCP server, `polly-apps`
+  (`apps/mcp_server.py`), given to every agent, not tools added to the Chief's or the team's
+  server. An `app_run` can wait for the user a long time: the server polls
+  `POST /app-tools/calls/{id}/wait` in 20 second slices, answers pings meanwhile, and a
+  `notifications/cancelled` or the agent's exit withdraws the ask. Who is calling comes from a
+  per-agent secret in its environment (`POLLY_APPS_SESSION`), not from an agent id it sends.
+- **The CLI's own permission ask** for these three tools is answered by an `auto_approvers` entry,
+  so the user sees one ask (the gate's, with the content), not two.
+- **"Connect now" on a send or delete** does not send. After the sign-in the card is replaced, in
+  the same place, by an "Allow once / Deny" card with the same content. For a read or a write,
+  "Connect now" counts as "allow once" for that call, as planned.
+- **A late answer.** If the agent stopped waiting before the user answered, nothing runs; the
+  agent gets a message with the answer, and an "allow once" is kept for that exact call only.
+- **A "no" is final for a minute.** The same call (same app, action and arguments) from the
+  same agent is refused without a new ask for 60 seconds.
+- **Extra routes.** `GET /apps/asks` (the asks' structure; the tablet's approval reader drops
+  fields it does not know), `POST /apps/{slug}/cancel-link`, the `/app-tools` routes, and
+  `POST /apps/fake/call`, which exists only with `POLLY_APPS_FAKE=1` (to make an agent ask while
+  trying the screens).
+- **The key.** `config.py` (from `main`) loads `backend/.env` into the environment; the provider
+  reads `COMPOSIO_API_KEY` from there, else `apps.apiKey` in `settings.json` through
+  `chief/settings_store`'s `_read` and `_write`, so that file keeps one writer.
+- **Web.** Files are in `web/src/office/apps/` as planned, plus `AppAsk.tsx` (the ask's card body),
+  `appsState.ts` (the pure reducer), `appsKeys.ts` (arrow keys), `appIcons.tsx` and `apps.css`. The
+  Access screen is opened from the section and drawn over the Settings tab by a portal, so
+  `SettingsTab.tsx` gets one import and one line. The apps store loads and listens only while one
+  of its views is mounted.
+- **Keys on these screens.** Tab closes the tablet, so these screens move focus with the arrows
+  (nearest control in that direction), Enter or Space press, Delete removes the focused access, Esc
+  leaves Access. In Needs you an app ask uses the same keys as every ask: A is "allow once", D is
+  "deny", left and right and Enter reach "for this project" and "always".
+
 ## Error handling
 
 | Case | Result |
