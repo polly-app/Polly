@@ -1,5 +1,15 @@
-from pydantic import AliasChoices, Field
+import os
+from pathlib import Path
+
+from dotenv import load_dotenv
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+# `backend/.env` also holds keys the code and the SDKs read straight from the environment
+# (`DAYTONA_API_KEY`, `COMPOSIO_API_KEY`, `POLLY_GEMINI_API_KEY`, ...), so load it into the
+# process once. A variable that is already set wins. Tests switch this off so a real key on
+# the developer's machine can never reach them.
+if os.environ.get("POLLY_SKIP_ENV_FILE") != "1":
+    load_dotenv(Path(__file__).resolve().parents[2] / ".env", override=False)
 
 
 class Settings(BaseSettings):
@@ -28,8 +38,6 @@ class Settings(BaseSettings):
     sandbox_allow_domains: str = ""
     # The browser command inside the sandbox (empty: the first of chromium, chrome, firefox).
     sandbox_browser: str = ""
-    # Daytona's own variable names, so they are not prefixed. Never logged.
-    daytona_api_key: str = Field(default="", validation_alias=AliasChoices("DAYTONA_API_KEY"), repr=False)
 
 
 def load_settings() -> Settings:

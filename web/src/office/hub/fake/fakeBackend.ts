@@ -143,7 +143,7 @@ export function createFakeSource(speed = 1): HubSource {
     },
     voiceSettings: async () => voice,
     async saveVoiceSettings(update) {
-      voice = { ...voice, hasKey: update.apiKey === undefined ? voice.hasKey : update.apiKey !== "", source: update.apiKey ? "file" : voice.source, model: update.model ?? voice.model, voiceName: update.voiceName ?? voice.voiceName };
+      voice = { ...voice, hasKey: update.apiKey === undefined ? voice.hasKey : update.apiKey !== "", source: update.apiKey ? "file" : voice.source, model: update.model ?? voice.model, voiceName: update.voiceName ?? voice.voiceName, provider: update.provider ?? voice.provider, project: update.project ?? voice.project, location: update.location ?? voice.location ?? "us-central1" };
       return voice;
     },
     voiceUrl: () => null,

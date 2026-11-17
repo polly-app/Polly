@@ -5,6 +5,7 @@ Settings tab, which stores it in the user's app-support `settings.json` next to 
 (readable by the user only, never in the repo). The environment wins. The routes say whether a
 key is set and where it came from, never the key itself."""
 
+import os
 from collections.abc import Callable
 from dataclasses import dataclass, field
 
@@ -36,7 +37,9 @@ class SandboxSettings:
             auto_stop_minutes=max(1, settings.sandbox_autostop_minutes),
             allow_domains=[d.strip() for d in settings.sandbox_allow_domains.split(",") if d.strip()],
             browser=settings.sandbox_browser.strip(),
-            env_key=settings.daytona_api_key.strip(),
+            # Daytona's own variable name, read from the process environment (`config.py` loads
+            # `backend/.env` into it). Never logged.
+            env_key=os.environ.get("DAYTONA_API_KEY", "").strip(),
         )
 
     @property
