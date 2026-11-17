@@ -132,7 +132,6 @@ function FloorAgents({ layout, shown }: { layout: FloorLayout; shown: boolean })
       const body = bodyFor(agent);
       entry = { desk: deskId, brain: new AgentBrain(agent.id, { layout, ...claims }, desk, body.atDesk, rng, body.stance) };
       brains.current.set(agent.id, entry);
-      liveAgents.set(agent.id, { level, brain: entry.brain });
     }
     current.set(agent.id, entry.brain);
   }
@@ -140,18 +139,22 @@ function FloorAgents({ layout, shown }: { layout: FloorLayout; shown: boolean })
     if (!current.has(id)) {
       entry.brain.dispose();
       brains.current.delete(id);
-      if (liveAgents.get(id)?.brain === entry.brain) liveAgents.delete(id);
     }
   useEffect(
     () => () => {
-      for (const [id, entry] of brains.current) {
-        entry.brain.dispose();
-        if (liveAgents.get(id)?.brain === entry.brain) liveAgents.delete(id);
-      }
+      for (const entry of brains.current.values()) entry.brain.dispose();
       brains.current.clear();
     },
     [],
   );
+  // The brains that drive the characters on screen are readable from outside (agentPoses.ts):
+  // the map shows where each agent is, and its teleport lands next to them.
+  useEffect(() => {
+    for (const [id, brain] of current) liveAgents.set(id, { level, brain });
+    return () => {
+      for (const [id, brain] of current) if (liveAgents.get(id)?.brain === brain) liveAgents.delete(id);
+    };
+  });
 
   return (
     <group>

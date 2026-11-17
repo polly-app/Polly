@@ -38,26 +38,26 @@ Needs `command-center` and `teams-and-floors` finished. Web only. Order: read an
     - Mounted only while playing; under 1 second total
     - _Requirements: 2.3, 4.1_
 
-- [ ] 4. Map view
-  - [ ] 4.1 Add `MapTab.tsx` and `map.css`
+- [x] 4. Map view
+  - [x] 4.1 Add `MapTab.tsx` and `map.css`
     - SVG island, floor stack, dots, team markers, player marker, hover card
     - _Requirements: 1.1, 1.2, 1.6, 1.7, 1.8_
-  - [ ] 4.2 Keyboard and focus
+  - [x] 4.2 Keyboard and focus
     - Tab to a dot, Enter to teleport, Esc to close
     - _Requirements: 5.2_
-  - [ ] 4.3 Dimmed dots and plain messages
+  - [x] 4.3 Dimmed dots and plain messages
     - _Requirements: 2.6, 5.3_
-  - [ ] 4.4 Register the slot in `map/index.ts`
+  - [x] 4.4 Register the slot in `map/index.ts`
     - `registerHubSlot("map", MapTab)`; do not edit `Hub.tsx` for the tab
     - _Requirements: 1.1_
 
-- [ ] 5. Next that needs me
-  - [ ] 5.1 Wire the key into the hub key handling
+- [x] 5. Next that needs me
+  - [x] 5.1 Wire the key into the hub key handling
     - Works with the tablet open or closed
     - _Requirements: 3.1, 3.2_
-  - [ ] 5.2 Arrival prompt or jump to the Needs you item
+  - [x] 5.2 Arrival prompt or jump to the Needs you item
     - _Requirements: 3.6_
-  - [ ] 5.3 Show the key in the map and the key help
+  - [x] 5.3 Show the key in the map and the key help
     - _Requirements: 3.7_
 
 - [ ] 6. Checks

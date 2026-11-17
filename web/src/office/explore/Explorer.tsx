@@ -50,7 +50,8 @@ export const playerPose = { x: 0, y: 0, z: 0, yaw: 0 };
 export const playerControl: {
   /** True: keyboard input and mouse look are ignored. */
   locked: boolean;
-  place: { x: number; z: number; yaw: number } | null;
+  /** `cam`: the camera's yaw after the placement, when it should not sit straight behind the player. */
+  place: { x: number; z: number; yaw: number; cam?: number } | null;
   glide: { x: number; z: number; yaw: number; duration: number } | null;
 } = { locked: false, place: null, glide: null };
 
@@ -240,7 +241,7 @@ export function Explorer() {
       s.vy = 0;
       s.grounded = true;
       visualY.current = s.y;
-      rig.current = { ...rig.current, yaw: placed.yaw };
+      rig.current = { ...rig.current, yaw: placed.cam ?? placed.yaw };
       follow.current.initialised = false; // snap the camera, don't sweep it across the room
     }
     const asked = control.glide;

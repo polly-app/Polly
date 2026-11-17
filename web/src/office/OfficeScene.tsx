@@ -12,6 +12,7 @@ import { attachWindowKeys, exploreInput } from "./explore/input";
 import { ExploreBoundary, Explorer } from "./explore/Explorer";
 import { Hud } from "./explore/Hud";
 import { HubOverlay, HubScene } from "./hub";
+import { MapOverlay, MapScene } from "./map";
 import { modeStore, useAvailability, useFlying, useMode, wireBridge } from "./explore/mode";
 import { DOLLHOUSE, dollhouseCenter } from "./interior/dollhouse";
 import { Interior } from "./interior/Interior";
@@ -191,6 +192,7 @@ export function OfficeScene() {
         <IslandWorld />
         <TabletZoom />
         <HubScene />
+        <MapScene />
         <PerfProbe />
       </Canvas>
       <Hud />
@@ -198,6 +200,7 @@ export function OfficeScene() {
       <AgentsLayer />
       <HubOverlay />
       <TeamsPanel />
+      <MapOverlay />
       <PerfRoot />
       {DevPanel && (
         <Suspense fallback={null}>

@@ -29,7 +29,7 @@ export function collectAgents(hub: HubData, roster: readonly AgentSpec[], teams:
   const roleOf = (id: string, role: "chief" | "lead" | "member" | null): string => {
     if (role === "chief") return "Chief of Staff";
     const t = titles.get(id);
-    if (t) return t.title ? `${t.title}${t.lead ? ", team lead" : ""}` : t.lead ? "Team lead" : "Team member";
+    if (t) return t.title ? `${t.title}${t.lead && !/lead/i.test(t.title) ? ", team lead" : ""}` : t.lead ? "Team lead" : "Team member";
     return role === "lead" ? "Lead" : "Staff";
   };
 

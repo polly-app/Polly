@@ -5,8 +5,8 @@
 import { useSyncExternalStore } from "react";
 
 export type Notice = { id: number; text: string };
-/** The ask the player was just taken to. */
-export type ArrivalPrompt = { agentId: string; approvalId: string; level: number };
+/** The ask the player was just taken to, and where the player landed (world metres). */
+export type ArrivalPrompt = { agentId: string; approvalId: string; level: number | null; x: number; z: number };
 /** A puff of dust in the world (world coordinates, y at the feet). */
 export type DustBurst = { id: number; x: number; y: number; z: number; kind: "leave" | "land" };
 

@@ -105,8 +105,10 @@ export function DustEffect({ burst, theme }: { burst: DustBurst; theme: Theme })
   const material = useMemo(() => dustMaterial(theme, burst.kind), [theme, burst.kind]);
   useEffect(() => () => material.dispose(), [material]);
   const t = useRef(0);
+  // Dev only: `window.__mapDustSlow = 10` stretches a burst so it can be looked at.
+  const slow = import.meta.env.DEV ? ((window as unknown as { __mapDustSlow?: number }).__mapDustSlow ?? 1) : 1;
   useFrame((_, dt) => {
-    t.current += Math.min(dt, 0.1) / DUST_SECONDS[burst.kind];
+    t.current += Math.min(dt, 0.1) / (DUST_SECONDS[burst.kind] * slow);
     material.uniforms.uT.value = t.current;
     if (t.current >= 1) mapUi.endBurst(burst.id);
   });

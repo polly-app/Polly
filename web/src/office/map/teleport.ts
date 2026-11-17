@@ -14,7 +14,7 @@ import { liveAgents } from "../interior/agentPoses";
 import { amenityListed } from "../interior/amenity";
 import { amenityStore } from "../interior/amenityStore";
 import { deskStore } from "../interior/deskStore";
-import { floorY } from "../interior/dimensions";
+import { floorY, INTERIOR_CAM } from "../interior/dimensions";
 import { HQ, localToWorld, localYawToWorld } from "../interior/hqFrame";
 import { interiorStore } from "../interior/interiorStore";
 import { isWalkableIn, nearestWalkable } from "../interior/interiorWalkable";
@@ -31,8 +31,8 @@ import { mapUi } from "./mapUi";
 export type TeleportTarget = { kind: "agent"; agentId: string } | { kind: "place"; placeId: string };
 
 export type TeleportResult =
-  /** The player is there. `level` is the floor, or null outdoors. */
-  | { status: "arrived"; level: number | null }
+  /** The player is there. `level` is the floor (null outdoors); `x`, `z` the spot in world metres. */
+  | { status: "arrived"; level: number | null; x: number; z: number }
   /** The target cannot be walked to (offline, no desk, no free spot). The reason was shown. */
   | { status: "unreachable" }
   /** Something else is in the way right now (the lift, a panel, loading). The reason was shown. */
@@ -57,6 +57,8 @@ export const TELEPORT = {
   nearEnough: 4,
   /** Another body within this distance takes the spot, metres. */
   bodyGap: 0.6,
+  /** How far the camera turns off the player's back on arrival, radians (about 30 degrees). */
+  shoulder: 0.52,
 } as const;
 
 let run = 0;
@@ -80,7 +82,8 @@ function until(subscribe: (l: () => void) => () => void, test: () => boolean, ti
   });
 }
 
-type Landing = { level: number | null; pose: Pose };
+/** `cam`: the camera's yaw (same frame as the pose), when it should look past the player's shoulder. */
+type Landing = { level: number | null; pose: Pose; cam?: number };
 
 /** The floor's name for the "going there" line. */
 function floorName(level: number): string {
@@ -107,6 +110,17 @@ function placeLanding(placeId: string): Landing | string {
   return { level, pose: { x, z, yaw: want.yaw } };
 }
 
+/**
+ * The camera's yaw for a two-shot: turned to one side of the player's back, so the player's body
+ * does not hide the agent it faces. The side whose camera spot is clear of walls is taken.
+ */
+function shoulderYaw(pose: Pose, clear: (x: number, z: number) => boolean): number {
+  const at = (yaw: number): [number, number] => [pose.x - Math.sin(yaw) * INTERIOR_CAM.dist, pose.z - Math.cos(yaw) * INTERIOR_CAM.dist];
+  const left = pose.yaw + TELEPORT.shoulder;
+  const right = pose.yaw - TELEPORT.shoulder;
+  return !clear(...at(left)) && clear(...at(right)) ? right : left;
+}
+
 /** The free spot next to an agent on a mounted, ready floor. */
 function agentLanding(agentId: string): Landing | string {
   const hub = hubStore.get().data;
@@ -128,7 +142,7 @@ function agentLanding(agentId: string): Landing | string {
     open: (x: number, z: number) => isWalkableIn(layout, x, z, 0.05),
   };
   const near = landNear(spot.pose, world, { fallback: spot.fallback });
-  if (near) return { level: spot.level, pose: near };
+  if (near) return { level: spot.level, pose: near, cam: shoulderYaw(near, (x, z) => isWalkableIn(layout, x, z, 0.2)) };
   // Nothing on the rings: the closest free floor, if it is still next to them.
   const [nx, nz] = nearestWalkable(spot.pose.x, spot.pose.z, spot.level, seed);
   if (Math.hypot(nx - spot.pose.x, nz - spot.pose.z) <= TELEPORT.nearEnough && isWalkableIn(layout, nx, nz)) {
@@ -255,10 +269,10 @@ export async function teleportTo(target: TeleportTarget, options: TeleportOption
     // Arriving clears the floor's New badge, as a ride does.
     deskStore.clearBadge(landing.level);
   }
-  playerControl.place = { x: wx, z: wz, yaw: wyaw };
+  playerControl.place = { x: wx, z: wz, yaw: wyaw, ...(landing.cam === undefined ? {} : { cam: indoors ? localYawToWorld(landing.cam) : landing.cam }) };
   if (dust) mapUi.burst({ x: wx, y: landing.level === null ? surfaceHeight(wx, wz) : floorY(landing.level, HQ.baseY), z: wz }, "land");
 
   // 6. The map closes and the player has control.
   if (!options.keepTablet) hubUi.close();
-  return { status: "arrived", level: landing.level };
+  return { status: "arrived", level: landing.level, x: wx, z: wz };
 }
