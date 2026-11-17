@@ -67,7 +67,7 @@ def api_key() -> tuple[str, str | None]:
         if os.environ.get(name):
             return os.environ[name], "env"
     if os.environ.get("POLLY_VOICE_FAKE") == "1":
-        # The stand-in voice session (chief/fake/live.py) needs no key.
+        # The stand-in voice session (chief/fake_live.py) needs no key.
         return "fake", "fake"
     stored = _read().get("voice", {}).get("apiKey", "")
     return (stored, "file") if stored else ("", None)

@@ -1,59 +1,99 @@
-"""Puts the team feature into the FastAPI app. `main.py` calls `install` once and
-`forward_events` from its `/ws` handler; nothing else in the app knows about teams.
+"""Puts the team feature into the FastAPI app. `main.py` calls `install` once; nothing else in
+the app knows about teams.
 
-Until the agent engine merges, the fake engine (`fake_agents.py`) stands in for it. At merge:
-pass the real gateway to `TeamService`, drop the fake router, and publish to the engine's bus."""
+Team agents are ordinary agents of the engine. This module gives each one the `polly-team`
+tool server, tells a Lead when the user speaks to a member directly, answers team sign-offs
+through the engine's `POST /approvals/{id}`, and publishes team events on the engine's bus."""
 
-import asyncio
 import os
 import sys
 from collections.abc import Callable
+from typing import Any
 
-from fastapi import FastAPI, WebSocket, WebSocketDisconnect
-from fastapi.middleware.cors import CORSMiddleware
+from acp import schema
+from fastapi import FastAPI
 
-from . import fake_agents, router, tools
-from .hub import EventHub
-from .service import TeamService
+from .. import harnesses
+from ..agents.manager import AgentManager
+from ..agents.models import AgentRecord, Approval, Decide
+from . import router
+from .engine import EngineGateway
+from .gateway import AgentGateway
+from .service import NotFound, TeamService
 
-hub = EventHub()
 service: TeamService | None = None
-
-# The page is served from Vite in development (any local port) and from polly://app in the app.
-PAGE_ORIGINS = ["polly://app"]
-LOCAL_ORIGIN = r"http://(localhost|127\.0\.0\.1)(:\d+)?"
+_state: dict = {"token": ""}
 
 
-def install(app: FastAPI, require_token: Callable) -> TeamService:
+def install(
+    app: FastAPI,
+    require_token: Callable,
+    manager: AgentManager | None = None,
+    hub: Any = None,
+    token: str = "",
+    gateway: AgentGateway | None = None,
+) -> TeamService:
+    """With a `manager`, teams run on the agent engine. Tests pass their own `gateway` and
+    `hub` instead."""
     global service
-    gateway = fake_agents.FakeAgentGateway(hub)
-    service = TeamService(gateway, hub)
+    _state["token"] = token
+    if manager is not None:
+        gateway = EngineGateway(manager)
+        hub = manager.hub
+        # Teams live in memory, so none survives a restart: neither do their agents.
+        for record in manager.all():
+            if record.team_id is not None:
+                manager.discard(record.id)
+    assert gateway is not None and hub is not None
+    service = TeamService(gateway, hub, default_harness=harnesses.default_id())
     svc = service
-    gateway.tools = lambda agent_id, name, args: tools.call_tool(svc, agent_id, name, args)
     app.include_router(router.make_router(service, require_token))
-    app.include_router(fake_agents.make_router(gateway, service, require_token))
-    app.add_middleware(
-        CORSMiddleware,
-        allow_origins=PAGE_ORIGINS,
-        allow_origin_regex=LOCAL_ORIGIN,
-        allow_methods=["*"],
-        allow_headers=["*"],
-    )
+    if manager is not None:
+        manager.mcp_providers.append(lambda record: _tool_servers(svc, record))
+        manager.auto_approvers.append(lambda record, approval: _auto_approve(svc, record, approval))
+        manager.message_listeners.append(svc.notify_direct_message)
+        manager.approval_resolvers.append(
+            lambda approval_id, body: _resolve(svc, approval_id, body)
+        )
+        manager.removal_guards.append(lambda record: _keep_on_team(svc, record))
+        manager.approval_sources.append(svc.pending_signoffs)
     return service
 
 
-async def forward_events(ws: WebSocket) -> None:
-    """Sends every hub event to one `/ws` client until cancelled."""
-    queue = hub.subscribe()
+def _tool_servers(svc: TeamService, record: AgentRecord) -> list[Any]:
+    if svc.team_of(record.id) is None:
+        return []
+    config = mcp_config(record.id, _state["token"])
+    return [
+        schema.McpServerStdio(
+            name=config["name"],
+            command=config["command"],
+            args=config["args"],
+            env=[schema.EnvVariable(name=e["name"], value=e["value"]) for e in config["env"]],
+        )
+    ]
+
+
+def _auto_approve(svc: TeamService, record: AgentRecord, approval: Approval) -> str | None:
+    """A team agent's own team tools (assign a task, report a result) run without asking."""
+    if svc.team_of(record.id) is None or "polly-team" not in f"{approval.title} {approval.detail}":
+        return None
+    allow = next((o for o in approval.options if o.kind.startswith("allow")), None)
+    return allow.id if allow else None
+
+
+def _resolve(svc: TeamService, approval_id: str, body: Decide) -> bool:
     try:
-        while True:
-            await ws.send_json(await queue.get())
-    except asyncio.CancelledError:
-        raise
-    except (WebSocketDisconnect, RuntimeError):
-        return  # the socket closed; the receive loop notices and ends the handler
-    finally:
-        hub.unsubscribe(queue)
+        svc.resolve_signoff(approval_id, body.decision, body.text or "")
+    except NotFound:
+        return False
+    return True
+
+
+def _keep_on_team(svc: TeamService, record: AgentRecord) -> str | None:
+    if svc.team_of(record.id) is None:
+        return None
+    return "This agent is on a team. Dismiss the team instead."
 
 
 def mcp_config(agent_id: str, token: str, base_url: str | None = None) -> dict:

@@ -61,7 +61,7 @@ class FakeAgent(acp.Agent):
     async def new_session(
         self, cwd: str, mcp_servers: Any = None, **kwargs: Any
     ) -> schema.NewSessionResponse:
-        self.mcp = Mcp(mcp_servers[0])
+        self.mcp = Mcp(mcp_servers[0]) if mcp_servers else None
         return schema.NewSessionResponse(session_id="s1")
 
     async def _say(self, session_id: str, text: str) -> None:
@@ -75,9 +75,10 @@ class FakeAgent(acp.Agent):
 
     async def prompt(self, session_id: str, prompt: Any, **kwargs: Any) -> schema.PromptResponse:
         text = " ".join(getattr(block, "text", "") for block in prompt)
-        said = text.rsplit("The boss says:", 1)[-1].strip()
-        assert self.mcp is not None
-        if said.startswith("hire"):
+        said = text.rsplit("The user says:", 1)[-1].strip()
+        if self.mcp is None:
+            await self._say(session_id, f"Done: {said}")
+        elif said.startswith("hire"):
             await self.conn.session_update(
                 session_id=session_id,
                 update=schema.ToolCallStart(

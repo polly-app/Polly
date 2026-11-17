@@ -45,6 +45,10 @@ class NotFound(Exception):
     pass
 
 
+class Conflict(Exception):
+    """The request is understood but not allowed now (a second Chief, firing a team member)."""
+
+
 class BadRequest(Exception):
     pass
 
@@ -145,6 +149,10 @@ class AgentManager:
         # Asked about `POST /approvals/{id}` ids this manager does not know (a team sign-off):
         # return True when handled.
         self.approval_resolvers: list[Callable[[str, Decide], bool]] = []
+        # Approvals other stages hold (team sign-offs), as wire dicts, for listings and `hello`.
+        self.approval_sources: list[Callable[[], list[dict]]] = []
+        # Asked before an agent is removed through the API: return a reason to refuse, or None.
+        self.removal_guards: list[Callable[[AgentRecord], str | None]] = []
         for record in store.load_agents():
             record.state, record.state_detail = self._resting_state(record.harness)
             record.current_task = ""
@@ -165,8 +173,13 @@ class AgentManager:
         return {
             "type": "hello",
             "agents": [a.wire() for a in self.all()],
-            "approvals": [a.wire() for a in self.pending_approvals()],
+            "approvals": self.approvals_wire(),
         }
+
+    def approvals_wire(self) -> list[dict]:
+        """Every pending approval as sent to the app: the agents' own, then other stages'."""
+        own = [a.wire() for a in self.pending_approvals()]
+        return own + [a for source in self.approval_sources for a in source()]
 
     def _get(self, agent_id: str) -> _Runtime:
         rt = self.agents.get(agent_id)
@@ -177,14 +190,17 @@ class AgentManager:
     # --- Hire, change, fire --------------------------------------------------------------------
 
     def create(self, body: CreateAgent) -> AgentRecord:
-        if harnesses.find(body.harness) is None:
+        harness = body.harness or harnesses.default_id()
+        if harnesses.find(harness) is None:
             raise BadRequest(f"unknown harness {body.harness!r}")
-        state, detail = self._resting_state(body.harness)
+        if body.role == "chief" and any(rt.record.role == "chief" for rt in self.agents.values()):
+            raise Conflict("There is already a Chief of Staff.")
+        state, detail = self._resting_state(harness)
         record = AgentRecord(
             id=new_id("agent"),
             name=body.name.strip(),
             appearance=body.appearance,
-            harness=body.harness,
+            harness=harness,
             instructions=body.instructions,
             role=body.role,
             team_id=body.team_id,
@@ -211,6 +227,14 @@ class AgentManager:
         self._publish_updated(rt)
         return rt.record
 
+    def check_removable(self, agent_id: str) -> None:
+        """Raises `Conflict` when the user may not fire this agent (the Chief; a team member)."""
+        record = self._get(agent_id).record
+        for guard in self.removal_guards:
+            reason = guard(record)
+            if reason:
+                raise Conflict(reason)
+
     async def remove(self, agent_id: str) -> None:
         rt = self._get(agent_id)
         del self.agents[agent_id]
@@ -219,6 +243,12 @@ class AgentManager:
         self._save()
         # `agentId` is an additive alias of `id`.
         self.hub.publish({"type": "agent.removed", "id": agent_id, "agentId": agent_id})
+
+    def discard(self, agent_id: str) -> None:
+        """Drops an agent that has not run since the backend started (no session to stop)."""
+        if self.agents.pop(agent_id, None) is not None:
+            self.store.forget(agent_id)
+            self._save()
 
     def _free_desk(self) -> Desk:
         taken = {(rt.record.desk.level, rt.record.desk.index) for rt in self.agents.values()}

@@ -85,6 +85,19 @@ def find(harness_id: str) -> Harness | None:
     return next((h for h in HARNESSES if h.id == harness_id), None)
 
 
+def default_id() -> str:
+    """The harness for an agent hired without one: `POLLY_DEFAULT_HARNESS`, else the first one
+    installed, else the first in the catalog (the agent then shows as offline and says why)."""
+    wanted = os.environ.get("POLLY_DEFAULT_HARNESS", "")
+    if wanted and find(wanted) is not None:
+        return wanted
+    path = search_path()
+    for h in HARNESSES:
+        if shutil.which(h.requires, path=path) is not None:
+            return h.id
+    return HARNESSES[0].id
+
+
 class HarnessStatus(BaseModel):
     id: str
     name: str

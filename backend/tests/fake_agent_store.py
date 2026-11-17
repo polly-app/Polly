@@ -1,6 +1,5 @@
 """In-memory stand-in for Stage 1's agent engine: agents, chat history, approvals and the
-`/ws` event stream, plus the contract's routes. Delete this package when Stage 1 merges and
-point `chief.mount` at the real engine.
+`/ws` event stream. The voice tests use it as their `AgentService`.
 
 Each agent has a responder: a coroutine that runs one turn (reads the user's text, streams a
 reply, may ask for approval). The Chief's responder drives a real ACP harness when one is
@@ -17,7 +16,7 @@ from collections.abc import Awaitable, Callable
 
 from fastapi import APIRouter, Depends, HTTPException, WebSocket, status
 
-from ..contract import (
+from polly_backend.chief.contract import (
     Agent,
     AgentCreate,
     Approval,
@@ -190,6 +189,8 @@ class FakeAgentStore:
             "messageId": m.id,
             "role": m.role,
             "text": m.text if text is None else text,
+            # The engine's name for the new text.
+            "delta": m.text if text is None else text,
             "done": m.done,
         }
 

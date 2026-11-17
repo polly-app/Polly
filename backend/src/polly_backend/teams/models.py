@@ -145,6 +145,7 @@ class Signoff(BaseModel):
     title: str
     detail: str = ""
     decision: str | None = None
+    ts: float = Field(default_factory=now)
 
 
 class Snapshot(BaseModel):

@@ -96,7 +96,8 @@ async def tell_agent(
                     kind = event.get("type")
                     if kind == "agent.message" and event.get("agentId") == agent_id:
                         if event.get("role") == "agent":
-                            parts.append(event.get("text") or "")
+                            # The engine sends the new text as `delta`.
+                            parts.append(event.get("delta") or "")
                             if event.get("done"):
                                 parts.append("\n")
                     elif kind == "agent.updated" and event["agent"]["id"] == agent_id:

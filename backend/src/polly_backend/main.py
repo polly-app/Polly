@@ -1,5 +1,6 @@
 import asyncio
 import contextlib
+import os
 import secrets
 import socket
 import sys
@@ -9,12 +10,13 @@ import uvicorn
 from fastapi import Depends, FastAPI, Header, HTTPException, WebSocket, WebSocketDisconnect, status
 from fastapi.middleware.cors import CORSMiddleware
 
-from . import __version__, harnesses
+from . import __version__, chief, harnesses
 from .agents.events import EventHub
 from .agents.manager import AgentManager
 from .agents.routes import build_router as build_agent_router
 from .agents.store import StaffStore, default_data_dir
 from .config import Settings, load_settings
+from .teams import wiring as teams
 
 settings: Settings = load_settings()
 
@@ -59,6 +61,11 @@ def list_harnesses() -> list[harnesses.HarnessStatus]:
 
 app.include_router(build_agent_router(agents), dependencies=[Depends(require_token)])
 
+# The Chief of Staff and voice, then teams. Both run on the agent engine above and send their
+# events on its hub, so `/ws` carries one stream.
+chief.mount(app, require_token, settings.token, agents, hub)
+teams.install(app, require_token, agents, token=settings.token)
+
 
 @app.websocket("/ws")
 async def events(ws: WebSocket, token: str = "") -> None:
@@ -94,7 +101,6 @@ async def events(ws: WebSocket, token: str = "") -> None:
 def _exit_when_orphaned() -> None:
     """If the app dies without stopping us, we get reparented to launchd (pid 1). Exit then,
     so no stray backend keeps agent processes alive."""
-    import os
     import threading
     import time
 
@@ -115,6 +121,9 @@ def run() -> None:
     sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
     sock.bind((settings.host, settings.port))
     port = sock.getsockname()[1]
+    # The agents' tool servers (the Chief's, a team's) call back to this address.
+    chief.set_base_url(f"http://{settings.host}:{port}")
+    os.environ["POLLY_BACKEND_URL"] = f"http://{settings.host}:{port}"
 
     # The macOS app reads this line from stdout to learn where to connect.
     print(f"POLLY_BACKEND_READY port={port}", flush=True)

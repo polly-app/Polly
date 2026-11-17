@@ -12,8 +12,8 @@ import os
 import struct
 from collections.abc import AsyncIterator
 
-from ..contract import Agent
-from ..voice import INPUT_RATE, OUTPUT_RATE, TOOL_NAME
+from .contract import Agent
+from .voice import INPUT_RATE, OUTPUT_RATE, TOOL_NAME
 
 
 def _tone(seconds: float = 0.5, hz: float = 440.0) -> bytes:

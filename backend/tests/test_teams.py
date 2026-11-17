@@ -10,10 +10,10 @@ import time
 import unittest
 
 import uvicorn
+from fake_team_agents import FakeAgentGateway
 from fastapi import FastAPI, Header, HTTPException
 
 from polly_backend.teams import drafter, tools, wiring
-from polly_backend.teams.fake_agents import FakeAgentGateway
 from polly_backend.teams.floors import pick_floor
 from polly_backend.teams.hub import EventHub
 from polly_backend.teams.models import AgentRecord, ProposalDraft, ProposalEdit, ProposedMember
@@ -329,7 +329,11 @@ class McpServerTest(unittest.TestCase):
                 raise HTTPException(401, "invalid token")
 
         os.environ["POLLY_FAKE_DELAY"] = "0"
-        cls.service = wiring.install(app, require_token)
+        hub = EventHub()
+        gateway = FakeAgentGateway(hub)
+        cls.service = wiring.install(app, require_token, gateway=gateway, hub=hub)
+        svc = cls.service
+        gateway.tools = lambda agent_id, name, args: tools.call_tool(svc, agent_id, name, args)
         cls.port = free_port()
         cls.server = uvicorn.Server(
             uvicorn.Config(app, host="127.0.0.1", port=cls.port, log_level="warning")

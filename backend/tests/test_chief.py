@@ -1,23 +1,17 @@
-import asyncio
 import json
 import subprocess
 import sys
 import time
-from pathlib import Path
 
 import httpx
 from conftest import AUTH, TOKEN
-
-from polly_backend.chief import chief as chief_def
-from polly_backend.chief.fake.acp_session import AcpChiefSession
-from polly_backend.chief.fake.store import FakeAgentStore
 
 
 def agents(url: str) -> list[dict]:
     return httpx.get(f"{url}/agents", headers=AUTH).json()
 
 
-def wait_for(check, timeout: float = 5.0):
+def wait_for(check, timeout: float = 10.0):
     end = time.time() + timeout
     while time.time() < end:
         if value := check():
@@ -28,6 +22,15 @@ def wait_for(check, timeout: float = 5.0):
 
 def chief_of(url: str) -> dict:
     return next(a for a in agents(url) if a["role"] == "chief")
+
+
+def send(url: str, agent_id: str, text: str) -> httpx.Response:
+    return httpx.post(f"{url}/agents/{agent_id}/messages", headers=AUTH, json={"text": text})
+
+
+def last_reply(url: str, agent_id: str) -> str:
+    history = httpx.get(f"{url}/agents/{agent_id}/messages", headers=AUTH).json()
+    return history[-1]["text"] if history and history[-1]["role"] == "agent" else ""
 
 
 def test_token_is_required(server: str) -> None:
@@ -43,69 +46,61 @@ def test_there_is_one_chief_and_it_stays(server: str) -> None:
     assert second.status_code == 409
 
 
-def test_hire_me_a_researcher_creates_an_agent(server: str) -> None:
-    """The scripted Chief (no harness) still hires through the tools, so through POST /agents."""
+def test_the_chief_hires_through_its_tools_and_asks_before_letting_go(server: str) -> None:
+    """The Chief is an agent of the real engine, on a stand-in ACP agent: its instructions are
+    passed, its tool calls go through the MCP server to POST /agents, hiring does not ask the
+    user, and removing someone does."""
     chief = chief_of(server)
-    before = {a["id"] for a in agents(server)}
-    r = httpx.post(
-        f"{server}/agents/{chief['id']}/messages",
-        headers=AUTH,
-        json={"text": "hire me a researcher"},
-    )
-    assert r.status_code == 202
-    new = wait_for(lambda: [a for a in agents(server) if a["id"] not in before])
-    assert new[0]["role"] == "member" and "researcher" in new[0]["instructions"]
-    assert wait_for(lambda: chief_of(server)["state"] == "idle")
-    history = httpx.get(f"{server}/agents/{chief['id']}/messages", headers=AUTH).json()
-    assert history[-1]["role"] == "agent" and new[0]["name"] in history[-1]["text"]
-
-
-def test_approval_and_question_are_answered_over_http(server: str) -> None:
-    made = httpx.post(f"{server}/agents", headers=AUTH, json={"name": "Ask"}).json()
-    send = lambda text: httpx.post(
-        f"{server}/agents/{made['id']}/messages", headers=AUTH, json={"text": text}
-    )
+    state = lambda: chief_of(server)["state"]
     pending = lambda: [
         a
         for a in httpx.get(f"{server}/approvals", headers=AUTH).json()
-        if a["agentId"] == made["id"]
+        if a["agentId"] == chief["id"]
     ]
-    state = lambda: next(a for a in agents(server) if a["id"] == made["id"])["state"]
 
-    send("deploy the site")
+    assert send(server, chief["id"], "hello").status_code == 202
+    wait_for(lambda: "instructed" in last_reply(server, chief["id"]))
+    wait_for(lambda: state() == "idle")
+
+    before = {a["id"] for a in agents(server)}
+    send(server, chief["id"], "hire me a researcher")
+    new = wait_for(lambda: [a for a in agents(server) if a["id"] not in before])[0]
+    assert new["role"] == "member" and "researcher" in new["instructions"]
+    wait_for(lambda: new["name"] in last_reply(server, chief["id"]))
+    wait_for(lambda: state() == "idle")
+    assert pending() == []  # hiring did not ask
+
+    send(server, chief["id"], f"remove {new['id']}")
     approval = wait_for(pending)[0]
-    assert approval["kind"] == "approval" and state() == "needs_you"
+    assert "remove_agent" in approval["title"] and state() == "needs_you"
     bad = httpx.post(
         f"{server}/approvals/{approval['id']}", headers=AUTH, json={"decision": "nope"}
     )
-    assert bad.status_code == 422
+    assert bad.status_code == 400
     ok = httpx.post(f"{server}/approvals/{approval['id']}", headers=AUTH, json={"decision": "deny"})
     assert ok.status_code == 200
+    wait_for(lambda: last_reply(server, chief["id"]) == "Kept them.")
     wait_for(lambda: state() == "idle")
-    assert pending() == []
+    assert pending() == [] and any(a["id"] == new["id"] for a in agents(server))
 
-    send("which colour, ask me")
-    question = wait_for(pending)[0]
-    assert question["kind"] == "question" and question["options"] == []
-    httpx.post(
-        f"{server}/approvals/{question['id']}",
-        headers=AUTH,
-        json={"decision": "answer", "text": "blue"},
-    )
-    wait_for(lambda: state() == "idle")
-    last = httpx.get(f"{server}/agents/{made['id']}/messages", headers=AUTH).json()[-1]
-    assert "blue" in last["text"]
+    send(server, chief["id"], f"remove {new['id']}")
+    approval = wait_for(pending)[0]
+    httpx.post(f"{server}/approvals/{approval['id']}", headers=AUTH, json={"decision": "allow"})
+    wait_for(lambda: all(a["id"] != new["id"] for a in agents(server)))
 
 
 def test_events_reach_the_socket(server: str) -> None:
     from websockets.sync.client import connect
 
     with connect(server.replace("http", "ws") + f"/ws?token={TOKEN}") as ws:
+        hello = json.loads(ws.recv(timeout=3))
+        assert hello["type"] == "hello" and any(a["role"] == "chief" for a in hello["agents"])
         made = httpx.post(f"{server}/agents", headers=AUTH, json={"name": "Wire"}).json()
         event = json.loads(ws.recv(timeout=3))
         assert event["type"] == "agent.created" and event["agent"]["id"] == made["id"]
         httpx.delete(f"{server}/agents/{made['id']}", headers=AUTH)
-        assert json.loads(ws.recv(timeout=3)) == {"type": "agent.removed", "agentId": made["id"]}
+        gone = json.loads(ws.recv(timeout=3))
+        assert gone == {"type": "agent.removed", "id": made["id"], "agentId": made["id"]}
 
 
 def test_mcp_tool_server_over_stdio(server: str) -> None:
@@ -155,45 +150,3 @@ def test_mcp_tool_server_over_stdio(server: str) -> None:
         assert rpc(6, "nope")["error"]["code"] == -32601
     finally:
         proc.kill()
-
-
-def test_chief_over_acp_uses_the_tools(server: str, tmp_path: Path) -> None:
-    """The ACP session against a stand-in agent process: instructions are passed, tool calls go
-    through the MCP server to POST /agents, and removing someone asks the user first."""
-
-    async def run() -> None:
-        store = FakeAgentStore()
-        chief = chief_def.ensure_chief(store, "test")
-        session = AcpChiefSession(
-            [sys.executable, str(Path(__file__).parent / "fake_acp_agent.py")],
-            lambda: chief_def.chief_mcp_server(server, TOKEN),
-            tmp_path,
-            chief_def.CHIEF_INSTRUCTIONS,
-        )
-        store.set_responder(chief.id, session.respond)
-        queue, _ = store.subscribe()
-
-        async def turn(text: str) -> str:
-            await store.send_message(chief.id, text)
-            while True:
-                event = await asyncio.wait_for(queue.get(), 20)
-                if event["type"] == "approval.requested":
-                    assert "remove_agent" in event["approval"]["title"]
-                    assert store.get_agent(chief.id).state == "needs_you"
-                    allow = next(o for o in event["approval"]["options"] if o["kind"] == "allow")
-                    store.resolve_approval(event["approval"]["id"], allow["id"])
-                if event["type"] == "agent.updated" and event["agent"]["state"] == "idle":
-                    return store.history(chief.id)[-1].text
-
-        try:
-            assert "instructed" in await turn("hello")
-            reply = await turn("hire me a researcher")
-            hired_id = reply.split("(")[1].rstrip(").")
-            assert any(a["id"] == hired_id for a in agents(server))
-            assert store.pending_approvals() == []  # hiring did not ask
-            assert await turn(f"remove {hired_id}") == f"Removed {hired_id}."
-            assert all(a["id"] != hired_id for a in agents(server))
-        finally:
-            await session.close()
-
-    asyncio.run(run())

@@ -2,10 +2,9 @@
 
 from fastapi import APIRouter, HTTPException, Response, status
 
-from .manager import AgentManager, BadRequest, NotFound
+from .manager import AgentManager, BadRequest, Conflict, NotFound
 from .models import (
     AgentRecord,
-    Approval,
     CreateAgent,
     Decide,
     Message,
@@ -31,6 +30,8 @@ def build_router(manager: AgentManager) -> APIRouter:
             return manager.create(body)
         except BadRequest as e:
             raise HTTPException(status.HTTP_400_BAD_REQUEST, str(e)) from e
+        except Conflict as e:
+            raise HTTPException(status.HTTP_409_CONFLICT, str(e)) from e
 
     @router.patch("/agents/{agent_id}", response_model_by_alias=True)
     def update_agent(agent_id: str, body: UpdateAgent) -> AgentRecord:
@@ -42,9 +43,12 @@ def build_router(manager: AgentManager) -> APIRouter:
     @router.delete("/agents/{agent_id}", status_code=status.HTTP_204_NO_CONTENT)
     async def delete_agent(agent_id: str) -> Response:
         try:
+            manager.check_removable(agent_id)
             await manager.remove(agent_id)
         except NotFound as e:
             raise missing(e) from e
+        except Conflict as e:
+            raise HTTPException(status.HTTP_409_CONFLICT, str(e)) from e
         return Response(status_code=status.HTTP_204_NO_CONTENT)
 
     @router.get("/agents/{agent_id}/transcript", response_model_by_alias=True)
@@ -77,9 +81,9 @@ def build_router(manager: AgentManager) -> APIRouter:
             raise missing(e) from e
         return {"ok": True}
 
-    @router.get("/approvals", response_model_by_alias=True)
-    def approvals() -> list[Approval]:
-        return manager.pending_approvals()
+    @router.get("/approvals")
+    def approvals() -> list[dict]:
+        return manager.approvals_wire()
 
     @router.post("/approvals/{approval_id}")
     async def decide(approval_id: str, body: Decide) -> dict:

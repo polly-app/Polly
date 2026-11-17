@@ -7,10 +7,10 @@ from pathlib import Path
 
 import httpx
 from conftest import AUTH, TOKEN
+from fake_agent_store import FakeAgentStore, Turn
 
 from polly_backend.chief import settings_store, voice
 from polly_backend.chief.contract import AgentCreate
-from polly_backend.chief.fake.store import FakeAgentStore, Turn
 
 
 class FakeLive:

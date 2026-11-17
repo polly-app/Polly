@@ -539,18 +539,21 @@ class TeamService:
         self._progress(team)
         self._set_status(team, "needs_you")
         self._post(team, me.id, USER, "signoff", signoff.title)
-        self.hub.publish(
-            {
-                "type": "approval.requested",
-                "approval": {
-                    **signoff.model_dump(),
-                    "teamName": team.name,
-                    "options": SIGNOFF_OPTIONS,
-                    "ts": now(),
-                },
-            }
-        )
+        self.hub.publish({"type": "approval.requested", "approval": self._approval(signoff)})
         return signoff
+
+    def _approval(self, signoff: Signoff) -> dict:
+        team = self.teams.get(signoff.teamId)
+        return {
+            **signoff.model_dump(),
+            "teamName": team.name if team else "",
+            "options": SIGNOFF_OPTIONS,
+            "ts": signoff.ts,
+        }
+
+    def pending_signoffs(self) -> list[dict]:
+        """Sign-offs still waiting for the user, as the engine lists its own approvals."""
+        return [self._approval(s) for s in self.signoffs.values() if s.decision is None]
 
     def resolve_signoff(self, signoff_id: str, decision: str, note: str = "") -> Signoff:
         """The user's answer. Merge point: the engine's `POST /approvals/{id}` calls this for

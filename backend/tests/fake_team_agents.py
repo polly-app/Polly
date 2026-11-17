@@ -11,9 +11,16 @@ from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException
 
-from .hub import EventHub
-from .models import AgentRecord, AgentState, DecisionBody, MessageBody, new_id, now
-from .service import NotFound, TeamError, TeamService
+from polly_backend.teams.hub import EventHub
+from polly_backend.teams.models import (
+    AgentRecord,
+    AgentState,
+    DecisionBody,
+    MessageBody,
+    new_id,
+    now,
+)
+from polly_backend.teams.service import NotFound, TeamError, TeamService
 
 ToolCaller = Callable[[str, str, dict[str, Any]], Any]
 

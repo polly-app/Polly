@@ -1,6 +1,6 @@
 """The small part of the agent engine that the Chief and the voice layer need.
 
-Stage 1's engine will satisfy this; until it merges, `chief.fake.store.FakeAgentStore` does.
+`chief.engine.EngineService` satisfies it over the agent engine; tests use a stand-in.
 """
 
 import asyncio

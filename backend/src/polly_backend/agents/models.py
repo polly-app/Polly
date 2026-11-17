@@ -32,8 +32,9 @@ class Wire(BaseModel):
 
 
 class Desk(Wire):
-    # Floor level (1 to 25) and the 0-based index of the desk on that floor.
-    level: int = Field(ge=1, le=25)
+    # Floor level and the 0-based index of the desk on that floor. Office floors are 1 to 25;
+    # 27 is the top-floor office, where the Chief of Staff sits.
+    level: int = Field(ge=1, le=27)
     index: int = Field(ge=0)
 
 
@@ -54,7 +55,8 @@ class AgentRecord(Wire):
 
 class CreateAgent(Wire):
     name: str = Field(min_length=1, max_length=60)
-    harness: str
+    # Empty: the default harness (see `harnesses.default_id`).
+    harness: str = ""
     appearance: str = ""
     instructions: str = Field(default="", max_length=20000)
     role: Role = "member"

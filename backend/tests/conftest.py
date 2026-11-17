@@ -1,16 +1,31 @@
 import os
+import sys
 import tempfile
 import threading
 import time
+from pathlib import Path
 
 import pytest
 
 os.environ.setdefault("POLLY_TOKEN", "test")
-os.environ["POLLY_CHIEF_HARNESS"] = "none"
-os.environ["POLLY_FAKE_SEED"] = "0"
+# Every agent in the tests, the Chief included, runs on the stand-in ACP agent next to this file.
+os.environ["POLLY_CHIEF_HARNESS"] = "test-agent"
+os.environ["POLLY_DEFAULT_HARNESS"] = "test-agent"
 os.environ["POLLY_DATA_DIR"] = tempfile.mkdtemp(prefix="polly-test-")
 for name in ("POLLY_GEMINI_API_KEY", "GEMINI_API_KEY"):
     os.environ.pop(name, None)
+
+from polly_backend import harnesses
+
+harnesses.HARNESSES.append(
+    harnesses.Harness(
+        id="test-agent",
+        name="Test agent",
+        requires=sys.executable,
+        command=[sys.executable, str(Path(__file__).parent / "fake_acp_agent.py")],
+        docs="",
+    )
+)
 
 TOKEN = os.environ["POLLY_TOKEN"]
 AUTH = {"Authorization": f"Bearer {TOKEN}"}
