@@ -2,13 +2,13 @@
 
 ## Overview
 
-Needs `teams-and-floors` and `connected-apps` finished. Order: read and confirm, kit core, studio, backend tools and routes, web kit, web canvas, checks. Languages: Python (`backend/`) and TypeScript (`web/`). No Swift changes expected.
+Needs `teams-and-floors` and `connected-apps` finished. Order: read and confirm, kit core, studio, backend tools and routes, web kit, web canvas, checks of the flat studio; then the towers' taken look and the interior of a department tower (added during the stage, tasks 8 to 10). Languages: Python (`backend/`) and TypeScript (`web/`). No Swift changes expected.
 
 ## Tasks
 
 - [x] 1. Read the code and confirm design assumptions
   - Read the files listed in the design "To confirm" note
-  - Find how a building and empty plots can be added to the island at run time
+  - Find how a department can be shown on the island at run time (first as new buildings on plots; changed to the existing towers, see design)
   - Read the `google-genai` image docs for the installed version and pick the model setting name
   - Decide where Build and the studio canvas live in the tablet
   - Write the findings into `design.md`
@@ -59,13 +59,13 @@ Needs `teams-and-floors` and `connected-apps` finished. Order: read and confirm,
     - _Requirements: 1.2_
 
 - [x] 5. Web kit
-  - [x] 5.1 Add `departmentApi.ts`, `departmentStore.ts`, `plots.ts` with tests
+  - [x] 5.1 Add `departmentApi.ts`, `departmentStore.ts`, `plots.ts` (the free-tower picker) with tests
     - _Requirements: 2.1, 2.5_
-  - [x] 5.2 Add `PlotMarkers.tsx` and `DepartmentBuilding.tsx`
+  - [x] 5.2 Add the free-tower signs (`VacantTowers.tsx`) and a taken tower's dressing (`DepartmentTower.tsx`); no new buildings or plots
     - Look-driven; colliders and culling; both themes
     - _Requirements: 2.1, 2.4, 2.8_
   - [x] 5.3 Add `BuildCatalog.tsx`
-    - Kinds, plot pick, confirm, no-plot state, remove with confirm
+    - Kinds, tower pick, confirm, no-free-tower state, move out with confirm
     - _Requirements: 2.2, 2.3, 2.6, 2.7_
   - [x] 5.4 Confirm no kind id appears in `web/src`
     - _Requirements: 1.2_
@@ -87,5 +87,31 @@ Needs `teams-and-floors` and `connected-apps` finished. Order: read and confirm,
   - [x] 7.1 `cd backend && uv run ruff check . && uv run pytest`
   - [x] 7.2 `cd web && pnpm typecheck && pnpm test`
   - [x] 7.3 `make web-build`
-  - [x] 7.4 Manual with a real Gemini key: place the Design Studio on a plot; request an image set and approve it on the canvas; comment on one item and get a new version; a team Lead sends a job and gets the result back; removing the building keeps the files
+  - [x] 7.4 Manual with a real Gemini key: move the Design Studio into a tower; request an image set and approve it on the canvas; comment on one item and get a new version; a team Lead sends a job and gets the result back; moving it out keeps the files
     - _Requirements: 2.3, 2.7, 3.3, 3.5, 4.2_
+
+- [ ] 8. A taken tower, outside
+  - [ ] 8.1 Lit lobby: the tower's ground-floor glazing glows in the department's colour, without touching the tower's meshes
+    - _Requirements: 2.4_
+  - [ ] 8.2 People near the door: the residents stand by the entrance, with the office's own characters
+    - _Requirements: 2.4_
+
+- [ ] 9. Inside a department tower (read and plan first)
+  - [ ] 9.1 Read the interior code; check where the HQ shell fits in each tower; write the findings and the plan into `design.md`
+    - _Requirements: 6.1, 6.5_
+  - [ ] 9.2 A "current building" for the interior, with the HQ as the default and HQ behaviour unchanged
+    - Frame, entrance, store, camera and obstacles follow the building the player is in; one interior live at a time
+    - _Requirements: 6.1_
+  - [ ] 9.3 Walk into a taken tower through its front door; lobby, lift and floors as in the HQ
+    - _Requirements: 6.1_
+  - [ ] 9.4 The department's palette and furniture dressing, from its config; both themes; HQ bakes reused
+    - _Requirements: 6.2, 6.6_
+
+- [ ] 10. The studio's wall screen
+  - [ ] 10.1 A wall screen on every studio floor showing the canvas, redrawn only on change
+    - _Requirements: 6.3_
+  - [ ] 10.2 Walk-up prompt and a full-screen canvas over the 3D (the tablet's canvas, Esc closes)
+    - _Requirements: 6.4_
+  - [ ] 10.3 Benchmark: enter and ride the lift in a department tower and in the HQ; checks
+    - _Requirements: 6.6_
+

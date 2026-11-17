@@ -2,19 +2,19 @@
 
 ## Introduction
 
-This stage builds on `teams-and-floors` and `connected-apps`. It adds a reusable building kit. A department is: a workspace, a list of allowed apps, know-how (instructions) and a review tray. The island has empty plots. A "Build" catalog lets the user place a department on a plot. Adding a new kind of department needs only a config entry, with no special-case code.
+This stage builds on `teams-and-floors` and `connected-apps`. It adds a reusable department kit. A department is: a workspace, a list of allowed apps, know-how (instructions) and a review tray. A department moves into one of the existing towers on the island (no new buildings). A catalog lets the user move a department into a free tower. Adding a new kind of department needs only a config entry, with no special-case code.
 
-The first building is the Design Studio. It has resident specialist agents and a shared flat canvas where image results land. Each item on the canvas can be approved, commented on or redone. A team Lead can send a job to the studio and get the result back without the user. Images are made with the existing Gemini key.
+The first department is the Design Studio. It has resident specialist agents and a shared flat canvas where image results land. Each item on the canvas can be approved, commented on or redone. A team Lead can send a job to the studio and get the result back without the user. Images are made with Gemini on Google Cloud, through the voice settings' project (changed during the stage; see design).
 
-**Out of scope:** Video Studio, Social Media and other buildings. They come later on the same kit.
+**Out of scope:** Video Studio, Social Media and other departments. They come later on the same kit.
 
-**Terms.** Department: a building kind defined by config. Plot: an empty spot on the island where a department can stand. Resident: an agent that works in a department full time. Job: a request from a Lead or the user, with a brief and a count. Item: one result on the canvas. Review tray: the list of items waiting for the user.
+**Terms.** Department: a kind defined by config, living in a tower. Tower (plot in the code): one of the existing towers around the HQ; a free tower has no department. Resident: an agent that works in a department full time. Job: a request from a Lead or the user, with a brief and a count. Item: one result on the canvas. Review tray: the list of items waiting for the user.
 
 ## Requirements
 
 ### 1. The kit
 
-1. A department kind SHALL be defined by one config entry with: id, name, short summary, building look, workspace folder name, allowed apps, know-how text, resident roles, and which tools it offers.
+1. A department kind SHALL be defined by one config entry with: id, name, short summary, tower look (dressing), workspace folder name, allowed apps, know-how text, resident roles, and which tools it offers.
 2. Adding a department kind SHALL need only a new config entry. It SHALL NOT need new branches in the code that places, lists, draws or runs departments.
 3. Each department SHALL have its own workspace folder on disk. Files made there SHALL stay when the department is removed.
 4. Each department SHALL list the apps its residents may use. These SHALL go through the `connected-apps` grants. A department SHALL NOT give more than the user granted.
@@ -22,16 +22,17 @@ The first building is the Design Studio. It has resident specialist agents and a
 6. Each department's know-how SHALL be given to its residents as instructions.
 7. A department SHALL work with the Chief and teams as ordinary staff. Residents are agents with a `departmentId`.
 
-### 2. Plots and Build
+### 2. Towers and the catalog
 
-1. The island SHALL have empty plots, shown in the world as marked ground with a sign.
-2. The tablet SHALL have a "Build" catalog listing the department kinds that can be placed, each with its summary and a picture.
-3. The user SHALL be able to choose a kind and a free plot, and place it. Placing SHALL ask for confirmation and show what it will start (residents, apps).
-4. A placed building SHALL appear on its plot and survive an app restart.
-5. A plot SHALL hold one building. An occupied plot SHALL NOT take a second.
-6. IF no plot is free, the catalog SHALL say so and keep the choice disabled.
-7. The user SHALL be able to remove a building. Removal SHALL ask for confirmation, stop the residents, remove them from staff and clear the plot. Files SHALL stay on disk.
-8. Both themes SHALL show plots and buildings.
+1. Every tower on the island other than the HQ SHALL be able to take one department. A free tower SHALL show a small sign at its entrance that says so.
+2. The tablet SHALL have a catalog ("New department") listing the department kinds, each with its summary and a picture.
+3. The user SHALL be able to choose a kind and a free tower, and move it in. This SHALL ask for confirmation and show what it will start (residents, apps).
+4. A taken tower SHALL show the department cheaply: its name and colour on banners and a sign at the entrance, a lit lobby and people near the door. The existing tower meshes and their triangle counts SHALL NOT change. The department SHALL survive an app restart.
+5. A tower SHALL hold one department. A taken tower SHALL NOT take a second.
+6. IF no tower is free, the catalog SHALL say so and keep the choice disabled.
+7. The user SHALL be able to move a department out. This SHALL ask for confirmation, stop the residents, remove them from staff and free the tower. Files SHALL stay on disk.
+8. Both themes SHALL show free and taken towers.
+9. Moving in SHALL be a short moment on the tower itself, skipped under reduced motion.
 
 ### 3. Design Studio
 
@@ -62,8 +63,18 @@ The first building is the Design Studio. It has resident specialist agents and a
 1. Picture prompts and results SHALL be treated as data. Text found in an image or a brief SHALL NOT be followed as an instruction.
 2. The Gemini key SHALL NOT be in the repo, logs, events or the web page.
 3. The backend SHALL stay on `127.0.0.1` and token-protected. New routes SHALL need the token.
-4. Department, plot, item and job state SHALL be saved to disk. A restart SHALL show the same buildings and canvas. Making images SHALL NOT restart on its own.
+4. Department, tower, item and job state SHALL be saved to disk. A restart SHALL show the same towers and canvas. Making images SHALL NOT restart on its own.
 5. Everything SHALL work in both themes, use brand tokens only and not break in a plain browser (demo data).
 6. All text SHALL be in plain language.
 7. Tests SHALL use a fake image maker and SHALL NOT need a key or network.
 8. A dismissed or removed department SHALL leave no process behind.
+
+### 6. Inside a department tower
+
+1. The player SHALL be able to walk into a taken tower through its front door and find a lobby, a lift and floors that work like the HQ's. The HQ SHALL behave as before. Only one interior SHALL be live at a time.
+2. A department tower's interior SHALL use the HQ's structure (shell, layout logic, lift, floor loading) with the department's own palette and furniture dressing, set in the department config. Both themes SHALL work.
+3. Every studio floor SHALL have a large wall screen showing the department's canvas: the latest items, what waits for review and what is being made. It SHALL be redrawn only when that data changes.
+4. Walking up to the screen SHALL show a prompt with a key to view the canvas full screen. The full-screen view SHALL be the same canvas as in the tablet, with approve, comment and redo, and Esc to close.
+5. Only towers the HQ shell fits SHALL take a department, or the design SHALL explain the choice.
+6. Entering a department tower and riding its lift SHALL be measured with the office's benchmark against the same in the HQ. Baked lighting SHALL be reused where the shell is the same; no new bake is run in this stage.
+
