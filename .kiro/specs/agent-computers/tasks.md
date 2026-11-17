@@ -39,16 +39,16 @@ Needs `agents-one-real-agent`, `command-center` and `teams-and-floors` finished.
     - Parallel `ensure`, restart, cleanup, control timer
     - _Requirements: 6.4_
 
-- [ ] 4. Tools
-  - [ ] 4.1 Add `tools.py` and register on the local tool server
+- [x] 4. Tools
+  - [x] 4.1 Add `tools.py` and register on the local tool server
     - Caller identity from the session token; auto-start; wait while user controls; output capped
     - _Requirements: 3.1, 3.2, 3.3, 3.4, 3.7_
-  - [ ] 4.2 `browser_type` refuses password fields
+  - [x] 4.2 `browser_type` refuses password fields
     - _Requirements: 3.6_
-  - [ ] 4.3 `request_login` through the approvals flow
+  - [x] 4.3 `request_login` through the approvals flow
     - Additions only; "Open computer" and "Not now"
     - _Requirements: 3.5_
-  - [ ] 4.4 Record last actions
+  - [x] 4.4 Record last actions
     - _Requirements: 4.7_
 
 - [ ] 5. Routes and stream

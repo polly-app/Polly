@@ -523,8 +523,10 @@ class ComputerService:
         tool: str,
         summary: str,
         call: Callable[[SandboxProvider, str], Awaitable[T]],
+        describe: Callable[[T], str] | None = None,
     ) -> tuple[T, list[str]]:
-        """Runs one tool action on the agent's own computer and records it in the actions list."""
+        """Runs one tool action on the agent's own computer and records it in the actions list.
+        `describe` gives the finished entry its words (the name of what was clicked)."""
         self._require(agent_id)
         action = self._line(agent_id, tool, summary)
         try:
@@ -535,15 +537,20 @@ class ComputerService:
                 result = await call(self._provider(), sandbox_id)
             except SandboxNotFound:
                 self._set(agent_id, sandboxId=None, state="none")
-                raise ComputerError("Your computer no longer exists. Call the tool again to get a new one.") from None
+                raise ComputerError(
+                    "Your computer no longer exists. Call the tool again to get a new one."
+                ) from None
             except ProviderError as e:
                 raise ComputerError(str(e)) from e
         except UserInControl:
             self._end(agent_id, action, "waiting")
             raise
-        except BaseException:
+        except BaseException as e:
+            action.text = getattr(e, "line", "") or action.text
             self._end(agent_id, action, "failed")
             raise
+        if describe is not None:
+            action.text = " ".join(describe(result).split())[:140]
         self._end(agent_id, action, "done")
         return result, notes
 
