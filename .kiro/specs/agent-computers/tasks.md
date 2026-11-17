@@ -6,7 +6,7 @@ Needs `agents-one-real-agent`, `command-center` and `teams-and-floors` finished.
 
 ## Tasks
 
-- [ ] 1. Read and confirm design assumptions
+- [x] 1. Read and confirm design assumptions
   - Read the Daytona pages listed in the design, and the Python SDK page (parameter names differ from TypeScript)
   - Decide the live screen transport and write it into `design.md`
   - Read the agent removal path and how tool servers are hosted

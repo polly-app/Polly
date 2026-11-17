@@ -6,6 +6,7 @@ requires-python = ">=3.13"
 dependencies = [
     "agent-client-protocol>=1.0.0",
     "composio>=0.32.0",
+    "daytona<1",
     "fastapi>=0.162.5",
     "google-genai>=3.2.0",
     "pydantic-settings>=2.16.2",
