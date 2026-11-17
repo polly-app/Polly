@@ -4,76 +4,56 @@
 
 A `MapTab` component fills the tablet's `map` slot. It reads agents, teams, asks and floors from stores that already exist, projects their world positions onto a flat map, and asks the explore code to move the player. A pure module decides dot positions, spread, order and landing spot. Nothing runs per frame while the map is closed.
 
-**To confirm in implementation (task 1):**
+## Findings from the code (task 1)
 
-- Player and movement: `explore/Explorer.tsx`, `movement.ts`, `slide.ts`, `walkable.ts`, `followCamera.ts`, `interiorCamera.ts`, `mode.ts`, `input.ts`. How is the player's position and facing stored, and how is it set from outside (a store, a ref, a callback)? What is the safe way to place the player (slide pushes out of obstacles, per `slide.ts`)?
-- Floors and readiness: `interior/destinationReady.ts`, `rideGate.ts`, `Lift.tsx`, `liftCounter.ts`, `floorKey.ts`, `floorLabel.ts`. How does the player move between floors today and how is a floor known ready?
-- Where agents really are: `interior/InteriorAgents.tsx`, `agentBehavior.ts`, `assignment.ts`, `deskStore.ts`, `approach.ts`, and `office/hub/office/` (Chief). Do agents walk away from desks? Is their live position in a store or only in the 3D scene?
-- World extents for the 2D projection: `world/island.ts`, `world/city.ts`, `world/hqGrid.ts`, `world/hqEntrance.ts`, `world/plaza/`.
-- Keys: `hub/hubKeys.ts` (matches `KeyboardEvent.code`, handles open, close, tab, need move) and the explorer's own keys. Pick a free key.
-- How Needs you orders items (`hub/hubState.ts`, `hub/NeedsYouTab.tsx`, `createdAt` on `Approval`).
-- Player effects: is there any existing particle or dust code to reuse.
+What the code really does, read before building. Every later section follows these.
 
-## Architecture
+### Player position and facing
 
-```mermaid
-flowchart LR
-  subgraph Data["existing stores"]
-    HS[hubStore agents asks] 
-    TS[teamStore teams floors]
-    DS[deskStore assignment]
-    PL[player position]
-  end
-  subgraph Map["web/src/office/map"]
-    MP[mapModel.ts pure] --> MT[MapTab.tsx]
-    MP --> MK[mapKeys.ts pure]
-    NX[nextNeed.ts pure] --> MK
-    LS[landingSpot.ts pure] --> TP[teleport.ts]
-    MT --> TP
-    MK --> TP
-    TP --> FX[DustEffect.tsx]
-  end
-  HS --> MP
-  TS --> MP
-  DS --> MP
-  PL --> MT
-  TP -- set player, wait ready --> EX[explore + lift code]
-```
+- The player lives in a ref inside `explore/Explorer.tsx` (`createPlayer` from `movement.ts`). Each frame it is copied to the exported `playerPose { x, y, z }` (world coordinates). The facing (`yaw`, forward is `(sin yaw, cos yaw)`) was not exported.
+- Setting the pose from outside already exists: `playerControl.place = { x, z, yaw }` (world coordinates). Explorer consumes it on the next frame, puts the player on the ground of the current world, stops any glide, turns the camera rig to the same yaw and snaps the follow camera (no sweep across the room). `playerControl.locked` stops keyboard and mouse look.
+- `place` does no collision test: "the caller picked a free point". So the landing spot must be checked by the caller.
+- **Added (the only change to the player code):** `playerPose.yaw`, written in the same place as x, y, z. The map needs it for the player marker's direction.
+- Safe spots. Inside the HQ, `interior/interiorWalkable.ts` `isInteriorWalkable(x, z, level, seed, radius)` is a pure test against the floor's layout (wall octagon, every wall, core and furniture blocker, body radius 0.3 m), and `nearestWalkable` finds the closest free point. Outdoors, `explore/walkable.ts` `isWalkable` (on land, not in a tower) and `findSpawn()` (a checked plaza spot in front of the HQ doors). `slide.ts` only slides a moving body along obstacles; it is not needed for a placement.
 
-## Data and logic (pure)
+### Floors and readiness
 
-```
-MapPoint   { x, y }                       // 0..1 on the map
-Place      { id, kind: "plaza"|"floor"|"office"|"outdoor", label, level?, point, world }
-Dot        { agentId, name, role, state, point, placeId, task, dimmed, needsAt? }
-TeamMarker { teamId, name, level, point, count, worstState }
-```
+- `interior/interiorStore.ts` holds `active` (inside the HQ), `level` (0 lobby, 1 to 25 offices, 26 Amenity, 27 CEO office), `ride`, `pending` and `ready` (level to boolean). `interiorSession` mirrors it for per-frame code.
+- A floor is mounted by `Interior.tsx` when the Floor_Cache (`floorCache.ts`) lists it: the current floor, the lobby, cached floors and the `pending` one. Outdoors only the lobby is mounted (hidden, warmed).
+- Readiness is `destinationReady.ts` through `rideGate.ts`: each mounted `FloorInterior` reports `interiorStore.markReady(level)` once it is mounted, its programs are compiled, its textures uploaded and its colliders built (with a 5 s fallback so nothing hangs). A lift ride holds its doors shut until `interiorStore.get().ready[to]` is true. That flag is the check the teleport waits on.
+- Moving between floors today is only the lift ride (`startRide`, `InteriorRuntime.stepRide`, 3 s, needs the player in the cabin). Entering and leaving is only the doorway crossing (`entrance.ts`). There was no way to warm a floor or change floor without a ride, and nothing warmed a floor while the player is outdoors.
+- **Added (small, next to the existing code):**
+  - `interiorStore.prepare(level | null)`: sets `pending` outside a ride, so the Floor_Cache mounts that floor hidden and warms it exactly as a ride does.
+  - `interiorStore.arrive(level)`: inside, on `level`, nothing pending, in one commit. Refused during a ride.
+  - `Interior.tsx`, outdoors branch: the `pending` floor is mounted hidden next to the lobby, and the cache keeps the lobby when the player arrives straight on another floor.
+- The doorway check in `InteriorRuntime` does not fight a teleport: `entranceCrossing` returns "enter" only while not active and "exit" only on level 0 from inside, so calling `arrive` or `exit` before the placement leaves nothing for it to toggle.
+- Leaving a floor by teleport clears its New badge the way a ride does (`deskStore.clearBadge`).
 
-- `mapModel.ts`: `buildMap({ agents, teams, asks, floors, desks, positions }) -> { places, dots, teams }`. It maps world coordinates to the map with one linear transform from the island bounds, and floor levels to stack rows.
-- Spread: dots in one place go on a small ring or grid sorted by id, so positions are stable and never overlap. Capped, with a "+N" chip beyond what fits.
-- State sign: shape per state (circle idle, ring working, filled bell for needs you, triangle stuck, hollow dim offline). Color from tokens.
-- `nextNeed.ts`: `orderedNeeds(asks) -> agentId[]` by `createdAt` ascending, deduped by agent. `nextAfter(current, list)` wraps around.
-- `landingSpot.ts`: `landNear(agentPose, walkable) -> { position, facing }`. Candidate spots on a ring at 1.2 m from the agent in front-first order. Pick the first that is walkable and not inside an obstacle. Facing points at the agent. Falls back to a wider ring, then to the desk's approach spot (`approach.ts`).
+### Where agents really are
 
-All four are pure and tested.
+- Desk: `deskStore` (`assignment`: agent id to `L{level}-D{nn}`) plus `layoutFor(level, seed).desks` gives each agent's seat, facing and approach point in HQ-local metres. This is pure data in memory for every floor, mounted or not.
+- The Chief of Staff is not in the desk store: it sits at `CHIEF_SEAT` on level 27 (`hub/office/chiefSeat.ts`).
+- Agents do walk. `agents/stateBody.ts`: working and offline sit at the desk; needs you and stuck stand at the desk's approach point facing the room; idle agents wander their own floor (sofas, kitchen, a colleague's desk). The live pose is in an `AgentBrain` held in a React ref in `InteriorAgents.tsx`, and only for mounted floors. It was not readable from outside.
+- **Added:** `interior/agentPoses.ts`, a plain `Map` of agent id to `{ level, brain }`, filled where `InteriorAgents` creates and disposes brains. The map reads `brain.pose` (a few times a second, only while open); the teleport reads it once, after the floor is ready, so the player lands facing where the agent stands now. For a floor that is not mounted the dot is at the desk, which is where a non-idle agent is anyway.
+- Nobody on staff is outdoors. The plaza crowd is gone; the island part of the map shows places and the player, and every agent dot is on a floor of the HQ.
+- An agent can be in the tablet's data and have no desk in the building (the demo's "hire" adds one to the tablet only). That is the "has no place" case.
 
-## Teleport
+### Agents, teams and asks: which store
 
-`teleport.ts` `teleportTo(target)`:
+- `hub/hubStore.ts` (`data.agents`, `data.approvals`, `data.activity`) is the tablet's list and the source of Needs you. `interior/roster.ts` is who is drawn in the building. `teams/teamsStore.ts` has teams, their people and their state. In the demo the team people are in the roster and the teams store but not in the hub store, so the map takes the union by id.
+- Needs you order: `hubState.ts` keeps `approvals` sorted by `createdAt` ascending (seconds). The tablet selection is `hubUi.needsIndex` into that list.
 
-1. Close any blocking hub view first (Requirement 2.9).
-2. If the target level differs from the player's, call the same readiness gate the lift uses and wait. Show "Going there" meanwhile. On timeout, show a plain message and stay.
-3. Compute the landing with `landNear` or the place's own entry spot.
-4. Play dust at the start spot, set the player pose through the explore API found in task 1, play dust at the end spot.
-5. Close the map and return control.
+### World extents
 
-If the explore code has no outside API to set the pose, add one small function there and keep the rest as is. Dust is a short instanced sprite burst. It is mounted only while playing and removed after.
+- `world/island.ts`: `ISLAND_RADIUS` 260 with a noisy coast (up to about 300 m from the centre), `PLAZA_RADIUS` 50, `ROADS` (ring, three avenues, two beach roads, driveways) as point lists, `groundHeight` and `forestAmount`. `world/city.ts`: `LOTS` (the HQ is `LOTS[0]` at the origin, 15 towers around it) with position, rotation and footprint.
+- The map uses one linear transform from the square `[-320, 320]` metres to the drawing. The coast, sand line, woods, roads and lots are computed once from these functions when the map first opens, not drawn by hand, so the map matches the island.
+- The HQ has three plates (`specialFloors.ts` `PLATES`): 34 m for levels 0 to 25, 27.2 m for 26, 20.4 m for 27. The floor stack uses the same proportions.
 
-## Keys
+### Keys
 
-`mapKeys.ts` is pure like `hubKeys.ts`: input is `{ code, modified, editable, mapOpen, ... }`, output is an action: `open_map`, `close_map`, `next_need`. The next-need key is added to the hub's key handling and works open or closed. It is ignored in text fields and with modifiers. The exact key is chosen in task 1 after checking existing keys, and written here.
+`mapKeys.ts` is pure like `hubKeys.ts`: input is `{ code, modified, alt, editable, open, tab, prompt }`, output is an action: `next_need` (G), `open_map` and `close_map` (M), `move` and `go` (arrows and Enter on the Map tab), and `prompt_allow`, `prompt_deny`, `prompt_open` (Y, N, Enter while the arrival prompt shows and the tablet is closed). `Hub.tsx`'s key handler calls `mapKeyDown` first (one added line), so the keys work with the tablet open or closed. They are ignored in text fields and with modifiers. A test checks every key the map handles against `hubKey` in the same state.
 
-On arrival the tablet is not forced open. A small prompt names the agent and its ask, with the same answer keys as Needs you. If the tablet is already open it moves to that item.
+On arrival the tablet is not forced open. A small prompt names the agent and its ask, with Y to allow, N to deny and Enter to open the item in Needs you (a question always opens there, since it takes typed text). If the tablet was already open when G was pressed, it stays open and moves to that item in Needs you instead.
 
 ## Performance
 
@@ -87,15 +67,22 @@ On arrival the tablet is not forced open. A small prompt names the agent and its
 
 | File | Job |
 | --- | --- |
-| `map/mapModel.ts` | Pure: projection, places, dots, spread, team markers. |
+| `map/mapModel.ts` | Pure: projection, places, floor rows, dots, spread, team markers, state signs. |
 | `map/nextNeed.ts` | Pure: order and wrap. |
 | `map/landingSpot.ts` | Pure: free spot and facing. |
 | `map/mapKeys.ts` | Pure: key to action. |
+| `map/mapSources.ts` | Reads the stores into the model's plain inputs (agents, seats, floors, asks). |
+| `map/islandArt.ts` | The island drawing's shapes, computed once from the world data. |
+| `map/mapUi.ts` | Small store: "going there", notices, the arrival prompt, dust bursts. |
 | `map/teleport.ts` | Orchestrates the move. |
-| `map/MapTab.tsx` | SVG map, floor stack, hover card, focus ring. |
-| `map/DustEffect.tsx` | Dust sprites. |
-| `map/map.css` | Styles with `var(--polly-*)`. |
-| `map/index.ts` | `registerHubSlot("map", MapTab)`. |
+| `map/nextNeedAction.ts` | The G key: pick the next ask, teleport, show it. |
+| `map/mapKeyDown.ts` | The one function `Hub.tsx` calls for the map's keys. |
+| `map/MapTab.tsx` | The tab: island, floor stack, dots, hover card, focus. |
+| `map/IslandMap.tsx`, `FloorStack.tsx`, `StateSign.tsx` | Parts of the tab. |
+| `map/MapOverlay.tsx` | Outside the tablet: the "going there" pill, notices, the arrival prompt. Registers the slot. |
+| `map/MapScene.tsx`, `DustEffect.tsx` | In the canvas: dust bursts, mounted only while one plays. |
+| `map/map.css` | Styles with `var(--pf-*)` and `var(--polly-*)`. |
+| `map/index.ts` | Exports; `registerHubSlot("map", MapTab)`. |
 
 `hub/Hub.tsx` is not edited for the tab, as the slot rules say. Only the key handler gets the next-need action.
 

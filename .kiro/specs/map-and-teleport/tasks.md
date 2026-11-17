@@ -6,7 +6,7 @@ Needs `command-center` and `teams-and-floors` finished. Web only. Order: read an
 
 ## Tasks
 
-- [ ] 1. Read the code and confirm design assumptions
+- [x] 1. Read the code and confirm design assumptions
   - Read the files listed in the design "To confirm" note
   - Find how to set the player's position and facing from outside, and how floors report ready
   - Find where agent live positions come from
