@@ -5,6 +5,7 @@ import { departmentParts, EMPTY_DEPARTMENTS, fromSnapshot, readDepartmentEvent, 
 import { latestOf } from "../latest";
 import { freePlots, nearestPlot, PLOTS, plotById } from "../plots";
 import { isDeptAskId, type Item, type Job } from "../types";
+import { screenKey, screenSummary } from "../interior/studioScreen";
 import { LOTS } from "../../world/city";
 import { bannerSpots, buildDressing, buildVacancy, landmarkSpot, totemSpot } from "../world/departmentGeometry";
 
@@ -194,3 +195,26 @@ describe("the kit in the web", () => {
     expect(hits).toEqual([]);
   });
 });
+
+describe("the studio's wall screen", () => {
+  it("sums up the canvas and changes its key only when what it shows changes", () => {
+    const data = fromSnapshot({
+      kinds: [],
+      departments: [{ id: "d1", kindId: "k", plotId: "plot-tower-1", name: "Studio", status: "ready", residentIds: [], grantIds: [], settings: { teamsWithoutAsking: false }, createdAt: 1 }],
+      jobs: [job("j1", { status: "making", count: 3 })],
+      items: [item("a", "j1", { updatedAt: 2 }), item("b", "j1", { state: "making", file: "", updatedAt: 3 })],
+      images: { ready: true, provider: "fake", model: "m", message: "" },
+      motion: false,
+    });
+    const s = screenSummary(data, "d1")!;
+    expect(s.waiting).toBe(1);
+    expect(s.making).toBe(2); // one item being made, one not started yet
+    expect(s.items.map((i) => i.id)).toEqual(["b", "a"]);
+    const key = screenKey(s);
+    expect(screenKey(screenSummary({ ...data, images: { ...data.images, model: "other" } }, "d1"))).toBe(key);
+    const approved = reduce(data, { type: "item.state", item: item("a", "j1", { state: "approved", updatedAt: 2 }) });
+    expect(screenKey(screenSummary(approved, "d1"))).not.toBe(key);
+    expect(screenSummary(data, "nope")).toBeNull();
+  });
+});
+
