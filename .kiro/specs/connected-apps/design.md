@@ -11,6 +11,43 @@ A new package `backend/src/polly_backend/apps/` owns every Composio call behind 
 - How approvals are built: `agents/manager.py` has `approval_resolvers` and `approval_sources` for asks not owned by one agent runtime (team sign-offs use them). The app asks join the same way. Read `teams/service.py` for the pattern.
 - Where the Settings tab keeps the voice key (`chief/settings_store.py`, `hub/SettingsTab.tsx`) so the Composio key follows the same path.
 
+## Findings (task 1)
+
+Confirmed against the installed SDK source (`composio` 0.32.0 in `backend/.venv`) and the official docs (`docs.composio.dev`: authenticating tools, executing tools, toolkit versioning, connected accounts, migrating initiate to link).
+
+**Composio**
+
+- Client: `Composio(api_key=...)`. No key raises `ApiKeyNotProvidedError`. The SDK is synchronous, so every call runs in `asyncio.to_thread`.
+- One Composio user per install: a random id kept in `settings.json` (`apps.userId`). Every account is linked and every action runs under that id (Requirement 5.1).
+- Link: `composio.connected_accounts.link(user_id, auth_config_id)` returns a request with `id` and `redirect_url` (the hosted sign-in page). `initiate()` and `toolkits.authorize()` use the endpoint Composio is retiring for managed OAuth, so they are not used. The auth config comes from `composio.auth_configs.list(toolkit_slug=...)`, or is created once with Composio-managed auth.
+- Status: `composio.connected_accounts.get(id).status` is one of `INITIALIZING`, `INITIATED`, `ACTIVE`, `FAILED`, `EXPIRED`, `INACTIVE`, `REVOKED`. `ACTIVE` is linked; `FAILED`, `EXPIRED`, `REVOKED` end the wait. An unfinished link expires after 10 minutes on Composio's side.
+- Linked apps: `composio.connected_accounts.list(user_ids=[id], toolkit_slugs=[...], statuses=["ACTIVE"]).items`. Each item has `toolkit.slug`, `alias` and a `state` that holds tokens: the state is never read, logged or sent on.
+- Unlink: `composio.connected_accounts.delete(id)` for each active account of the app.
+- Actions: `composio.tools.get_raw_composio_tools(toolkits=[slug], search=query, limit=n)` and `composio.tools.get_raw_composio_tool_by_slug(slug)`. A tool has `slug`, `name`, `description`, `input_parameters`, `version`, `toolkit.slug` and `tags`.
+- Metadata for classifying: `tags` carries the hints `readOnlyHint`, `createHint`, `updateHint`, `destructiveHint`, `idempotentHint`, `openWorldHint` (the SDK's `ToolRouterTag`). The public docs do not describe them, so they are used as hints only: a destructive hint or a send or delete word in the name always wins, and with no hint the name decides.
+- Execute: `composio.tools.execute(slug, arguments, user_id=..., version=...)` returns `{data, error, successful}`. Manual execution refuses the version `latest` (`ToolVersionRequiredError`), so the version of the tool that was described and classified is passed; when a tool reports none, `dangerously_skip_version_check=True` is used.
+- Toolkit slugs: `gmail`, `notion`, `slack`, `linear`, `googledrive`. An app's slug in Polly is its toolkit slug.
+
+**Opening the sign-in page**
+
+- The bridge has no open-URL message (`bridge.ts`, `WebSurface.swift`, `OfficeView.swift` handle only `office.backendRequest` / `backend.get`). The user could not be asked from the build session, so no Swift was changed.
+- Inside the app `window.open` and `target="_blank"` do nothing: the web view has no `createWebViewWith` handler. So the backend, which runs on the user's Mac, opens the sign-in page itself with `webbrowser.open` (https URLs from Composio only, never a URL from a request). The link route answers `{linkUrl, opened}`; the page shows "Open the sign-in page" and "Copy link" as the fallback, which is also what a plain browser uses. A bridge message can replace this later without touching the backend.
+
+**Approvals**
+
+- `AgentManager.approval_sources` are callables that return pending approvals as wire dicts for `GET /approvals` and the `/ws` hello. `approval_resolvers` are tried by `POST /approvals/{id}` for ids the manager does not own, and return True when handled (`teams/wiring.py` does this for sign-offs). App asks join both. Their ids start with `appask-`.
+- A resolver gets the `Decide` body: `decision` is `allow`, `deny` or an option id. App asks read `allow` as "allow once".
+- Agents' CLIs also ask ACP permission before calling an MCP tool. Like the team tools, the `polly-apps` tools are answered by an `auto_approvers` entry, so the gate's ask is the only one the user sees.
+- The tablet drops fields it does not know from an approval, so the ask's structure (app, action, content fields) is served by `GET /apps/asks` and the `app.ask` event; title and detail stay complete plain text for any other reader.
+
+**Settings key**
+
+- `chief/settings_store.py` keeps the voice key in `settings.json` (mode 0600) and returns only `hasKey` and `source`. The Composio key follows the same path under `apps.apiKey`; `COMPOSIO_API_KEY` in the environment or `backend/.env` wins over the file.
+
+**Project**
+
+- "This project" is the agent's `teamId`: the grant is saved for the team, so every member has it, and it goes when the team is dismissed. An agent with no team is its own project.
+
 ## Architecture
 
 ```mermaid

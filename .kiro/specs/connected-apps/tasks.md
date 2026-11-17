@@ -6,7 +6,7 @@ Needs `agents-one-real-agent`, `command-center` and `teams-and-floors` finished.
 
 ## Tasks
 
-- [ ] 1. Read and confirm design assumptions
+- [x] 1. Read and confirm design assumptions
   - Read the Composio docs for the installed version: link flow, execute, tool metadata
   - Check the bridge for an open-URL message; if missing, ask the user before adding one
   - Read how team sign-offs hook into `approval_resolvers` and `approval_sources`
