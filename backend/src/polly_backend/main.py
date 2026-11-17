@@ -15,6 +15,7 @@ from .agents.events import EventHub
 from .agents.manager import AgentManager
 from .agents.routes import build_router as build_agent_router
 from .agents.store import StaffStore, default_data_dir
+from .apps import wiring as apps
 from .config import Settings, load_settings
 from .teams import wiring as teams
 
@@ -65,6 +66,8 @@ app.include_router(build_agent_router(agents), dependencies=[Depends(require_tok
 # events on its hub, so `/ws` carries one stream.
 chief.mount(app, require_token, settings.token, agents, hub)
 teams.install(app, require_token, agents, token=settings.token)
+# Connected apps: outside apps through Composio, used by agents by permission.
+apps.install(app, require_token, agents, token=settings.token, env_key=settings.composio_api_key)
 
 
 @app.websocket("/ws")

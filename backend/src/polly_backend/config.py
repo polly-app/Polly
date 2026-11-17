@@ -1,3 +1,4 @@
+from pydantic import AliasChoices, Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -17,6 +18,11 @@ class Settings(BaseSettings):
     # Where the staff, their conversations and their working folders are kept. Empty means
     # `~/Library/Application Support/Polly`.
     data_dir: str = ""
+    # Connected apps: the Composio key, from the environment or `backend/.env`. The tablet's
+    # Settings tab can hold one too; this one wins.
+    composio_api_key: str = Field(
+        default="", validation_alias=AliasChoices("COMPOSIO_API_KEY", "POLLY_COMPOSIO_API_KEY")
+    )
 
 
 def load_settings() -> Settings:
