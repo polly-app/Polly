@@ -78,8 +78,20 @@ const OPT = `${import.meta.env.BASE_URL}models-opt/characters/`;
 export const avatarUrl = (id: string) => `${OPT}${id}.glb`;
 export const thumbUrl = (id: string) => `${BASE}thumbs/${id}.jpg`;
 
-export const CLIP_NAMES = ["idle", "talk", "walk", "run", "wave", "phone", "sit"] as const;
+/**
+ * Clip files per gender. `walk` and `run` are what callers ask for; `brisk` and `sprint` are only
+ * loaded for the player's body (see PLAYER_CLIPS).
+ */
+export const CLIP_NAMES = ["idle", "talk", "walk", "run", "wave", "phone", "sit", "brisk", "sprint"] as const;
 /** Clips that move the character over the ground; their playback rate follows the actual speed. */
 export const LOCOMOTION: readonly ClipName[] = ["walk", "run"];
 export type ClipName = (typeof CLIP_NAMES)[number];
+/** A clip a character can play: a file clip, or `dash`, run and sprint blended (rigTemplate.ts). */
+export type PlayClip = ClipName | "dash";
+/**
+ * What a speed-driven body (the player, remote people) plays for walk and run. The agents' walk
+ * clip covers ~1.0 m/s and the run clip ~2.8 m/s, so at the player's 1.45 and 4.2 m/s they had to
+ * play about 1.45 times too fast (quick, tiny steps). These match those speeds at about 1x.
+ */
+export const PLAYER_CLIPS: Partial<Record<ClipName, PlayClip>> = { walk: "brisk", run: "dash" };
 export const clipUrl = (gender: Gender, clip: ClipName) => `${OPT}anims/${gender}_${clip}.glb`;

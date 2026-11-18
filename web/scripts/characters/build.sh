@@ -61,8 +61,10 @@ avatar() {
 
 anims() {
   mkdir -p "$CACHE/anims" "$OUT/anims"
-  # clip name -> Rocketbox file (in-place "static" set; walk only exists in the "xy" set)
-  local clips="idle:static/%s_idle_neutral_01 talk:static/%s_gestic_talk_neutral_01 sit:static/%s_sit_chair_idle_neutral_01 wave:static/%s_wave_01 phone:static/%s_cell_phone_textmessage walk:xy/%s_walk_neutral_01 run:xy/%s_run_neutral_01"
+  # clip name -> Rocketbox file (in-place "static" set; walk only exists in the "xy" set).
+  # walk (~1.0-1.2 m/s) is the agents' stroll; brisk (walk_fast, ~1.5 m/s) is the player's walk;
+  # run (~2.8 m/s) and sprint (~5.5 m/s) are blended into the player's run (rigTemplate.ts).
+  local clips="idle:static/%s_idle_neutral_01 talk:static/%s_gestic_talk_neutral_01 sit:static/%s_sit_chair_idle_neutral_01 wave:static/%s_wave_01 phone:static/%s_cell_phone_textmessage walk:xy/%s_walk_neutral_01 run:xy/%s_run_neutral_01 brisk:xy/%s_walk_fast_01 sprint:xy/%s_run_fast_01"
   for g in m f; do
     for entry in $clips; do
       local clip="${entry%%:*}" spec file

@@ -69,10 +69,11 @@ function Agent({ agent, appearance, brain, floor, shown }: AgentProps) {
     const g = group.current;
     if (g) {
       const p = brain.pose;
-      const sitting = brain.clip === "sit";
-      const fx = sitting ? Math.sin(p.yaw) * SIT_FORWARD : 0;
-      const fz = sitting ? Math.cos(p.yaw) * SIT_FORWARD : 0;
-      g.position.set(p.x + fx, floor + (p.y > 0 ? p.y - CLIP_SEAT_Y : 0), p.z + fz);
+      // Both offsets grow with the seated pose, so the body lowers onto the seat smoothly
+      // (seat height minus the clip's own seat height, as the clip fades in).
+      const fx = Math.sin(p.yaw) * SIT_FORWARD * p.sit;
+      const fz = Math.cos(p.yaw) * SIT_FORWARD * p.sit;
+      g.position.set(p.x + fx, floor + p.y - CLIP_SEAT_Y * p.sit, p.z + fz);
       g.rotation.y = p.yaw;
     }
     if (brain.clip !== clip) setClip(brain.clip);

@@ -10,10 +10,17 @@
 import { AnimationClip, Box3, Group, type KeyframeTrack, type Mesh, type Object3D, Quaternion, type SkinnedMesh, Vector3, VectorKeyframeTrack } from "three";
 import { clone as cloneSkinned } from "three/examples/jsm/utils/SkeletonUtils.js";
 import { createMounts, type Mounts } from "./accessories";
-import { CLIP_NAMES, type ClipName } from "./catalog";
+import { RUN_SPEED } from "../explore/constants";
+import { CLIP_NAMES, type ClipName, type PlayClip } from "./catalog";
+import { blendClips, weightForSpeed } from "./clipBlend";
 
 /** Margin added to the bind-pose bounds for the frustum test (arms swing out, clips lean). */
 const BOUNDS_MARGIN = 0.3;
+/**
+ * Where the sprint clip's cycle is when the run's starts. Measured from the feet: in both genders
+ * the sprint's left foot leads 0.05 of a cycle before the run's, so it is sampled 0.05 behind.
+ */
+const SPRINT_PHASE = 0.95;
 
 export type RigTemplate = {
   /** Bind-pose bounds in the avatar root's frame, as a sphere (centre height and radius). */
@@ -21,9 +28,9 @@ export type RigTemplate = {
   /** The chest mount: the bone it hangs from and its transform under that bone. */
   chest: { bone: string; position: Vector3; quaternion: Quaternion; scale: Vector3 };
   /** The clips this avatar can play (tracks for its bones only, root pinned), shared by every copy. */
-  playable: Record<ClipName, AnimationClip>;
+  playable: Record<PlayClip, AnimationClip>;
   /** Ground speed (m/s) of each clip's root before it was pinned. */
-  speeds: Record<ClipName, number>;
+  speeds: Record<PlayClip, number>;
 };
 
 /** Ground speed (m/s) the clip's root moves at, measured before the root is pinned. */
@@ -86,15 +93,26 @@ function measure(scene: Object3D, clips: Record<ClipName, AnimationClip>): RigTe
   // Root-bone units to metres (the armature may be scaled, e.g. exported in centimetres).
   const hips = root.getObjectByName("Bip01");
   const unit = hips?.parent ? hips.parent.getWorldScale(new Vector3()).x : 1;
-  const playable = {} as Record<ClipName, AnimationClip>;
-  const speeds = {} as Record<ClipName, number>;
+  const playable = {} as Record<PlayClip, AnimationClip>;
+  const speeds = {} as Record<PlayClip, number>;
+  const kept = {} as Record<ClipName, AnimationClip>;
   for (const name of CLIP_NAMES) {
     const src = clips[name];
     // Animation files carry extra finger/face bones; keep only tracks this avatar can play.
-    const kept = src.tracks.filter((t) => names.has(t.name.slice(0, t.name.lastIndexOf("."))));
-    speeds[name] = rootSpeed(kept.find((t) => t.name === "Bip01.position"), unit, src.duration);
-    playable[name] = new AnimationClip(name, src.duration, kept.map(inPlace));
+    const tracks = src.tracks.filter((t) => names.has(t.name.slice(0, t.name.lastIndexOf("."))));
+    speeds[name] = rootSpeed(tracks.find((t) => t.name === "Bip01.position"), unit, src.duration);
+    kept[name] = new AnimationClip(name, src.duration, tracks);
+    playable[name] = new AnimationClip(name, src.duration, tracks.map(inPlace));
   }
+  // The player's run: between the run and the sprint, at the weight that covers RUN_SPEED, so it
+  // plays at its own pace instead of a run sped up by half. The root's travel is pinned anyway, so
+  // only its bob matters in the blend; the speed follows from the two clips'.
+  const run = { speed: speeds.run, duration: kept.run.duration };
+  const sprint = { speed: speeds.sprint, duration: kept.sprint.duration };
+  const w = weightForSpeed(RUN_SPEED, run, sprint);
+  const dash = blendClips("dash", kept.run, kept.sprint, w, SPRINT_PHASE);
+  playable.dash = new AnimationClip("dash", dash.duration, dash.tracks.map(inPlace));
+  speeds.dash = (run.speed * run.duration + (sprint.speed * sprint.duration - run.speed * run.duration) * w) / dash.duration;
   return {
     bounds,
     chest: { bone: chest.parent!.name, position: chest.position.clone(), quaternion: chest.quaternion.clone(), scale: chest.scale.clone() },

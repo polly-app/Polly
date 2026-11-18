@@ -4,24 +4,41 @@
 // A busy agent works at its desk: it walks there if it is elsewhere, sits down and stays. An idle
 // agent gets up and spends its time around the floor: on a sofa or an armchair, at a meeting
 // table, at the kitchen counter, looking over a colleague's shoulder, or back at its own desk for
-// a while. It walks real paths (see nav.ts), eases into and out of seats, and never takes a seat
-// someone else has claimed.
+// a while. It walks real paths (see nav.ts) and never takes a seat someone else has claimed.
+//
+// Sitting down has no clip in the Rocketbox library, so it is staged: the agent walks round the
+// chair to a standing point beside or in front of the seat (`seatWay`), turns to face the way it
+// will sit, steps across, then lowers into the seat while the character cross-fades from standing
+// to seated (`pose.sit` follows the same curve). Getting up runs the same steps backwards. The
+// body never slides through the chair and never sinks into the floor.
 
-import { findPath, type Point } from "./nav";
+import { clearLine, findPath, type Point } from "./nav";
 import type { Desk, FloorLayout, Spot } from "./types";
 
 export type AgentClip = "idle" | "talk" | "walk" | "phone" | "sit" | "wave";
 /** A clip held while standing by the desk (see `setStance`). */
 export type StanceClip = "idle" | "talk" | "wave" | "phone";
 
-/** Where the body is: HQ-local (x, z), the way it faces, and how far above the floor it sits. */
-export type Pose = { x: number; z: number; yaw: number; y: number };
+/**
+ * Where the body is: HQ-local (x, z), the way it faces, how far above the floor its seat is (`y`,
+ * 0 standing), and how far into the seated pose it is (`sit`, 0 standing to 1 seated).
+ */
+export type Pose = { x: number; z: number; yaw: number; y: number; sit: number };
 
 /** Walking speed: the walk clip covers about 0.98 m per second, so the feet do not slide. */
 export const AGENT_WALK_SPEED = 0.98;
 const TURN_RATE = 5.5; // radians per second
-const SIT_TIME = 0.7;
+/** Settling at a standing spot (turning to face it). */
+const SETTLE_TIME = 0.7;
+/** Sitting down or getting up, from the standing point to the seat. */
+export const SEAT_TIME = 1.3;
+/** Share of SEAT_TIME spent stepping across before the body starts to lower (and the clip fades to sit). */
+export const SEAT_STEP = 0.3;
 const DESK_SEAT_Y = 0.47;
+/** How far to the side of a desk chair an agent stands before sitting (clear of the chair and the neighbours). */
+const DESK_SIDE = 0.65;
+/** How far in front of a sofa or an armchair an agent stands before sitting back into it. */
+const SPOT_FRONT = [0.45, 0.6];
 
 type Target =
   | { kind: "desk" }
@@ -29,10 +46,18 @@ type Target =
   /** Standing at a point (by a colleague's desk), facing `yaw`. */
   | { kind: "stand"; x: number; z: number; yaw: number; clip: AgentClip };
 
+/** How a seat is reached from its approach point: waypoints (`via`), then the standing point. */
+type SeatWay = { via: Point[]; stand: Point };
+
 type Phase =
   | { kind: "rest"; target: Target; until: number }
-  | { kind: "rise"; t: number; from: Pose; to: Pose }
+  /** Getting up: seat to standing point; then out along `exit` (ending at the approach point). */
+  | { kind: "rise"; t: number; from: Pose; to: Pose; exit: Point[] }
   | { kind: "walk"; path: Point[]; i: number; target: Target }
+  /** At the standing point by a seat, turning to face the way it will sit. */
+  | { kind: "turn"; target: Target }
+  /** Stepping across and lowering into the seat. */
+  | { kind: "lower"; t: number; from: Pose; to: Pose; target: Target }
   | { kind: "settle"; t: number; from: Pose; to: Pose; target: Target };
 
 /** What a brain needs from the floor around it. */
@@ -49,13 +74,30 @@ const wrap = (a: number) => {
   return x - Math.PI;
 };
 const smooth = (t: number) => t * t * (3 - 2 * t);
+const clamp01 = (t: number) => Math.min(Math.max(t, 0), 1);
 const spotKey = (s: Spot) => `${s.x.toFixed(2)},${s.z.toFixed(2)}`;
 const lerpPose = (a: Pose, b: Pose, t: number): Pose => ({
   x: a.x + (b.x - a.x) * t,
   z: a.z + (b.z - a.z) * t,
   yaw: a.yaw + wrap(b.yaw - a.yaw) * t,
   y: a.y + (b.y - a.y) * t,
+  sit: a.sit + (b.sit - a.sit) * t,
 });
+/**
+ * The body between standing (`stand`) and seated (`seat`) at `u` (0 standing, 1 seated): it steps
+ * across first, then lowers. The same curve run backwards gets it up.
+ */
+function seatBlend(stand: Pose, seat: Pose, u: number): Pose {
+  const across = smooth(clamp01(u / 0.6));
+  const down = smooth(clamp01((u - SEAT_STEP) / (1 - SEAT_STEP)));
+  return {
+    x: stand.x + (seat.x - stand.x) * across,
+    z: stand.z + (seat.z - stand.z) * across,
+    yaw: stand.yaw + wrap(seat.yaw - stand.yaw) * across,
+    y: seat.y * down,
+    sit: down,
+  };
+}
 
 export class AgentBrain {
   pose: Pose;
@@ -117,19 +159,44 @@ export class AgentBrain {
     switch (p.kind) {
       case "rest": {
         if (this.time < p.until) return;
-        const seated = this.isSeat(p.target);
-        if (seated) {
+        if (this.isSeat(p.target)) {
+          const way = this.seatWay(p.target);
           const from = { ...this.pose };
-          const [ax, az] = this.approachOf(p.target);
-          this.phase = { kind: "rise", t: 0, from, to: { x: ax, z: az, yaw: this.pose.yaw, y: 0 } };
+          const to: Pose = { x: way.stand[0], z: way.stand[1], yaw: from.yaw, y: 0, sit: 0 };
+          const exit = [...way.via].reverse();
+          exit.push(this.approachOf(p.target));
+          this.phase = { kind: "rise", t: 0, from, to, exit };
           this.clip = "idle";
         } else this.leave();
         return;
       }
       case "rise": {
-        p.t = Math.min(p.t + dt / SIT_TIME, 1);
-        this.pose = lerpPose(p.from, p.to, smooth(p.t));
-        if (p.t >= 1) this.leave();
+        p.t = Math.min(p.t + dt / SEAT_TIME, 1);
+        // The seated-to-standing curve run backwards: up first, then the step out.
+        this.pose = seatBlend(p.to, p.from, 1 - p.t);
+        if (p.t >= 1) this.leave([[p.to.x, p.to.z], ...p.exit]);
+        return;
+      }
+      case "turn": {
+        const want = this.restPose(p.target).yaw;
+        const diff = wrap(want - this.pose.yaw);
+        const step = TURN_RATE * dt;
+        if (Math.abs(diff) > step) {
+          this.pose.yaw = wrap(this.pose.yaw + Math.sign(diff) * step);
+          return;
+        }
+        this.pose.yaw = want;
+        this.phase = { kind: "lower", t: 0, from: { ...this.pose }, to: this.restPose(p.target), target: p.target };
+        return;
+      }
+      case "lower": {
+        p.t = Math.min(p.t + dt / SEAT_TIME, 1);
+        this.pose = seatBlend(p.from, p.to, p.t);
+        if (p.t >= SEAT_STEP) this.clip = "sit";
+        if (p.t >= 1) {
+          this.pose = { ...p.to };
+          this.phase = { kind: "rest", target: p.target, until: this.time + this.restLength(p.target) };
+        }
         return;
       }
       case "walk": {
@@ -157,15 +224,16 @@ export class AgentBrain {
           }
         }
         if (p.i >= p.path.length) {
-          this.phase = { kind: "settle", t: 0, from: { ...this.pose }, to: this.restPose(p.target), target: p.target };
+          this.phase = this.isSeat(p.target)
+            ? { kind: "turn", target: p.target }
+            : { kind: "settle", t: 0, from: { ...this.pose }, to: this.restPose(p.target), target: p.target };
           this.clip = "idle";
         }
         return;
       }
       case "settle": {
-        p.t = Math.min(p.t + dt / SIT_TIME, 1);
+        p.t = Math.min(p.t + dt / SETTLE_TIME, 1);
         this.pose = lerpPose(p.from, p.to, smooth(p.t));
-        if (this.isSeat(p.target) && p.t > 0.35) this.clip = "sit";
         if (p.t >= 1) {
           this.phase = { kind: "rest", target: p.target, until: this.time + this.restLength(p.target) };
           this.clip = this.restClip(p.target);
@@ -183,10 +251,11 @@ export class AgentBrain {
 
   // --- Decisions ----------------------------------------------------------------------------
 
-  private leave(): void {
+  /** Heads for the next place; `lead` is the way out of a seat (standing point to approach point). */
+  private leave(lead?: Point[]): void {
     if (this.holding) this.ctx.release(this.holding, this.id);
     this.holding = null;
-    this.goTo(this.dutyTarget() ?? this.pickIdleTarget(false));
+    this.goTo(this.dutyTarget() ?? this.pickIdleTarget(false), lead);
   }
 
   /** Where the agent must be: standing by its desk (a stance), seated at it (busy), or null. */
@@ -200,17 +269,57 @@ export class AgentBrain {
     return this.busy ? { kind: "desk" } : null;
   }
 
-  private goTo(target: Target): void {
+  private goTo(target: Target, lead?: Point[]): void {
     const [tx, tz] = this.approachOf(target);
-    const path = findPath(this.ctx.layout, [this.pose.x, this.pose.z], [tx, tz]);
-    if (!path) {
+    const start: Point = lead?.length ? lead[lead.length - 1] : [this.pose.x, this.pose.z];
+    const found = findPath(this.ctx.layout, start, [tx, tz]);
+    if (!found) {
       // Nowhere to go from here: stand a moment and think again.
       this.release(target);
       this.phase = { kind: "rest", target: { kind: "stand", x: this.pose.x, z: this.pose.z, yaw: this.pose.yaw, clip: "idle" }, until: this.time + 2 };
       this.clip = "idle";
       return;
     }
-    this.phase = { kind: "walk", path, i: 1, target };
+    const path: Point[] = [[this.pose.x, this.pose.z], ...(lead ?? []), ...found.slice(1)];
+    // Into a seat: round the chair to the standing point.
+    if (this.isSeat(target)) {
+      const way = this.seatWay(target);
+      path.push(...way.via, way.stand);
+    }
+    this.phase = { kind: "walk", path: dedupe(path), i: 1, target };
+  }
+
+  /**
+   * How to reach a seat from its approach point. A desk chair is approached from behind, so the
+   * agent goes round it and stands beside it (either side, whichever is clear). A sofa or an
+   * armchair is approached from the front: the agent stands just in front of it. Falls back to
+   * the approach point itself when nothing closer is clear.
+   */
+  private seatWay(t: Target): SeatWay {
+    const a = this.approachOf(t);
+    const { layout } = this.ctx;
+    if (t.kind === "desk" && this.desk) {
+      const [sx, sz] = this.desk.seat;
+      const f: Point = [Math.sin(this.desk.facing), Math.cos(this.desk.facing)];
+      // Try the agent's preferred side first, so it is the same every time.
+      const first = hashSide(this.id);
+      for (const sign of [first, -first]) {
+        const side: Point = [f[1] * sign, -f[0] * sign];
+        const via: Point = [sx + side[0] * DESK_SIDE - f[0] * 0.55, sz + side[1] * DESK_SIDE - f[1] * 0.55];
+        const stand: Point = [sx + side[0] * DESK_SIDE, sz + side[1] * DESK_SIDE];
+        if (clearLine(layout, a, via) && clearLine(layout, via, stand)) return { via: [via], stand };
+      }
+      return { via: [], stand: a };
+    }
+    if (t.kind === "spot") {
+      const s = t.spot;
+      const f: Point = [Math.sin(s.yaw), Math.cos(s.yaw)];
+      for (const d of SPOT_FRONT) {
+        const stand: Point = [s.x + f[0] * d, s.z + f[1] * d];
+        if (clearLine(layout, a, stand)) return { via: [], stand };
+      }
+    }
+    return { via: [], stand: a };
   }
 
   private pickIdleTarget(initial: boolean): Target {
@@ -266,10 +375,13 @@ export class AgentBrain {
   }
 
   private restPose(t: Target): Pose {
-    if (t.kind === "desk" && this.desk) return { x: this.desk.seat[0], z: this.desk.seat[1], yaw: this.desk.facing, y: DESK_SEAT_Y };
-    if (t.kind === "spot") return { x: t.spot.x, z: t.spot.z, yaw: t.spot.yaw, y: t.spot.pose === "sit" ? (t.spot.seatY ?? DESK_SEAT_Y) : 0 };
-    if (t.kind === "stand") return { x: t.x, z: t.z, yaw: t.yaw, y: 0 };
-    return { x: this.pose.x, z: this.pose.z, yaw: this.pose.yaw, y: 0 };
+    if (t.kind === "desk" && this.desk) return { x: this.desk.seat[0], z: this.desk.seat[1], yaw: this.desk.facing, y: DESK_SEAT_Y, sit: 1 };
+    if (t.kind === "spot") {
+      const seated = t.spot.pose === "sit";
+      return { x: t.spot.x, z: t.spot.z, yaw: t.spot.yaw, y: seated ? (t.spot.seatY ?? DESK_SEAT_Y) : 0, sit: seated ? 1 : 0 };
+    }
+    if (t.kind === "stand") return { x: t.x, z: t.z, yaw: t.yaw, y: 0, sit: 0 };
+    return { x: this.pose.x, z: this.pose.z, yaw: this.pose.yaw, y: 0, sit: 0 };
   }
 
   private restClip(t: Target): AgentClip {
@@ -288,6 +400,18 @@ export class AgentBrain {
     if (t.kind === "desk") return 10 + this.rng() * 15;
     return 8 + this.rng() * 16;
   }
+}
+
+/** Drops points that repeat the one before (a walk leg of zero length). */
+function dedupe(path: Point[]): Point[] {
+  return path.filter((p, i) => i === 0 || Math.hypot(p[0] - path[i - 1][0], p[1] - path[i - 1][1]) > 1e-3);
+}
+
+/** Which side of its desk chair an agent prefers (+1 or -1), fixed per agent. */
+function hashSide(id: string): number {
+  let h = 0;
+  for (let i = 0; i < id.length; i++) h = (h * 31 + id.charCodeAt(i)) | 0;
+  return h & 1 ? 1 : -1;
 }
 
 /** A floor's shared claims on seats and spots. */

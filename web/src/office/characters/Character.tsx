@@ -26,7 +26,7 @@ import { clone as cloneSkinned } from "three/examples/jsm/utils/SkeletonUtils.js
 import type { Appearance } from "./appearance";
 import { disposeGroup, makeBadge } from "./accessories";
 import { mountChest, rigTemplate } from "./rigTemplate";
-import { avatarById, avatarUrl, CLIP_NAMES, type ClipName, clipUrl, type Gender, LOCOMOTION } from "./catalog";
+import { avatarById, avatarUrl, CLIP_NAMES, type ClipName, clipUrl, type Gender, LOCOMOTION, PLAYER_CLIPS, type PlayClip } from "./catalog";
 import { createCadence, stepCadence, type Tier, tierFor } from "./detailTier";
 import { registerLabel, unregisterLabel } from "./LabelLayer";
 import { AssetGLTFLoader, configureLoaders } from "./loaders";
@@ -64,6 +64,11 @@ type Props = {
 
 const LOCOMOTION_FADE = 0.22;
 const ACTION_FADE = 0.35;
+/**
+ * Into or out of the sit clip. There is no sit-down clip, so the cross-fade is the movement: it
+ * runs as long as the body takes to lower (agentBehavior.ts: SEAT_TIME x (1 - SEAT_STEP)).
+ */
+const SIT_FADE = 0.9;
 // One frustum per frame, shared by every character.
 const frustum = new Frustum();
 const viewProj = new Matrix4();
@@ -122,10 +127,13 @@ export function Character({ appearance, action, position, rotationY = 0, phase =
   // Cross-fade to the requested clip. Walk and run swap at the same point of the stride, so the
   // feet don't skip; their timeScale is driven per frame from the motion speed.
   const current = useRef<ClipName | null>(null);
+  // A speed-driven body walks and runs on its own clips (catalog.ts PLAYER_CLIPS).
+  const driven = motion !== undefined;
+  const clipOf = useCallback((name: ClipName): PlayClip => (driven ? (PLAYER_CLIPS[name] ?? name) : name), [driven]);
   useEffect(() => {
-    const next = rig.mixer.clipAction(rig.playable[action]);
+    const next = rig.mixer.clipAction(rig.playable[clipOf(action)]);
     const prevName = current.current;
-    const prev = prevName ? rig.mixer.clipAction(rig.playable[prevName]) : null;
+    const prev = prevName ? rig.mixer.clipAction(rig.playable[clipOf(prevName)]) : null;
     if (prev === next) {
       // Same clip (e.g. StrictMode re-running effects after stopAllAction): make sure it plays.
       if (!next.isRunning()) next.reset().fadeIn(0.2).play();
@@ -138,9 +146,10 @@ export function Character({ appearance, action, position, rotationY = 0, phase =
     next.timeScale = 1;
     next.time = (stride ? fromPhase : prev ? 0 : phase % 1) * next.getClip().duration;
     next.play();
-    if (prev) next.crossFadeFrom(prev, stride ? LOCOMOTION_FADE : ACTION_FADE, false);
+    const fade = stride ? LOCOMOTION_FADE : action === "sit" || prevName === "sit" ? SIT_FADE : ACTION_FADE;
+    if (prev) next.crossFadeFrom(prev, fade, false);
     current.current = action;
-  }, [rig, action, phase]);
+  }, [rig, action, phase, clipOf]);
 
   // Our own handle on the outer group (the caller may hold `groupRef` too) and the tiered body.
   const outer = useRef<Group | null>(null);
@@ -197,8 +206,9 @@ export function Character({ appearance, action, position, rotationY = 0, phase =
     const m = motion?.current;
     if (m) {
       for (const name of LOCOMOTION) {
-        const a = rig.mixer.existingAction(rig.playable[name]);
-        const natural = rig.speeds[name];
+        const clip = clipOf(name);
+        const a = rig.mixer.existingAction(rig.playable[clip]);
+        const natural = rig.speeds[clip];
         if (a && natural > 0.1) a.timeScale = Math.min(Math.max(m.speed / natural, 0.55), 1.8);
       }
       // In the air the clip nearly holds, so the pose layer reads as a jump rather than a run.

@@ -89,13 +89,13 @@ describe("reading the stores", () => {
   it("uses the live pose of an agent on a mounted floor, and the Chief's stand when it is on its feet", () => {
     const data = hub({ agents: [agent("chief", { role: "chief", state: "needs_you" }), agent("ava")] });
     const all = collectAgents(data, [], EMPTY_TEAMS);
-    liveAgents.set("ava", { level: 1, brain: { pose: { x: 3.14159, z: -2.71828, yaw: 0.5, y: 0 } } });
+    liveAgents.set("ava", { level: 1, brain: { pose: { x: 3.14159, z: -2.71828, yaw: 0.5, y: 0, sit: 0 } } });
     try {
       const live = collectLive(all, "chief");
       expect(live.ava).toEqual({ level: 1, x: 3.1, z: -2.7 });
       expect(live.chief).toEqual({ level: 27, x: CHIEF_STAND.x, z: CHIEF_STAND.z });
       expect(sameLive(live, collectLive(all, "chief"))).toBe(true);
-      liveAgents.set("ava", { level: 1, brain: { pose: { x: 4, z: -2.7, yaw: 0.5, y: 0 } } });
+      liveAgents.set("ava", { level: 1, brain: { pose: { x: 4, z: -2.7, yaw: 0.5, y: 0, sit: 0 } } });
       expect(sameLive(live, collectLive(all, "chief"))).toBe(false);
 
       // Landing next to them: the live pose and facing, with the desk's approach point as the fallback.
