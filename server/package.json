@@ -10,6 +10,7 @@
     "test": "vitest --run"
   },
   "dependencies": {
+    "livekit-server-sdk": "2.20.0",
     "partyserver": "0.5.10"
   },
   "devDependencies": {

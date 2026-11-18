@@ -17,6 +17,7 @@ import {
   type ServerMessage,
   type Space,
 } from "./protocol";
+import { parseVoiceClient, parseVoiceServer } from "./voice";
 
 /** Positions further out than this (metres, any axis) are clamped: the island is ~640 m across. */
 export const WORLD_LIMIT = 1000;
@@ -127,7 +128,8 @@ export function parseClientMessage(raw: unknown): ClientMessage | null {
     const s = cleanState(m.s);
     return s ? { t: "state", s } : null;
   }
-  return null;
+  // Voice and boardroom (voice.ts).
+  return parseVoiceClient(m);
 }
 
 /** What the client accepts from the server. Batches are big, so the byte limit does not apply. */
@@ -165,6 +167,7 @@ export function parseServerMessage(raw: unknown): ServerMessage | null {
     case "error":
       return typeof m.code === "string" && (ERROR_CODES as readonly string[]).includes(m.code) ? { t: "error", code: m.code as ErrorCode } : null;
     default:
-      return null;
+      // Voice and boardroom (voice.ts).
+      return parseVoiceServer(m);
   }
 }

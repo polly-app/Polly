@@ -5,6 +5,10 @@ declare namespace Cloudflare {
     Office: DurableObjectNamespace<import("./officeRoom").OfficeRoom>;
     CreateLimit: DurableObjectNamespace<import("./createLimit").CreateLimit>;
     ASSETS: Fetcher;
+    // Voice and boardroom: LiveKit (secrets; `server/.dev.vars` locally, `wrangler secret put` deployed).
+    LIVEKIT_URL?: string;
+    LIVEKIT_API_KEY?: string;
+    LIVEKIT_API_SECRET?: string;
   }
 }
 interface Env extends Cloudflare.Env {}

@@ -87,13 +87,15 @@ enum WebSurfaces {
             onLoadState(.failed)
         }
 
-        /// The voice layer records the microphone in the page. Only Polly's own pages may: the
-        /// bundle (`polly://`) and the local dev server. macOS still asks the user once.
+        /// The voice layers record the microphone in the page (agent voice, office voice) and the
+        /// office shows your camera when you turn it on. Only Polly's own pages may: the bundle
+        /// (`polly://`) and the local dev server. macOS still asks the user once per device.
         func webView(_ webView: WKWebView, requestMediaCapturePermissionFor origin: WKSecurityOrigin,
                      initiatedByFrame frame: WKFrameInfo, type: WKMediaCaptureType,
                      decisionHandler: @escaping @MainActor (WKPermissionDecision) -> Void) {
             let ours = origin.protocol == PollySchemeHandler.scheme || origin.host == "localhost" || origin.host == "127.0.0.1"
-            decisionHandler(ours && type == .microphone ? .grant : .deny)
+            let known: Set<WKMediaCaptureType> = [.microphone, .camera, .cameraAndMicrophone]
+            decisionHandler(ours && known.contains(type) ? .grant : .deny)
         }
 
         func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {

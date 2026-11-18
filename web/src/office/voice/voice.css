@@ -1,0 +1,189 @@
+/* The office call: the pill under the "Shared office" chip, the person-tag marks, the boardroom
+   sign and the full-screen theater video. Brand tokens only (base.css). */
+
+.vc-wrap {
+  position: absolute;
+  top: 52px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  font: 800 12px/1 "Urbanist", ui-rounded, -apple-system, system-ui, sans-serif;
+}
+
+.vc-pill {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 34px;
+  padding: 0 5px 0 12px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--polly-white) 92%, transparent);
+  color: var(--polly-ink);
+  box-shadow: 0 8px 14px -7px rgb(70 55 190 / 0.5);
+}
+
+.vc-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--polly-lilac);
+  box-shadow: 0 0 0 2px var(--polly-ink);
+}
+.vc-pill[data-status="live"] .vc-dot {
+  background: var(--polly-lime);
+}
+.vc-pill[data-status="connecting"] .vc-dot {
+  background: var(--polly-yellow);
+  animation: vc-blink 1s ease-in-out infinite;
+}
+.vc-pill[data-status="error"] .vc-dot {
+  background: var(--polly-yellow);
+}
+@keyframes vc-blink {
+  50% {
+    opacity: 0.3;
+  }
+}
+
+.vc-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-width: 26px;
+  height: 26px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--polly-ink);
+  font: inherit;
+  cursor: pointer;
+}
+.vc-btn:hover {
+  background: color-mix(in srgb, var(--polly-lilac) 55%, transparent);
+}
+.vc-btn.is-on {
+  background: var(--polly-purple);
+  color: var(--polly-white);
+}
+.vc-btn.is-off {
+  color: var(--polly-purple);
+}
+.vc-btn.is-talking {
+  box-shadow: 0 0 0 2px var(--polly-lime);
+}
+.vc-btn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+/* Collapsed to the mic; hovering opens the rest. */
+.vc-more {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 0;
+  overflow: hidden;
+  opacity: 0;
+  transition:
+    max-width 0.22s ease,
+    opacity 0.18s ease;
+}
+.vc-pill:hover .vc-more,
+.vc-pill:focus-within .vc-more {
+  max-width: 420px;
+  opacity: 1;
+}
+.vc-hint {
+  padding: 0 6px 0 2px;
+  color: color-mix(in srgb, var(--polly-ink) 60%, transparent);
+  white-space: nowrap;
+}
+.vc-hint kbd {
+  display: inline-block;
+  min-width: 14px;
+  padding: 2px 4px;
+  border-radius: 5px;
+  background: var(--polly-lilac);
+  color: var(--polly-ink);
+  font: inherit;
+  text-align: center;
+}
+
+.vc-notice {
+  padding: 7px 12px;
+  border-radius: 999px;
+  background: var(--polly-ink);
+  color: var(--polly-white);
+  pointer-events: none;
+}
+
+/* Inside the person tag (LabelLayer). */
+.vc-tag-muted {
+  color: var(--polly-purple);
+  flex: none;
+}
+.vc-tag-talk {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--polly-lime);
+  box-shadow: 0 0 0 2px var(--polly-ink);
+  flex: none;
+}
+
+/* The boardroom sign by the door (LabelLayer). */
+.vc-sign {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  max-width: 220px;
+  padding: 8px 12px;
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--polly-white) 94%, transparent);
+  color: var(--polly-ink);
+  font: 800 12px/1.15 "Urbanist", ui-rounded, -apple-system, system-ui, sans-serif;
+  text-align: center;
+  box-shadow: 0 0 0 2px var(--polly-lilac), 0 8px 14px -7px rgb(70 55 190 / 0.5);
+}
+.vc-sign-title {
+  color: var(--polly-purple);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  font-size: 10px;
+}
+.vc-sign-share {
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: var(--polly-lime);
+}
+
+.vc-theater {
+  position: fixed;
+  inset: 0;
+  z-index: 70;
+  display: grid;
+  place-items: center;
+  background: var(--polly-ink);
+  cursor: pointer;
+}
+.vc-theater video {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.vc-theater-hint {
+  position: absolute;
+  bottom: 18px;
+  padding: 7px 12px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--polly-white) 92%, transparent);
+  color: var(--polly-ink);
+  font: 800 12px/1 "Urbanist", ui-rounded, -apple-system, system-ui, sans-serif;
+}

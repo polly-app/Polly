@@ -6,8 +6,11 @@
 	     Distributed outside the Mac App Store with Developer ID + notarization. -->
 	<key>com.apple.security.app-sandbox</key>
 	<false/>
-	<!-- Hardened runtime: allow microphone for the voice companion. -->
+	<!-- Hardened runtime: allow microphone for the voice companion and office voice. -->
 	<key>com.apple.security.device.audio-input</key>
+	<true/>
+	<!-- Hardened runtime: allow the camera for office camera bubbles (off until turned on). -->
+	<key>com.apple.security.device.camera</key>
 	<true/>
 </dict>
 </plist>

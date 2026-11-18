@@ -32,6 +32,9 @@ import {
   type Look,
 } from "@polly/net";
 import { admit, createLimiter, type Limiter } from "./limits";
+// Voice and boardroom (spec voice-and-boardroom).
+import { BOARDROOM_SPACE, type VoiceClientMessage } from "@polly/net";
+import { type Redeemed, Tickets } from "./voice";
 
 /** What each socket carries across hibernation (must stay well under PartyServer's 2 KB). */
 type ConnState =
@@ -66,9 +69,16 @@ export class OfficeRoom extends Server<Env> {
   private flushTimer: ReturnType<typeof setTimeout> | null = null;
   private limiters = new Map<string, Limiter>();
 
+  // --- voice and boardroom (spec voice-and-boardroom) ---
+  /** LiveKit tickets, single use, 60 s. */
+  private tickets = new Tickets();
+  /** Who shares a screen onto the boardroom display, or null. In storage, so hibernation keeps it. */
+  private screenHolder: string | null = null;
+
   async onStart() {
     this.ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair(PING, PONG));
     this.created = (await this.ctx.storage.get<boolean>("created")) === true;
+    this.screenHolder = (await this.ctx.storage.get<string>("screen")) ?? null;
   }
 
   async onRequest(request: Request): Promise<Response> {
@@ -110,15 +120,18 @@ export class OfficeRoom extends Server<Env> {
       return this.join(conn, msg, now);
     }
     if (msg.t === "state") this.takeState(conn, st, msg.s, now);
+    else if (msg.t !== "hello") this.onVoice(conn, st, msg);
   }
 
   onClose(conn: Conn) {
     this.limiters.delete(conn.id);
+    this.tickets.drop(conn.id);
     this.goodbye(conn);
   }
 
   onError(conn: Conn) {
     this.limiters.delete(conn.id);
+    this.tickets.drop(conn.id);
     this.goodbye(conn);
   }
 
@@ -166,6 +179,7 @@ export class OfficeRoom extends Server<Env> {
     const peers = this.people().filter((p) => p.id !== id);
     this.send(conn, { t: "welcome", selfId: id, resume, peers, serverTime: now });
     this.sendAll({ t: "joined", peer: { id, name: hello.name, look: hello.look, s: null } }, conn.id);
+    if (this.screenHolder) this.send(conn, { t: "screen", holder: this.screenHolder });
     console.log(`[office ${codeHint(this.name)}] join, ${peers.length + 1} in`);
   }
 
@@ -173,6 +187,7 @@ export class OfficeRoom extends Server<Env> {
     if (st.s && s.seq <= st.s.seq) return;
     conn.setState({ ...st, s, last: now });
     this.dirty.set(st.id, s);
+    if (this.screenHolder === st.id && !inBoardroomSpace(s)) this.setScreen(null);
     this.flushTimer ??= setTimeout(() => this.flush(), TICK_MS);
   }
 
@@ -192,7 +207,10 @@ export class OfficeRoom extends Server<Env> {
     this.dirty.delete(st.id);
     // A resumed socket with the same id may still be here: then the person did not leave.
     const stillHere = [...this.getConnections<ConnState>()].some((c) => c.id !== conn.id && present(c)?.id === st.id);
-    if (!stillHere) this.sendAll({ t: "left", id: st.id }, conn.id);
+    if (!stillHere) {
+      this.sendAll({ t: "left", id: st.id }, conn.id);
+      if (this.screenHolder === st.id) this.setScreen(null);
+    }
   }
 
   /** Everyone joined, one entry per person id. */
@@ -239,7 +257,39 @@ export class OfficeRoom extends Server<Env> {
     }
   }
 
+  // --- voice and boardroom (spec voice-and-boardroom) -------------------------------------------
+
+  private onVoice(conn: Conn, st: Joined, msg: VoiceClientMessage) {
+    if (msg.t === "lk-ticket") {
+      this.send(conn, { t: "lk-ticket", ticket: this.tickets.issue(conn.id, Date.now()) });
+    } else if (msg.t === "screen-claim") {
+      // Granted only when free and the sender is on the boardroom's floor (the client checks the room).
+      if (!this.screenHolder && inBoardroomSpace(st.s)) this.setScreen(st.id);
+      else this.send(conn, { t: "screen", holder: this.screenHolder });
+    } else if (msg.t === "screen-release" && this.screenHolder === st.id) {
+      this.setScreen(null);
+    }
+  }
+
+  private setScreen(holder: string | null) {
+    this.screenHolder = holder;
+    void (holder ? this.ctx.storage.put("screen", holder) : this.ctx.storage.delete("screen"));
+    this.sendAll({ t: "screen", holder });
+  }
+
+  /** RPC from `POST /livekit/token`: whose ticket this is, while they are still connected. */
+  async redeemTicket(ticket: string): Promise<Redeemed | null> {
+    const connId = this.tickets.redeem(ticket, Date.now());
+    const conn = connId ? this.getConnection<ConnState>(connId) : undefined;
+    const st = conn ? present(conn) : null;
+    return st ? { id: st.id, name: st.name } : null;
+  }
+
   private async ensureAlarm() {
     if ((await this.ctx.storage.getAlarm()) === null) await this.ctx.storage.setAlarm(Date.now() + ALARM_MS);
   }
 }
+
+/** On the boardroom's floor (the share lock's coarse check). */
+const inBoardroomSpace = (s: PeerState | null): boolean =>
+  s !== null && s.sp.k === "building" && s.sp.id === BOARDROOM_SPACE.id && s.sp.level === BOARDROOM_SPACE.level;

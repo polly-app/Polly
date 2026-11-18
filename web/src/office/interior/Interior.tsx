@@ -57,6 +57,7 @@ import { AMENITY_LEVEL, CEO_LEVEL, isSpecialLevel, plateFor } from "./specialFlo
 import type { Theme } from "./themes";
 import { useTheme } from "./themeStore";
 import { WallScreen } from "./WallScreen";
+import { Boardroom } from "../voice/Boardroom";
 import { TeamFloorExtras } from "../teams/TeamFloorExtras";
 
 /** Name of the group that holds the interior (the dev panel counts its draw calls). */
@@ -204,6 +205,7 @@ function FloorInterior({ level, seed, theme, dollhouse, shown, seenFromOutside =
       <Decor layout={layout} theme={theme} dollhouse={dollhouse} />
       <RingPendants layout={layout} theme={theme} dollhouse={dollhouse} />
       {hq && level === CEO_LEVEL && <WallScreen layout={layout} theme={theme} />}
+      {hq && level === CEO_LEVEL && <Boardroom />}
       {hq && level >= 1 && !isSpecialLevel(level) && <TeamFloorExtras layout={layout} theme={theme} />}
       {hq && level === 0 && visible && <Directory layout={layout} theme={theme} />}
       <Lift level={level} theme={theme} shown={shown} dollhouse={dollhouse} />

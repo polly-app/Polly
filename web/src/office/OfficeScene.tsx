@@ -42,6 +42,7 @@ import { Vegetation } from "./world/Vegetation";
 import { Water } from "./world/Water";
 import { JoinPrompt, PresenceChip } from "./multiplayer/InvitePane";
 import { PresenceSender, RemotePeople } from "./multiplayer/RemotePeople";
+import { MicControls, VoiceRuntime } from "./voice/MicControls";
 
 // The interior's development panel exists only in development: in a production build the condition
 // is false at build time, so the dynamic import and the module are dropped.
@@ -212,6 +213,8 @@ export function OfficeScene() {
       <MapOverlay />
       <DepartmentHint />
       <PresenceChip />
+      <VoiceRuntime />
+      <MicControls />
       <JoinPrompt />
       <PerfRoot />
       {DevPanel && (

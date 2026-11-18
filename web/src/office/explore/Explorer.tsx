@@ -29,6 +29,7 @@ import {
 import { armMouseLook, attachMouseLook, exploreInput, lookMotion } from "./input";
 import { buildingKey } from "../interior/building";
 import { interiorCameraWorld } from "./interiorCamera";
+import { theaterCamera } from "../voice/theater";
 import { interiorSlideWorld } from "./interiorObstacles";
 import { modeStore } from "./mode";
 import { initialOcclusion, OCCLUSION, stepOcclusion } from "./occlusionEase";
@@ -315,6 +316,8 @@ export function Explorer() {
       if (g) g.visible = true;
       return; // The orbit controls own the camera.
     }
+    // Theater view (voice-and-boardroom): the camera holds on the boardroom display.
+    if (!f && theaterCamera(camera)) return;
 
     // The orbit point trails the head; vertical more slowly, so jumps don't jolt the view.
     const target = headOf(v.tmp);

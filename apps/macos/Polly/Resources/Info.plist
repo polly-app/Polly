@@ -26,6 +26,8 @@
 	<string>public.app-category.productivity</string>
 	<key>LSMinimumSystemVersion</key>
 	<string>$(MACOSX_DEPLOYMENT_TARGET)</string>
+	<key>NSCameraUsageDescription</key>
+	<string>Polly shows your camera to people in your office when you turn it on.</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>Polly listens when you talk to your companion.</string>
 	<key>NSAppTransportSecurity</key>

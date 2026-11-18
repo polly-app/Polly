@@ -24,6 +24,8 @@ import {
   type PeerState,
   parseServerMessage,
   type ServerMessage,
+  type VoiceClientMessage,
+  type VoiceServerMessage,
 } from "../../shared/net";
 import { createClock, createTrack, observe, push, serverNow, type Track } from "./interp";
 import { serverUrl } from "./config";
@@ -126,6 +128,8 @@ function onMessage(msg: ServerMessage) {
       for (const p of msg.peers) upsert(p, msg.serverTime);
       if (state.code) write(resumeKey(state.code), msg.resume, () => sessionStorage);
       set({ status: "live", people: peopleList(), error: null, reconnectingSince: null });
+      // A fresh welcome: no share until the room says otherwise (it sends `screen` right after).
+      voiceListeners.forEach((l) => l({ t: "screen", holder: null }));
       return;
     case "joined":
       upsert(msg.peer, serverNow(clock, now));
@@ -145,6 +149,10 @@ function onMessage(msg: ServerMessage) {
       return;
     case "error":
       set({ error: ERROR_TEXT[msg.code] });
+      return;
+    case "lk-ticket":
+    case "screen":
+      voiceListeners.forEach((l) => l(msg));
       return;
   }
 }
@@ -238,3 +246,20 @@ export function sendState(s: Omit<PeerState, "seq">): boolean {
 
 /** Dismisses the error text. */
 export const clearError = () => set({ error: null, ...(state.status === "refused" ? { status: "idle" as Status, code: null } : {}) });
+
+// --- voice and boardroom (spec voice-and-boardroom) ---------------------------------------------
+
+const voiceListeners = new Set<(msg: VoiceServerMessage) => void>();
+
+/** Voice messages from the room (`lk-ticket`, `screen`). Returns the unsubscribe. */
+export function onVoiceMessage(l: (msg: VoiceServerMessage) => void): () => void {
+  voiceListeners.add(l);
+  return () => void voiceListeners.delete(l);
+}
+
+/** Sends a voice message to the room. False when not connected. */
+export function sendVoice(msg: VoiceClientMessage): boolean {
+  if (!socket || state.status !== "live" || socket.readyState !== WebSocket.OPEN) return false;
+  socket.send(JSON.stringify(msg));
+  return true;
+}

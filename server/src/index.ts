@@ -4,11 +4,13 @@
 // | POST /api/offices        | Makes an office: a fresh invite code, marked created on its room |
 // | GET  /join/<code>        | 302 to /office.html?join=<code> (the page is built with base ./) |
 // | /parties/office/<code>   | WebSocket into that office's OfficeRoom                          |
+// | POST /livekit/token      | A LiveKit token for someone in the office (voice.ts)              |
 // | anything else            | The built web office (web/dist) from static assets               |
 
 import { getServerByName, routePartykitRequest } from "partyserver";
 import { formatCode, makeCode, parseCode } from "@polly/net";
 import { corsHeaders, originAllowed } from "./origin";
+import { handleLiveKitToken } from "./voice";
 
 export { OfficeRoom } from "./officeRoom";
 export { CreateLimit } from "./createLimit";
@@ -34,6 +36,8 @@ export default {
       if (!made.ok) return json({ error: "create-failed" }, 500, cors);
       return json({ code, link: `${url.origin}/join/${formatCode(code)}` }, 200, cors);
     }
+
+    if (url.pathname === "/livekit/token") return handleLiveKitToken(request, env, cors);
 
     const join = /^\/join\/([^/]+)\/?$/.exec(url.pathname);
     if (join) {

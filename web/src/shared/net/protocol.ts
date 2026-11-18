@@ -7,6 +7,9 @@
 /** Bumped on any incompatible change; a mismatch is refused with `bad-version`. */
 export const PROTOCOL_VERSION = 1;
 
+// Voice and boardroom messages live in voice.ts (spec voice-and-boardroom).
+import type { VoiceClientMessage, VoiceServerMessage } from "./voice";
+
 /** People in one office at once. The 17th is refused with `full`. */
 export const MAX_PEOPLE = 16;
 /** Sockets per office, joined or still saying hello. Beyond it a connect is refused. */
@@ -61,7 +64,7 @@ export type ErrorCode = "full" | "no-office" | "bad-version" | "bad-hello" | "to
 // --- client -> server ----------------------------------------------------------------------------
 export type HelloMsg = { t: "hello"; v: number; name: string; look: Look; resume?: string };
 export type StateMsg = { t: "state"; s: PeerState };
-export type ClientMessage = HelloMsg | StateMsg;
+export type ClientMessage = HelloMsg | StateMsg | VoiceClientMessage;
 
 // --- server -> client ----------------------------------------------------------------------------
 export type WelcomeMsg = { t: "welcome"; selfId: string; resume: string; peers: Peer[]; serverTime: number };
@@ -69,7 +72,7 @@ export type JoinedMsg = { t: "joined"; peer: Peer };
 export type LeftMsg = { t: "left"; id: string };
 export type BatchMsg = { t: "batch"; serverTime: number; states: [string, PeerState][] };
 export type ErrorMsg = { t: "error"; code: ErrorCode };
-export type ServerMessage = WelcomeMsg | JoinedMsg | LeftMsg | BatchMsg | ErrorMsg;
+export type ServerMessage = WelcomeMsg | JoinedMsg | LeftMsg | BatchMsg | ErrorMsg | VoiceServerMessage;
 
 /** WebSocket close codes the server uses (4000-4999 is the application range). */
 export const CLOSE = {

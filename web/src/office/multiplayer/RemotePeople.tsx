@@ -17,6 +17,7 @@ import { INTERP_DELAY_MS, sample, serverNow } from "./interp";
 import { animFor, type Draft, shouldSend } from "./localState";
 import { clock, type LivePeer, peers, presence, sendState, usePresence } from "./session";
 import { spaceFor } from "./space";
+import { VoiceMarks, VoiceTagMark } from "../voice/VoiceMarks";
 import "./multiplayer.css";
 
 /** People vanish this long into a reconnect (they freeze before that). */
@@ -37,11 +38,12 @@ function useMySpace(): Space {
   }, [key]);
 }
 
-function PersonTag({ name }: { name: string }) {
+function PersonTag({ id, name }: { id: string; name: string }) {
   return (
     <div className="person-tag">
       <span className="person-tag-dot" />
       {name}
+      <VoiceTagMark id={id} />
     </div>
   );
 }
@@ -51,7 +53,7 @@ function RemotePerson({ peer }: { peer: LivePeer }) {
   const motion = useRef(createMotion());
   const [clip, setClip] = useState<ReturnType<typeof animFor>>("idle");
   const appearance = useMemo(() => ({ avatar: avatarById(peer.look.avatar).id, badge: null }), [peer.look.avatar]);
-  const label = useMemo(() => <PersonTag name={peer.name} />, [peer.name]);
+  const label = useMemo(() => <PersonTag id={peer.id} name={peer.name} />, [peer.id, peer.name]);
 
   useFrame(() => {
     const g = group.current;
@@ -68,7 +70,13 @@ function RemotePerson({ peer }: { peer: LivePeer }) {
     if (v.anim !== clip) setClip(v.anim);
   });
 
-  return <Character groupRef={group} appearance={appearance} action={clip} motion={motion} label={label} />;
+  return (
+    <>
+      <Character groupRef={group} appearance={appearance} action={clip} motion={motion} label={label} />
+      {/* Talking ring and camera bubble (voice-and-boardroom). */}
+      <VoiceMarks id={peer.id} anchor={group} />
+    </>
+  );
 }
 
 /** Everyone else in the office who is in the player's space. Mount inside the Canvas. */
