@@ -58,7 +58,10 @@ export const playerControl: {
   /** `cam`: the camera's yaw after the placement, when it should not sit straight behind the player. */
   place: { x: number; z: number; yaw: number; cam?: number } | null;
   glide: { x: number; z: number; yaw: number; duration: number } | null;
-} = { locked: false, place: null, glide: null };
+  /** While set, the follow camera eases to this distance and pitch and looks `ahead` metres in
+   * front of the player, so the player's body does not hide what they face (the game floor). */
+  view: { dist: number; pitch: number; ahead: number } | null;
+} = { locked: false, place: null, glide: null, view: null };
 
 type Glide = {
   fx: number;
@@ -129,6 +132,7 @@ export function Explorer() {
   /** The camera distance easing in and out around whatever gets between it and the character. */
   const occlusion = useRef(initialOcclusion(CAM.defaultDist));
   /** The explore camera easing between outdoor, interior and ride settings (distance and pitch). */
+  const viewed = useRef(false);
   const blend = useRef({ target: "outdoor" as CameraTarget, t: 1, fromDist: CAM.defaultDist as number, fromPitch: CAM.defaultPitch as number });
   /** The rig at the start of a lift ride, while a ride runs; `peaked` once the ride rig was reached. */
   const rideCam = useRef<{ fromDist: number; fromPitch: number; peaked: boolean } | null>(null);
@@ -366,6 +370,15 @@ export function Explorer() {
       r.pitch = bl.fromPitch + (to.pitch - bl.fromPitch) * k;
     }
 
+    // A caller's view (the game floor) overrides the place's distance and pitch.
+    const pv = playerControl.view;
+    if (pv && !interiorSession.ride) {
+      const k = damp(dt, 0.25);
+      r.dist += (pv.dist - r.dist) * k;
+      r.pitch += (pv.pitch - r.pitch) * k;
+    } else if (!pv && viewed.current) blend.current = { target: interiorSession.cameraTarget, t: 0, fromDist: r.dist, fromPitch: r.pitch };
+    viewed.current = !!pv;
+
     // Inside the HQ the camera collides with the interior, not with the island.
     let rw: ReturnType<typeof interiorCameraWorld> | undefined;
     if (interiorSession.active) {
@@ -376,6 +389,7 @@ export function Explorer() {
     }
 
     shoulderPivot(v.head, r.yaw, v.pivot, rw?.cast);
+    if (pv) v.pivot.x += Math.sin(r.yaw) * pv.ahead, v.pivot.z += Math.cos(r.yaw) * pv.ahead;
     backDirection(r.yaw, r.pitch, v.back);
     const span = clearSpan(v.pivot, v.back, r.dist, rw);
     const fl = follow.current;

@@ -186,6 +186,7 @@ export function join(code: string, name: string, look: Look): void {
     if (socket !== s || e.data === "pong") return;
     const msg = parseServerMessage(e.data);
     if (msg) onMessage(msg);
+    else for (const h of extraHandlers) h(e.data); // game-floor: table messages
   });
   s.addEventListener("close", (e: CloseEvent) => {
     if (socket !== s) return;
@@ -243,6 +244,17 @@ export function sendState(s: Omit<PeerState, "seq">): boolean {
   socket.send(JSON.stringify({ t: "state", s: { ...s, seq } }));
   return true;
 }
+
+// game-floor: other features' messages on the office socket (the table) --------------------------
+/** Called with each server message the presence protocol does not know (raw JSON text). */
+export const extraHandlers = new Set<(raw: unknown) => void>();
+/** Sends a feature's message on the office socket. False when not connected. */
+export function sendExtra(msg: object): boolean {
+  if (!socket || state.status !== "live" || socket.readyState !== WebSocket.OPEN) return false;
+  socket.send(JSON.stringify(msg));
+  return true;
+}
+// -------------------------------------------------------------------------------------------------
 
 /** Dismisses the error text. */
 export const clearError = () => set({ error: null, ...(state.status === "refused" ? { status: "idle" as Status, code: null } : {}) });

@@ -4,3 +4,4 @@ export * from "./protocol";
 export * from "./validate";
 export * from "./codes";
 export * from "./voice";
+export * from "./table"; // game-floor: table and match messages (the games themselves: ./games)

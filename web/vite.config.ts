@@ -17,6 +17,8 @@ export default defineConfig({
         office: "office.html",
         overlay: "overlay.html",
         canvas: "canvas.html",
+        // The phone paddle (game floor): opened in a phone browser from the Worker, never in the app.
+        paddle: "paddle.html",
       },
     },
   },

@@ -43,6 +43,8 @@ import { Water } from "./world/Water";
 import { JoinPrompt, PresenceChip } from "./multiplayer/InvitePane";
 import { PresenceSender, RemotePeople } from "./multiplayer/RemotePeople";
 import { MicControls, VoiceRuntime } from "./voice/MicControls";
+import { GameHud } from "./games/GameHud";
+import { GameLayer } from "./games/GameLayer";
 
 // The interior's development panel exists only in development: in a production build the condition
 // is false at build time, so the dynamic import and the module are dropped.
@@ -143,6 +145,7 @@ function IslandWorld() {
         <RemotePeople />
       </Suspense>
       <PresenceSender />
+      <GameLayer />
       <OrbitControls
             ref={controls}
             makeDefault
@@ -216,6 +219,7 @@ export function OfficeScene() {
       <VoiceRuntime />
       <MicControls />
       <JoinPrompt />
+      <GameHud />
       <PerfRoot />
       {DevPanel && (
         <Suspense fallback={null}>

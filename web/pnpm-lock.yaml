@@ -29,6 +29,9 @@ importers:
       three:
         specifier: ^0.187.0
         version: 0.187.0
+      uqr:
+        specifier: 0.1.2
+        version: 0.1.2
     devDependencies:
       '@gltf-transform/core':
         specifier: ^4.5.1
@@ -1060,6 +1063,9 @@ packages:
   uniq@1.0.1:
     resolution: {integrity: sha512-Gw+zz50YNKPDKXs+9d+aKAjVwpjNwqzvNpLigIruT4HA9lMZNdMqs9x07kKHB/L9WRzqp4+DlTU5s4wG2esdoA==}
 
+  uqr@0.1.2:
+    resolution: {integrity: sha512-MJu7ypHq6QasgF5YRTjqscSzQp/W11zoUk6kvmlH+fmWEs63Y0Eib13hYFwAzagRJcVY8WVnlV+eBDUGMJ5IbA==}
+
   use-sync-external-store@1.7.0:
     resolution: {integrity: sha512-6L+EeigHMQhdaIPNIFUKwfWJSwWFQ8gJbJ2DLOs5sDIegTwR9fRxvnM3uciHKjIZhFz+KAv2emhWMRvDmMcY8A==}
     peerDependencies:
@@ -2062,6 +2068,8 @@ snapshots:
       '@typescript/typescript-win32-x64': 7.0.2
 
   uniq@1.0.1: {}
+
+  uqr@0.1.2: {}
 
   use-sync-external-store@1.7.0(react@19.3.1):
     dependencies:

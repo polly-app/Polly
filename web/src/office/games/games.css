@@ -1,0 +1,216 @@
+/* The game floor's DOM over the world (GameHud.tsx). Sticker + Puffy tokens only (--pf-*, which
+   follow the Halloween theme from data-theme on the root), so both themes work. */
+
+.gm-root {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  pointer-events: none;
+  background: none;
+}
+.gm-root > * {
+  pointer-events: auto;
+}
+
+.gm-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  box-sizing: border-box;
+  padding: 14px 18px;
+  border-radius: var(--pf-r);
+  background: var(--pf-card);
+  box-shadow: var(--pf-card-shadow);
+  color: var(--pf-ink);
+  animation: gm-in 0.18s var(--pf-ease) both;
+}
+.gm-card strong {
+  font: 800 16px/1.2 var(--pf-font);
+}
+.gm-muted {
+  color: var(--pf-muted);
+  font-size: 13px;
+}
+.gm-row {
+  display: flex;
+  gap: 10px;
+  justify-content: center;
+  margin-top: 6px;
+}
+.gm-btn {
+  pointer-events: auto;
+}
+.gm-btn:not(.gm-go) {
+  background: var(--pf-card-2);
+  color: var(--pf-ink);
+  box-shadow: var(--pf-btn-shadow);
+}
+.gm-btn:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+/* E prompt, like the department towers' hint. */
+.gm-hint {
+  position: absolute;
+  left: 50%;
+  bottom: 118px;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  height: 44px;
+  box-sizing: border-box;
+  padding: 0 16px 0 12px;
+  border-radius: 999px;
+  background: var(--pf-card);
+  box-shadow: var(--pf-btn-shadow), var(--pf-card-shadow);
+  color: var(--pf-ink);
+  font-weight: 700;
+  translate: -50% 0;
+  pointer-events: none;
+  animation: gm-in 0.18s var(--pf-ease) both;
+}
+.gm-kbd {
+  display: inline-grid;
+  place-items: center;
+  min-width: 24px;
+  height: 24px;
+  padding: 0 6px;
+  box-sizing: border-box;
+  border-radius: 7px;
+  background: var(--pf-card-2);
+  box-shadow: inset 0 -2px 0 var(--pf-line);
+  font: 800 12px/1 var(--pf-font);
+}
+
+.gm-wait,
+.gm-notice {
+  position: absolute;
+  left: 50%;
+  bottom: 110px;
+  translate: -50% 0;
+  max-width: min(360px, calc(100vw - 32px));
+  text-align: center;
+  align-items: center;
+}
+
+/* Score: top centre. */
+.gm-score {
+  position: absolute;
+  /* Under the presence chip and the look hint at the top. */
+  top: 92px;
+  left: 50%;
+  translate: -50% 0;
+  flex-direction: row;
+  align-items: center;
+  gap: 14px;
+  padding: 10px 16px;
+  pointer-events: none;
+}
+.gm-side {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.gm-side[data-me] .gm-name {
+  color: var(--pf-accent);
+}
+.gm-name {
+  max-width: 120px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font: 700 14px/1 var(--pf-font);
+}
+.gm-points {
+  min-width: 34px;
+  text-align: center;
+  font: 400 30px/1 var(--pf-display);
+}
+.gm-serve {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  box-sizing: border-box;
+  border: 2px solid var(--pf-line);
+}
+.gm-serve[data-on] {
+  border-color: var(--pf-hi);
+  background: var(--pf-hi);
+}
+.gm-meta {
+  color: var(--pf-muted);
+  font: 600 12px/1 var(--pf-font);
+  white-space: nowrap;
+}
+
+/* Phone paddle: a button or chip bottom left (the right column holds the tablet and staff
+   buttons), above the Controls chip; the QR card in the same place. */
+.gm-phone-btn,
+.gm-chip {
+  position: absolute;
+  left: 16px;
+  bottom: 72px;
+}
+.gm-chip {
+  display: inline-flex;
+  align-items: center;
+  height: 36px;
+  padding: 0 14px;
+  border-radius: 999px;
+  background: var(--pf-card);
+  box-shadow: var(--pf-btn-shadow);
+  font: 700 13px/1 var(--pf-font);
+  color: var(--pf-good);
+}
+.gm-qr {
+  position: absolute;
+  left: 16px;
+  bottom: 72px;
+  width: 240px;
+  align-items: center;
+  text-align: center;
+}
+.gm-qr-code {
+  width: 180px;
+  height: 180px;
+  padding: 8px;
+  border-radius: var(--pf-r-sm);
+  /* A QR code needs dark on light in both themes. */
+  background: var(--polly-white);
+  color: var(--polly-ink);
+}
+.gm-qr-code svg {
+  width: 100%;
+  height: 100%;
+}
+
+/* Confirm and end screen: the middle. */
+.gm-confirm,
+.gm-end {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  translate: -50% -50%;
+  min-width: 260px;
+  max-width: calc(100vw - 32px);
+  align-items: center;
+  text-align: center;
+  padding: 20px 24px;
+}
+.gm-end-title {
+  font: 400 40px/1 var(--pf-display) !important;
+}
+
+@keyframes gm-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.98);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .gm-card,
+  .gm-hint {
+    animation: none;
+  }
+}
