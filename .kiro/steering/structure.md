@@ -5,60 +5,91 @@ Makefile                 all build/run entry points
 apps/macos/              Swift app
   project.yml            XcodeGen spec (source of truth for the Xcode project)
   Polly/
-    App/                 PollyApp, RootView, AppState, Brand.swift
+    App/                 PollyApp, RootView, AppState, Brand.swift, BrandFonts.swift,
+                         Navigation/ (NavItem, PageScaffold, TabPill)
     Backend/             BackendProcess (spawns sidecar), BackendClient (HTTP/WS)
     Web/                 WebSurface (WKWebView + bridge), PollySchemeHandler (polly://)
     Features/
-      Agents/ Canvas/ Office/ MiniApps/
-      Companion/         CompanionController, OverlayPanel, Permissions
+      Agents/ Canvas/
+      Office/            OfficeView, OfficeMode, MouseRecenter
+      MiniApps/          MiniApp.swift (protocol + registry), DiskSpace/, Snowfall/
+      Companion/         CompanionController, CompanionView, OverlayPanel, Permissions
     Resources/           Info.plist, Polly.entitlements, Assets.xcassets, AppIcon.icon
 server/                  Cloudflare Worker for multiplayer (own pnpm project, wrangler.jsonc)
   src/                   index.ts (routes), officeRoom.ts (one office, PartyServer DO),
                          createLimit.ts (offices per IP), limits.ts (per-socket), origin.ts,
-                         table.ts (the office's table-tennis table), gameRoom.ts (one match, any
-                         kit game, PartyServer DO), pairing routes for the phone paddle in index.ts
+                         voice.ts (LiveKit tickets and tokens), table.ts (the office's
+                         table-tennis table), gameRoom.ts (one match, PartyServer DO), env.d.ts
   test/                  vitest inside workerd (@cloudflare/vitest-plugin)
 web/                     TypeScript surfaces (one Vite HTML entry each)
   office.html overlay.html canvas.html
   paddle.html            the phone paddle page (a phone browser, served by the Worker; not in the app)
   src/
     office/              OfficeScene.tsx, main.tsx
-      characters/        avatars: Character, Crowd, appearance, catalog, accessories, store
-      world/             island scenery: terrain, water, sky, roads, trees, buildings, tower kit
-      hub/               the user's tablet (Tab): People, Needs you, Chief chat, slots, settings,
-                         voice/ (talking to agents), office/ (Chief and desk tablet on the top
-                         floor), fake/ (built-in demo data when no backend answers)
+      characters/        avatars: Character, Crowd, appearance, catalog, accessories, store,
+                         warmup, detail tiers
+      world/             island scenery: terrain, water, sky, roads, trees, buildings, tower kit,
+                         plaza/, shadows/, cull/, impostors/, colliders and BVH
+      interior/          inside the HQ: floors, lift, lobby, furniture kit (modelKit.ts), decor,
+                         wall screen, themes.ts + themeStore.ts (default / halloween)
+      explore/           walking: input, movement, slide solver, follow camera, HUD
+      agents/            agents in the world: staff panel, desk tablets, status markers, chat
+      teams/             team floors, task board, Teams tab (TeamsView)
+      departments/       department towers and the Design Studio: canvas, review tray, wall
+                         screen, full screen, New department; world/ and interior/
+      computers/         agent computer pane: live view, take over, hand back, Daytona key field
+      apps/              connected apps: Settings section, Access screen, app asks
+      map/               Map tab: illustrated island, floor stack, dots, teleport, next need (G)
+      voice/             office voice on LiveKit: hearing.ts, mix.ts, lkSession.ts, Boardroom
+      multiplayer/       shared office: session.ts, interp.ts, RemotePeople.tsx, InvitePane.tsx,
+                         config.ts (server address)
+      games/             game floor: tableStore, matchClient, predict, GameLayer, GameHud
+      hub/               the user's tablet (Tab): People, Needs you, Chief chat, Settings, slots,
+                         device/ (the 3D iPad), voice/ (talking to agents), office/ (Chief and
+                         desk tablet on the top floor), fake/ (demo data when no backend answers)
+      ui/                puffy.css: Sticker + Puffy tokens (--pf-*) and classes (.pf-*)
+      perf/              adaptive DPR, perf overlay, benchmark runner
     overlay/ canvas/     main.tsx per surface
-    office/multiplayer/  shared office: session.ts (socket, people), interp.ts (smoothing),
-                         RemotePeople.tsx (other people + sending your state), InvitePane.tsx
-                         (tablet section, join prompt, status chip), config.ts (server address)
-    office/games/        game floor: tableStore.ts (ends, match ticket), matchClient.ts (match
-                         socket, view, netcode), predict.ts (pure prediction), mouseInput.ts,
-                         GameLayer.tsx (E prompt, player hold, ball and paddles), GameHud.tsx
     paddle/              phone paddle page: main.tsx, orientation.ts (sensors, calibration)
-    shared/              bridge.ts, brand.ts, base.css
+    shared/              bridge.ts, brand.ts, base.css (fonts, --polly-* tokens)
       net/               multiplayer wire protocol, guards, invite codes: pure, imported by server/
-                         table.ts: table and match messages
-        games/           game kit (kit.ts, registry.ts) and tableTennis/ (physics, rules, hits,
-                         paddle mapping, codec, table placement): pure, the server imports it as
+                         as @polly/net. table.ts (table and match), voice.ts (tickets, screen lock)
+        games/           game kit (kit.ts, registry.ts) and tableTennis/: pure, imported as
                          @polly/games
   public/brand/          wordmark SVGs (served at polly://app/brand/...)
-  public/models/         3D models (Rocketbox characters, see LICENSE file)
-  scripts/characters/    Python and shell pipeline that converts avatar/animation assets
+  public/fonts/          Anton, Urbanist (OFL)
+  public/models/         3D models (Rocketbox characters and props; CREDITS.md per folder)
+  public/models-opt/     built KTX2 / meshopt models (git-ignored)
+  public/textures/ lightmaps/ basis/
+  scripts/               characters/, agents/ (Blender), assets/ (optimize), bake/, ao/, textures/
 backend/                 Python sidecar
-  src/polly_backend/     main.py (FastAPI app, /health, /harnesses, /ws, run()),
-                         config.py (POLLY_* settings), harnesses.py (ACP harness catalog)
-    chief/               Chief of Staff: chief.py, mcp_server.py (its tools), voice.py (the voice
-                         interpreter), settings_store.py (voice key), fake/ (stand-in agent store
-                         until the real agent engine lands)
+  src/polly_backend/     main.py (FastAPI app, /health, /harnesses, /ws, run(), installs each
+                         area), config.py (POLLY_* settings), harnesses.py (ACP harness catalog)
+    agents/              the agent engine: manager, session, store, events, practice_agent.py
+    chief/               Chief of Staff: chief.py, engine.py, mcp_server.py (its tools), voice.py,
+                         settings_store.py (keys in settings.json), fake_live.py
+    teams/               team proposals, floors, goals, its tool server
+    sandboxes/           agent computers: provider.py, daytona_provider.py, fake_provider.py,
+                         stream.py (live view), its tool server
+    apps/                connected apps: composio_client.py, fake_client.py, gate, grants, asks
+    departments/         department kit: kinds/ (design_studio.py), jobs, tray, images
+                         (gemini_images.py, fake_images.py), its tool server
   tests/                 pytest suite (`cd backend && uv run pytest`)
+design-lab/              stand-alone UI style lab (not in the app build); DIRECTION.md
+.kiro/specs/             one folder per feature (requirements.md, design.md, tasks.md,
+                         .config.kiro); README.md indexes them
+.kiro/steering/          these docs; the 3d-*, cloudflare-worker, livekit-voice and
+                         daytona-sandboxes docs are manual (#name)
 ```
 
 ## Conventions
-- **Feature folders.** Swift code is grouped by feature under `Features/`. Shared app plumbing goes in `App/`, `Backend/`, `Web/`.
+- **Feature folders.** Swift code is grouped by feature under `Features/`. Shared app plumbing goes in `App/`, `Backend/`, `Web/`. On the web, each office feature has its own folder under `office/` with a `*Store.ts`, an `*Api.ts`, pure logic in plain `.ts` files (tested), and its own `.css`.
 - **New web surface.** Add `web/<name>.html`, `web/src/<name>/main.tsx`, an entry in `vite.config.ts` `rollupOptions.input`, and a native view that calls `WebSurfaces.makeWebView(page: "<name>", transparent:onMessage:)`. Use `WebSurfaces.send(_:to:)` for native to web messages.
 - **New mini app.** Add a folder under `Features/MiniApps/<Name>/` with a class that conforms to the `MiniApp` protocol (`@MainActor`, `@Observable`; needs `id`, `name`, `summary`, `systemImage`, `isRunning`, `start()`, `stop()`), then add an instance to the hardcoded `apps` array in `MiniAppRegistry` (`MiniApp.swift`).
 - **New harness.** Add a `Harness(...)` entry to `HARNESSES` in `harnesses.py` (id, name, required binary, ACP stdio command, docs link).
-- **New API route.** Add it in `main.py` with `Depends(require_token)`. Agent session events will flow over `/ws` as JSON with a `type` field.
-- **Tablet tabs.** The tablet's Map and Teams tabs are empty slots. Fill one with `registerHubSlot("teams", Component)` from `office/hub/slots.ts`; do not edit `Hub.tsx` for it.
-- **Office world code.** 3D scenery goes in `office/world/`, characters in `office/characters/`. Keep palette values on the brand tokens and support both themes.
+- **New backend area.** Make a folder under `polly_backend/` with a `wiring.py` whose `install(app, require_token, agents, ...)` adds its router with `Depends(require_token)`, and call it from `main.py`. Put outside services behind a small interface with a fake (see `sandboxes/provider.py`). Agent session events flow over `/ws` as JSON with a `type` field.
+- **New agent tools.** Add them to that area's `tools.py` and `mcp_server.py` (stdio tool server that calls the backend), not to the harness.
+- **New department kind.** Add a file in `departments/kinds/` (know-how, building look, interior, residents, allowed apps) and register it. Config only, no new world code.
+- **Tablet tabs.** Map and Teams are filled through `registerHubSlot(...)` from `office/hub/slots.ts` (`map/index.ts`, `teams/TeamsPanel.tsx`). Do not edit `Hub.tsx` for a new slot.
+- **Office world code.** 3D scenery goes in `office/world/`, characters in `office/characters/`, HQ interior in `office/interior/`. Keep palette values on the brand tokens and support both themes. Read the `#3d-*` docs before 3D work.
+- **Specs.** New features start as a spec in `.kiro/specs/<name>/`, then get a row in `.kiro/specs/README.md`.

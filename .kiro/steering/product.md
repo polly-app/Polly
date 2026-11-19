@@ -1,13 +1,40 @@
 # Polly: product
 
-Polly is a macOS app. It shows a 3D virtual office where the user's own AI coding agents work as staff.
+Polly is a macOS app. It shows a 3D island with an HQ tower where the user's own AI coding agents work as staff. The user walks around as an avatar and runs the company from a tablet.
 
-- **Agents as staff.** Agents run in departments (support, inbox, marketing, research, design). Each has its own instructions, tools, skills, routines and computer.
-- **Harnesses.** Agents are existing CLIs driven over the Agent Client Protocol (ACP): the catalog in `backend/src/polly_backend/harnesses.py` has Kiro, Claude Code, Codex, Gemini CLI, OpenCode and Goose. Openclaw and hermes are planned but not in the catalog yet. Polly does not implement its own agent loop.
-- **Companion.** A screen-aware overlay (needs Screen Recording and Accessibility permissions).
-- **Other surfaces.** A video canvas and built-in mini apps (for example Disk Space, Snowfall).
-- **Themes.** Two visual themes: default and a spooky Halloween theme. New visuals should work in both. No theme switching code exists yet in the files I checked, so confirm the approach before adding it.
-- **Planned, not built.** Teammate collaboration, meeting rooms with AI summaries, business storefronts on the island outside the office, a game room. Do not assume these exist.
+## What is built (as of 2026-11-18)
+
+| Area | What works |
+| --- | --- |
+| Agents | Real agents on existing CLIs over the Agent Client Protocol (ACP). Staff list, sessions, streamed turns, stop, approvals, transcripts saved on disk. Polly has no agent loop of its own |
+| Harnesses | Kiro CLI, Claude Code, Codex CLI, Gemini CLI, OpenCode, Goose, Hermes Agent (`harnesses.py`). A "Practice agent" (`POLLY_PRACTICE_HARNESS=1`) acts out turns with no account. OpenClaw is left out on purpose: its ACP bridge cannot take the tools Polly gives each agent |
+| Chief of Staff | An agent that runs the staff for the user, with its own tools. Chat in the tablet, or talk to it by voice (Gemini Live, or Vertex AI) |
+| Teams and floors | The Chief drafts teams as proposals; the user approves or rejects. Each team gets a floor in the HQ, with goals and desks |
+| Tablet (Tab) | A 3D iPad with tabs People, Needs you, Chief, Map, Teams, Settings. Needs you collects approvals, asks and reviews |
+| Map and teleport | Illustrated island map in the Map tab, agent dots, click to teleport, G goes to whoever needs you |
+| Agent computers | One Daytona sandbox per agent. Watch it live, take over, hand back. The agent can ask the user to log in |
+| Connected apps | Composio app links. Agents ask for access, the user grants it, one Access screen removes it |
+| Departments | Department towers on the island, walk in with E. The first kind is the Design Studio: it makes pictures from a brief (Gemini images), with a wall screen, a canvas (F for full screen) and a review tray |
+| 3D world | Island, plaza, HQ with lobby, lift and floors, department towers, Rocketbox characters, adaptive quality |
+| Multiplayer | Shared offices by invite link on a Cloudflare Worker. People see each other walk. Presence only, agent data never leaves the Mac |
+| Office voice | LiveKit proximity voice, cameras, boardroom screen share on HQ level 27 |
+| Game floor | Table tennis on level 26. A phone can be the paddle |
+| Other surfaces | Companion overlay (needs Screen Recording and Accessibility), video canvas, mini apps (Disk Space, Snowfall) |
+
+Every outside service has a stand-in for testing with no key: `POLLY_VOICE_FAKE`, `POLLY_SANDBOX_FAKE`, `POLLY_APPS_FAKE`, `POLLY_IMAGES_FAKE`. With no backend, the web office runs on demo data.
+
+## Look
+
+- UI style is Sticker + Puffy. See `#design` (`.kiro/steering/design.md`).
+- Two themes exist in code: `default` and `halloween` (`web/src/office/interior/themes.ts`, `?theme=`). The owner said to set Halloween aside for now. Keep new visuals working in both, but do not spend effort polishing Halloween unless asked.
+
+## Planned, not built
+
+- More department kinds (support, inbox, marketing, research). Only the Design Studio exists.
+- Meeting summaries by AI, business storefronts outside the office.
+- Openclaw and hermes harnesses.
+- Do not assume these exist. Check `.kiro/specs/` for the plan of each.
 
 ## Status
-Early (v0.1.0). Debug builds only: Release builds do not bundle a Python runtime, so the backend only launches from a Debug build run out of the repo. The app is not sandboxed and ships outside the Mac App Store (Developer ID plus notarization).
+
+Early (v0.1.0). Debug builds only: Release builds do not bundle a Python runtime, so the backend only launches from a Debug build run out of the repo. The app is not sandboxed and will ship outside the Mac App Store (Developer ID plus notarization). The Worker is public at `https://polly.pollyos.workers.dev`.
