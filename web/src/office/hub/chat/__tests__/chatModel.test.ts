@@ -1,0 +1,72 @@
+import { describe, expect, it } from "vitest";
+import type { Activity } from "../../../agents/types";
+import { blocks, type ChatItem, elapsed, latestPlan, stepsLabel, unanswered } from "../chatModel";
+
+const msg = (id: string, role: "user" | "agent", text: string, ts: number, streaming = false): ChatItem => ({
+  kind: "message",
+  ts,
+  message: { id, role, text, streaming, ts },
+});
+const act = (id: string, ts: number, over: Partial<Activity> = {}): ChatItem => ({
+  kind: "activity",
+  ts,
+  activity: { id, kind: "tool", title: id, status: "done", detail: "", files: [], ts, ...over },
+});
+
+describe("chat blocks", () => {
+  it("groups the steps between messages and leaves plans out", () => {
+    const out = blocks([
+      msg("u1", "user", "do it", 1),
+      act("a", 2),
+      act("plan", 3, { kind: "plan", detail: "[x] one" }),
+      act("b", 4, { status: "running" }),
+      msg("r1", "agent", "done", 5),
+    ]);
+    expect(out.map((b) => b.kind)).toEqual(["user", "steps", "reply"]);
+    const steps = out[1];
+    expect(steps.kind === "steps" && steps.steps.map((s) => s.id)).toEqual(["a", "b"]);
+    expect(steps.kind === "steps" && steps.running).toBe(true);
+  });
+
+  it("drops empty finished replies but keeps a streaming one", () => {
+    expect(blocks([msg("r", "agent", "  ", 1)])).toEqual([]);
+    expect(blocks([msg("r", "agent", "", 1, true)])).toHaveLength(1);
+  });
+
+  it("says when the last word is yours", () => {
+    expect(unanswered(blocks([msg("u", "user", "hi", 1)]))).toBe(true);
+    expect(unanswered(blocks([msg("u", "user", "hi", 1), msg("r", "agent", "hey", 2)]))).toBe(false);
+  });
+
+  it("labels a run by what is going on, or by how it went", () => {
+    const running = blocks([act("Reading files", 1, { status: "running" })])[0];
+    expect(running.kind === "steps" && stepsLabel(running)).toBe("Reading files");
+    const done = blocks([act("a", 1), act("b", 2, { status: "failed" })])[0];
+    expect(done.kind === "steps" && stepsLabel(done)).toBe("Worked through 2 steps · 1 failed");
+  });
+});
+
+describe("plan", () => {
+  it("parses the newest plan's checklist", () => {
+    const plan = latestPlan([act("p1", 1, { kind: "plan", detail: "[ ] old" }), act("p2", 2, { kind: "plan", detail: "[x] read\n[~] write\n[ ] check" })]);
+    expect(plan).toEqual({
+      entries: [
+        { text: "read", state: "done" },
+        { text: "write", state: "active" },
+        { text: "check", state: "todo" },
+      ],
+      done: 1,
+    });
+  });
+  it("is null without a plan", () => {
+    expect(latestPlan([msg("u", "user", "hi", 1)])).toBeNull();
+  });
+});
+
+describe("elapsed", () => {
+  it("reads like a stopwatch", () => {
+    expect(elapsed(8_400)).toBe("8s");
+    expect(elapsed(65_000)).toBe("1m 05s");
+    expect(elapsed(3_720_000)).toBe("1h 02m");
+  });
+});

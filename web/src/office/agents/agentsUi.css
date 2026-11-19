@@ -43,7 +43,7 @@
   background: var(--pf-card);
   box-shadow: var(--pf-btn-shadow);
   color: var(--pf-ink);
-  font: 800 11px/1 var(--pf-font);
+  font: 600 11px/1 var(--pf-font);
 }
 
 /* --- Staff button: a frosted white pill with a purple count ---------------------------- */
@@ -61,7 +61,7 @@
   border-radius: 999px;
   background: var(--ag-frost);
   color: var(--pf-ink) !important;
-  font: 800 15px/1 var(--pf-font) !important;
+  font: 600 15px/1 var(--pf-font) !important;
   cursor: pointer;
   box-shadow: var(--pf-btn-shadow);
   backdrop-filter: blur(18px) saturate(160%);
@@ -69,10 +69,10 @@
   transition: transform 0.14s var(--pf-ease);
 }
 .staff-button:hover {
-  transform: translateY(-1px) scale(1.02);
+  transform: translateY(-1px);
 }
 .staff-button:active {
-  transform: translateY(1px) scale(0.98);
+  transform: translateY(1px);
 }
 .staff-button b {
   display: inline-grid;
@@ -85,7 +85,7 @@
   background: var(--pf-accent);
   box-shadow: inset 0 2px 0 rgb(255 255 255 / 0.4);
   color: var(--pf-cta-ink);
-  font: 800 12px/1 var(--pf-font);
+  font: 600 12px/1 var(--pf-font);
   font-variant-numeric: tabular-nums;
 }
 .staff-button em {
@@ -97,7 +97,7 @@
   background: var(--pf-hi);
   box-shadow: inset 0 2px 0 rgb(255 255 255 / 0.5);
   color: var(--polly-ink);
-  font: 800 12px/1 var(--pf-font);
+  font: 600 12px/1 var(--pf-font);
   font-style: normal;
 }
 .staff-button-dot {
@@ -124,16 +124,16 @@
   border-radius: 999px;
   background: var(--pf-card);
   box-shadow: var(--pf-btn-shadow);
-  font-weight: 700 !important;
+  font-weight: 600 !important;
   white-space: nowrap;
   cursor: pointer;
   transition: transform 0.14s var(--pf-ease);
 }
 .chat-btn:hover:not(:disabled) {
-  transform: translateY(-1px) scale(1.02);
+  transform: translateY(-1px);
 }
 .chat-btn:active:not(:disabled) {
-  transform: translateY(1px) scale(0.98);
+  transform: translateY(1px);
 }
 .chat-btn:disabled {
   opacity: 0.45;
@@ -162,12 +162,12 @@
   background: var(--pf-card);
   box-shadow: var(--pf-btn-shadow);
   color: var(--ag-text) !important;
-  font-weight: 700 !important;
+  font-weight: 600 !important;
   cursor: pointer;
   transition: transform 0.14s var(--pf-ease);
 }
 .chat-close:hover {
-  transform: translateY(-1px) scale(1.02);
+  transform: translateY(-1px);
 }
 /* Status colours: green good, yellow waiting, red bad, muted off. */
 [data-state="working"] {
@@ -193,7 +193,7 @@
 }
 .staff {
   position: absolute;
-  top: 18px;
+  top: calc(var(--hud-top) + 4px);
   right: 18px;
   bottom: 18px;
   width: min(440px, calc(100% - 36px));
@@ -217,7 +217,7 @@
 .staff h2 {
   flex: 1;
   margin: 0;
-  font: 400 40px/0.95 var(--pf-display);
+  font: 700 25px/1.2 var(--pf-display);
   letter-spacing: -0.005em;
 }
 .staff-note {
@@ -277,7 +277,7 @@
   display: flex;
   align-items: center;
   gap: 7px;
-  font-weight: 800;
+  font-weight: 600;
   font-size: 15px;
 }
 .staff-name i,
@@ -327,7 +327,7 @@
 }
 .staff-fire:hover {
   color: var(--pf-bad) !important;
-  transform: scale(1.06);
+  transform: none;
 }
 .staff-confirm {
   display: flex;
@@ -349,7 +349,7 @@
 .staff-hire legend {
   display: grid;
   gap: 6px;
-  font-weight: 800;
+  font-weight: 600;
   font-size: 13px;
 }
 .staff-hire fieldset {
@@ -417,7 +417,7 @@
   transition: transform 0.14s var(--pf-ease);
 }
 .staff-look:hover {
-  transform: scale(1.05);
+  transform: none;
 }
 .staff-look img {
   display: block;
@@ -437,7 +437,7 @@
 .staff-error {
   margin: 0;
   color: var(--pf-bad);
-  font-weight: 700;
+  font-weight: 600;
 }
 
 /* --- Chat screen -------------------------------------------------------------------------- */
@@ -488,7 +488,7 @@
   align-items: center;
   gap: 10px;
   margin: 0;
-  font: 400 38px/0.95 var(--pf-display);
+  font: 700 24px/1.2 var(--pf-display);
   letter-spacing: -0.005em;
 }
 .chat-who p {
@@ -509,7 +509,7 @@
   background: var(--pf-card);
   box-shadow: var(--pf-btn-shadow);
   color: var(--ag-text);
-  font-weight: 800;
+  font-weight: 600;
 }
 .chat-state::before {
   content: "";
@@ -619,7 +619,7 @@ details.chat-step > .chat-step-head {
 }
 .chat-step-title {
   color: var(--ag-text);
-  font-weight: 700;
+  font-weight: 600;
 }
 .chat-step[data-kind="thought"] .chat-step-title {
   color: var(--ag-dim);
@@ -699,7 +699,7 @@ details.chat-step > .chat-step-head {
   gap: 2px;
 }
 .chat-approval-text strong {
-  font-weight: 800;
+  font-weight: 600;
 }
 .chat-approval-text summary {
   color: var(--ag-dim);
@@ -732,7 +732,7 @@ details.chat-step > .chat-step-head {
 }
 .chat-files h3 {
   margin: 0 0 10px;
-  font: 800 17px/1 var(--pf-font);
+  font: 600 17px/1 var(--pf-font);
   letter-spacing: -0.01em;
 }
 .chat-files p {
@@ -756,7 +756,7 @@ details.chat-step > .chat-step-head {
   -webkit-user-select: text;
 }
 .chat-files li span {
-  font-weight: 700;
+  font-weight: 600;
   overflow-wrap: anywhere;
 }
 .chat-files li small {
@@ -792,7 +792,7 @@ details.chat-step > .chat-step-head {
   backdrop-filter: blur(14px);
   -webkit-backdrop-filter: blur(14px);
   color: var(--pf-ink);
-  font-weight: 800;
+  font-weight: 600;
   pointer-events: none;
 }
 .tablet-hint kbd {
@@ -809,7 +809,7 @@ details.chat-step > .chat-step-head {
 @keyframes ag-rise {
   from {
     opacity: 0;
-    transform: translateY(10px) scale(0.98);
+    transform: translateY(10px);
   }
 }
 @keyframes ag-blink {

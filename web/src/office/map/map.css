@@ -4,18 +4,19 @@
    island to night without a rule of its own. Nothing here redefines a shared token. */
 
 .map-root,
-.map-overlay {
-  --map-sea: color-mix(in srgb, var(--polly-blue) 56%, var(--pf-card));
-  --map-sea-deep: color-mix(in srgb, var(--polly-blue) 82%, var(--pf-card));
-  --map-shallows: color-mix(in srgb, var(--polly-blue) 30%, var(--pf-card));
-  --map-sand: color-mix(in srgb, var(--polly-yellow) 42%, var(--pf-card));
-  --map-grass: color-mix(in srgb, color-mix(in srgb, var(--polly-lime) 46%, var(--pf-good)) 62%, var(--pf-card));
-  --map-woods: color-mix(in srgb, var(--pf-good) 80%, var(--polly-ink));
-  --map-woods-lit: color-mix(in srgb, var(--pf-good) 78%, var(--polly-lime));
+.map-overlay,
+.mm {
+  --map-sea: color-mix(in srgb, #7fa9d6 52%, var(--pf-card));
+  --map-sea-deep: color-mix(in srgb, #6d97c4 70%, var(--pf-card));
+  --map-shallows: color-mix(in srgb, #a9c6e3 45%, var(--pf-card));
+  --map-sand: color-mix(in srgb, #e8d6a8 70%, var(--pf-card));
+  --map-grass: color-mix(in srgb, #9cc28a 70%, var(--pf-card));
+  --map-woods: #5f9460;
+  --map-woods-lit: #79ad74;
   --map-road: color-mix(in srgb, var(--pf-card) 92%, var(--pf-ink));
   --map-road-edge: color-mix(in srgb, var(--polly-ink) 26%, transparent);
   --map-plaza: var(--pf-card-2);
-  --map-lot: color-mix(in srgb, var(--polly-lilac) 78%, var(--pf-card));
+  --map-lot: color-mix(in srgb, var(--pf-ink) 9%, var(--pf-card));
   --map-shade: color-mix(in srgb, var(--polly-ink) 30%, transparent);
   --map-idle: var(--polly-blue);
   --map-working: var(--pf-good);
@@ -144,7 +145,7 @@
   border-radius: 999px;
   background: var(--pf-card);
   box-shadow: var(--pf-btn-shadow);
-  font-weight: 800;
+  font-weight: 600;
   font-size: 13px;
   white-space: nowrap;
   cursor: pointer;
@@ -259,7 +260,7 @@
   border-radius: 999px;
   background: color-mix(in srgb, var(--pf-card) 88%, transparent);
   font-size: 12px;
-  font-weight: 700;
+  font-weight: 600;
 }
 
 /* --- State signs: a shape and a colour each ---------------------------------------------------- */
@@ -310,7 +311,7 @@
 }
 .map-tower-title {
   margin: 0;
-  font: 400 30px/1 var(--pf-display);
+  font: 700 19px/1.2 var(--pf-display);
 }
 .map-tower-sub {
   margin: 6px 0 0;
@@ -329,7 +330,7 @@
   border-radius: 999px;
   background: var(--pf-card);
   box-shadow: var(--pf-btn-shadow);
-  font-weight: 700;
+  font-weight: 600;
   font-size: 13.5px;
   white-space: nowrap;
   cursor: pointer;
@@ -346,7 +347,7 @@
   color: var(--pf-cta-ink);
 }
 .map-next:hover {
-  transform: translateY(-1px) scale(1.02);
+  transform: translateY(-1px);
 }
 
 .map-stack {
@@ -415,7 +416,7 @@
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
   overflow: hidden;
-  font-weight: 800;
+  font-weight: 600;
   font-size: 14px;
   line-height: 1.15;
   letter-spacing: -0.01em;
@@ -479,7 +480,7 @@
   border-radius: 999px;
   background: var(--pf-card);
   font-size: 11px;
-  font-weight: 800;
+  font-weight: 600;
   color: var(--pf-muted);
 }
 
@@ -569,7 +570,7 @@
 .map-unplaced-title {
   flex: none;
   font-size: 12px;
-  font-weight: 800;
+  font-weight: 600;
   color: var(--pf-muted);
 }
 .map-unplaced-dots {
@@ -620,7 +621,7 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-weight: 800;
+  font-weight: 600;
   font-size: 16px;
   letter-spacing: -0.01em;
 }
@@ -674,7 +675,7 @@
 }
 .map-toasts {
   position: absolute;
-  top: 18px;
+  top: calc(var(--hud-top) + 4px);
   left: 50%;
   display: grid;
   justify-items: center;
@@ -693,7 +694,7 @@
   border-radius: 999px;
   background: var(--pf-card);
   box-shadow: var(--pf-btn-shadow), 0 14px 30px -14px var(--map-shade);
-  font-weight: 700;
+  font-weight: 600;
   text-align: center;
   animation: map-drop 0.2s var(--pf-ease);
 }
@@ -751,7 +752,7 @@
   color: var(--pf-muted);
 }
 .map-prompt-who b {
-  font-weight: 800;
+  font-weight: 600;
   color: var(--pf-ink);
 }
 .map-prompt-close {
@@ -770,7 +771,7 @@
 }
 .map-prompt h3 {
   margin: 10px 0 0;
-  font: 800 17px/1.25 var(--pf-font);
+  font: 600 17px/1.25 var(--pf-font);
   letter-spacing: -0.01em;
 }
 .map-prompt p {
@@ -804,7 +805,7 @@
   padding: 0 4px;
   border: 0;
   background: none;
-  font-weight: 700;
+  font-weight: 600;
   font-size: 13px;
   cursor: pointer;
 }
@@ -849,7 +850,442 @@
   border: 2.5px solid var(--pf-accent);
   background: var(--pf-card);
   color: var(--pf-accent);
-  font: 800 10px/1 var(--pf-font);
+  font: 600 10px/1 var(--pf-font);
   pointer-events: none;
   filter: drop-shadow(0 2px 3px var(--map-shade));
+}
+
+
+/* =============================================================================================
+   Map tab layout (2026-11-19): a big canvas (the island, or one floor's plan) on the left; the
+   floor directory and "find someone" on the right. These rules come last and win.
+   ============================================================================================= */
+.map-root {
+  grid-template-columns: minmax(0, 1fr) minmax(300px, 340px);
+  grid-template-rows: minmax(0, 1fr) auto;
+  gap: 12px 16px;
+}
+.map-canvas {
+  position: relative;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  min-height: 0;
+  border-radius: var(--pf-r-lg);
+  background: var(--pf-card);
+  box-shadow: var(--pf-card-shadow);
+  overflow: hidden;
+}
+.map-canvas-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--pf-line);
+}
+.map-seg {
+  display: inline-flex;
+  padding: 2px;
+  border-radius: 8px;
+  background: var(--pf-card-2);
+  box-shadow: inset 0 0 0 1px var(--pf-line);
+}
+.map-seg button {
+  height: 26px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  font-size: 12.5px;
+  font-weight: 500;
+  cursor: pointer;
+}
+.map-root .map-seg button {
+  color: var(--pf-muted);
+}
+.map-root .map-seg button[aria-selected="true"] {
+  background: var(--pf-card);
+  box-shadow: 0 0 0 1px var(--pf-line), 0 1px 2px rgb(16 14 30 / 0.08);
+  color: var(--pf-ink);
+}
+.map-canvas-title {
+  font-weight: 600;
+  font-size: 14px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.map-canvas-meta {
+  font-size: 12.5px;
+  color: var(--pf-muted);
+  white-space: nowrap;
+}
+.map-go {
+  margin-left: auto;
+  height: 28px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 8px;
+  font-size: 12.5px;
+  font-weight: 500;
+  cursor: pointer;
+}
+.map-root .map-go {
+  background: var(--pf-accent);
+  color: #fff;
+}
+.map-go:hover {
+  filter: brightness(0.94);
+}
+.map-canvas-body {
+  position: relative;
+  min-height: 0;
+  display: grid;
+}
+.map-canvas-body > .map-island {
+  border-radius: 0;
+  box-shadow: none;
+}
+.map-canvas .map-legend {
+  left: auto;
+  right: 10px;
+  bottom: 10px;
+  gap: 2px;
+  padding: 4px 8px;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--pf-card) 90%, transparent);
+  box-shadow: 0 0 0 1px var(--pf-line);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+.map-canvas .map-legend li {
+  height: 22px;
+  padding: 0 6px 0 4px;
+  background: none;
+  font-size: 11.5px;
+  font-weight: 500;
+  color: var(--pf-muted);
+}
+/* Island pins: quiet labels, not stickers. */
+.map-pin {
+  height: 26px;
+  padding: 0 10px;
+  border-radius: 7px;
+  box-shadow: 0 0 0 1px var(--pf-line), 0 2px 6px -2px rgb(16 14 30 / 0.25);
+  font-size: 12.5px;
+  font-weight: 600;
+}
+.map-pin:hover {
+  scale: none;
+  background: var(--pf-card-2);
+}
+.map-pin-count {
+  padding: 2px 6px 2px 4px;
+  margin-right: -4px;
+  border-radius: 5px;
+  font-size: 12px;
+}
+
+/* --- Floor plan --------------------------------------------------------------------------------- */
+.fp {
+  display: grid;
+  place-items: center;
+  min-height: 0;
+  padding: 14px 14px 46px;
+  background:
+    radial-gradient(circle, color-mix(in srgb, var(--pf-ink) 8%, transparent) 1px, transparent 1.2px) 0 0 / 18px 18px,
+    var(--pf-sky);
+  container-type: size;
+}
+.fp-square {
+  position: relative;
+  width: min(100cqw, 100cqh);
+  aspect-ratio: 1;
+}
+.fp-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.fp-floor {
+  fill: var(--pf-card);
+  stroke: none;
+}
+.fp-glass {
+  fill: none;
+  stroke: color-mix(in srgb, #6d97c4 70%, var(--pf-ink));
+  stroke-width: 0.16;
+  stroke-linejoin: round;
+}
+.fp-furn {
+  fill: color-mix(in srgb, var(--pf-ink) 9%, var(--pf-card));
+  stroke: color-mix(in srgb, var(--pf-ink) 22%, transparent);
+  stroke-width: 0.04;
+}
+.fp-wall {
+  fill: color-mix(in srgb, var(--pf-ink) 55%, var(--pf-card));
+}
+.fp-wall.is-glass,
+.fp-wall.is-partition {
+  fill: color-mix(in srgb, #6d97c4 45%, var(--pf-card));
+}
+.fp-core {
+  fill: color-mix(in srgb, var(--pf-ink) 70%, var(--pf-card));
+}
+.fp-seat {
+  fill: none;
+  stroke: color-mix(in srgb, var(--pf-accent) 45%, transparent);
+  stroke-width: 0.06;
+}
+.fp-pins {
+  position: absolute;
+}
+.fp-pins .map-dot[data-face] {
+  width: clamp(22px, 5.2cqmin, 32px);
+  border-radius: 50%;
+}
+.fp-tag {
+  position: absolute;
+  left: 50%;
+  translate: -50% 0;
+  padding: 2px 7px;
+  border-radius: 5px;
+  background: color-mix(in srgb, var(--pf-card) 92%, transparent);
+  box-shadow: 0 0 0 1px var(--pf-line);
+  font-size: 10.5px;
+  font-weight: 500;
+  color: var(--pf-muted);
+  white-space: nowrap;
+  pointer-events: none;
+}
+.fp-tag-lift {
+  top: -2px;
+}
+.fp-tag-front {
+  bottom: -26px;
+}
+
+/* --- Dots: sticker faces now; a steady ring (no pulse) for who needs you ------------------------ */
+.map-dot[data-face] {
+  border-radius: 50%;
+}
+.map-dot[data-face] .hub-face {
+  width: 100%;
+  height: 100%;
+}
+.map-dot[data-face][data-state="needs_you"] .hub-face,
+.map-dot[data-face][data-state="stuck"] .hub-face {
+  box-shadow: none;
+}
+.map-dot[data-face][data-state="needs_you"] .hub-face::before {
+  box-shadow: 0 0 0 2px var(--map-needs);
+}
+.map-dot[data-face][data-state="stuck"] .hub-face::before {
+  box-shadow: 0 0 0 2px var(--map-stuck);
+}
+.map-dot[data-state="needs_you"]::after {
+  display: none;
+  animation: none;
+}
+.map-dot:hover,
+.map-dot:focus-visible {
+  scale: 1.12;
+}
+
+/* --- Side: header, floors, people --------------------------------------------------------------- */
+.map-side {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow-y: auto;
+  padding-right: 2px;
+}
+.map-side-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 2px 2px 10px;
+}
+.map-side .map-tower-title {
+  font: 600 15px/1.2 var(--pf-font);
+}
+.map-side .map-tower-sub {
+  margin: 4px 0 0;
+  font-size: 12.5px;
+  font-weight: 400;
+}
+.map-next {
+  height: 30px;
+  padding: 0 6px 0 10px;
+  gap: 6px;
+  border-radius: 8px;
+  font-size: 12.5px;
+  font-weight: 500;
+}
+.map-next:hover {
+  transform: none;
+  background: var(--pf-card-2);
+}
+.map-next[data-waiting] {
+  background: var(--pf-accent);
+  box-shadow: none;
+}
+.map-next[data-waiting]:hover {
+  background: color-mix(in srgb, var(--pf-accent) 88%, #000);
+}
+.map-side-title {
+  margin: 10px 2px 6px;
+  font: 500 11px/1 var(--pf-font);
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--pf-faint, var(--pf-muted));
+}
+.map-floors,
+.map-people {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-radius: var(--pf-r);
+  background: var(--pf-card);
+  box-shadow: var(--pf-card-shadow);
+  overflow: hidden;
+}
+.map-floors,
+.map-people,
+.map-find,
+.map-side-head {
+  flex: none;
+}
+.map-floors > li + li,
+.map-people > li + li {
+  border-top: 1px solid var(--pf-line);
+}
+.map-floor-row,
+.map-person {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 44px;
+  padding: 6px 10px;
+  border: 0;
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+}
+.map-root .map-floor-row,
+.map-root .map-person {
+  color: var(--pf-ink);
+}
+.map-floor-row:hover,
+.map-person:hover {
+  background: color-mix(in srgb, var(--pf-ink) 3%, transparent);
+}
+.map-floor-row[data-selected] {
+  background: color-mix(in srgb, var(--pf-accent) 7%, var(--pf-card));
+  box-shadow: inset 2px 0 0 var(--pf-accent);
+}
+.map-level {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 28px;
+  height: 24px;
+  border-radius: 6px;
+  background: var(--pf-card-2);
+  box-shadow: inset 0 0 0 1px var(--pf-line);
+  font: 600 12px/1 var(--pf-font);
+  font-variant-numeric: tabular-nums;
+}
+.map-floor-row[data-selected] .map-level {
+  background: var(--pf-accent);
+  box-shadow: none;
+  color: #fff;
+}
+.map-floor-main,
+.map-person-main {
+  display: grid;
+  gap: 2px;
+  flex: 1;
+  min-width: 0;
+}
+.map-floor-label-text,
+.map-person-name {
+  font-size: 13.5px;
+  font-weight: 500;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.map-floor-sub,
+.map-person-sub {
+  font-size: 12px;
+  color: var(--pf-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.map-floor-sub b {
+  font-weight: 500;
+  color: var(--pf-warn);
+}
+.map-faces {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+}
+.map-faces .hub-face + .hub-face {
+  margin-left: -6px;
+}
+.map-faces-more {
+  margin-left: 4px;
+  font-size: 11.5px;
+  color: var(--pf-muted);
+}
+.map-find {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  height: 32px;
+  margin-bottom: 8px;
+  padding: 0 10px;
+  border-radius: 8px;
+  background: var(--pf-card);
+  box-shadow: 0 0 0 1px var(--pf-line-strong, var(--pf-line));
+  color: var(--pf-muted);
+}
+.map-find:focus-within {
+  box-shadow: 0 0 0 1px var(--pf-accent), 0 0 0 4px color-mix(in srgb, var(--pf-accent) 14%, transparent);
+}
+.hub-screen .map-find input {
+  flex: 1;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  font-size: 13px;
+}
+.hub-screen .map-find input:focus {
+  box-shadow: none;
+}
+.map-person[data-dimmed] {
+  opacity: 0.6;
+}
+.map-people-none {
+  padding: 14px;
+  font-size: 12.5px;
+  color: var(--pf-muted);
+}
+.map-keys {
+  padding: 4px 0 0;
+  background: none;
+}
+
+@media (max-width: 1100px) {
+  .map-root {
+    grid-template-columns: minmax(0, 1fr) 280px;
+  }
 }

@@ -9,7 +9,7 @@ import type { MapPoint, MapState } from "./mapModel";
 import { StateSign } from "./StateSign";
 
 /** The drawing itself. It never changes, so it renders once. */
-const IslandArtwork = memo(function IslandArtwork() {
+export const IslandArtwork = memo(function IslandArtwork() {
   const art = islandArt();
   return (
     <svg className="map-art" viewBox={`0 0 ${ART_SIZE} ${ART_SIZE}`} aria-hidden>

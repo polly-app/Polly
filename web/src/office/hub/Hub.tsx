@@ -96,27 +96,18 @@ export function HubOverlay() {
   }, [ui.open]);
 
   const chief = chiefOf(data.agents);
-  const needs = data.approvals.length;
+  // The chat screens (the Chief's tab, or someone opened from People) bring their own header.
+  const chatId = ui.tab === "chief" ? (chief?.id ?? null) : ui.tab === "people" ? ui.chatAgentId : null;
+  const closeButton = (
+    <button type="button" className="hub-close" tabIndex={-1} onClick={() => hubUi.close()} aria-label="Close the tablet">
+      Close <kbd className="hub-kbd">Esc</kbd>
+    </button>
+  );
 
   return (
     <div className="hub-root" data-theme={theme}>
       <div className="hub-hud pf">
-        {!ui.open && (
-          <button
-            type="button"
-            className="hub-button"
-            tabIndex={-1}
-            aria-label={needs ? `Open your tablet, ${needs} waiting for you` : "Open your tablet"}
-            onClick={(e) => {
-              hubUi.open(needs ? "needs" : undefined);
-              e.currentTarget.blur();
-            }}
-          >
-            <TabletGlyph />
-            Tablet <kbd className="hub-kbd">Tab</kbd>
-            {needs > 0 && <span className="hub-badge">{needs}</span>}
-          </button>
-        )}
+        {/* The tablet's button lives in the HUD's dock (explore/Hud.tsx). */}
         {!ui.open && ui.nearDesk && (
           <div className="hub-hint" aria-live="polite">
             <kbd className="hub-kbd">E</kbd> Open your tablet
@@ -127,40 +118,46 @@ export function HubOverlay() {
 
       <DeviceStage open={ui.open} onDismiss={() => hubUi.close()}>
             <div className="hub-screen pf" ref={screen} tabIndex={-1}>
-              <header className="hub-bar">
-                <ScreenTitle />
-                <div className="hub-bar-end">
-                  {status.source === "fake" && <span className="hub-chip" title="No backend answered, so this is built-in sample data.">Demo data</span>}
-                  {status.source === "backend" && !status.online && <span className="hub-chip is-warn">Reconnecting</span>}
-                  <button type="button" className="hub-close" tabIndex={-1} onClick={() => hubUi.close()}>
-                    Close <kbd className="hub-kbd">Esc</kbd>
-                  </button>
+              <aside className="hub-side">
+                <div className="hub-brand">
+                  <img src="./brand/app-icon.png" alt="" draggable={false} />
+                  Polly
                 </div>
-              </header>
-              <main className="hub-body">
-                {status.source === "connecting" ? (
-                  <p className="hub-empty">Connecting…</p>
-                ) : ui.tab === "people" ? (
-                  ui.chatAgentId ? (
-                    <ChatPane key={ui.chatAgentId} agentId={ui.chatAgentId} onBack={() => hubUi.back()} />
-                  ) : (
-                    <PeopleTab />
-                  )
-                ) : ui.tab === "needs" ? (
-                  <NeedsYouTab />
-                ) : ui.tab === "chief" ? (
-                  chief ? (
-                    <ChatPane key={chief.id} agentId={chief.id} />
-                  ) : (
-                    <p className="hub-empty">The Chief of Staff is not here yet.</p>
-                  )
-                ) : ui.tab === "settings" ? (
-                  <SettingsTab />
-                ) : (
-                  <SlotTab slot={ui.tab} />
+                <TabDock />
+                <div className="hub-side-foot">
+                  {status.source === "fake" && (
+                    <p className="hub-status" title="No backend answered, so this is built-in sample data.">
+                      Demo data
+                    </p>
+                  )}
+                  {status.source === "backend" && !status.online && <p className="hub-status is-warn">Reconnecting…</p>}
+                </div>
+              </aside>
+              <section className="hub-main" data-chat={chatId ? "" : undefined}>
+                {!chatId && (
+                  <header className="hub-bar">
+                    <ScreenTitle />
+                    {closeButton}
+                  </header>
                 )}
-              </main>
-              <TabDock />
+                <main className="hub-body" data-tab={ui.tab}>
+                  {status.source === "connecting" ? (
+                    <p className="hub-empty">Connecting…</p>
+                  ) : chatId ? (
+                    <ChatPane key={chatId} agentId={chatId} onBack={ui.tab === "people" ? () => hubUi.back() : undefined} actions={closeButton} />
+                  ) : ui.tab === "people" ? (
+                    <PeopleTab />
+                  ) : ui.tab === "needs" ? (
+                    <NeedsYouTab />
+                  ) : ui.tab === "chief" ? (
+                    <p className="hub-empty">The Chief of Staff is not here yet.</p>
+                  ) : ui.tab === "settings" ? (
+                    <SettingsTab />
+                  ) : (
+                    <SlotTab slot={ui.tab} />
+                  )}
+                </main>
+              </section>
               <ComputerLayer />
               <DepartmentLayer />
             </div>
@@ -169,11 +166,3 @@ export function HubOverlay() {
   );
 }
 
-function TabletGlyph() {
-  return (
-    <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden>
-      <rect x="3" y="5" width="18" height="14" rx="3" fill="none" stroke="currentColor" strokeWidth="2" />
-      <path d="M7 10h6M7 14h9" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
-    </svg>
-  );
-}

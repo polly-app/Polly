@@ -10,7 +10,7 @@
   place-items: center;
   /* Just a sliver of the world around the iPad: the tablet takes as much of the window as it
      can. motion.ts (guessLayout) mirrors this margin. */
-  padding: 16px;
+  padding: max(16px, var(--hud-top)) 16px 16px;
   box-sizing: border-box;
   container-type: size;
   perspective-origin: 50% 50%;
@@ -43,14 +43,14 @@
 /* The DOM screen's rest rectangle, as large as the window allows. Its shape follows the window
    between 16:10 and 4:3, so a wide window is not left with empty sides. The bezel and body are
    drawn in 3D around it, 2.53% of the screen's width on every side (BEZEL / SCREEN_W):
-   - width: the window's width less both bezels (/ 1.0506), and no wider than 16:10 allows at
-     the window's height (1.6 / (1 + 1.6 * 0.0506) = 1.4808);
+   - width: the window's width less both bezels (/ 1.0506), and no wider than 7:4 allows at
+     the window's height (1.75 / (1 + 1.75 * 0.0506) = 1.6076);
    - height: the window's height less both bezels, and no taller than 4:3.
    motion.ts (guessLayout) mirrors this. */
 .hub-device {
   position: relative;
   box-sizing: border-box;
-  --hub-screen-w: min(100cqw / 1.0506, 100cqh * 1.4808);
+  --hub-screen-w: min(100cqw / 1.0506, 100cqh * 1.6076);
   width: var(--hub-screen-w);
   height: min(100cqh - var(--hub-screen-w) * 0.0506, var(--hub-screen-w) * 0.75);
   transform-origin: 50% 50%;

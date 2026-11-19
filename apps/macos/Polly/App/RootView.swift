@@ -30,6 +30,9 @@ struct RootView: View {
                 .sharedBackgroundVisibility(.hidden)
             }
             .toolbarBackgroundVisibility(.hidden, for: .windowToolbar)
+            // Full screen: the office takes the whole screen; the toolbar slides in when the
+            // pointer reaches the top (no opaque strip above the world).
+            .windowToolbarFullScreenVisibility(.onHover)
             .navigationTitle("")
             .tint(Brand.purple)
     }

@@ -3,7 +3,7 @@
 
 .vc-wrap {
   position: absolute;
-  top: 52px;
+  top: calc(var(--hud-top) + 38px);
   left: 50%;
   transform: translateX(-50%);
   z-index: 30;
@@ -11,7 +11,7 @@
   flex-direction: column;
   align-items: center;
   gap: 6px;
-  font: 800 12px/1 "Urbanist", ui-rounded, -apple-system, system-ui, sans-serif;
+  font: 600 12px/1 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", system-ui, sans-serif;
 }
 
 .vc-pill {
@@ -148,7 +148,7 @@
   border-radius: 14px;
   background: color-mix(in srgb, var(--polly-white) 94%, transparent);
   color: var(--polly-ink);
-  font: 800 12px/1.15 "Urbanist", ui-rounded, -apple-system, system-ui, sans-serif;
+  font: 600 12px/1.15 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", system-ui, sans-serif;
   text-align: center;
   box-shadow: 0 0 0 2px var(--polly-lilac), 0 8px 14px -7px rgb(70 55 190 / 0.5);
 }
@@ -185,5 +185,13 @@
   border-radius: 999px;
   background: color-mix(in srgb, var(--polly-white) 92%, transparent);
   color: var(--polly-ink);
-  font: 800 12px/1 "Urbanist", ui-rounded, -apple-system, system-ui, sans-serif;
+  font: 600 12px/1 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", system-ui, sans-serif;
+}
+
+/* No status dots (owner, 2026-11-19): connecting dims the pill; the mic button says the rest. */
+.vc-dot {
+  display: none;
+}
+.vc-pill[data-status="connecting"] {
+  opacity: 0.7;
 }

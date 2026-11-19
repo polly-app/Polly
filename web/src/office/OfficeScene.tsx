@@ -45,6 +45,10 @@ import { PresenceSender, RemotePeople } from "./multiplayer/RemotePeople";
 import { MicControls, VoiceRuntime } from "./voice/MicControls";
 import { GameHud } from "./games/GameHud";
 import { GameLayer } from "./games/GameLayer";
+import { Cinematic } from "./intro/Cinematic";
+import { IntroOverlay } from "./intro/IntroOverlay";
+import { IntroWarmup } from "./intro/IntroWarmup";
+import { useIntro } from "./intro/introStore";
 
 // The interior's development panel exists only in development: in a production build the condition
 // is false at build time, so the dynamic import and the module are dropped.
@@ -107,9 +111,11 @@ function IslandWorld() {
   const availability = useAvailability();
   const flying = useFlying();
   const inside = useInterior().active;
+  const intro = useIntro();
   // The orbit camera runs in world view (once the fly-out has landed), and until the player has
   // loaded. It stays mounted so its state survives the trip; the explorer moves its target.
-  const orbit = availability !== "ready" || (mode === "world" && !flying);
+  // Behind the title screen the cinematic has the camera instead.
+  const orbit = intro !== "menu" && intro !== "loading" && (availability !== "ready" || (mode === "world" && !flying));
   return (
     <>
       <color attach="background" args={[HAZE]} />
@@ -165,6 +171,8 @@ function IslandWorld() {
             maxPolarAngle={inside ? DOLLHOUSE.maxPolarAngle : 1.52}
       />
       <CameraBounds controls={controls} />
+      <Cinematic />
+      <IntroWarmup />
       <LabelLayer />
     </>
   );
@@ -172,6 +180,7 @@ function IslandWorld() {
 
 export function OfficeScene() {
   const dpr = useAdaptiveDpr();
+  const intro = useIntro();
   // The app hides the office behind other pages; stop rendering then.
   const [visible, setVisible] = useState(true);
   useEffect(
@@ -208,24 +217,29 @@ export function OfficeScene() {
         <MapScene />
         <PerfProbe />
       </Canvas>
-      <Hud />
-      <Tablet />
-      <AgentsLayer />
-      <HubOverlay />
-      <TeamsPanel />
-      <MapOverlay />
-      <DepartmentHint />
-      <PresenceChip />
-      <VoiceRuntime />
-      <MicControls />
-      <JoinPrompt />
-      <GameHud />
+      {/* The world's own UI waits behind the title screen (hidden, still mounted so the stores
+          connect while the menu is up). */}
+      <div className="office-ui" data-hidden={intro !== "done" || undefined}>
+        <Hud />
+        <Tablet />
+        <AgentsLayer />
+        <HubOverlay />
+        <TeamsPanel />
+        <MapOverlay />
+        <DepartmentHint />
+        <PresenceChip />
+        <VoiceRuntime />
+        <MicControls />
+        <JoinPrompt />
+        <GameHud />
+        {DevPanel && (
+          <Suspense fallback={null}>
+            <DevPanel />
+          </Suspense>
+        )}
+      </div>
+      <IntroOverlay />
       <PerfRoot />
-      {DevPanel && (
-        <Suspense fallback={null}>
-          <DevPanel />
-        </Suspense>
-      )}
     </div>
   );
 }

@@ -1,14 +1,14 @@
-/* The user's tablet and its HUD bits, in the Sticker + Puffy look (ui/puffy.css).
-   Colours come from the --polly-* and --pf-* tokens only. The Halloween theme swaps the
-   --pf-* tokens; nothing here has its own dark rules. */
+/* The user's tablet and its HUD bits. A work app on a tablet: a sidebar of sections, a header,
+   and content on a calm neutral page. Colours come from the --pf-* tokens (ui/puffy.css); the
+   Halloween theme swaps those, so nothing here has its own dark rules. */
 .hub-root {
   --hub-accent: var(--polly-purple);
   --hub-ink: var(--polly-white);
-  --hub-font: "Urbanist", ui-rounded, "SF Pro Rounded", -apple-system, system-ui, sans-serif;
+  --hub-font: var(--pf-font, -apple-system, BlinkMacSystemFont, system-ui, sans-serif);
   position: absolute;
   inset: 0;
   pointer-events: none;
-  font: 500 14px/1.4 var(--hub-font);
+  font: 400 14px/1.45 var(--hub-font);
   color: var(--hub-ink);
 }
 /* Zero specificity so each button rule below sets its own weight and colour. */
@@ -20,107 +20,87 @@
 .hub-kbd {
   display: inline-grid;
   place-items: center;
-  min-width: 20px;
-  height: 20px;
-  padding: 0 5px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 4px;
   box-sizing: border-box;
-  border-radius: 6px;
-  background: var(--pf-card-2, color-mix(in srgb, var(--polly-white) 14%, transparent));
-  box-shadow: inset 0 -2px 0 var(--pf-line, transparent);
+  border-radius: 4px;
+  background: var(--pf-card-2, rgb(255 255 255 / 0.14));
+  box-shadow: inset 0 -1px 0 var(--pf-line, transparent);
   color: var(--pf-muted, inherit);
-  font: 800 11px/1 var(--hub-font);
+  font: 500 11px/1 var(--hub-font);
 }
 .hub-badge {
   display: inline-grid;
   place-items: center;
-  min-width: 20px;
-  height: 20px;
-  padding: 0 6px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
   box-sizing: border-box;
   border-radius: 999px;
   background: var(--pf-accent, var(--polly-purple));
-  box-shadow: inset 0 2px 0 rgb(255 255 255 / 0.4);
   color: var(--polly-white);
-  font: 800 12px/1 var(--hub-font);
+  font: 600 11px/1 var(--hub-font);
   font-variant-numeric: tabular-nums;
 }
 
-/* --- HUD: the button, the desk hint, the voice pill (white puffy pills) ---------------------- */
+/* --- HUD: the desk hint and the voice pill ----------------------------------------------------- */
 .hub-hud > * {
   pointer-events: auto;
 }
 .is-mouse-looking .hub-hud > * {
   pointer-events: none;
 }
-.hub-button,
 .hub-hint,
 .hub-voice {
   position: absolute;
   display: flex;
   align-items: center;
   gap: 9px;
-  height: 44px;
+  height: 36px;
   box-sizing: border-box;
-  padding: 0 16px;
+  padding: 0 14px;
   border: 0;
-  border-radius: 999px;
-  background: var(--pf-card);
-  box-shadow: var(--pf-btn-shadow), 0 12px 28px -12px rgb(26 20 70 / 0.45);
+  border-radius: 10px;
+  background: rgb(255 255 255 / 0.88);
+  backdrop-filter: blur(20px) saturate(170%);
+  -webkit-backdrop-filter: blur(20px) saturate(170%);
+  box-shadow: 0 0 0 1px var(--pf-line), 0 12px 32px -12px rgb(16 14 30 / 0.35);
   color: var(--pf-ink);
-  font-weight: 700;
+  font-weight: 500;
   user-select: none;
   -webkit-user-select: none;
 }
-.hub-button {
-  bottom: 138px;
-  right: 18px;
-  padding-left: 8px;
-  transition: transform 0.14s var(--pf-ease);
-}
-.hub-root .hub-button {
-  color: var(--pf-ink);
-}
-.hub-button svg {
-  box-sizing: content-box;
-  padding: 7px;
-  border-radius: 50%;
-  background: var(--pf-cta);
-  box-shadow: var(--pf-go-shadow);
-  color: var(--pf-cta-ink);
-}
-.hub-button:hover {
-  transform: translateY(-1px) scale(1.02);
-}
 .hub-hint {
   left: 50%;
-  bottom: 118px;
+  bottom: 84px;
   transform: translateX(-50%);
-  padding-left: 12px;
+  padding-left: 9px;
 }
 .hub-voice {
-  top: 84px;
+  top: calc(var(--hud-top) + 44px);
   left: 50%;
   transform: translateX(-50%);
   max-width: min(560px, calc(100% - 320px));
   height: auto;
-  min-height: 44px;
-  padding: 6px 8px 6px 16px;
+  min-height: 40px;
+  padding: 5px 6px 5px 12px;
   z-index: 3;
 }
+/* Voice status: a mic glyph that takes the state's colour (no dots). */
 .hub-voice-dot {
   flex: none;
-  width: 10px;
-  height: 10px;
-  border-radius: 999px;
-  background: var(--polly-blue);
+  width: 16px;
+  height: 16px;
+  background: var(--pf-muted);
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round'%3E%3Crect x='9' y='3' width='6' height='11' rx='3'/%3E%3Cpath d='M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round'%3E%3Crect x='9' y='3' width='6' height='11' rx='3'/%3E%3Cpath d='M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21'/%3E%3C/svg%3E") center / contain no-repeat;
 }
 .hub-voice[data-status="listening"] .hub-voice-dot {
   background: var(--pf-accent);
-  animation: hub-pulse 1.2s ease-in-out infinite;
 }
 .hub-voice[data-status="speaking"] .hub-voice-dot {
   background: var(--pf-good);
-  animation: hub-pulse 0.6s ease-in-out infinite;
 }
 .hub-voice[data-status="error"] .hub-voice-dot {
   background: var(--pf-bad);
@@ -133,7 +113,6 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-weight: 500;
   font-size: 12px;
   color: var(--pf-muted);
 }
@@ -142,35 +121,24 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  height: 32px;
-  padding: 0 12px;
+  height: 28px;
+  padding: 0 10px;
   border: 0;
-  border-radius: 999px;
+  border-radius: 7px;
   background: var(--pf-card-2);
-  font-weight: 700;
-}
-@keyframes hub-pulse {
-  50% {
-    transform: scale(1.5);
-    opacity: 0.55;
-  }
+  font-weight: 500;
 }
 
-/* --- The tablet ------------------------------------------------------------------------------ */
+/* --- The tablet -------------------------------------------------------------------------------- */
 /* The backdrop and the device wrapper live in device/device.css (the 3D iPad). */
 
-/* --- Screen (Sticker + Puffy) -------------------------------------------------------------- */
-/* The screen and the HUD carry `pf`, so everything below reads the --pf-* tokens from
-   ui/puffy.css. The Halloween theme swaps those tokens; nothing here needs its own dark rules. */
+/* --- Screen: sidebar | main -------------------------------------------------------------------- */
 .hub-screen {
-  --hub-screen-bg: linear-gradient(
-    180deg,
-    color-mix(in srgb, var(--polly-lilac) 70%, var(--polly-blue)) 0%,
-    color-mix(in srgb, var(--polly-lilac) 60%, var(--polly-white)) 42%,
-    color-mix(in srgb, var(--polly-lilac) 14%, var(--polly-white)) 100%
-  );
+  --hub-screen-bg: var(--pf-sky);
+  --hub-side-bg: color-mix(in srgb, var(--pf-card-2) 70%, var(--pf-card));
+  position: relative;
   display: grid;
-  grid-template-rows: auto minmax(0, 1fr) auto;
+  grid-template-columns: 216px minmax(0, 1fr);
   height: 100%;
   min-height: 0;
   border-radius: 23px;
@@ -180,351 +148,416 @@
   color: var(--pf-ink);
 }
 [data-theme="halloween"] .hub-screen {
-  --hub-screen-bg: var(--pf-sky);
+  --hub-side-bg: var(--pf-card);
 }
 .hub-screen .hub-kbd {
   background: var(--pf-card-2);
   border: 0;
-  box-shadow: inset 0 -2px 0 var(--pf-line);
+  box-shadow: inset 0 -1px 0 var(--pf-line);
   color: var(--pf-muted);
 }
 
-/* Header: the big title on the left, status and Close on the right. */
+/* Sidebar. */
+.hub-side {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-height: 0;
+  padding: 22px 12px 16px;
+  background: var(--hub-side-bg);
+  border-right: 1px solid var(--pf-line);
+}
+.hub-brand {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 8px 18px 4px;
+  font: 700 17px/1 var(--pf-display);
+  letter-spacing: -0.02em;
+  color: var(--pf-ink);
+}
+/* The app icon; its PNG carries the macOS icon grid's clear margin, so it is drawn larger. */
+.hub-brand img {
+  width: 40px;
+  height: 40px;
+  margin: -6px -4px -6px -4px;
+  user-select: none;
+  -webkit-user-drag: none;
+}
+.hub-tabs {
+  display: grid;
+  gap: 2px;
+}
+.hub-tab {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 36px;
+  padding: 0 8px 0 10px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  text-align: left;
+  font-weight: 500;
+  transition: background-color 0.12s var(--pf-ease), color 0.12s;
+}
+.hub-root .hub-tab {
+  color: var(--pf-muted);
+}
+.hub-tab svg {
+  flex: none;
+}
+.hub-tab-label {
+  flex: 1;
+  min-width: 0;
+}
+.hub-tab .hub-kbd {
+  opacity: 0;
+  transition: opacity 0.12s;
+}
+.hub-tab:hover {
+  background: color-mix(in srgb, var(--pf-ink) 5%, transparent);
+}
+.hub-root .hub-tab:hover {
+  color: var(--pf-ink);
+}
+.hub-tab:hover .hub-kbd,
+.hub-tab[aria-selected="true"] .hub-kbd {
+  opacity: 1;
+}
+.hub-root .hub-tab[aria-selected="true"] {
+  background: var(--pf-card);
+  box-shadow: var(--pf-btn-shadow);
+  color: var(--pf-ink);
+}
+.hub-tab[aria-selected="true"] svg {
+  color: var(--pf-accent);
+}
+.hub-side-foot {
+  margin-top: auto;
+  padding: 0 10px;
+}
+.hub-status {
+  margin: 0;
+  font-size: 12px;
+  color: var(--pf-muted);
+}
+.hub-status.is-warn {
+  color: var(--pf-warn);
+}
+
+/* Main: header and the scrolling body. */
+.hub-main {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  min-width: 0;
+  min-height: 0;
+}
 .hub-bar {
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
   gap: 16px;
-  padding: 24px 28px 10px;
+  padding: 26px 32px 18px;
 }
 .hub-title {
   min-width: 0;
 }
-.hub-mega {
-  font-size: 46px;
+.hub-h1 {
+  margin: 0;
+  font: 700 26px/1.15 var(--pf-display);
+  letter-spacing: -0.024em;
   color: var(--pf-ink);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.hub-sub {
-  margin: 8px 0 0;
-  font-size: 15px;
-  font-weight: 600;
-  color: var(--pf-muted);
-}
-.hub-bar-end {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  flex: none;
-  padding-top: 4px;
-}
-.hub-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  height: 30px;
-  padding: 0 12px;
-  border-radius: 999px;
-  background: var(--pf-card);
-  box-shadow: var(--pf-btn-shadow);
+/* Kept for anything still using the old class. */
+.hub-mega {
+  font-size: 26px;
   color: var(--pf-ink);
-  font-size: 12.5px;
-  font-weight: 700;
 }
-.hub-chip::before {
-  content: "";
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--pf-hi);
-}
-.hub-chip.is-warn::before {
-  background: var(--pf-warn);
+.hub-sub {
+  margin: 6px 0 0;
+  font-size: 13.5px;
+  color: var(--pf-muted);
 }
 .hub-close {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  height: 40px;
-  padding: 0 16px;
+  flex: none;
+  height: 32px;
+  padding: 0 8px 0 12px;
   border: 0;
-  border-radius: 999px;
+  border-radius: 8px;
   background: var(--pf-card);
   box-shadow: var(--pf-btn-shadow);
-  font-weight: 700;
-  transition: transform 0.14s var(--pf-ease);
+  font-weight: 500;
+  transition: background-color 0.12s;
 }
 .hub-root .hub-close {
   color: var(--pf-ink);
 }
 .hub-close:hover {
-  transform: translateY(-1px);
+  background: var(--pf-card-2);
 }
 .hub-body {
   min-height: 0;
   overflow: auto;
-  padding: 12px 28px 16px;
+  padding: 0 32px 24px;
+}
+/* A chat fills the main column itself (header bar, scrolling column, composer). */
+.hub-main[data-chat] {
+  grid-template-rows: minmax(0, 1fr);
+}
+.hub-main[data-chat] .hub-body {
+  overflow: hidden;
+  padding: 0;
 }
 .hub-empty {
-  margin: 48px auto;
+  margin: 56px auto;
   max-width: 420px;
   text-align: center;
-  font-size: 16px;
-  font-weight: 600;
+  font-size: 14px;
   color: var(--pf-muted);
 }
 .hub-error {
   margin: 0;
-  padding: 10px 14px;
-  border-radius: 16px;
-  background: color-mix(in srgb, var(--pf-bad) 12%, var(--pf-card));
-  color: color-mix(in srgb, var(--pf-bad) 75%, var(--pf-ink));
-  font-weight: 600;
+  padding: 9px 12px;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--pf-bad) 8%, var(--pf-card));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--pf-bad) 22%, transparent);
+  color: color-mix(in srgb, var(--pf-bad) 80%, var(--pf-ink));
+  font-size: 13px;
 }
-
-/* Bottom dock: one white puffy pill holding the tabs; the open tab is a glossy purple pill. */
-.hub-tabs {
-  justify-self: center;
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 4px;
-  max-width: calc(100% - 40px);
-  margin: 4px 0 18px;
-  padding: 5px;
-  border-radius: 999px;
-  background: var(--pf-card);
-  box-shadow: var(--pf-btn-shadow);
-}
-.hub-tab {
+/* Kept for older markup. */
+.hub-chip {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
-  height: 40px;
-  padding: 0 16px;
-  border: 0;
-  border-radius: 999px;
-  background: transparent;
-  font-weight: 700;
-  transition: transform 0.14s var(--pf-ease);
-}
-.hub-root .hub-tab {
-  color: var(--pf-muted);
-}
-.hub-tab:hover {
+  height: 24px;
+  padding: 0 8px;
+  border-radius: 6px;
   background: var(--pf-card-2);
+  color: var(--pf-muted);
+  font-size: 12px;
+  font-weight: 500;
 }
-.hub-root .hub-tab[aria-selected="true"] {
-  background: var(--pf-cta);
-  box-shadow: var(--pf-go-shadow);
-  color: var(--pf-cta-ink);
-}
-.hub-tab[aria-selected="true"] .hub-kbd {
-  background: rgb(255 255 255 / 0.22);
-  box-shadow: none;
-  color: inherit;
-}
-.hub-tab .hub-kbd {
-  opacity: 0.75;
-}
-.hub-tab[aria-selected="true"] .hub-badge {
-  background: var(--pf-card);
-  color: var(--pf-accent);
+.hub-chip.is-warn {
+  color: var(--pf-warn);
 }
 
-/* Faces: a head crop of the character render in a sticker tile (white edge, soft shadow).
-   The renders sit on black, so the tile is ink and `lighten` lets that show through. */
+/* Faces: sticker portraits (Face.tsx). A soft round tile; the cut-out portrait sits in it with a
+   white sticker edge and a soft shadow, and its head pops out over the tile's top edge. The clip
+   keeps the bottom of the portrait (the shoulders) inside the circle. */
 .hub-face {
+  --face: 36px;
+  --edge: 1.5px;
   position: relative;
   flex: none;
   display: inline-block;
-  width: 40px;
-  height: 40px;
-  box-sizing: border-box;
-  border: 3px solid var(--polly-white);
-  border-radius: 14px;
-  overflow: hidden;
-  background: linear-gradient(180deg, var(--polly-ink), color-mix(in srgb, var(--polly-ink) 72%, var(--polly-purple)));
-  box-shadow: 0 6px 12px -6px rgb(70 55 190 / 0.55);
+  width: var(--face);
+  height: var(--face);
+  isolation: isolate;
+}
+.hub-face::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: 50%;
+  background: radial-gradient(circle at 50% 30%, #ffffff 0%, #eceaf4 70%, #e2dfee 100%);
+  box-shadow: inset 0 0 0 1px var(--pf-line);
 }
 .hub-face img {
   position: absolute;
-  left: 50%;
-  top: 0;
-  width: 230%;
-  height: auto;
-  transform: translateX(-50%);
-  mix-blend-mode: lighten;
+  left: 0;
+  /* The portrait is square: lifted so the head clears the tile's top, the face on the centre line. */
+  top: -16%;
+  width: 100%;
+  height: 116%;
+  object-fit: cover;
+  object-position: 50% 0;
+  clip-path: inset(-40% 0 0 0 round 0 0 50% 50%);
+  filter: drop-shadow(var(--edge) 0 0 #fff) drop-shadow(calc(var(--edge) * -1) 0 0 #fff) drop-shadow(0 var(--edge) 0 #fff)
+    drop-shadow(0 calc(var(--edge) * -1) 0 #fff) drop-shadow(0 2px 3px rgb(30 24 70 / 0.28));
   user-select: none;
   -webkit-user-drag: none;
 }
+/* No portrait yet: the old thumbnail (a render on black), shown as a plain round crop. */
+.hub-face[data-fallback] img {
+  top: 0;
+  left: 50%;
+  width: 230%;
+  height: auto;
+  transform: translateX(-50%);
+  clip-path: circle(21.7% at 50% 50%);
+  filter: none;
+}
+.hub-face[data-size="xs"] {
+  --face: 20px;
+  --edge: 1px;
+}
 .hub-face[data-size="sm"] {
-  width: 30px;
-  height: 30px;
-  border-width: 2px;
-  border-radius: 10px;
+  --face: 26px;
+  --edge: 1px;
 }
 .hub-face[data-size="lg"] {
-  width: 64px;
-  height: 64px;
-  border-width: 4px;
-  border-radius: 20px;
-  rotate: -3deg;
+  --face: 46px;
+  --edge: 2px;
+}
+.hub-face[data-size="xl"] {
+  --face: 64px;
+  --edge: 2.5px;
 }
 
-/* --- People ---------------------------------------------------------------------------------- */
+/* --- People: one list, a row per person ------------------------------------------------------- */
 .hub-people {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
-  gap: 16px;
   margin: 0;
-  padding: 6px 4px 12px;
+  padding: 0;
   list-style: none;
-}
-.hub-card {
-  display: grid;
-  grid-template-columns: 64px 1fr auto;
-  grid-template-rows: auto auto;
-  column-gap: 14px;
-  row-gap: 4px;
-  align-items: center;
-  width: 100%;
-  box-sizing: border-box;
-  padding: 14px 16px 14px 14px;
-  border: 0;
   border-radius: var(--pf-r);
   background: var(--pf-card);
   box-shadow: var(--pf-card-shadow);
+  overflow: hidden;
+}
+.hub-people > li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-right: 14px;
+}
+.hub-people > li + li {
+  border-top: 1px solid var(--pf-line);
+}
+.hub-card {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) auto;
+  grid-template-rows: auto auto;
+  column-gap: 14px;
+  row-gap: 3px;
+  align-items: center;
+  flex: 1;
+  min-width: 0;
+  box-sizing: border-box;
+  padding: 12px 8px 12px 16px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
   text-align: left;
-  transition: transform 0.14s var(--pf-ease);
+  transition: background-color 0.12s;
 }
 .hub-root .hub-card {
   color: var(--pf-ink);
 }
-.hub-card:hover {
-  transform: translateY(-2px);
+.hub-people > li:hover {
+  background: color-mix(in srgb, var(--pf-ink) 3%, transparent);
 }
 .hub-card > .hub-face {
   grid-row: 1 / 3;
 }
-.hub-card[data-state="needs_you"] {
-  box-shadow:
-    var(--pf-card-shadow),
-    0 0 0 3px var(--pf-accent);
+.hub-card[data-state="needs_you"] .hub-card-task {
+  color: var(--pf-warn);
 }
 .hub-card-name {
   display: flex;
   align-items: center;
   gap: 8px;
   min-width: 0;
-  font-weight: 800;
-  font-size: 17px;
-  letter-spacing: -0.01em;
+  font-weight: 600;
+  font-size: 14.5px;
+  letter-spacing: -0.006em;
 }
 .hub-role {
-  padding: 3px 8px;
-  border-radius: 999px;
-  background: var(--pf-accent);
-  box-shadow: inset 0 2px 0 rgb(255 255 255 / 0.35);
-  color: var(--pf-cta-ink);
+  padding: 2px 6px;
+  border-radius: 5px;
+  background: var(--pf-card-2);
+  box-shadow: inset 0 0 0 1px var(--pf-line);
+  color: var(--pf-muted);
   font-size: 11px;
-  font-weight: 800;
+  font-weight: 500;
 }
 .hub-card-task {
-  grid-column: 2 / 4;
+  grid-column: 2 / 3;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: 13.5px;
-  font-weight: 500;
+  font-size: 13px;
   color: var(--pf-muted);
 }
+.hub-card > .hub-state {
+  grid-row: 1 / 3;
+  grid-column: 3;
+}
+/* State: a word in a tinted badge. No dots. */
 .hub-state {
+  --state: var(--pf-muted);
   display: inline-flex;
   align-items: center;
-  gap: 7px;
-  height: 26px;
-  padding: 0 11px;
-  border-radius: 999px;
-  background: var(--pf-card-2);
-  color: var(--pf-ink);
+  height: 22px;
+  padding: 0 8px;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--state) 10%, var(--pf-card));
+  color: color-mix(in srgb, var(--state) 85%, var(--pf-ink));
   font-size: 12px;
-  font-weight: 700;
+  font-weight: 500;
   white-space: nowrap;
 }
-.hub-state::before {
-  content: "";
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--polly-blue);
-}
-.hub-state[data-state="working"]::before {
-  background: var(--pf-good);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--pf-good) 22%, transparent);
+.hub-state[data-state="working"] {
+  --state: var(--pf-good);
 }
 .hub-state[data-state="needs_you"] {
-  background: color-mix(in srgb, var(--pf-accent) 14%, var(--pf-card));
+  --state: var(--pf-warn);
 }
-.hub-state[data-state="needs_you"]::before {
-  background: var(--pf-warn);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--pf-warn) 22%, transparent);
+.hub-state[data-state="stuck"] {
+  --state: var(--pf-bad);
 }
-.hub-state[data-state="stuck"]::before {
-  background: var(--pf-bad);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--pf-bad) 22%, transparent);
-}
-.hub-state[data-state="offline"] {
-  color: var(--pf-muted);
-}
-.hub-state[data-state="offline"]::before {
-  background: var(--pf-muted);
+.hub-state[data-state="idle"] {
+  --state: var(--polly-blue);
 }
 
-/* --- Needs you ------------------------------------------------------------------------------- */
+/* --- Needs you --------------------------------------------------------------------------------- */
 .hub-needs {
   display: grid;
   grid-template-rows: minmax(0, 1fr) auto;
-  gap: 14px;
+  gap: 12px;
   height: 100%;
 }
 .hub-needs-list {
   display: grid;
   align-content: start;
-  gap: 14px;
+  gap: 10px;
   min-height: 0;
   overflow: auto;
-  padding: 6px 6px 12px;
+  padding: 2px 2px 12px;
 }
 .hub-need {
-  padding: 18px 20px;
+  padding: 16px 18px;
   border-radius: var(--pf-r);
   background: var(--pf-card);
   box-shadow: var(--pf-card-shadow);
 }
 .hub-need[data-selected="true"] {
   box-shadow:
-    var(--pf-card-shadow),
-    0 0 0 3px var(--pf-accent);
+    0 0 0 1.5px var(--pf-accent),
+    0 10px 24px -14px rgb(16 14 30 / 0.2);
 }
 .hub-need header {
   display: flex;
   align-items: center;
-  gap: 10px;
-  font-size: 13.5px;
+  gap: 8px;
+  font-size: 13px;
 }
 .hub-need-who {
-  font-weight: 800;
+  font-weight: 600;
 }
 .hub-need-kind {
   color: var(--pf-muted);
-  font-weight: 600;
 }
 .hub-need h3 {
   margin: 10px 0 4px;
-  font: 800 19px/1.25 var(--pf-font);
+  font: 600 16px/1.3 var(--pf-font);
   letter-spacing: -0.01em;
 }
 .hub-need p {
@@ -532,51 +565,54 @@
   color: var(--pf-muted);
 }
 
-/* Buttons: allow is the glossy purple pill, everything else a white puffy pill. */
+/* Buttons: allow is the solid accent, everything else a quiet outlined button. */
 .hub-options {
   display: flex;
   flex-wrap: wrap;
-  gap: 10px;
+  gap: 8px;
   margin-top: 14px;
 }
 .hub-option {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  height: 42px;
-  padding: 0 18px;
+  height: 32px;
+  padding: 0 12px;
   border: 0;
-  border-radius: 999px;
+  border-radius: 8px;
   background: var(--pf-card);
   box-shadow: var(--pf-btn-shadow);
-  font-weight: 800;
-  transition: transform 0.14s var(--pf-ease);
+  font-weight: 500;
+  transition: background-color 0.12s;
 }
 .hub-root .hub-option {
   color: var(--pf-ink);
 }
 .hub-option:hover:not(:disabled) {
-  transform: translateY(-1px) scale(1.02);
+  background: var(--pf-card-2);
 }
 .hub-option:active:not(:disabled) {
-  transform: translateY(1px) scale(0.98);
+  transform: translateY(0.5px);
 }
 .hub-root .hub-option.is-allow {
   background: var(--pf-cta);
   box-shadow: var(--pf-go-shadow);
   color: var(--pf-cta-ink);
 }
+.hub-root .hub-option.is-allow:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--pf-cta) 88%, #000);
+}
 .hub-root .hub-option.is-deny {
-  color: color-mix(in srgb, var(--pf-bad) 80%, var(--pf-ink));
+  color: color-mix(in srgb, var(--pf-bad) 85%, var(--pf-ink));
 }
 .hub-option.is-allow .hub-kbd {
-  background: rgb(255 255 255 / 0.22);
+  background: rgb(255 255 255 / 0.2);
   box-shadow: none;
   color: inherit;
 }
 .hub-option[data-focused="true"] {
-  outline: 3px solid var(--pf-accent);
-  outline-offset: 3px;
+  outline: 2px solid var(--pf-accent);
+  outline-offset: 2px;
 }
 .hub-option:disabled {
   opacity: 0.45;
@@ -584,63 +620,55 @@
 }
 .hub-answer {
   display: flex;
-  gap: 10px;
+  gap: 8px;
   margin-top: 14px;
 }
 
-/* Inputs: no border, white, lifted by a soft shadow; a soft purple glow on focus. */
+/* Inputs: white, a hairline edge, an accent ring on focus. */
 .hub-screen input,
 .hub-screen textarea {
   flex: 1;
   min-width: 0;
   box-sizing: border-box;
-  padding: 12px 18px;
+  padding: 8px 12px;
   border: 0;
-  border-radius: 999px;
+  border-radius: 8px;
   background: var(--pf-card);
-  box-shadow: var(--pf-btn-shadow);
+  box-shadow: 0 0 0 1px var(--pf-line-strong, var(--pf-line));
   color: var(--pf-ink);
-  font: 500 15px/1.4 var(--pf-font);
+  font: 400 14px/1.4 var(--pf-font);
   resize: none;
-  transition: box-shadow 0.16s ease;
-}
-.hub-screen textarea {
-  border-radius: 22px;
+  transition: box-shadow 0.12s ease;
 }
 .hub-screen input:focus,
 .hub-screen textarea:focus {
   outline: none;
   box-shadow:
-    var(--pf-btn-shadow),
-    0 0 0 4px color-mix(in srgb, var(--pf-accent) 22%, transparent),
-    0 10px 28px -8px color-mix(in srgb, var(--pf-accent) 55%, transparent);
+    0 0 0 1px var(--pf-accent),
+    0 0 0 4px color-mix(in srgb, var(--pf-accent) 16%, transparent);
 }
 .hub-screen input::placeholder,
 .hub-screen textarea::placeholder {
-  color: var(--pf-muted);
+  color: var(--pf-faint, var(--pf-muted));
 }
 .hub-keys {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px 18px;
+  gap: 6px 16px;
   margin: 0;
-  font-size: 13px;
-  font-weight: 600;
+  font-size: 12px;
   color: var(--pf-muted);
 }
 .hub-needs > .hub-keys {
   justify-self: center;
-  padding: 10px 18px;
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--pf-card) 70%, transparent);
 }
 .hub-keys span {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
+  gap: 4px;
 }
 
-/* --- Chat ------------------------------------------------------------------------------------ */
+/* --- Chat -------------------------------------------------------------------------------------- */
 .hub-chat {
   display: grid;
   grid-template-rows: auto minmax(0, 1fr) auto;
@@ -654,14 +682,14 @@
   display: flex;
   align-items: center;
   gap: 12px;
-  padding: 10px 12px 10px 10px;
+  padding: 10px 12px;
   border-radius: var(--pf-r);
   background: var(--pf-card);
   box-shadow: var(--pf-card-shadow);
 }
 .hub-back {
-  height: 36px;
-  padding: 0 14px;
+  height: 30px;
+  padding: 0 8px 0 10px;
   background: var(--pf-card-2);
   box-shadow: none;
 }
@@ -675,25 +703,24 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: 13px;
-  font-weight: 500;
+  font-size: 12.5px;
   color: var(--pf-muted);
 }
 .hub-log {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 8px;
   min-height: 0;
   overflow: auto;
-  padding: 6px 6px 10px;
+  padding: 4px 4px 10px;
 }
 .hub-msg {
   max-width: 78%;
-  padding: 11px 16px;
-  border-radius: 22px;
+  padding: 9px 13px;
+  border-radius: 12px;
   background: var(--pf-card);
   box-shadow: var(--pf-btn-shadow);
-  font-size: 15px;
+  font-size: 14px;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   user-select: text;
@@ -701,14 +728,14 @@
 }
 .hub-msg[data-role="user"] {
   align-self: flex-end;
-  background: var(--pf-cta);
-  box-shadow: var(--pf-go-shadow);
-  color: var(--pf-cta-ink);
-  border-bottom-right-radius: 8px;
+  background: var(--pf-accent);
+  box-shadow: none;
+  color: #fff;
+  border-bottom-right-radius: 4px;
 }
 .hub-msg[data-role="agent"] {
   align-self: flex-start;
-  border-bottom-left-radius: 8px;
+  border-bottom-left-radius: 4px;
 }
 .hub-msg.is-typing {
   color: var(--pf-muted);
@@ -717,12 +744,12 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 11px 16px;
+  padding: 10px 14px;
   border: 0;
-  border-radius: 20px;
-  background: color-mix(in srgb, var(--pf-accent) 12%, var(--pf-card));
-  box-shadow: var(--pf-btn-shadow);
-  font-weight: 700;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--pf-warn) 9%, var(--pf-card));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--pf-warn) 25%, transparent);
+  font-weight: 500;
   text-align: left;
 }
 .hub-root .hub-waiting {
@@ -731,80 +758,83 @@
 .hub-composer {
   display: flex;
   align-items: flex-end;
-  gap: 10px;
+  gap: 8px;
 }
 .hub-mic {
   display: inline-flex;
   flex: none;
   align-items: center;
   gap: 7px;
-  height: 36px;
-  padding: 0 14px;
+  height: 30px;
+  padding: 0 10px;
   border: 0;
-  border-radius: 999px;
-  background: var(--pf-card-2);
-  font-weight: 700;
+  border-radius: 8px;
+  background: var(--pf-card);
+  box-shadow: var(--pf-btn-shadow);
+  font-weight: 500;
+  font-size: 13px;
 }
 .hub-root .hub-mic {
   color: var(--pf-ink);
 }
+.hub-mic:hover {
+  background: var(--pf-card-2);
+}
 .hub-root .hub-mic.is-live {
-  background: var(--pf-cta);
-  box-shadow: var(--pf-go-shadow);
-  color: var(--pf-cta-ink);
+  background: var(--pf-accent);
+  box-shadow: none;
+  color: #fff;
 }
 
-/* --- Slots and settings ---------------------------------------------------------------------- */
+/* --- Slots and settings ------------------------------------------------------------------------ */
 .hub-slot {
   display: grid;
   place-content: center;
   justify-items: center;
-  gap: 10px;
+  gap: 8px;
   height: 100%;
   box-sizing: border-box;
-  border: 3px dashed color-mix(in srgb, var(--pf-ink) 20%, transparent);
+  border: 1px dashed var(--pf-line-strong, var(--pf-line));
   border-radius: var(--pf-r-lg);
   text-align: center;
   color: var(--pf-muted);
 }
 .hub-slot h3 {
   margin: 4px 0 0;
-  font: 400 44px/0.95 var(--pf-display);
+  font: 700 22px/1.2 var(--pf-display);
+  letter-spacing: -0.02em;
   color: var(--pf-ink);
 }
 .hub-slot p {
   margin: 0;
   max-width: 380px;
-  font-weight: 600;
 }
 .hub-slot-tag {
   display: inline-flex;
   align-items: center;
-  height: 28px;
-  padding: 0 12px;
-  border-radius: 999px;
-  background: var(--pf-card);
-  box-shadow: var(--pf-btn-shadow);
+  height: 22px;
+  padding: 0 8px;
+  border-radius: 6px;
+  background: var(--pf-accent-soft, var(--pf-card-2));
   color: var(--pf-accent);
   font-size: 12px;
-  font-weight: 800;
+  font-weight: 500;
 }
 .hub-settings {
   display: grid;
-  gap: 18px;
-  max-width: 600px;
-  margin: 0 auto;
-  padding: 6px 4px 12px;
+  gap: 14px;
+  max-width: 640px;
+  padding: 2px 2px 12px;
 }
 .hub-settings section {
-  padding: 22px 24px;
-  border-radius: var(--pf-r-lg);
+  padding: 18px 20px;
+  border-radius: var(--pf-r);
   background: var(--pf-card);
   box-shadow: var(--pf-card-shadow);
 }
 .hub-settings h3 {
-  margin: 0 0 8px;
-  font: 800 20px/1.2 var(--pf-font);
+  margin: 0 0 6px;
+  font: 600 15px/1.3 var(--pf-font);
   letter-spacing: -0.01em;
 }
 .hub-settings p {
@@ -821,22 +851,35 @@
 .hub-field label {
   display: grid;
   gap: 6px;
-  font-size: 13px;
-  font-weight: 700;
+  font-size: 12.5px;
+  font-weight: 500;
   color: var(--pf-muted);
-}
-/* Fields in a white card sit in a lilac well so the lift still reads. */
-.hub-settings input {
-  background: var(--pf-card-2);
 }
 .hub-settings-state {
   font-size: 13px;
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .hub-voice-dot {
-    animation: none !important;
+@media (max-width: 900px) {
+  .hub-screen {
+    grid-template-columns: 64px minmax(0, 1fr);
   }
+  .hub-tab-label,
+  .hub-tab .hub-kbd,
+  .hub-side-foot {
+    display: none;
+  }
+  .hub-brand {
+    padding: 0 0 14px;
+    justify-content: center;
+    font-size: 0;
+  }
+  .hub-tab {
+    justify-content: center;
+    padding: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
   .hub-card,
   .hub-tab,
   .hub-close,

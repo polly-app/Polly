@@ -96,6 +96,7 @@ export function LabelLayer() {
     if (!parent) return;
     const container = document.createElement("div");
     container.style.cssText = "position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:10";
+    container.className = "label-layer";
     parent.appendChild(container);
     // The React root gets its own detached host: React owns a root's container and clears it on
     // the first commit, which would remove the label elements appended to `container`.

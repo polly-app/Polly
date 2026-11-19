@@ -1,0 +1,172 @@
+/* The title screen: the live flythrough under a soft dark scrim, the copy and the action low on
+   the left, like a film's title card. White on the scrim; one solid button. */
+.intro {
+  position: absolute;
+  inset: 0;
+  z-index: 100;
+  color: #fff;
+  font: 400 15px/1.45 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  user-select: none;
+  -webkit-user-select: none;
+  transition: opacity 0.75s cubic-bezier(0.2, 0, 0, 1);
+}
+.intro[data-phase="entering"] {
+  opacity: 0;
+  pointer-events: none;
+}
+/* The dip to black between shots (driven by the cinematic each frame). Starts black, so the
+   first frame of the world fades up rather than popping in. */
+.intro-fade {
+  position: absolute;
+  inset: 0;
+  background: #07060c;
+  opacity: 1;
+  pointer-events: none;
+}
+.intro-scrim {
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(90deg, rgb(7 6 12 / 0.72) 0%, rgb(7 6 12 / 0.38) 36%, rgb(7 6 12 / 0) 62%),
+    linear-gradient(0deg, rgb(7 6 12 / 0.55) 0%, rgb(7 6 12 / 0) 38%),
+    linear-gradient(180deg, rgb(7 6 12 / 0.35) 0%, rgb(7 6 12 / 0) 18%);
+  pointer-events: none;
+}
+.intro-panel {
+  position: absolute;
+  left: clamp(28px, 6vw, 88px);
+  bottom: clamp(36px, 11vh, 112px);
+  width: min(520px, calc(100% - 56px));
+  animation: intro-rise 0.9s 0.25s cubic-bezier(0.2, 0, 0, 1) both;
+}
+/* The app icon (web/public/brand/app-icon.png, rendered from the Mac app's AppIcon). The PNG
+   carries the macOS icon grid's transparent margin, so it is drawn a little larger than it reads. */
+.intro-logo {
+  display: block;
+  width: 84px;
+  height: 84px;
+  margin: 0 0 10px -9px;
+  user-select: none;
+  -webkit-user-drag: none;
+}
+.intro-title {
+  margin: 0;
+  font: 700 clamp(34px, 4.4vw, 52px)/1.06 -apple-system, BlinkMacSystemFont, "SF Pro Display", "Inter", system-ui, sans-serif;
+  letter-spacing: -0.028em;
+  text-wrap: balance;
+}
+.intro-lede {
+  margin: 14px 0 0;
+  max-width: 420px;
+  font-size: 16px;
+  color: rgb(255 255 255 / 0.78);
+  text-wrap: pretty;
+}
+.intro-actions {
+  margin-top: 30px;
+  min-height: 48px;
+}
+.intro-enter {
+  display: inline-flex;
+  align-items: center;
+  gap: 14px;
+  height: 48px;
+  padding: 0 14px 0 22px;
+  border: 0;
+  border-radius: 10px;
+  background: #fff;
+  color: #17151f;
+  font-family: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1;
+  cursor: pointer;
+  box-shadow: 0 10px 30px -12px rgb(0 0 0 / 0.6);
+  transition: background-color 0.15s, transform 0.15s;
+}
+.intro-enter:hover {
+  background: #f1f0f5;
+}
+.intro-enter:active {
+  transform: translateY(1px);
+}
+.intro-enter:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 3px;
+}
+.intro kbd {
+  display: inline-grid;
+  place-items: center;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 6px;
+  box-sizing: border-box;
+  border-radius: 5px;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1;
+}
+.intro-enter kbd {
+  background: #f1f0f5;
+  box-shadow: inset 0 0 0 1px rgb(23 21 31 / 0.1);
+  color: #6c6979;
+}
+
+/* The loading bar, in the button's place. */
+.intro-load {
+  width: min(360px, 100%);
+  animation: intro-swap 0.3s cubic-bezier(0.2, 0, 0, 1) both;
+}
+.intro-load-row {
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: 10px;
+  font-size: 13px;
+  font-weight: 500;
+  color: rgb(255 255 255 / 0.82);
+}
+.intro-load-pct {
+  font-variant-numeric: tabular-nums;
+  color: #fff;
+}
+.intro-load-track {
+  height: 4px;
+  border-radius: 999px;
+  background: rgb(255 255 255 / 0.18);
+  overflow: hidden;
+}
+.intro-load-fill {
+  height: 100%;
+  border-radius: inherit;
+  background: #fff;
+  transform: scaleX(0);
+  transform-origin: left center;
+}
+
+@keyframes intro-rise {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+}
+@keyframes intro-swap {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .intro,
+  .intro-panel,
+  .intro-load {
+    animation: none;
+    transition: none;
+  }
+}
+
+/* Name tags stay off the film while the menu is up. */
+body:has(.intro:not([data-phase="entering"])) .label-layer {
+  visibility: hidden;
+}

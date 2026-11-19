@@ -15,6 +15,7 @@ import { CAM, FLIGHT, JUMP_SPEED, LANDING_TIME, RUN_SPEED, SOFT_LANDING } from "
 import {
   backDirection,
   clearDistance,
+  clearOutYaw,
   clearSpan,
   damp,
   defaultRig,
@@ -32,12 +33,14 @@ import { interiorCameraWorld } from "./interiorCamera";
 import { theaterCamera } from "../voice/theater";
 import { interiorSlideWorld } from "./interiorObstacles";
 import { modeStore } from "./mode";
+import { introAim } from "../intro/aim";
+import { introStore } from "../intro/introStore";
 import { initialOcclusion, OCCLUSION, stepOcclusion } from "./occlusionEase";
 import { createPlayer, type Locomotion, locomotionFor, NO_INPUT, realWorld, stepPlayer } from "./movement";
 import { findSpawn, surfaceHeight } from "./walkable";
 import { CAMERA_BLEND_TIME, INTERIOR_CAM, RIDE_CAM } from "../interior/dimensions";
 import { DOLLHOUSE, dollhouseCenter } from "../interior/dollhouse";
-import { type CameraTarget, interiorSession } from "../interior/interiorStore";
+import { type CameraTarget, interiorSession, interiorStore } from "../interior/interiorStore";
 import { LOTS, lotPoint } from "../world/city";
 import { raycastBuildings } from "../world/colliders";
 
@@ -61,7 +64,13 @@ export const playerControl: {
   /** While set, the follow camera eases to this distance and pitch and looks `ahead` metres in
    * front of the player, so the player's body does not hide what they face (the game floor). */
   view: { dist: number; pitch: number; ahead: number } | null;
-} = { locked: false, place: null, glide: null, view: null };
+  /** While set, the body plays this clip with its feet at world height `y` (the title screen's
+   * cinematic seats the player in the CEO's chair). Cleared by whoever set it. */
+  act: { clip: ClipName; y: number } | null;
+  /** Walks the player along these world points at a steady `speed` (m/s), turning smoothly toward
+   * each one; no collision, so the caller picks a clear route. Cleared on arrival. */
+  walk: { points: { x: number; z: number }[]; speed: number } | null;
+} = { locked: false, place: null, glide: null, view: null, act: null, walk: null };
 
 type Glide = {
   fx: number;
@@ -90,6 +99,8 @@ type Flight = {
   duration: number;
   from: Rig;
   fromLook: Vector3;
+  /** Out to world view: the yaw to land at (behind the player, or the nearest clear way round). */
+  outYaw: number;
 };
 
 export class ExploreBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
@@ -164,14 +175,30 @@ export function Explorer() {
       occlusion.current = initialOcclusion(rig.current.dist);
       v.head.copy(head);
     }
-    flight.current = { kind, t: 0, duration: flightTime(from.dist, to), from, fromLook };
+    const outYaw = kind === "out" && !interiorSession.active ? clearOutYaw(head, rig.current.yaw, FLIGHT.outPitch, FLIGHT.outDist) : rig.current.yaw;
+    flight.current = { kind, t: 0, duration: flightTime(from.dist, to), from, fromLook, outYaw };
     modeStore.setFlying(true);
   };
 
   useEffect(() => {
     modeStore.setAvailability("ready");
-    if (modeStore.get() === "explore") startFlight("in");
+    // Behind the title screen the cinematic has the camera: the fly-in waits for Enter.
+    if (modeStore.get() === "explore" && !introStore.holdsCamera()) startFlight("in");
+    const offIntro = introStore.subscribe(() => {
+      const phase = introStore.get();
+      if (phase === "loading") {
+        // Back to the start for the fly-in, wherever the title screen's shots left the player
+        // (on the plaza, in the lobby, or seated on the top floor).
+        playerControl.glide = null;
+        playerControl.walk = null;
+        playerControl.act = null;
+        interiorStore.prepare(null);
+        if (interiorStore.get().active) interiorStore.exit();
+        playerControl.place = { x: spawn.x, z: spawn.z, yaw: spawn.yaw };
+      } else if (phase === "entering" && modeStore.get() === "explore" && !flight.current) startFlight("in");
+    });
     const off = modeStore.subscribe(() => {
+      if (introStore.holdsCamera()) return;
       const mode = modeStore.get();
       const f = flight.current;
       const want: Flight["kind"] = mode === "explore" ? "in" : "out";
@@ -180,6 +207,7 @@ export function Explorer() {
     });
     return () => {
       off();
+      offIntro();
       modeStore.setFlying(false);
       modeStore.setAvailability("loading");
     };
@@ -261,6 +289,10 @@ export function Explorer() {
     const input = exploring && !control.locked ? exploreInput.snapshot() : { ...NO_INPUT };
     const jump = exploreInput.takeJump();
     if (exploring && !control.locked && s.grounded && !flight.current) input.jump = jump;
+    // Where the body stood before the step: a scripted walk moves from here, so leftover
+    // momentum from the step never adds to its pace.
+    const beforeX = s.x;
+    const beforeZ = s.z;
     const events = stepPlayer(s, input, dt, rig.current.yaw, world);
     const gd = glide.current;
     if (gd) {
@@ -280,6 +312,32 @@ export function Explorer() {
       s.grounded = true;
       if (gd.t >= 1) glide.current = null;
     }
+    // A scripted walk (the title screen): steady pace, so the walk clip plays at one speed.
+    const walk = control.walk;
+    if (walk && !gd) {
+      s.x = beforeX;
+      s.z = beforeZ;
+      const to = walk.points[0];
+      const dx = to.x - s.x;
+      const dz = to.z - s.z;
+      const d = Math.hypot(dx, dz);
+      const step = walk.speed * dt;
+      if (d <= step) {
+        s.x = to.x;
+        s.z = to.z;
+        walk.points.shift();
+        if (walk.points.length === 0) control.walk = null;
+      } else {
+        s.x += (dx / d) * step;
+        s.z += (dz / d) * step;
+      }
+      if (d > 1e-3) s.yaw = wrapAngle(s.yaw + wrapAngle(Math.atan2(dx, dz) - s.yaw) * (1 - Math.exp(-dt / 0.14)));
+      s.y = world.groundHeight(s.x, s.z);
+      s.speed = control.walk ? walk.speed : 0;
+      s.moved = s.speed;
+      s.vy = 0;
+      s.grounded = true;
+    }
 
     const m = motion.current;
     if (events.landed && events.impact > SOFT_LANDING) {
@@ -294,7 +352,7 @@ export function Explorer() {
     m.speed = s.grounded ? Math.min(s.speed, s.moved) : Math.hypot(s.airVx, s.airVz);
 
     if (s.grounded) locomotion.current = locomotionFor(s, locomotion.current);
-    const nextClip: ClipName = locomotion.current;
+    const nextClip: ClipName = control.act?.clip ?? locomotion.current;
     setClip((c) => (c === nextClip ? c : nextClip));
 
     // Kerbs and forecourt edges change the height in one step; ease the body over them.
@@ -302,7 +360,7 @@ export function Explorer() {
     visualY.current = !s.grounded || Math.abs(s.y - vis) > 0.6 ? s.y : vis + (s.y - vis) * damp(dt, 0.06);
     const g = group.current;
     if (g) {
-      g.position.set(s.x, visualY.current, s.z);
+      g.position.set(s.x, control.act ? control.act.y : visualY.current, s.z);
       g.rotation.y = s.yaw;
     }
     playerPose.x = s.x;
@@ -315,6 +373,13 @@ export function Explorer() {
 
     // --- Camera ------------------------------------------------------------------------------
     const f = flight.current;
+    // The title screen's cinematic owns the camera until Enter.
+    if (!f && introStore.holdsCamera()) {
+      follow.current.initialised = false;
+      if (g) g.visible = true;
+      introAim.run?.(rawDt);
+      return;
+    }
     if (!f && !exploring) {
       follow.current.initialised = false;
       if (g) g.visible = true;
@@ -432,7 +497,7 @@ export function Explorer() {
       camera.position.copy(base).addScaledVector(v.back, mid.dist);
       v.look.copy(f.fromLook).lerp(centre, kLook);
     } else {
-      const to: Rig = { yaw: r.yaw, pitch: FLIGHT.outPitch, dist: FLIGHT.outDist };
+      const to: Rig = { yaw: f.outYaw, pitch: FLIGHT.outPitch, dist: FLIGHT.outDist };
       const mid = mixRig(f.from, to, k);
       backDirection(mid.yaw, mid.pitch, v.back);
       const d = Math.min(mid.dist, Math.max(clearDistance(target, v.back, mid.dist), 1));

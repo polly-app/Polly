@@ -2,7 +2,7 @@
    `pf`, so it reads the --pf-* tokens in office/ui/puffy.css. Numbers use tabular figures. */
 .perf-overlay {
   position: absolute;
-  top: 12px;
+  top: var(--hud-top);
   right: 12px;
   z-index: 40;
   box-sizing: border-box;
@@ -24,7 +24,7 @@
 }
 .perf-title {
   margin-bottom: 8px;
-  font-weight: 800;
+  font-weight: 600;
   font-size: 14px;
   letter-spacing: -0.01em;
 }
@@ -38,7 +38,7 @@
   color: var(--pf-muted);
 }
 .perf-row b {
-  font-weight: 800;
+  font-weight: 600;
 }
 .perf-overlay [data-warn] {
   color: var(--pf-bad);
@@ -85,7 +85,7 @@
   background: var(--pf-cta);
   box-shadow: var(--pf-go-shadow);
   color: var(--pf-cta-ink);
-  font: 700 12px/1 var(--pf-font);
+  font: 600 12px/1 var(--pf-font);
   cursor: pointer;
 }
 .perf-note {
@@ -104,7 +104,7 @@
 }
 .perf-report th {
   color: var(--pf-muted);
-  font-weight: 700;
+  font-weight: 600;
 }
 .perf-report th,
 .perf-report td {

@@ -77,6 +77,8 @@ const BASE = `${import.meta.env.BASE_URL}models/characters/`;
 const OPT = `${import.meta.env.BASE_URL}models-opt/characters/`;
 export const avatarUrl = (id: string) => `${OPT}${id}.glb`;
 export const thumbUrl = (id: string) => `${BASE}thumbs/${id}.jpg`;
+/** Head-and-shoulders portrait on a clear background (scripts/characters/portraits.mjs). */
+export const portraitUrl = (id: string) => `${BASE}portraits/${id}.webp`;
 
 /**
  * Clip files per gender. `walk` and `run` are what callers ask for; `brisk` and `sprint` are only

@@ -1,4 +1,5 @@
-/* Sticker + Puffy: the shared look for flat screens (see design-lab/DIRECTION.md).
+/* The shared look for flat screens. Professional since 2026-11-19 (was Sticker + Puffy, see
+   design-lab/DIRECTION.md for the old direction); the --pf-* names are kept.
    Put `pf` on a screen's root element. The Halloween theme is picked up from any
    ancestor with data-theme="halloween" (the hub root sets it).
    Tokens are --pf-*, classes are .pf-*. Feature styles read the tokens; they do not
@@ -6,36 +7,38 @@
    Palette: sky blue (default), lilac and lime screens. No pink. */
 
 .pf {
-  --pf-ink: var(--polly-ink);
-  --pf-muted: #6f69a0;
+  /* Professional look (2026-11-19): neutral surfaces, hairline borders, one accent used sparingly.
+     The token names stay the same so every screen picks the look up. */
+  --pf-ink: #17151f;
+  --pf-muted: #6c6979;
+  --pf-faint: #9a97a6;
   --pf-card: #ffffff;
-  --pf-card-2: #f2f0ff;
-  --pf-line: color-mix(in srgb, var(--pf-ink) 10%, transparent);
-  --pf-sky: linear-gradient(180deg, #5aa2ff 0%, #a9d0ff 48%, #f4f9ff 100%);
-  --pf-sky-lilac: linear-gradient(180deg, #9e8cff 0%, var(--polly-lilac) 48%, #f6f4ff 100%);
-  --pf-sky-lime: linear-gradient(180deg, var(--polly-lime) 0%, #efff9c 48%, #fbfff0 100%);
+  --pf-card-2: #f4f4f6;
+  --pf-line: rgb(23 21 31 / 0.09);
+  --pf-line-strong: rgb(23 21 31 / 0.16);
+  --pf-sky: #f7f7f9;
+  --pf-sky-lilac: #f7f7f9;
+  --pf-sky-lime: #f7f7f9;
   --pf-accent: var(--polly-purple);
-  --pf-hi: var(--polly-yellow);
-  --pf-good: #2fbf71;
-  --pf-warn: #ff9f1a;
-  --pf-bad: #ff5a5a;
-  --pf-cta: linear-gradient(180deg, #8475ff, var(--polly-purple));
+  --pf-accent-soft: color-mix(in srgb, var(--polly-purple) 10%, #fff);
+  --pf-hi: #f2b705;
+  --pf-good: #16a34a;
+  --pf-warn: #d97706;
+  --pf-bad: #dc2626;
+  --pf-cta: var(--polly-purple);
   --pf-cta-ink: #ffffff;
-  --pf-card-shadow: 0 22px 36px -18px rgb(70 55 190 / 0.45), inset 0 3px 0 #fff,
-    inset 0 -10px 18px rgb(110 95 230 / 0.12);
-  --pf-btn-shadow: 0 10px 18px -8px rgb(70 55 190 / 0.45), inset 0 2px 0 #fff,
-    inset 0 -5px 10px rgb(110 95 230 / 0.14);
-  --pf-go-shadow: inset 0 2px 0 rgb(255 255 255 / 0.45), inset 0 -4px 0 rgb(0 0 0 / 0.18),
-    0 8px 14px -6px rgb(91 75 255 / 0.7);
-  --pf-well-shadow: inset 0 3px 6px rgb(110 95 230 / 0.12);
-  --pf-r-sm: 14px;
-  --pf-r: 24px;
-  --pf-r-lg: 36px;
-  --pf-font: "Urbanist", ui-rounded, "SF Pro Rounded", -apple-system, system-ui, sans-serif;
-  --pf-display: "Anton", "Impact", "Haettenschweiler", "Arial Narrow Bold", sans-serif;
-  --pf-ease: cubic-bezier(0.2, 0.9, 0.3, 1.2);
+  --pf-card-shadow: 0 0 0 1px var(--pf-line), 0 1px 2px rgb(16 14 30 / 0.04), 0 10px 24px -14px rgb(16 14 30 / 0.14);
+  --pf-btn-shadow: 0 0 0 1px var(--pf-line), 0 1px 2px rgb(16 14 30 / 0.05);
+  --pf-go-shadow: 0 1px 2px rgb(16 14 30 / 0.18), inset 0 1px 0 rgb(255 255 255 / 0.14);
+  --pf-well-shadow: inset 0 0 0 1px var(--pf-line);
+  --pf-r-sm: 8px;
+  --pf-r: 12px;
+  --pf-r-lg: 16px;
+  --pf-font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", "Segoe UI", system-ui, sans-serif;
+  --pf-display: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Inter", "Segoe UI", system-ui, sans-serif;
+  --pf-ease: cubic-bezier(0.2, 0, 0, 1);
   color: var(--pf-ink);
-  font: 500 15px/1.4 var(--pf-font);
+  font: 400 14px/1.45 var(--pf-font);
   -webkit-font-smoothing: antialiased;
 }
 
@@ -53,9 +56,9 @@
   --pf-hi: #ff8a1f;
   --pf-cta: linear-gradient(180deg, #ffab52, #ff7a00);
   --pf-cta-ink: #1c1030;
-  --pf-card-shadow: 0 24px 40px -20px rgb(0 0 0 / 0.7), inset 0 2px 0 rgb(255 255 255 / 0.08),
-    inset 0 -10px 18px rgb(0 0 0 / 0.25);
-  --pf-btn-shadow: 0 10px 18px -8px rgb(0 0 0 / 0.6), inset 0 1px 0 rgb(255 255 255 / 0.1);
+  --pf-line: rgb(255 255 255 / 0.1);
+  --pf-card-shadow: 0 0 0 1px var(--pf-line), 0 12px 28px -16px rgb(0 0 0 / 0.7);
+  --pf-btn-shadow: 0 0 0 1px var(--pf-line), 0 1px 2px rgb(0 0 0 / 0.4);
   --pf-go-shadow: inset 0 2px 0 rgb(255 255 255 / 0.4), inset 0 -4px 0 rgb(0 0 0 / 0.2),
     0 8px 18px -6px rgb(255 138 31 / 0.6);
   --pf-well-shadow: inset 0 3px 6px rgb(0 0 0 / 0.3);
@@ -75,19 +78,19 @@
 /* Type */
 .pf-mega {
   margin: 0;
-  font: 400 54px/0.92 var(--pf-display);
-  letter-spacing: -0.005em;
+  font: 700 28px/1.15 var(--pf-display);
+  letter-spacing: -0.022em;
 }
 .pf-title {
   margin: 0;
-  font: 800 22px/1.15 var(--pf-font);
-  letter-spacing: -0.02em;
+  font: 600 18px/1.25 var(--pf-font);
+  letter-spacing: -0.012em;
 }
 .pf-muted {
   color: var(--pf-muted);
 }
 .pf-num {
-  font: 400 1em/1 var(--pf-display);
+  font: 600 1em/1 var(--pf-display);
   font-variant-numeric: tabular-nums;
 }
 
@@ -101,7 +104,7 @@
   border-radius: var(--pf-r-lg);
 }
 .pf-card.pf-tilt {
-  rotate: -1.6deg;
+  rotate: none;
 }
 .pf-well {
   border-radius: var(--pf-r);
@@ -110,16 +113,16 @@
 }
 .pf-empty {
   border-radius: var(--pf-r);
-  border: 3px dashed color-mix(in srgb, var(--pf-ink) 25%, transparent);
+  border: 1px dashed var(--pf-line-strong);
   color: var(--pf-muted);
 }
 .pf-row {
   display: flex;
   align-items: center;
   gap: 12px;
-  min-height: 56px;
+  min-height: 52px;
   padding: 8px 14px;
-  border-radius: 20px;
+  border-radius: var(--pf-r);
   background: var(--pf-card);
   box-shadow: var(--pf-card-shadow);
 }
@@ -130,16 +133,16 @@
 .pf-icon {
   border: 0;
   cursor: pointer;
-  font: 700 14px/1 var(--pf-font);
-  transition: transform 0.14s var(--pf-ease);
+  font: 500 13px/1 var(--pf-font);
+  transition: background-color 0.15s var(--pf-ease), box-shadow 0.15s var(--pf-ease), opacity 0.15s;
 }
 .pf-btn {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  height: 40px;
-  padding: 0 18px;
-  border-radius: 999px;
+  height: 34px;
+  padding: 0 14px;
+  border-radius: var(--pf-r-sm);
   background: var(--pf-cta);
   color: var(--pf-cta-ink);
   box-shadow: var(--pf-go-shadow);
@@ -149,16 +152,16 @@
   color: #fff;
 }
 .pf-btn.pf-danger {
-  background: linear-gradient(180deg, #ff7a7a, #f03d3d);
+  background: var(--pf-bad);
   color: #fff;
 }
 .pf-btn-soft {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  height: 40px;
-  padding: 0 16px;
-  border-radius: 999px;
+  height: 34px;
+  padding: 0 14px;
+  border-radius: var(--pf-r-sm);
   background: var(--pf-card);
   color: var(--pf-ink);
   box-shadow: var(--pf-btn-shadow);
@@ -166,22 +169,24 @@
 .pf-icon {
   display: inline-grid;
   place-items: center;
-  width: 44px;
-  height: 44px;
-  border-radius: 50%;
+  width: 34px;
+  height: 34px;
+  border-radius: var(--pf-r-sm);
   background: var(--pf-card);
   color: var(--pf-ink);
   box-shadow: var(--pf-btn-shadow);
 }
-.pf-btn:hover,
+.pf-btn:hover {
+  background: color-mix(in srgb, var(--pf-cta) 88%, #000);
+}
 .pf-btn-soft:hover,
 .pf-icon:hover {
-  transform: translateY(-1px) scale(1.02);
+  background: var(--pf-card-2);
 }
 .pf-btn:active,
 .pf-btn-soft:active,
 .pf-icon:active {
-  transform: translateY(1px) scale(0.98);
+  transform: translateY(0.5px);
 }
 .pf-btn:disabled,
 .pf-btn-soft:disabled,
@@ -191,7 +196,7 @@
   transform: none;
 }
 .pf :focus-visible {
-  outline: 3px solid var(--pf-accent);
+  outline: 2px solid var(--pf-accent);
   outline-offset: 2px;
 }
 
@@ -200,53 +205,37 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  height: 28px;
-  padding: 0 12px;
-  border-radius: 999px;
+  height: 24px;
+  padding: 0 9px;
+  border-radius: 6px;
   background: var(--pf-card-2);
-  font: 700 13px/1 var(--pf-font);
+  font: 500 12px/1 var(--pf-font);
 }
+/* No status dots (owner, 2026-11-19): state is said in words, in a tinted badge. */
 .pf-dot {
-  width: 9px;
-  height: 9px;
-  border-radius: 50%;
-  background: var(--pf-good);
-  box-shadow: 0 0 0 4px color-mix(in srgb, var(--pf-good) 20%, transparent);
-}
-.pf-dot.pf-warn {
-  background: var(--pf-warn);
-  box-shadow: 0 0 0 4px color-mix(in srgb, var(--pf-warn) 20%, transparent);
-}
-.pf-dot.pf-bad {
-  background: var(--pf-bad);
-  box-shadow: 0 0 0 4px color-mix(in srgb, var(--pf-bad) 20%, transparent);
-}
-.pf-dot.pf-off {
-  background: var(--pf-muted);
-  box-shadow: none;
+  display: none;
 }
 .pf-count {
   display: inline-grid;
   place-items: center;
-  min-width: 24px;
-  height: 24px;
-  padding: 0 7px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
   border-radius: 999px;
   background: var(--pf-accent);
-  box-shadow: inset 0 2px 0 rgb(255 255 255 / 0.4);
   color: #fff;
-  font: 800 12px/1 var(--pf-font);
+  font: 600 11px/1 var(--pf-font);
   font-variant-numeric: tabular-nums;
 }
 .pf-input {
-  height: 44px;
-  padding: 0 16px;
+  height: 36px;
+  padding: 0 12px;
   border: 0;
-  border-radius: 999px;
-  background: var(--pf-card-2);
-  box-shadow: var(--pf-well-shadow);
+  border-radius: var(--pf-r-sm);
+  background: var(--pf-card);
+  box-shadow: 0 0 0 1px var(--pf-line-strong);
   color: var(--pf-ink);
-  font: 500 15px/1 var(--pf-font);
+  font: 400 14px/1 var(--pf-font);
 }
 .pf-input::placeholder {
   color: var(--pf-muted);
@@ -255,9 +244,7 @@
 .pf-sticker {
   object-fit: contain;
   object-position: center bottom;
-  filter: drop-shadow(0 0 0 #fff) drop-shadow(2px 0 0 #fff) drop-shadow(-2px 0 0 #fff)
-    drop-shadow(0 2px 0 #fff) drop-shadow(0 -2px 0 #fff)
-    drop-shadow(0 6px 8px rgb(70 55 190 / 0.3));
+  filter: none;
   user-select: none;
   -webkit-user-drag: none;
 }

@@ -163,13 +163,20 @@ export function layoutFromDom(stageW: number, stageH: number, left: number, top:
   return o;
 }
 
+/** The stage's top padding (device.css): 16 px, or the room the Mac toolbar needs if more. */
+function topMargin(): number {
+  if (typeof document === "undefined") return 16;
+  const v = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--hud-top"));
+  return Math.max(16, Number.isFinite(v) ? v : 0);
+}
+
 /** The layout the screen will have in a stage of this size, before the DOM screen exists. */
 export function guessLayout(stageW: number, stageH: number): Layout {
-  // Mirrors device.css: a 16 px margin, room for the bezel on every side, a shape between 16:10
+  // Mirrors device.css: a 16 px margin, room for the bezel on every side, a shape between 7:4
   // and 4:3.
-  const w = Math.max(1, Math.min((stageW - 32) / 1.0506, (stageH - 32) * 1.4808));
-  const h = Math.max(1, Math.min(stageH - 32 - w * 0.0506, w * 0.75));
-  return layoutFromDom(stageW, stageH, (stageW - w) / 2, (stageH - h) / 2, w, h, 23);
+  const w = Math.max(1, Math.min((stageW - 32) / 1.0506, (stageH - 16 - topMargin()) * 1.6076));
+  const h = Math.max(1, Math.min(stageH - 16 - topMargin() - w * 0.0506, w * 0.75));
+  return layoutFromDom(stageW, stageH, (stageW - w) / 2, topMargin() + (stageH - 16 - topMargin() - h) / 2, w, h, 23);
 }
 
 // --- Matrices -----------------------------------------------------------------------------------

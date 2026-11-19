@@ -1,22 +1,25 @@
-/* HUD over the 3D office, in Sticker + Puffy (office/ui/puffy.css; the root also has `pf`).
-   Panels are frosted white puffs so they read on sky, sea and glass towers alike. */
+/* HUD over the 3D office: the dock (bottom centre), the minimap (bottom left), panels opened from
+   the dock, and the look hint. Light frosted surfaces with a hairline edge, so they read on sky,
+   sea and glass towers alike without shouting. The root also has `pf` (ui/puffy.css). */
 .hud {
-  /* Kept for the character picker (characters/panel.css), which reads these. */
-  --hud-glass: rgba(24, 16, 44, 0.78);
-  --hud-glass-strong: rgba(24, 16, 44, 0.86);
-  --hud-line: rgba(255, 255, 255, 0.14);
-  --hud-text: #fff;
-  --hud-muted: rgba(255, 255, 255, 0.78);
+  /* Kept for the character picker (characters/panel.css). */
   --hud-font: var(--pf-font);
-  /* The frosted white backing of every HUD surface. */
-  --hud-frost: color-mix(in srgb, var(--pf-card) 84%, transparent);
+  --hud-frost: rgb(255 255 255 / 0.84);
+  --hud-edge: rgb(23 21 31 / 0.1);
+  --hud-lift: 0 1px 2px rgb(16 14 30 / 0.08), 0 12px 32px -12px rgb(16 14 30 / 0.35);
+  --hud-hover: rgb(23 21 31 / 0.06);
   position: absolute;
   inset: 0;
   pointer-events: none;
-  font: 600 13px/1.25 var(--pf-font);
+  font: 500 13px/1.25 var(--pf-font);
   color: var(--pf-ink);
   user-select: none;
   -webkit-user-select: none;
+}
+[data-theme="halloween"].hud {
+  --hud-frost: rgb(28 22 56 / 0.86);
+  --hud-edge: rgb(255 255 255 / 0.1);
+  --hud-hover: rgb(255 255 255 / 0.08);
 }
 .hud > * {
   pointer-events: auto;
@@ -32,304 +35,454 @@
 .hud > * {
   transition: opacity 0.25s ease;
 }
-.hud.is-flying .hud-card,
-.hud.is-flying .hud-hint {
+.hud.is-flying > .mm,
+.hud.is-flying > .hud-hint,
+.hud.is-flying > .hud-pop {
   opacity: 0;
   pointer-events: none;
 }
 
-/* --- Keycaps: small white puffs; a held key turns into a purple pill --- */
+/* Shared frosted surface. */
+.hud-dock,
+.hud-pop,
+.hud-hint,
+.hud .ap-panel {
+  border-radius: 14px;
+  background: var(--hud-frost);
+  backdrop-filter: blur(20px) saturate(170%);
+  -webkit-backdrop-filter: blur(20px) saturate(170%);
+  box-shadow: 0 0 0 1px var(--hud-edge), var(--hud-lift);
+}
+
+/* --- Keycaps ------------------------------------------------------------------------------------ */
 .hud-key {
   display: inline-grid;
   place-items: center;
-  min-width: 24px;
-  height: 24px;
-  padding: 0 7px;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 5px;
   box-sizing: border-box;
-  border-radius: 9px;
-  background: linear-gradient(180deg, var(--pf-card), var(--pf-card-2));
-  box-shadow: var(--pf-btn-shadow);
-  color: var(--pf-ink);
-  font: 800 11px/1 var(--pf-font);
-  letter-spacing: 0.02em;
-  transition: transform 0.08s ease;
-}
-.hud-key.is-wide {
-  min-width: 66px;
+  border-radius: 5px;
+  background: rgb(23 21 31 / 0.06);
+  box-shadow: inset 0 -1px 0 rgb(23 21 31 / 0.1);
+  color: var(--pf-muted);
+  font: 500 11px/1 var(--pf-font);
+  white-space: nowrap;
+  transition: background-color 0.08s ease, color 0.08s ease;
 }
 .hud-key.is-on {
-  background: var(--pf-cta);
-  box-shadow: var(--pf-go-shadow);
-  color: var(--pf-cta-ink);
-  transform: translateY(1px);
+  background: var(--pf-accent);
+  box-shadow: none;
+  color: #fff;
 }
 
-/* --- Mode switch (bottom centre): a white puffy track with a glossy purple thumb --- */
-.hud-switch {
+/* --- Dock (bottom centre) ----------------------------------------------------------------------- */
+.hud-dock {
   position: absolute;
   left: 50%;
-  bottom: 22px;
+  bottom: 20px;
   transform: translateX(-50%);
   display: flex;
-  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 5px;
+  animation: hud-in-centred 0.35s var(--pf-ease) both;
+}
+.hud-dock-btn {
+  position: relative;
+  display: inline-flex;
   align-items: center;
   gap: 8px;
-}
-.hud-switch-track {
-  position: relative;
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  padding: 5px;
-  border-radius: 999px;
-  background: var(--hud-frost);
-  backdrop-filter: blur(18px) saturate(160%);
-  -webkit-backdrop-filter: blur(18px) saturate(160%);
-  box-shadow: var(--pf-btn-shadow);
-}
-.hud-switch-thumb {
-  position: absolute;
-  top: 5px;
-  bottom: 5px;
-  left: 5px;
-  width: calc(50% - 5px);
-  border-radius: 999px;
-  background: var(--pf-cta);
-  box-shadow: var(--pf-go-shadow);
-  transition: transform 0.32s var(--pf-ease);
-}
-.hud-switch-track[data-mode="world"] .hud-switch-thumb {
-  transform: translateX(100%);
-}
-.hud-switch-track button {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 7px;
-  min-width: 116px;
-  height: 40px;
-  padding: 0 18px;
+  height: 38px;
+  padding: 0 10px;
   border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--pf-ink);
+  font: 500 13px/1 var(--pf-font);
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 0.15s var(--pf-ease), color 0.15s;
+}
+.hud-dock-btn:hover:not(:disabled),
+.hud-dock-btn.is-open {
+  background: var(--hud-hover);
+}
+.hud-dock-btn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.hud-dock-btn .hud-icon {
+  flex: none;
+  color: var(--pf-muted);
+}
+.hud-dock-btn:hover .hud-icon {
+  color: var(--pf-ink);
+}
+/* The tablet: the one filled button. */
+.hud-dock-btn.is-primary {
+  padding: 0 8px 0 12px;
+  margin-right: 4px;
+  background: var(--pf-accent);
+  color: #fff;
+}
+.hud-dock-btn.is-primary:hover {
+  background: color-mix(in srgb, var(--pf-accent) 88%, #000);
+}
+.hud-dock-btn.is-primary .hud-icon {
+  color: rgb(255 255 255 / 0.9);
+}
+.hud-dock-btn.is-primary .hud-key {
+  background: rgb(255 255 255 / 0.18);
+  box-shadow: none;
+  color: rgb(255 255 255 / 0.9);
+}
+.hud-dock-btn .hud-key {
+  margin-left: 2px;
+}
+.hud-badge {
+  display: inline-grid;
+  place-items: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  box-sizing: border-box;
   border-radius: 999px;
+  background: #fff;
+  color: var(--pf-accent);
+  font: 600 11px/1 var(--pf-font);
+  font-variant-numeric: tabular-nums;
+}
+.hud-dock-count {
+  color: var(--pf-muted);
+  font-variant-numeric: tabular-nums;
+}
+.hud-dock-me img {
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+  object-fit: cover;
+  object-position: center 18%;
+  background: var(--pf-card-2);
+  box-shadow: 0 0 0 1px var(--hud-edge);
+}
+.hud-dock-icon {
+  width: 38px;
+  padding: 0;
+  justify-content: center;
+}
+.hud-dock-sep {
+  width: 1px;
+  height: 22px;
+  margin: 0 5px;
+  background: var(--hud-edge);
+}
+/* Walk / world view: a small segmented control. */
+.hud-view {
+  display: inline-flex;
+  padding: 2px;
+  border-radius: 9px;
+  background: rgb(23 21 31 / 0.05);
+}
+.hud-view button {
+  display: inline-grid;
+  place-items: center;
+  width: 34px;
+  height: 32px;
+  border: 0;
+  border-radius: 7px;
   background: transparent;
   color: var(--pf-muted);
-  font: 800 14px/1 var(--pf-font);
   cursor: pointer;
-  transition: color 0.2s ease;
+  transition: background-color 0.15s, color 0.15s;
 }
-.hud-switch-track button:hover:not([aria-checked="true"]) {
+.hud-view button:hover:not(:disabled) {
   color: var(--pf-ink);
 }
-.hud-switch-track button[aria-checked="true"] {
-  color: var(--pf-cta-ink);
+.hud-view button[aria-checked="true"] {
+  background: var(--pf-card);
+  box-shadow: 0 0 0 1px var(--hud-edge), 0 1px 2px rgb(16 14 30 / 0.1);
+  color: var(--pf-ink);
 }
-.hud-switch-track button:disabled {
+.hud-view button:disabled {
+  opacity: 0.4;
   cursor: default;
-  opacity: 0.5;
-}
-.hud-switch-key {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  padding: 4px 12px 4px 5px;
-  border-radius: 999px;
-  background: var(--hud-frost);
-  box-shadow: var(--pf-btn-shadow);
-  color: var(--pf-muted);
-  font: 700 12px/1 var(--pf-font);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
 }
 
-/* --- Cards (bottom left) --- */
-.hud-card {
+/* --- Panels above the dock (keys, character) ---------------------------------------------------- */
+.hud-pop,
+.hud .ap-panel {
   position: absolute;
-  left: 18px;
-  bottom: 22px;
+  left: 50%;
+  right: auto;
+  bottom: 76px;
+  transform: translateX(-50%);
   border: 0;
-  border-radius: var(--pf-r);
-  background: var(--hud-frost);
-  backdrop-filter: blur(18px) saturate(160%);
-  -webkit-backdrop-filter: blur(18px) saturate(160%);
-  box-shadow: var(--pf-card-shadow);
   color: var(--pf-ink);
-  animation: hud-in 0.28s var(--pf-ease) both;
+  animation: hud-in-centred 0.22s var(--pf-ease) both;
 }
-.hud-controls {
-  width: 264px;
-  padding: 14px 16px 16px;
+.hud-keys {
+  width: 300px;
+  padding: 12px 14px 14px;
+  box-sizing: border-box;
 }
-.hud-controls header {
+.hud-pop header {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin-bottom: 12px;
+  margin-bottom: 6px;
 }
-.hud-title {
-  display: inline-flex;
-  align-items: center;
-  gap: 9px;
-  font: 800 15px/1 var(--pf-font);
-  letter-spacing: -0.01em;
-}
-.hud-dot {
-  width: 9px;
-  height: 9px;
-  border-radius: 50%;
-  background: var(--pf-good);
-  box-shadow: 0 0 0 4px color-mix(in srgb, var(--pf-good) 20%, transparent);
-}
-.hud-hide {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  padding: 2px 2px 2px 8px;
-  border: 0;
-  border-radius: 999px;
-  background: transparent;
-  color: var(--pf-muted);
-  font: 700 12px/1 var(--pf-font);
-  cursor: pointer;
-}
-.hud-hide:hover {
-  color: var(--pf-ink);
-}
-.hud-controls ul {
-  list-style: none;
+.hud-pop h2 {
   margin: 0;
-  padding: 0;
-  display: grid;
-  gap: 9px;
+  font: 600 13px/1 var(--pf-font);
 }
-.hud-controls li {
-  display: grid;
-  grid-template-columns: 80px 1fr;
-  align-items: center;
-  gap: 10px;
-  color: var(--pf-muted);
-  font-weight: 600;
+.hud-pop h3 {
+  margin: 12px 0 4px;
+  padding-top: 10px;
+  border-top: 1px solid var(--hud-edge);
+  font: 500 11px/1 var(--pf-font);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--pf-faint, var(--pf-muted));
 }
-.hud-controls li > :first-child {
-  justify-self: start;
-}
-.hud-wasd {
-  display: grid;
-  grid-template-columns: repeat(3, 24px);
-  grid-template-rows: 24px 24px;
-  gap: 4px;
-}
-.hud-wasd .hud-key:first-child {
-  grid-column: 2;
-}
-.hud-wasd .hud-key:nth-child(2) {
-  grid-column: 1;
-  grid-row: 2;
-}
-.hud-wasd .hud-key:nth-child(3) {
-  grid-column: 2;
-  grid-row: 2;
-}
-.hud-wasd .hud-key:nth-child(4) {
-  grid-column: 3;
-  grid-row: 2;
-}
-.hud-glyph {
+.hud-pop-close {
   display: inline-grid;
   place-items: center;
+  width: 26px;
+  height: 26px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--pf-muted);
+  cursor: pointer;
+}
+.hud-pop-close:hover {
+  background: var(--hud-hover);
+  color: var(--pf-ink);
+}
+.hud-pop dl {
+  margin: 0;
+}
+.hud-keys-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 28px;
+}
+.hud-keys-row dt {
+  color: var(--pf-muted);
+}
+.hud-keys-row dd {
+  margin: 0;
+  display: inline-flex;
+  gap: 3px;
+}
+.hud-keys-text {
+  color: var(--pf-ink);
+  font-weight: 500;
+}
+.hud-wasd {
+  display: inline-flex;
+  gap: 3px;
+}
+
+/* The character picker restyled for the light HUD (its own rules: characters/panel.css). */
+.hud .ap-panel {
+  width: 340px;
+  max-height: calc(100% - var(--hud-top) - 110px);
+  padding: 12px 14px 14px;
+}
+.hud .ap-panel h2 {
+  font-size: 13px;
+}
+.hud .ap-panel h3 {
+  color: var(--pf-faint, var(--pf-muted));
+  font-weight: 500;
+}
+.hud .ap-thumb {
+  border: 1px solid var(--hud-edge);
+  border-radius: 9px;
+  background: var(--pf-card);
+}
+.hud .ap-thumb:hover {
+  background: var(--pf-card-2);
+}
+.hud .ap-thumb img {
+  background: var(--pf-card-2);
+}
+.hud .ap-thumb span {
+  color: var(--pf-muted);
+  opacity: 1;
+}
+.hud .ap-thumb.is-on {
+  border-color: var(--pf-accent);
+  box-shadow: 0 0 0 1px var(--pf-accent);
+  background: var(--pf-accent-soft, var(--pf-card));
+}
+.hud .ap-panel footer button {
+  border: 0;
+  border-radius: 8px;
+  background: var(--pf-card);
+  box-shadow: 0 0 0 1px var(--hud-edge);
+  color: var(--pf-ink);
+  font-weight: 500;
+}
+.hud .ap-panel footer button:hover {
+  background: var(--pf-card-2);
+}
+
+/* --- Minimap (bottom left) ---------------------------------------------------------------------- */
+.mm {
+  position: absolute;
+  left: 20px;
+  bottom: 20px;
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--pf-ink);
+  font: inherit;
+  cursor: pointer;
+  animation: hud-in 0.35s var(--pf-ease) both;
+}
+.mm-disc {
+  position: relative;
+  display: block;
+  width: 164px;
+  height: 164px;
+  border-radius: 50%;
+  overflow: hidden;
+  /* A frosted rim round the island window. */
+  box-shadow: 0 0 0 4px var(--hud-frost), 0 0 0 5px var(--hud-edge), var(--hud-lift);
+  isolation: isolate;
+  transition: box-shadow 0.15s;
+}
+.mm:hover .mm-disc {
+  box-shadow: 0 0 0 4px var(--hud-frost), 0 0 0 5px var(--pf-accent), var(--hud-lift);
+}
+.mm-sea {
+  position: absolute;
+  inset: 0;
+  background: var(--map-sea);
+}
+.mm-art {
+  position: absolute;
+  left: 0;
+  top: 0;
+  will-change: transform;
+}
+.mm-art .map-art {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.mm-you {
+  position: absolute;
+  left: 50%;
+  top: 50%;
   width: 24px;
   height: 24px;
-  color: var(--pf-accent);
+  margin: -12px 0 0 -12px;
+  filter: drop-shadow(0 1px 2px rgb(16 14 30 / 0.4));
 }
-.hud-card-mini {
+.mm-you-turn {
+  display: block;
+  width: 24px;
+  height: 24px;
+}
+.mm-you svg {
+  display: block;
+}
+.mm-north {
+  position: absolute;
+  left: 50%;
+  top: 5px;
+  transform: translateX(-50%);
+  font: 600 10px/1 var(--pf-font);
+  color: var(--pf-ink);
+  padding: 2px 4px;
+  border-radius: 4px;
+  background: var(--hud-frost);
+}
+.mm-where,
+.mm-key {
   display: inline-flex;
   align-items: center;
-  gap: 9px;
-  height: 44px;
-  padding: 0 8px 0 16px;
-  border-radius: 999px;
-  box-shadow: var(--pf-btn-shadow);
-  font: 800 13px/1 var(--pf-font);
-  cursor: pointer;
-  transition: transform 0.14s var(--pf-ease), opacity 0.25s ease;
-}
-.hud-card-mini:hover {
-  transform: translateY(-1px) scale(1.02);
-}
-
-/* --- The character button (bottom right; base rules live in characters/panel.css) --- */
-.hud > .hud-character {
-  height: 50px;
-  padding: 0 8px 0 5px;
-  border: 0;
+  gap: 6px;
+  height: 24px;
+  padding: 0 8px 0 4px;
+  border-radius: 7px;
   background: var(--hud-frost);
-  box-shadow: var(--pf-btn-shadow);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  box-shadow: 0 0 0 1px var(--hud-edge);
+  font: 500 12px/1 var(--pf-font);
+  color: var(--pf-muted);
+}
+.mm-where {
+  padding: 0 8px;
   color: var(--pf-ink);
-  font: 800 13px/1 var(--pf-font);
-  transition: transform 0.14s var(--pf-ease), opacity 0.25s ease;
 }
-.hud > .hud-character:hover,
-.hud > .hud-character.is-open {
-  border: 0;
-  transform: translateY(-1px) scale(1.02);
+.mm-where[hidden] {
+  display: none;
 }
-.hud > .hud-character.is-open {
-  box-shadow: var(--pf-btn-shadow), 0 0 0 3px color-mix(in srgb, var(--pf-accent) 45%, transparent);
-}
-.hud > .hud-character img {
-  width: 40px;
-  height: 40px;
-  background: var(--pf-card-2);
-  box-shadow: 0 0 0 2px var(--pf-card), 0 4px 8px -3px rgb(70 55 190 / 0.35);
+.mm-key kbd {
+  display: inline-grid;
+  place-items: center;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  box-sizing: border-box;
+  border-radius: 4px;
+  background: rgb(23 21 31 / 0.06);
+  font: 500 10.5px/1 var(--pf-font);
+  color: var(--pf-muted);
 }
 
-/* --- Mouse hint (top centre) --- */
+/* --- Mouse hint (top centre) -------------------------------------------------------------------- */
 .hud-hint {
   position: absolute;
   left: 50%;
-  top: 96px;
+  top: calc(var(--hud-top) + 44px);
   transform: translateX(-50%);
   display: inline-flex;
   align-items: center;
-  gap: 8px;
-  height: 40px;
-  padding: 0 16px 0 10px;
+  height: 32px;
+  padding: 0 14px;
   box-sizing: border-box;
-  border-radius: 999px;
-  background: var(--hud-frost);
-  box-shadow: var(--pf-btn-shadow);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
-  font: 700 13px/1 var(--pf-font);
+  border-radius: 9px;
+  font: 500 13px/1 var(--pf-font);
   white-space: nowrap;
   pointer-events: none;
-  animation: hud-in 0.28s ease both;
-  transition: opacity 0.4s ease, transform 0.4s ease;
-}
-.hud-hint.is-gone {
-  opacity: 0;
-  transform: translateX(-50%) translateY(-6px);
+  animation: hud-in-centred 0.28s ease both;
 }
 
 @keyframes hud-in {
   from {
     opacity: 0;
-    transform: translateY(8px) scale(0.98);
+    transform: translateY(6px);
   }
-}
-.hud-switch,
-.hud-hint {
-  animation-name: hud-in-centred;
 }
 @keyframes hud-in-centred {
   from {
     opacity: 0;
-    transform: translateX(-50%) translateY(8px);
+    transform: translateX(-50%) translateY(6px);
   }
 }
 
-@media (max-width: 720px) {
-  .hud-controls {
+@media (max-width: 860px) {
+  .hud-dock-label,
+  .hud-dock-btn:not(.is-primary) .hud-key {
     display: none;
+  }
+}
+@media (max-width: 720px) {
+  .mm-disc {
+    width: 120px;
+    height: 120px;
   }
 }
 @media (prefers-reduced-motion: reduce) {

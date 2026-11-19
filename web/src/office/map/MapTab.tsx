@@ -18,10 +18,11 @@ import { isHq } from "../interior/building";
 import { useRoster } from "../interior/roster";
 import { useTeams } from "../teams/teamsStore";
 import { findSpawn } from "../explore/walkable";
-import { AgentDot, type DotHandlers, FloorStack } from "./FloorStack";
+import { type DotHandlers } from "./FloorStack";
+import { FloorPlan } from "./FloorPlan";
 import { IslandMap, type You } from "./IslandMap";
 import { MAP_KEY, NEXT_NEED_KEY } from "./mapKeys";
-import { buildMap, type Dot, dotOfAgent, type MapPoint, type MapState, projectFloor, projectWorld, type Seat, STATE_SIGN, worstState } from "./mapModel";
+import { buildMap, type Dot, dotOfAgent, floorPlaceId, type FloorRow, type MapPoint, type MapState, projectFloor, projectWorld, type Seat, STATE_SIGN, worstState } from "./mapModel";
 import { mapNav, moveFocus, parseNav } from "./mapNav";
 import { chiefIdOf, collectAgents, collectAsks, collectFloors, collectLive, collectPeers, collectSeats, collectTeams, type PeerMarker, sameLive, samePeers } from "./mapSources";
 import { peers as sharedPeers } from "../multiplayer/session";
@@ -247,57 +248,189 @@ export function MapTab() {
     return { plaza: projectWorld(plaza.x * out, plaza.z * out), hq: projectWorld(0, 0) };
   }, [plaza]);
 
+  // --- What the canvas shows: the island, or one floor's plan ------------------------------
+  const [view, setView] = useState<"island" | number>(() => (player.level !== null ? player.level : "island"));
+  const floorOf = (level: number) => model.floors.find((f) => f.level === level);
+  const shownFloor = view === "island" ? undefined : floorOf(view);
+  useEffect(() => {
+    // A floor that is no longer listed (the Amenity switched off): back to the island.
+    if (view !== "island" && !floorOf(view)) setView("island");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [model.floors]);
+  const floorName = (f: FloorRow) => (f.kind === "lobby" ? "Lobby" : `${f.level} · ${f.label}`);
+  const pickFloor = (f: FloorRow) => {
+    // A second click on the shown floor goes there.
+    if (view === f.level) goPlace(floorPlaceId(f.level));
+    else setView(f.level);
+  };
+
+  // --- Find someone --------------------------------------------------------------------------
+  const [query, setQuery] = useState("");
+  const everyone = useMemo(() => [...model.floors.flatMap((f) => f.dots), ...model.unplaced], [model]);
+  const found = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    const list = q ? everyone.filter((d) => `${d.name} ${d.role} ${d.task}`.toLowerCase().includes(q)) : everyone;
+    // Who needs you first, then who is working, then the rest by name.
+    const rank: Record<MapState, number> = { needs_you: 0, stuck: 1, working: 2, idle: 3, offline: 4 };
+    return [...list].sort((a, b) => rank[a.state] - rank[b.state] || a.name.localeCompare(b.name));
+  }, [everyone, query]);
+  const placeOf = (d: Dot) => (d.level === null ? "No desk yet" : d.level === 0 ? "Lobby" : (floorOf(d.level)?.label ?? `Floor ${d.level}`));
+  const navFloors = model.floors.length;
+
   return (
     <div className="map-root" ref={root} data-going={going ? true : undefined}>
-      <section className="map-island" aria-label="The island">
-        <IslandMap you={you} others={othersOnIsland} plaza={island.plaza} hq={island.hq} staff={inside} worst={worst} onPlace={goPlace} />
+      <section className="map-canvas" aria-label={shownFloor ? `Plan of ${floorName(shownFloor)}` : "The island"}>
+        <header className="map-canvas-head">
+          <div className="map-seg" role="tablist" aria-label="Map view">
+            <button type="button" role="tab" tabIndex={-1} aria-selected={view === "island"} onClick={() => setView("island")}>
+              Island
+            </button>
+            <button type="button" role="tab" tabIndex={-1} aria-selected={view !== "island"} onClick={() => setView(player.level ?? model.floors[0]?.level ?? 0)}>
+              Floor plan
+            </button>
+          </div>
+          <span className="map-canvas-title">{shownFloor ? floorName(shownFloor) : "Polly island"}</span>
+          {shownFloor && (
+            <span className="map-canvas-meta">
+              {(() => {
+                const n = shownFloor.dots.length + shownFloor.overflow;
+                return n ? `${n} ${n === 1 ? "person" : "people"}` : "Nobody here";
+              })()}
+              {player.level === shownFloor.level && " · You are here"}
+            </span>
+          )}
+          {shownFloor && player.level !== shownFloor.level && (
+            <button type="button" className="map-go" tabIndex={-1} onClick={() => goPlace(floorPlaceId(shownFloor.level))}>
+              Go to this floor
+            </button>
+          )}
+        </header>
+        <div className="map-canvas-body">
+          {shownFloor ? (
+            <FloorPlan
+              level={shownFloor.level}
+              seed={interior.seed}
+              dots={shownFloor.dots}
+              you={youOnFloor && youOnFloor.level === shownFloor.level ? youOnFloor : null}
+              others={othersOnFloors.filter((o) => o.level === shownFloor.level)}
+              navRow={model.floors.indexOf(shownFloor) + 1}
+              handlers={handlers}
+            />
+          ) : (
+            <div className="map-island">
+              <IslandMap you={you} others={othersOnIsland} plaza={island.plaza} hq={island.hq} staff={inside} worst={worst} onPlace={goPlace} />
+            </div>
+          )}
+        </div>
         <ul className="map-legend" aria-label="What the signs mean">
-          {STATES.map((s) => (
-            <li key={s}>
-              <StateSign state={s} size={14} />
-              {STATE_SIGN[s].label}
+          {STATES.map((st) => (
+            <li key={st}>
+              <StateSign state={st} size={12} />
+              {STATE_SIGN[st].label}
             </li>
           ))}
         </ul>
       </section>
 
-      <section className="map-tower" aria-label="Polly HQ">
-        <header className="map-tower-head">
+      <aside className="map-side" aria-label="Polly HQ">
+        <header className="map-side-head">
           <div>
             <h2 className="map-tower-title">Polly HQ</h2>
             <p className="map-tower-sub">
               {offline
-                ? "Reconnecting. These are the last known places."
+                ? "Reconnecting. Last known places."
                 : model.count === 0
-                  ? "Nobody works here yet. Ask the Chief of Staff to hire someone."
-                  : inside === 0
-                    ? "Nobody has a desk yet. Click a floor to go there."
-                    : `${inside} ${inside === 1 ? "person" : "people"} on ${busyFloors === 1 ? "one floor" : `${busyFloors} floors`}. Click anyone to go to them.`}
+                  ? "Nobody works here yet."
+                  : `${inside} ${inside === 1 ? "person" : "people"} on ${busyFloors === 1 ? "one floor" : `${busyFloors} floors`}`}
             </p>
           </div>
           <button type="button" className="map-next" tabIndex={-1} data-waiting={waiting > 0 || undefined} onClick={() => void goToNextNeed()} aria-label={waiting ? `Go to who needs you next, ${waiting} waiting` : "Nothing needs you right now"}>
-            <kbd className="hub-kbd">{NEXT_NEED_KEY}</kbd>
-            {waiting ? "Who needs you" : "Nothing needs you"}
+            {waiting ? "Who needs you" : "All clear"}
             {waiting > 0 && <span className="hub-badge">{waiting}</span>}
+            <kbd className="hub-kbd">{NEXT_NEED_KEY}</kbd>
           </button>
         </header>
-        <FloorStack floors={model.floors} you={youOnFloor} others={othersOnFloors} goingId={null} handlers={handlers} onPlace={goPlace} />
-        {model.unplaced.length > 0 && (
-          <div className="map-unplaced">
-            <span className="map-unplaced-title">No desk yet</span>
-            <div className="map-unplaced-dots">
-              {model.unplaced.map((dot, i) => (
-                <AgentDot key={dot.agentId} dot={dot} face nav={`${model.floors.length + 1}:${i}`} going={false} handlers={handlers} />
-              ))}
-            </div>
-          </div>
-        )}
-      </section>
+
+        <h3 className="map-side-title">Floors</h3>
+        <ol className="map-floors">
+          {model.floors.map((f, i) => {
+            const n = f.dots.length + f.overflow;
+            const here = player.level === f.level;
+            const needs = f.dots.filter((d) => d.state === "needs_you" || d.state === "stuck").length;
+            return (
+              <li key={f.level}>
+                <button
+                  type="button"
+                  className="map-floor-row"
+                  data-nav={`${i + 1}:0`}
+                  data-selected={view === f.level || undefined}
+                  tabIndex={-1}
+                  onClick={() => pickFloor(f)}
+                  onFocus={() => setView(f.level)}
+                  aria-label={`${floorName(f)}, ${n ? `${n} ${n === 1 ? "person" : "people"}` : "nobody"}${here ? ", you are here" : ""}. ${view === f.level ? "Press again to go there." : "Show its plan."}`}
+                >
+                  <span className="map-level">{f.kind === "lobby" ? "L" : f.level}</span>
+                  <span className="map-floor-main">
+                    <span className="map-floor-label-text">{f.kind === "lobby" ? "Lobby" : f.label}</span>
+                    <span className="map-floor-sub">
+                      {here ? "You are here · " : ""}
+                      {f.team ? `${f.team.name} · ` : ""}
+                      {n ? `${n} ${n === 1 ? "person" : "people"}` : "Nobody here"}
+                      {needs > 0 && <b> · {needs} need you</b>}
+                    </span>
+                  </span>
+                  <span className="map-faces" aria-hidden>
+                    {f.dots.slice(0, 4).map((d) => (
+                      <Face key={d.agentId} avatar={faces(d.agentId)} size="xs" />
+                    ))}
+                    {n > 4 && <span className="map-faces-more">+{n - 4}</span>}
+                  </span>
+                </button>
+              </li>
+            );
+          })}
+        </ol>
+
+        <h3 className="map-side-title">People</h3>
+        <label className="map-find">
+          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden>
+            <circle cx="11" cy="11" r="6.5" />
+            <path d="M16 16l4 4" />
+          </svg>
+          <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Find someone" aria-label="Find someone" />
+        </label>
+        <ul className="map-people">
+          {found.length === 0 && <li className="map-people-none">{query ? "Nobody by that name." : "Nobody works here yet."}</li>}
+          {found.map((d, j) => (
+            <li key={d.agentId}>
+              <button
+                type="button"
+                className="map-person"
+                data-nav={`${navFloors + 1 + j}:0`}
+                data-dimmed={d.dimmed || undefined}
+                tabIndex={-1}
+                onClick={() => (d.dimmed ? d.level !== null && setView(d.level) : go(d))}
+                title={d.dimmed ? (d.reason ?? "") : `Go to ${d.name}`}
+              >
+                <Face avatar={faces(d.agentId)} size="sm" />
+                <span className="map-person-main">
+                  <span className="map-person-name">{d.name}</span>
+                  <span className="map-person-sub">
+                    {placeOf(d)}
+                    {d.ask ? ` · ${d.ask}` : d.task ? ` · ${d.task}` : ""}
+                  </span>
+                </span>
+                <span className="hub-state" data-state={d.state}>
+                  {STATE_SIGN[d.state].label}
+                </span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      </aside>
 
       <footer className="hub-keys map-keys">
         <span>
-          <kbd className="hub-kbd">←</kbd>
-          <kbd className="hub-kbd">→</kbd>
           <kbd className="hub-kbd">↑</kbd>
           <kbd className="hub-kbd">↓</kbd> choose
         </span>
@@ -308,7 +441,7 @@ export function MapTab() {
           <kbd className="hub-kbd">{NEXT_NEED_KEY}</kbd> who needs you next
         </span>
         <span>
-          <kbd className="hub-kbd">{MAP_KEY}</kbd> map
+          <kbd className="hub-kbd">{MAP_KEY}</kbd> close map
         </span>
       </footer>
 

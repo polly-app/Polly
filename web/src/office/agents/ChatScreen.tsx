@@ -4,7 +4,8 @@
 // shows while the agent works.
 
 import { type FormEvent, type KeyboardEvent, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { avatarById, thumbUrl } from "../characters/catalog";
+import { avatarById } from "../characters/catalog";
+import { Face } from "../hub/Face";
 import { fileName, filesOf, timeline, type TimelineItem } from "./agentEvents";
 import { agentStore, useAgent, useAgentStore, useApprovals, useConversation } from "./agentStore";
 import { harnessColor, STATE_LABEL } from "./labels";
@@ -90,7 +91,7 @@ function ApprovalCard({ approval }: { approval: Approval }) {
 function Header({ agent, onClose }: { agent: AgentRecord; onClose(): void }) {
   return (
     <header className="chat-head">
-      <img className="chat-face" src={thumbUrl(avatarById(agent.appearance).id)} alt="" />
+      <Face avatar={avatarById(agent.appearance).id} size="xl" />
       <div className="chat-who">
         <h2>
           {agent.name}

@@ -25,7 +25,7 @@
   animation: gm-in 0.18s var(--pf-ease) both;
 }
 .gm-card strong {
-  font: 800 16px/1.2 var(--pf-font);
+  font: 600 16px/1.2 var(--pf-font);
 }
 .gm-muted {
   color: var(--pf-muted);
@@ -65,7 +65,7 @@
   background: var(--pf-card);
   box-shadow: var(--pf-btn-shadow), var(--pf-card-shadow);
   color: var(--pf-ink);
-  font-weight: 700;
+  font-weight: 600;
   translate: -50% 0;
   pointer-events: none;
   animation: gm-in 0.18s var(--pf-ease) both;
@@ -80,7 +80,7 @@
   border-radius: 7px;
   background: var(--pf-card-2);
   box-shadow: inset 0 -2px 0 var(--pf-line);
-  font: 800 12px/1 var(--pf-font);
+  font: 600 12px/1 var(--pf-font);
 }
 
 .gm-wait,
@@ -98,7 +98,7 @@
 .gm-score {
   position: absolute;
   /* Under the presence chip and the look hint at the top. */
-  top: 92px;
+  top: calc(var(--hud-top) + 78px);
   left: 50%;
   translate: -50% 0;
   flex-direction: row;
@@ -120,12 +120,12 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font: 700 14px/1 var(--pf-font);
+  font: 600 14px/1 var(--pf-font);
 }
 .gm-points {
   min-width: 34px;
   text-align: center;
-  font: 400 30px/1 var(--pf-display);
+  font: 700 24px/1.2 var(--pf-display);
 }
 .gm-serve {
   width: 10px;
@@ -149,8 +149,8 @@
 .gm-phone-btn,
 .gm-chip {
   position: absolute;
-  left: 16px;
-  bottom: 72px;
+  left: 20px;
+  bottom: 214px;
 }
 .gm-chip {
   display: inline-flex;
@@ -160,13 +160,13 @@
   border-radius: 999px;
   background: var(--pf-card);
   box-shadow: var(--pf-btn-shadow);
-  font: 700 13px/1 var(--pf-font);
+  font: 600 13px/1 var(--pf-font);
   color: var(--pf-good);
 }
 .gm-qr {
   position: absolute;
-  left: 16px;
-  bottom: 72px;
+  left: 20px;
+  bottom: 214px;
   width: 240px;
   align-items: center;
   text-align: center;
@@ -199,13 +199,13 @@
   padding: 20px 24px;
 }
 .gm-end-title {
-  font: 400 40px/1 var(--pf-display) !important;
+  font: 700 32px/1.2 var(--pf-display) !important;
 }
 
 @keyframes gm-in {
   from {
     opacity: 0;
-    transform: translateY(6px) scale(0.98);
+    transform: translateY(6px);
   }
 }
 @media (prefers-reduced-motion: reduce) {

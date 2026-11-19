@@ -16,7 +16,7 @@
   background: color-mix(in srgb, var(--polly-white) 84%, transparent);
   box-shadow: 0 10px 18px -8px rgb(70 55 190 / 0.45), inset 0 2px 0 var(--polly-white);
   color: var(--polly-ink);
-  font: 800 14px/1 "Urbanist", system-ui, sans-serif;
+  font: 600 14px/1 var(--pf-font, system-ui), sans-serif;
   cursor: pointer;
   pointer-events: auto;
   backdrop-filter: blur(18px) saturate(160%);
@@ -88,7 +88,7 @@
   margin: 0;
 }
 .teams-view h3 {
-  font: 400 26px/1 var(--pf-display);
+  font: 700 16px/1.2 var(--pf-display);
   letter-spacing: -0.005em;
 }
 .teams-view h4 {
@@ -97,7 +97,7 @@
   gap: 8px;
   margin-top: 4px;
   font-size: 14px;
-  font-weight: 800;
+  font-weight: 600;
   letter-spacing: -0.01em;
 }
 .teams-dim {
@@ -108,14 +108,15 @@
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 10px 16px;
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--pf-card) 84%, transparent);
-  box-shadow: var(--pf-btn-shadow);
+  padding: 9px 12px;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--pf-warn) 8%, var(--pf-card));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--pf-warn) 22%, transparent);
   font-size: 13px;
-  font-weight: 600;
+  font-weight: 500;
 }
 .teams-note::before {
+  display: none;
   content: "";
   flex: none;
   width: 9px;
@@ -133,7 +134,7 @@
   border-radius: 16px;
   background: color-mix(in srgb, var(--pf-bad) 12%, var(--pf-card));
   color: var(--pf-bad);
-  font-weight: 700;
+  font-weight: 600;
 }
 .teams-card,
 .teams-goal {
@@ -145,7 +146,7 @@
   box-shadow: var(--pf-card-shadow);
 }
 .teams-goal > label {
-  font: 400 26px/1 var(--pf-display);
+  font: 700 16px/1.2 var(--pf-display);
   letter-spacing: -0.005em;
   color: var(--pf-ink);
 }
@@ -159,7 +160,7 @@
   display: grid;
   gap: 6px;
   font-size: 13px;
-  font-weight: 800;
+  font-weight: 600;
   color: var(--pf-ink);
 }
 /* Inputs: no border, a white lift and a soft purple glow on focus. */
@@ -207,7 +208,7 @@
   flex: 1;
 }
 .teams-name {
-  font-weight: 800;
+  font-weight: 600;
   font-size: 15px;
 }
 .teams-floor {
@@ -220,7 +221,7 @@
   box-shadow: inset 0 2px 0 rgb(255 255 255 / 0.4);
   color: var(--pf-cta-ink);
   font-size: 12px;
-  font-weight: 800;
+  font-weight: 600;
 }
 /* Status chips: a dot (green good, yellow waiting, red bad) on a soft pill. */
 .teams-chip {
@@ -233,7 +234,7 @@
   border-radius: 999px;
   background: var(--pf-card-2);
   font-size: 12px;
-  font-weight: 800;
+  font-weight: 600;
   white-space: nowrap;
 }
 .teams-chip::before {
@@ -272,16 +273,16 @@
   background: var(--pf-card);
   box-shadow: var(--pf-btn-shadow);
   color: var(--pf-ink);
-  font: 700 13px/1 var(--pf-font);
+  font: 600 13px/1 var(--pf-font);
   cursor: pointer;
   white-space: nowrap;
   transition: transform 0.14s var(--pf-ease);
 }
 .teams-btn:hover:not(:disabled) {
-  transform: translateY(-1px) scale(1.02);
+  transform: translateY(-1px);
 }
 .teams-btn:active:not(:disabled) {
-  transform: translateY(1px) scale(0.98);
+  transform: translateY(1px);
 }
 .teams-btn:disabled {
   opacity: 0.45;
@@ -347,7 +348,7 @@
   background: var(--pf-card-2);
 }
 .teams-person {
-  font-weight: 800;
+  font-weight: 600;
   white-space: nowrap;
 }
 .teams-doing {
@@ -388,7 +389,7 @@
   box-shadow: var(--pf-card-shadow);
 }
 .teams-signoff strong {
-  font-weight: 800;
+  font-weight: 600;
 }
 .teams-handover {
   display: grid;
@@ -434,7 +435,7 @@
   box-shadow: inset 0 2px 0 rgb(255 255 255 / 0.4);
   color: var(--pf-cta-ink);
   font-size: 11px;
-  font-weight: 800;
+  font-weight: 600;
 }
 .teams-empty {
   padding: 0 4px;
@@ -450,7 +451,7 @@
   background: var(--pf-card);
   box-shadow: var(--pf-btn-shadow);
   font-size: 12.5px;
-  font-weight: 700;
+  font-weight: 600;
   overflow-wrap: anywhere;
 }
 .teams-task::before {
@@ -490,4 +491,9 @@
   .teams-btn {
     transition: none;
   }
+}
+
+/* No status dots (owner, 2026-11-19): the row says the state in words. */
+.teams-dot {
+  display: none;
 }

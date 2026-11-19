@@ -57,6 +57,9 @@ avatar() {
 
   # 4. Thumbnail for the character picker (head and shoulders from the preview render).
   ffmpeg -loglevel error -y -i "$raw/$name.png" -vf "crop=420:300:430:20,scale=168:120" -q:v 4 "$OUT/thumbs/$name.jpg"
+
+  # 5. Sticker portrait for the flat UI (head and shoulders on a clear background).
+  node "$HERE/portraits.mjs" "$name"
 }
 
 anims() {

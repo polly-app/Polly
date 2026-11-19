@@ -14,7 +14,7 @@
   border-radius: 999px;
   background: color-mix(in srgb, var(--polly-white) 92%, transparent);
   color: var(--polly-ink);
-  font: 800 12px/1 "Urbanist", ui-rounded, -apple-system, system-ui, sans-serif;
+  font: 600 12px/1 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", system-ui, sans-serif;
   white-space: nowrap;
   box-shadow: 0 8px 14px -7px rgb(70 55 190 / 0.5), inset 0 2px 0 var(--polly-white),
     inset 0 -4px 8px rgb(110 95 230 / 0.12);

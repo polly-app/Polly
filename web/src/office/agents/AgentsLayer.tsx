@@ -1,14 +1,15 @@
-// The flat screens of the agents feature, as one DOM layer over the office: the Staff button and
-// panel, and the chat screen. While one is open the keyboard and the mouse belong to it: the
+// The flat screens of the agents feature, as one DOM layer over the office: the staff panel (opened
+// from the HUD's dock) and the chat screen. While one is open the keyboard and the mouse belong to it: the
 // player does not walk, mouse look is released, and Esc closes it.
 
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 import { armMouseLook, exploreInput, onShortcut, releaseMouse } from "../explore/input";
 import { useTheme } from "../interior/themeStore";
-import { agentStore, useAgentStore, useApprovals } from "./agentStore";
+import { agentStore, useAgentStore } from "./agentStore";
 import { ChatScreen } from "./ChatScreen";
 import { connectRoster } from "./rosterSync";
 import { StaffPanel } from "./StaffPanel";
+import { staffUi, useStaffOpen } from "./staffUi";
 import { useNearTablet } from "./tabletAnchors";
 import { tabletFocus, useTabletFocus } from "./tabletFocus";
 import "../ui/puffy.css";
@@ -22,9 +23,9 @@ const isEditable = (el: EventTarget | null): boolean => {
 export function AgentsLayer() {
   const theme = useTheme();
   const focus = useTabletFocus();
-  const { connection, agents } = useAgentStore();
-  const approvals = useApprovals();
-  const [staff, setStaff] = useState(false);
+  const { agents } = useAgentStore();
+  const staff = useStaffOpen();
+  const setStaff = (v: boolean) => (v ? staffUi.open() : staffUi.close());
   const chatOpen = focus.phase !== "closed";
   const open = staff || chatOpen;
   // The desk tablet the walking player stands next to: E opens it.
@@ -73,14 +74,6 @@ export function AgentsLayer() {
 
   return (
     <div className="agents-layer pf" data-theme={theme}>
-      {!open && (
-        <button type="button" className="staff-button" onClick={() => setStaff(true)} data-needs={approvals.length > 0 || undefined}>
-          <span className="staff-button-dot" data-connection={connection} />
-          Staff
-          {connection === "connected" && <b>{agents.length}</b>}
-          {approvals.length > 0 && <em>{approvals.length} need you</em>}
-        </button>
-      )}
       {!open && nearAgent && (
         <div className="tablet-hint">
           <kbd>E</kbd> Open {nearAgent.name}'s tablet

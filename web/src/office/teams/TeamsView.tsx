@@ -194,7 +194,7 @@ function TeamCard({ team, state }: { team: Team; state: TeamsState }) {
                 {p.name}
                 <span className="teams-dim"> · {p.role === "lead" ? "Lead" : p.title || "Member"}</span>
               </span>
-              <span className="teams-dim teams-doing">{agent?.state === "working" ? agent.currentTask || "Working" : agent?.state === "needs_you" ? "Waiting for you" : ""}</span>
+              <span className="teams-dim teams-doing">{agent?.state === "working" ? agent.currentTask || "Working" : agent?.state === "needs_you" ? "Waiting for you" : agent?.state === "stuck" ? "Stuck" : agent?.state === "offline" ? "Offline" : ""}</span>
               <button type="button" className="teams-btn teams-btn-quiet" onClick={() => setTalkTo(talkTo === p.id ? null : p.id)}>
                 Message
               </button>

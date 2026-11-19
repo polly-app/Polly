@@ -145,5 +145,35 @@ export function mixRig(a: Rig, b: Rig, k: number): Rig {
   };
 }
 
+const outDir = new Vector3();
+/**
+ * The yaw to fly out to world view along: straight behind (`yaw`) when that way is clear, else the
+ * nearest clear way round, trying both sides in growing steps. With nothing clear (rare: towers
+ * on every side), the way with the most room. Stops a fly-out behind a player who stands with
+ * their back to a tower (the HQ doors) from ending a few metres out, against the glass.
+ */
+export function clearOutYaw(
+  from: Vector3,
+  yaw: number,
+  pitch: number,
+  dist: number,
+  clear: (from: Vector3, d: Vector3, maxDist: number) => number = clearDistance,
+): number {
+  const want = dist * 0.9;
+  let best = yaw;
+  let bestRoom = -1;
+  for (let i = 0; i <= 24; i++) {
+    const offset = (Math.ceil(i / 2) * (Math.PI / 12)) * (i % 2 === 0 ? 1 : -1);
+    const y = yaw + offset;
+    const room = clear(from, backDirection(y, pitch, outDir), dist);
+    if (room >= want) return wrapAngle(y);
+    if (room > bestRoom) {
+      bestRoom = room;
+      best = y;
+    }
+  }
+  return wrapAngle(best);
+}
+
 /** Smooth start and stop. */
 export const easeInOut = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);

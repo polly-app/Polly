@@ -1,7 +1,22 @@
+// The intro store goes first: its key guard must be on the window before any other listener.
+import "./intro/introStore";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import "../shared/base.css";
+import { isNative, subscribe } from "../shared/bridge";
 import { OfficeScene } from "./OfficeScene";
+
+// Inside the Mac app the page sits under a see-through toolbar: keep the HUD's top edge clear of
+// it. `?native` previews the same spacing in a browser.
+if (isNative() || new URLSearchParams(location.search).has("native")) {
+  document.documentElement.style.setProperty("--hud-top", "62px");
+}
+// The app says how much the toolbar takes: less in full screen, where it only slides in on hover.
+subscribe((msg) => {
+  if (msg.type === "office.chrome" && typeof msg.top === "number") {
+    document.documentElement.style.setProperty("--hud-top", `${Math.max(0, msg.top)}px`);
+  }
+});
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>

@@ -28,6 +28,14 @@ final class OfficeModel {
         WebSurfaces.send(["type": "backend.info", "url": url.absoluteString, "token": backend.token], to: webView)
     }
 
+    /// Tells the page how much room the toolbar takes at the top: the see-through toolbar in a
+    /// window, almost none in full screen (the toolbar then only slides in on hover).
+    func sendChrome() {
+        guard let webView else { return }
+        let fullScreen = webView.window?.styleMask.contains(.fullScreen) ?? false
+        WebSurfaces.send(["type": "office.chrome", "top": fullScreen ? 14 : 62], to: webView)
+    }
+
     /// Hands keyboard focus back to the 3D view so WASD keeps working after a toolbar click.
     func focusWebView() {
         guard let webView else { return }
@@ -68,6 +76,12 @@ struct OfficeView: View {
             // The backend came up (or came back on another port) after the page asked.
             model.sendBackend(app.backend)
         }
+        .onReceive(NotificationCenter.default.publisher(for: NSWindow.didEnterFullScreenNotification)) { _ in
+            model.sendChrome()
+        }
+        .onReceive(NotificationCenter.default.publisher(for: NSWindow.didExitFullScreenNotification)) { _ in
+            model.sendChrome()
+        }
         .onChange(of: visible) { _, now in
             model.sendVisible(now)
             if now { model.focusWebView() }
@@ -96,6 +110,7 @@ struct OfficeView: View {
         case "office.ready":
             // The page is listening: give it the mode the app last knew, and the keyboard.
             model.sendMode(app.officeMode)
+            model.sendChrome()
             model.sendVisible(visible)
             if visible { model.focusWebView() }
         default:
@@ -104,54 +119,38 @@ struct OfficeView: View {
     }
 }
 
+/// Shown until the office page has loaded. Dark, like the first frame of the page's title screen,
+/// so one fades into the other.
 private struct OfficeLoadingOverlay: View {
     let failed: Bool
     let retry: () -> Void
-    @State private var bob = false
 
     var body: some View {
         ZStack {
-            PollyBackdrop(sky: .sky)
-            VStack(spacing: 18) {
-                Image("Wordmark")
-                    .resizable()
-                    .scaledToFit()
-                    .frame(width: 170)
-                    .offset(y: bob ? -4 : 4)
-                    .accessibilityLabel("Polly")
-                if failed {
-                    VStack(spacing: 12) {
-                        Text("The office couldn't load")
-                            .font(.anton(34))
-                        Text("Check that the web bundle is built (make web-build) or the dev server is running.")
-                            .font(UI.body)
-                            .foregroundStyle(Brand.muted)
-                        Button("Try again", action: retry)
-                            .buttonStyle(PrimaryButtonStyle())
-                            .padding(.top, 4)
-                    }
-                    .padding(.horizontal, 32)
-                    .padding(.vertical, 26)
-                    .frame(maxWidth: 440)
-                    .background(PuffySurface(shape: RoundedRectangle(cornerRadius: 32, style: .continuous)))
-                } else {
-                    HStack(spacing: 10) {
-                        ProgressView().controlSize(.small).tint(Brand.purple)
-                        Text("Opening the office…")
-                            .font(.urbanist(14, 700))
-                    }
-                    .padding(.horizontal, 18)
-                    .padding(.vertical, 11)
-                    .background(PuffySurface(shape: Capsule(), lift: 0.6))
+            Color(hex: 0x07060C)
+            if failed {
+                VStack(spacing: 10) {
+                    Text("The office couldn't load")
+                        .font(.system(size: 22, weight: .semibold))
+                    Text("Check that the web bundle is built (make web-build) or the dev server is running.")
+                        .font(.system(size: 13))
+                        .foregroundStyle(.white.opacity(0.7))
+                    Button("Try again", action: retry)
+                        .buttonStyle(.borderedProminent)
+                        .tint(Brand.purple)
+                        .padding(.top, 8)
                 }
+                .foregroundStyle(.white)
+                .multilineTextAlignment(.center)
+                .frame(maxWidth: 420)
+                .padding(32)
+            } else {
+                ProgressView()
+                    .controlSize(.small)
+                    .tint(.white.opacity(0.7))
+                    .accessibilityLabel("Opening the office")
             }
-            .foregroundStyle(Brand.ink)
-            .multilineTextAlignment(.center)
-            .padding(32)
         }
-        .environment(\.colorScheme, .light)
-        .onAppear {
-            withAnimation(.easeInOut(duration: 1.1).repeatForever(autoreverses: true)) { bob = true }
-        }
+        .environment(\.colorScheme, .dark)
     }
 }

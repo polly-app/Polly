@@ -7,6 +7,7 @@ import { useCharacterState } from "../characters/store";
 import { agentStore, useAgentStore, useApprovals } from "./agentStore";
 import { harnessColor, STATE_LABEL } from "./labels";
 import { tabletFocus } from "./tabletFocus";
+import { Face } from "../hub/Face";
 import type { AgentRecord, HarnessStatus } from "./types";
 
 function HireForm({ harnesses, taken, onDone }: { harnesses: HarnessStatus[]; taken: ReadonlySet<string>; onDone(): void }) {
@@ -101,7 +102,7 @@ function Row({ agent, needs }: { agent: AgentRecord; needs: number }) {
   return (
     <li className="staff-row" data-state={agent.state}>
       <button type="button" className="staff-open" onClick={() => tabletFocus.open(agent.id)}>
-        <img src={thumbUrl(avatarById(agent.appearance).id)} alt="" />
+        <Face avatar={avatarById(agent.appearance).id} size="lg" />
         <span className="staff-name">
           {agent.name}
           <i style={{ background: harnessColor(agent.harness) }} />

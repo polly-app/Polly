@@ -62,7 +62,7 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  font: 800 12px/1 var(--pf-font);
+  font: 600 12px/1 var(--pf-font);
   letter-spacing: 0.06em;
   text-transform: uppercase;
   color: var(--pf-muted);
@@ -78,7 +78,7 @@
   min-width: 0;
 }
 .dpt-title .pf-title {
-  font: 400 40px/0.95 var(--pf-display);
+  font: 700 25px/1.2 var(--pf-display);
   letter-spacing: 0;
 }
 .dpt-sub {
@@ -107,7 +107,7 @@
   background: var(--pf-card);
   box-shadow: var(--pf-btn-shadow);
   color: var(--pf-ink);
-  font: 800 13px/1 var(--pf-font);
+  font: 600 13px/1 var(--pf-font);
   cursor: pointer;
   transition: transform 0.14s var(--pf-ease);
 }
@@ -135,7 +135,7 @@
   border: 0;
   background: none;
   color: var(--pf-ink);
-  font: 800 13px/1 var(--pf-font);
+  font: 600 13px/1 var(--pf-font);
   cursor: pointer;
   text-decoration: underline;
   text-underline-offset: 3px;
@@ -171,7 +171,7 @@
   gap: 6px 16px;
   color: var(--pf-muted);
   font-size: 12px;
-  font-weight: 700;
+  font-weight: 600;
 }
 .dpt-keys span {
   display: inline-flex;
@@ -181,7 +181,7 @@
 .dpt-notice {
   position: absolute;
   left: 50%;
-  bottom: 52px;
+  bottom: 92px;
   display: flex;
   align-items: center;
   gap: 14px;
@@ -190,7 +190,7 @@
   border-radius: var(--pf-r);
   background: var(--pf-card);
   box-shadow: var(--pf-card-shadow), inset 4px 0 0 var(--pf-bad);
-  font-weight: 700;
+  font-weight: 600;
   translate: -50% 0;
   animation: dpt-in 0.2s var(--pf-ease) both;
 }
@@ -204,7 +204,7 @@
   border-radius: var(--pf-r-sm);
   background: color-mix(in srgb, var(--pf-warn) 16%, var(--pf-card));
   font-size: 13px;
-  font-weight: 700;
+  font-weight: 600;
 }
 .dpt-actions {
   display: flex;
@@ -257,7 +257,7 @@
 }
 .dpt-blank strong {
   color: var(--pf-ink);
-  font: 400 28px/1 var(--pf-display);
+  font: 700 17px/1.2 var(--pf-display);
 }
 .dpt-job {
   display: grid;
@@ -280,7 +280,7 @@
   background: var(--pf-card);
   box-shadow: var(--pf-btn-shadow);
   font-size: 12px;
-  font-weight: 800;
+  font-weight: 600;
 }
 .dpt-from[data-team] {
   background: color-mix(in srgb, var(--polly-blue) 22%, var(--pf-card));
@@ -288,7 +288,7 @@
 .dpt-brief {
   min-width: 0;
   flex: 1;
-  font-weight: 700;
+  font-weight: 600;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -297,7 +297,7 @@
   flex: none;
   color: var(--pf-muted);
   font-size: 13px;
-  font-weight: 700;
+  font-weight: 600;
 }
 .dpt-job-state[data-status="review"],
 .dpt-job-state[data-status="waiting_approval"] {
@@ -325,7 +325,7 @@
 .dpt-reason {
   color: color-mix(in srgb, var(--pf-bad) 75%, var(--pf-ink));
   font-size: 13px;
-  font-weight: 700;
+  font-weight: 600;
 }
 .dpt-cards {
   display: grid;
@@ -396,7 +396,7 @@
 .dpt-pic-word {
   position: relative;
   font-size: 13px;
-  font-weight: 800;
+  font-weight: 600;
 }
 .dpt-pic[data-size="sm"] .dpt-pic-word {
   display: none;
@@ -430,7 +430,7 @@
   background: var(--pf-card);
   box-shadow: var(--pf-btn-shadow);
   font-size: 12px;
-  font-weight: 800;
+  font-weight: 600;
 }
 .dpt-state[data-state="review"] {
   background: var(--pf-hi);
@@ -466,7 +466,7 @@
   border-radius: 999px;
   background: none;
   color: var(--pf-muted);
-  font: 800 12px/1 var(--pf-font);
+  font: 600 12px/1 var(--pf-font);
   cursor: pointer;
 }
 .dpt-versions button[aria-pressed="true"] {
@@ -482,7 +482,7 @@
 .dpt-made {
   color: var(--pf-muted);
   font-size: 12px;
-  font-weight: 700;
+  font-weight: 600;
 }
 .dpt-comment {
   padding: 8px 10px;
@@ -610,7 +610,7 @@
   border-radius: 50%;
   background: none;
   color: var(--pf-muted);
-  font: 800 13px/1 var(--pf-font);
+  font: 600 13px/1 var(--pf-font);
   cursor: pointer;
 }
 .dpt-count button[aria-pressed="true"] {
@@ -823,7 +823,7 @@
 }
 .dpt-kind-text b {
   color: var(--pf-ink);
-  font: 400 34px/1 var(--pf-display);
+  font: 700 21px/1.2 var(--pf-display);
 }
 .dpt-kind.is-soon .dpt-kind-text b {
   font-size: 22px;
@@ -836,7 +836,7 @@
   color: var(--pf-ink);
   font-size: 12px;
   font-style: normal;
-  font-weight: 800;
+  font-weight: 600;
 }
 .dpt-kindpic {
   width: 100%;
@@ -960,7 +960,7 @@
   color: var(--pf-muted);
   font-size: 13px;
   font-style: normal;
-  font-weight: 700;
+  font-weight: 600;
 }
 .dpt-chosen .dpt-quiet {
   display: inline-flex;
@@ -985,7 +985,7 @@
 }
 .dpt-island .di-label {
   fill: var(--pf-card);
-  font: 800 11px var(--pf-font);
+  font: 600 11px var(--pf-font);
   text-anchor: middle;
 }
 .dpt-island .di-plot {
@@ -1099,7 +1099,7 @@
   background: var(--pf-card);
   box-shadow: var(--pf-btn-shadow), var(--pf-card-shadow);
   color: var(--pf-ink);
-  font-weight: 700;
+  font-weight: 600;
   translate: -50% 0;
   pointer-events: none;
   animation: dpt-in 0.18s var(--pf-ease) both;
@@ -1114,7 +1114,7 @@
   border-radius: 7px;
   background: var(--pf-card-2);
   box-shadow: inset 0 -2px 0 var(--pf-line);
-  font: 800 12px/1 var(--pf-font);
+  font: 600 12px/1 var(--pf-font);
 }
 
 @media (prefers-reduced-motion: reduce) {

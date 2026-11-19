@@ -22,7 +22,7 @@
   background: color-mix(in srgb, var(--pf-accent) 13%, var(--pf-card));
   box-shadow: var(--pf-well-shadow);
   color: var(--pf-accent);
-  font: 400 22px/1 var(--pf-display);
+  font: 700 15px/1.2 var(--pf-display);
 }
 .apps-icon svg {
   width: 24px;
@@ -51,7 +51,7 @@
   border-radius: 999px;
   background: var(--pf-card-2);
   box-shadow: var(--pf-well-shadow);
-  font-weight: 700;
+  font-weight: 600;
   font-size: 13.5px;
   white-space: nowrap;
   transition: transform 0.14s var(--pf-ease);
@@ -68,10 +68,10 @@
   color: color-mix(in srgb, var(--pf-bad) 80%, var(--pf-ink));
 }
 .apps-btn:hover:not(:disabled) {
-  transform: translateY(-1px) scale(1.02);
+  transform: translateY(-1px);
 }
 .apps-btn:active:not(:disabled) {
-  transform: translateY(1px) scale(0.98);
+  transform: translateY(1px);
 }
 .apps-btn:disabled {
   opacity: 0.45;
@@ -148,7 +148,7 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  font-weight: 800;
+  font-weight: 600;
   font-size: 16px;
   letter-spacing: -0.01em;
   color: var(--pf-ink);
@@ -184,7 +184,7 @@
   border-radius: 999px;
   background: var(--pf-card);
   font-size: 11.5px;
-  font-weight: 700;
+  font-weight: 600;
   letter-spacing: 0;
   color: var(--pf-muted);
   white-space: nowrap;
@@ -283,7 +283,7 @@
 }
 .apps-access-title {
   margin: 0;
-  font: 800 22px/1.15 var(--pf-font);
+  font: 600 22px/1.15 var(--pf-font);
   letter-spacing: -0.02em;
 }
 .apps-access-head p {
@@ -316,7 +316,7 @@
   padding: 14px 10px 12px;
   background: var(--pf-card);
   box-shadow: inset 0 -2px 0 var(--pf-line);
-  font-weight: 800;
+  font-weight: 600;
   font-size: 13.5px;
   vertical-align: bottom;
   white-space: nowrap;
@@ -333,7 +333,7 @@
   display: block;
   margin-top: 4px;
   font-size: 11.5px;
-  font-weight: 700;
+  font-weight: 600;
   color: color-mix(in srgb, var(--pf-warn) 70%, var(--pf-ink));
 }
 .apps-table th[data-linked="false"] .apps-col {
@@ -342,7 +342,7 @@
 .apps-group th {
   padding: 16px 16px 4px;
   font-size: 11.5px;
-  font-weight: 800;
+  font-weight: 600;
   letter-spacing: 0.06em;
   text-transform: uppercase;
   color: var(--pf-muted);
@@ -376,7 +376,7 @@ tbody:last-child .apps-person:last-child td {
   min-width: 0;
 }
 .apps-who-name {
-  font-weight: 800;
+  font-weight: 600;
   font-size: 15px;
   letter-spacing: -0.01em;
   overflow: hidden;
@@ -417,7 +417,7 @@ tbody:last-child .apps-person:last-child td {
   border: 0;
   border-radius: 14px;
   background: color-mix(in srgb, var(--pf-accent) 13%, var(--pf-card));
-  font-weight: 800;
+  font-weight: 600;
   font-size: 13.5px;
   line-height: 1.1;
   text-align: left;
@@ -463,10 +463,10 @@ tbody:last-child .apps-person:last-child td {
   box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--pf-accent) 45%, transparent);
 }
 .apps-grant:hover:not(:disabled) {
-  transform: translateY(-1px) scale(1.03);
+  transform: translateY(-1px);
 }
 .apps-grant:active:not(:disabled) {
-  transform: scale(0.96);
+  transform:;
 }
 .apps-grant:disabled,
 .apps-remove:disabled {
@@ -500,7 +500,7 @@ tbody:last-child .apps-person:last-child td {
   gap: 4px;
   margin-top: 3px;
   font-size: 11px;
-  font-weight: 700;
+  font-weight: 600;
   color: var(--pf-muted);
   white-space: nowrap;
 }
@@ -532,7 +532,7 @@ tbody:last-child .apps-person:last-child td {
   align-items: center;
   gap: 10px;
   min-height: 40px;
-  font-weight: 700;
+  font-weight: 600;
 }
 .apps-undo > * {
   animation: apps-rise 0.2s var(--pf-ease) both;
@@ -557,7 +557,7 @@ tbody:last-child .apps-person:last-child td {
   color: var(--pf-muted);
 }
 .apps-ask-app {
-  font-weight: 800;
+  font-weight: 600;
   color: var(--pf-ink);
 }
 .apps-class {
@@ -568,7 +568,7 @@ tbody:last-child .apps-person:last-child td {
   border-radius: 999px;
   background: var(--pf-card-2);
   font-size: 12px;
-  font-weight: 800;
+  font-weight: 600;
   color: var(--pf-ink);
   white-space: nowrap;
 }
@@ -601,7 +601,7 @@ tbody:last-child .apps-person:last-child td {
 }
 .apps-fields dt {
   font-size: 12.5px;
-  font-weight: 800;
+  font-weight: 600;
   line-height: 1.6;
   color: var(--pf-muted);
 }
@@ -641,7 +641,7 @@ tbody:last-child .apps-person:last-child td {
   padding: 10px 14px;
   border-radius: 18px;
   background: color-mix(in srgb, var(--pf-warn) 14%, var(--pf-card));
-  font-weight: 700;
+  font-weight: 600;
   color: var(--pf-ink);
 }
 .apps-ask-wait > span:nth-child(2) {

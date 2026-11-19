@@ -41,7 +41,7 @@
   margin: 0;
 }
 .cmp-layer h3 {
-  font: 800 13px/1 var(--pf-font);
+  font: 600 13px/1 var(--pf-font);
   letter-spacing: 0.04em;
   text-transform: uppercase;
   color: var(--pf-muted);
@@ -63,7 +63,7 @@
   padding: 0;
   border: 0;
   background: none;
-  font-weight: 800;
+  font-weight: 600;
   text-decoration: underline;
 }
 
@@ -112,7 +112,7 @@
   border-radius: 999px;
   background: var(--pf-card-2);
   font-size: 12px;
-  font-weight: 700;
+  font-weight: 600;
   white-space: nowrap;
 }
 .cmp-state-pill::before {
@@ -183,7 +183,7 @@
   line-height: 1.2;
 }
 .cmp-driver-text strong {
-  font-weight: 800;
+  font-weight: 600;
   font-size: 15px;
 }
 .cmp-driver-text > span {
@@ -262,7 +262,7 @@
   padding: 20px;
   border: 0;
   background: color-mix(in srgb, var(--pf-card-2) 90%, transparent);
-  font-weight: 700;
+  font-weight: 600;
   font-size: 15px;
   text-align: center;
 }
@@ -281,7 +281,7 @@
   background: var(--pf-cta);
   box-shadow: var(--pf-go-shadow);
   color: var(--pf-cta-ink);
-  font-weight: 800;
+  font-weight: 600;
 }
 .cmp-view-note {
   position: absolute;
@@ -293,7 +293,7 @@
   background: var(--pf-card);
   box-shadow: var(--pf-btn-shadow);
   font-size: 13px;
-  font-weight: 700;
+  font-weight: 600;
   white-space: nowrap;
   pointer-events: none;
 }
@@ -423,7 +423,7 @@
   text-align: center;
 }
 .cmp-state h2 {
-  font: 400 30px/1 var(--pf-display);
+  font: 700 19px/1.2 var(--pf-display);
   letter-spacing: 0.005em;
   text-wrap: balance;
 }
@@ -448,7 +448,7 @@
   background: var(--pf-card-2);
   box-shadow: var(--pf-well-shadow);
   color: var(--pf-accent);
-  rotate: -3deg;
+  rotate: none;
 }
 .cmp-state-art[data-screen="error"] {
   color: var(--pf-bad);
@@ -484,7 +484,7 @@
   background: var(--pf-card-2);
   box-shadow: inset 0 -2px 0 var(--pf-line);
   font-size: 12px;
-  font-weight: 700;
+  font-weight: 600;
   white-space: nowrap;
   transition: transform 0.14s var(--pf-ease);
 }
@@ -492,7 +492,7 @@
   color: var(--pf-ink);
 }
 .cmp-chip:hover {
-  transform: translateY(-1px) scale(1.03);
+  transform: translateY(-1px);
 }
 .cmp-chip[data-asking] {
   background: color-mix(in srgb, var(--pf-warn) 18%, var(--pf-card));

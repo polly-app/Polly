@@ -32,8 +32,12 @@
     var(--polly-lime)
   );
 
+  /* Room kept clear at the top for the Mac app's see-through toolbar (the office page sits under
+     it). Set by the office entry when running inside the app; 0 in a browser. */
+  --hud-top: 14px;
+
   color-scheme: light dark;
-  font-family: "Urbanist", -apple-system, BlinkMacSystemFont, "SF Pro Text", sans-serif;
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", system-ui, sans-serif;
   -webkit-font-smoothing: antialiased;
 }
 
@@ -43,4 +47,13 @@ body,
   margin: 0;
   height: 100%;
   overflow: hidden;
+}
+
+/* The office's DOM layers sit in one box-less wrapper (OfficeScene); hidden behind the title
+   screen. */
+.office-ui {
+  display: contents;
+}
+.office-ui[data-hidden] {
+  visibility: hidden;
 }

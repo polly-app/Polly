@@ -25,11 +25,11 @@
 }
 .ap-panel h2 {
   margin: 0;
-  font: 800 14px/1 var(--hud-font, system-ui);
+  font: 600 14px/1 var(--hud-font, system-ui);
 }
 .ap-panel h3 {
   margin: 14px 0 8px;
-  font: 700 11px/1 var(--hud-font, system-ui);
+  font: 600 11px/1 var(--hud-font, system-ui);
   letter-spacing: 0.06em;
   text-transform: uppercase;
   color: var(--hud-muted, rgba(255, 255, 255, 0.78));
@@ -97,7 +97,7 @@
   border-radius: 12px;
   border: 1px solid var(--hud-line, rgba(255, 255, 255, 0.14));
   background: rgba(255, 255, 255, 0.07);
-  font-weight: 700;
+  font-weight: 600;
 }
 .ap-panel footer button:hover {
   background: rgba(255, 255, 255, 0.13);
@@ -120,7 +120,7 @@
   -webkit-backdrop-filter: blur(18px) saturate(160%);
   box-shadow: 0 10px 30px rgba(10, 4, 30, 0.3);
   color: #fff;
-  font: 700 13px/1 var(--hud-font);
+  font: 600 13px/1 var(--hud-font);
   cursor: pointer;
   animation: hud-in 0.28s cubic-bezier(0.2, 1.2, 0.4, 1) both;
 }
