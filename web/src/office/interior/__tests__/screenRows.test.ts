@@ -7,7 +7,7 @@ import { SCREEN_CAPACITY, screenRows } from "../screenRows";
 // Feature: hq-ceo-office-dollhouse-amenity, Property 18: The Wall_Screen rows list the roster in order up to the capacity
 
 const DEPARTMENTS: OfficeDepartment[] = ["support", "inbox", "marketing", "research", "design"];
-const HARNESSES: Harness[] = ["kiro", "claude-code", "codex", "gemini-cli", "opencode", "goose"];
+const HARNESSES: Harness[] = ["kiro", "claude-code", "codex", "gemini-cli", "opencode", "goose", "hermes"];
 
 const agent = (i: number) =>
   fc.record({

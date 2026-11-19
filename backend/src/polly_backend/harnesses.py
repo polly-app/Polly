@@ -66,6 +66,15 @@ HARNESSES: list[Harness] = [
         command=["goose", "acp"],
         docs="https://block.github.io/goose/docs/guides/acp-clients",
     ),
+    # Nous Research's personal agent. In ACP mode it keeps its own memory and skills but leaves
+    # out its messaging and cron tools; Polly's routines and approvals cover those.
+    Harness(
+        id="hermes",
+        name="Hermes Agent",
+        requires="hermes",
+        command=["hermes", "acp"],
+        docs="https://hermes-agent.nousresearch.com/docs/user-guide/features/acp",
+    ),
 ]
 
 # A stand-in agent for checking Polly on a machine where no harness is signed in. It is a real

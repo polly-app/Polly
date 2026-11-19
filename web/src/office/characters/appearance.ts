@@ -7,7 +7,7 @@ import { mulberry32 } from "../world/noise";
 import { avatarById, INSTALLED_AVATARS } from "./catalog";
 
 export type Department = "ceo" | "support" | "inbox" | "marketing" | "research" | "design" | "engineering";
-export type Harness = "kiro" | "claude-code" | "codex" | "gemini-cli" | "opencode" | "goose";
+export type Harness = "kiro" | "claude-code" | "codex" | "gemini-cli" | "opencode" | "goose" | "hermes";
 
 export const HARNESS_COLORS: Record<Harness, string> = {
   kiro: brand.purple,
@@ -16,6 +16,7 @@ export const HARNESS_COLORS: Record<Harness, string> = {
   "gemini-cli": brand.blue,
   opencode: "#f5a524",
   goose: brand.lime,
+  hermes: brand.yellow,
 };
 
 export type Appearance = {

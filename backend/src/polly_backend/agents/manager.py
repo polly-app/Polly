@@ -315,14 +315,23 @@ class AgentManager:
                 log.warning("agent %s: %s", rt.record.id, e)
                 await self._drop_session(rt)
                 self.set_state(rt, "idle" if rt.cancelled else "stuck", task="", detail="" if rt.cancelled else str(e))
+                if not rt.cancelled:
+                    self._record_failure(rt, str(e))
             except Exception as e:
                 log.exception("agent %s turn failed", rt.record.id)
                 await self._drop_session(rt)
                 self.set_state(rt, "stuck", task="", detail=f"Something went wrong: {e}")
+                self._record_failure(rt, f"Something went wrong: {e}")
             finally:
                 rt.turn = None
                 self._report_new_files(rt, workspace, before)
                 self._save_transcript(rt)
+
+    def _record_failure(self, rt: _Runtime, reason: str) -> None:
+        """Keeps why a turn failed in the conversation, as a failed step. The agent's `stuck` state
+        is not saved, so after a restart this is the only trace of it: without it the message just
+        sits there unanswered."""
+        rt.activity(Activity(id=new_id("act"), kind="tool", title="Could not answer", status="failed", detail=reason))
 
     async def _session(self, rt: _Runtime, workspace: Path) -> AcpSession:
         if rt.session is not None and rt.session.alive:

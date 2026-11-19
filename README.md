@@ -15,7 +15,7 @@ How the pieces connect:
 - The app spawns the backend on launch (`uv run polly-backend`) with a random port and a per-launch token. The backend prints `POLLY_BACKEND_READY port=<n>`, and the app connects to `http://127.0.0.1:<n>` with `Authorization: Bearer <token>`. The backend exits if the app dies.
 - Web surfaces are served from the app bundle at `polly://app/<page>.html`. Debug builds try the Vite dev server (`http://localhost:5173`) first and fall back to the bundle.
 - Web → native: `window.webkit.messageHandlers.polly.postMessage(msg)`. Native → web: `window.polly.receive(msg)`. See `web/src/shared/bridge.ts` and `apps/macos/Polly/Web/WebSurface.swift`.
-- Harnesses (Kiro, Claude Code, Codex, Gemini CLI, OpenCode, Goose) are driven over the Agent Client Protocol. The catalog is in `backend/src/polly_backend/harnesses.py`.
+- Harnesses (Kiro, Claude Code, Codex, Gemini CLI, OpenCode, Goose, Hermes Agent) are driven over the Agent Client Protocol. The catalog is in `backend/src/polly_backend/harnesses.py`.
 
 ## Requirements
 

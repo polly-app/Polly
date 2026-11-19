@@ -235,6 +235,7 @@ private struct HarnessCard: View {
         case "gemini": Brand.blue
         case "opencode": Color(hex: 0xF5A524)
         case "goose": Brand.lime
+        case "hermes": Brand.yellow
         default: .gray
         }
     }

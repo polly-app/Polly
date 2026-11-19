@@ -69,10 +69,10 @@ export function selectDecor(layout: FloorLayout): { props: DecorProp[]; cords: C
       props.push({ name: "floor_lamp", x: p.x + COS[p.rot] * a, y: 0, z: p.z - SIN[p.rot] * a, yaw: 0 });
     }
     if (p.type === "receptionDesk") {
-      const vx = p.x + COS[p.rot] * -1.15;
-      const vz = p.z - SIN[p.rot] * -1.15;
-      props.push({ name: "vase_1", x: vx, y: p.height, z: vz, yaw: 0.4 });
-      props.push({ name: "vase_2", x: vx + 0.28, y: p.height, z: vz - 0.12, yaw: 1.3 });
+      // Two vases on the raised marble counter, which runs from z -0.05 to the front edge (+0.45)
+      // in the desk's frame. Behind it is a drop to the working top, so keep them on its middle.
+      props.push(on(p, "vase_1", -1.2, 0.2, p.height, 0.4));
+      props.push(on(p, "vase_2", -0.92, 0.2, p.height, 1.3));
       // A small plant at the other end of the counter.
       props.push(on(p, "plant_pot", 1.18, 0.12, p.height, 0.6));
     }
