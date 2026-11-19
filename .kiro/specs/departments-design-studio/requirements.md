@@ -27,7 +27,7 @@ The first department is the Design Studio. It has resident specialist agents and
 1. Every tower on the island other than the HQ SHALL be able to take one department. A free tower SHALL show a small sign at its entrance that says so.
 2. The tablet SHALL have a catalog ("New department") listing the department kinds, each with its summary and a picture.
 3. The user SHALL be able to choose a kind and a free tower, and move it in. This SHALL ask for confirmation and show what it will start (residents, apps).
-4. A taken tower SHALL show the department cheaply: its name and colour on banners and a sign at the entrance, a lit lobby and people near the door. The existing tower meshes and their triangle counts SHALL NOT change. The department SHALL survive an app restart.
+4. A taken tower SHALL show the department cheaply: its name and colour on banners and a sign at the entrance, a lit lobby. Its residents work inside, at their desks on the studio floors, not outside the door. The existing tower meshes and their triangle counts SHALL NOT change. The department SHALL survive an app restart.
 5. A tower SHALL hold one department. A taken tower SHALL NOT take a second.
 6. IF no tower is free, the catalog SHALL say so and keep the choice disabled.
 7. The user SHALL be able to move a department out. This SHALL ask for confirmation, stop the residents, remove them from staff and free the tower. Files SHALL stay on disk.

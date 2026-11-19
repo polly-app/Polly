@@ -35,7 +35,8 @@ describe("state to body", () => {
       expect(STATE_BODY[s]).toBeDefined();
       expect([null, "idle", "talk", "wave", "phone"]).toContain(STATE_BODY[s].stance);
     }
-    expect(STATE_BODY.idle.atDesk).toBe(false);
+    // Nobody roams: an idle agent stays at its desk too.
+    for (const s of Object.values(STATE_BODY)) expect(s.atDesk).toBe(true);
     expect(STATE_BODY.working).toMatchObject({ atDesk: true, stance: null });
     expect(STATE_BODY.needs_you.stance).toBe("wave");
   });

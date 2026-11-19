@@ -93,7 +93,7 @@ Needs `teams-and-floors` and `connected-apps` finished. Order: read and confirm,
 - [x] 8. A taken tower, outside
   - [x] 8.1 Lit lobby: the tower's ground-floor glazing glows in the department's colour, without touching the tower's meshes
     - _Requirements: 2.4_
-  - [x] 8.2 People near the door: the residents stand by the entrance, with the office's own characters
+  - [x] 8.2 No people outside: the residents work at their desks inside, so they are not also drawn by the entrance
     - _Requirements: 2.4_
 
 - [x] 9. Inside a department tower (read and plan first)
@@ -114,4 +114,12 @@ Needs `teams-and-floors` and `connected-apps` finished. Order: read and confirm,
     - _Requirements: 6.4_
   - [x] 10.3 Benchmark: enter and ride the lift in a department tower and in the HQ; checks
     - _Requirements: 6.6_
+
+- [x] 11. Walk into a department's tower as into the HQ
+  - [x] 11.1 Its front window turns see-through and its doorway opens as the camera comes near; rays pass through the open doorway
+    - _Requirements: 6.1_
+  - [x] 11.2 The interior moves to the walk-in tower the camera is near, and back to the HQ; one interior live at a time
+    - _Requirements: 6.1_
+  - [x] 11.3 Threshold, corridor and steps up to the lobby floor; E at the tower opens the department
+    - _Requirements: 6.1_
 

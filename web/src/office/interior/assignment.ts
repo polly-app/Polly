@@ -20,6 +20,9 @@ export type DeskState = {
 
 export const EMPTY_DESK_STATE: DeskState = { assignment: {}, newFloors: [] };
 
+/** Work floors that always exist, empty or not: floors 1 and 2. More open as they fill. */
+export const MIN_FLOORS = 2;
+
 const isOfficeLevel = (level: number): boolean => Number.isInteger(level) && level >= 1 && level <= MAX_LEVEL;
 
 /** The level that keeps a floor alive for the player standing on it: 1 to 25, else 0 (no pin). */
@@ -40,9 +43,9 @@ export function topFloor(assignment: Readonly<Record<string, string>>): number {
   return top;
 }
 
-/** The floors that exist: `1 .. max(top, pin, 1)`. */
+/** The floors that exist: `1 .. max(top, pin, MIN_FLOORS)`. */
 export function activeFloors(state: DeskState, pinLevel: number): number[] {
-  const highest = Math.max(topFloor(state.assignment), pinLevelFor(pinLevel), 1);
+  const highest = Math.max(topFloor(state.assignment), pinLevelFor(pinLevel), MIN_FLOORS);
   return Array.from({ length: highest }, (_, i) => i + 1);
 }
 
@@ -58,6 +61,7 @@ export const clearBadge = (state: DeskState, level: number): DeskState =>
  * holding an agent of the same department, the free desk with the lowest ordinal in that pod;
  * (b) else the free desk with the lowest ordinal on the lowest active floor that has one;
  * (c) else the first desk of floor `top + 1` (marked new), when that is within `MAX_LEVEL`.
+ * Floors 1 to `MIN_FLOORS` always count as active, so the first new floor is the third.
  *
  * `teamSeats` (agent id to desk) seats the agents of teams exactly where their team sits. The
  * levels of those desks belong to the teams: nobody else keeps or gets a desk there.
@@ -116,7 +120,7 @@ export function assignDesks(
   // 2. Place the others.
   for (const agent of roster) {
     if (assignment[agent.id] !== undefined) continue;
-    const top = Math.max(topFloor(assignment), pin, 1);
+    const top = Math.max(topFloor(assignment), pin, MIN_FLOORS);
     let chosen: DeskId | null = null;
 
     // (a) a pod that already holds the same department
@@ -151,6 +155,6 @@ export function assignDesks(
   }
 
   // 3. Prune the badges of floors that are gone.
-  const highest = Math.max(topFloor(assignment), pin, 1);
+  const highest = Math.max(topFloor(assignment), pin, MIN_FLOORS);
   return { assignment, newFloors: [...newFloors].filter((l) => l <= highest).sort((a, b) => a - b) };
 }

@@ -1167,9 +1167,16 @@
   backdrop-filter: blur(6px);
   animation: dpt-in 0.2s var(--pf-ease) both;
 }
+/* `.hub-root` lets the mouse through to the world; full screen must take it (two classes, so the
+   order the sheets load in does not matter). */
+.hub-root.dpt-full-root {
+  pointer-events: auto;
+}
 .dpt-layer.dpt-full {
   position: relative;
   inset: auto;
+  /* It borrows the tablet's screen look; not its sidebar column. */
+  grid-template-columns: minmax(0, 1fr);
   width: min(1500px, 100%);
   height: min(940px, 100%);
   border-radius: var(--pf-r-lg);

@@ -3,8 +3,8 @@
 // `departmentKey` first. No listener of its own.
 //
 //   B            open the departments from anywhere (a department's canvas, or New department)
-//   E            at a tower's door outdoors: move a department in, go into the one inside (or open
-//                its canvas when its tower cannot be walked into)
+//   E            at a tower's door outdoors: move a department in, or open the one inside (a tower
+//                that can be walked into is walked into through its doorway, as the HQ is)
 //   Esc          leave a view (close an open picture first)
 // The canvas and the catalog register their own keys while mounted (`setViewKeys`).
 
@@ -14,9 +14,10 @@ import { hubUi } from "../hub/hubUi";
 import { selectedNeed } from "../hub/actions";
 import { departmentStore } from "./departmentStore";
 import { waitingCount } from "./departmentState";
-import { REVIEW_ASK } from "./types";
-import { towerBuildingAt } from "./interior/towerBuilding";
-import { towerVisit } from "../interior/towerVisit";
+import { REVIEW_ASK, type WorkGroup } from "./types";
+
+/** A studio view's tabs: every job, or one kind of work's editor. */
+export type StudioTab = "all" | WorkGroup;
 
 export type DeptView = { kind: "build"; plotId: string | null } | { kind: "studio"; deptId: string };
 
@@ -28,9 +29,13 @@ type State = {
   nearPlot: string | null;
   /** The department whose wall screen the player stands at (indoors), or null. */
   nearScreen: string | null;
+  /** Which of its wall screens (the group it shows), when `nearScreen` is set. */
+  nearGroup: WorkGroup | null;
+  /** The tab a studio view shows (full screen and in the tablet). */
+  tab: StudioTab;
 };
 
-let state: State = { view: null, fullScreen: null, nearPlot: null, nearScreen: null };
+let state: State = { view: null, fullScreen: null, nearPlot: null, nearScreen: null, nearGroup: null, tab: "all" };
 const listeners = new Set<() => void>();
 const set = (patch: Partial<State>) => {
   const next = { ...state, ...patch };
@@ -42,6 +47,8 @@ const set = (patch: Partial<State>) => {
 /** The keys of the view on screen: return true when the key was taken. */
 type ViewKeys = (e: KeyboardEvent, editable: boolean) => boolean;
 let viewKeys: ViewKeys | null = null;
+/** The studio's tab keys (1 to 5), asked before the view's own. */
+let tabKeys: ViewKeys | null = null;
 
 /** The view B opens: the building with the most waiting for the user, else the first, else Build. */
 export function homeView(): DeptView {
@@ -75,13 +82,19 @@ export const deptUi = {
   setNearPlot(nearPlot: string | null) {
     set({ nearPlot });
   },
-  setNearScreen(nearScreen: string | null) {
-    set({ nearScreen });
+  setNearScreen(nearScreen: string | null, nearGroup: WorkGroup | null = null) {
+    set({ nearScreen, nearGroup: nearScreen ? nearGroup : null });
   },
-  /** Opens a department's canvas full screen over the 3D (the tablet stays closed). */
-  openFullScreen(deptId: string) {
+  /** Opens a department full screen over the 3D (the tablet stays closed), on a tab when given. */
+  openFullScreen(deptId: string, tab?: StudioTab) {
     if (hubUi.get().open) hubUi.close();
-    set({ fullScreen: deptId });
+    set({ fullScreen: deptId, ...(tab ? { tab } : {}) });
+  },
+  setTab(tab: StudioTab) {
+    set({ tab });
+  },
+  setTabKeys(keys: ViewKeys | null) {
+    tabKeys = keys;
   },
   closeFullScreen() {
     set({ fullScreen: null });
@@ -102,7 +115,7 @@ export function departmentKey(e: KeyboardEvent, editable: boolean): boolean {
   const hub = hubUi.get();
   // Full screen: every key is the canvas's (or closes it); the world hears none.
   if (state.fullScreen) {
-    if (viewKeys?.(e, editable)) {
+    if (tabKeys?.(e, editable) || viewKeys?.(e, editable)) {
       take(e);
       return true;
     }
@@ -111,12 +124,14 @@ export function departmentKey(e: KeyboardEvent, editable: boolean): boolean {
       deptUi.closeFullScreen();
       return true;
     }
-    if (!editable) take(e);
-    else e.stopImmediatePropagation();
-    return !editable;
+    // In a text box the key must reach the box (this listener runs first, in the capture phase,
+    // so stopping it here would stop it everywhere); the world's own listeners skip text boxes.
+    if (editable) return true;
+    take(e);
+    return true;
   }
   if (state.view && hub.open) {
-    if (viewKeys?.(e, editable)) {
+    if (tabKeys?.(e, editable) || viewKeys?.(e, editable)) {
       take(e);
       return true;
     }
@@ -147,15 +162,13 @@ export function departmentKey(e: KeyboardEvent, editable: boolean): boolean {
   }
   if (e.code === "KeyF" && !hub.open && state.nearScreen && !e.repeat) {
     take(e);
-    deptUi.openFullScreen(state.nearScreen);
+    deptUi.openFullScreen(state.nearScreen, state.nearGroup ?? undefined);
     return true;
   }
   if (e.code === "KeyE" && !hub.open && state.nearPlot && !e.repeat) {
     take(e);
-    // A department that can be walked into: E goes in (its canvas is on B and on its wall screens).
-    const building = towerBuildingAt(departmentStore.get().data, state.nearPlot);
-    if (building) void towerVisit.enter(building);
-    else deptUi.open(plotView(state.nearPlot));
+    // A taken tower opens its department (a walk-in one is walked into through its doorway).
+    deptUi.open(plotView(state.nearPlot));
     return true;
   }
   return false;

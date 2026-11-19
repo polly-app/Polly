@@ -9,7 +9,7 @@ import time
 import uuid
 from typing import Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 # --- Config -------------------------------------------------------------------------------------
 
@@ -17,7 +17,22 @@ from pydantic import BaseModel, Field
 Look = Literal["studio", "workshop"]
 # Brand token names the web knows (`brand.ts`). The web maps a name to a colour per theme.
 Accent = Literal["purple", "lilac", "blue", "lime", "yellow"]
-ItemKind = Literal["image", "video"]
+# What a result is. A plain picture is a poster with one frame; the old "image" reads as "poster".
+ItemKind = Literal["poster", "video", "clip", "audio", "game"]
+ITEM_KINDS: tuple[str, ...] = ("poster", "video", "clip", "audio", "game")
+# How many of a kind are called, in a sentence ("3 videos").
+PLURAL: dict[str, str] = {
+    "poster": "posters",
+    "video": "videos",
+    "clip": "clips",
+    "audio": "audio pieces",
+    "game": "games",
+}
+
+
+def item_kind(value: object) -> object:
+    """Reads the old "image" kind as "poster"."""
+    return "poster" if value == "image" else value
 
 
 class InteriorFurniture(BaseModel):
@@ -73,6 +88,8 @@ class ResidentSpec(BaseModel):
     makes: bool = False
     harness: str = ""
     instructions: str = ""
+    # The kind's tools this resident gets; None for all of them.
+    tools: list[str] | None = None
 
 
 class DepartmentKind(BaseModel):
@@ -92,7 +109,10 @@ class DepartmentKind(BaseModel):
     tools: list[str] = Field(default_factory=list)
     # What a job's results are. When no resident makes a result, the kit makes it with the
     # maker for this kind (`makers.py`).
-    itemKind: ItemKind = "image"
+    itemKind: ItemKind = "poster"
+    # Every kind of work it makes, and the sizes it offers.
+    workKinds: list[ItemKind] = Field(default_factory=lambda: ["poster"])
+    formats: list["Format"] = Field(default_factory=lambda: default_formats())
     trayActions: list[Literal["approve", "comment", "redo"]] = Field(
         default_factory=lambda: ["approve", "comment", "redo"]
     )
@@ -115,9 +135,86 @@ def now() -> float:
     return time.time()
 
 
+class Format(BaseModel):
+    """A result's size in pixels and, for anything that plays, its length in seconds."""
+
+    width: int
+    height: int
+    # None for a poster; at most the department's `maxSeconds`.
+    seconds: float | None = None
+    # A name to show ("Square"), "" for a custom size, and a short id ("square").
+    name: str = ""
+    id: str = ""
+
+    @field_validator("width", "height", mode="before")
+    @classmethod
+    def _clamp_side(cls, v: object) -> int:
+        return max(256, min(4096, int(v)))  # type: ignore[call-overload]
+
+    @field_validator("seconds", mode="before")
+    @classmethod
+    def _positive(cls, v: object) -> float | None:
+        if v is None:
+            return None
+        return max(0.5, float(v))  # type: ignore[arg-type]
+
+
+def default_formats() -> list[Format]:
+    return [
+        Format(id="square", name="Square", width=1080, height=1080),
+        Format(id="story", name="Story", width=1080, height=1920),
+        Format(id="landscape", name="Landscape", width=1920, height=1080),
+    ]
+
+
+class JobInput(BaseModel):
+    """Something a job starts from: a user's file, an earlier approved item, or a connected app's
+    file."""
+
+    source: Literal["upload", "item", "app"]
+    # File name in the job's folder, an item id, or an app file id.
+    ref: str
+    # The name to show (the file's own name).
+    name: str = ""
+
+
+class Note(BaseModel):
+    """The user's feedback pinned to a moment and a spot of one item."""
+
+    id: str = Field(default_factory=lambda: new_id("note"))
+    itemId: str
+    # Seconds into the item; None for a poster.
+    at: float | None = None
+    # The spot, as 0..1 of the frame's width and height.
+    x: float = Field(ge=0, le=1)
+    y: float = Field(ge=0, le=1)
+    # The composition element there, from the render report, when known.
+    element: str | None = None
+    # The frame's picture, a path inside the department's folder ("" when none could be made).
+    still: str = ""
+    text: str
+    state: Literal["open", "dealt", "not_dealt"] = "open"
+    # The maker's words when marking it ("moved the logo up", or why it was not done).
+    reply: str = ""
+    # The version made for it, once there is one.
+    versionId: str = ""
+    createdAt: float = Field(default_factory=now)
+
+
+class RenderProgress(BaseModel):
+    itemId: str
+    # 0..1
+    done: float
+    # A render waiting for its turn shows "check" at 0.
+    stage: Literal["check", "stills", "render", "file_checks"]
+
+
 class DepartmentSettings(BaseModel):
     # Team Leads may send jobs that start at once, without the user saying yes first.
     teamsWithoutAsking: bool = False
+    # The longest video or clip, in seconds.
+    maxSeconds: float = 60
+    formats: list[Format] = Field(default_factory=default_formats)
 
 
 class Department(BaseModel):
@@ -156,17 +253,28 @@ class Job(BaseModel):
     takenAsIs: bool = False
     # True once the Lead was told the outcome.
     reported: bool = False
+    # What to make, when the job says; else the department's kind decides.
+    workKind: ItemKind | None = None
+    format: Format | None = None
+    inputs: list[JobInput] = Field(default_factory=list)
+    # The Producer's short plan: scenes, length, format, style.
+    plan: str = ""
     createdAt: float = Field(default_factory=now)
     updatedAt: float = Field(default_factory=now)
 
     model_config = {"populate_by_name": True}
+
+    @field_validator("workKind", mode="before")
+    @classmethod
+    def _old_kind(cls, v: object) -> object:
+        return item_kind(v)
 
 
 class Item(BaseModel):
     id: str = Field(default_factory=lambda: new_id("item"))
     jobId: str
     departmentId: str
-    kind: ItemKind = "image"
+    kind: ItemKind = "poster"
     brief: str
     # The first version's id, shared by every version of one result.
     group: str = ""
@@ -181,8 +289,23 @@ class Item(BaseModel):
     reason: str = ""
     # Resident agent id, or "" when the studio made it without one.
     madeBy: str = ""
+    # Paths inside the department's folder: the render report, the cover still (lists and
+    # screens), "" until made.
+    report: str = ""
+    cover: str = ""
+    # The ids of the notes on this item, oldest first.
+    notes: list[str] = Field(default_factory=list)
+    # A game's short controls help, written by its maker.
+    help: str = ""
+    # The size and length it is made at.
+    format: Format | None = None
     createdAt: float = Field(default_factory=now)
     updatedAt: float = Field(default_factory=now)
+
+    @field_validator("kind", mode="before")
+    @classmethod
+    def _old_kind(cls, v: object) -> object:
+        return item_kind(v)
 
 
 # --- Request bodies -----------------------------------------------------------------------------
@@ -196,14 +319,32 @@ class PlaceBody(BaseModel):
 class JobBody(BaseModel):
     brief: str = Field(min_length=1, max_length=2000)
     count: int = Field(default=1, ge=1, le=8)
+    workKind: ItemKind | None = None
+    format: Format | None = None
+    # Earlier items to start from (their ids); uploads are added with `POST /jobs/{id}/inputs`.
+    items: list[str] = Field(default_factory=list, max_length=8)
+
+    @field_validator("workKind", mode="before")
+    @classmethod
+    def _old_kind(cls, v: object) -> object:
+        return item_kind(v)
+
+
+class NoteBody(BaseModel):
+    text: str = Field(min_length=1, max_length=2000)
+    at: float | None = Field(default=None, ge=0)
+    x: float = Field(ge=0, le=1)
+    y: float = Field(ge=0, le=1)
 
 
 class CommentBody(BaseModel):
-    text: str = Field(min_length=1, max_length=2000)
+    # May be empty when the item has open notes: they are sent alone.
+    text: str = Field(default="", max_length=2000)
 
 
 class SettingsBody(BaseModel):
     teamsWithoutAsking: bool | None = None
+    maxSeconds: float | None = Field(default=None, ge=1, le=600)
 
 
 class ToolCall(BaseModel):
@@ -213,3 +354,6 @@ class ToolCall(BaseModel):
 
 def wire(model: BaseModel) -> dict:
     return model.model_dump(by_alias=True)
+
+
+DepartmentKind.model_rebuild()

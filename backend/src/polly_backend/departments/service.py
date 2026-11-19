@@ -12,8 +12,20 @@ from collections.abc import Callable, Coroutine
 from typing import Any
 
 from . import makers, registry, rules
+from .errors import KitError, NotFound
 from .images import ImagesError
-from .models import Department, DepartmentKind, DepartmentSettings, Item, Job, now, wire
+from .models import (
+    PLURAL,
+    Department,
+    DepartmentKind,
+    Format,
+    Item,
+    ItemKind,
+    Job,
+    RenderProgress,
+    now,
+    wire,
+)
 from .ports import AppGrants, Residents, Teams
 from .store import DepartmentStore
 
@@ -23,12 +35,9 @@ JOB_ASK = "deptjob-"
 REVIEW_ASK = "deptreview-"
 
 
-class KitError(Exception):
-    """A request the kit refuses, with a sentence the user or the agent can act on."""
-
-
-class NotFound(KitError):
-    pass
+def what_of(kind: DepartmentKind, job: Job) -> str:
+    """What a job asks for, in a sentence: its work kind ("videos"), else the kind's words."""
+    return PLURAL[job.workKind] if job.workKind else kind.makesWhat
 
 
 def _slug(text: str) -> str:
@@ -55,13 +64,23 @@ class DepartmentService:
         self._tasks: dict[str, set[asyncio.Task]] = {}
         # Items being made right now (by the kit or by a resident's tool call).
         self.making: set[str] = set()
+        # Renders: one at a time per department, their progress, and the ones asked to stop.
+        self.render_locks: dict[str, asyncio.Lock] = {}
+        self.progress: dict[str, RenderProgress] = {}
+        self.progress_sent: dict[str, float] = {}
+        self.cancelled: set[str] = set()
+        # Turns of residents given a part of a job (`assign`), so the job waits for them.
+        self.job_turns: dict[str, set[asyncio.Task]] = {}
+        # Jobs the Producer is checking: their results are not offered for review yet.
+        self.checking: set[str] = set()
         self._asks: dict[str, dict] = {}
         self._repair()
         self._asks = {a["id"]: a for a in self._current_asks()}
 
     def _repair(self) -> None:
-        """After a restart: a job that never got all its results gets failed ones to retry."""
-        changed = False
+        """After a restart: a job that never got all its results gets failed ones to retry, and
+        a department made before its kind grew new residents gets them."""
+        changed = self._hire_missing()
         for job in self.store.jobs.values():
             if job.status != "making":
                 continue
@@ -74,6 +93,42 @@ class DepartmentService:
             changed = True
         if changed:
             self.store.save()
+
+    def _hire_missing(self) -> bool:
+        changed = False
+        for dept in self.store.departments.values():
+            kind = registry.find(dept.kindId)
+            if kind is None or len(dept.residentIds) >= len(kind.residents):
+                continue
+            for spec in kind.residents[len(dept.residentIds) :]:
+                try:
+                    agent_id = self.residents.hire(
+                        spec.name, spec.harness or self.default_harness, self._instructions(kind, spec), dept.id
+                    )
+                except Exception:
+                    log.exception("could not add %s to %s", spec.name, dept.name)
+                    break
+                dept.residentIds.append(agent_id)
+                changed = True
+        return changed
+
+    @staticmethod
+    def _instructions(kind: DepartmentKind, spec) -> str:
+        return "\n\n".join(
+            part
+            for part in (kind.knowHow.strip(), f"Your role: {spec.title}.", spec.instructions.strip())
+            if part
+        )
+
+    def spec_of(self, agent_id: str):
+        """The resident spec an agent was hired from, or None."""
+        dept = self.department_of(agent_id)
+        if dept is None:
+            return None
+        kind = self.kind_of(dept)
+        return next(
+            (spec for rid, spec in zip(dept.residentIds, kind.residents, strict=False) if rid == agent_id), None
+        )
 
     # --- Reading -------------------------------------------------------------------------------
 
@@ -91,6 +146,7 @@ class DepartmentService:
 
     def find_by_name(self, name: str) -> Department | None:
         want = _slug(name)
+        want = registry.ALIASES.get(want, want)
         for dept in self.store.departments.values():
             if want in (_slug(dept.name), _slug(dept.kindId)):
                 return dept
@@ -125,6 +181,8 @@ class DepartmentService:
             "departments": [wire(d) for d in self.store.departments.values()],
             "jobs": [wire(j) for j in self.store.jobs.values()],
             "items": [wire(i) for i in self.store.items.values()],
+            "notes": [wire(n) for n in self.store.notes.values()],
+            "progress": [wire(p) for p in self.progress.values()],
         }
 
     # --- Place and remove ----------------------------------------------------------------------
@@ -141,17 +199,8 @@ class DepartmentService:
         self._dept_changed(dept)
         try:
             for spec in kind.residents:
-                instructions = "\n\n".join(
-                    part
-                    for part in (
-                        kind.knowHow.strip(),
-                        f"Your role: {spec.title}.",
-                        spec.instructions.strip(),
-                    )
-                    if part
-                )
                 agent_id = self.residents.hire(
-                    spec.name, spec.harness or self.default_harness, instructions, dept.id
+                    spec.name, spec.harness or self.default_harness, self._instructions(kind, spec), dept.id
                 )
                 dept.residentIds.append(agent_id)
             dept.grantIds = await self.grants.add_defaults(
@@ -179,15 +228,22 @@ class DepartmentService:
         await self._take_down(dept)
 
     async def _take_down(self, dept: Department) -> None:
+        from . import notes, studio
+
+        studio.stop_all(self, dept.id)
         for task in self._tasks.pop(dept.id, set()):
             task.cancel()
         for agent_id in list(dept.residentIds):
             with contextlib.suppress(Exception):
                 await self.residents.remove(agent_id)
         self.grants.remove(dept.grantIds)
+        notes.drop_for(self, {i.id for i in self.store.items_of(dept.id)})
         for item in self.store.items_of(dept.id):
             self.store.items.pop(item.id, None)
             self.making.discard(item.id)
+            self.store.rendering.discard(item.id)
+            self.progress.pop(item.id, None)
+        self.render_locks.pop(dept.id, None)
         for job in self.store.jobs_of(dept.id):
             self.store.jobs.pop(job.id, None)
         self.store.departments.pop(dept.id, None)
@@ -195,14 +251,32 @@ class DepartmentService:
         self.publish({"type": "department.removed", "id": dept.id, "plotId": dept.plotId})
         self.sync_asks()
 
-    def update_settings(self, dept_id: str, teams_without_asking: bool | None) -> Department:
+    def update_settings(
+        self, dept_id: str, teams_without_asking: bool | None, max_seconds: float | None = None
+    ) -> Department:
         dept = self.department(dept_id)
+        changes: dict = {}
         if teams_without_asking is not None:
-            dept.settings = DepartmentSettings(teamsWithoutAsking=teams_without_asking)
+            changes["teamsWithoutAsking"] = teams_without_asking
+        if max_seconds is not None:
+            changes["maxSeconds"] = max(1.0, min(600.0, float(max_seconds)))
+        dept.settings = dept.settings.model_copy(update=changes)
         self._dept_changed(dept)
         return dept
 
     # --- Making items --------------------------------------------------------------------------
+
+    def track_turn(self, job: Job, turn) -> None:
+        """Keeps a resident's turn on a job, so the job waits for it before it is checked."""
+
+        async def wait() -> None:
+            with contextlib.suppress(Exception):
+                await turn
+
+        task = self.spawn(job.departmentId, wait())
+        turns = self.job_turns.setdefault(job.id, set())
+        turns.add(task)
+        task.add_done_callback(turns.discard)
 
     def spawn(self, dept_id: str, work: Coroutine[Any, Any, None]) -> asyncio.Task:
         task = asyncio.get_running_loop().create_task(work)
@@ -217,21 +291,39 @@ class DepartmentService:
         task.add_done_callback(done)
         return task
 
-    def _new_item(self, job: Job, brief: str, *, of: Item | None = None, by: str = "") -> Item:
+    def _new_item(
+        self,
+        job: Job,
+        brief: str,
+        *,
+        of: Item | None = None,
+        by: str = "",
+        kind: ItemKind | None = None,
+        fmt: Format | None = None,
+    ) -> Item:
         dept = self.store.departments[job.departmentId]
-        kind = self.kind_of(dept)
-        item = Item(jobId=job.id, departmentId=dept.id, kind=kind.itemKind, brief=brief, madeBy=by)
+        item_kind = kind or job.workKind or self.kind_of(dept).itemKind
+        item = Item(jobId=job.id, departmentId=dept.id, kind=item_kind, brief=brief, madeBy=by, format=fmt or job.format)
         if of is None:
             item.group = item.id
         else:
             item.group = of.group or of.id
             item.versionOf = of.id
             item.version = rules.next_version(self.store.items_of_job(job.id), of)
+            item.kind, item.format, item.help = of.kind, of.format, of.help
         self.store.items[item.id] = item
         return item
 
-    def new_items(self, job: Job, brief: str, n: int, by: str = "") -> list[Item]:
-        items = [self._new_item(job, brief, by=by) for _ in range(n)]
+    def new_items(
+        self,
+        job: Job,
+        brief: str,
+        n: int,
+        by: str = "",
+        kind: ItemKind | None = None,
+        fmt: Format | None = None,
+    ) -> list[Item]:
+        items = [self._new_item(job, brief, by=by, kind=kind, fmt=fmt) for _ in range(n)]
         self.store.save()
         for item in items:
             self._item_changed(item)
@@ -248,8 +340,27 @@ class DepartmentService:
 
     async def make(self, item: Item, brief: str, by: str | None = None) -> Item:
         """Makes one item from `brief` and saves its file. A failure leaves it `failed` with the
-        reason, never raises."""
+        reason, never raises. An item with a composition is rendered again as it is."""
         if item.id in self.making:
+            return item
+        from . import studio
+
+        if studio.has_page(self, item):
+            from .engine.refusal import Refusal
+
+            try:
+                await studio.render(self, item, by=by)
+            except Refusal as r:
+                item.state, item.reason = "failed", r.line
+                self.store.save()
+                self._item_changed(item)
+                self.refresh_job(self.job(item.jobId))
+            except KitError as e:
+                if not item.reason.startswith("The render was cancelled"):
+                    item.state, item.reason = "failed", str(e)
+                    self.store.save()
+                    self._item_changed(item)
+                    self.refresh_job(self.job(item.jobId))
             return item
         self.making.add(item.id)
         if by is not None:
@@ -361,7 +472,7 @@ class DepartmentService:
                     {
                         "id": JOB_ASK + job.id,
                         "agentId": job.source.agentId or (dept.residentIds or [""])[0],
-                        "title": f"{who} asks the {dept.name} for {job.count} {kind.makesWhat}",
+                        "title": f"{who} asks the {dept.name} for {job.count} {what_of(kind, job)}",
                         "detail": job.brief,
                         "options": [
                             {"id": "start", "label": "Start it", "kind": "allow_once"},
@@ -373,7 +484,7 @@ class DepartmentService:
                     }
                 )
                 continue
-            if job.status in ("done", "cancelled"):
+            if job.status in ("done", "cancelled") or job.id in self.checking:
                 continue
             waiting = [i for i in rules.latest(self.store.items_of_job(job.id)) if i.state == "review"]
             if not waiting:
@@ -383,7 +494,7 @@ class DepartmentService:
                 {
                     "id": REVIEW_ASK + job.id,
                     "agentId": maker or (dept.residentIds or [""])[0],
-                    "title": f"New {kind.makesWhat} from the {dept.name} are ready for review",
+                    "title": f"New {what_of(kind, job)} from the {dept.name} are ready for review",
                     "detail": job.brief,
                     "options": [
                         {"id": "approve_all", "label": "Approve all", "kind": "allow_once"},

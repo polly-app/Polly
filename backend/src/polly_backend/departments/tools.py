@@ -1,20 +1,27 @@
 """The tools agents get from the kit, and the one place a tool call is carried out.
 
 Who is calling comes from a per-agent secret the tool server carries (like connected apps), not
-from an id it sends. A team's Lead gets the Lead tools. A resident gets the tools its kind lists,
-minus any that cannot run on this Mac; it acts only in its own department."""
+from an id it sends. A team's Lead gets the Lead tools. A resident gets the tools its kind lists
+(narrowed by its own `tools` in config), minus any that cannot run on this Mac; it acts only in
+its own department. An engine refusal comes back as its one line, unchanged."""
 
 import asyncio
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
 from typing import Any
 
-from . import jobs, motion, registry, rules
-from .models import Item
+from . import jobs, motion, notes, registry, rules, studio
+from .engine.refusal import Refusal
+from .models import ITEM_KINDS, Format, Item, wire
 from .service import DepartmentService, KitError, NotFound
 
 _STR = {"type": "string"}
 _INT = {"type": "integer", "minimum": 1}
+_NUM = {"type": "number", "minimum": 0}
+_BOOL = {"type": "boolean"}
+_KIND = {"type": "string", "enum": list(ITEM_KINDS)}
+_MOMENTS = {"type": "array", "items": {"type": "number", "minimum": 0}, "minItems": 1, "maxItems": 8}
+_STEPS = {"type": "array", "items": {"type": "object"}, "minItems": 1, "maxItems": 200}
 
 
 def _schema(required: list[str], **props: dict) -> dict:
@@ -37,9 +44,10 @@ class Tool:
 
 def _item_row(svc: DepartmentService, item: Item) -> dict:
     path = svc.file_of(item)
-    return {
+    row = {
         "itemId": item.id,
         "jobId": item.jobId,
+        "kind": item.kind,
         "version": item.version,
         "state": item.state,
         "brief": item.brief,
@@ -47,6 +55,11 @@ def _item_row(svc: DepartmentService, item: Item) -> dict:
         "file": str(path) if path else "",
         "reason": item.reason,
     }
+    if studio.has_page(svc, item):
+        row["page"] = str(studio.folder(svc, item) / studio.ENTRY)
+    if item.notes:
+        row["notes"] = len(item.notes)
+    return row
 
 
 def _own_job(svc: DepartmentService, agent_id: str, job_id: str):
@@ -93,6 +106,135 @@ async def _list_items(svc: DepartmentService, agent_id: str, args: dict) -> dict
     return {"items": [_item_row(svc, i) for i in items[-40:]]}
 
 
+# --- The Media Studio's loop ------------------------------------------------------------------
+
+
+async def _write_plan(svc: DepartmentService, agent_id: str, args: dict) -> dict:
+    _, job = _own_job(svc, agent_id, str(args["job_id"]))
+    job.plan = str(args["plan"]).strip()[:4000]
+    svc.store.save()
+    svc.publish({"type": "job.state", "job": wire(job)})
+    return {"jobId": job.id, "plan": job.plan, "note": "Saved with the job. Now assign the parts."}
+
+
+async def _assign(svc: DepartmentService, agent_id: str, args: dict) -> dict:
+    dept, job = _own_job(svc, agent_id, str(args["job_id"]))
+    kind = svc.kind_of(dept)
+    want = " ".join(str(args["resident"]).split()).lower()[:80]
+    who = next(
+        (
+            (rid, spec)
+            for rid, spec in zip(dept.residentIds, kind.residents, strict=False)
+            if want in (spec.name.lower(), spec.title.lower())
+        ),
+        None,
+    )
+    if who is None:
+        names = ", ".join(f"{s.name} ({s.title})" for s in kind.residents)
+        raise KitError(f"There is no resident called {want!r}. The studio has {names}.")
+    rid, spec = who
+    if rid == agent_id:
+        raise KitError("Make your own part yourself; assign parts to the others.")
+    if not svc.residents.available(rid):
+        raise KitError(f"{spec.name} cannot work right now. Make the part yourself or try later.")
+    part = str(args["part"]).strip()[:2000]
+    text = "\n".join(
+        [
+            f"Job {job.id} for the {dept.name}: the producer gives you a part of it.",
+            f"Your part: {rules.quote(part, 2000)}",
+            f"The job's brief: {rules.quote(job.brief, 2000)}",
+            *jobs.describe_work(svc, job),
+            f"Make it with your studio tools and job_id {job.id}. When it is rendered, stop.",
+        ]
+    )
+    turn = svc.residents.prompt(rid, text)
+    if turn is not None:
+        svc.track_turn(job, turn)
+    return {"assigned": spec.name, "title": spec.title, "note": "They are on it. You are told when every part is made."}
+
+
+def _number(value: object) -> float | None:
+    if value in (None, ""):
+        return None
+    return float(value)  # type: ignore[arg-type]
+
+
+async def _new_composition(svc: DepartmentService, agent_id: str, args: dict) -> dict:
+    _, job = _own_job(svc, agent_id, str(args["job_id"]))
+    return studio.new_composition(
+        svc,
+        agent_id,
+        job,
+        str(args.get("kind") or ""),
+        str(args.get("title") or ""),
+        str(args.get("format") or ""),
+        _number(args.get("seconds")),
+    )
+
+
+async def _check(svc: DepartmentService, agent_id: str, args: dict) -> dict:
+    _, item = studio.own_item(svc, agent_id, str(args["item_id"]))
+    text = args.get("html")
+    return await studio.check(svc, item, str(text) if text is not None else None, str(args.get("file") or ""))
+
+
+async def _stills(svc: DepartmentService, agent_id: str, args: dict) -> dict:
+    _, item = studio.own_item(svc, agent_id, str(args["item_id"]))
+    return await studio.stills(svc, item, args["at"])
+
+
+async def _render(svc: DepartmentService, agent_id: str, args: dict) -> dict:
+    _, item = studio.own_item(svc, agent_id, str(args["item_id"]))
+    studio.being_made(svc, item)
+    await studio.render(svc, item, pdf=bool(args.get("pdf")), help_text=str(args.get("help") or ""), by=agent_id)
+    row = _item_row(svc, item)
+    row["note"] = "On the canvas for review."
+    return row
+
+
+async def _play_test(svc: DepartmentService, agent_id: str, args: dict) -> dict:
+    _, item = studio.own_item(svc, agent_id, str(args["item_id"]))
+    return await studio.play_test(svc, item, args["steps"])
+
+
+async def _voice_over(svc: DepartmentService, agent_id: str, args: dict) -> dict:
+    return await studio.voice_over(
+        svc,
+        agent_id,
+        str(args["text"]),
+        item_id=str(args.get("item_id") or ""),
+        job_id=str(args.get("job_id") or ""),
+        voice=str(args.get("voice") or ""),
+    )
+
+
+async def _captions(svc: DepartmentService, agent_id: str, args: dict) -> dict:
+    _, item = studio.own_item(svc, agent_id, str(args["item_id"]))
+    return await studio.captions(svc, item, str(args.get("format") or "srt"))
+
+
+async def _audio_check(svc: DepartmentService, agent_id: str, args: dict) -> dict:
+    _, item = studio.own_item(svc, agent_id, str(args["item_id"]))
+    return await studio.audio_check(svc, item)
+
+
+async def _make_music(svc: DepartmentService, agent_id: str, args: dict) -> dict:
+    raise KitError(studio.not_set_up("Music tracks"))
+
+
+async def _sound_effect(svc: DepartmentService, agent_id: str, args: dict) -> dict:
+    raise KitError(studio.not_set_up("Sound effects"))
+
+
+async def _notes_for(svc: DepartmentService, agent_id: str, args: dict) -> dict:
+    return notes.for_maker(svc, agent_id, str(args["item_id"]))
+
+
+async def _mark_note(svc: DepartmentService, agent_id: str, args: dict) -> dict:
+    note = notes.mark(svc, agent_id, str(args["note_id"]), bool(args.get("dealt")), str(args.get("reply") or ""))
+    return {"noteId": note.id, "state": note.state}
+
+
 async def _render_motion(svc: DepartmentService, agent_id: str, args: dict) -> dict:
     dept = svc.department_of(agent_id)
     if dept is None:
@@ -103,7 +245,22 @@ async def _render_motion(svc: DepartmentService, agent_id: str, args: dict) -> d
 
 async def _send_job(svc: DepartmentService, agent_id: str, args: dict) -> dict:
     count = int(args.get("count") or 1)
-    return jobs.lead_send(svc, agent_id, str(args["department"]), str(args["brief"]), count)
+    fmt = None
+    if args.get("width") or args.get("height") or args.get("seconds"):
+        fmt = Format(
+            width=int(args.get("width") or 1920),
+            height=int(args.get("height") or 1080),
+            seconds=_number(args.get("seconds")),
+        )
+    return jobs.lead_send(
+        svc,
+        agent_id,
+        str(args["department"]),
+        str(args["brief"]),
+        count,
+        work_kind=args.get("kind") or None,
+        fmt=fmt,
+    )
 
 
 async def _job_status(svc: DepartmentService, agent_id: str, args: dict) -> dict:
@@ -139,10 +296,20 @@ TOOLS: dict[str, Tool] = {
         Tool(
             "send_job",
             "lead",
-            "Send a job to a department by name (for example \"Design Studio\"): a brief and a "
-            "count. Returns a job id. The user may have to say yes first. You are told when it "
-            "is done, with the approved files' paths.",
-            _schema(["department", "brief"], department=_STR, brief=_STR, count=_INT),
+            "Send a job to a department by name (for example \"Media Studio\"): a brief and a "
+            "count, and optionally the kind of work (poster, video, clip, audio, game) and its "
+            "size and length. Returns a job id. The user may have to say yes first. You are told "
+            "when it is done, with the approved files' paths.",
+            _schema(
+                ["department", "brief"],
+                department=_STR,
+                brief=_STR,
+                count=_INT,
+                kind=_KIND,
+                width=_INT,
+                height=_INT,
+                seconds=_NUM,
+            ),
             _send_job,
         ),
         Tool(
@@ -177,6 +344,121 @@ TOOLS: dict[str, Tool] = {
             _list_items,
         ),
         Tool(
+            "write_plan",
+            "resident",
+            "Save the job's short plan: for each result, what it is, its scenes, length, format "
+            "and style. Kept with the job and shown to everyone working on it.",
+            _schema(["job_id", "plan"], job_id=_STR, plan=_STR),
+            _write_plan,
+        ),
+        Tool(
+            "assign",
+            "resident",
+            "Give a part of a job to another resident, by name or role (\"Motion designer\"). "
+            "They get the part, the brief, the plan and the inputs, and make it with their tools.",
+            _schema(["job_id", "resident", "part"], job_id=_STR, resident=_STR, part=_STR),
+            _assign,
+        ),
+        Tool(
+            "new_composition",
+            "resident",
+            "Start a result for a job as a composition (kind video, clip, poster or game) from the "
+            "studio's template. Format is a name (Square, Story, Landscape) or WIDTHxHEIGHT; "
+            "seconds is the length of a video or clip. Returns the item_id, its folder and its "
+            "page to write.",
+            _schema(["job_id"], job_id=_STR, kind=_KIND, title=_STR, format=_STR, seconds=_NUM),
+            _new_composition,
+        ),
+        Tool(
+            "check",
+            "resident",
+            "Save the composition (send html, and file for another file than index.html) and run "
+            "the quick checks: size, length, nothing from the internet, text cut off, safe "
+            "areas, contrast. Answers ok with warnings, or one REFUSED line saying what to fix.",
+            _schema(["item_id"], item_id=_STR, html=_STR, file=_STR),
+            _check,
+        ),
+        Tool(
+            "stills",
+            "resident",
+            "Pictures of the composition at the given moments (seconds), to look at before you "
+            "render. Returns the files.",
+            _schema(["item_id", "at"], item_id=_STR, at=_MOMENTS),
+            _stills,
+        ),
+        Tool(
+            "render",
+            "resident",
+            "Render the result: checks, the render (mp4 and webm for video, png for a poster and "
+            "pdf when asked, the playable page for a game), file checks and the render report. "
+            "It lands on the canvas for review. A game needs help: short controls help.",
+            _schema(["item_id"], item_id=_STR, pdf=_BOOL, help=_STR),
+            _render,
+        ),
+        Tool(
+            "play_test",
+            "resident",
+            "Play a game without a screen: steps of {\"press\": key, \"ms\": hold}, "
+            "{\"click\": [x, y]} (0 to 1), {\"type\": text}, {\"wait\": ms}, {\"seek\": "
+            "seconds} and {\"snap\": name}. Returns the snapshots and any errors.",
+            _schema(["item_id", "steps"], item_id=_STR, steps=_STEPS),
+            _play_test,
+        ),
+        Tool(
+            "voice_over",
+            "resident",
+            "Speech from text. With item_id of a video or clip being made: a voice file in its "
+            "folder to use in the composition. With job_id (or item_id of an audio result being "
+            "remade): an audio result for review.",
+            _schema(["text"], text=_STR, item_id=_STR, job_id=_STR, voice=_STR),
+            _voice_over,
+        ),
+        Tool(
+            "captions",
+            "resident",
+            "Captions from the speech in a result (its render or its voice-over): an srt or vtt "
+            "file in its folder, and the words heard.",
+            _schema(["item_id"], item_id=_STR, format={"type": "string", "enum": ["srt", "vtt"]}),
+            _captions,
+        ),
+        Tool(
+            "audio_check",
+            "resident",
+            "Loudness (in LUFS and plain words) and beats of a result's sound.",
+            _schema(["item_id"], item_id=_STR),
+            _audio_check,
+        ),
+        Tool(
+            "make_music",
+            "resident",
+            "Make a music track. Not set up yet: it says so.",
+            _schema([], brief=_STR, seconds=_NUM),
+            _make_music,
+        ),
+        Tool(
+            "sound_effect",
+            "resident",
+            "Make a sound effect. Not set up yet: it says so.",
+            _schema([], brief=_STR),
+            _sound_effect,
+        ),
+        Tool(
+            "notes_for",
+            "resident",
+            "The user's notes on a result and its earlier versions: moment, spot, element, words "
+            "and the frame's picture, and whether each was dealt with.",
+            _schema(["item_id"], item_id=_STR),
+            _notes_for,
+        ),
+        Tool(
+            "mark_note",
+            "resident",
+            "Mark a note dealt with (dealt true) or not (dealt false, with reply saying why) in "
+            "the new version.",
+            _schema(["note_id", "dealt"], note_id=_STR, dealt=_BOOL, reply=_STR),
+            _mark_note,
+        ),
+        Tool(
             "render_motion",
             "resident",
             "Render a short motion graphic or video for a job on this Mac's GPU with raea. Send "
@@ -208,6 +490,9 @@ def tools_for(svc: DepartmentService, agent_id: str) -> list[Tool]:
         dept = svc.department_of(agent_id)
         assert dept is not None
         listed = svc.kind_of(dept).tools
+        spec = svc.spec_of(agent_id)
+        if spec is not None and spec.tools is not None:
+            listed = [n for n in listed if n in spec.tools]
         return [TOOLS[n] for n in listed if n in TOOLS and TOOLS[n].who == "resident" and TOOLS[n].available()]
     return []
 
@@ -228,11 +513,17 @@ async def call(svc: DepartmentService, agent_id: str, name: str, args: dict[str,
     unknown = set(args) - set(tool.schema["properties"])
     if unknown:
         raise KitError(f"Unknown arguments: {', '.join(sorted(unknown))}.")
-    missing = [k for k in tool.schema["required"] if not str(args.get(k) or "").strip()]
+    missing = [
+        k
+        for k in tool.schema["required"]
+        if args.get(k) is None or (not isinstance(args.get(k), bool | int | float | list) and not str(args.get(k)).strip())
+    ]
     if missing:
         raise KitError(f"Missing arguments: {', '.join(missing)}.")
     try:
         return await tool.run(svc, agent_id, args)
+    except Refusal as r:
+        raise KitError(r.line) from None
     except (TypeError, ValueError) as e:
         raise KitError(f"Bad arguments: {e}") from e
     except asyncio.CancelledError:

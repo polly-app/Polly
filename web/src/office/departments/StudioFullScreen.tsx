@@ -1,6 +1,7 @@
-// A department's canvas full screen over the 3D, opened from its wall screen indoors (F). The same
-// canvas as in the tablet: approve, comment, redo, compare, new jobs. Esc closes it. While it is
-// open the mouse is free and the world hears no keys (`deptUi.departmentKey`).
+// A department full screen over the 3D, opened from a wall screen indoors (F) on that screen's tab.
+// The same views as in the tablet: every job, and the Video, Posters, Audio and Games editors.
+// Esc closes it. While it is open the mouse is free and the world hears no keys
+// (`deptUi.departmentKey`).
 
 import { useEffect, useRef } from "react";
 import { armMouseLook, exploreInput, releaseMouse } from "../explore/input";
@@ -9,7 +10,7 @@ import { useTheme } from "../interior/themeStore";
 import { departmentStore, useDepartments } from "./departmentStore";
 import { kindOf, waitingCount } from "./departmentState";
 import { deptUi, useDeptUi } from "./deptUi";
-import { StudioCanvas } from "./StudioCanvas";
+import { StudioKeys, StudioViews } from "./editors/StudioViews";
 import "../hub/hub.css";
 import "../ui/puffy.css";
 import "./departments.css";
@@ -56,7 +57,7 @@ export function StudioFullScreen() {
           </nav>
         </header>
         <div className="dpt-main">
-          <StudioCanvas key={dept.id} dept={dept} />
+          <StudioViews dept={dept} />
         </div>
         {notice && (
           <div className="dpt-notice" role="alert">
@@ -66,16 +67,7 @@ export function StudioFullScreen() {
             </button>
           </div>
         )}
-        <footer className="dpt-keys" aria-hidden>
-          <span><kbd className="hub-kbd">←</kbd><kbd className="hub-kbd">→</kbd><kbd className="hub-kbd">↑</kbd><kbd className="hub-kbd">↓</kbd> choose</span>
-          <span><kbd className="hub-kbd">A</kbd> approve</span>
-          <span><kbd className="hub-kbd">C</kbd> comment</span>
-          <span><kbd className="hub-kbd">R</kbd> redo</span>
-          <span><kbd className="hub-kbd">[</kbd><kbd className="hub-kbd">]</kbd> versions</span>
-          <span><kbd className="hub-kbd">↵</kbd> compare</span>
-          <span><kbd className="hub-kbd">N</kbd> new job</span>
-          <span><kbd className="hub-kbd">Esc</kbd> back to the office</span>
-        </footer>
+        <StudioKeys dept={dept} leave="back to the office" />
       </section>
     </div>
   );

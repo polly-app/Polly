@@ -3,14 +3,21 @@
 // header, and a token in a URL would end up in the server's log).
 
 import { api, type BackendInfo, openSocket } from "../agents/backend";
-import type { Department, DepartmentsSnapshot, Item, Job } from "./types";
+import type { Department, DepartmentsSnapshot, Format, Item, ItemKind, Job, Note, RenderReport } from "./types";
+
+export type JobOptions = { workKind?: ItemKind; format?: Format };
+/** `still`: a picture of the moment the page took itself (a game's screenshot, a data URL); without
+ * it the backend makes the still. */
+export type NewNote = { text: string; at: number | null; x: number; y: number; still?: string };
+/** A part of an item's files: the main file, its cover still, a note's still. */
+export type FilePart = "main" | "cover" | `still:${string}`;
 
 export interface DepartmentApi {
   snapshot(): Promise<DepartmentsSnapshot>;
   place(kindId: string, plotId: string): Promise<Department>;
   remove(deptId: string): Promise<void>;
   setTeamsWithoutAsking(deptId: string, on: boolean): Promise<Department>;
-  newJob(deptId: string, brief: string, count: number): Promise<Job>;
+  newJob(deptId: string, brief: string, count: number, options?: JobOptions): Promise<Job>;
   finish(jobId: string): Promise<Job>;
   answer(jobId: string, allow: boolean): Promise<Job>;
   approve(itemId: string): Promise<Item>;
@@ -18,7 +25,13 @@ export interface DepartmentApi {
   redo(itemId: string): Promise<Item>;
   retry(itemId: string): Promise<Item>;
   /** The item's file as a blob URL. The caller revokes it. */
-  file(itemId: string): Promise<string>;
+  file(itemId: string, part?: FilePart): Promise<string>;
+  /** The item's render report, or null when it has none. */
+  report(itemId: string): Promise<RenderReport | null>;
+  /** A short-lived address for a sandboxed frame (a game): it carries no token. */
+  signed(itemId: string): Promise<string>;
+  addNote(itemId: string, note: NewNote): Promise<Note>;
+  cancel(itemId: string): Promise<Item>;
   subscribe(onEvent: (event: { type: string } & Record<string, unknown>) => void, onOpen: () => void, onClose: () => void): () => void;
 }
 
@@ -31,18 +44,31 @@ export function createDepartmentApi(info: BackendInfo): DepartmentApi {
     place: (kindId, plotId) => call<Department>("POST", "/departments", { kindId, plotId }),
     remove: async (deptId) => void (await call("DELETE", `/departments/${enc(deptId)}`)),
     setTeamsWithoutAsking: (deptId, on) => call<Department>("PUT", `/departments/${enc(deptId)}/settings`, { teamsWithoutAsking: on }),
-    newJob: (deptId, brief, count) => call<Job>("POST", `/departments/${enc(deptId)}/jobs`, { brief, count }),
+    newJob: (deptId, brief, count, options) => call<Job>("POST", `/departments/${enc(deptId)}/jobs`, { brief, count, ...options }),
     finish: (jobId) => call<Job>("POST", `/jobs/${enc(jobId)}/finish`),
     answer: (jobId, allow) => call<Job>("POST", `/jobs/${enc(jobId)}/answer`, { allow }),
     approve: (itemId) => call<Item>("POST", `/items/${enc(itemId)}/approve`),
     comment: (itemId, text) => call<Item>("POST", `/items/${enc(itemId)}/comment`, { text }),
     redo: (itemId) => call<Item>("POST", `/items/${enc(itemId)}/redo`),
     retry: (itemId) => call<Item>("POST", `/items/${enc(itemId)}/retry`),
-    async file(itemId) {
-      const res = await fetch(`${info.url}/items/${enc(itemId)}/file`, { headers: { Authorization: `Bearer ${info.token}` } });
+    async file(itemId, part = "main") {
+      const query = part === "main" ? "" : `?part=${enc(part)}`;
+      const res = await fetch(`${info.url}/items/${enc(itemId)}/file${query}`, { headers: { Authorization: `Bearer ${info.token}` } });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       return URL.createObjectURL(await res.blob());
     },
+    async report(itemId) {
+      const res = await fetch(`${info.url}/items/${enc(itemId)}/file?part=report`, { headers: { Authorization: `Bearer ${info.token}` } });
+      if (res.status === 404) return null;
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      return (await res.json()) as RenderReport;
+    },
+    async signed(itemId) {
+      const { url } = await call<{ url: string }>("POST", `/items/${enc(itemId)}/signed`, { part: "main" });
+      return new URL(url, info.url).toString();
+    },
+    addNote: (itemId, note) => call<Note>("POST", `/items/${enc(itemId)}/notes`, note),
+    cancel: (itemId) => call<Item>("POST", `/items/${enc(itemId)}/cancel`),
     subscribe(onEvent, onOpen, onClose) {
       const socket = openSocket(info, { onEvent: (e) => onEvent(e as { type: string } & Record<string, unknown>), onOpen, onClose });
       return () => socket.close();

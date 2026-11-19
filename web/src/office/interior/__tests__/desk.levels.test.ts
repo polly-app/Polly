@@ -97,13 +97,18 @@ describe("special floors and desks", () => {
     for (const id of Object.values(next.assignment)) expect(deskLevel(id)).toBeLessThanOrEqual(25);
     expect(next.newFloors).not.toContain(26);
     expect(next.newFloors).not.toContain(27);
-    expect(activeFloors(next, 27)).toEqual([1]);
+    expect(activeFloors(next, 27)).toEqual([1, 2]);
   });
 
-  it("fills a floor, then opens the next one and marks it new", () => {
-    const roster = Array.from({ length: 9 }, (_, i) => agent(i, DEPARTMENTS[i % 5]));
+  it("fills floors 1 and 2, then opens the next one and marks it new", () => {
+    const nine = Array.from({ length: 9 }, (_, i) => agent(i, DEPARTMENTS[i % 5]));
+    const some = assignDesks(EMPTY_DESK_STATE, nine, (l) => officeLayout(l, 8), 0);
+    // Floor 2 is there from the start: the ninth agent sits there and nothing is new.
+    expect(topFloor(some.assignment)).toBe(2);
+    expect(some.newFloors).toEqual([]);
+    const roster = Array.from({ length: 17 }, (_, i) => agent(i, DEPARTMENTS[i % 5]));
     const state = assignDesks(EMPTY_DESK_STATE, roster, (l) => officeLayout(l, 8), 0);
-    expect(topFloor(state.assignment)).toBe(2);
-    expect(state.newFloors).toEqual([2]);
+    expect(topFloor(state.assignment)).toBe(3);
+    expect(state.newFloors).toEqual([3]);
   });
 });

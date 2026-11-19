@@ -8,7 +8,9 @@
 import { type BufferGeometry, Color } from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { brand } from "../../../shared/brand";
+import { TOWER_LOBBY_LIFT, type TowerEntrance } from "../../interior/building";
 import { courtLayout, type Lot } from "../../world/city";
+import { towerGrid } from "../../world/towerGrid";
 import { Frame, Kit } from "../../world/towerKit";
 import { COL } from "../../world/towerParts";
 import { addFinish } from "../../world/towerSurface";
@@ -132,6 +134,30 @@ function cog(k: Kit, lot: Lot, accent: Color) {
       k.box(Math.cos(a) * 1.95, Math.sin(a) * 1.95 - 0.25, 0, 0.55, 0.5, 0.5, accent, { rz: a });
     }
   });
+}
+
+/**
+ * The way into a tower a department can be walked into (interior/building.ts `towerEntrance`):
+ * granite steps inside the vestibule up to the lobby floor on the base course, and a stone reveal
+ * round the see-through front window (a soffit at the lobby's ceiling and its two sides), so the
+ * gap between the facade and the lobby's own glass is closed. Not a collider: indoors the floor and
+ * the walls come from the lobby's layout.
+ */
+export function buildEntrance(lot: Lot, e: TowerEntrance): Built {
+  const k = local();
+  const { top, bottom, halfWidth, count } = e.steps;
+  for (let i = 0; i < count; i++) {
+    const front = bottom - ((bottom - top) * i) / (count - 1);
+    k.box(0, 0, (e.facadeZ + front) / 2, halfWidth * 2, (TOWER_LOBBY_LIFT * (i + 1)) / count, front - e.facadeZ, COL.granite);
+  }
+  const gap = e.facadeZ - e.plateFront;
+  if (gap > 0.02) {
+    const lobbyH = towerGrid(lot).lobbyH;
+    const z = (e.facadeZ + e.plateFront) / 2;
+    k.box(0, lobbyH - 0.2, z, e.window * 2 + 0.2, 0.2, gap, COL.stone);
+    for (const s of [-1, 1]) k.box(s * (e.window + 0.05), TOWER_LOBBY_LIFT - 0.02, z, 0.1, lobbyH - TOWER_LOBBY_LIFT - 0.18, gap, COL.stone);
+  }
+  return finish(k);
 }
 
 /** Everything a department adds to its tower except the sign faces (drawn from a canvas). */

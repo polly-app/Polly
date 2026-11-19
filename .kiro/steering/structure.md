@@ -44,6 +44,8 @@ web/                     TypeScript surfaces (one Vite HTML entry each)
       multiplayer/       shared office: session.ts, interp.ts, RemotePeople.tsx, InvitePane.tsx,
                          config.ts (server address)
       games/             game floor: tableStore, matchClient, predict, GameLayer, GameHud
+      talk/              sitting down with an agent: E prompt, talk nook seats, the dip, the talk camera,
+                         the CEO's desk and calling people in (talkStore, TalkDirector, TalkLayer)
       hub/               the user's tablet (Tab): People, Needs you, Chief chat, Settings, slots,
                          device/ (the 3D iPad), voice/ (talking to agents), office/ (Chief and
                          desk tablet on the top floor), fake/ (demo data when no backend answers)

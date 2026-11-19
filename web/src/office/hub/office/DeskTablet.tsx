@@ -1,5 +1,5 @@
-// The tablet on the user's desk in the top-floor office. Clicking it, or pressing E next to it,
-// opens the same screen as Tab does. Built from plain shapes: a thin dark slab on a small stand
+// The tablet on the user's desk in the top-floor office. Clicking it opens the same screen as Tab
+// does. (E at the desk sits the user down in the executive chair: office/talk.) Built from plain shapes: a thin dark slab on a small stand
 // with a lit screen showing a few blocks of colour. No logo, no button, no notch.
 
 import { RoundedBox } from "@react-three/drei";
@@ -7,14 +7,10 @@ import { useFrame } from "@react-three/fiber";
 import { useEffect, useMemo, useRef } from "react";
 import { CanvasTexture, type Mesh, type MeshBasicMaterial, SRGBColorSpace } from "three";
 import { brand } from "../../../shared/brand";
-import { playerPose } from "../../explore/Explorer";
-import { worldToLocal } from "../../interior/hqFrame";
-import { interiorSession } from "../../interior/interiorStore";
-import { CEO_LEVEL } from "../../interior/specialFloors";
 import type { Theme } from "../../interior/themes";
 import { useHub } from "../hubStore";
 import { hubUi } from "../hubUi";
-import { DESK_TABLET, DESK_TABLET_REACH } from "./chiefSeat";
+import { DESK_TABLET } from "./chiefSeat";
 
 const W = 0.27;
 const H = 0.19;
@@ -60,24 +56,16 @@ function screenTexture(theme: Theme, needs: number): CanvasTexture {
   return t;
 }
 
-export function DeskTablet({ theme, shown }: { theme: Theme; shown: boolean }) {
+export function DeskTablet({ theme }: { theme: Theme; shown?: boolean }) {
   const needs = useHub().data.approvals.length;
   const texture = useMemo(() => screenTexture(theme, Math.min(needs, 6)), [theme, needs]);
   useEffect(() => () => texture.dispose(), [texture]);
   const dot = useRef<Mesh>(null);
-  const since = useRef(0);
 
-  useFrame((state, dt) => {
+  useFrame((state) => {
     // A waiting request makes the corner light breathe.
     if (dot.current) (dot.current.material as MeshBasicMaterial).opacity = needs ? 0.55 + 0.45 * Math.sin(state.clock.elapsedTime * 4) : 0;
-    since.current += dt;
-    if (since.current < 0.2) return;
-    since.current = 0;
-    const here = shown && interiorSession.active && interiorSession.level === CEO_LEVEL && !interiorSession.ride && !interiorSession.dollhouse;
-    const [x, z] = worldToLocal(playerPose.x, playerPose.z);
-    hubUi.setNearDesk(here && Math.hypot(x - DESK_TABLET.x, z - DESK_TABLET.z) < DESK_TABLET_REACH);
   });
-  useEffect(() => () => hubUi.setNearDesk(false), []);
 
   const open = (e: { stopPropagation(): void }) => {
     e.stopPropagation();

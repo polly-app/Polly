@@ -11,10 +11,12 @@
 //  - The back cell (c10) holds the Core; in front of the lift doors is the arrival lounge: a clear
 //    aisle from the doors to the ring corridor with seating either side, in one of two arrangements.
 //  - The centre square (c11) is the Commons: a lounge, a communal table or a coffee island.
-//  - The other 7 cells get 3 desk pods, the kitchen, a glass meeting room, and two of lounge,
-//    focus pods, a library corner or a second meeting room, shuffled.
-//  - Each module picks its own variant: pod size (4 or 6 desks), which nook sits by the window,
-//    which rug.
+//  - Two of the three outer edge cells are the work areas: a pod of four desks each, so a floor
+//    seats exactly eight (DESKS_PER_FLOOR), and by the window beyond each pod the talk nook: two
+//    armchairs face to face across a low table, where the user sits down with an agent.
+//  - The other 5 cells get the kitchen, a glass meeting room, and three of lounge, focus pods, a
+//    library corner or a second meeting room, shuffled.
+//  - Each module picks its own variant: which rug, which seating.
 //
 // Composition, as in an architect's render: every module is symmetric about its cell's centre
 // line where it can be, desks stand in straight pods parallel to the cell's glass, a meeting room
@@ -35,13 +37,16 @@ import { centreOf, liftFrame } from "./liftFrame";
 import { displayOn, featureBlockers, featureWall } from "./featureWalls";
 import { CELL_IDS, CELL_RECTS, clearHeight, columnBlockers, coreBlockers } from "./shell";
 import { PLATES } from "./specialFloors";
-import type { Blocker, Desk, DeskId, Feature, FeatureFinish, FloorLayout, FurnitureType, GridCellId, Placement, Rect, Spot, ZoneType } from "./types";
+import type { Blocker, Desk, DeskId, Feature, FeatureFinish, FloorLayout, FurnitureType, GridCellId, Placement, Rect, Spot, TalkNook, ZoneType } from "./types";
 
 type Q = 0 | 1 | 2 | 3;
 type Box = { u0: number; u1: number; v0: number; v1: number };
 type Rng = () => number;
 
 export type ModuleKind = "desks" | "kitchen" | "meeting" | "lounge" | "focus" | "library" | "arrival" | "commons";
+
+/** Desks on every office floor: two pods of four. A ninth agent opens the next floor. */
+export const DESKS_PER_FLOOR = 8;
 
 /** Height of the glass walls of the meeting rooms. */
 export const GLASS_WALL_H = 2.6;
@@ -65,7 +70,9 @@ const CORNER_CELLS: readonly [GridCellId, Q][] = [["c22", 0], ["c20", 1], ["c00"
 type ModuleCell = Exclude<GridCellId, "c10" | "c11">;
 const MODULE_CELLS: readonly ModuleCell[] = ["c21", "c12", "c01", "c22", "c20", "c00", "c02"];
 /** Desk ordinals run through the pods in this cell order: nearest the lift first. */
-const DESK_ORDER: readonly GridCellId[] = ["c00", "c20", "c01", "c21", "c02", "c22", "c12"];
+const DESK_ORDER: readonly GridCellId[] = ["c01", "c21", "c12"];
+/** The edge cells a work area (desk pod and talk nook) can take. */
+const WORK_CELLS: readonly ModuleCell[] = ["c21", "c12", "c01"];
 /** The office floors' lift: they all sit on Plate_0. */
 const LIFT = liftFrame(1);
 
@@ -84,6 +91,8 @@ class CellBuilder {
   readonly walls: Blocker[] = [];
   readonly desks: Omit<Desk, "id" | "ordinal">[] = [];
   readonly spots: Omit<Spot, "approach">[] = [];
+  /** Two seats face to face (indices into `spots`): the cell's talk nook. */
+  readonly nooks: [number, number][] = [];
   readonly features: Feature[] = [];
   type: ZoneType = "open";
   constructor(
@@ -236,20 +245,28 @@ const edgePlant = (b: CellBuilder) => b.put("tallPlant", -3.6, 15.75, 0);
 /** The one plant of a corner cell: a tall plant against the chamfer, clear of the corridors. */
 const cornerPlant = (b: CellBuilder) => b.put("tallPlant", 14.2, 10.6, 0);
 
-function desks(b: CellBuilder, box: Box, edge: boolean, rng: Rng): void {
+/**
+ * The talk nook by the window of a work area: two armchairs face to face across a low table on a
+ * rug, a little over two metres apart. The user and an agent sit here to talk (office/talk).
+ */
+function talkNook(b: CellBuilder): void {
+  b.put("rugAlt", 0, 14.7, 0);
+  const first = b.spots.length;
+  armchair(b, -1.2, 14.7, 1);
+  armchair(b, 1.2, 14.7, 3);
+  b.nooks.push([first, first + 1]);
+  b.put("coffeeTable", 0, 14.7, 1);
+}
+
+/**
+ * A work area (edge cells only): one straight pod of four desks parallel to the glass, centred on
+ * the cell, and the talk nook by the window beyond it.
+ */
+function desks(b: CellBuilder, box: Box): void {
   b.type = "deskPod";
-  const n: 2 | 3 = rng() < 0.6 ? 2 : 3;
-  if (edge) {
-    // One straight pod parallel to the glass, centred on the cell, a nook by the window beyond.
-    deskPod(b, 0, box.v0 + 2.6, n, "u");
-    windowNook(b, rng);
-    edgePlant(b);
-  } else {
-    // The pod on the cell's diagonal, its rows parallel to the neighbouring edge cells' pods.
-    const c = (box.v0 + box.v1) / 2;
-    deskPod(b, c, c, n, "u");
-    cornerPlant(b);
-  }
+  deskPod(b, 0, box.v0 + 2.6, 2, "u");
+  talkNook(b);
+  edgePlant(b);
 }
 
 function meeting(b: CellBuilder, box: Box, edge: boolean): void {
@@ -443,6 +460,7 @@ function commons(b: CellBuilder, rng: Rng): void {
 }
 
 type ModuleFn = (b: CellBuilder, box: Box, edge: boolean, rng: Rng) => void;
+// `desks` reads only the box: it is placed on edge cells alone (see `moduleAssignment`).
 const MODULES: Record<Exclude<ModuleKind, "arrival" | "commons">, ModuleFn> = { desks, kitchen, meeting, lounge, focus, library };
 
 // --- The floor --------------------------------------------------------------------------------
@@ -451,18 +469,26 @@ const MODULES: Record<Exclude<ModuleKind, "arrival" | "commons">, ModuleFn> = { 
 /** The seeded random source of a floor. */
 export const floorRng = (seed: number, level: number): Rng => mulberry32(Math.imul(seed, 0x9e3779b1) ^ Math.imul(level, 0x85ebca6b));
 
-/** Which module goes in which of the 7 module cells, for a seed and level. */
+/**
+ * Which module goes in which of the 7 module cells, for a seed and level: the two work areas on
+ * two of the three edge cells, the kitchen, a meeting room and three extras shuffled over the
+ * rest.
+ */
 export function moduleAssignment(rng: Rng): Record<ModuleCell, Exclude<ModuleKind, "arrival" | "commons">> {
-  const extras = ["lounge", "focus", "library", "meeting"] as const;
-  const first = pick(rng, extras);
-  const second = pick(rng, extras.filter((e) => e !== first));
-  const kinds: Exclude<ModuleKind, "arrival" | "commons">[] = ["desks", "desks", "desks", "kitchen", "meeting", first, second];
+  const extras: Exclude<ModuleKind, "arrival" | "commons">[] = ["lounge", "focus", "library", "meeting"];
+  // Three of the four extras: drop one at random.
+  extras.splice(Math.floor(rng() * extras.length) % extras.length, 1);
+  const kinds: Exclude<ModuleKind, "arrival" | "commons">[] = ["kitchen", "meeting", ...extras];
   // Fisher-Yates with the floor's own random source.
   for (let i = kinds.length - 1; i > 0; i--) {
     const j = Math.floor(rng() * (i + 1));
     [kinds[i], kinds[j]] = [kinds[j], kinds[i]];
   }
-  return Object.fromEntries(MODULE_CELLS.map((c, i) => [c, kinds[i]])) as Record<ModuleCell, Exclude<ModuleKind, "arrival" | "commons">>;
+  const open = WORK_CELLS[Math.floor(rng() * WORK_CELLS.length) % WORK_CELLS.length];
+  const out = {} as Record<ModuleCell, Exclude<ModuleKind, "arrival" | "commons">>;
+  let k = 0;
+  for (const c of MODULE_CELLS) out[c] = WORK_CELLS.includes(c) && c !== open ? "desks" : kinds[k++];
+  return out;
 }
 
 /**
@@ -543,12 +569,23 @@ export function layoutFloor(seed: number, level: number): FloorLayout {
   const reach = reachable(base);
   const ok = (x: number, z: number) => isWalkableIn(base, x, z, APPROACH_CLEARANCE) && reach(x, z);
   const spots: Spot[] = [];
-  for (const b of builders)
-    for (const s of b.spots) {
+  const nooks: TalkNook[] = [];
+  for (const b of builders) {
+    const kept = new Map<number, Spot>();
+    b.spots.forEach((s, i) => {
       const approach = approachFor(ok, s);
-      if (approach) spots.push({ ...s, approach });
+      if (!approach) return;
+      const spot = { ...s, approach };
+      kept.set(i, spot);
+      spots.push(spot);
+    });
+    for (const [i, j] of b.nooks) {
+      const a = kept.get(i);
+      const c = kept.get(j);
+      if (a && c) nooks.push({ cell: b.cell, seats: [a, c] });
     }
-  return { ...base, desks: deskList, spots };
+  }
+  return { ...base, desks: deskList, spots, nooks };
 }
 
 // --- Checks -----------------------------------------------------------------------------------
@@ -632,8 +669,9 @@ export function validateOfficeLayout(layout: FloorLayout): string[] {
   for (const z of layout.zones) types.set(z.type, (types.get(z.type) ?? 0) + 1);
   if ((types.get("kitchen") ?? 0) !== 1) out.push("a floor needs exactly one kitchen");
   if ((types.get("meeting") ?? 0) < 1) out.push("a floor needs a meeting room");
-  if ((types.get("deskPod") ?? 0) !== 3) out.push("a floor needs three desk pods");
-  if (layout.desks.length < 12 || layout.desks.length > 18) out.push(`a floor seats 12 to 18, not ${layout.desks.length}`);
+  if ((types.get("deskPod") ?? 0) !== 2) out.push("a floor needs two desk pods");
+  if (layout.desks.length !== DESKS_PER_FLOOR) out.push(`a floor seats ${DESKS_PER_FLOOR}, not ${layout.desks.length}`);
+  if ((layout.nooks ?? []).length !== 2) out.push(`a floor needs a talk nook by each pod, found ${(layout.nooks ?? []).length}`);
   const ids = new Set(layout.desks.map((d) => d.id));
   if (ids.size !== layout.desks.length) out.push("desk ids repeat");
   if ((types.get("commons") ?? 0) !== 1) out.push("a floor needs its Commons");

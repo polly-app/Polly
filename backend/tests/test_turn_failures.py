@@ -8,10 +8,9 @@ import sys
 import time
 
 import httpx
+from conftest import AUTH
 
 from polly_backend import harnesses
-
-from conftest import AUTH
 
 # An "agent" that dies at once: the session cannot start.
 harnesses.HARNESSES.append(

@@ -1,7 +1,7 @@
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { buildInstanceGroups } from "../furnitureKit";
-import { ARRIVAL_AISLE, layoutFloor, moduleAssignment, floorRng, validateOfficeLayout } from "../layout";
+import { ARRIVAL_AISLE, DESKS_PER_FLOOR, layoutFloor, moduleAssignment, floorRng, validateOfficeLayout } from "../layout";
 import { layoutFor } from "../layouts";
 import { coreBlockers, clearHeight } from "../shell";
 import { liftFrame } from "../liftFrame";
@@ -88,9 +88,24 @@ describe("layoutFloor", () => {
     const plans = new Set<string>();
     for (let level = 1; level <= 12; level++) plans.add(JSON.stringify(moduleAssignment(floorRng(1000 + level, level))));
     expect(plans.size).toBeGreaterThanOrEqual(10);
-    const counts = new Set<number>();
-    for (let level = 1; level <= 12; level++) counts.add(layoutFloor(1000 + level, level).desks.length);
-    expect(counts.size).toBeGreaterThan(1);
+  });
+
+  it("seats eight on every floor, with a talk nook by each pod", () => {
+    for (let level = 1; level <= 25; level++) {
+      const layout = layoutFloor(1000 + level, level);
+      expect(layout.desks).toHaveLength(DESKS_PER_FLOOR);
+      expect(layout.nooks).toHaveLength(2);
+      for (const nook of layout.nooks!) {
+        const [a, b] = nook.seats;
+        // Face to face: each faces the other, a little over two metres apart.
+        expect(Math.hypot(a.x - b.x, a.z - b.z)).toBeGreaterThan(1.8);
+        expect(Math.hypot(a.x - b.x, a.z - b.z)).toBeLessThan(2.8);
+        expect(Math.sin(a.yaw) * (b.x - a.x) + Math.cos(a.yaw) * (b.z - a.z)).toBeGreaterThan(1.8);
+        expect(Math.sin(b.yaw) * (a.x - b.x) + Math.cos(b.yaw) * (a.z - b.z)).toBeGreaterThan(1.8);
+        // Next to a pod: the nook's cell holds four desks.
+        expect(layout.desks.filter((d) => d.cell === nook.cell)).toHaveLength(4);
+      }
+    }
   });
 
   it("is what layoutFor gives for an office level: layoutFloor(seed + level, level)", () => {

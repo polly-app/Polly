@@ -12,6 +12,7 @@ import { BODY_RADIUS } from "./constants";
 import type { World } from "./movement";
 import { type Box2, type Obstacle, obstaclesNear } from "./slide";
 import { isCameraOccluder } from "./occlusionEase";
+import { currentBuilding, entranceDrop } from "../interior/building";
 import { floorY, WALL_INSET } from "../interior/dimensions";
 import { insideOctagon, rectContains } from "../interior/geom";
 import { frameLot, localToWorld, worldToLocal } from "../interior/hqFrame";
@@ -195,7 +196,12 @@ export const interiorSlideWorld: World = {
     const [lx, lz] = worldToLocal(x, z);
     return onInteriorFloor(layoutFor(interiorSession.level, interiorSession.seed), lx, lz);
   },
-  groundHeight: () => floorY(interiorSession.level, frameLot().baseY),
+  // Flat, but for the steps up from a tower's vestibule into its lobby (building.ts).
+  groundHeight(x, z) {
+    const floor = floorY(interiorSession.level, frameLot().baseY);
+    if (interiorSession.level !== 0) return floor;
+    return floor - entranceDrop(currentBuilding(), worldToLocal(x, z)[1]);
+  },
   obstacles(x, _y, z, range) {
     return obstaclesNear(interiorObstacles(layoutFor(interiorSession.level, interiorSession.seed)), x, z, range);
   },

@@ -1,21 +1,27 @@
 """The review tray: what the user does with each item on the canvas.
 
 - Approve: the item is approved.
-- Comment: the text is kept on the item, a new version is started next to it, and the resident
-  who made it (else the department's maker) gets the comment as a message to make that version.
+- Comment ("Send back"): the text and every open note of the item (`notes.py`) are kept, one new
+  version is started next to it, and the resident who made it (else the department's maker)
+  gets them as a message to make that version. The text may be empty when there are open
+  notes. A composition's new version starts as a copy of the old one.
 - Redo: the same without text.
-- Retry: a failed item is made again.
-When the resident's turn ends and the new version is still not made, the kit makes it, so a
-comment always gets an answer."""
+- Retry: a failed item is made again (a composition is rendered again as it is).
+When the resident's turn ends and a picture's new version is still not made, the kit makes it,
+so a comment always gets an answer. A composition's new version needs its maker: without one it
+fails with a reason and a Redo."""
 
 import contextlib
 
-from . import rules
-from .models import Item
-from .service import DepartmentService, KitError
+from . import rules, studio
+from .errors import KitError
+from .models import Item, Note
+from .service import DepartmentService
+
+NO_MAKER = "Nobody in the studio was free to make this version. Press Redo to ask again."
 
 
-def _check(svc: DepartmentService, item: Item, action: str) -> str:
+def check_move(svc: DepartmentService, item: Item, action: str) -> str:
     dept = svc.department(item.departmentId)
     kind = svc.kind_of(dept)
     if action in ("approve", "comment", "redo") and action not in kind.trayActions:
@@ -34,7 +40,7 @@ def _check(svc: DepartmentService, item: Item, action: str) -> str:
 
 def approve(svc: DepartmentService, item_id: str) -> Item:
     item = svc.item(item_id)
-    item.state = _check(svc, item, "approve")  # type: ignore[assignment]
+    item.state = check_move(svc, item, "approve")  # type: ignore[assignment]
     svc.store.save()
     svc._item_changed(item)
     svc.refresh_job(svc.job(item.jobId))
@@ -60,54 +66,98 @@ def _maker(svc: DepartmentService, item: Item) -> str | None:
     return None
 
 
-def _send_back(svc: DepartmentService, item: Item, comment: str) -> Item:
+def _message(svc: DepartmentService, item: Item, version: Item, comment: str, notes: list[Note], composed: bool) -> str:
+    from . import notes as notes_mod
+
+    what = "a picture" if item.kind == "poster" and not composed else f"a {item.kind}"
+    lines = [
+        f"Item {item.id} (version {item.version}, {what}) on the canvas was sent back.",
+        f"Its brief: {rules.quote(item.brief, 1200)}",
+    ]
+    if comment:
+        lines.append(f"The user's comment: {rules.quote(comment, 1200)}")
+    if notes:
+        lines.append("The user's notes:")
+        lines += [notes_mod.describe(svc, n, item) for n in notes]
+    if not comment and not notes:
+        lines.append("The user asked for a redo, with no comment: make a fresh take.")
+    if composed:
+        page = studio.folder(svc, version) / studio.ENTRY
+        lines += [
+            (
+                f"The new version is item_id {version.id}. Its composition starts as a copy of "
+                f"version {item.version}: {page}"
+            ),
+            (
+                "Change only what the notes ask for and keep the rest. Then `check`, look at "
+                f"`stills`, and `render` with item_id {version.id}."
+                + (" Then mark each note with `mark_note`." if notes else "")
+            ),
+        ]
+    elif item.kind == "audio":
+        lines.append(f"Make the new version with `voice_over`, item_id {version.id}.")
+    else:
+        lines.append(f"Make the new version with `remake_image`, item_id {version.id}.")
+    return "\n".join(lines)
+
+
+def send_back(svc: DepartmentService, item: Item, comment: str, notes: list[Note] | None = None) -> Item:
     """Marks the item and starts its new version, made by a resident or by the kit."""
-    item.state = "commented" if comment else "redo"
+    notes = notes or []
+    item.state = "commented" if comment or notes else "redo"
     item.comment = comment
     svc.store.save()
     svc._item_changed(item)
     maker = _maker(svc, item)
     version = svc.new_version(item, by=maker or "")
-    brief = item.brief if not comment else f"{item.brief}\nChange: {comment}"
+    composed = studio.copy_for_version(svc, item, version)
+    from . import notes as notes_mod
+
+    notes_mod.sent_with(svc, notes, version)
+    change = "; ".join([comment, *(n.text for n in notes)] if comment else [n.text for n in notes])
+    brief = item.brief if not change else f"{item.brief}\nChange: {change}"
 
     async def work() -> None:
         if maker:
-            lines = [
-                f"Item {item.id} (version {item.version}) on the canvas was sent back.",
-                f"Its brief: {rules.quote(item.brief, 1200)}",
-                f"The user's comment: {rules.quote(comment, 1200)}"
-                if comment
-                else "The user asked for a redo, with no comment: make a fresh take.",
-                f"Make the new version with `remake_image`, item_id {version.id}.",
-            ]
-            turn = svc.residents.prompt(maker, "\n".join(lines))
+            turn = svc.residents.prompt(maker, _message(svc, item, version, comment, notes, composed))
             if turn is not None:
                 with contextlib.suppress(Exception):
                     await turn
         current = svc.store.items.get(version.id)
-        if current is not None and current.state == "making" and current.id not in svc.making:
-            await svc.make(current, brief, by="")
+        if current is None or current.state != "making" or current.id in svc.making:
+            return
+        if composed or current.kind != "poster":
+            current.state, current.reason = "failed", NO_MAKER
+            svc.store.save()
+            svc._item_changed(current)
+            svc.refresh_job(svc.job(current.jobId))
+            return
+        await svc.make(current, brief, by="")
 
     svc.spawn(item.departmentId, work())
     return version
 
 
 def comment(svc: DepartmentService, item_id: str, text: str) -> Item:
+    """Send back: the text and every open note of the item, in one new version."""
+    from . import notes as notes_mod
+
     item = svc.item(item_id)
-    _check(svc, item, "comment")
-    if not text.strip():
-        raise KitError("Write what to change.")
-    return _send_back(svc, item, text.strip())
+    check_move(svc, item, "comment")
+    pinned = notes_mod.open_notes(svc, item)
+    if not text.strip() and not pinned:
+        raise KitError("Write what to change, or pin a note first.")
+    return send_back(svc, item, text.strip(), notes=pinned)
 
 
 def redo(svc: DepartmentService, item_id: str) -> Item:
     item = svc.item(item_id)
-    _check(svc, item, "redo")
-    return _send_back(svc, item, "")
+    check_move(svc, item, "redo")
+    return send_back(svc, item, "")
 
 
 def retry(svc: DepartmentService, item_id: str) -> Item:
     item = svc.item(item_id)
-    _check(svc, item, "retry")
+    check_move(svc, item, "retry")
     svc.spawn(item.departmentId, svc.make(item, item.brief))
     return item

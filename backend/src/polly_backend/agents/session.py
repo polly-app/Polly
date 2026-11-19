@@ -19,7 +19,16 @@ from acp import schema
 
 from .. import __version__
 from ..harnesses import Harness, search_path
-from .models import Activity, ActivityStatus, Approval, ApprovalOption, ConfigChoice, ConfigOption, Message, new_id
+from .models import (
+    Activity,
+    ActivityStatus,
+    Approval,
+    ApprovalOption,
+    ConfigChoice,
+    ConfigOption,
+    Message,
+    new_id,
+)
 
 DETAIL_LIMIT = 4000
 START_TIMEOUT = 90.0
@@ -202,7 +211,7 @@ class AcpSession:
                 continue
             try:
                 await self._set(option, value)
-            except Exception:  # noqa: BLE001
+            except Exception:  # noqa: BLE001, S112 - an option the agent refuses is left as it is
                 continue
 
     async def set_option(self, option_id: str, value: str | bool) -> list[ConfigOption]:
@@ -216,7 +225,7 @@ class AcpSession:
             raise AgentError(f"{option.name} cannot be {value!r}.")
         try:
             await self._set(option, value)
-        except Exception as e:  # noqa: BLE001
+        except Exception as e:
             raise self.explain(e) from e
         self.wanted[option_id] = value
         self._report_options()

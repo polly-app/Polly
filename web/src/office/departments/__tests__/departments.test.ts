@@ -151,7 +151,7 @@ describe("demo", () => {
     const v2 = await demo.comment(items[0].id, "bluer");
     expect(v2.versionOf).toBe(items[0].id);
     expect(v2.version).toBe(2);
-    await expect(demo.place("demo-studio", "plot-north")).rejects.toThrow(/already a Design Studio/);
+    await expect(demo.place("demo-studio", "plot-north")).rejects.toThrow(/already a Media Studio/);
     expect(events).toContain("item.state");
     expect(demoPicture("x")).toMatch(/^data:image\/svg\+xml/);
   });
@@ -197,25 +197,33 @@ describe("the kit in the web", () => {
   });
 });
 
-describe("the studio's wall screen", () => {
-  it("sums up the canvas and changes its key only when what it shows changes", () => {
+describe("the media wall's screens", () => {
+  it("sum up one kind of work and change their key only when what they show changes", () => {
     const data = fromSnapshot({
       kinds: [],
       departments: [{ id: "d1", kindId: "k", plotId: "plot-tower-1", name: "Studio", status: "ready", residentIds: [], grantIds: [], settings: { teamsWithoutAsking: false }, createdAt: 1 }],
       jobs: [job("j1", { status: "making", count: 3 })],
-      items: [item("a", "j1", { updatedAt: 2 }), item("b", "j1", { state: "making", file: "", updatedAt: 3 })],
+      items: [item("a", "j1", { updatedAt: 2 }), item("b", "j1", { state: "making", file: "", updatedAt: 3 }), item("v", "j1", { kind: "video", updatedAt: 4 })],
       images: { ready: true, provider: "fake", model: "m", message: "" },
       motion: false,
+      progress: [{ itemId: "b", done: 0.42, stage: "render" }],
     });
-    const s = screenSummary(data, "d1")!;
-    expect(s.waiting).toBe(1);
-    expect(s.making).toBe(2); // one item being made, one not started yet
-    expect(s.items.map((i) => i.id)).toEqual(["b", "a"]);
+    const who = () => "Theo, floor 1";
+    const s = screenSummary(data, "d1", "posters", who)!;
+    expect(s.title).toBe("Posters");
+    expect(s.waiting.map((i) => i.id)).toEqual(["a"]);
+    expect(s.making.map((m) => [m.item.id, m.done, m.stage])).toEqual([["b", 0.42, "Rendering"]]);
+    expect(s.newest?.id).toBe("a");
+    // The video is on its own screen.
+    expect(screenSummary(data, "d1", "video")!.waiting.map((i) => i.id)).toEqual(["v"]);
     const key = screenKey(s);
-    expect(screenKey(screenSummary({ ...data, images: { ...data.images, model: "other" } }, "d1"))).toBe(key);
-    const approved = reduce(data, { type: "item.state", item: item("a", "j1", { state: "approved", updatedAt: 2 }) });
-    expect(screenKey(screenSummary(approved, "d1"))).not.toBe(key);
-    expect(screenSummary(data, "nope")).toBeNull();
+    expect(screenKey(screenSummary({ ...data, images: { ...data.images, model: "other" } }, "d1", "posters", who))).toBe(key);
+    // A little more progress inside the same tenth draws nothing new; the next tenth does.
+    const nudged = reduce(data, { type: "render.progress", progress: { itemId: "b", done: 0.44, stage: "render" } });
+    expect(screenKey(screenSummary(nudged, "d1", "posters", who))).toBe(key);
+    const later = reduce(data, { type: "render.progress", progress: { itemId: "b", done: 0.61, stage: "render" } });
+    expect(screenKey(screenSummary(later, "d1", "posters", who))).not.toBe(key);
+    expect(screenSummary(data, "nope", "posters")).toBeNull();
   });
 });
 

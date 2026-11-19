@@ -5,7 +5,7 @@ export const team = (over: Partial<Team> = {}): Team => ({
   id: "team-1",
   name: "Blue Team",
   goal: "Do the thing",
-  floor: 2,
+  floor: 3,
   leadId: "a0",
   memberIds: ["a1", "a2"],
   people: [

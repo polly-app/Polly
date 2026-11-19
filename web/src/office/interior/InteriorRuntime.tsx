@@ -1,6 +1,8 @@
-// Per-frame logic of the HQ interior: notices the player walking through the front door and
-// turns the interior on and off, notices the player standing in the lift cabin (the tablet), and
-// runs lift rides. Mounted inside the Canvas next to `Explorer`; it reads the player's position
+// Per-frame logic of the interior: notices the player walking through the front door and turns
+// the interior on and off, notices the player standing in the lift cabin (the tablet), and runs
+// lift rides. Outdoors it also picks the building whose lobby is loaded: the HQ, or the walk-in
+// department tower the camera comes near (one interior is live at a time), and opens that
+// building's glass as the camera comes near it (approach.ts). Mounted inside the Canvas next to `Explorer`; it reads the player's position
 // from `playerPose` and keeps its own previous position, so the order in which the two run within
 // a frame does not matter.
 //
@@ -12,17 +14,18 @@
 import { useFrame, useThree } from "@react-three/fiber";
 import { useEffect, useRef } from "react";
 import { prepareDing } from "./ding";
-import { approachStep, approachStore, APPROACH, lobbyGlass, lobbyReveal, nearLobby, stepOpen } from "./approach";
+import { allLobbyGlasses, approachStep, approachStore, lobbyDistance, lobbyGlassOf, lobbyReveal, nearLobby, outdoorBuilding, stepOpen } from "./approach";
 import { playerControl, playerPose } from "../explore/Explorer";
 import { modeStore } from "../explore/mode";
 import { detailCull } from "../world/detailCull";
 import { CUT_OFF, CUT_PLANE, cutConstant } from "./cutPlane";
 import { deskStore } from "./deskStore";
 import { devRenderer } from "./devRenderer";
-import { entranceCrossing } from "./entrance";
+import { doorwayOf, entranceCrossing } from "./entrance";
 import { rectContains } from "./geom";
-import { HQ, hqWorldToLocal, localToWorld, localYawToWorld, worldToLocal } from "./hqFrame";
-import { isHq } from "./building";
+import { localToWorld, localYawToWorld, worldToLocal } from "./hqFrame";
+import { currentBuilding, HQ_BUILDING, isHq, walkInTowers } from "./building";
+import { towerVisit } from "./towerVisit";
 import { interiorSession, interiorStore, type RideInfo, useInterior } from "./interiorStore";
 import { nearestWalkable, isInteriorWalkable } from "./interiorWalkable";
 import { liftFrame } from "./liftFrame";
@@ -46,6 +49,7 @@ const prefersReducedMotion = (): boolean =>
   typeof window !== "undefined" && typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 type RideRun = { ride: RideInfo; t: number; swapped: boolean; reduce: boolean };
+
 
 /**
  * The stand point in the lift cabin of `level`, facing out through the doors, in world
@@ -202,36 +206,48 @@ export function InteriorRuntime() {
 
     // Walking through the door only counts in explore mode, once the camera has landed.
     const ready = modeStore.availability() === "ready" && modeStore.get() === "explore" && !modeStore.flying();
-    // Only the HQ has a doorway to walk through; a department's tower is entered at its door (E).
-    // A jump (a placement: a teleport, the benchmark going to a tower's door) is not a walk through
-    // the doors, even when the line between the two points happens to cross the threshold.
-    if (last && ready && isHq() && Math.hypot(cur[0] - last[0], cur[1] - last[1]) < MAX_DOOR_STEP) {
-      const crossing = entranceCrossing(last, cur, state.active, state.level);
+    const building = currentBuilding();
+    // Walking through the building's doorway. A jump (a placement: a teleport, the benchmark going
+    // to a tower's door) is not a walk through the doors, even when the line between the two
+    // points happens to cross the threshold.
+    const door = doorwayOf(building);
+    if (last && door && ready && Math.hypot(cur[0] - last[0], cur[1] - last[1]) < MAX_DOOR_STEP) {
+      const crossing = entranceCrossing(last, cur, state.active, state.level, door);
       if (crossing === "enter") {
         interiorStore.enter();
       } else if (crossing === "exit") {
         interiorStore.exit();
       }
     }
-    // The approach: near the HQ the lobby shows through the ground-floor glass (approach.ts).
+    // The approach: near the building the lobby shows through its ground-floor glass (approach.ts).
     const dt = Math.min(rawDt, MAX_RIDE_STEP);
-    if (!isHq()) {
-      // In a department's tower: the HQ's lobby is not mounted, so its glass stays painted.
-      lobbyGlass.value = stepOpen(lobbyGlass.value, 0, dt);
-      approachStore.set(false);
-    } else if (state.active) {
+    const glass = lobbyGlassOf(building);
+    // Every other building's glass closes (its lobby is not mounted).
+    for (const g of allLobbyGlasses()) if (g !== glass && g.value > 0) g.value = stepOpen(g.value, 0, dt);
+    if (state.active) {
       // Inside, the lobby glass is open while the lobby is the floor on show.
-      lobbyGlass.value = stepOpen(lobbyGlass.value, state.level === 0 ? 1 : 0, dt);
+      glass.value = stepOpen(glass.value, state.level === 0 ? 1 : 0, dt);
     } else {
-      const [cx, cz] = hqWorldToLocal(camera.position.x, camera.position.z);
-      const dist = Math.hypot(cx, camera.position.y - HQ.baseY - APPROACH.centreY, cz);
-      near.current = nearLobby(near.current, dist);
-      const step = approachStep(near.current, approachStore.get(), lobbyReveal.done, lobbyGlass.value, dt);
-      lobbyGlass.value = step.open;
+      const { x, y, z } = camera.position;
+      near.current = nearLobby(near.current, lobbyDistance(building, x, y, z));
+      const step = approachStep(near.current, approachStore.get(), lobbyReveal.done, glass.value, dt);
+      glass.value = step.open;
       approachStore.set(step.show);
+      // Once this lobby is shut and hidden, the interior may move to the building now near (or
+      // back to the HQ): the old lobby unmounts, the new one mounts hidden and warms.
+      const towers = walkInTowers();
+      const gone = !isHq(building) && !towers.includes(building);
+      if (gone || (!near.current && !step.show && step.open === 0 && !towerVisit.get().busy)) {
+        const next = gone ? HQ_BUILDING : outdoorBuilding(towers, x, y, z);
+        if (next !== building && interiorStore.setBuilding(next)) {
+          near.current = false;
+          prev.current = null;
+          if (gone) approachStore.set(false);
+        }
+      }
     }
     // The Dollhouse cut: the tower above the current floor's ceiling is clipped away.
-    CUT_PLANE.constant = cutConstant(state.active && state.dollhouse && isHq(), state.level, HQ.baseY);
+    CUT_PLANE.constant = cutConstant(state.active && state.dollhouse && isHq(), state.level, building.lot.baseY);
     if (!state.active) return;
     detailCull.update(playerPose.x, playerPose.z);
 

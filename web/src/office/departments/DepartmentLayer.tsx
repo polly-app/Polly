@@ -8,7 +8,7 @@ import { BuildCatalog } from "./BuildCatalog";
 import { departmentStore, useDepartments } from "./departmentStore";
 import { kindOf, waitingCount } from "./departmentState";
 import { deptUi, useDeptUi } from "./deptUi";
-import { StudioCanvas } from "./StudioCanvas";
+import { StudioKeys, StudioViews } from "./editors/StudioViews";
 import "./departments.css";
 
 export function DepartmentLayer() {
@@ -89,7 +89,7 @@ function Layer() {
         ) : dept && dept.status !== "ready" ? (
           <p className="dpt-empty">{dept.status === "removing" ? `The ${dept.name} is moving out…` : `The ${dept.name} is moving in…`}</p>
         ) : dept ? (
-          <StudioCanvas key={dept.id} dept={dept} />
+          <StudioViews dept={dept} />
         ) : (
           <p className="dpt-empty">Loading…</p>
         )}
@@ -102,26 +102,20 @@ function Layer() {
           </button>
         </div>
       )}
-      <footer className="dpt-keys" aria-hidden>
-        {view.kind === "build" ? (
-          <>
-            <span><kbd className="hub-kbd">←</kbd><kbd className="hub-kbd">→</kbd> kind</span>
-            <span><kbd className="hub-kbd">↑</kbd><kbd className="hub-kbd">↓</kbd> tower</span>
-            <span><kbd className="hub-kbd">↵</kbd> move in</span>
-          </>
-        ) : (
-          <>
-            <span><kbd className="hub-kbd">←</kbd><kbd className="hub-kbd">→</kbd><kbd className="hub-kbd">↑</kbd><kbd className="hub-kbd">↓</kbd> choose</span>
-            <span><kbd className="hub-kbd">A</kbd> approve</span>
-            <span><kbd className="hub-kbd">C</kbd> comment</span>
-            <span><kbd className="hub-kbd">R</kbd> redo</span>
-            <span><kbd className="hub-kbd">[</kbd><kbd className="hub-kbd">]</kbd> versions</span>
-            <span><kbd className="hub-kbd">↵</kbd> compare</span>
-            <span><kbd className="hub-kbd">N</kbd> new job</span>
-          </>
-        )}
-        <span><kbd className="hub-kbd">B</kbd> close</span>
-      </footer>
+      {view.kind === "studio" && dept && dept.status === "ready" ? (
+        <StudioKeys dept={dept} leave="back" />
+      ) : (
+        <footer className="dpt-keys" aria-hidden>
+          {view.kind === "build" && (
+            <>
+              <span><kbd className="hub-kbd">←</kbd><kbd className="hub-kbd">→</kbd> kind</span>
+              <span><kbd className="hub-kbd">↑</kbd><kbd className="hub-kbd">↓</kbd> tower</span>
+              <span><kbd className="hub-kbd">↵</kbd> move in</span>
+            </>
+          )}
+          <span><kbd className="hub-kbd">B</kbd> close</span>
+        </footer>
+      )}
     </section>
   );
 }

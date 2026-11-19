@@ -3,12 +3,15 @@
 
 import { HubCamera } from "./HubCamera";
 import { NearAgentProbe } from "./voice/nearAgent";
+import { TalkDirector } from "../talk/TalkDirector";
 
 export function HubScene() {
   return (
     <>
       <HubCamera />
       <NearAgentProbe />
+      {/* Sitting down with someone, or at the desk (office/talk). */}
+      <TalkDirector />
     </>
   );
 }

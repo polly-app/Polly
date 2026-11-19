@@ -9,9 +9,9 @@ import { useSyncExternalStore } from "react";
 import { isNative } from "../../shared/bridge";
 import { BackendError, type BackendInfo, discoverBackend } from "../agents/backend";
 import { createDemoApi } from "./demo";
-import { createDepartmentApi, type DepartmentApi } from "./departmentApi";
+import { createDepartmentApi, type DepartmentApi, type FilePart, type JobOptions, type NewNote } from "./departmentApi";
 import { type DepartmentsData, EMPTY_DEPARTMENTS, fromSnapshot, readDepartmentEvent, reduce } from "./departmentState";
-import type { Item } from "./types";
+import type { Item, Note, RenderReport } from "./types";
 
 export type DepartmentsState = {
   data: DepartmentsData;
@@ -106,13 +106,13 @@ function keepTrying() {
 const MAX_FILES = 80;
 const files = new Map<string, Promise<string>>();
 
-/** An item's picture as a URL the page can show. Cached by item and file. */
-export function fileUrl(item: Pick<Item, "id" | "file">): Promise<string> | null {
+/** An item's file (or a part of it) as a URL the page can show. Cached by item, file and part. */
+export function fileUrl(item: Pick<Item, "id" | "file">, part: FilePart = "main"): Promise<string> | null {
   if (!api || !item.file) return null;
-  const key = `${item.id}:${item.file}`;
+  const key = `${item.id}:${item.file}:${part}`;
   let url = files.get(key);
   if (!url) {
-    url = api.file(item.id);
+    url = api.file(item.id, part);
     url.catch(() => files.delete(key));
     files.set(key, url);
     while (files.size > MAX_FILES) {
@@ -122,6 +122,25 @@ export function fileUrl(item: Pick<Item, "id" | "file">): Promise<string> | null
     }
   }
   return url;
+}
+
+const reports = new Map<string, Promise<RenderReport | null>>();
+
+/** An item's render report (cached by item and file), or null when it has none. */
+export function reportOf(item: Pick<Item, "id" | "file" | "report">): Promise<RenderReport | null> {
+  if (!api || !item.file || !item.report) return Promise.resolve(null);
+  const key = `${item.id}:${item.file}`;
+  let report = reports.get(key);
+  if (!report) {
+    report = api.report(item.id).catch(() => null);
+    reports.set(key, report);
+  }
+  return report;
+}
+
+/** A short-lived address a sandboxed frame can load (never carries the token). */
+export function signedUrl(itemId: string): Promise<string> | null {
+  return api ? api.signed(itemId) : null;
 }
 
 // --- Changes ----------------------------------------------------------------------------------
@@ -183,12 +202,19 @@ export const departmentStore = {
   place: (kindId: string, plotId: string) => change("place", "The building could not be placed. Try again.", (a) => a.place(kindId, plotId)),
   remove: (deptId: string) => change(deptId, "The building could not be removed. Try again.", (a) => a.remove(deptId).then(() => true)),
   setTeamsWithoutAsking: (deptId: string, on: boolean) => change(`${deptId}:settings`, "That could not be saved.", (a) => a.setTeamsWithoutAsking(deptId, on)),
-  newJob: (deptId: string, brief: string, count: number) => change("job", "The job could not be started. Try again.", (a) => a.newJob(deptId, brief, count)),
+  newJob: (deptId: string, brief: string, count: number, options?: JobOptions) =>
+    change("job", "The job could not be started. Try again.", (a) => a.newJob(deptId, brief, count, options)),
   finish: (jobId: string) => change(jobId, "That could not be done.", (a) => a.finish(jobId)),
   answer: (jobId: string, allow: boolean) => change(jobId, "That could not be done.", (a) => a.answer(jobId, allow)),
   approve: async (itemId: string) => put.item(await change(itemId, "That could not be approved.", (a) => a.approve(itemId))),
   comment: async (itemId: string, text: string) => !!(await change(itemId, "The comment could not be sent.", (a) => a.comment(itemId, text))),
   redo: async (itemId: string) => !!(await change(itemId, "That could not be sent back.", (a) => a.redo(itemId))),
+  addNote: async (itemId: string, note: NewNote): Promise<Note | null> => {
+    const made = await change(`${itemId}:note`, "The note could not be sent.", (a) => a.addNote(itemId, note));
+    if (made) set({ data: reduce(state.data, { type: "note.added", note: made }) });
+    return made;
+  },
+  cancel: async (itemId: string) => put.item(await change(itemId, "The render could not be stopped.", (a) => a.cancel(itemId))),
   retryItem: async (itemId: string) => put.item(await change(itemId, "That could not be tried again.", (a) => a.retry(itemId))),
 };
 

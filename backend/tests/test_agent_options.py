@@ -2,7 +2,6 @@
 by the user, kept, and put back whenever a new session starts."""
 
 import httpx
-
 from conftest import AUTH
 
 

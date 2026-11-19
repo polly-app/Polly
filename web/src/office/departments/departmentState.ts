@@ -1,6 +1,6 @@
 // The kit's data on the page, and how a `/ws` event changes it. Pure.
 
-import type { Department, DepartmentKind, DepartmentsSnapshot, ImagesStatus, Item, Job } from "./types";
+import type { Department, DepartmentKind, DepartmentsSnapshot, EngineStatus, ImagesStatus, Item, Job, Note, RenderProgress } from "./types";
 
 export type DepartmentsData = {
   kinds: DepartmentKind[];
@@ -9,7 +9,13 @@ export type DepartmentsData = {
   items: Record<string, Item>;
   images: ImagesStatus;
   motion: boolean;
+  engine: EngineStatus;
+  notes: Record<string, Note>;
+  /** Renders in flight, by item id. */
+  progress: Record<string, RenderProgress>;
 };
+
+const NO_ENGINE: EngineStatus = { ready: false, message: "" };
 
 export const EMPTY_DEPARTMENTS: DepartmentsData = {
   kinds: [],
@@ -18,21 +24,38 @@ export const EMPTY_DEPARTMENTS: DepartmentsData = {
   items: {},
   images: { ready: false, provider: "", model: "", message: "" },
   motion: false,
+  engine: NO_ENGINE,
+  notes: {},
+  progress: {},
 };
 
 const byId = <T extends { id: string }>(list: readonly T[]): Record<string, T> => Object.fromEntries(list.map((x) => [x.id, x]));
 
 export function fromSnapshot(s: DepartmentsSnapshot): DepartmentsData {
-  return { kinds: s.kinds, departments: byId(s.departments), jobs: byId(s.jobs), items: byId(s.items), images: s.images, motion: s.motion };
+  const progress = Object.fromEntries((s.progress ?? []).map((p) => [p.itemId, p]));
+  return {
+    kinds: s.kinds,
+    departments: byId(s.departments),
+    jobs: byId(s.jobs),
+    items: byId(s.items),
+    images: s.images,
+    motion: s.motion,
+    engine: s.engine ?? NO_ENGINE,
+    notes: byId(s.notes ?? []),
+    progress,
+  };
 }
 
 export type DepartmentEvent =
   | { type: "department.state"; department: Department }
   | { type: "department.removed"; id: string }
   | { type: "job.state"; job: Job }
-  | { type: "item.state"; item: Item };
+  | { type: "item.state"; item: Item }
+  | { type: "note.added" | "note.updated"; note: Note }
+  | { type: "render.progress"; progress: RenderProgress }
+  | { type: "render.done"; itemId: string };
 
-const TYPES = new Set(["department.state", "department.removed", "job.state", "item.state"]);
+const TYPES = new Set(["department.state", "department.removed", "job.state", "item.state", "note.added", "note.updated", "render.progress", "render.done"]);
 
 /** The event, when it is one of the kit's and well formed; else null. */
 export function readDepartmentEvent(raw: { type: string } & Record<string, unknown>): DepartmentEvent | null {
@@ -41,6 +64,12 @@ export function readDepartmentEvent(raw: { type: string } & Record<string, unkno
   if (raw.type === "department.removed") return typeof raw.id === "string" ? (raw as unknown as DepartmentEvent) : null;
   if (raw.type === "department.state") return has("department") ? (raw as unknown as DepartmentEvent) : null;
   if (raw.type === "job.state") return has("job") ? (raw as unknown as DepartmentEvent) : null;
+  if (raw.type === "note.added" || raw.type === "note.updated") return has("note") ? (raw as unknown as DepartmentEvent) : null;
+  if (raw.type === "render.done") return typeof raw.itemId === "string" ? (raw as unknown as DepartmentEvent) : null;
+  if (raw.type === "render.progress") {
+    const p = raw.progress as { itemId?: unknown; done?: unknown } | null;
+    return p && typeof p === "object" && typeof p.itemId === "string" && typeof p.done === "number" ? (raw as unknown as DepartmentEvent) : null;
+  }
   return has("item") ? (raw as unknown as DepartmentEvent) : null;
 }
 
@@ -52,12 +81,29 @@ export function reduce(data: DepartmentsData, e: DepartmentEvent): DepartmentsDa
       const { [e.id]: _gone, ...departments } = data.departments;
       const jobs = Object.fromEntries(Object.entries(data.jobs).filter(([, j]) => j.departmentId !== e.id));
       const items = Object.fromEntries(Object.entries(data.items).filter(([, i]) => i.departmentId !== e.id));
-      return { ...data, departments, jobs, items };
+      const notes = Object.fromEntries(Object.entries(data.notes).filter(([, n]) => n.itemId in items));
+      return { ...data, departments, jobs, items, notes };
     }
     case "job.state":
       return { ...data, jobs: { ...data.jobs, [e.job.id]: e.job } };
-    case "item.state":
-      return { ...data, items: { ...data.items, [e.item.id]: e.item } };
+    case "item.state": {
+      const items = { ...data.items, [e.item.id]: e.item };
+      // A render that is no longer being made has no progress left to show.
+      if (e.item.state !== "making" && e.item.id in data.progress) {
+        const { [e.item.id]: _done, ...progress } = data.progress;
+        return { ...data, items, progress };
+      }
+      return { ...data, items };
+    }
+    case "note.added":
+    case "note.updated":
+      return { ...data, notes: { ...data.notes, [e.note.id]: e.note } };
+    case "render.progress":
+      return { ...data, progress: { ...data.progress, [e.progress.itemId]: e.progress } };
+    case "render.done": {
+      const { [e.itemId]: _done, ...progress } = data.progress;
+      return { ...data, progress };
+    }
   }
 }
 
@@ -83,3 +129,9 @@ export function waitingCount(data: DepartmentsData, deptId: string): number {
 }
 
 export const kindOf = (data: DepartmentsData, dept: Department): DepartmentKind | undefined => data.kinds.find((k) => k.id === dept.kindId);
+
+/** An item's notes, oldest first. */
+export const notesOf = (data: DepartmentsData, itemId: string): Note[] =>
+  Object.values(data.notes)
+    .filter((n) => n.itemId === itemId)
+    .sort((a, b) => a.createdAt - b.createdAt);

@@ -38,3 +38,15 @@ Overlaps: 4b and 6 share the grants code. 4a and 4b both add a pane or section t
 | C. game-floor | table tennis, phone paddle | A |
 
 Run A first. B and C can then run in parallel. Both edit `officeRoom.ts` and `web/src/shared/net/protocol.ts`, so merge with care.
+
+## Work floors and talking
+
+| Spec | What | Builds on |
+| --- | --- | --- |
+| work-floors-and-talk | 8 desks a floor, floors 1 and 2 always open, agents stay seated; E to sit down and talk with an agent, the CEO's desk and calling people in | teams-and-floors, command-center |
+
+## Departments
+
+| Spec | What | Builds on |
+| --- | --- | --- |
+| media-studio | Design Studio becomes Media Studio: posters, video, clips, audio, games on HyperFrames; editors with notes; four screens a floor | departments-design-studio |

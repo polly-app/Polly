@@ -1,8 +1,9 @@
 // The building the interior is in. The HQ is the default and is built from the same constants as
 // before this file existed, so everything keyed to it behaves as it did. A department's tower is
 // the other kind: one compact plate for all its levels (derived from the tower's lot), its own
-// facade grid (replayed from the tower's seed), a few floors capped by its first tier, entered
-// with E at its door rather than through a doorway, and its own look over the theme.
+// facade grid (replayed from the tower's seed), a few floors capped by its first tier, and its own
+// look over the theme. Both are walked into through a doorway: the HQ's is cut in its meshes, a
+// tower's is opened through its vestibule while its lobby shows (`towerEntrance`).
 //
 // Exactly one building is current; the interior, its frame, its caches and the per-frame code all
 // read `currentBuilding()`. It changes only through `interiorStore.setBuilding`, which also clears
@@ -10,6 +11,7 @@
 
 import { type Lot, LOTS } from "../world/city";
 import { HQ_GRID } from "../world/hqGrid";
+import { VESTIBULE } from "../world/vestibule";
 import { type FacadeGrid, towerGrid } from "../world/towerGrid";
 
 export type Plate = {
@@ -87,8 +89,6 @@ export type Building = {
   grid: FacadeGrid;
   /** The highest level the lift serves. */
   maxLevel: number;
-  /** How the player gets in: through the HQ's doorway, or with E at a tower's door. */
-  entrance: "doorway" | "door";
   /** The department's look over the theme, or null (the theme's own palette). */
   look: InteriorLook | null;
   /** Whether it has the HQ's special floors (the Amenity floor and the CEO office). */
@@ -109,7 +109,6 @@ export const HQ_BUILDING: Building = {
   plates: PLATES,
   grid: HQ_GRID,
   maxLevel: 27,
-  entrance: "doorway",
   look: null,
   special: true,
   deptId: null,
@@ -128,7 +127,7 @@ export const MAX_COMPACT_HALF = 12;
 /** Floors above the lobby, at most. */
 export const DEPT_FLOOR_CAP = 4;
 /** The tower's granite base course is 0.55 m tall and capped: the lobby floor sits just over it. */
-const TOWER_LOBBY_LIFT = 0.57;
+export const TOWER_LOBBY_LIFT = 0.57;
 
 /** The chamfer of a tower's lowest tier (`tiersFor` in Buildings.tsx), or 0 for a rectangle. */
 const towerChamfer = (lot: Lot): number => (lot.style === "chamfer" ? Math.min(lot.w, lot.d) * 0.22 : 0);
@@ -170,13 +169,94 @@ export function departmentBuilding(plotId: string, lot: Lot, dept: { id: string;
     plates: [plate],
     grid: towerGrid(lot),
     maxLevel: floors,
-    entrance: "door",
     look,
     special: false,
     deptId: dept.id,
     name: dept.name,
     lobbyLift: TOWER_LOBBY_LIFT,
   };
+}
+
+// --- A tower's entrance ----------------------------------------------------------------------
+
+/**
+ * How a department's tower is walked into, in building-local metres (+z the front). The tower's
+ * own meshes are not changed: while its lobby shows, the glass of its front (`window`, the width of
+ * the plate's front face, so only the lobby is seen through it, never the gap round the plate)
+ * turns see-through and a doorway opens through the vestibule and the facade (`door`), as the HQ's
+ * glass does (world/glass.ts); rays pass through the open doorway (world/colliders.ts).
+ *
+ * The lobby floor sits on the granite base course, 0.57 m up: three steps inside the vestibule
+ * lead up to it (`steps`), and the floor's height follows them (`entranceDrop`). Crossing
+ * `thresholdZ` through the doorway toggles the interior, as at the HQ.
+ */
+export type TowerEntrance = {
+  /** The facade's front face. */
+  facadeZ: number;
+  /** Half width of the see-through front glass: the compact plate's front face. */
+  window: number;
+  /** The see-through glass and the doorway start here (the vestibule's back wall, inside the facade). */
+  windowZ0: number;
+  /** The doorway through the vestibule and the facade: half width, depth, height; lower under the transom. */
+  door: { halfWidth: number; z0: number; z1: number; height: number; frontZ: number; frontHeight: number };
+  thresholdZ: number;
+  /** The walk from the vestibule's front into the lobby: the lobby's walkable extension. */
+  corridor: { x0: number; z0: number; x1: number; z1: number };
+  /** The steps up to the lobby floor: full height at `top`, the paving at `bottom`, `halfWidth` wide. */
+  steps: { top: number; bottom: number; halfWidth: number; count: number };
+  /** The compact plate's front face (the lobby's own glass). */
+  plateFront: number;
+};
+
+/** Half width of a tower's doorway: the lobby's own glass leaves the same gap (FloorShell). */
+export const TOWER_DOOR_HALF = 1.3;
+
+const entrances = new Map<Lot, TowerEntrance | null>();
+
+/** A department tower's entrance, or null when the tower has no interior. Cached per lot (read every frame). */
+export function towerEntrance(lot: Lot): TowerEntrance | null {
+  let e = entrances.get(lot);
+  if (e === undefined) entrances.set(lot, (e = makeEntrance(lot)));
+  return e;
+}
+
+function makeEntrance(lot: Lot): TowerEntrance | null {
+  const plate = compactPlate("entrance", lot);
+  if (!plate || towerFloors(lot) < 1) return null;
+  const facadeZ = lot.d / 2;
+  const front = facadeZ + VESTIBULE.front;
+  return {
+    facadeZ,
+    window: plate.half - plate.chamfer,
+    windowZ0: facadeZ + VESTIBULE.back - 0.1,
+    door: { halfWidth: TOWER_DOOR_HALF, z0: facadeZ + VESTIBULE.back - 0.1, z1: front + 0.1, height: VESTIBULE.height, frontZ: facadeZ + 1.0, frontHeight: VESTIBULE.transom - 0.01 },
+    thresholdZ: front - 0.3,
+    corridor: { x0: -TOWER_DOOR_HALF, z0: plate.half - 1, x1: TOWER_DOOR_HALF, z1: front + 1.0 },
+    steps: { top: facadeZ + 0.5, bottom: facadeZ + 1.3, halfWidth: 1.6, count: 3 },
+    plateFront: plate.half,
+  };
+}
+
+/**
+ * How far below the lobby floor the ground is at building-local depth `z`: 0 on the floor, the
+ * full lift on the paving in front of the steps, a ramp along their noses between. 0 in the HQ.
+ */
+export function entranceDrop(b: Building, z: number): number {
+  if (isHq(b)) return 0;
+  const e = towerEntrance(b.lot);
+  if (!e) return 0;
+  const t = Math.min(1, Math.max(0, (z - e.steps.top) / (e.steps.bottom - e.steps.top)));
+  return b.lobbyLift * t;
+}
+
+// --- Walk-in towers --------------------------------------------------------------------------
+
+let walkIn: readonly Building[] = [];
+
+/** The department towers that can be walked into now (ready, with an interior). Set by the department layer. */
+export const walkInTowers = (): readonly Building[] => walkIn;
+export function setWalkInTowers(list: readonly Building[]): void {
+  walkIn = list;
 }
 
 // --- The current building -------------------------------------------------------------------

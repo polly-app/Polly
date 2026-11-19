@@ -28,7 +28,8 @@ import "./chat.css";
 
 const SUGGEST_CHIEF = ["What is everyone working on?", "Hire me a researcher", "Plan my week"];
 
-export function AgentChat({ agentId, onBack, actions }: { agentId: string; onBack?: () => void; actions?: ReactNode }) {
+/** `beside`: the user is sitting with the agent (office/talk), so there is nowhere to go to. */
+export function AgentChat({ agentId, onBack, actions, beside = false }: { agentId: string; onBack?: () => void; actions?: ReactNode; beside?: boolean }) {
   const { data } = useHub();
   const avatarOf = useAgentAvatars();
   const agent = data.agents.find((a) => a.id === agentId);
@@ -96,7 +97,7 @@ export function AgentChat({ agentId, onBack, actions }: { agentId: string; onBac
         <AgentSettings agentId={agentId} name={agent.name} harness={agent.harness} busy={busy} folder={agent.folder} workFolder={agent.workFolder} />
         <div className="ac-bar-actions">
           {!fresh && <ClearChat agentId={agentId} name={agent.name} busy={busy} empty={false} />}
-          <GoTo agentId={agentId} name={agent.name} />
+          {!beside && <GoTo agentId={agentId} name={agent.name} />}
           <ComputerButton agentId={agentId} />
           {actions}
         </div>

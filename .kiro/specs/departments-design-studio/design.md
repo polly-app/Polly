@@ -403,7 +403,8 @@ every studio floor that opens the canvas full screen. Read against this branch.
   `surfaces`, `furnitureKit`, `modelKit`, `DressingLayer`, `floorKey`) are keyed by `Theme`.
   `surfaceOfRole` maps by `Color` object identity.
 - **Entrance.** Only the HQ has an open porch, a doorway cut in its first tier and its own clipped
-  materials (Dollhouse cut, see-through lobby glass). Other towers have a closed glass vestibule.
+  materials (Dollhouse cut, see-through lobby glass). Other towers have a closed glass vestibule
+  (a department's tower opens a doorway through it while its lobby shows: see "Walk-in" below).
 
 ### Where the HQ shell fits
 
@@ -483,7 +484,9 @@ Built on 2026-11-17, on `dev/department-interiors-32c87d`.
   dimmed): a round shaft has no octagon worth the name, tower 12 is too narrow, and tower 3's front
   is 4 m from any plate that fits. A department already in one keeps working from outside, and E
   there still opens its canvas.
-- **Going in and out** (`interior/towerVisit.ts`, `departments/interior/TowerDoor.tsx`). At a taken
+- **Going in and out** (`interior/towerVisit.ts`, `departments/interior/TowerDoor.tsx`). Replaced
+  by the walk-in (task 11, below); the fade remains for the benchmark, a department moving out with
+  the player inside, the teleport and the error boundary. As first built: at a taken
   tower's door E says "Go into the Design Studio" (the canvas stays on B and on the wall screens).
   The screen fades (0.28 s), the interior moves into the tower (the HQ's lobby unmounts, the
   tower's mounts hidden and warms exactly as the HQ's lobby does outdoors), and once it reports
@@ -555,3 +558,48 @@ tower's lobby mounting, about 100 ms; about 380 ms the first time in a session, 
 shell and look are first built). Found while benchmarking: a placement across the HQ's threshold
 plane (the benchmark jumping to a tower's door) counted as walking through the HQ's doors; steps
 over 2 m between two frames no longer count.
+
+## Walk-in (task 11)
+
+A department's tower is walked into as the HQ is, with no E and no fade. Built on 2026-11-19.
+
+- **The doorway** (`interior/building.ts` `towerEntrance`, `world/glass.ts`). The tower's meshes are
+  not changed (the vestibule's numbers moved to `world/vestibule.ts`, same geometry). A tower that
+  can take an interior gets its own openness uniform on its glass (`towerLobbyGlass`). As it opens,
+  only the front window turns see-through: the vestibule and the compact plate's front face
+  (`half - chamfer` either side), so the gap between the facade and the plate never shows. Once it
+  is over a half, the shader stops drawing the doorway: 2.6 m wide through the vestibule's back
+  wall, the facade and the vestibule's front (2.3 m high under the transom, 3.4 m behind it).
+  Vacant towers draw exactly as before (the uniform stays 0).
+- **Collision** (`world/colliders.ts` `addColliderHole`). The doorway is a hole in the colliders
+  while the glass is open: a ray hitting inside it carries on from just past the hit, so the
+  player's probes and the follow camera pass through. The tower's footprint is never reached: the
+  threshold is inside the vestibule.
+- **Crossing and floor** (`interior/entrance.ts` `doorwayOf`, `explore/interiorObstacles.ts`). The
+  threshold sits 0.3 m inside the vestibule's front; crossing it toggles the interior as at the HQ.
+  The lobby gets a walkable corridor from the vestibule's front into the plate. The lobby floor is
+  on the base course (0.57 m), so three granite steps rise inside the vestibule and the floor
+  height follows their noses (`entranceDrop`); each step is under the 0.32 m kerb limit.
+- **Which lobby is loaded** (`interior/InteriorRuntime.tsx`, `approach.ts` `outdoorBuilding`). One
+  interior is live at a time. Outdoors, once the current building's glass is shut and its lobby
+  hidden, the interior moves to the nearest walk-in tower the camera is within 50 m of (the HQ's
+  approach distance), else back to the HQ. The new lobby mounts hidden and warms, then is revealed
+  and the glass opens, exactly as the HQ's approach. The department layer says which towers can be
+  walked into (`setWalkInTowers`); a department moving out sends the interior back to the HQ.
+- **Dressing** (`departmentGeometry.ts` `buildEntrance`). The steps, and a stone reveal round the
+  window (a soffit at the lobby's ceiling and two sides) closing the gap behind the facade. Not a
+  collider. The lit-lobby glow fades out as the real lobby shows.
+- **E** at a taken tower opens the department, as at a tower with no interior; the hint says "Open
+  the Design Studio". The doormat no longer takes the player out.
+
+Checked in the office (demo studio on tower 5, pane hidden, so frame times are not comparable):
+walking in switches the interior on at the threshold and climbs to the lobby floor; walking out
+steps down and switches it off at the threshold, carrying on outdoors without touching the glass;
+walking away sends the interior back to the HQ, whose lobby shows through its glass again and is
+walked into as before.
+
+| Where | calls · triangles · programs |
+| --- | --- |
+| 80 m from the studio (HQ current) | 176 · 1,711,108 · 143 |
+| 15 m from the studio, lobby shown | 217 · 1,381,808 · 143 |
+| 15 m from the HQ, lobby shown (for comparison) | 222 · 1,864,568 · 143 |

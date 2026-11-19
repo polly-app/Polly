@@ -5,8 +5,8 @@ import type { AgentSpec, OfficeDepartment } from "../interior/roster";
 import type { DeskId } from "../interior/types";
 import type { AgentLite, Team } from "./types";
 
-/** Office levels a team may have (level 1 is the general floor). */
-export const TEAM_LEVELS = { first: 2, last: 25 } as const;
+/** Office levels a team may have (levels 1 and 2 are the general floors). */
+export const TEAM_LEVELS = { first: 3, last: 25 } as const;
 
 const isTeamLevel = (level: number) => Number.isInteger(level) && level >= TEAM_LEVELS.first && level <= TEAM_LEVELS.last;
 

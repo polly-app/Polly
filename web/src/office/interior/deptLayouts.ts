@@ -1,18 +1,19 @@
 // The floors of a department's tower, drawn for its compact plate (building.ts): a lobby and the
-// studio floors. Pure and deterministic: no seed, the same building gives the same layouts.
+// studio floors. Pure and deterministic: no seed, the same building gives the same layouts. The
+// lobby reaches out through the front doorway to the vestibule (`towerEntrance`), as the HQ's does.
 //
 // Every floor has the lift in its Core against the back face, as in the HQ. Out of the lift on a
-// studio floor: the review corner on the left, a lounge facing the big wall screen (the canvas,
+// studio floor: the review corner on the left, a lounge facing the media wall (four screens,
 // placed by `studioScreen`); the residents' workplaces on the right; a shared table toward the
 // front glass with storage either side of it, plants in the corners. The lobby: a doormat inside
-// the front doors (walking onto it takes the player back out), planters along the walk to the
-// lift, a reception desk on the left before the department's accent wall, a lounge on the right.
+// the front doors, planters along the walk to the lift, a reception desk on the left before the
+// department's accent wall, a lounge on the right.
 //
 // Sizes follow the plate: a wider tower gets the same plan with more room round it. Which pieces
 // stand where comes from the department's look (`StudioFurniture`). Coordinates are building-local
 // metres, +z toward the tower's front.
 
-import type { Building, StudioFurniture } from "./building";
+import { type Building, type StudioFurniture, towerEntrance } from "./building";
 import { featureBlockers, featureWall } from "./featureWalls";
 import { furnitureBlockers, place, type Rot } from "./furniture";
 import { liftFrame } from "./liftFrame";
@@ -35,7 +36,7 @@ export const STUDIO_DESKS = 4;
 /** The big wall screen of a studio floor: its centre (building-local, y above the floor), size and facing. */
 export type StudioScreenSpot = { x: number; y: number; z: number; w: number; h: number; yaw: number };
 
-/** The doormat inside the front doors: walking onto it leaves the tower. */
+/** The doormat inside the front doors, and where a player put inside (the benchmark) stands. */
 export type LobbyDoor = { exit: Rect; arrive: { x: number; z: number; yaw: number } };
 
 const rect = (x0: number, z0: number, x1: number, z1: number): Rect => ({ x0, z0, x1, z1 });
@@ -187,6 +188,13 @@ function lobbyFurniture(b: Building): { items: Placement[]; features: Feature[] 
   return { items: o.items, features: [wall] };
 }
 
+/** The walk in from the vestibule: the lobby's walkable extension. */
+function corridorOf(b: Building): Rect {
+  const e = towerEntrance(b.lot);
+  if (!e) throw new RangeError(`deptLayout: tower ${b.id} has no entrance`);
+  return { ...e.corridor };
+}
+
 /** The layout of a department tower's level: 0 is the lobby, 1 and up the studio floors. */
 export function deptLayout(b: Building, level: number): FloorLayout {
   if (!Number.isInteger(level) || level < 0 || level > b.maxLevel) throw new RangeError(`deptLayout: level ${level} is not an integer in 0..${b.maxLevel}`);
@@ -215,7 +223,8 @@ export function deptLayout(b: Building, level: number): FloorLayout {
     desks,
     walkable: {
       blockers: [...coreBlockers(lift, height), ...columnBlockers(b.plates[0], height), ...featureBlockers(features.filter((x) => x.finish !== "display")), ...furnitureBlockers(items)],
-      extensions: [],
+      // The lobby reaches out through the doorway to the vestibule's front.
+      extensions: lobby ? [corridorOf(b)] : [],
     },
     liftLobby: { ...lift.liftLobby },
     features,

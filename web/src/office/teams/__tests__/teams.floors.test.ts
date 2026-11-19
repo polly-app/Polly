@@ -11,7 +11,7 @@ const layoutOf = (level: number) => layoutFor(level, 1000);
 
 describe("team floors", () => {
   it("seats the Lead at the first desk and the members after it", () => {
-    expect(teamSeats([team()])).toEqual({ a0: "L2-D01", a1: "L2-D02", a2: "L2-D03" });
+    expect(teamSeats([team()])).toEqual({ a0: "L3-D01", a1: "L3-D02", a2: "L3-D03" });
     expect(teamDesk(12, 6)).toBe("L12-D07");
   });
 
@@ -19,13 +19,14 @@ describe("team floors", () => {
     const second = team({ id: "team-2", people: [{ id: "b0", name: "Jo", role: "lead", title: "" }] });
     expect(Object.keys(teamSeats([team(), second]))).toEqual(["a0", "a1", "a2"]);
     expect(teamSeats([team({ floor: 1 })])).toEqual({});
+    expect(teamSeats([team({ floor: 2 })])).toEqual({});
     expect(teamSeats([team({ floor: 26 })])).toEqual({});
-    expect(teamOnFloor([team()], 2)?.id).toBe("team-1");
-    expect(teamOnFloor([team()], 3)).toBeNull();
+    expect(teamOnFloor([team()], 3)?.id).toBe("team-1");
+    expect(teamOnFloor([team()], 4)).toBeNull();
   });
 
   it("every office floor has room for a full team of seven", () => {
-    for (let level = 2; level <= 25; level++) {
+    for (let level = 3; level <= 25; level++) {
       const ids = new Set(layoutOf(level).desks.map((d) => d.id));
       for (let i = 0; i < 7; i++) expect(ids.has(teamDesk(level, i))).toBe(true);
     }
@@ -33,9 +34,9 @@ describe("team floors", () => {
 
   it("names the team's floor in the lift picker, and leaves the others alone", () => {
     const names = teamFloorNames([team()]);
-    expect(names).toEqual({ 2: "Blue Team" });
-    expect(floorLabel(2, [], {}, names)).toBe("Blue Team");
-    expect(floorLabel(3, [], {}, names)).toBe("Vacant");
+    expect(names).toEqual({ 3: "Blue Team" });
+    expect(floorLabel(3, [], {}, names)).toBe("Blue Team");
+    expect(floorLabel(4, [], {}, names)).toBe("Vacant");
     expect(floorLabel(0, [], {}, names)).toBe("Lobby");
     expect(floorLabel(27, [], {}, { 27: "nope" })).not.toBe("nope");
   });
@@ -54,28 +55,29 @@ describe("desk assignment with teams", () => {
 
   it("seats the team on its floor and everyone else off it", () => {
     const state = assignDesks(EMPTY_DESK_STATE, roster, layoutOf, 0, seats);
-    expect(state.assignment.a0).toBe("L2-D01");
-    expect(state.assignment.a2).toBe("L2-D03");
+    expect(state.assignment.a0).toBe("L3-D01");
+    expect(state.assignment.a2).toBe("L3-D03");
     for (const a of DEMO_ROSTER) expect(state.assignment[a.id].startsWith("L1-")).toBe(true);
   });
 
   it("moves someone found on a team's floor, and opens new floors past it", () => {
-    const squatter = { assignment: { "agent-ava": "L2-D01" as const }, newFloors: [] };
+    const squatter = { assignment: { "agent-ava": "L3-D01" as const }, newFloors: [] };
     const state = assignDesks(squatter, roster, layoutOf, 0, seats);
     expect(state.assignment["agent-ava"].startsWith("L1-")).toBe(true);
-    expect(state.assignment.a0).toBe("L2-D01");
+    expect(state.assignment.a0).toBe("L3-D01");
 
     const crowd = Array.from({ length: 30 }, (_, i) => ({ ...DEMO_ROSTER[0], id: `x${i}` }));
     const full = assignDesks(EMPTY_DESK_STATE, [...crowd, ...teamRoster(t, {})], layoutOf, 0, seats);
     const levels = new Set(crowd.map((a) => Number(/^L(\d+)-/.exec(full.assignment[a.id])![1])));
-    expect(levels.has(2)).toBe(false);
-    expect(levels.has(3)).toBe(true);
+    expect(levels.has(2)).toBe(true);
+    expect(levels.has(3)).toBe(false);
+    expect(levels.has(4)).toBe(true);
   });
 
   it("frees the floor when the team is gone", () => {
     const before = assignDesks(EMPTY_DESK_STATE, roster, layoutOf, 0, seats);
     const after = assignDesks(before, DEMO_ROSTER, layoutOf, 0, {});
-    expect(Object.values(after.assignment).some((d) => d.startsWith("L2-"))).toBe(false);
+    expect(Object.values(after.assignment).some((d) => d.startsWith("L3-"))).toBe(false);
   });
 
   it("behaves as before without teams", () => {

@@ -35,9 +35,10 @@ from .store import StaffStore
 
 log = logging.getLogger("polly.agents")
 
-# Desks handed out per floor before the next floor is used. The office lays a floor out itself:
-# a desk index it does not have falls back to its own placement.
-DESKS_PER_FLOOR = 12
+# Desks handed out per floor before the next floor is used: the office seats eight a floor (two
+# pods of four). The office lays a floor out itself: a desk index it does not have falls back to
+# its own placement.
+DESKS_PER_FLOOR = 8
 MAX_LEVEL = 25
 # How long a cancelled turn may take to wind down before the process is stopped.
 CANCEL_GRACE = 8.0

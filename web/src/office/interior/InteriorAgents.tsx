@@ -17,6 +17,9 @@ import { Character } from "../characters/Character";
 import { useCharacterState } from "../characters/store";
 import { playerPose } from "../explore/Explorer";
 import { mulberry32 } from "../world/noise";
+import { useAway } from "../talk/away";
+import { bindBrain } from "../talk/bindBrain";
+import { useTalk } from "../talk/useTalk";
 import { AgentBrain, type AgentClip, createClaims } from "./agentBehavior";
 import { liveAgents } from "./agentPoses";
 import { agentLevel, useDeskState } from "./deskStore";
@@ -55,6 +58,10 @@ type AgentProps = { agent: AgentSpec; appearance: Appearance; brain: AgentBrain;
 function Agent({ agent, appearance, brain, floor, shown }: AgentProps) {
   const group = useRef<Group>(null);
   const [clip, setClip] = useState<AgentClip>(brain.clip);
+  // Sitting with the user (office/talk): seated across from them, then back to the desk.
+  useEffect(() => bindBrain(agent.id, brain), [agent.id, brain]);
+  const talk = useTalk();
+  const withUser = talk.agentId === agent.id && talk.phase !== "off";
 
   // What the agent's state looks like (agents/stateBody.ts is the one place that decides).
   const body = bodyFor(agent);
@@ -85,10 +92,11 @@ function Agent({ agent, appearance, brain, floor, shown }: AgentProps) {
         appearance={appearance}
         action={clip}
         phase={(hash(agent.id) % 1000) / 1000}
-        label={shown ? <Tag agent={agent} /> : undefined}
+        label={shown && !withUser ? <Tag agent={agent} /> : undefined}
       />
-      {/* Only real agents carry a marker: the demo roster has no state to show. */}
-      {agent.live && <StatusMarker kind={body.marker} anchor={group} />}
+      {/* Only real agents carry a marker: the demo roster has no state to show. Face to face with
+          the user, nothing floats over the head. */}
+      {agent.live && !withUser && <StatusMarker kind={body.marker} anchor={group} />}
     </>
   );
 }
@@ -115,7 +123,9 @@ function FloorAgents({ layout, shown }: { layout: FloorLayout; shown: boolean })
   const level = layout.level;
   const floor = floorY(level, 0);
 
-  const here = useMemo(() => roster.filter((a) => agentLevel(desks, a.id) === level), [roster, desks, level]);
+  // An agent called up to the CEO's desk is not at its own desk until it is back.
+  const away = useAway();
+  const here = useMemo(() => roster.filter((a) => agentLevel(desks, a.id) === level && !away.has(a.id)), [roster, desks, level, away]);
   const avatars = useMemo(() => assignAgentAvatars(roster.map((a) => a.id), user.avatar, agentSalt), [roster, user.avatar, agentSalt]);
 
   // One brain per agent for as long as the agent stays on this floor at the same desk.

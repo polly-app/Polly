@@ -72,10 +72,63 @@ export function addCollider(mesh: Mesh, opts: { group?: string; priority?: "high
 export const colliderBuilt = (mesh: Mesh) => isBuilt(mesh);
 
 /**
+ * An open doorway in a static mesh: hits inside it do not count while `open` is over a half (a
+ * department tower's doorway opens with its lobby glass, which the shader stops drawing there).
+ * A box in a lot's frame: centre (x, z), turned by `ry`, local x0..x1 and z0..z1, heights over `y`.
+ */
+export type ColliderHole = { x: number; z: number; ry: number; x0: number; x1: number; z0: number; z1: number; y0: number; y1: number; open: { value: number } };
+
+const holes: ColliderHole[] = [];
+
+/** Lets rays through `hole` while it is open. Returns a function that removes it. */
+export function addColliderHole(hole: ColliderHole): () => void {
+  holes.push(hole);
+  return () => {
+    const i = holes.indexOf(hole);
+    if (i >= 0) holes.splice(i, 1);
+  };
+}
+
+function inOpenHole(x: number, y: number, z: number): boolean {
+  for (const h of holes) {
+    if (h.open.value <= 0.5 || y < h.y0 || y > h.y1) continue;
+    const dx = x - h.x;
+    const dz = z - h.z;
+    const c = Math.cos(h.ry);
+    const s = Math.sin(h.ry);
+    const lx = c * dx - s * dz;
+    const lz = s * dx + c * dz;
+    if (lx > h.x0 && lx < h.x1 && lz > h.z0 && lz < h.z1) return true;
+  }
+  return false;
+}
+
+/** Past a hit inside an open hole, the ray carries on from just beyond it, at most this many times. */
+const MAX_HOLE_SKIPS = 6;
+const HOLE_STEP = 0.02;
+
+/**
  * Distance along the ray (unit direction) to the first building surface, or `maxDist` if nothing
- * is hit before it.
+ * is hit before it. A hit inside an open doorway (`addColliderHole`) is passed through.
  */
 export function raycastBuildings(
+  ox: number, oy: number, oz: number,
+  dx: number, dy: number, dz: number,
+  maxDist: number,
+): number {
+  if (holes.length === 0) return castOnce(ox, oy, oz, dx, dy, dz, maxDist);
+  let from = 0;
+  for (let i = 0; i <= MAX_HOLE_SKIPS; i++) {
+    const t = from + castOnce(ox + dx * from, oy + dy * from, oz + dz * from, dx, dy, dz, maxDist - from);
+    if (t >= maxDist) return maxDist;
+    if (!inOpenHole(ox + dx * t, oy + dy * t, oz + dz * t)) return t;
+    from = t + HOLE_STEP;
+    if (from >= maxDist) return maxDist;
+  }
+  return maxDist;
+}
+
+function castOnce(
   ox: number, oy: number, oz: number,
   dx: number, dy: number, dz: number,
   maxDist: number,

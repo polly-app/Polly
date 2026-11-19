@@ -31,6 +31,7 @@ import { armMouseLook, attachMouseLook, exploreInput, lookMotion } from "./input
 import { buildingKey } from "../interior/building";
 import { interiorCameraWorld } from "./interiorCamera";
 import { theaterCamera } from "../voice/theater";
+import { applyHandoff, talkCamera } from "../talk/talkCamera";
 import { interiorSlideWorld } from "./interiorObstacles";
 import { modeStore } from "./mode";
 import { introAim } from "../intro/aim";
@@ -70,7 +71,14 @@ export const playerControl: {
   /** Walks the player along these world points at a steady `speed` (m/s), turning smoothly toward
    * each one; no collision, so the caller picks a clear route. Cleared on arrival. */
   walk: { points: { x: number; z: number }[]; speed: number } | null;
-} = { locked: false, place: null, glide: null, view: null, act: null, walk: null };
+  /**
+   * While set, the body is held exactly here every frame, with no physics (seated in an armchair,
+   * getting up from it): world `x`, `z`, facing `yaw`, feet at world height `y`, playing `clip`
+   * (`speed` m/s for a walk clip). The talk scene writes it each frame and clears it to hand the
+   * body back, on a walkable point.
+   */
+  puppet: { x: number; z: number; yaw: number; y: number; clip: ClipName; speed?: number } | null;
+} = { locked: false, place: null, glide: null, view: null, act: null, walk: null, puppet: null };
 
 type Glide = {
   fx: number;
@@ -293,7 +301,20 @@ export function Explorer() {
     // momentum from the step never adds to its pace.
     const beforeX = s.x;
     const beforeZ = s.z;
-    const events = stepPlayer(s, input, dt, rig.current.yaw, world);
+    const puppet = control.puppet;
+    if (puppet) {
+      glide.current = null;
+      s.x = puppet.x;
+      s.z = puppet.z;
+      s.yaw = puppet.yaw;
+      s.y = world.groundHeight(s.x, s.z);
+      s.speed = puppet.speed ?? 0;
+      s.moved = s.speed;
+      s.vy = 0;
+      s.grounded = true;
+      visualY.current = s.y;
+    }
+    const events = puppet ? { jumped: false, landed: false, impact: 0 } : stepPlayer(s, input, dt, rig.current.yaw, world);
     const gd = glide.current;
     if (gd) {
       // Moved by hand: no collision, the caller picked a free point. Walks, so the legs move.
@@ -352,7 +373,7 @@ export function Explorer() {
     m.speed = s.grounded ? Math.min(s.speed, s.moved) : Math.hypot(s.airVx, s.airVz);
 
     if (s.grounded) locomotion.current = locomotionFor(s, locomotion.current);
-    const nextClip: ClipName = control.act?.clip ?? locomotion.current;
+    const nextClip: ClipName = control.puppet?.clip ?? control.act?.clip ?? locomotion.current;
     setClip((c) => (c === nextClip ? c : nextClip));
 
     // Kerbs and forecourt edges change the height in one step; ease the body over them.
@@ -360,7 +381,7 @@ export function Explorer() {
     visualY.current = !s.grounded || Math.abs(s.y - vis) > 0.6 ? s.y : vis + (s.y - vis) * damp(dt, 0.06);
     const g = group.current;
     if (g) {
-      g.position.set(s.x, control.act ? control.act.y : visualY.current, s.z);
+      g.position.set(s.x, control.puppet ? control.puppet.y : control.act ? control.act.y : visualY.current, s.z);
       g.rotation.y = s.yaw;
     }
     playerPose.x = s.x;
@@ -387,6 +408,17 @@ export function Explorer() {
     }
     // Theater view (voice-and-boardroom): the camera holds on the boardroom display.
     if (!f && theaterCamera(camera)) return;
+    // Sitting with someone, or at the desk (office/talk): the scene places the camera. The rig
+    // keeps behind the body, so the follow camera takes over from there when the scene lets go.
+    if (!f && talkCamera(camera, rawDt)) {
+      if (g) g.visible = true;
+      // The follow camera picks up looking the way the staged one looks, so the hand back is a
+      // short ease rather than a swing round the body.
+      camera.getWorldDirection(v.look);
+      rig.current.yaw = Math.atan2(v.look.x, v.look.z);
+      follow.current.initialised = false;
+      return;
+    }
 
     // The orbit point trails the head; vertical more slowly, so jumps don't jolt the view.
     const target = headOf(v.tmp);
@@ -467,6 +499,8 @@ export function Explorer() {
       camera.position.copy(v.pivot).addScaledVector(v.back, fl.dist);
       camera.lookAt(v.pivot);
       v.look.copy(v.pivot);
+      // Out of a staged view (office/talk): eased from where it was.
+      applyHandoff(camera, rawDt);
       // Too close to see past the character (backed into a wall): hide it rather than fill the screen with it.
       if (g) g.visible = fl.dist > 0.9;
       return;

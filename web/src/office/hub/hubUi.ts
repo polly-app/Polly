@@ -18,6 +18,11 @@ export type HubUi = {
   nearDesk: boolean;
   /** The sidebar folded to an icon rail. Remembered on this device. */
   sideCollapsed: boolean;
+  /**
+   * "full": the tablet fills the window. "talk": sitting with someone (office/talk), it stands at
+   * the right, the one chat on it, the person's face left of it. Kept while the tablet lowers.
+   */
+  layout: "full" | "talk";
 };
 
 const SIDE_KEY = "polly.tablet.sideCollapsed";
@@ -29,7 +34,7 @@ function savedSide(): boolean {
   }
 }
 
-let state: HubUi = { open: false, tab: "home", chatAgentId: null, needsIndex: 0, optionIndex: 0, nearDesk: false, sideCollapsed: savedSide() };
+let state: HubUi = { open: false, tab: "home", chatAgentId: null, needsIndex: 0, optionIndex: 0, nearDesk: false, sideCollapsed: savedSide(), layout: "full" };
 const listeners = new Set<() => void>();
 function set(patch: Partial<HubUi>) {
   const next = { ...state, ...patch };
@@ -45,7 +50,13 @@ export const hubUi = {
     return () => void listeners.delete(l);
   },
   open(tab?: HubTab) {
-    set({ open: true, tab: tab ?? state.tab, chatAgentId: tab ? null : state.chatAgentId });
+    // Opened by hand during a talk: the full screen again, on the usual place.
+    const back = state.layout === "talk" ? { tab: tab ?? "home", chatAgentId: null } : { tab: tab ?? state.tab, chatAgentId: tab ? null : state.chatAgentId };
+    set({ open: true, layout: "full", ...back });
+  },
+  /** Raises the tablet beside the person the user sits with, their chat on it. */
+  openTalk(agentId: string, isChief: boolean) {
+    set({ open: true, layout: "talk", tab: isChief ? "chief" : "people", chatAgentId: isChief ? null : agentId });
   },
   close() {
     set({ open: false });
@@ -55,7 +66,7 @@ export const hubUi = {
   },
   /** Opens one agent's chat. The Chief has a tab of its own. */
   openChat(agentId: string, isChief: boolean) {
-    set(isChief ? { open: true, tab: "chief", chatAgentId: null } : { open: true, tab: "people", chatAgentId: agentId });
+    set(isChief ? { open: true, layout: "full", tab: "chief", chatAgentId: null } : { open: true, layout: "full", tab: "people", chatAgentId: agentId });
   },
   back() {
     set({ chatAgentId: null });

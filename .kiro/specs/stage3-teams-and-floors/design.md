@@ -20,7 +20,7 @@ Lead agent ──MCP tools──> POST /teams/tools/{name} ──> TeamService �
 | --- | --- |
 | `models.py` | Pydantic models: `Proposal`, `ProposedMember`, `Team`, `Task`, `TeamMessage`, `Signoff`, request bodies. |
 | `drafter.py` | Fills the missing fields of a proposal from the goal: name, roles, deliverables, sign-offs. Plain rules, no model call. |
-| `floors.py` | Picks the lowest free level in 2 to 25. Pure. |
+| `floors.py` | Picks the lowest free level in 3 to 25 (levels 1 and 2 are the general floors). Pure. |
 | `gateway.py` | `AgentGateway`: the interface to the agent engine (create, remove, prompt, cancel, set state). Stage 1's engine implements it at merge. |
 | `hub.py` | `EventHub`: `publish(event)` and `subscribe()`. `/ws` forwards hub events. At merge it is pointed at Stage 1's bus. |
 | `service.py` | `TeamService`: proposals, teams, tasks, mailboxes, sign-offs, nudges, hand-over, dismissal, direct-message notice. |

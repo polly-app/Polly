@@ -9,7 +9,7 @@
 // (glass colour), aGrid (panel width, floor height, spandrel fraction, seed) and aFinish
 // (reflectivity, 1 for a louvre screen, plant floor every n floors).
 
-import { CustomBlending, MeshStandardMaterial, OneFactor, OneMinusSrcAlphaFactor, type Vector3, type WebGLCubeRenderTarget } from "three";
+import { CustomBlending, MeshStandardMaterial, OneFactor, OneMinusSrcAlphaFactor, type Vector3, type Vector4, type WebGLCubeRenderTarget } from "three";
 import { atmosphereGLSL, atmosphereUniforms } from "./atmosphere";
 import { skyEnvGLSL, skyEnvUniforms } from "./skyEnv";
 
@@ -45,6 +45,11 @@ uniform samplerCube uEnv;
 uniform vec3 uEnvPos;
 uniform float uEnvReady;
 uniform float uLobbyOpen;
+#ifdef TOWER_OPENING
+uniform vec4 uOpenA;
+uniform vec4 uOpenB;
+uniform vec4 uOpenC;
+#endif
 ${atmosphereGLSL}
 ${skyEnvGLSL}
 float gHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
@@ -120,14 +125,25 @@ vec3 room(vec2 lc, vec2 size, float depth, vec3 d, float h, float h2, bool lobby
 const LOBBY_TRANSMIT = 0.88;
 
 /**
- * The curtain-wall material. `lobby` (the HQ only): a uniform 0 to 1 that turns the lobby glazing
- * (and the porch) from painted rooms into real see-through glass, so the lobby itself shows (see
- * interior/approach.ts). That material is blended, premultiplied: what the glass reflects is
- * added over what is behind it, which comes through dimmed by the coating. It stays opaque (alpha
- * 1) everywhere else and while the uniform is 0.
+ * A department tower's front as its glass opens (interior/building.ts `towerEntrance`), in world
+ * terms: `a` the tower's frame (x, z, ry, base y); `b` the window's half width, where it and the
+ * doorway start (building-local z), the doorway's half width and where it ends; `c` where the
+ * doorway gets lower (under the vestibule's transom), its height there and its height behind.
  */
-export function glassMaterial(env: EnvUniforms, lobby?: { value: number }): MeshStandardMaterial {
+export type GlassOpening = { a: Vector4; b: Vector4; c: Vector4 };
+
+/**
+ * The curtain-wall material. `lobby` (the HQ, and a tower a department can be walked into): a
+ * uniform 0 to 1 that turns the lobby glazing (and the porch) from painted rooms into real
+ * see-through glass, so the lobby itself shows (see interior/approach.ts). That material is
+ * blended, premultiplied: what the glass reflects is added over what is behind it, which comes
+ * through dimmed by the coating. It stays opaque (alpha 1) everywhere else and while the uniform
+ * is 0. `opening` (a tower): only the front window turns see-through, and once it is open the
+ * doorway through the vestibule and the facade is not drawn at all.
+ */
+export function glassMaterial(env: EnvUniforms, lobby?: { value: number }, opening?: GlassOpening): MeshStandardMaterial {
   const mat = new MeshStandardMaterial({ roughness: 0.05, metalness: 0 });
+  if (opening) mat.defines = { TOWER_OPENING: "" };
   if (lobby) {
     mat.transparent = true;
     mat.blending = CustomBlending;
@@ -136,6 +152,7 @@ export function glassMaterial(env: EnvUniforms, lobby?: { value: number }): Mesh
   }
   mat.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, atmosphereUniforms(), skyEnvUniforms(), env, { uLobbyOpen: lobby ?? { value: 0 } });
+    if (opening) Object.assign(shader.uniforms, { uOpenA: { value: opening.a }, uOpenB: { value: opening.b }, uOpenC: { value: opening.c } });
     shader.vertexShader =
       glassVertex +
       shader.vertexShader.replace(
@@ -154,6 +171,13 @@ export function glassMaterial(env: EnvUniforms, lobby?: { value: number }): Mesh
       .replace(
         "#include <color_fragment>",
         /* glsl */ `#include <color_fragment>
+#ifdef TOWER_OPENING
+  // The tower's own frame; the open doorway is not drawn.
+  vec2 openD = vWPos.xz - uOpenA.xy;
+  vec2 openLocal = vec2(cos(uOpenA.z) * openD.x - sin(uOpenA.z) * openD.y, sin(uOpenA.z) * openD.x + cos(uOpenA.z) * openD.y);
+  float openTop = openLocal.y > uOpenC.x ? uOpenC.y : uOpenC.z;
+  if (uLobbyOpen > 0.5 && abs(openLocal.x) < uOpenB.z && openLocal.y > uOpenB.y && openLocal.y < uOpenB.w && vWPos.y - uOpenA.w < openTop) discard;
+#endif
   // Curtain-wall grid. u counts panels along the wall, v is metres above the base.
   float panelW = vGrid.x;
   float floorH = vGrid.y;
@@ -244,6 +268,10 @@ export function glassMaterial(env: EnvUniforms, lobby?: { value: number }): Mesh
     // See-through lobby glass (the HQ near its doors): no painted room, and the real lobby behind
     // shows through what the glass does not reflect.
     float open = lobby ? uLobbyOpen : 0.0;
+#ifdef TOWER_OPENING
+    // Only the front window: the vestibule and the plate's front face.
+    if (openLocal.y < uOpenB.y || abs(openLocal.x) > uOpenB.x) open = 0.0;
+#endif
     float alphaOut = 1.0 - glassAmt * (1.0 - F) * open * ${LOBBY_TRANSMIT.toFixed(2)};
 
     if (glassAmt > 0.001) {

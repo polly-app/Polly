@@ -1,11 +1,12 @@
-// Going into a department's tower and back out. No tower has a doorway (the towers are never
-// rebuilt), so the player goes in with E at the door: the screen fades, the interior moves into
-// the tower (`interiorStore.setBuilding`, which unmounts the HQ's lobby and mounts the tower's,
-// hidden), the tower's lobby warms up exactly as the HQ's does outdoors (programs compiled, textures
-// uploaded, colliders ready), and only then is the player put inside its front doors and the screen
-// cleared. Leaving is the same the other way: walking onto the doormat inside the doors, the screen
-// fades, the HQ becomes the building again (its lobby mounts and warms behind the fade), and the
-// player stands on the tower's doorstep. One interior is live at a time.
+// Putting the player into a department's tower, or taking them out, behind a fade. Players walk in
+// and out through the doorway (InteriorRuntime, as at the HQ); this is for the rest: the benchmark
+// going straight in, a department moving out while the player is inside, a teleport, the
+// interior's error boundary. Going in: the screen fades, the interior moves into the tower
+// (`interiorStore.setBuilding`, which unmounts the HQ's lobby and mounts the tower's, hidden), the
+// tower's lobby warms up exactly as the HQ's does outdoors (programs compiled, textures uploaded,
+// colliders ready), and only then is the player put inside its front doors and the screen cleared.
+// Leaving is the same the other way: the HQ becomes the building again (its lobby mounts and warms
+// behind the fade), and the player stands on the tower's doorstep. One interior is live at a time.
 //
 // Whatever the mount and the warm-up cost happens behind the fade. The fade itself is DOM
 // (`TowerFade`), driven by `towerVisit.get().dark`.
@@ -124,15 +125,16 @@ export const towerVisit = {
   },
 
   /**
-   * Out of a department's tower at once, onto its doorstep, with the HQ as the building again (the
+   * The HQ as the building again at once; a player inside the tower goes onto its doorstep (the
    * map's teleport, which has its own effect, and the interior's error boundary). No-op in the HQ.
    */
   leaveNow(): void {
     const b = currentBuilding();
     if (isHq(b)) return;
+    const inside = interiorSession.active;
     interiorStore.exit();
     interiorStore.setBuilding(HQ_BUILDING);
-    playerControl.place = doorstep(b);
+    if (inside) playerControl.place = doorstep(b);
   },
 };
 

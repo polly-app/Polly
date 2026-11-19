@@ -1,0 +1,283 @@
+/* The talk scene over the canvas (TalkLayer.tsx). Same frosted surfaces as the HUD (explore/
+   hud.css): white glass, a hairline edge, a soft lift. No dots, no pills that pulse. */
+.talk {
+  --talk-frost: rgb(255 255 255 / 0.86);
+  --talk-edge: rgb(23 21 31 / 0.1);
+  --talk-lift: 0 1px 2px rgb(16 14 30 / 0.08), 0 14px 36px -14px rgb(16 14 30 / 0.4);
+  --talk-hover: rgb(23 21 31 / 0.06);
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  font: 500 13px/1.25 var(--pf-font);
+  color: var(--pf-ink);
+  user-select: none;
+  -webkit-user-select: none;
+  z-index: 30;
+}
+.talk > * {
+  pointer-events: auto;
+}
+.is-mouse-looking .talk > * {
+  pointer-events: none;
+}
+
+.talk-key {
+  display: inline-grid;
+  place-items: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 5px;
+  box-sizing: border-box;
+  border-radius: 5px;
+  background: rgb(23 21 31 / 0.06);
+  box-shadow: inset 0 -1px 0 rgb(23 21 31 / 0.1);
+  color: var(--pf-muted);
+  font: 600 11px/1 var(--pf-font);
+  white-space: nowrap;
+}
+
+.talk-hint,
+.talk-bar,
+.talk-call,
+.talk-card {
+  position: absolute;
+  box-sizing: border-box;
+  border-radius: 14px;
+  background: var(--talk-frost);
+  backdrop-filter: blur(20px) saturate(170%);
+  -webkit-backdrop-filter: blur(20px) saturate(170%);
+  box-shadow: 0 0 0 1px var(--talk-edge), var(--talk-lift);
+}
+
+/* --- The hint over the dock ----------------------------------------------------------------- */
+.talk-hint {
+  left: 50%;
+  bottom: 84px;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  height: 40px;
+  padding: 0 14px 0 8px;
+  border-radius: 12px;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  pointer-events: none;
+  animation: talk-rise 0.22s var(--pf-ease) both;
+}
+.talk-hint b {
+  font-weight: 650;
+}
+.talk-hint .hub-face {
+  margin-left: -2px;
+}
+.talk-hint-sub {
+  padding-left: 9px;
+  border-left: 1px solid var(--talk-edge);
+  color: var(--pf-muted);
+  font-weight: 500;
+  max-width: 260px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* --- At the desk ------------------------------------------------------------------------------- */
+.talk-bar {
+  left: 50%;
+  bottom: 22px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 50px;
+  padding: 0 6px 0 16px;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  animation: talk-rise 0.3s var(--pf-ease) both;
+}
+.talk-bar .hub-face {
+  margin-left: -8px;
+  margin-right: 2px;
+}
+.talk-bar-label {
+  margin-right: 10px;
+  color: var(--pf-muted);
+}
+.talk-bar-label b {
+  color: var(--pf-ink);
+  font-weight: 650;
+}
+.talk-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 38px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--pf-ink);
+  font: 500 13px/1 var(--pf-font);
+  cursor: pointer;
+  transition: background-color 0.12s var(--pf-ease);
+}
+.talk-btn:hover {
+  background: var(--talk-hover);
+}
+.talk-btn:focus-visible {
+  outline: 2px solid var(--pf-accent);
+  outline-offset: 1px;
+}
+.talk-btn-primary {
+  background: var(--pf-accent);
+  color: #fff;
+  font-weight: 600;
+}
+.talk-btn-primary:hover,
+.talk-btn-primary[aria-expanded="true"] {
+  background: color-mix(in srgb, var(--pf-accent) 88%, black);
+}
+
+/* The call list, above the bar. A grouped list: one row per person, where they sit on the right. */
+.talk-call {
+  left: 50%;
+  bottom: 84px;
+  width: 380px;
+  max-height: min(460px, calc(100% - 180px));
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  transform: translateX(-50%);
+  animation: talk-rise 0.22s var(--pf-ease) both;
+}
+.talk-call-head {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 14px 16px 10px;
+  border-bottom: 1px solid var(--talk-edge);
+  font-weight: 650;
+  font-size: 14px;
+}
+.talk-call-note {
+  color: var(--pf-muted);
+  font-weight: 450;
+  font-size: 12px;
+}
+.talk-call-list {
+  overflow-y: auto;
+  padding: 6px;
+}
+.talk-call-empty {
+  margin: 12px;
+  color: var(--pf-muted);
+}
+.talk-call-row {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  width: 100%;
+  padding: 7px 10px 7px 8px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--pf-ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 0.12s var(--pf-ease);
+}
+.talk-call-row:hover,
+.talk-call-row:focus-visible {
+  background: var(--talk-hover);
+  outline: none;
+}
+.talk-call-who {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  flex: 1;
+}
+.talk-call-name {
+  font-weight: 600;
+}
+.talk-call-what {
+  color: var(--pf-muted);
+  font-size: 12px;
+  font-weight: 450;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.talk-call-where {
+  color: var(--pf-muted);
+  font-size: 12px;
+  white-space: nowrap;
+}
+.talk-call-where[data-warn] {
+  color: var(--pf-danger, #c2410c);
+}
+
+/* --- The name card under the face -------------------------------------------------------------- */
+.talk-card {
+  left: 28px;
+  bottom: 28px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  max-width: min(420px, 40vw);
+  padding: 11px 16px 12px;
+  pointer-events: none;
+  animation: talk-rise 0.4s 0.35s var(--pf-ease) both;
+}
+.talk-card-name {
+  font-size: 16px;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+}
+.talk-card-sub {
+  color: var(--pf-muted);
+  font-weight: 450;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* --- The dip to black ------------------------------------------------------------------------- */
+.talk-fade {
+  position: fixed;
+  inset: 0;
+  background: #0c0b12;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none !important;
+  z-index: 60;
+}
+
+@keyframes talk-rise {
+  from {
+    opacity: 0;
+    translate: 0 6px;
+  }
+  to {
+    opacity: 1;
+    translate: 0 0;
+  }
+}
+
+/* While the scene is staged, the HUD steps back and floating name tags go quiet. */
+.polly-staged .hud > * {
+  opacity: 0 !important;
+  pointer-events: none !important;
+}
+.polly-talking .agent-tag {
+  opacity: 0 !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .talk-hint,
+  .talk-bar,
+  .talk-call,
+  .talk-card {
+    animation: none;
+  }
+}

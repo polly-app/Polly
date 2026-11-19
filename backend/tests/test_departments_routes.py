@@ -36,6 +36,11 @@ def test_every_new_route_needs_the_token(server: str) -> None:
         ("POST", "/items/item-1/redo"),
         ("POST", "/items/item-1/retry"),
         ("GET", "/items/item-1/file"),
+        ("POST", "/items/item-1/cancel"),
+        ("POST", "/items/item-1/notes"),
+        ("GET", "/items/item-1/notes"),
+        ("POST", "/items/item-1/signed"),
+        ("POST", "/jobs/job-1/inputs"),
         ("PUT", "/departments/images/model"),
         ("POST", "/department-tools/list"),
         ("POST", "/department-tools/send_job"),
@@ -48,7 +53,7 @@ def test_every_new_route_needs_the_token(server: str) -> None:
 
 def test_build_run_review_and_remove_over_http(server: str) -> None:
     kinds = httpx.get(f"{server}/departments/kinds", headers=AUTH).json()
-    assert kinds[0]["name"] == "Design Studio" and "knowHow" not in kinds[0]
+    assert kinds[0]["name"] == "Media Studio" and kinds[0]["id"] == "media-studio" and "knowHow" not in kinds[0]
     snap = httpx.get(f"{server}/departments/snapshot", headers=AUTH).json()
     assert snap["images"]["ready"] is True and snap["images"]["provider"] == "fake"
     assert "key" not in json.dumps(snap["images"]).lower()
@@ -58,7 +63,7 @@ def test_build_run_review_and_remove_over_http(server: str) -> None:
     made = httpx.post(f"{server}/departments", headers=AUTH, json={"kindId": "design-studio", "plotId": "plot-north"})
     assert made.status_code == 200, made.text
     dept = made.json()
-    assert dept["status"] == "ready" and len(dept["residentIds"]) == 2
+    assert dept["status"] == "ready" and len(dept["residentIds"]) == 4 and dept["kindId"] == "media-studio"
 
     # Residents are staff, with their department; they cannot be fired one by one.
     agents = {a["id"]: a for a in httpx.get(f"{server}/agents", headers=AUTH).json()}
@@ -139,7 +144,7 @@ def test_the_tool_server_lists_a_residents_tools_over_stdio(server: str) -> None
         ).stdout.splitlines()
         replies = [json.loads(line) for line in out]
         names = [t["name"] for t in replies[1]["result"]["tools"]]
-        assert names[:3] == ["generate_image", "remake_image", "list_items"]
+        assert {"new_composition", "check", "stills", "render", "remake_image", "list_items"} <= set(names)
         assert replies[2]["result"]["isError"] is False
         # A made-up session is refused.
         refused = httpx.post(f"{server}/department-tools/list", headers=AUTH, json={"session": "nope"})
@@ -204,7 +209,7 @@ def test_a_team_lead_sends_a_job_and_gets_the_result_back(server: str) -> None:
         job_id = sent["jobId"]
         asks = {a["id"]: a for a in httpx.get(f"{server}/approvals", headers=AUTH).json()}
         ask = asks[f"deptjob-{job_id}"]
-        assert ask["agentId"] == lead and ask["title"] == "Launch team asks the Design Studio for 2 pictures"
+        assert ask["agentId"] == lead and ask["title"] == "Launch team asks the Media Studio for 2 results"
 
         # The user says yes in Needs you; the studio makes the pictures.
         assert httpx.post(f"{server}/approvals/deptjob-{job_id}", headers=AUTH, json={"decision": "start"}).status_code < 300

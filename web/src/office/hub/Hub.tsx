@@ -23,6 +23,8 @@ import { chiefOf } from "./hubState";
 import { hubStore, useHub } from "./hubStore";
 import { hubUi, useHubUi } from "./hubUi";
 import { mapKeyDown } from "../map/mapKeyDown";
+import { talkKey } from "../talk/talkKeys";
+import { talkStore } from "../talk/talkStore";
 import { NeedsYouTab } from "./NeedsYouTab";
 import { PeopleTab } from "./PeopleTab";
 import { ScreenTitle, Sidebar } from "./ScreenChrome";
@@ -79,6 +81,8 @@ export function HubOverlay() {
           return;
         }
       }
+      // Sitting with someone (office/talk): E, and Esc or Tab to end the conversation.
+      if (talkKey(e, editable)) return;
       // The map's keys (office/map): G, M, and on the Map tab the arrows and Enter.
       if (mapKeyDown(e, editable)) return;
       // The Buildings layer (office/departments): B, E at a plot, and its own views' keys.
@@ -127,6 +131,8 @@ export function HubOverlay() {
   const chief = chiefOf(data.agents);
   // The chat screens (the Chief's tab, or someone opened from People) bring their own header.
   const chatId = ui.tab === "chief" ? (chief?.id ?? null) : ui.tab === "people" ? ui.chatAgentId : null;
+  // Sitting with someone: the tablet beside them holds only their chat.
+  const talking = ui.layout === "talk" && chatId !== null;
   const closeButton = (
     <button type="button" className="hub-close" tabIndex={-1} onClick={() => hubUi.close()} aria-label="Close the tablet">
       Close <kbd className="hub-kbd">Esc</kbd>
@@ -136,16 +142,30 @@ export function HubOverlay() {
   return (
     <div className="hub-root" data-theme={theme}>
       <div className="hub-hud pf">
-        {/* The tablet's button lives in the HUD's dock (explore/Hud.tsx). */}
-        {!ui.open && ui.nearDesk && (
-          <div className="hub-hint" aria-live="polite">
-            <kbd className="hub-kbd">E</kbd> Open your tablet
-          </div>
-        )}
+        {/* The tablet's button lives in the HUD's dock (explore/Hud.tsx). E at the desk sits the
+            user down there (office/talk shows that hint). */}
         <VoicePill />
       </div>
 
-      <DeviceStage open={ui.open} onDismiss={() => hubUi.close()}>
+      <DeviceStage open={ui.open} layout={ui.layout} onDismiss={() => hubUi.close()}>
+          {talking ? (
+            <div className="hub-screen pf" ref={screen} tabIndex={-1} data-layout="talk">
+              <section className="hub-main" data-chat="">
+                <main className="hub-body" data-tab={ui.tab}>
+                  <ChatPane
+                    key={chatId}
+                    agentId={chatId}
+                    beside
+                    actions={
+                      <button type="button" className="hub-close hub-end-talk" tabIndex={-1} onClick={() => talkStore.end()} aria-label="End the conversation">
+                        End <kbd className="hub-kbd">Esc</kbd>
+                      </button>
+                    }
+                  />
+                </main>
+              </section>
+            </div>
+          ) : (
             <div className="hub-screen pf" ref={screen} tabIndex={-1} data-side={folded ? "folded" : undefined}>
               <Sidebar status={status} collapsed={folded} narrow={narrow} />
               <section className="hub-main" data-chat={chatId ? "" : undefined} data-home={!chatId && ui.tab === "home" ? "" : undefined}>
@@ -178,6 +198,7 @@ export function HubOverlay() {
               <ComputerLayer />
               <DepartmentLayer />
             </div>
+          )}
       </DeviceStage>
     </div>
   );

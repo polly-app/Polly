@@ -1,21 +1,43 @@
-// The built-in demo, for a plain browser with no backend: a studio kind, one studio already on a
-// plot with a few pictures, and every action working in memory. The pictures are drawn here as
-// small SVGs from the brief, so the demo needs no files.
+// The built-in demo, for a plain browser with no backend: the Media Studio kind, one studio already
+// in a tower with posters, videos, a sound and a game, and every action working in memory (jobs,
+// approve, notes, send back, cancel). The media are made in the page (`demoMedia.ts`).
 
-import { brand } from "../../shared/brand";
 import type { DepartmentApi } from "./departmentApi";
-import type { Department, DepartmentKind, DepartmentsSnapshot, Item, Job } from "./types";
+import { demoFrameStill, demoGame, demoGameCover, demoPicture, demoPoster, demoSound, demoSoundCover, demoVideoReport } from "./demoMedia";
+import type { Department, DepartmentKind, DepartmentsSnapshot, Format, Item, ItemKind, Job, Note, RenderProgress } from "./types";
+import { elementAt } from "./editors/notes";
+import { groupOf } from "./work";
+
+export { demoPicture };
+
+/** A demo video's address: the player draws it frame by frame (`DemoVideo`). */
+export const DEMO_VIDEO = "demo-video:";
+export const demoVideoUrl = (seed: string, title: string, seconds: number) => `${DEMO_VIDEO}${encodeURIComponent(JSON.stringify({ seed, title, seconds }))}`;
+export function readDemoVideo(url: string): { seed: string; title: string; seconds: number } | null {
+  if (!url.startsWith(DEMO_VIDEO)) return null;
+  try {
+    return JSON.parse(decodeURIComponent(url.slice(DEMO_VIDEO.length)));
+  } catch {
+    return null;
+  }
+}
+
+const FORMATS = [
+  { id: "square", name: "Square", width: 1080, height: 1080 },
+  { id: "story", name: "Story", width: 1080, height: 1920 },
+  { id: "landscape", name: "Landscape", width: 1920, height: 1080 },
+];
 
 const KIND: DepartmentKind = {
   id: "demo-studio",
-  name: "Design Studio",
-  summary: "Pictures on request. An art director and an image maker turn a brief into pictures you approve, comment on or send back.",
-  makesWhat: "pictures",
+  name: "Media Studio",
+  summary: "Posters, videos, clips, sound and small games. A producer plans each job and the makers bring it to you to watch, play and send back with notes.",
+  makesWhat: "pieces",
   look: {
     model: "studio",
     accent: "purple",
-    sign: "Design Studio",
-    // As the backend's config (kinds/design_studio.py).
+    sign: "Media Studio",
+    // As the backend's config (kinds/media_studio.py).
     interior: {
       palette: { accentLobby: "#c8674e", accentMeeting: "#c8674e", sofa: "#d9a441", sofaAlt: "#c8674e", rug: "#c9a49a", rugAlt: "#e3cfc2", chair: "#3a3434", wall: "#f1ece4", core: "#ece4dc", booth: "#b07a5a" },
       halloween: { accentLobby: "#3e1a4a", accentMeeting: "#3e1a4a", sofa: "#6a2a1e", rug: "#2c1838" },
@@ -24,51 +46,29 @@ const KIND: DepartmentKind = {
   },
   workspace: "demo-studio",
   allowedApps: [
-    { app: "googledrive", level: "write", why: "save approved pictures" },
+    { app: "googledrive", level: "write", why: "save approved work" },
     { app: "notion", level: "read", why: "read briefs" },
   ],
   residents: [
-    { name: "Iris", title: "Art director", takesJobs: true, makes: false, harness: "" },
-    { name: "Theo", title: "Image maker", takesJobs: false, makes: true, harness: "" },
+    { name: "Mira", title: "Producer", takesJobs: true, makes: false, harness: "" },
+    { name: "Theo", title: "Motion designer", takesJobs: false, makes: true, harness: "" },
+    { name: "June", title: "Sound designer", takesJobs: false, makes: true, harness: "" },
+    { name: "Kai", title: "Game maker", takesJobs: false, makes: true, harness: "" },
   ],
-  tools: ["generate_image", "remake_image", "list_items"],
+  tools: ["write_plan", "assign", "new_composition", "check", "stills", "render", "generate_image", "voice_over", "captions", "play_test"],
   trayActions: ["approve", "comment", "redo"],
-  itemKind: "image",
+  itemKind: "poster",
   maxCount: 4,
+  workKinds: ["poster", "video", "clip", "audio", "game"],
+  formats: FORMATS,
 };
 
-const hash = (text: string): number => {
-  let h = 2166136261;
-  for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 16777619);
-  return h >>> 0;
-};
-
-const SKIES: [string, string, string, string][] = [
-  [brand.blue, "#f4f9ff", brand.purple, brand.yellow],
-  ["#9e8cff", "#f6f4ff", brand.blue, "#ff9f1a"],
-  ["#ffab52", "#ffecd2", "#7717ef", brand.white],
-  ["#1c1640", "#4a3aa8", "#ff8a1f", "#f6f2ff"],
-  ["#2fbf71", "#efff9c", brand.purple, brand.yellow],
-];
-
-/** A small landscape picture for a brief, as a data URL. */
-export function demoPicture(seedText: string): string {
-  const h = hash(seedText);
-  const [top, bottom, hill, sun] = SKIES[h % SKIES.length];
-  const sx = 60 + (h % 140);
-  const sy = 40 + ((h >> 8) % 50);
-  const wave = (k: number) => {
-    const base = 150 + k * 22;
-    const amp = 8 + ((h >> (k * 5)) % 14);
-    return `M0 ${base} Q 64 ${base - amp} 128 ${base} T 256 ${base} V256 H0Z`;
-  };
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256"><defs><linearGradient id="s" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${top}"/><stop offset="1" stop-color="${bottom}"/></linearGradient></defs><rect width="256" height="256" fill="url(#s)"/><circle cx="${sx}" cy="${sy}" r="${18 + (h % 16)}" fill="${sun}"/>${[0, 1, 2].map((k) => `<path d="${wave(k)}" fill="${hill}" opacity="${0.55 + k * 0.2}"/>`).join("")}</svg>`;
-  return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
-}
+const RESIDENTS = ["agent-mira", "agent-theo", "agent-june", "agent-kai"];
+const makerOf = (kind: ItemKind) => (groupOf(kind) === "audio" ? "agent-june" : groupOf(kind) === "games" ? "agent-kai" : "agent-theo");
 
 type Listener = (event: { type: string } & Record<string, unknown>) => void;
 
-/** The demo backend. `delay` is how long a picture takes to "make". */
+/** The demo backend. `delay` is how long a piece takes to "make" (motion takes three times as long). */
 export function createDemoApi(delay = 1400): DepartmentApi {
   const now = () => Date.now() / 1000;
   let n = 0;
@@ -76,16 +76,26 @@ export function createDemoApi(delay = 1400): DepartmentApi {
   const departments = new Map<string, Department>();
   const jobs = new Map<string, Job>();
   const items = new Map<string, Item>();
+  const notes = new Map<string, Note>();
+  const stills = new Map<string, string>();
+  const sounds = new Map<string, string>();
+  const progress = new Map<string, RenderProgress>();
+  const timers = new Map<string, ReturnType<typeof setTimeout>[]>();
   const listeners = new Set<Listener>();
   const emit = (e: { type: string } & Record<string, unknown>) => listeners.forEach((l) => l(e));
 
   const putItem = (item: Item) => {
     items.set(item.id, item);
+    if (item.state !== "making") progress.delete(item.id);
     emit({ type: "item.state", item: { ...item } });
   };
   const putJob = (job: Job) => {
     jobs.set(job.id, job);
     emit({ type: "job.state", job: { ...job } });
+  };
+  const putNote = (note: Note, type: "note.added" | "note.updated") => {
+    notes.set(note.id, note);
+    emit({ type, note: { ...note } });
   };
   const newest = (jobId: string) => {
     const best = new Map<string, Item>();
@@ -102,21 +112,60 @@ export function createDemoApi(delay = 1400): DepartmentApi {
     else if (list.every((i) => i.state === "failed")) status = "failed";
     if (status !== job.status) putJob({ ...job, status, updatedAt: now() });
   };
+  const seedOf = (item: Item) => `${item.brief}#${item.group}#${item.version}`;
+  const secondsOf = (item: Item) => jobs.get(item.jobId)?.format?.seconds ?? (groupOf(item.kind) === "audio" ? 6 : 8);
+  const finished = (item: Item, brief: string): Item => {
+    const fail = /fail/i.test(brief);
+    const group = groupOf(item.kind);
+    const ext = group === "posters" ? "svg" : group === "audio" ? "wav" : group === "games" ? "html" : "mp4";
+    return {
+      ...item,
+      brief,
+      state: fail ? "failed" : "review",
+      reason: fail ? "REFUSED title: text cut off at 0:04 (element #title). Fix: shorten it or lower the font size." : "",
+      file: fail ? "" : `${item.id}.${ext}`,
+      cover: fail || group === "posters" ? "" : `${item.id}.cover.png`,
+      report: fail || group !== "video" ? "" : `${item.id}.report.json`,
+      help: group === "games" ? "Move with ← → or the mouse. Catch the cups. Space pauses." : "",
+      updatedAt: now(),
+    };
+  };
   const make = (item: Item, brief: string) => {
-    setTimeout(() => {
-      const current = items.get(item.id);
-      if (!current) return;
-      const fail = /fail/i.test(brief);
-      putItem({ ...current, brief, state: fail ? "failed" : "review", reason: fail ? "The picture service turned this brief down. Try other words." : "", file: fail ? "" : `${item.id}.svg`, updatedAt: now() });
-      const job = jobs.get(item.jobId);
-      if (job) refresh(job);
-    }, delay);
+    const motion = groupOf(item.kind) !== "posters";
+    const total = motion ? delay * 3 : delay;
+    const list: ReturnType<typeof setTimeout>[] = [];
+    if (motion) {
+      const stages: RenderProgress["stage"][] = ["check", "stills", "render", "render", "render", "file_checks"];
+      stages.forEach((stage, k) =>
+        list.push(
+          setTimeout(() => {
+            if (items.get(item.id)?.state !== "making") return;
+            const p = { itemId: item.id, done: (k + 1) / (stages.length + 1), stage };
+            progress.set(item.id, p);
+            emit({ type: "render.progress", progress: p });
+          }, (total * k) / stages.length),
+        ),
+      );
+    }
+    list.push(
+      setTimeout(() => {
+        timers.delete(item.id);
+        const current = items.get(item.id);
+        if (!current || current.state !== "making") return;
+        putItem(finished(current, brief));
+        // The maker marks the notes it was sent back with.
+        if (current.versionOf) for (const note of notes.values()) if (note.itemId === current.versionOf && note.state === "open") putNote({ ...note, state: "dealt" }, "note.updated");
+        const job = jobs.get(item.jobId);
+        if (job) refresh(job);
+      }, total),
+    );
+    timers.set(item.id, list);
   };
   const newItem = (job: Job, brief: string, of?: Item): Item => {
     const itemId = id("item");
-    const versionOf = of ?? null;
     const version = of ? 1 + Math.max(...[...items.values()].filter((i) => i.group === of.group).map((i) => i.version)) : 1;
-    return { id: itemId, jobId: job.id, departmentId: job.departmentId, kind: "image", brief, group: of ? of.group : itemId, version, versionOf: versionOf?.id ?? null, file: "", state: "making", comment: "", reason: "", madeBy: "", createdAt: now() + n * 1e-3, updatedAt: now() };
+    const kind = of?.kind ?? job.workKind ?? "poster";
+    return { id: itemId, jobId: job.id, departmentId: job.departmentId, kind, brief, group: of ? of.group : itemId, version, versionOf: of?.id ?? null, file: "", state: "making", comment: "", reason: "", madeBy: makerOf(kind), report: "", cover: "", notes: [], help: "", createdAt: now() + n * 1e-3, updatedAt: now() };
   };
   const startJob = (job: Job) => {
     for (let k = 0; k < job.count; k++) {
@@ -127,11 +176,13 @@ export function createDemoApi(delay = 1400): DepartmentApi {
     refresh(job);
   };
   const sendBack = (item: Item, comment: string) => {
-    putItem({ ...item, state: comment ? "commented" : "redo", comment, updatedAt: now() });
+    const open = [...notes.values()].filter((x) => x.itemId === item.id && x.state === "open");
+    const said = comment || (open.length ? `${open.length === 1 ? "One note" : `${open.length} notes`} on the picture` : "");
+    putItem({ ...item, state: said ? "commented" : "redo", comment: said, updatedAt: now() });
     const job = jobs.get(item.jobId)!;
     const version = newItem(job, item.brief, item);
     putItem(version);
-    make(version, comment ? `${item.brief} (${comment})` : `${item.brief} again`);
+    make(version, item.brief);
     refresh(job);
     return version;
   };
@@ -139,22 +190,47 @@ export function createDemoApi(delay = 1400): DepartmentApi {
     if (value === undefined) throw new Error(`There is no such ${what}.`);
     return value;
   };
-
-  // A studio already standing, with one job reviewed and one waiting.
-  const studio: Department = { id: "dept-demo", kindId: KIND.id, plotId: "plot-tower-5", name: KIND.name, status: "ready", residentIds: ["agent-iris", "agent-theo"], grantIds: [], settings: { teamsWithoutAsking: false }, createdAt: now() - 3600 };
-  departments.set(studio.id, studio);
-  const seed = (brief: string, count: number, states: Item["state"][], from: Job["from"] = { kind: "user", id: "", name: "", agentId: "" }) => {
-    const job: Job = { id: id("job"), departmentId: studio.id, from, brief, count, status: "review", reason: "", takenAsIs: false, createdAt: now() - 600 + n, updatedAt: now() };
-    jobs.set(job.id, job);
-    states.forEach((state) => {
-      const item = { ...newItem(job, brief), state, file: `${n}.svg`, madeBy: "agent-theo" };
-      items.set(item.id, item);
-    });
-    refresh(job);
-    if (states.every((s) => s === "approved")) jobs.set(job.id, { ...jobs.get(job.id)!, status: "done" });
+  const noteStill = (item: Item, at: number | null): string => {
+    if (groupOf(item.kind) === "video") return demoFrameStill(seedOf(item), item.brief, at ?? 0, demoVideoReport(seedOf(item), secondsOf(item)));
+    if (groupOf(item.kind) === "games") return demoGameCover();
+    if (groupOf(item.kind) === "audio") return demoSoundCover(seedOf(item));
+    const f = jobs.get(item.jobId)?.format;
+    return demoPoster(seedOf(item), item.brief, f?.width ?? 1080, f?.height ?? 1080);
   };
-  seed("A hand-drawn map of the island for the welcome page, soft morning light", 2, ["approved", "approved"]);
-  seed("Hero picture for the spring launch: a paper kite over the bay, bright and simple", 3, ["review", "review", "review"], { kind: "team", id: "team-demo", name: "Launch team", agentId: "agent-ava" });
+
+  // A studio already standing, with work in every group.
+  const studio: Department = { id: "dept-demo", kindId: KIND.id, plotId: "plot-tower-5", name: KIND.name, status: "ready", residentIds: RESIDENTS, grantIds: [], settings: { teamsWithoutAsking: false, maxSeconds: 60 }, createdAt: now() - 3600 };
+  departments.set(studio.id, studio);
+  const user: Job["from"] = { kind: "user", id: "", name: "", agentId: "" };
+  const seed = (brief: string, workKind: ItemKind, format: Format, states: Item["state"][][], from: Job["from"] = user): Item[][] => {
+    const job: Job = { id: id("job"), departmentId: studio.id, from, brief, count: states.length, status: "review", reason: "", takenAsIs: false, workKind, format, plan: "", inputs: [], createdAt: now() - 900 + n, updatedAt: now() } as Job;
+    jobs.set(job.id, job);
+    const out = states.map((versions) => {
+      let prev: Item | undefined;
+      return versions.map((state) => {
+        const base = newItem(job, brief, prev);
+        const item = { ...finished(base, brief), state, comment: prev ? "" : "", createdAt: now() - 600 + n };
+        items.set(item.id, item);
+        prev = item;
+        return item;
+      });
+    });
+    const list = newest(job.id);
+    jobs.set(job.id, { ...job, status: list.every((i) => i.state === "approved") ? "done" : "review" });
+    return out;
+  };
+  const story = { width: 1080, height: 1920, seconds: null };
+  seed("Launch poster for the spring release: bold headline, the island at dawn", "poster", story, [["review"], ["review"]], { kind: "team", id: "team-demo", name: "Launch team", agentId: "agent-ava" });
+  const [[v1, v2]] = seed("A 8 second teaser for the app: title card, the phone, an end card", "video", { width: 1920, height: 1080, seconds: 8 }, [["commented", "review"]]);
+  // The first cut had a note at the title; the second version dealt with it.
+  items.set(v1.id, { ...v1, comment: "One note on the picture" });
+  const note: Note = { id: id("note"), itemId: v1.id, at: 1.2, x: 0.3, y: 0.45, element: "title", still: `${v1.id}.note.png`, text: "Make the title bigger and hold it a little longer.", state: "dealt", createdAt: now() - 500 };
+  notes.set(note.id, note);
+  stills.set(note.id, "");
+  void v2;
+  seed("Intro jingle for the weekly update, warm and short", "audio", { width: 0, height: 0, seconds: 6 }, [["review"]]);
+  seed("A tiny game: catch falling coffee cups, with our colours", "game", { width: 1280, height: 720, seconds: null }, [["review"]]);
+  seed("Square post for the community, a friendly hello", "poster", { width: 1080, height: 1080, seconds: null }, [["approved"]]);
 
   const snapshot = (): DepartmentsSnapshot => ({
     kinds: [KIND],
@@ -163,6 +239,9 @@ export function createDemoApi(delay = 1400): DepartmentApi {
     items: [...items.values()],
     images: { ready: true, provider: "demo", model: "demo pictures", message: "" },
     motion: false,
+    engine: { ready: true, message: "" },
+    notes: [...notes.values()],
+    progress: [...progress.values()],
   });
 
   return {
@@ -170,7 +249,7 @@ export function createDemoApi(delay = 1400): DepartmentApi {
     async place(kindId, plotId) {
       if ([...departments.values()].some((d) => d.plotId === plotId)) throw new Error("That plot already has a building on it. Pick a free plot.");
       if ([...departments.values()].some((d) => d.kindId === kindId)) throw new Error(`There is already a ${KIND.name} on the island.`);
-      const dept: Department = { id: id("dept"), kindId, plotId, name: KIND.name, status: "ready", residentIds: ["agent-iris", "agent-theo"], grantIds: [], settings: { teamsWithoutAsking: false }, createdAt: now() };
+      const dept: Department = { id: id("dept"), kindId, plotId, name: KIND.name, status: "ready", residentIds: RESIDENTS, grantIds: [], settings: { teamsWithoutAsking: false, maxSeconds: 60 }, createdAt: now() };
       departments.set(dept.id, dept);
       emit({ type: "department.state", department: { ...dept } });
       return dept;
@@ -182,14 +261,15 @@ export function createDemoApi(delay = 1400): DepartmentApi {
       emit({ type: "department.removed", id: deptId });
     },
     async setTeamsWithoutAsking(deptId, on) {
-      const dept = { ...must(departments.get(deptId), "building"), settings: { teamsWithoutAsking: on } };
+      const was = must(departments.get(deptId), "building");
+      const dept = { ...was, settings: { ...was.settings, teamsWithoutAsking: on } };
       departments.set(deptId, dept);
       emit({ type: "department.state", department: dept });
       return dept;
     },
-    async newJob(deptId, brief, count) {
+    async newJob(deptId, brief, count, options) {
       must(departments.get(deptId), "building");
-      const job: Job = { id: id("job"), departmentId: deptId, from: { kind: "user", id: "", name: "", agentId: "" }, brief, count, status: "making", reason: "", takenAsIs: false, createdAt: now(), updatedAt: now() };
+      const job: Job = { id: id("job"), departmentId: deptId, from: user, brief, count, status: "making", reason: "", takenAsIs: false, workKind: options?.workKind ?? "poster", format: options?.format ?? null, plan: "", createdAt: now(), updatedAt: now() };
       putJob(job);
       startJob(job);
       return job;
@@ -221,9 +301,58 @@ export function createDemoApi(delay = 1400): DepartmentApi {
       refresh(jobs.get(item.jobId)!);
       return item;
     },
-    async file(itemId) {
+    async cancel(itemId) {
+      const was = must(items.get(itemId), "item");
+      if (was.state !== "making") return was;
+      timers.get(itemId)?.forEach(clearTimeout);
+      timers.delete(itemId);
+      const item = { ...was, state: "failed" as const, reason: "Stopped. Nothing was rendered.", updatedAt: now() };
+      putItem(item);
+      refresh(jobs.get(item.jobId)!);
+      return item;
+    },
+    async addNote(itemId, draft) {
       const item = must(items.get(itemId), "item");
-      return demoPicture(`${item.brief}#${item.group}#${item.version}`);
+      const noteId = id("note");
+      const report = groupOf(item.kind) === "video" ? demoVideoReport(seedOf(item), secondsOf(item)) : null;
+      const element = draft.at !== null ? (elementAt(report, draft.at, draft)?.id ?? null) : null;
+      stills.set(noteId, noteStill(item, draft.at));
+      const note: Note = { id: noteId, itemId, at: draft.at, x: draft.x, y: draft.y, element, still: `${noteId}.png`, text: draft.text, state: "open", createdAt: now() };
+      putNote(note, "note.added");
+      putItem({ ...item, notes: [...(item.notes ?? []), noteId] });
+      return note;
+    },
+    async file(itemId, part = "main") {
+      const item = must(items.get(itemId), "item");
+      const s = seedOf(item);
+      const group = groupOf(item.kind);
+      if (part.startsWith("still:")) {
+        const noteId = part.slice("still:".length);
+        const made = stills.get(noteId);
+        if (made) return made;
+        const note = notes.get(noteId);
+        const still = note ? noteStill(must(items.get(note.itemId), "item"), note.at) : "";
+        stills.set(noteId, still);
+        return still;
+      }
+      const f = jobs.get(item.jobId)?.format;
+      if (group === "posters") return item.kind === "image" ? demoPicture(s) : demoPoster(s, item.brief, f?.width || 1080, f?.height || 1080);
+      if (group === "video") return part === "cover" ? demoFrameStill(s, item.brief, 0.9, demoVideoReport(s, secondsOf(item))) : demoVideoUrl(s, item.brief, secondsOf(item));
+      if (group === "audio") {
+        if (part === "cover") return demoSoundCover(s);
+        let url = sounds.get(s);
+        if (!url) sounds.set(s, (url = demoSound(s, secondsOf(item))));
+        return url;
+      }
+      return part === "cover" ? demoGameCover() : demoGame(item.brief);
+    },
+    async report(itemId) {
+      const item = must(items.get(itemId), "item");
+      return groupOf(item.kind) === "video" && item.file ? demoVideoReport(seedOf(item), secondsOf(item)) : null;
+    },
+    async signed(itemId) {
+      const item = must(items.get(itemId), "item");
+      return demoGame(item.brief);
     },
     subscribe(onEvent, onOpen) {
       listeners.add(onEvent);

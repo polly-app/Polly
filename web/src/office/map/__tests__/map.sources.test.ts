@@ -31,7 +31,7 @@ const team: Team = {
   id: "t1",
   name: "Launch",
   goal: "Ship it",
-  floor: 2,
+  floor: 3,
   leadId: "lead",
   memberIds: ["m1"],
   people: [
@@ -119,19 +119,21 @@ describe("reading the stores", () => {
   it("lists the lobby, the office floors, the special floors, with a team's name on its floor", () => {
     const roster = DEMO_ROSTER;
     const assignment = Object.fromEntries(DEMO_ROSTER.map((a, i) => [a.id, `L1-D${String(i + 1).padStart(2, "0")}`]));
-    const floors = collectFloors(2, true, roster, assignment, teams({ teams: [team] }));
+    const floors = collectFloors(3, true, roster, assignment, teams({ teams: [team] }));
     expect(floors.map((f) => [f.level, f.kind])).toEqual([
       [0, "lobby"],
       [1, "office"],
       [2, "office"],
+      [3, "office"],
       [26, "amenity"],
       [27, "chief"],
     ]);
-    expect(floors[2].label).toBe("Launch");
+    expect(floors[3].label).toBe("Launch");
+    expect(floors[2].label).not.toBe("Launch");
     expect(floors[0].label).toBe("Lobby");
     // The plates narrow toward the top of the tower.
-    expect(floors[4].half).toBeLessThan(floors[3].half);
-    expect(floors[3].half).toBeLessThan(floors[1].half);
+    expect(floors[5].half).toBeLessThan(floors[4].half);
+    expect(floors[4].half).toBeLessThan(floors[1].half);
     expect(collectFloors(1, false, roster, assignment, EMPTY_TEAMS).map((f) => f.level)).toEqual([0, 1, 27]);
   });
 

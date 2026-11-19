@@ -1,6 +1,6 @@
 // What a department adds to the floors of its tower (the interior draws the shell, the furniture
-// and the lift as for any floor): on every studio floor the big wall screen with the canvas, and the
-// residents at their places. Residents fill the workplaces of the first studio floor, then the next.
+// and the lift as for any floor): on every studio floor the same media wall (four screens: Video,
+// Posters, Audio, Games), so any floor shows the whole studio, and the residents at their places. Residents fill the workplaces of the first studio floor, then the next.
 // Everything is in the tower's local frame with y up from its base (the interior's group sits there).
 
 import { Suspense, useMemo } from "react";
@@ -16,7 +16,7 @@ import type { Theme } from "../../interior/themes";
 import type { Desk, FloorLayout } from "../../interior/types";
 import { useDepartments } from "../departmentStore";
 import { kindOf } from "../departmentState";
-import { StudioWallScreen } from "./StudioWallScreen";
+import { MediaWall } from "./StudioWallScreen";
 
 /** The sit clip leans back a little: this pulls the body onto the seat (as InteriorAgents does). */
 const SIT_FORWARD = 0.06;
@@ -67,16 +67,28 @@ export function DeptFloorExtras({ layout, theme, shown }: { layout: FloorLayout;
   const scr = studioScreen(b, level);
   const [wx, wz] = lotPoint(b.lot, scr.x, scr.z);
   const here = [...places].filter(([, p]) => p.level === level);
+  // "Theo, floor 2": who makes a piece and where they sit, for the screens.
+  const who = (agentId: string): string => {
+    const index = dept?.residentIds.indexOf(agentId) ?? -1;
+    if (index < 0) return "";
+    const name = hub.data.agents.find((a) => a.id === agentId)?.name ?? kind?.residents[index]?.name ?? "";
+    const place = places.get(agentId);
+    return [name, place ? `floor ${place.level}` : ""].filter(Boolean).join(", ");
+  };
   return (
     <>
-      <StudioWallScreen
-        deptId={b.deptId}
-        position={[scr.x, floor + scr.y, scr.z]}
-        rotationY={scr.yaw}
-        world={{ x: wx, y: b.lot.baseY + floor, z: wz }}
-        theme={theme}
-        size={{ w: scr.w, h: scr.h }}
-      />
+      {/* Only the floor the player is on draws its screens (hidden floors stay loaded for the lift). */}
+      {shown && (
+        <MediaWall
+          deptId={b.deptId}
+          position={[scr.x, floor + scr.y, scr.z]}
+          rotationY={scr.yaw}
+          world={{ x: wx, y: b.lot.baseY + floor, z: wz }}
+          theme={theme}
+          size={{ w: scr.w, h: scr.h }}
+          who={who}
+        />
+      )}
       <Suspense fallback={null}>
         {here.map(([id, p], i) => {
           const desk = layout.desks[p.desk];

@@ -9,5 +9,3 @@ export const CHIEF_STAND = { x: 4.3, z: -4.35 } as const;
 
 /** The tablet on the executive desk: on the desktop beside the user's monitor, its screen toward the chair (+z). */
 export const DESK_TABLET = { x: 0.62, z: 6.12, y: 0.78, yaw: 0 } as const;
-/** How close the player must stand for E to open it. */
-export const DESK_TABLET_REACH = 2.4;

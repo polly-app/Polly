@@ -12,6 +12,7 @@ import { attachWindowKeys, exploreInput } from "./explore/input";
 import { ExploreBoundary, Explorer } from "./explore/Explorer";
 import { Hud } from "./explore/Hud";
 import { HubOverlay, HubScene } from "./hub";
+import { TalkLayer } from "./talk/TalkLayer";
 import { MapOverlay, MapScene } from "./map";
 import { modeStore, useAvailability, useFlying, useMode, wireBridge } from "./explore/mode";
 import { DOLLHOUSE, dollhouseCenter } from "./interior/dollhouse";
@@ -224,6 +225,7 @@ export function OfficeScene() {
         <Tablet />
         <AgentsLayer />
         <HubOverlay />
+        <TalkLayer />
         <TeamsPanel />
         <MapOverlay />
         <DepartmentHint />

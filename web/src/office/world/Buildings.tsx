@@ -31,17 +31,19 @@ import {
   MeshBasicMaterial,
   MeshStandardMaterial,
   Vector3,
+  Vector4,
   WebGLCubeRenderTarget,
 } from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { courtLayout, DRIVEWAY_WIDTH, HQ_PLAZA, LOTS, type Lot } from "./city";
 import { addCollider } from "./colliders";
 import { detailCull } from "./detailCull";
-import { type EnvUniforms, glassMaterial } from "./glass";
+import { type EnvUniforms, type GlassOpening, glassMaterial } from "./glass";
 import { towerGrid } from "./towerGrid";
-import { HQ_DOORWAY, HQ_PORCH_OPENINGS, hqPorch, hqPorchRoof } from "./hqEntrance";
+import { HQ_DOORWAY, HQ_PORCH_OPENINGS, hqPorch, hqPorchRoof, VESTIBULE, vestibule, vestibuleRoof } from "./hqEntrance";
 import { HQ_GRID } from "./hqGrid";
-import { lobbyGlass } from "../interior/approach";
+import { lobbyGlass, towerLobbyGlass } from "../interior/approach";
+import { towerEntrance } from "../interior/building";
 import { CUT_OFF, CUT_PLANE } from "../interior/cutPlane";
 import { checkHqTiers } from "../interior/specialFloors";
 import { mulberry32 } from "./noise";
@@ -160,9 +162,9 @@ function buildSite({ lot, f, k, glass, solid, paving, r, facade }: Build): Plaza
     walls(glass, f, hqPorch(half), 0, 3.4, false, 1.6, facade(0), false, HQ_PORCH_OPENINGS);
     block(solid, f, hqPorchRoof(half), 3.4, 3.64, COL.dark);
   } else {
-    walls(glass, f, rect(6.4, 3.3, 0, half + 0.65), 0, 3.4, false, 1.6, facade(0));
-    block(solid, f, rect(6.8, 3.7, 0, half + 0.65), 3.4, 3.64, COL.dark);
-    k.box(0, 2.3, half + 2.32, 6.4, 0.14, 0.08, COL.dark);
+    walls(glass, f, vestibule(half), 0, VESTIBULE.height, false, 1.6, facade(0));
+    block(solid, f, vestibuleRoof(half), VESTIBULE.height, VESTIBULE.height + 0.24, COL.dark);
+    k.box(0, VESTIBULE.transom, half + VESTIBULE.front + 0.02, VESTIBULE.halfWidth * 2, 0.14, 0.08, COL.dark);
   }
   k.at(0, 0, half, 0, () => canopy(k, 12, 4.6));
 
@@ -557,6 +559,20 @@ const collideAndCull = (lot: Lot) => (mesh: Mesh | null) => {
 const cullOnly = (lot: Lot) => (mesh: Mesh | null) =>
   mesh && lot.style !== "hq" ? detailCull.registerObject(mesh, lot.x, lot.z, Math.max(lot.clear, lot.radius) + 4) : undefined;
 
+/**
+ * The front of a tower a department can be walked into (interior/building.ts): its window and
+ * doorway in the glass shader's terms. Null for the HQ and the towers with no interior.
+ */
+function openingOf(lot: Lot): GlassOpening | null {
+  const e = lot.style === "hq" ? null : towerEntrance(lot);
+  if (!e) return null;
+  return {
+    a: new Vector4(lot.x, lot.z, lot.ry, lot.baseY),
+    b: new Vector4(e.window, e.windowZ0, e.door.halfWidth, e.door.z1),
+    c: new Vector4(e.door.frontZ, e.door.frontHeight, e.door.height, 0),
+  };
+}
+
 /** The parameters of the shared solid and light materials, so the HQ copies cannot drift from them. */
 const makeSolidMaterial = towerSolidMaterial;
 const makeLightMaterial = () => new MeshBasicMaterial({ vertexColors: true });
@@ -578,8 +594,10 @@ export function Buildings() {
       const probe = new WebGLCubeRenderTarget(PROBE_SIZE, { type: HalfFloatType, generateMipmaps: true, minFilter: LinearMipmapLinearFilter });
       const at = new Vector3(lot.x, lot.baseY + lot.height * 0.45, lot.z);
       const env: EnvUniforms = { uEnv: { value: probe.texture }, uEnvPos: { value: at }, uEnvReady: { value: 0 } };
-      // The HQ's lobby glazing turns see-through near its doors (interior/approach.ts).
-      const material = glassMaterial(env, hq ? lobbyGlass : undefined);
+      // The HQ's lobby glazing turns see-through near its doors (interior/approach.ts), and so does
+      // the front of a tower a department can be walked into, which also opens its doorway.
+      const opening = openingOf(lot);
+      const material = glassMaterial(env, hq ? lobbyGlass : opening ? towerLobbyGlass(lot) : undefined, opening ?? undefined);
       if (hq) material.clippingPlanes = [CUT_PLANE];
       return {
         key: lot.seed,

@@ -3,7 +3,17 @@ sentence the user (or a Lead) can act on."""
 
 import re
 
-from .models import Department, DepartmentKind, Item, ItemState, Job, JobStatus
+from .models import (
+    ITEM_KINDS,
+    Department,
+    DepartmentKind,
+    DepartmentSettings,
+    Format,
+    Item,
+    ItemState,
+    Job,
+    JobStatus,
+)
 
 PLOT_ID = re.compile(r"^plot-[a-z0-9-]{1,40}$")
 BRIEF_LIMIT = 2000
@@ -46,6 +56,17 @@ def check_job(kind: DepartmentKind, brief: str, count: int) -> str | None:
         return f"Keep the brief under {BRIEF_LIMIT} characters."
     if not 1 <= count <= kind.maxCount:
         return f"Ask for 1 to {kind.maxCount} {kind.makesWhat} at a time."
+    return None
+
+
+def check_work(work_kind: str | None, fmt: Format | None, settings: DepartmentSettings) -> str | None:
+    """None when a job's work kind and format may be made, else why not."""
+    if work_kind is not None and work_kind not in ITEM_KINDS:
+        return "Ask for a poster, video, clip, audio or game."
+    if fmt is not None and fmt.seconds is not None and fmt.seconds > settings.maxSeconds:
+        return f"Keep it to {settings.maxSeconds:g} seconds or less."
+    if fmt is not None and work_kind == "poster" and fmt.seconds is not None:
+        return "A poster has no length: leave seconds out."
     return None
 
 

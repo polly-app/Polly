@@ -721,3 +721,35 @@
 }
 
 /* The shell (canvas, sidebar card, main card, Home, People cards) is in shell.css. */
+
+/* Beside someone (office/talk): no sidebar, the one chat fills the upright screen. */
+.hub-screen[data-layout="talk"] {
+  grid-template-columns: minmax(0, 1fr);
+  container: talk-screen / inline-size;
+}
+/* A narrow tablet beside someone: the header's buttons keep their icons, the composer drops its
+   key hints, so nothing is cut off. */
+@container talk-screen (max-width: 600px) {
+  .ac-bar {
+    gap: 8px;
+    padding-left: 14px;
+  }
+  .ac-bar-actions {
+    gap: 6px;
+  }
+  .ac-bar-actions .hub-mic {
+    gap: 0;
+    padding: 0 10px;
+    font-size: 0;
+  }
+  .ac-bar .ac-set-btn-m {
+    display: none;
+  }
+  .ac-hint {
+    visibility: hidden;
+  }
+}
+.hub-screen[data-layout="talk"] .ac-status,
+.hub-screen[data-layout="talk"] .ac-name {
+  white-space: nowrap;
+}

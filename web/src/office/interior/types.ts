@@ -133,7 +133,18 @@ export type Spot = {
   seatY?: number;
   /** A walkable point next to the spot, where an agent's walk ends before it sits or stands. */
   approach: [number, number];
+  /**
+   * For a seat that is not entered from the front (a guest chair across a desk): the point beside
+   * it where the agent stands, turns and steps across into the seat.
+   */
+  stand?: [number, number];
 };
+
+/**
+ * A quiet corner where two people sit face to face across a low table: the user and an agent
+ * talking (office/talk). Both seats are `sit` spots that can be reached from the lift.
+ */
+export type TalkNook = { cell: CellId; seats: [Spot, Spot] };
 
 /**
  * The finish of a feature wall: the accent paint of a room kind (the meeting rooms' deep green,
@@ -168,4 +179,6 @@ export type FloorLayout = {
   spots?: Spot[];
   /** Painted feature walls and wall displays (see `Feature`). */
   features?: Feature[];
+  /** Office floors: the talk nook beside each desk pod. */
+  nooks?: TalkNook[];
 };

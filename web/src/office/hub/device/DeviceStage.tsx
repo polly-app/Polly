@@ -10,6 +10,7 @@
 import { Canvas } from "@react-three/fiber";
 import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Matrix4, NeutralToneMapping, Vector2 } from "three";
+import { talkView } from "../../talk/talkCamera";
 import { hubUi } from "../hubUi";
 import { type DeviceShared, IPad } from "./IPad";
 import { blankPose, DEVICE_FOV, domTransform, isGone, layoutFromDom, poseAt, screenMatrix, syncClock } from "./motion";
@@ -17,7 +18,11 @@ import "./device.css";
 
 const m = new Matrix4();
 
-export function DeviceStage({ open, onDismiss, children }: { open: boolean; onDismiss: () => void; children: ReactNode }) {
+/**
+ * `layout` "talk": the tablet stands at the right of the window, upright, with the person the user
+ * sits with left of it (office/talk); the world on that side stays clear.
+ */
+export function DeviceStage({ open, layout = "full", onDismiss, children }: { open: boolean; layout?: "full" | "talk"; onDismiss: () => void; children: ReactNode }) {
   const [shown, setShown] = useState(open);
   const [warm, setWarm] = useState(false);
   if (open && !shown) setShown(true);
@@ -68,6 +73,8 @@ export function DeviceStage({ open, onDismiss, children }: { open: boolean; onDi
       if (st && dv) {
         const l = layoutFromDom(st.clientWidth, st.clientHeight, dv.offsetLeft, dv.offsetTop, dv.offsetWidth, dv.offsetHeight, radius, shared.current.layout ?? undefined);
         shared.current.layout = l;
+        // The camera holds the person's face in the middle of what the tablet leaves free.
+        if (st.dataset.layout === "talk") talkView.leftEdge = Math.max(0.2, (dv.offsetLeft - dv.offsetWidth * 0.03) / Math.max(st.clientWidth, 1));
         st.style.perspective = `${l.perspective.toFixed(2)}px`;
         dv.style.transform = domTransform(l, pose, screenMatrix(l, pose, m));
         dv.style.opacity = pose.opacity < 1 ? pose.opacity.toFixed(3) : "";
@@ -95,10 +102,12 @@ export function DeviceStage({ open, onDismiss, children }: { open: boolean; onDi
       hidden={!shown && !warm}
       data-shown={shown || undefined}
       data-open={open || undefined}
+      data-layout={layout}
       inert={!open}
       aria-hidden={!open}
       onKeyDown={(e) => e.stopPropagation()}
-      onPointerDown={(e) => e.target === e.currentTarget && onDismiss()}
+      // Beside someone, a click on the world (their face) never ends the conversation by accident.
+      onPointerDown={(e) => e.target === e.currentTarget && layout !== "talk" && onDismiss()}
     >
       <div className="hub-dim" ref={dim} />
       {shown && (

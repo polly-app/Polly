@@ -9,6 +9,7 @@ import { useEffect } from "react";
 import { type Camera, Matrix4, type PerspectiveCamera } from "three";
 import { addRenderHook } from "../world/renderHooks";
 import { progressAt, syncClock } from "./device/motion";
+import { talkHoldsCamera } from "../talk/talkCamera";
 import { hubUi } from "./hubUi";
 
 /** Runs before the shadow fit (0) and culling (10), so both use the looked-down view. */
@@ -32,7 +33,8 @@ export function HubCamera() {
         const now = performance.now();
         const c = syncClock(hubUi.get().open, now);
         const k = Math.max(0, Math.min(progressAt(c, now), 1.04));
-        if (k <= 0 || c.reduced) return;
+        // Sitting with someone, the scene frames the shot itself: no tilt.
+        if (k <= 0 || c.reduced || talkHoldsCamera()) return;
         saved.world.copy(camera.matrixWorld);
         saved.inverse.copy(camera.matrixWorldInverse);
         saved.projection.copy(camera.projectionMatrix);

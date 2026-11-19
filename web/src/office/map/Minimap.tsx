@@ -7,6 +7,7 @@
 import { useEffect, useRef } from "react";
 import { playerPose } from "../explore/Explorer";
 import { hubUi } from "../hub/hubUi";
+import { currentBuilding, isHq } from "../interior/building";
 import { interiorSession } from "../interior/interiorStore";
 import { IslandArtwork, YouArrow } from "./IslandMap";
 import { projectWorld } from "./mapModel";
@@ -34,7 +35,9 @@ export function Minimap() {
       const p = projectWorld(playerPose.x, playerPose.z);
       el.style.transform = `translate3d(${(half - p.x * ART_PX).toFixed(1)}px, ${(half - p.y * ART_PX).toFixed(1)}px, 0)`;
       if (arrow.current) arrow.current.style.transform = `rotate(${(180 - (playerPose.yaw * 180) / Math.PI).toFixed(1)}deg)`;
-      const place = interiorSession.active ? (interiorSession.level === 0 ? "HQ · Lobby" : `HQ · Floor ${interiorSession.level}`) : "";
+      const current = currentBuilding();
+      const building = isHq(current) ? "HQ" : current.name;
+      const place = interiorSession.active ? (interiorSession.level === 0 ? `${building} · Lobby` : `${building} · Floor ${interiorSession.level}`) : "";
       if (place !== lastPlace && where.current) {
         lastPlace = place;
         where.current.textContent = place;

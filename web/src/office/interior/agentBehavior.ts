@@ -5,6 +5,11 @@
 // agent gets up and spends its time around the floor: on a sofa or an armchair, at a meeting
 // table, at the kitchen counter, looking over a colleague's shoulder, or back at its own desk for
 // a while. It walks real paths (see nav.ts) and never takes a seat someone else has claimed.
+// (The office keeps every agent with a desk busy, so staff stay put; see agents/stateBody.ts.)
+//
+// A meeting overrides all of that (`meetAt`, `standAt`): the user sat down with the agent, so it
+// is seated across from them at once, or gets up and walks to the seat it was called to, and holds
+// it until it is let go (`letGo`), then walks back to its desk.
 //
 // Sitting down has no clip in the Rocketbox library, so it is staged: the agent walks round the
 // chair to a standing point beside or in front of the seat (`seatWay`), turns to face the way it
@@ -87,7 +92,7 @@ const lerpPose = (a: Pose, b: Pose, t: number): Pose => ({
  * The body between standing (`stand`) and seated (`seat`) at `u` (0 standing, 1 seated): it steps
  * across first, then lowers. The same curve run backwards gets it up.
  */
-function seatBlend(stand: Pose, seat: Pose, u: number): Pose {
+export function seatBlend(stand: Pose, seat: Pose, u: number): Pose {
   const across = smooth(clamp01(u / 0.6));
   const down = smooth(clamp01((u - SEAT_STEP) / (1 - SEAT_STEP)));
   return {
@@ -105,6 +110,10 @@ export class AgentBrain {
   private phase: Phase;
   private time = 0;
   private holding: string | null = null;
+  /** Where a meeting holds the agent (a seat, or a standing point), over its duties. */
+  private meet: Target | null = null;
+  /** Every target a meeting ever set: one still occupied after its meeting ended is left soon. */
+  private readonly meetTargets = new WeakSet<Target>();
 
   constructor(
     readonly id: string,
@@ -152,13 +161,71 @@ export class AgentBrain {
     }
   }
 
+  /**
+   * Holds the agent at `spot` (a seat) for a meeting with the user. `now`: it is seated there at
+   * once (a cut in the talk scene); otherwise it gets up from wherever it is and walks there.
+   */
+  meetAt(spot: Spot, now = false): void {
+    const target: Target = { kind: "spot", spot, key: `meet:${spotKey(spot)}` };
+    this.hold(target, now);
+  }
+
+  /** Holds the agent standing at a point (`now`: put there at once), facing `yaw`. */
+  standAt(x: number, z: number, yaw: number, now = false): void {
+    this.hold({ kind: "stand", x, z, yaw, clip: "idle" }, now);
+  }
+
+  /** Ends a meeting: after a beat the agent gets up and goes back to its desk. */
+  letGo(): void {
+    if (!this.meet) return;
+    const was = this.meet;
+    this.meet = null;
+    const p = this.phase;
+    if (p.kind === "rest" && p.target === was) p.until = this.time + 0.35;
+    else if (p.kind === "walk" && p.target === was) this.leave();
+  }
+
+  /** True while a meeting holds the agent and it has arrived (seated, or standing at its point). */
+  get settled(): boolean {
+    return this.meet !== null && this.phase.kind === "rest" && this.phase.target === this.meet;
+  }
+
+  /** True while the agent sits at its own desk with no meeting on. */
+  get atDesk(): boolean {
+    return this.meet === null && this.phase.kind === "rest" && this.phase.target.kind === "desk";
+  }
+
+  private hold(target: Target, now: boolean): void {
+    this.meet = target;
+    this.meetTargets.add(target);
+    if (target.kind === "spot") this.claim(target.key);
+    if (now) {
+      if (this.holding && (target.kind !== "spot" || this.holding !== target.key)) this.ctx.release(this.holding, this.id);
+      if (target.kind !== "spot") this.holding = null;
+      this.pose = this.restPose(target);
+      this.phase = { kind: "rest", target, until: Infinity };
+      this.clip = this.restClip(target);
+      return;
+    }
+    const p = this.phase;
+    // Resting: get up now. Walking: turn toward the meeting. Mid-sit or mid-rise: finish that
+    // first; the next rest sees the meeting and leaves at once.
+    if (p.kind === "rest") p.until = this.time;
+    else if (p.kind === "walk") this.goTo(target);
+  }
+
   /** Advances the agent by `dt` seconds. */
   update(dt: number): void {
     this.time += dt;
     const p = this.phase;
     switch (p.kind) {
       case "rest": {
-        if (this.time < p.until) return;
+        // A meeting called elsewhere, or one that ended while the agent was still in its seat.
+        const elsewhere = this.meet !== null && p.target !== this.meet;
+        const over = this.meet === null && this.meetTargets.has(p.target);
+        if (over) p.until = Math.min(p.until, this.time + 0.35);
+        if (this.time < p.until && !elsewhere) return;
+        if (p.target === this.meet) return;
         if (this.isSeat(p.target)) {
           const way = this.seatWay(p.target);
           const from = { ...this.pose };
@@ -253,13 +320,17 @@ export class AgentBrain {
 
   /** Heads for the next place; `lead` is the way out of a seat (standing point to approach point). */
   private leave(lead?: Point[]): void {
-    if (this.holding) this.ctx.release(this.holding, this.id);
-    this.holding = null;
+    const keep = this.meet?.kind === "spot" ? this.meet.key : null;
+    if (this.holding && this.holding !== keep) {
+      this.ctx.release(this.holding, this.id);
+      this.holding = null;
+    }
     this.goTo(this.dutyTarget() ?? this.pickIdleTarget(false), lead);
   }
 
-  /** Where the agent must be: standing by its desk (a stance), seated at it (busy), or null. */
+  /** Where the agent must be: a meeting, standing by its desk (a stance), seated at it (busy), or null. */
   private dutyTarget(): Target | null {
+    if (this.meet) return this.meet;
     if (!this.desk) return null;
     if (this.stance) {
       // Beside the chair, back to the desk, so the wave faces the room.
@@ -313,6 +384,7 @@ export class AgentBrain {
     }
     if (t.kind === "spot") {
       const s = t.spot;
+      if (s.stand) return { via: [], stand: [s.stand[0], s.stand[1]] };
       const f: Point = [Math.sin(s.yaw), Math.cos(s.yaw)];
       for (const d of SPOT_FRONT) {
         const stand: Point = [s.x + f[0] * d, s.z + f[1] * d];
@@ -394,6 +466,7 @@ export class AgentBrain {
   }
 
   private restLength(t: Target): number {
+    if (t === this.meet) return Infinity;
     if (t.kind === "desk" && this.busy) return Infinity;
     // Holding a stance by the desk lasts until the stance is cleared.
     if (t.kind === "stand" && this.stance && t.clip === this.stance) return Infinity;

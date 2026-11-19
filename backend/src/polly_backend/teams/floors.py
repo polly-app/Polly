@@ -1,9 +1,9 @@
-"""Which office level a new team gets. Level 1 is the general floor; teams use 2 to 25 and
+"""Which office level a new team gets. Levels 1 and 2 are the general floors; teams use 3 to 25 and
 never share one."""
 
 from collections.abc import Iterable
 
-FIRST_TEAM_LEVEL = 2
+FIRST_TEAM_LEVEL = 3
 LAST_TEAM_LEVEL = 25
 
 

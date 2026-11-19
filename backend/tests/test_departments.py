@@ -1,6 +1,7 @@
 """The department kit with stand-ins for the agent engine, the teams and connected apps: rules,
 place and remove, jobs from the user and from a Lead, the review tray, restart, file safety, a
-second kind by config only, and raea through a fake program. No key, no network."""
+second kind by config only, and raea through a fake program. No key, no network. The Media
+Studio's engine, notes and tools are in `test_media_studio.py`."""
 
 import asyncio
 import os
@@ -12,7 +13,7 @@ import pytest
 os.environ["POLLY_IMAGES_FAKE"] = "1"
 
 from polly_backend.departments import fake_images, jobs, motion, registry, rules, tools, tray
-from polly_backend.departments.kinds.design_studio import DESIGN_STUDIO
+from polly_backend.departments.kinds.media_studio import MEDIA_STUDIO
 from polly_backend.departments.models import (
     BuildingLook,
     Department,
@@ -118,19 +119,19 @@ async def settle(svc: DepartmentService) -> None:
 
 
 def test_can_place_refuses_unknown_kinds_bad_plots_taken_plots_and_a_second_of_a_kind() -> None:
-    placed = [Department(kindId="design-studio", plotId="plot-west", name="Design Studio")]
+    placed = [Department(kindId="media-studio", plotId="plot-west", name="Media Studio")]
     assert rules.can_place(None, "plot-north", []) == "There is no such kind of building."
-    assert "no such plot" in rules.can_place(DESIGN_STUDIO, "../etc", [])
-    assert "already has a building" in rules.can_place(DESIGN_STUDIO, "plot-west", placed)
-    assert "already a Design Studio" in rules.can_place(DESIGN_STUDIO, "plot-north", placed)
-    assert rules.can_place(DESIGN_STUDIO, "plot-north", []) is None
+    assert "no such plot" in rules.can_place(MEDIA_STUDIO, "../etc", [])
+    assert "already has a building" in rules.can_place(MEDIA_STUDIO, "plot-west", placed)
+    assert "already a Media Studio" in rules.can_place(MEDIA_STUDIO, "plot-north", placed)
+    assert rules.can_place(MEDIA_STUDIO, "plot-north", []) is None
 
 
 def test_check_job_bounds_the_brief_and_count() -> None:
-    assert rules.check_job(DESIGN_STUDIO, "  ", 1) == "Say what you want made: the brief is empty."
-    assert "1 to 4 pictures" in rules.check_job(DESIGN_STUDIO, "a cat", 5)
-    assert "1 to 4" in rules.check_job(DESIGN_STUDIO, "a cat", 0)
-    assert rules.check_job(DESIGN_STUDIO, "a cat", 4) is None
+    assert rules.check_job(MEDIA_STUDIO, "  ", 1) == "Say what you want made: the brief is empty."
+    assert "1 to 4 results" in rules.check_job(MEDIA_STUDIO, "a cat", 5)
+    assert "1 to 4" in rules.check_job(MEDIA_STUDIO, "a cat", 0)
+    assert rules.check_job(MEDIA_STUDIO, "a cat", 4) is None
 
 
 def test_item_moves_and_versions() -> None:
@@ -173,11 +174,12 @@ def test_quote_marks_someones_words_as_data() -> None:
 def test_place_hires_residents_with_know_how_sets_linked_defaults_and_makes_the_folder(tmp_path) -> None:
     svc, events = make(tmp_path)
     dept = run(svc.place("design-studio", "plot-west"))
-    assert dept.status == "ready" and len(dept.residentIds) == 2
+    assert dept.status == "ready" and len(dept.residentIds) == 4 and dept.kindId == "media-studio"
     hired = [svc.residents.agents[a] for a in dept.residentIds]
-    assert [h["name"] for h in hired] == ["Iris", "Theo"]
-    assert all("Design Studio" in h["instructions"] and h["dept"] == dept.id for h in hired)
-    assert "Your role: Art director." in hired[0]["instructions"]
+    assert [h["name"] for h in hired] == ["Iris", "Theo", "Wren", "Juno"]
+    assert all("Media Studio" in h["instructions"] and h["dept"] == dept.id for h in hired)
+    assert "Your role: Producer." in hired[0]["instructions"]
+    assert "Your role: Game maker." in hired[3]["instructions"]
     # Only Notion is linked: Drive gets no default, so it asks the usual way.
     assert svc.grants.added == [(dept.id, "notion", "read")]
     assert (tmp_path / "departments" / "design-studio").is_dir()
@@ -265,7 +267,7 @@ def test_a_team_job_waits_for_the_user_then_reports_back_with_paths(tmp_path) ->
         assert result["status"] == "waiting_approval" and "say yes" in result["note"]
         assert job.source.name == "Launch team"
         [ask] = svc.pending()
-        assert ask["agentId"] == "lead-1" and "Launch team asks the Design Studio for 2 pictures" == ask["title"]
+        assert ask["agentId"] == "lead-1" and "Launch team asks the Media Studio for 2 results" == ask["title"]
         jobs.answer(svc, job.id, allow=True)
         await settle(svc)
         assert job.status == "review"
@@ -504,7 +506,12 @@ def test_tools_are_offered_by_role_and_residents_act_only_in_their_department(tm
         svc, _ = make(tmp_path)
         dept = await svc.place("design-studio", "plot-west")
         resident = dept.residentIds[0]
-        assert [t["name"] for t in tools.listing(svc, resident)] == ["generate_image", "remake_image", "list_items"]
+        assert [t["name"] for t in tools.listing(svc, resident)] == ["write_plan", "assign", "notes_for", "generate_image", "list_items"]
+        # Each resident gets its own part of the kind's tools.
+        assert "render" in [t["name"] for t in tools.listing(svc, dept.residentIds[1])]
+        assert "play_test" in [t["name"] for t in tools.listing(svc, dept.residentIds[3])]
+        assert "voice_over" in [t["name"] for t in tools.listing(svc, dept.residentIds[2])]
+        assert "render_motion" not in [t["name"] for t in tools.listing(svc, dept.residentIds[1])]
         assert [t["name"] for t in tools.listing(svc, "lead-1")] == ["list_departments", "send_job", "job_status"]
         assert tools.listing(svc, "agent-nobody") == []
         with pytest.raises(KitError, match="may not use"):
@@ -531,15 +538,18 @@ def _fake_raea(tmp_path: Path, ok: bool = True) -> Path:
     return script
 
 
-def test_render_motion_is_offered_only_with_raea_and_lands_a_video(tmp_path, monkeypatch) -> None:
+def test_render_motion_is_offered_only_with_raea_switched_on_and_lands_a_video(tmp_path, monkeypatch) -> None:
     bin_dir = tmp_path / "bin"
     bin_dir.mkdir()
     monkeypatch.setenv("POLLY_RAEA_BIN", str(_fake_raea(bin_dir)))
+    monkeypatch.delenv("POLLY_RAEA", raising=False)
+    assert not motion.available()  # off by default, even when raea is there
+    monkeypatch.setenv("POLLY_RAEA", "1")
 
     async def go() -> None:
         svc, _ = make(tmp_path)
         dept = await svc.place("design-studio", "plot-west")
-        resident = dept.residentIds[0]
+        resident = dept.residentIds[1]
         assert "render_motion" in [t["name"] for t in tools.listing(svc, resident)]
         job = Job(departmentId=dept.id, brief="a title card", count=1)
         svc.store.jobs[job.id] = job
@@ -563,7 +573,7 @@ def test_render_motion_is_offered_only_with_raea_and_lands_a_video(tmp_path, mon
 def test_a_kind_sets_how_its_tower_looks_inside() -> None:
     # The studio's interior look travels to the web with the kind: colours over the theme and
     # its furniture choices.
-    look = DESIGN_STUDIO.model_dump()["look"]["interior"]
+    look = MEDIA_STUDIO.model_dump()["look"]["interior"]
     assert look["palette"]["accentLobby"].startswith("#")
     assert look["furniture"]["storage"] == "bookcase"
     # A kind that says nothing gets the theme's colours and the default furniture.

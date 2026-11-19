@@ -8,10 +8,16 @@
 // closes first (back to the painted rooms of the curtain-wall shader), and the lobby is hidden once
 // it is shut, so the tower is never seen hollow.
 //
+// A department's tower works the same way while it is the current building (InteriorRuntime moves
+// the interior into the walk-in tower the camera comes near): its front window opens instead.
+//
 // `approachStore` is for React (Interior.tsx mounts the lobby visible while it is true);
-// `lobbyGlass` is the uniform the HQ's glass reads. Both are driven by InteriorRuntime.
+// `lobbyGlass` is the uniform the HQ's glass reads, `towerLobbyGlass` a tower's. All are driven by
+// InteriorRuntime.
 
 import { useSyncExternalStore } from "react";
+import type { Lot } from "../world/city";
+import { type Building, HQ_BUILDING, isHq } from "./building";
 
 export const APPROACH = {
   /**
@@ -27,6 +33,29 @@ export const APPROACH = {
   /** Height of the point the distance is measured to, above the HQ base. */
   centreY: 3.5,
 } as const;
+
+/** The camera's distance to the middle of `b`'s lobby (its axis, `APPROACH.centreY` up). */
+export function lobbyDistance(b: Building, x: number, y: number, z: number): number {
+  const lot = b.lot;
+  return Math.hypot(x - lot.x, y - lot.baseY - APPROACH.centreY, z - lot.z);
+}
+
+/**
+ * The building whose lobby should be loaded outdoors: the nearest walk-in tower the camera is
+ * within `APPROACH.show` of, else the HQ (whose lobby is kept warm for its own walk-in).
+ */
+export function outdoorBuilding(towers: readonly Building[], x: number, y: number, z: number): Building {
+  let best: Building = HQ_BUILDING;
+  let bestD = Math.min(APPROACH.show, lobbyDistance(HQ_BUILDING, x, y, z));
+  for (const b of towers) {
+    const d = lobbyDistance(b, x, y, z);
+    if (d < bestD) {
+      best = b;
+      bestD = d;
+    }
+  }
+  return best;
+}
 
 /** Whether the camera is near: `was` the previous answer, `dist` the camera's distance to the lobby. */
 export function nearLobby(was: boolean, dist: number): boolean {
@@ -80,3 +109,18 @@ export const useApproach = () => useSyncExternalStore(approachStore.subscribe, a
  */
 export const lobbyReveal = { done: false };
 export const lobbyGlass = { value: 0 };
+
+const towerGlasses = new Map<Lot, { value: number }>();
+
+/** The openness uniform a tower's front glass reads (one per tower, made on first ask). */
+export function towerLobbyGlass(lot: Lot): { value: number } {
+  let g = towerGlasses.get(lot);
+  if (!g) towerGlasses.set(lot, (g = { value: 0 }));
+  return g;
+}
+
+/** The glass that opens on to the lobby of `b`. */
+export const lobbyGlassOf = (b: Building): { value: number } => (isHq(b) ? lobbyGlass : towerLobbyGlass(b.lot));
+
+/** Every lobby glass there is (the HQ's first). */
+export const allLobbyGlasses = (): { value: number }[] => [lobbyGlass, ...towerGlasses.values()];
