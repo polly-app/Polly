@@ -13,6 +13,7 @@ export const INITIAL_STATE: AgentStoreState = {
   approvals: [],
   conversations: {},
   harnesses: [],
+  options: {},
 };
 
 function upsert<T extends { id: string }>(list: readonly T[], item: T): T[] {
@@ -52,6 +53,17 @@ export function applyEvent(state: AgentStoreState, event: AgentEvent | { type: s
         approvals: state.approvals.filter((a) => a.agentId !== e.id),
         conversations,
       };
+    }
+    case "agent.cleared":
+      return {
+        ...withConversation(state, e.agentId, () => ({ messages: [], activities: [], loaded: true })),
+        approvals: state.approvals.filter((a) => a.agentId !== e.agentId),
+      };
+    case "agent.options": {
+      if (e.options) return { ...state, options: { ...state.options, [e.agentId]: e.options } };
+      // Not known any more (the harness changed).
+      const { [e.agentId]: _gone, ...options } = state.options;
+      return { ...state, options };
     }
     case "agent.message":
       return withConversation(state, e.agentId, (c) => ({ ...c, messages: upsert(c.messages, e.message) }));

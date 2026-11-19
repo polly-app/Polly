@@ -2,9 +2,9 @@
 
 import { useSyncExternalStore } from "react";
 
-export type HubTab = "people" | "needs" | "chief" | "map" | "teams" | "settings";
-export const HUB_TABS: readonly HubTab[] = ["people", "needs", "chief", "map", "teams", "settings"];
-export const TAB_LABEL: Record<HubTab, string> = { people: "People", needs: "Needs you", chief: "Chief", map: "Map", teams: "Teams", settings: "Settings" };
+export type HubTab = "home" | "people" | "needs" | "chief" | "map" | "teams" | "settings";
+export const HUB_TABS: readonly HubTab[] = ["home", "people", "needs", "chief", "map", "teams", "settings"];
+export const TAB_LABEL: Record<HubTab, string> = { home: "Home", people: "People", needs: "Needs you", chief: "Chief", map: "Map", teams: "Teams", settings: "Settings" };
 
 export type HubUi = {
   open: boolean;
@@ -16,9 +16,20 @@ export type HubUi = {
   optionIndex: number;
   /** True while the player stands at the tablet on their desk (E opens it). */
   nearDesk: boolean;
+  /** The sidebar folded to an icon rail. Remembered on this device. */
+  sideCollapsed: boolean;
 };
 
-let state: HubUi = { open: false, tab: "people", chatAgentId: null, needsIndex: 0, optionIndex: 0, nearDesk: false };
+const SIDE_KEY = "polly.tablet.sideCollapsed";
+function savedSide(): boolean {
+  try {
+    return typeof localStorage !== "undefined" && localStorage.getItem(SIDE_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+let state: HubUi = { open: false, tab: "home", chatAgentId: null, needsIndex: 0, optionIndex: 0, nearDesk: false, sideCollapsed: savedSide() };
 const listeners = new Set<() => void>();
 function set(patch: Partial<HubUi>) {
   const next = { ...state, ...patch };
@@ -54,6 +65,14 @@ export const hubUi = {
   },
   setNearDesk(nearDesk: boolean) {
     set({ nearDesk });
+  },
+  setSideCollapsed(sideCollapsed: boolean) {
+    set({ sideCollapsed });
+    try {
+      localStorage.setItem(SIDE_KEY, sideCollapsed ? "1" : "0");
+    } catch {
+      // Private window or blocked storage: it just is not remembered.
+    }
   },
 };
 

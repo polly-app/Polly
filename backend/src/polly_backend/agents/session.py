@@ -19,10 +19,12 @@ from acp import schema
 
 from .. import __version__
 from ..harnesses import Harness, search_path
-from .models import Activity, ActivityStatus, Approval, ApprovalOption, Message, new_id
+from .models import Activity, ActivityStatus, Approval, ApprovalOption, ConfigChoice, ConfigOption, Message, new_id
 
 DETAIL_LIMIT = 4000
 START_TIMEOUT = 90.0
+# A harness with session modes but no "mode" config option gets this one, set through `session/set_mode`.
+MODE_OPTION = "__mode"
 
 
 class SessionSink(Protocol):
@@ -34,6 +36,10 @@ class SessionSink(Protocol):
 
     async def approve(self, approval: Approval) -> str | None:
         """Waits for the user. Returns the chosen option id, or None when cancelled."""
+        ...
+
+    def options(self, options: list[ConfigOption]) -> None:
+        """The session's settings changed (read at start, set by the user, or changed by the agent)."""
         ...
 
 
@@ -59,14 +65,58 @@ def _clip(text: str) -> str:
     return text if len(text) <= DETAIL_LIMIT else text[:DETAIL_LIMIT] + "\n…"
 
 
+def _read_options(config_options: Any, modes: Any) -> list[ConfigOption]:
+    """ACP's session config options as Polly's, plus the session modes as one more option when
+    the harness offers modes but no mode option of its own."""
+    out: list[ConfigOption] = []
+    for raw in config_options or []:
+        if getattr(raw, "type", "select") == "boolean":
+            out.append(
+                ConfigOption(
+                    id=raw.id, name=raw.name, description=raw.description or "", category=raw.category or "", kind="boolean", value=bool(raw.current_value)
+                )
+            )
+            continue
+        choices: list[ConfigChoice] = []
+        for item in raw.options or []:
+            if hasattr(item, "group"):
+                choices += [ConfigChoice(value=o.value, name=o.name, description=o.description or "", group=item.name) for o in item.options]
+            else:
+                choices.append(ConfigChoice(value=item.value, name=item.name, description=item.description or ""))
+        out.append(
+            ConfigOption(id=raw.id, name=raw.name, description=raw.description or "", category=raw.category or "", value=str(raw.current_value), choices=choices)
+        )
+    if modes is not None and modes.available_modes and not any(o.category == "mode" for o in out):
+        out.append(
+            ConfigOption(
+                id=MODE_OPTION,
+                name="Mode",
+                category="mode",
+                value=modes.current_mode_id,
+                choices=[ConfigChoice(value=m.id, name=m.name, description=m.description or "") for m in modes.available_modes],
+            )
+        )
+    return out
+
+
 class AcpSession:
     """Start it, `prompt` it any number of times, `stop` it. Not safe for two prompts at once:
     the manager runs one turn at a time per agent."""
 
     def __init__(
-        self, agent_id: str, harness: Harness, cwd: Path, sink: SessionSink, mcp_servers: list[Any] | None = None
+        self,
+        agent_id: str,
+        harness: Harness,
+        cwd: Path,
+        sink: SessionSink,
+        mcp_servers: list[Any] | None = None,
+        wanted: dict[str, str | bool] | None = None,
     ) -> None:
         self.mcp_servers = mcp_servers or []
+        # The user's saved choices, applied once the session exists.
+        self.wanted = dict(wanted or {})
+        # The session's settings as the harness reports them.
+        self.options: list[ConfigOption] = []
         self.agent_id = agent_id
         self.harness = harness
         self.cwd = cwd
@@ -121,6 +171,9 @@ class AcpSession:
                 )
                 created = await conn.new_session(cwd=str(self.cwd), mcp_servers=list(self.mcp_servers))
                 self._session_id = created.session_id
+                self.options = _read_options(created.config_options, created.modes)
+                await self._apply_wanted()
+                self._report_options()
                 if not ready.done():
                     ready.set_result(None)
                 exited = asyncio.create_task(proc.wait())
@@ -136,6 +189,56 @@ class AcpSession:
             self._session_id = None
             if stderr_task:
                 stderr_task.cancel()
+
+    # --- Settings: model, reasoning level, mode -----------------------------------------------
+
+    async def _apply_wanted(self) -> None:
+        """Puts back the user's choices. A choice the harness no longer offers is skipped."""
+        for option_id, value in self.wanted.items():
+            option = next((o for o in self.options if o.id == option_id), None)
+            if option is None or option.value == value:
+                continue
+            if option.kind == "select" and not any(c.value == value for c in option.choices):
+                continue
+            try:
+                await self._set(option, value)
+            except Exception:  # noqa: BLE001
+                continue
+
+    async def set_option(self, option_id: str, value: str | bool) -> list[ConfigOption]:
+        """Changes one setting in the running session. Raises `AgentError` with a readable line."""
+        if not self.alive:
+            raise AgentError(f"{self.harness.name} is not running.")
+        option = next((o for o in self.options if o.id == option_id), None)
+        if option is None:
+            raise AgentError(f"{self.harness.name} has no setting {option_id!r}.")
+        if option.kind == "select" and not any(c.value == value for c in option.choices):
+            raise AgentError(f"{option.name} cannot be {value!r}.")
+        try:
+            await self._set(option, value)
+        except Exception as e:  # noqa: BLE001
+            raise self.explain(e) from e
+        self.wanted[option_id] = value
+        self._report_options()
+        return self.options
+
+    async def _set(self, option: ConfigOption, value: str | bool) -> None:
+        if option.id == MODE_OPTION:
+            await self._conn.set_session_mode(session_id=self._session_id, mode_id=str(value))
+            option.value = str(value)
+            return
+        answer = await self._conn.set_config_option(config_id=option.id, session_id=self._session_id, value=value)
+        fresh = getattr(answer, "config_options", None)
+        if fresh:
+            mode = next((o for o in self.options if o.id == MODE_OPTION), None)
+            self.options = _read_options(fresh, None) + ([mode] if mode else [])
+        else:
+            option.value = value
+
+    def _report_options(self) -> None:
+        report = getattr(self.sink, "options", None)
+        if report is not None:
+            report(list(self.options))
 
     def _fail(self, ready: asyncio.Future[None], error: Exception) -> None:
         if not ready.done():
@@ -248,7 +351,16 @@ class AcpSession:
                     detail="\n".join(f"{marks.get(e.status, '[ ]')} {e.content}" for e in entries),
                 )
             )
-        # Everything else (commands, modes, usage) is not shown.
+        elif isinstance(update, schema.ConfigOptionUpdate):
+            mode = next((o for o in self.options if o.id == MODE_OPTION), None)
+            self.options = _read_options(update.config_options, None) + ([mode] if mode else [])
+            self._report_options()
+        elif isinstance(update, schema.CurrentModeUpdate):
+            mode = next((o for o in self.options if o.id == MODE_OPTION), None)
+            if mode is not None:
+                mode.value = update.current_mode_id
+                self._report_options()
+        # Everything else (commands, usage) is not shown.
 
     def _tool(self, update: Any) -> Activity:
         activity = self._tools.get(update.tool_call_id)

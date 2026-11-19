@@ -40,6 +40,8 @@ export function readEvent(e: Wire): HubEvent | null {
       return e as unknown as HubEvent;
     case "agent.removed":
       return { type: "agent.removed", agentId: str(e.agentId, str(e.id)) };
+    case "agent.cleared":
+      return { type: "agent.cleared", agentId: str(e.agentId) };
     case "agent.message": {
       const message = (e.message ?? {}) as Wire;
       return {

@@ -36,6 +36,41 @@ final class OfficeModel {
         WebSurfaces.send(["type": "office.chrome", "top": fullScreen ? 14 : 62], to: webView)
     }
 
+    /// Asks the user for a folder (where an agent works) with the system's folder picker, as a
+    /// sheet on the office window, and answers the page with `folder.picked`: the folder's path,
+    /// or no path when the user cancelled.
+    func pickFolder(requestId: String, start: String?, prompt: String?) {
+        guard let webView else { return }
+        let panel = NSOpenPanel()
+        panel.canChooseDirectories = true
+        panel.canChooseFiles = false
+        panel.canCreateDirectories = true
+        panel.allowsMultipleSelection = false
+        panel.prompt = "Choose"
+        panel.message = prompt ?? "Choose the folder to work in."
+        if let start, !start.isEmpty {
+            panel.directoryURL = URL(fileURLWithPath: (start as NSString).expandingTildeInPath, isDirectory: true)
+        }
+        let answer: @MainActor (NSApplication.ModalResponse) -> Void = { response in
+            var reply: [String: Any] = ["type": "folder.picked", "requestId": requestId]
+            if response == .OK, let url = panel.url { reply["path"] = url.path }
+            WebSurfaces.send(reply, to: webView)
+            self.focusWebView()
+        }
+        if let window = webView.window {
+            panel.beginSheetModal(for: window) { response in MainActor.assumeIsolated { answer(response) } }
+        } else {
+            answer(panel.runModal())
+        }
+    }
+
+    /// Opens a folder in the Finder (an agent's work folder, from its chat).
+    func revealFolder(_ path: String) {
+        let url = URL(fileURLWithPath: path, isDirectory: true)
+        guard FileManager.default.fileExists(atPath: url.path) else { return }
+        NSWorkspace.shared.open(url)
+    }
+
     /// Hands keyboard focus back to the 3D view so WASD keeps working after a toolbar click.
     func focusWebView() {
         guard let webView else { return }
@@ -107,6 +142,12 @@ struct OfficeView: View {
             if let webView = model.webView, let url = app.backend.baseURL {
                 WebSurfaces.send(["type": "office.backend", "url": url.absoluteString, "token": app.backend.token], to: webView)
             }
+        case "folder.pick":
+            if let id = message.body["requestId"] as? String {
+                model.pickFolder(requestId: id, start: message.body["start"] as? String, prompt: message.body["prompt"] as? String)
+            }
+        case "folder.reveal":
+            if let path = message.body["path"] as? String { model.revealFolder(path) }
         case "office.ready":
             // The page is listening: give it the mode the app last knew, and the keyboard.
             model.sendMode(app.officeMode)

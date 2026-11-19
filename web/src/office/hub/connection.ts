@@ -111,6 +111,7 @@ export function createBackendSource(config: BackendConfig): HubSource {
     history: async (id) => (await call<Wire[]>("GET", `/agents/${encodeURIComponent(id)}/messages`)).map((m) => readMessage(id, m)),
     send: async (id, text) => void (await call("POST", `/agents/${encodeURIComponent(id)}/messages`, { text })),
     cancel: async (id) => void (await call("POST", `/agents/${encodeURIComponent(id)}/cancel`)),
+    clear: async (id) => void (await call("DELETE", `/agents/${encodeURIComponent(id)}/messages`)),
     resolve: async (id, decision, text) => void (await call("POST", `/approvals/${encodeURIComponent(id)}`, { decision, text })),
     voiceSettings: () => call<VoiceSettings>("GET", "/settings/voice"),
     saveVoiceSettings: (update) => call<VoiceSettings>("PUT", "/settings/voice", update),

@@ -9,12 +9,14 @@ import { useMemo, useSyncExternalStore } from "react";
 import { applyEvent, applyTranscript, EMPTY_CONVERSATION, INITIAL_STATE } from "./agentEvents";
 import { api, type BackendInfo, discoverBackend, openSocket, type Socket } from "./backend";
 import type {
+  AgentOptions,
   AgentPatch,
   AgentRecord,
   AgentStoreState,
   Approval,
   Conversation,
   Decision,
+  FolderSettings,
   HarnessStatus,
   NewAgent,
   Transcript,
@@ -45,6 +47,17 @@ export function createAgentStore() {
       .catch(() => {});
   };
 
+  const loadFolders = async (): Promise<FolderSettings | null> => {
+    if (!info) return null;
+    try {
+      const folders = await api<FolderSettings>(info, "GET", "/settings/folders");
+      set({ ...state, folders });
+      return folders;
+    } catch {
+      return null;
+    }
+  };
+
   const loadConversation = (agentId: string, force = false) => {
     if (!info || loading.has(agentId)) return;
     if (!force && state.conversations[agentId]?.loaded) return;
@@ -64,6 +77,7 @@ export function createAgentStore() {
       onEvent: (e) => set(applyEvent(state, e)),
       onOpen: () => {
         loadHarnesses();
+        void loadFolders();
         // Conversations already on screen may have missed events while the socket was down.
         for (const [id, c] of Object.entries(state.conversations)) if (c.loaded) loadConversation(id, true);
       },
@@ -90,9 +104,38 @@ export function createAgentStore() {
     loadConversation,
     refreshHarnesses: loadHarnesses,
 
-    hire: (body: NewAgent) => api<AgentRecord>(need(), "POST", "/agents", body),
-    update: (id: string, patch: AgentPatch) => api<AgentRecord>(need(), "PATCH", `/agents/${id}`, patch),
+    hire: async (body: NewAgent): Promise<AgentRecord> => {
+      const made = await api<AgentRecord>(need(), "POST", "/agents", body);
+      if (made.folder) void loadFolders();
+      return made;
+    },
+    update: async (id: string, patch: AgentPatch): Promise<AgentRecord> => {
+      const changed = await api<AgentRecord>(need(), "PATCH", `/agents/${id}`, patch);
+      if (patch.folder) void loadFolders();
+      return changed;
+    },
+    /** Where new agents work and the folders chosen lately (for quick picks). */
+    loadFolders,
+    setDefaultFolder: async (folder: string): Promise<FolderSettings> => {
+      const folders = await api<FolderSettings>(need(), "PUT", "/settings/folders", { defaultFolder: folder });
+      set({ ...state, folders });
+      return folders;
+    },
     fire: (id: string) => api<null>(need(), "DELETE", `/agents/${id}`),
+    /**
+     * The agent's harness settings. Starts its session when it is not running (a few seconds);
+     * with `start` false, only what is already known (nothing changes when nothing is).
+     */
+    loadOptions: async (id: string, start = true): Promise<AgentOptions> => {
+      const answer = await api<AgentOptions>(need(), "GET", `/agents/${id}/options${start ? "" : "?start=false"}`);
+      if (answer.options) set({ ...state, options: { ...state.options, [id]: answer.options } });
+      return answer;
+    },
+    setOption: async (id: string, optionId: string, value: string | boolean): Promise<AgentOptions> => {
+      const answer = await api<AgentOptions>(need(), "PUT", `/agents/${id}/options/${encodeURIComponent(optionId)}`, { value });
+      if (answer.options) set({ ...state, options: { ...state.options, [id]: answer.options } });
+      return answer;
+    },
     send: (id: string, text: string) => api<{ messageId: string }>(need(), "POST", `/agents/${id}/messages`, { text }),
     cancel: (id: string) => api<unknown>(need(), "POST", `/agents/${id}/cancel`),
     decide: (approvalId: string, decision: Decision, optionId?: string) =>
@@ -104,6 +147,7 @@ export const agentStore = createAgentStore();
 
 export const useAgentStore = (): AgentStoreState => useSyncExternalStore(agentStore.subscribe, agentStore.get);
 export const useAgents = (): AgentRecord[] => useAgentStore().agents;
+export const useFolders = (): FolderSettings | null => useAgentStore().folders ?? null;
 export const useAgent = (id: string | null): AgentRecord | null => {
   const agents = useAgents();
   return useMemo(() => agents.find((a) => a.id === id) ?? null, [agents, id]);

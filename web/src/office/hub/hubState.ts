@@ -44,6 +44,10 @@ export function applyEvent(data: HubData, e: HubEvent): HubData {
         activity,
       };
     }
+    case "agent.cleared": {
+      const { [e.agentId]: _a, ...activity } = data.activity;
+      return { ...data, messages: { ...data.messages, [e.agentId]: [] }, activity, approvals: data.approvals.filter((a) => a.agentId !== e.agentId) };
+    }
     case "agent.message": {
       const list = data.messages[e.agentId] ?? [];
       const i = list.findIndex((m) => m.id === e.messageId);

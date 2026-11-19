@@ -15,11 +15,22 @@ export const ART_SIZE = 1000;
 export const ART_SCALE = ART_SIZE / (2 * ISLAND_HALF);
 
 export type ArtRoad = { d: string; width: number; main: boolean };
-export type ArtLot = { points: string; cx: number; cy: number; r: number | null };
+export type ArtLot = {
+  points: string;
+  /** The roof's inner edge (the parapet), a little inside the footprint. */
+  roof: string;
+  cx: number;
+  cy: number;
+  r: number | null;
+  /** Radius of a circle round the footprint, drawing units (for hit areas and labels). */
+  reach: number;
+};
 
 export type IslandArt = {
-  /** Closed paths, outside in: the pale shallows, the sand, the grass. */
+  /** Closed paths, outside in: the shelf (deeper water), the pale shallows, the reef (just off the beach), the sand, the grass. */
+  shelf: string;
   shallows: string;
+  reef: string;
   sand: string;
   grass: string;
   /** Clumps of trees: centre and radius. */
@@ -29,7 +40,7 @@ export type IslandArt = {
   /** The other towers' footprints (a circle when `r` is set). */
   lots: ArtLot[];
   /** The HQ: its footprint, its centre, and the middle of its front doors. */
-  hq: { points: string; x: number; y: number; door: { x: number; y: number } };
+  hq: { points: string; roof: string; x: number; y: number; reach: number; door: { x: number; y: number } };
 };
 
 const n = (v: number) => Math.round(v * 10) / 10;
@@ -81,6 +92,13 @@ function contour(height: number, grow = 0): string {
 
 const polygon = (points: readonly [number, number][]): string => points.map(([x, z]) => `${n(ax(x))},${n(ax(z))}`).join(" ");
 
+/** The same polygon pulled toward (cx, cz) by `scale`, world metres in. */
+const inset = (points: readonly [number, number][], cx: number, cz: number, scale: number): [number, number][] =>
+  points.map(([x, z]) => [cx + (x - cx) * scale, cz + (z - cz) * scale]);
+
+/** The largest distance from (cx, cz) to a corner, in drawing units. */
+const reachOf = (points: readonly [number, number][], cx: number, cz: number): number => n(Math.max(...points.map(([x, z]) => Math.hypot(x - cx, z - cz))) * ART_SCALE);
+
 function build(): IslandArt {
   // Woods: where the forest noise is high, on grass, clear of roads, towers and the plaza.
   const rng = mulberry32(90210);
@@ -108,7 +126,15 @@ function build(): IslandArt {
     const hw = lot.w / 2;
     const hd = lot.d / 2;
     const corners = ([[-hw, -hd], [hw, -hd], [hw, hd], [-hw, hd]] as const).map(([x, z]) => lotPoint(lot, x, z));
-    return { points: polygon(corners), cx: n(ax(lot.x)), cy: n(ax(lot.z)), r: lot.style === "round" ? n(hw * ART_SCALE) : null };
+    const round = lot.style === "round";
+    return {
+      points: polygon(corners),
+      roof: polygon(inset(corners, lot.x, lot.z, 0.7)),
+      cx: n(ax(lot.x)),
+      cy: n(ax(lot.z)),
+      r: round ? n(hw * ART_SCALE) : null,
+      reach: round ? n(hw * ART_SCALE) : reachOf(corners, lot.x, lot.z),
+    };
   });
 
   // The HQ's lowest plate: a square with its corners cut.
@@ -119,14 +145,23 @@ function build(): IslandArt {
   const [doorX, doorZ] = lotPoint(hqLot, 0, half);
 
   return {
+    shelf: contour(-7, 6),
     shallows: contour(-3.5, 4),
+    reef: contour(-1.2, 2),
     sand: contour(0.3),
     grass: contour(2.4),
     woods,
     roads,
     plaza: { x: n(ax(0)), y: n(ax(0)), r: n(PLAZA_RADIUS * ART_SCALE) },
     lots,
-    hq: { points: polygon(octagon), x: n(ax(hqLot.x)), y: n(ax(hqLot.z)), door: { x: n(ax(doorX)), y: n(ax(doorZ)) } },
+    hq: {
+      points: polygon(octagon),
+      roof: polygon(inset(octagon, hqLot.x, hqLot.z, 0.62)),
+      x: n(ax(hqLot.x)),
+      y: n(ax(hqLot.z)),
+      reach: reachOf(octagon, hqLot.x, hqLot.z),
+      door: { x: n(ax(doorX)), y: n(ax(doorZ)) },
+    },
   };
 }
 

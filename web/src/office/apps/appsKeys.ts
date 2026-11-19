@@ -1,7 +1,7 @@
 // Keys for the apps screens. The tablet has no Tab-key focus order (Tab closes it), so these
 // screens move focus with the arrows: up, down, left and right go to the nearest control in
 // that direction. Enter and Space press it, Delete removes the access in a focused cell, and
-// Esc leaves the Access screen. `Hub.tsx` offers every key press to `appsKey` first.
+// Esc leaves the Access screen or a connection's panel. `Hub.tsx` offers every key press to `appsKey` first.
 
 import { appsUi } from "./appsUi";
 
@@ -49,7 +49,11 @@ function controls(root: HTMLElement): HTMLElement[] {
 export function appsKey(e: KeyboardEvent, open: boolean, tab: string): boolean {
   if (!open || tab !== "settings" || e.metaKey || e.ctrlKey || e.altKey) return false;
   // The Access screen, when it is open, covers the settings (which stay mounted underneath).
-  const root = document.querySelector<HTMLElement>('[data-apps-keys="access"]') ?? document.querySelector<HTMLElement>("[data-apps-keys]");
+  // A connection's side panel covers the page in the same way.
+  const root =
+    document.querySelector<HTMLElement>('[data-apps-keys="access"]') ??
+    document.querySelector<HTMLElement>('[data-apps-keys="panel"]') ??
+    document.querySelector<HTMLElement>("[data-apps-keys]");
   if (!root) return false;
   const take = () => {
     e.preventDefault();
@@ -61,8 +65,9 @@ export function appsKey(e: KeyboardEvent, open: boolean, tab: string): boolean {
   const typing = isText(active);
 
   if (e.code === "Escape") {
-    if (root.dataset.appsKeys !== "access") return false;
-    appsUi.closeAccess();
+    if (root.dataset.appsKeys === "access") appsUi.closeAccess();
+    else if (root.dataset.appsKeys === "panel") appsUi.closePanel();
+    else return false;
     return take();
   }
   if ((e.code === "Backspace" || e.code === "Delete") && inside && !typing) {

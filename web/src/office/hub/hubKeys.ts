@@ -33,7 +33,7 @@ export function hubKey(i: HubKeyInput): { handled: boolean; action: HubKeyAction
   const none = { handled: false, action: null };
   const act = (action: HubKeyAction) => ({ handled: true, action });
   if (i.modified) return none;
-  const digit = /^Digit([1-6])$/.exec(i.code);
+  const digit = /^Digit([1-7])$/.exec(i.code);
   if (i.alt) return i.open && digit ? act({ kind: "tab", tab: HUB_TABS[Number(digit[1]) - 1] }) : none;
 
   if (!i.open) {

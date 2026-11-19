@@ -76,3 +76,35 @@ describe("conversations", () => {
     expect(filesOf(c)).toEqual(["/w/a.md"]);
   });
 });
+
+describe("agent.cleared", () => {
+  it("leaves an empty, loaded conversation and drops the agent's approvals", () => {
+    let s = applyEvent(INITIAL_STATE, { type: "agent.created", agent: agent("a") });
+    s = applyEvent(s, { type: "agent.message", agentId: "a", message: msg("m", "hi", 1) });
+    s = applyEvent(s, { type: "agent.activity", agentId: "a", activity: act("t", 2) });
+    s = applyEvent(s, { type: "approval.requested", approval: approval("p", "a") });
+    s = applyEvent(s, { type: "agent.cleared", agentId: "a" });
+    expect(s.conversations.a).toEqual({ messages: [], activities: [], loaded: true });
+    expect(s.approvals).toEqual([]);
+    expect(s.agents).toHaveLength(1);
+  });
+});
+
+describe("agent.options", () => {
+  it("keeps each agent's harness settings as reported", () => {
+    const options = [{ id: "model", name: "Model", description: "", category: "model", kind: "select" as const, value: "a", choices: [{ value: "a", name: "A", description: "", group: "" }] }];
+    let s = applyEvent(INITIAL_STATE, { type: "agent.options", agentId: "x", options });
+    expect(s.options.x[0].value).toBe("a");
+    s = applyEvent(s, { type: "agent.options", agentId: "x", options: [] });
+    expect(s.options.x).toEqual([]);
+  });
+});
+
+describe("agent.options with nothing known", () => {
+  it("forgets the agent's settings", () => {
+    let s = applyEvent(INITIAL_STATE, { type: "agent.options", agentId: "x", options: [] });
+    expect(s.options.x).toEqual([]);
+    s = applyEvent(s, { type: "agent.options", agentId: "x", options: null });
+    expect(s.options.x).toBeUndefined();
+  });
+});

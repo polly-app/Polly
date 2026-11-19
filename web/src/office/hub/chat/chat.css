@@ -771,3 +771,822 @@ li[data-state="done"] .ac-plan-mark {
     background: none;
   }
 }
+
+/* --- Clear chat: a header button that asks first --------------------------------------------- */
+.ac-clear {
+  position: relative;
+}
+.ac-clear > .hub-mic:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.ac-clear-ask {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  z-index: 20;
+  display: grid;
+  gap: 8px;
+  width: 280px;
+  padding: 14px;
+  border-radius: 14px;
+  background: var(--pf-card);
+  box-shadow: 0 2px 4px rgb(16 14 30 / 0.06), 0 16px 36px -12px rgb(16 14 30 / 0.3);
+  animation: ac-clear-in 0.16s var(--pf-ease);
+}
+.ac-clear-ask b {
+  font-size: 14px;
+  font-weight: 600;
+}
+.ac-clear-ask p {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--pf-muted);
+}
+.ac-clear-ask .ac-clear-failed {
+  color: var(--pf-bad);
+}
+.ac-clear-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 2px;
+}
+.ac-clear-actions button {
+  height: 32px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 8px;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.hub-root .ac-clear-go {
+  background: var(--pf-bad);
+  color: #fff;
+}
+.ac-clear-go:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--pf-bad) 88%, #000);
+}
+.ac-clear-go:disabled {
+  opacity: 0.6;
+}
+.hub-root .ac-clear-keep {
+  background: var(--pf-card-2);
+  color: var(--pf-ink);
+}
+@keyframes ac-clear-in {
+  from {
+    opacity: 0;
+    translate: 0 -4px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ac-clear-ask {
+    animation: none;
+  }
+}
+
+/* =============================================================================================
+   Chat, refined (2026-11-19): borderless like the rest of the tablet; the agent's setup in the
+   header; a calm "Thinking" line; icon actions on replies; a lighter composer. Last, so it wins.
+   ============================================================================================= */
+.ac-bar {
+  gap: 14px;
+  padding: 18px 24px 12px;
+  border-bottom: 0;
+}
+.ac-role {
+  box-shadow: none;
+}
+.ac-col {
+  gap: 16px;
+  padding: 18px 24px 22px;
+}
+
+/* Your messages. */
+.ac-user-bubble {
+  padding: 10px 14px;
+  border-radius: 18px 18px 6px 18px;
+  background: color-mix(in srgb, var(--pf-accent) 9%, var(--pf-card));
+  box-shadow: none;
+}
+
+/* The agent's replies: actions as quiet icons under the text, on hover. */
+.ac-reply-tools {
+  gap: 2px;
+  margin-left: -6px;
+}
+.ac-icon-btn {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity 0.15s, background-color 0.12s, color 0.12s;
+}
+.hub-root .ac-icon-btn {
+  color: var(--ac-faint);
+}
+.ac-reply:hover .ac-icon-btn,
+.ac-icon-btn[data-done],
+.ac-icon-btn:focus-visible {
+  opacity: 1;
+}
+.hub-root .ac-icon-btn:hover {
+  background: var(--ac-hover);
+  color: var(--pf-ink);
+}
+.hub-root .ac-icon-btn[data-done] {
+  color: var(--pf-good);
+}
+.ac-reply-tools .ac-time {
+  margin-left: 6px;
+}
+
+/* Steps: no hairline rail; detail in a fill. */
+.ac-steps-list {
+  border-left: 0;
+  margin-left: 12px;
+  padding-left: 10px;
+  background: linear-gradient(var(--ac-hover), var(--ac-hover)) 0 0 / 2px 100% no-repeat;
+}
+.ac-step-detail {
+  box-shadow: none;
+}
+
+/* Working: a soft mark and one calm word, aligned with the replies. */
+.ac-working {
+  gap: 10px;
+  padding: 2px 0;
+  font-size: 13.5px;
+}
+.ac-working-mark {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--pf-accent-soft);
+}
+.ac-working-mark .ac-spin {
+  width: 12px;
+  height: 12px;
+}
+
+/* The composer: a card standing off the page, a soft accent glow on focus, no ring. */
+.ac-composer {
+  padding: 12px 10px 8px 16px;
+  border-radius: 18px;
+  box-shadow: 0 1px 2px rgb(16 14 30 / 0.05), 0 8px 24px -10px rgb(16 14 30 / 0.18);
+}
+.ac-composer:focus-within {
+  box-shadow: 0 1px 2px rgb(16 14 30 / 0.05), 0 10px 30px -10px color-mix(in srgb, var(--pf-accent) 35%, transparent);
+}
+.ac-hint {
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+.ac-composer:focus-within .ac-hint {
+  opacity: 1;
+}
+.ac-hint kbd {
+  background: color-mix(in srgb, var(--pf-ink) 5%, transparent);
+}
+
+/* --- The agent's setup: harness, folder, model, mode ---------------------------------------- */
+/* The header button reads like the other header buttons (white, hairline), and says what runs the
+   agent: the harness's mark and name, then the model and the folder in a quieter ink. The panel is
+   a grouped settings list: each section one hairline card, rows split by hairlines. */
+.ac-who {
+  flex: 0 1 auto;
+}
+.ac-bar-actions {
+  margin-left: auto;
+}
+.ac-set {
+  position: relative;
+  flex: 0 1 auto;
+  min-width: 0;
+}
+.ac-set-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 380px;
+  height: 30px;
+  padding: 0 9px 0 6px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--pf-card);
+  box-shadow: var(--pf-btn-shadow);
+  font-size: 13px;
+  cursor: pointer;
+  transition: background-color 0.12s, box-shadow 0.12s;
+}
+.hub-root .ac-set-btn {
+  color: var(--pf-ink);
+}
+.ac-set-btn:hover {
+  background: var(--pf-card-2);
+}
+.ac-set-btn[aria-expanded="true"] {
+  box-shadow: 0 0 0 1px var(--hub-edge, var(--pf-line-strong)), 0 0 0 4px color-mix(in srgb, var(--pf-accent) 12%, transparent);
+}
+.ac-set-btn-h {
+  flex: none;
+  font-weight: 600;
+}
+.ac-set-btn-m {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--ac-dim);
+  font-weight: 500;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.ac-set-sep {
+  flex: none;
+  width: 1px;
+  height: 14px;
+  background: var(--hub-edge, var(--pf-line-strong));
+}
+.ac-set-btn > svg,
+.ac-set-fold-ico {
+  flex: none;
+  fill: none;
+  stroke: var(--ac-dim);
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.ac-set-fold {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+}
+
+/* A harness's mark: its colour and initial, in a rounded square. */
+.ac-mark {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 5px;
+  background: var(--mark, var(--pf-ink));
+  box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.08);
+  color: #fff;
+  font: 700 10.5px/1 var(--pf-font);
+  letter-spacing: -0.02em;
+}
+.ac-mark.is-lg {
+  width: 32px;
+  height: 32px;
+  border-radius: 9px;
+  font-size: 15px;
+}
+.ac-mark.is-off {
+  background: color-mix(in srgb, var(--pf-ink) 10%, transparent);
+  box-shadow: none;
+  color: var(--ac-faint);
+}
+
+.ac-set-panel {
+  position: absolute;
+  top: calc(100% + 8px);
+  left: 0;
+  z-index: 25;
+  display: grid;
+  gap: 18px;
+  width: 372px;
+  max-height: min(72vh, 620px);
+  overflow-y: auto;
+  padding: 16px 16px 18px;
+  border-radius: 14px;
+  background: var(--pf-card);
+  box-shadow: 0 0 0 1px var(--hub-edge, var(--pf-line)), 0 2px 4px rgb(16 14 30 / 0.05), 0 24px 48px -18px rgb(16 14 30 / 0.34);
+  animation: ac-clear-in 0.16s var(--pf-ease);
+}
+.ac-set-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--hub-edge, var(--pf-line));
+}
+.ac-set-head > div {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+.ac-set-head b {
+  font-size: 14.5px;
+  font-weight: 650;
+}
+.ac-set-head span {
+  font-size: 12px;
+  color: var(--ac-dim);
+}
+.ac-set-panel section {
+  display: grid;
+  gap: 7px;
+}
+.ac-set-panel h5 {
+  margin: 0;
+  padding: 0 2px;
+  font: 600 11px/1 var(--pf-font);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--ac-faint);
+}
+
+/* One section's rows, on a hairline card. */
+.ac-set-group {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  list-style: none;
+  border-radius: 11px;
+  background: var(--pf-card);
+  box-shadow: 0 0 0 1px var(--hub-edge, var(--pf-line));
+}
+.ac-set-group > * + * {
+  border-top: 1px solid var(--hub-edge, var(--pf-line));
+}
+.ac-set-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 40px;
+  padding: 0 12px;
+  border: 0;
+  background: transparent;
+  font-size: 13px;
+  text-align: left;
+}
+.hub-root .ac-set-row {
+  color: var(--pf-ink);
+}
+button.ac-set-row {
+  cursor: pointer;
+}
+button.ac-set-row:hover:not(:disabled) {
+  background: var(--ac-hover);
+}
+button.ac-set-row:disabled {
+  cursor: default;
+}
+.ac-set-row[aria-pressed="true"] {
+  font-weight: 600;
+}
+.ac-set-row:disabled:not([aria-pressed="true"]) .ac-set-hname {
+  color: var(--ac-faint);
+}
+.ac-set-radio {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  box-sizing: border-box;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1.5px var(--hub-edge, var(--pf-line-strong));
+}
+[aria-pressed="true"] > .ac-set-radio {
+  box-shadow: inset 0 0 0 5px var(--pf-accent);
+}
+.ac-set-hname {
+  flex: 1;
+  min-width: 0;
+}
+.ac-set-tag {
+  flex: none;
+  font-size: 11.5px;
+  font-weight: 500;
+  color: var(--ac-faint);
+}
+.ac-set-tag.is-on {
+  color: var(--pf-accent);
+  font-weight: 600;
+}
+.hub-root .ac-set-row.is-more {
+  min-height: 36px;
+  color: var(--ac-dim);
+  font-size: 12.5px;
+}
+.ac-set-row.is-more svg {
+  margin-left: auto;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* A setting: its name (and the harness's note on it) left, the control right. */
+.ac-set-row.is-field {
+  justify-content: space-between;
+  gap: 14px;
+  min-height: 52px;
+  padding: 8px 10px 8px 12px;
+}
+.ac-set-row.is-field[data-kind="boolean"] {
+  min-height: 44px;
+}
+.ac-set-label {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.ac-set-label b {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.ac-set-label small {
+  font-size: 11.5px;
+  line-height: 1.35;
+  color: var(--ac-faint);
+}
+.ac-set-row select {
+  flex: none;
+  width: 168px;
+  height: 32px;
+  padding: 0 28px 0 10px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--pf-card-2)
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M4.5 6.5 8 10l3.5-3.5' fill='none' stroke='%236c6979' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")
+    no-repeat right 8px center / 13px;
+  color: var(--pf-ink);
+  font: 500 12.5px/1 var(--pf-font);
+  text-overflow: ellipsis;
+  appearance: none;
+  -webkit-appearance: none;
+  cursor: pointer;
+}
+.ac-set-row select:hover:not(:disabled) {
+  background-color: color-mix(in srgb, var(--pf-ink) 7%, var(--pf-card-2));
+}
+.ac-set-row select:focus {
+  outline: none;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--pf-accent) 18%, transparent);
+}
+.ac-set-row select:disabled {
+  opacity: 0.6;
+}
+.ac-set-row input[type="checkbox"] {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  accent-color: var(--pf-accent);
+}
+
+/* The folder section holds the shared folder field on the same hairline card. */
+.ac-set-group.is-folder {
+  padding: 10px;
+  overflow: visible;
+}
+.ac-set-group.is-folder .fold-row {
+  padding: 2px 0 2px 2px;
+  box-shadow: none;
+  background: transparent;
+}
+
+.ac-set-foot {
+  margin: 0;
+  padding: 0 2px;
+  font-size: 11.5px;
+  line-height: 1.45;
+  color: var(--ac-faint);
+}
+.ac-set-note {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+  padding: 12px;
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--ac-dim);
+}
+.ac-set-note.is-bad {
+  color: var(--pf-bad);
+}
+.ac-set-confirm {
+  display: grid;
+  gap: 10px;
+  padding: 12px;
+  border-radius: 11px;
+  background: color-mix(in srgb, var(--pf-warn) 8%, var(--pf-card));
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--pf-warn) 22%, transparent);
+}
+.ac-set-confirm p {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.45;
+}
+.ac-set-confirm div {
+  display: flex;
+  gap: 8px;
+}
+.ac-set-confirm button,
+.ac-set-retry {
+  height: 30px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 8px;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.hub-root .ac-set-go {
+  background: var(--pf-accent);
+  color: var(--pf-cta-ink);
+}
+.ac-set-go:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.hub-root .ac-set-keep,
+.hub-root .ac-set-retry {
+  background: var(--pf-card);
+  color: var(--pf-ink);
+  box-shadow: var(--pf-btn-shadow);
+}
+@media (prefers-reduced-motion: reduce) {
+  .ac-set-panel {
+    animation: none;
+  }
+}
+
+/* =============================================================================================
+   Chat, redesigned (2026-11-19, with the tablet's Home): the same warm wash; a new chat puts the
+   agent's portrait, a greeting, the composer and suggestion cards together in the middle; in a
+   conversation each of the agent's turns opens with its face and name; Talk sits in the
+   composer beside a dark send button. Last, so it wins.
+   ============================================================================================= */
+.ac {
+  isolation: isolate;
+}
+/* The wash (glow colours from shell.css): soft in a conversation, full on a new chat. */
+.ac::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: radial-gradient(55% 62% at 100% 100%, var(--hub-glow-a, transparent), transparent 72%),
+    radial-gradient(42% 55% at 80% 78%, var(--hub-glow-b, transparent), transparent 72%),
+    radial-gradient(40% 48% at 0% 100%, var(--hub-glow-c, transparent), transparent 72%),
+    radial-gradient(48% 40% at 92% 0%, var(--hub-glow-d, transparent), transparent 72%);
+  opacity: 0.45;
+  pointer-events: none;
+  transition: opacity 0.4s var(--pf-ease);
+}
+.ac[data-fresh]::before {
+  opacity: 1;
+}
+.ac[data-fresh]::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background-image: radial-gradient(var(--hub-dot, transparent) 1px, transparent 1.5px);
+  background-size: 9px 9px;
+  -webkit-mask: radial-gradient(30% 38% at 100% 88%, #000, transparent 75%), radial-gradient(22% 34% at 0% 72%, #000, transparent 75%);
+  mask: radial-gradient(30% 38% at 100% 88%, #000, transparent 75%), radial-gradient(22% 34% at 0% 72%, #000, transparent 75%);
+  pointer-events: none;
+}
+
+/* Header: who, their setup, then a few quiet buttons. */
+.ac-bar {
+  gap: 12px;
+  padding: 14px 14px 10px 20px;
+}
+.ac-bar .hub-face {
+  --face: 42px;
+  width: 42px;
+  height: 42px;
+}
+.ac-name {
+  font-size: 15.5px;
+}
+.ac-bar-actions {
+  gap: 8px;
+}
+.ac-bar :is(.ac-set-btn, .ac-bar-actions .hub-mic) {
+  height: 34px;
+  border-radius: 10px;
+  box-shadow: var(--hub-chip-shadow, var(--pf-btn-shadow));
+}
+.ac-bar .ac-set-btn {
+  padding: 0 10px 0 9px;
+}
+.ac-bar-actions .hub-mic {
+  padding: 0 12px;
+}
+
+/* A new chat: everything in the middle. */
+.ac[data-fresh] .ac-scroll {
+  display: grid;
+}
+.ac[data-fresh] .ac-col {
+  justify-content: center;
+  width: 100%;
+  min-height: 100%;
+  box-sizing: border-box;
+  padding-bottom: 48px;
+}
+.ac .ac-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0;
+  width: 100%;
+  max-width: none;
+  margin: 0;
+}
+.ac-empty > .hub-face {
+  margin-bottom: 18px;
+}
+.ac .ac-empty h2 {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  font: 650 28px/1.15 var(--pf-display);
+  letter-spacing: -0.03em;
+}
+.ac-empty h2 span {
+  justify-self: center;
+  max-width: 440px;
+  font: 400 14.5px/1.45 var(--pf-font);
+  letter-spacing: 0;
+  color: var(--ac-dim);
+}
+.ac-empty-compose {
+  width: 100%;
+  margin-top: 26px;
+  text-align: left;
+}
+.ac-empty-compose .ac-composer textarea {
+  min-height: 52px;
+}
+
+/* Suggestions: cards with an icon, the ask, and an "Ask" strip (Orbix). */
+.ac .ac-suggest {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 10px;
+  width: 100%;
+  margin-top: 12px;
+}
+.ac .ac-suggest button {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-areas: "icon text" "go go";
+  align-items: center;
+  gap: 12px 10px;
+  height: auto;
+  padding: 12px 14px 0;
+  overflow: hidden;
+  border: 0;
+  border-radius: 14px;
+  background: var(--pf-card);
+  box-shadow: 0 1px 2px rgb(16 14 30 / 0.05), 0 4px 12px -6px rgb(16 14 30 / 0.12);
+  text-align: left;
+  font: 500 13px/1.35 var(--pf-font);
+  transition: transform 0.15s var(--pf-ease), box-shadow 0.15s;
+}
+.ac .ac-suggest button:hover {
+  background: var(--pf-card);
+  transform: translateY(-2px);
+  box-shadow: var(--hub-lift-shadow, var(--pf-card-shadow));
+}
+.ac-suggest-icon {
+  grid-area: icon;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--pf-accent) 11%, transparent);
+  color: var(--pf-accent);
+}
+.ac-suggest-icon .ac-glyph {
+  width: 15px;
+  height: 15px;
+}
+.ac-suggest-text {
+  grid-area: text;
+}
+.ac-suggest-go {
+  grid-area: go;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 0 -14px;
+  padding: 8px 14px;
+  background: var(--hub-well, var(--pf-card-2));
+  color: var(--ac-dim);
+  font-size: 12px;
+  font-weight: 500;
+}
+.ac-suggest button:hover .ac-suggest-go {
+  color: var(--pf-ink);
+}
+
+/* In a conversation: the agent's face and name open each of its turns. */
+.ac-turn {
+  display: grid;
+  gap: 8px;
+}
+.ac-turn-who {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 4px;
+  font: 600 13px/1 var(--pf-font);
+}
+.ac-turn-who .hub-face {
+  --face: 22px;
+  width: 22px;
+  height: 22px;
+}
+.ac-turn[data-kind="user"] + .ac-turn:not([data-kind="user"]) .ac-turn-who {
+  margin-top: 10px;
+}
+.ac-user-bubble {
+  padding: 10px 15px;
+  background: var(--pf-card);
+  box-shadow: 0 1px 2px rgb(16 14 30 / 0.06), 0 4px 12px -6px rgb(16 14 30 / 0.12);
+}
+.ac-reply .ac-md {
+  font-size: 14.5px;
+}
+
+/* The composer: a white card, a dark send button, Talk beside it. */
+.ac-foot {
+  padding: 0 24px 18px;
+}
+.ac .ac-composer {
+  gap: 8px;
+  padding: 14px 10px 10px 16px;
+  border-radius: 20px;
+  background: var(--pf-card);
+  box-shadow: 0 1px 2px rgb(16 14 30 / 0.06), 0 10px 28px -12px rgb(16 14 30 / 0.2);
+}
+.ac .ac-composer:focus-within {
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--pf-accent) 35%, transparent), 0 10px 28px -12px rgb(16 14 30 / 0.2);
+}
+.hub-screen .ac .ac-composer textarea {
+  font-size: 15px;
+}
+.ac-composer .hub-mic {
+  height: 36px;
+  padding: 0 12px;
+  border-radius: 11px;
+  background: var(--hub-well, var(--pf-card-2));
+  box-shadow: none;
+}
+.ac-composer .hub-mic:hover {
+  background: color-mix(in srgb, var(--pf-ink) 8%, var(--hub-well, var(--pf-card-2)));
+}
+.ac .ac-round {
+  width: 36px;
+  height: 36px;
+  border-radius: 11px;
+}
+.hub-root .ac .ac-round.is-send {
+  background: var(--pf-ink);
+  box-shadow: 0 1px 2px rgb(16 14 30 / 0.2), inset 0 1px 0 rgb(255 255 255 / 0.12);
+  color: var(--pf-card);
+}
+.hub-root .ac .ac-round.is-send:disabled {
+  background: var(--pf-ink);
+  color: var(--pf-card);
+  opacity: 0.25;
+}
+.ac .ac-round.is-send:hover:not(:disabled) {
+  transform: translateY(-1px);
+}
+
+[data-theme="halloween"] .ac :is(.ac-composer, .ac-user-bubble, .ac-suggest button) {
+  background: var(--pf-card-2);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ac::before,
+  .ac .ac-suggest button {
+    transition: none;
+  }
+}

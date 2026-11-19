@@ -7,7 +7,8 @@ import { sayWhy } from "./computerApi";
 import { computerStore, useComputers } from "./computerStore";
 import type { DaytonaKeyStatus } from "./types";
 
-export function DaytonaKeyField() {
+/** `bare`: just the form and its status line, for a panel that has its own title. */
+export function DaytonaKeyField({ bare = false }: { bare?: boolean } = {}) {
   const hub = useHub();
   const { link, online } = useComputers();
   const [status, setStatus] = useState<DaytonaKeyStatus | null>(null);
@@ -40,12 +41,13 @@ export function DaytonaKeyField() {
     }
   };
 
+  const Wrap = bare ? "div" : "section";
   return (
-    <section>
-      <h3>Computers</h3>
+    <Wrap className={bare ? "dt-key" : undefined}>
+      {!bare && <h3>Computers</h3>}
       <p>
-        Each agent can have its own computer: a private Daytona sandbox with a browser you can watch and take over. Paste a Daytona API key here (from app.daytona.io, under Keys).
-        It is stored on this Mac in your Polly app-support folder and is never shown again.
+        {bare ? "" : "Each agent can have its own computer: a private Daytona sandbox with a browser you can watch and take over. "}
+        Paste a Daytona API key here (from app.daytona.io, under Keys). It is stored on this Mac in your Polly app-support folder and is never shown again.
       </p>
       {demo && <p className="hub-error">This is the built-in demo: there is no backend to keep a key or run a computer.</p>}
       <form
@@ -90,6 +92,6 @@ export function DaytonaKeyField() {
                 : "No key yet. Agents cannot start a computer until one is set."}{" "}
         {note}
       </p>
-    </section>
+    </Wrap>
   );
 }

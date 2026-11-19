@@ -280,14 +280,6 @@
   font-weight: 600;
   font-size: 15px;
 }
-.staff-name i,
-.chat-harness {
-  display: inline-block;
-  width: 9px;
-  height: 9px;
-  border-radius: 50%;
-  box-shadow: 0 0 0 2px var(--pf-card);
-}
 .staff-line {
   overflow: hidden;
   color: var(--ag-dim);

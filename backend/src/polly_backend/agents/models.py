@@ -53,6 +53,14 @@ class AgentRecord(Wire):
     current_task: str = ""
     # Additive: why the agent is stuck or offline, in words the user can act on.
     state_detail: str = ""
+    # Additive: the user's choices among the harness's session options (model, reasoning level,
+    # mode...), by option id. Applied whenever a session starts; cleared when the harness changes.
+    options: dict[str, str | bool] = Field(default_factory=dict)
+    # Additive: the folder the user chose for the agent to work in, or "" for its own folder
+    # (a folder of its own in Polly's data folder).
+    folder: str = ""
+    # Additive, live (not saved): the folder the agent works in now, whichever it is.
+    work_folder: str = ""
 
 
 class CreateAgent(Wire):
@@ -65,15 +73,65 @@ class CreateAgent(Wire):
     team_id: str | None = None
     department_id: str | None = None
     desk: Desk | None = None
+    # A folder to work in; "" for a folder of its own; left out for the default in Settings.
+    folder: str | None = None
 
 
 class UpdateAgent(Wire):
     name: str | None = Field(default=None, min_length=1, max_length=60)
+    # A new harness starts a new session; the conversation stays, the option choices are cleared.
+    harness: str | None = None
     appearance: str | None = None
     instructions: str | None = Field(default=None, max_length=20000)
     role: Role | None = None
     team_id: str | None = None
     desk: Desk | None = None
+    # A new folder ("" for the agent's own) starts a new session there; the conversation stays.
+    folder: str | None = None
+
+
+class FolderSettings(Wire):
+    """Where new agents work, and the folders chosen lately (newest first)."""
+
+    default_folder: str = ""
+    recent_folders: list[str] = Field(default_factory=list)
+
+
+class SetDefaultFolder(Wire):
+    default_folder: str = ""
+
+
+class ConfigChoice(Wire):
+    value: str
+    name: str
+    description: str = ""
+    # The harness's own grouping of choices ("Anthropic", "OpenAI"), when it has one.
+    group: str = ""
+
+
+class ConfigOption(Wire):
+    """One of a session's settings, as the harness offers it over ACP: a model, a reasoning level,
+    a mode. `category` is ACP's hint (`model`, `thought_level`, `mode`, `model_config` or other)."""
+
+    id: str
+    name: str
+    description: str = ""
+    category: str = ""
+    kind: Literal["select", "boolean"] = "select"
+    value: str | bool
+    choices: list[ConfigChoice] = Field(default_factory=list)
+
+
+class AgentOptions(Wire):
+    """What `GET /agents/{id}/options` answers: the harness and its options for this agent."""
+
+    harness: str
+    # None: not known yet (no session has started since the backend did, and none was asked for).
+    options: list[ConfigOption] | None
+
+
+class SetOption(Wire):
+    value: str | bool
 
 
 class SendMessage(Wire):

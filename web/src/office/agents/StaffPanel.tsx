@@ -4,8 +4,9 @@
 import { type FormEvent, useEffect, useMemo, useState } from "react";
 import { INSTALLED_AVATARS, thumbUrl, avatarById } from "../characters/catalog";
 import { useCharacterState } from "../characters/store";
-import { agentStore, useAgentStore, useApprovals } from "./agentStore";
-import { harnessColor, STATE_LABEL } from "./labels";
+import { agentStore, useAgentStore, useApprovals, useFolders } from "./agentStore";
+import { FolderField } from "./FolderField";
+import { STATE_LABEL } from "./labels";
 import { tabletFocus } from "./tabletFocus";
 import { Face } from "../hub/Face";
 import type { AgentRecord, HarnessStatus } from "./types";
@@ -19,6 +20,10 @@ function HireForm({ harnesses, taken, onDone }: { harnesses: HarnessStatus[]; ta
   const [look, setLook] = useState(firstFree?.id ?? "");
   const [harness, setHarness] = useState("");
   const [instructions, setInstructions] = useState("");
+  const folders = useFolders();
+  // Starts at the default from Settings; "" is a folder of its own.
+  const [folder, setFolder] = useState<string | null>(null);
+  const chosenFolder = folder ?? folders?.defaultFolder ?? "";
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
 
@@ -32,7 +37,7 @@ function HireForm({ harnesses, taken, onDone }: { harnesses: HarnessStatus[]; ta
     setBusy(true);
     setError("");
     agentStore
-      .hire({ name: name.trim(), appearance: look, harness, instructions })
+      .hire({ name: name.trim(), appearance: look, harness, instructions, folder: chosenFolder })
       .then(onDone)
       .catch((err: unknown) => {
         setBusy(false);
@@ -76,6 +81,17 @@ function HireForm({ harnesses, taken, onDone }: { harnesses: HarnessStatus[]; ta
           ))}
         </select>
       </label>
+      <fieldset>
+        <legend>Works in</legend>
+        <FolderField
+          value={chosenFolder}
+          ownLabel="Its own folder"
+          ownHint="A folder Polly keeps for this agent"
+          recent={folders?.recentFolders}
+          prompt="Choose the folder this agent works in."
+          onChange={(next) => setFolder(next)}
+        />
+      </fieldset>
       <label>
         Instructions
         <textarea value={instructions} onChange={(e) => setInstructions(e.target.value)} rows={4} placeholder="What this agent is for, and how it should work." />
@@ -105,7 +121,6 @@ function Row({ agent, needs }: { agent: AgentRecord; needs: number }) {
         <Face avatar={avatarById(agent.appearance).id} size="lg" />
         <span className="staff-name">
           {agent.name}
-          <i style={{ background: harnessColor(agent.harness) }} />
         </span>
         <span className="staff-line">
           <b data-state={agent.state}>{needs > 0 ? `Needs you (${needs})` : STATE_LABEL[agent.state]}</b>

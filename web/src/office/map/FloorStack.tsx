@@ -17,7 +17,7 @@ export type DotHandlers = {
 };
 
 /** One agent's dot: a sticker face with its state sign, or a plain state sign on a crowded floor. */
-export function AgentDot({ dot, face, nav, going, style, handlers }: { dot: Dot; face: boolean; nav: string; going: boolean; style?: React.CSSProperties; handlers: DotHandlers }) {
+export function AgentDot({ dot, face, nav, going, lit = false, style, handlers }: { dot: Dot; face: boolean; nav: string; going: boolean; lit?: boolean; style?: React.CSSProperties; handlers: DotHandlers }) {
   const doing = (dot.ask ? `asks: ${dot.ask}` : dot.task).replace(/[.?!\s]+$/, "");
   const say = `${[dot.name, dot.role === dot.name ? "" : dot.role, STATE_SIGN[dot.state].label, doing].filter(Boolean).join(", ")}. ${dot.dimmed ? "Cannot go there." : "Go there."}`;
   return (
@@ -28,6 +28,7 @@ export function AgentDot({ dot, face, nav, going, style, handlers }: { dot: Dot;
       data-state={dot.state}
       data-dimmed={dot.dimmed || undefined}
       data-going={going || undefined}
+      data-lit={lit || undefined}
       data-nav={nav}
       data-agent={dot.agentId}
       tabIndex={-1}

@@ -150,6 +150,11 @@
 [data-theme="halloween"] .hub-screen {
   --hub-side-bg: var(--pf-card);
 }
+[data-theme="halloween"] .hub-screen.pf,
+[data-theme="halloween"] .hub-screen .pf,
+.pf[data-theme="halloween"] .hub-screen {
+  --hub-edge: rgb(255 255 255 / 0.12);
+}
 .hub-screen .hub-kbd {
   background: var(--pf-card-2);
   border: 0;
@@ -157,156 +162,6 @@
   color: var(--pf-muted);
 }
 
-/* Sidebar. */
-.hub-side {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  min-height: 0;
-  padding: 22px 12px 16px;
-  background: var(--hub-side-bg);
-  border-right: 1px solid var(--pf-line);
-}
-.hub-brand {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 0 8px 18px 4px;
-  font: 700 17px/1 var(--pf-display);
-  letter-spacing: -0.02em;
-  color: var(--pf-ink);
-}
-/* The app icon; its PNG carries the macOS icon grid's clear margin, so it is drawn larger. */
-.hub-brand img {
-  width: 40px;
-  height: 40px;
-  margin: -6px -4px -6px -4px;
-  user-select: none;
-  -webkit-user-drag: none;
-}
-.hub-tabs {
-  display: grid;
-  gap: 2px;
-}
-.hub-tab {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  height: 36px;
-  padding: 0 8px 0 10px;
-  border: 0;
-  border-radius: 8px;
-  background: transparent;
-  text-align: left;
-  font-weight: 500;
-  transition: background-color 0.12s var(--pf-ease), color 0.12s;
-}
-.hub-root .hub-tab {
-  color: var(--pf-muted);
-}
-.hub-tab svg {
-  flex: none;
-}
-.hub-tab-label {
-  flex: 1;
-  min-width: 0;
-}
-.hub-tab .hub-kbd {
-  opacity: 0;
-  transition: opacity 0.12s;
-}
-.hub-tab:hover {
-  background: color-mix(in srgb, var(--pf-ink) 5%, transparent);
-}
-.hub-root .hub-tab:hover {
-  color: var(--pf-ink);
-}
-.hub-tab:hover .hub-kbd,
-.hub-tab[aria-selected="true"] .hub-kbd {
-  opacity: 1;
-}
-.hub-root .hub-tab[aria-selected="true"] {
-  background: var(--pf-card);
-  box-shadow: var(--pf-btn-shadow);
-  color: var(--pf-ink);
-}
-.hub-tab[aria-selected="true"] svg {
-  color: var(--pf-accent);
-}
-.hub-side-foot {
-  margin-top: auto;
-  padding: 0 10px;
-}
-.hub-status {
-  margin: 0;
-  font-size: 12px;
-  color: var(--pf-muted);
-}
-.hub-status.is-warn {
-  color: var(--pf-warn);
-}
-
-/* Main: header and the scrolling body. */
-.hub-main {
-  display: grid;
-  grid-template-rows: auto minmax(0, 1fr);
-  min-width: 0;
-  min-height: 0;
-}
-.hub-bar {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 16px;
-  padding: 26px 32px 18px;
-}
-.hub-title {
-  min-width: 0;
-}
-.hub-h1 {
-  margin: 0;
-  font: 700 26px/1.15 var(--pf-display);
-  letter-spacing: -0.024em;
-  color: var(--pf-ink);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-/* Kept for anything still using the old class. */
-.hub-mega {
-  font-size: 26px;
-  color: var(--pf-ink);
-}
-.hub-sub {
-  margin: 6px 0 0;
-  font-size: 13.5px;
-  color: var(--pf-muted);
-}
-.hub-close {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  flex: none;
-  height: 32px;
-  padding: 0 8px 0 12px;
-  border: 0;
-  border-radius: 8px;
-  background: var(--pf-card);
-  box-shadow: var(--pf-btn-shadow);
-  font-weight: 500;
-  transition: background-color 0.12s;
-}
-.hub-root .hub-close {
-  color: var(--pf-ink);
-}
-.hub-close:hover {
-  background: var(--pf-card-2);
-}
-.hub-body {
-  min-height: 0;
-  overflow: auto;
-  padding: 0 32px 24px;
-}
 /* A chat fills the main column itself (header bar, scrolling column, composer). */
 .hub-main[data-chat] {
   grid-template-rows: minmax(0, 1fr);
@@ -411,85 +266,6 @@
   --edge: 2.5px;
 }
 
-/* --- People: one list, a row per person ------------------------------------------------------- */
-.hub-people {
-  display: grid;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  border-radius: var(--pf-r);
-  background: var(--pf-card);
-  box-shadow: var(--pf-card-shadow);
-  overflow: hidden;
-}
-.hub-people > li {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding-right: 14px;
-}
-.hub-people > li + li {
-  border-top: 1px solid var(--pf-line);
-}
-.hub-card {
-  display: grid;
-  grid-template-columns: 44px minmax(0, 1fr) auto;
-  grid-template-rows: auto auto;
-  column-gap: 14px;
-  row-gap: 3px;
-  align-items: center;
-  flex: 1;
-  min-width: 0;
-  box-sizing: border-box;
-  padding: 12px 8px 12px 16px;
-  border: 0;
-  border-radius: 0;
-  background: transparent;
-  text-align: left;
-  transition: background-color 0.12s;
-}
-.hub-root .hub-card {
-  color: var(--pf-ink);
-}
-.hub-people > li:hover {
-  background: color-mix(in srgb, var(--pf-ink) 3%, transparent);
-}
-.hub-card > .hub-face {
-  grid-row: 1 / 3;
-}
-.hub-card[data-state="needs_you"] .hub-card-task {
-  color: var(--pf-warn);
-}
-.hub-card-name {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-width: 0;
-  font-weight: 600;
-  font-size: 14.5px;
-  letter-spacing: -0.006em;
-}
-.hub-role {
-  padding: 2px 6px;
-  border-radius: 5px;
-  background: var(--pf-card-2);
-  box-shadow: inset 0 0 0 1px var(--pf-line);
-  color: var(--pf-muted);
-  font-size: 11px;
-  font-weight: 500;
-}
-.hub-card-task {
-  grid-column: 2 / 3;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: 13px;
-  color: var(--pf-muted);
-}
-.hub-card > .hub-state {
-  grid-row: 1 / 3;
-  grid-column: 3;
-}
 /* State: a word in a tinted badge. No dots. */
 .hub-state {
   --state: var(--pf-muted);
@@ -859,29 +635,7 @@
   font-size: 13px;
 }
 
-@media (max-width: 900px) {
-  .hub-screen {
-    grid-template-columns: 64px minmax(0, 1fr);
-  }
-  .hub-tab-label,
-  .hub-tab .hub-kbd,
-  .hub-side-foot {
-    display: none;
-  }
-  .hub-brand {
-    padding: 0 0 14px;
-    justify-content: center;
-    font-size: 0;
-  }
-  .hub-tab {
-    justify-content: center;
-    padding: 0;
-  }
-}
-
 @media (prefers-reduced-motion: reduce) {
-  .hub-card,
-  .hub-tab,
   .hub-close,
   .hub-option,
   .hub-screen input,
@@ -889,3 +643,81 @@
     transition: none;
   }
 }
+
+/* =============================================================================================
+   Borderless (2026-11-19): no hairline edges on the tablet's parts. Every edge in the tablet is
+   drawn with --pf-line, so it goes transparent here; cards and buttons stand off the page with
+   soft shadows instead, and wells and inputs with a fill. Focus rings stay (keyboard use).
+   ============================================================================================= */
+.hub-screen.pf,
+.hub-screen .pf {
+  /* The few edges the tablet does keep (the sidebar's, the setup panel's grouped lists) use this
+     token instead, so they stay when every other hairline is gone. */
+  --hub-edge: rgb(23 21 31 / 0.1);
+  --pf-line: transparent;
+  --pf-line-strong: transparent;
+  --pf-card-shadow: 0 1px 2px rgb(16 14 30 / 0.04), 0 6px 16px -6px rgb(16 14 30 / 0.09), 0 18px 36px -22px rgb(16 14 30 / 0.16);
+  --pf-btn-shadow: 0 1px 2px rgb(16 14 30 / 0.07), 0 3px 8px -3px rgb(16 14 30 / 0.1);
+  --pf-well-shadow: none;
+}
+/* Tinted boxes keep their tint, not a ring. */
+.hub-screen :is(.hub-error, .hub-waiting, .ac-user-bubble, .ac-banner) {
+  box-shadow: none;
+}
+.hub-screen .ac-ask {
+  box-shadow: var(--pf-card-shadow);
+  background: color-mix(in srgb, var(--pf-warn) 5%, var(--pf-card));
+}
+/* Parts that were a white box with only a hairline: now a fill. */
+.hub-screen .map-stepper {
+  box-shadow: none;
+  gap: 2px;
+}
+.hub-screen .map-stepper button {
+  background: var(--pf-card-2);
+  border-radius: 7px;
+}
+.hub-screen .map-stepper button + button {
+  border-left: 0;
+}
+.hub-screen .map-stepper button:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--pf-ink) 8%, var(--pf-card-2));
+}
+.hub-screen .map-filters button {
+  background: var(--pf-card-2);
+  box-shadow: none;
+}
+.hub-screen .map-filters button:hover {
+  background: color-mix(in srgb, var(--pf-ink) 7%, var(--pf-card-2));
+}
+.hub-screen .map-find {
+  box-shadow: var(--pf-btn-shadow);
+}
+.hub-screen .map-canvas-head {
+  border-bottom: 0;
+}
+.hub-screen .map-stats {
+  gap: 0;
+}
+.hub-screen .map-stats > div + div {
+  border-left: 0;
+}
+.hub-screen .fp-tag,
+.hub-screen .mv-scale {
+  box-shadow: 0 1px 2px rgb(16 14 30 / 0.08), 0 3px 8px -4px rgb(16 14 30 / 0.12);
+}
+/* Lists lose their dividers: rows get a little more air and a rounded hover. */
+.hub-screen :is(.map-floors, .map-people) {
+  padding: 4px;
+  gap: 2px;
+}
+.hub-screen :is(.map-floor-row, .map-person) {
+  border-radius: 9px;
+}
+.hub-screen .map-floor-row[data-selected]::before {
+  top: 10px;
+  bottom: 10px;
+  left: 1px;
+}
+
+/* The shell (canvas, sidebar card, main card, Home, People cards) is in shell.css. */

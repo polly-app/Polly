@@ -3,6 +3,9 @@ handed in `new_session`, over real stdio, the way a harness would.
 
 - "hire ..."   -> calls `hire_agent`, then says who was hired.
 - "remove ID"  -> asks permission for `remove_agent`, and calls it if allowed.
+
+It offers session settings like a real harness: a model and a reasoning level as config options
+(the models in two groups), and two session modes.
 """
 
 import asyncio
@@ -47,10 +50,52 @@ class Mcp:
         return text if result.get("isError") else json.loads(text)
 
 
+MODELS = {"Fast": [("swift-1", "Swift 1")], "Deep": [("sage-2", "Sage 2"), ("sage-3", "Sage 3")]}
+EFFORTS = ["low", "medium", "high"]
+
+
 class FakeAgent(acp.Agent):
     def __init__(self) -> None:
         self.conn: Any = None
         self.mcp: Mcp | None = None
+        self.model = "swift-1"
+        self.effort = "medium"
+        self.mode = "build"
+        self.cwd = ""
+
+    def _options(self) -> list[Any]:
+        return [
+            schema.SessionConfigOptionSelect(
+                id="model",
+                name="Model",
+                category="model",
+                current_value=self.model,
+                options=[
+                    schema.SessionConfigSelectGroup(
+                        group=group.lower(), name=group, options=[schema.SessionConfigSelectOption(value=v, name=n) for v, n in items]
+                    )
+                    for group, items in MODELS.items()
+                ],
+            ),
+            schema.SessionConfigOptionSelect(
+                id="effort",
+                name="Reasoning effort",
+                category="thought_level",
+                current_value=self.effort,
+                options=[schema.SessionConfigSelectOption(value=e, name=e.title()) for e in EFFORTS],
+            ),
+        ]
+
+    async def set_config_option(self, config_id: str, session_id: str, value: Any, **kwargs: Any) -> schema.SetSessionConfigOptionResponse:
+        if config_id == "model":
+            self.model = value
+        elif config_id == "effort":
+            self.effort = value
+        return schema.SetSessionConfigOptionResponse(config_options=self._options())
+
+    async def set_session_mode(self, session_id: str, mode_id: str, **kwargs: Any) -> schema.SetSessionModeResponse:
+        self.mode = mode_id
+        return schema.SetSessionModeResponse()
 
     def on_connect(self, conn: Any) -> None:
         self.conn = conn
@@ -62,7 +107,15 @@ class FakeAgent(acp.Agent):
         self, cwd: str, mcp_servers: Any = None, **kwargs: Any
     ) -> schema.NewSessionResponse:
         self.mcp = Mcp(mcp_servers[0]) if mcp_servers else None
-        return schema.NewSessionResponse(session_id="s1")
+        self.cwd = cwd
+        return schema.NewSessionResponse(
+            session_id="s1",
+            config_options=self._options(),
+            modes=schema.SessionModeState(
+                current_mode_id=self.mode,
+                available_modes=[schema.SessionMode(id="plan", name="Plan"), schema.SessionMode(id="build", name="Build")],
+            ),
+        )
 
     async def _say(self, session_id: str, text: str) -> None:
         await self.conn.session_update(
@@ -76,7 +129,10 @@ class FakeAgent(acp.Agent):
     async def prompt(self, session_id: str, prompt: Any, **kwargs: Any) -> schema.PromptResponse:
         text = " ".join(getattr(block, "text", "") for block in prompt)
         said = text.rsplit("The user says:", 1)[-1].strip()
-        if self.mcp is None:
+        if said == "where are you":
+            # The folder the session was opened in, and the one the process runs in.
+            await self._say(session_id, f"In {self.cwd} | {os.getcwd()}")
+        elif self.mcp is None:
             await self._say(session_id, f"Done: {said}")
         elif said.startswith("hire"):
             await self.conn.session_update(

@@ -4,11 +4,15 @@ from fastapi import APIRouter, HTTPException, Response, status
 
 from .manager import AgentManager, BadRequest, Conflict, NotFound
 from .models import (
+    AgentOptions,
     AgentRecord,
     CreateAgent,
     Decide,
+    FolderSettings,
     Message,
     SendMessage,
+    SetDefaultFolder,
+    SetOption,
     Transcript,
     UpdateAgent,
 )
@@ -34,11 +38,53 @@ def build_router(manager: AgentManager) -> APIRouter:
             raise HTTPException(status.HTTP_409_CONFLICT, str(e)) from e
 
     @router.patch("/agents/{agent_id}", response_model_by_alias=True)
-    def update_agent(agent_id: str, body: UpdateAgent) -> AgentRecord:
+    async def update_agent(agent_id: str, body: UpdateAgent) -> AgentRecord:
         try:
+            if body.harness is not None:
+                await manager.change_harness(agent_id, body.harness)
+            if body.folder is not None:
+                await manager.change_folder(agent_id, body.folder)
             return manager.update(agent_id, body)
         except NotFound as e:
             raise missing(e) from e
+        except BadRequest as e:
+            raise HTTPException(status.HTTP_400_BAD_REQUEST, str(e)) from e
+        except Conflict as e:
+            raise HTTPException(status.HTTP_409_CONFLICT, str(e)) from e
+
+    @router.get("/settings/folders", response_model_by_alias=True)
+    def folder_settings() -> FolderSettings:
+        """Where new agents work (`defaultFolder`, "" for a folder of their own) and the folders
+        chosen lately, for quick picks."""
+        return manager.folder_settings()
+
+    @router.put("/settings/folders", response_model_by_alias=True)
+    def set_default_folder(body: SetDefaultFolder) -> FolderSettings:
+        try:
+            return manager.set_default_folder(body.default_folder)
+        except BadRequest as e:
+            raise HTTPException(status.HTTP_400_BAD_REQUEST, str(e)) from e
+
+    @router.get("/agents/{agent_id}/options", response_model_by_alias=True)
+    async def agent_options(agent_id: str, start: bool = True) -> AgentOptions:
+        """The model, reasoning level, mode and other settings the agent's harness offers. Starts
+        the agent's session when it is not running, so the first call can take a few seconds;
+        `?start=false` answers at once with the last ones seen (or null)."""
+        try:
+            return await manager.options(agent_id, start)
+        except NotFound as e:
+            raise missing(e) from e
+        except BadRequest as e:
+            raise HTTPException(status.HTTP_400_BAD_REQUEST, str(e)) from e
+
+    @router.put("/agents/{agent_id}/options/{option_id}", response_model_by_alias=True)
+    async def set_agent_option(agent_id: str, option_id: str, body: SetOption) -> AgentOptions:
+        try:
+            return await manager.set_option(agent_id, option_id, body.value)
+        except NotFound as e:
+            raise missing(e) from e
+        except BadRequest as e:
+            raise HTTPException(status.HTTP_400_BAD_REQUEST, str(e)) from e
 
     @router.delete("/agents/{agent_id}", status_code=status.HTTP_204_NO_CONTENT)
     async def delete_agent(agent_id: str) -> Response:
@@ -65,6 +111,15 @@ def build_router(manager: AgentManager) -> APIRouter:
             return manager.transcript(agent_id).messages
         except NotFound as e:
             raise missing(e) from e
+
+    @router.delete("/agents/{agent_id}/messages")
+    async def clear_messages(agent_id: str) -> dict:
+        """Clears the conversation: the agent forgets it and starts fresh with the next message."""
+        try:
+            await manager.clear(agent_id)
+        except NotFound as e:
+            raise missing(e) from e
+        return {"cleared": True}
 
     @router.post("/agents/{agent_id}/messages", status_code=status.HTTP_202_ACCEPTED)
     async def send_message(agent_id: str, body: SendMessage) -> dict:

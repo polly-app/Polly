@@ -21,12 +21,6 @@
   user-select: none;
   -webkit-user-select: none;
 }
-.agent-tag-harness {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  box-shadow: 0 0 0 2px var(--polly-white);
-}
 .agent-tag-status {
   display: inline-flex;
   align-items: center;

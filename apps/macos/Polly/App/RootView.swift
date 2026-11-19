@@ -1,7 +1,8 @@
 import SwiftUI
 
-/// The window: the current page edge to edge, under a see-through toolbar holding the wordmark,
-/// the section tabs and the status chip. No sidebar: the office gets the whole window.
+/// The window: the current page edge to edge, under a see-through toolbar holding the wordmark
+/// and the status chip. No sidebar or tabs: the office gets the whole window; the other sections
+/// are in the Go menu (⌘1 to ⌘5).
 struct RootView: View {
     @Environment(AppState.self) private var app
 
@@ -16,11 +17,6 @@ struct RootView: View {
                         .frame(height: 20)
                         .padding(.horizontal, 6)
                         .accessibilityLabel("Polly")
-                }
-                .sharedBackgroundVisibility(.hidden)
-
-                ToolbarItem(placement: .principal) {
-                    TabPill()
                 }
                 .sharedBackgroundVisibility(.hidden)
 

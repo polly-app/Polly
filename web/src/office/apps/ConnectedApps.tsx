@@ -55,6 +55,75 @@ export function SignInLinks({ app }: { app: App }) {
   );
 }
 
+/** What can be done with an app right now: connect, finish signing in, retry, or disconnect (asked twice). */
+export function AppActions({ app, people, canLink, busy }: { app: App; people: number; canLink: boolean; busy: boolean }) {
+  const [confirming, setConfirming] = useState(false);
+  if (app.state === "linked") {
+    return confirming ? (
+      <div className="apps-confirm">
+        <p>
+          Disconnect {app.name}? {people === 0 ? "Nobody has access to it yet." : people === 1 ? "One person loses access to it." : `${people} people lose access to it.`}
+        </p>
+        <div className="apps-row-actions">
+          <button
+            type="button"
+            className="apps-btn is-danger"
+            disabled={busy}
+            onClick={() => {
+              setConfirming(false);
+              void appsStore.unlink(app.slug);
+            }}
+          >
+            Disconnect
+          </button>
+          <button type="button" className="apps-btn" onClick={() => setConfirming(false)}>
+            Keep
+          </button>
+        </div>
+      </div>
+    ) : (
+      <div className="apps-row-actions">
+        <button type="button" className="apps-btn" disabled={busy} aria-label={`Disconnect ${app.name}`} onClick={() => setConfirming(true)}>
+          {busy ? "Disconnecting…" : "Disconnect"}
+        </button>
+      </div>
+    );
+  }
+  return (
+    <div className="apps-row-actions">
+      {app.state === "not_linked" && (
+        <button
+          type="button"
+          className="apps-btn is-go"
+          disabled={busy || !canLink}
+          title={canLink ? undefined : "Add a Composio key first"}
+          onClick={() => void appsStore.link(app.slug)}
+        >
+          {busy ? "Starting…" : `Connect ${app.name}`}
+        </button>
+      )}
+      {app.state === "linking" && (
+        <>
+          <SignInLinks app={app} />
+          <button type="button" className="apps-btn" disabled={busy} aria-label={`Cancel connecting ${app.name}`} onClick={() => void appsStore.cancelLink(app.slug)}>
+            Cancel
+          </button>
+        </>
+      )}
+      {app.state === "error" && (
+        <>
+          <button type="button" className="apps-btn is-go" disabled={busy || !canLink} onClick={() => void appsStore.link(app.slug)}>
+            {busy ? "Starting…" : "Try again"}
+          </button>
+          <button type="button" className="apps-btn" disabled={busy} aria-label={`Dismiss the ${app.name} error`} onClick={() => void appsStore.cancelLink(app.slug)}>
+            Dismiss
+          </button>
+        </>
+      )}
+    </div>
+  );
+}
+
 function AppRow({ app, people, canLink, busy }: { app: App; people: number; canLink: boolean; busy: boolean }) {
   const [confirming, setConfirming] = useState(false);
   return (
@@ -130,7 +199,7 @@ function AppRow({ app, people, canLink, busy }: { app: App; people: number; canL
   );
 }
 
-function KeyField({ apps }: { apps: AppsState }) {
+export function KeyField({ apps }: { apps: AppsState }) {
   const [key, setKey] = useState("");
   const [note, setNote] = useState("");
   const settings = apps.settings;
@@ -187,7 +256,7 @@ function KeyField({ apps }: { apps: AppsState }) {
 
 /** The Access screen over the whole Settings tab: put in the tablet's body, next to the settings,
  *  which apps.css hides while it is there. */
-function AccessLayer({ anchor }: { anchor: HTMLElement | null }) {
+export function AccessLayer({ anchor }: { anchor: HTMLElement | null }) {
   const body = anchor?.closest(".hub-body");
   return body ? createPortal(<AccessScreen />, body) : null;
 }

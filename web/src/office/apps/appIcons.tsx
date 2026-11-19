@@ -1,8 +1,8 @@
-// A small picture for each app: a line glyph on a sticker tile. The glyphs are drawn in the
-// current text colour and the tile reads the theme tokens, so both themes work. An app with no
-// glyph shows its first letter.
+// A small picture for each app: its real brand mark on a white tile (settings/connections.ts
+// lists the marks). An app with no mark falls back to a line glyph, then to its first letter.
 
 import type { ReactNode } from "react";
+import { LOGOS } from "../settings/connections";
 
 const GLYPHS: Record<string, ReactNode> = {
   // An envelope.
@@ -28,15 +28,25 @@ const GLYPHS: Record<string, ReactNode> = {
       <path d="M7 14.5l5-5M9.5 17l6.5-6.5M6.5 11l4-4" />
     </>
   ),
+  // A terminal prompt: the harnesses agents run on.
+  harnesses: (
+    <>
+      <rect x="3.5" y="5" width="17" height="14" rx="2.5" />
+      <path d="M7.5 10l2.5 2-2.5 2M12.5 14.5h4" />
+    </>
+  ),
   // A folder.
   googledrive: <path d="M4 8.5A2.5 2.5 0 016.5 6h3l2 2.5h6A2.5 2.5 0 0120 11v5.5a2.5 2.5 0 01-2.5 2.5h-11A2.5 2.5 0 014 16.5z" />,
 };
 
-export function AppIcon({ slug, name, size = "md" }: { slug: string; name: string; size?: "sm" | "md" }) {
+export function AppIcon({ slug, name, size = "md" }: { slug: string; name: string; size?: "sm" | "md" | "lg" }) {
   const glyph = GLYPHS[slug];
+  const logo = LOGOS[slug];
   return (
-    <span className="apps-icon" data-size={size} aria-hidden>
-      {glyph ? (
+    <span className="apps-icon" data-size={size} data-logo={logo ? true : undefined} aria-hidden>
+      {logo ? (
+        <img src={logo} alt="" draggable={false} />
+      ) : glyph ? (
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
           {glyph}
         </svg>

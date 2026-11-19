@@ -465,14 +465,13 @@
 .hub-people > li:has(> .cmp-chip) {
   position: relative;
 }
-/* The chip gets its own row inside the card, under the task line and in line with the name, so
-   the task line keeps its full width. */
-.hub-people > li:has(> .cmp-chip) .hub-card {
-  padding-bottom: 48px;
+/* The chip sits in the card's own bottom row, under its tags (shell.css gives the card the room). */
+.hub-people > li:has(> .cmp-chip) .hub-acard {
+  padding-bottom: 52px;
 }
 .cmp-chip {
   position: absolute;
-  left: 92px;
+  left: 16px;
   bottom: 14px;
   display: inline-flex;
   align-items: center;

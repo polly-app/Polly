@@ -55,7 +55,7 @@ def call_backend(method: str, path: str, body: dict | None = None) -> Any:
 
 
 def _brief(agent: dict) -> dict:
-    keys = ("id", "name", "role", "harness", "teamId", "state", "currentTask", "instructions")
+    keys = ("id", "name", "role", "harness", "teamId", "state", "currentTask", "instructions", "workFolder")
     return {k: agent.get(k) for k in keys}
 
 
@@ -70,16 +70,16 @@ def list_harnesses() -> Any:
     ]
 
 
-def hire_agent(name: str, instructions: str, harness: str = "", brief: str = "") -> Any:
+def hire_agent(name: str, instructions: str, harness: str = "", brief: str = "", folder: str = "") -> Any:
     """Creates the agent, then (optionally) sends it a first brief."""
     if not harness:
         installed = [h["id"] for h in call_backend("GET", "/harnesses") if h["installed"]]
         harness = installed[0] if installed else ""
-    agent = call_backend(
-        "POST",
-        "/agents",
-        {"name": name, "instructions": instructions, "harness": harness, "role": "member"},
-    )
+    body = {"name": name, "instructions": instructions, "harness": harness, "role": "member"}
+    # Left out, the backend uses the default folder from Settings.
+    if folder.strip():
+        body["folder"] = folder.strip()
+    agent = call_backend("POST", "/agents", body)
     if brief.strip():
         call_backend("POST", f"/agents/{agent['id']}/messages", {"text": brief})
     return {"hired": _brief(agent), "briefed": bool(brief.strip())}
@@ -125,6 +125,14 @@ TOOLS: dict[str, tuple[str, dict, Callable[..., Any]]] = {
                 "brief": {
                     **_STR,
                     "description": "First task to send right after hiring. Optional.",
+                },
+                "folder": {
+                    **_STR,
+                    "description": (
+                        "Full path of a folder on this Mac for the agent to work in, when the user "
+                        "names one (a project or repository). Optional: left out, the agent works "
+                        "in the default folder from Settings."
+                    ),
                 },
             },
             ["name", "instructions"],

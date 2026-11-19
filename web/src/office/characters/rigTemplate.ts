@@ -105,14 +105,15 @@ function measure(scene: Object3D, clips: Record<ClipName, AnimationClip>): RigTe
     playable[name] = new AnimationClip(name, src.duration, tracks.map(inPlace));
   }
   // The player's run: between the run and the sprint, at the weight that covers RUN_SPEED, so it
-  // plays at its own pace instead of a run sped up by half. The root's travel is pinned anyway, so
-  // only its bob matters in the blend; the speed follows from the two clips'.
+  // plays at its own pace instead of a run sped up by half. Blended from the pinned clips, so only
+  // the bob is mixed: the sprint is sampled out of phase (SPRINT_PHASE), and its unpinned root is
+  // ~3.4 m into its stride there, which would put the whole body that far ahead times the weight.
+  // The speed follows from the two clips' measured speeds.
   const run = { speed: speeds.run, duration: kept.run.duration };
   const sprint = { speed: speeds.sprint, duration: kept.sprint.duration };
   const w = weightForSpeed(RUN_SPEED, run, sprint);
-  const dash = blendClips("dash", kept.run, kept.sprint, w, SPRINT_PHASE);
-  playable.dash = new AnimationClip("dash", dash.duration, dash.tracks.map(inPlace));
-  speeds.dash = (run.speed * run.duration + (sprint.speed * sprint.duration - run.speed * run.duration) * w) / dash.duration;
+  playable.dash = blendClips("dash", playable.run, playable.sprint, w, SPRINT_PHASE);
+  speeds.dash = (run.speed * run.duration + (sprint.speed * sprint.duration - run.speed * run.duration) * w) / playable.dash.duration;
   return {
     bounds,
     chest: { bone: chest.parent!.name, position: chest.position.clone(), quaternion: chest.quaternion.clone(), scale: chest.scale.clone() },

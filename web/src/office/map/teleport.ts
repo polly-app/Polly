@@ -29,6 +29,7 @@ import { landNear, type Pose, yawToward } from "./landingSpot";
 import { placeLevel, unreachable } from "./mapModel";
 import { agentSpot, chiefIdOf, collectAgents } from "./mapSources";
 import { mapUi } from "./mapUi";
+import { plotById } from "../departments/plots";
 
 export type TeleportTarget = { kind: "agent"; agentId: string } | { kind: "place"; placeId: string };
 
@@ -100,6 +101,12 @@ function placeLanding(placeId: string): Landing | string {
   if (placeId === "plaza") {
     const spawn = findSpawn();
     return { level: null, pose: { x: spawn.x, z: spawn.z, yaw: spawn.yaw } };
+  }
+  if (placeId.startsWith("tower:")) {
+    // A tower on the island: the middle of its entrance plaza, facing its doors.
+    const plot = plotById(placeId.slice("tower:".length));
+    if (!plot) return "That tower is not on the map any more.";
+    return { level: null, pose: { x: plot.door.x, z: plot.door.z, yaw: Math.atan2(plot.x - plot.door.x, plot.z - plot.door.z) } };
   }
   const level = placeLevel(placeId);
   const s = interiorStore.get();

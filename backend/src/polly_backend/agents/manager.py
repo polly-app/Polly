@@ -16,12 +16,15 @@ from .. import harnesses
 from .events import EventHub
 from .models import (
     Activity,
+    AgentOptions,
     AgentRecord,
     AgentState,
     Approval,
+    ConfigOption,
     CreateAgent,
     Decide,
     Desk,
+    FolderSettings,
     Message,
     Transcript,
     UpdateAgent,
@@ -39,6 +42,8 @@ MAX_LEVEL = 25
 # How long a cancelled turn may take to wind down before the process is stopped.
 CANCEL_GRACE = 8.0
 TASK_LINE = 90
+# How many chosen folders are remembered for quick picks.
+RECENT_FOLDERS = 6
 
 
 class NotFound(Exception):
@@ -72,6 +77,12 @@ class _Runtime:
         self.waiting: dict[str, asyncio.Future[str | None]] = {}
         self.cancelled = False
         self.dirty = False
+        # Goes up when the conversation is cleared: a message queued before that is dropped.
+        self.generation = 0
+        # One session is started at a time (a turn, or someone reading the options).
+        self.starting = asyncio.Lock()
+        # The settings the last session reported, so they can be shown without starting one.
+        self.known_options: list[ConfigOption] | None = None
 
     # --- SessionSink ---------------------------------------------------------------------------
 
@@ -101,6 +112,10 @@ class _Runtime:
                     self.transcript.files.append(path)
         self.dirty = True
         self.manager.hub.publish({"type": "agent.activity", "agentId": self.record.id, "activity": activity.wire()})
+
+    def options(self, options: list[ConfigOption]) -> None:
+        self.known_options = list(options)
+        self.manager.hub.publish({"type": "agent.options", "agentId": self.record.id, "options": [o.wire() for o in options]})
 
     async def approve(self, approval: Approval) -> str | None:
         # A stage may answer some requests itself (the Chief's own tools are always allowed).
@@ -153,9 +168,11 @@ class AgentManager:
         self.approval_sources: list[Callable[[], list[dict]]] = []
         # Asked before an agent is removed through the API: return a reason to refuse, or None.
         self.removal_guards: list[Callable[[AgentRecord], str | None]] = []
+        self.folders = store.load_folders()
         for record in store.load_agents():
             record.state, record.state_detail = self._resting_state(record.harness)
             record.current_task = ""
+            record.work_folder = str(self._work_path(record))
             self.agents[record.id] = _Runtime(self, record, store.load_transcript(record.id))
 
     # --- Reading -------------------------------------------------------------------------------
@@ -195,6 +212,11 @@ class AgentManager:
             raise BadRequest(f"unknown harness {body.harness!r}")
         if body.role == "chief" and any(rt.record.role == "chief" for rt in self.agents.values()):
             raise Conflict("There is already a Chief of Staff.")
+        if body.folder is not None:
+            folder = self._check_folder(body.folder)
+        else:
+            # The default in Settings, unless that folder has gone since.
+            folder = self.folders.default_folder if Path(self.folders.default_folder or "/nonexistent").is_dir() else ""
         state, detail = self._resting_state(harness)
         record = AgentRecord(
             id=new_id("agent"),
@@ -208,7 +230,11 @@ class AgentManager:
             desk=body.desk or self._free_desk(),
             state=state,
             state_detail=detail,
+            folder=folder,
         )
+        record.work_folder = str(self._work_path(record))
+        if folder:
+            self._remember(folder)
         self.agents[record.id] = _Runtime(self, record, Transcript())
         self._save()
         self.hub.publish({"type": "agent.created", "agent": record.wire()})
@@ -217,6 +243,10 @@ class AgentManager:
     def update(self, agent_id: str, body: UpdateAgent) -> AgentRecord:
         rt = self._get(agent_id)
         changes = body.model_dump(exclude_unset=True)
+        # A harness or folder change stops the session: `change_harness` and `change_folder` do
+        # that, not this.
+        changes.pop("harness", None)
+        changes.pop("folder", None)
         if "desk" in changes and body.desk is not None:
             rt.record.desk = body.desk
             changes.pop("desk")
@@ -284,7 +314,7 @@ class AgentManager:
         return message.id
 
     def _start_turn(self, rt: _Runtime, text: str) -> asyncio.Task[None]:
-        task = asyncio.create_task(self._turn(rt, text))
+        task = asyncio.create_task(self._turn(rt, text, rt.generation))
         task.add_done_callback(lambda t: t.exception() if not t.cancelled() else None)
         return task
 
@@ -295,16 +325,18 @@ class AgentManager:
         rt.message(Message(id=new_id("msg"), role="user", text=text))
         return self._start_turn(rt, text)
 
-    async def _turn(self, rt: _Runtime, text: str) -> None:
+    async def _turn(self, rt: _Runtime, text: str, generation: int) -> None:
         async with rt.lock:
-            if rt.record.id not in self.agents:
+            if rt.record.id not in self.agents or generation != rt.generation:
                 return
             rt.cancelled = False
             rt.turn = asyncio.current_task()
             self.set_state(rt, "working", task=_one_line(text))
-            workspace = self.store.workspace(rt.record.id)
-            before = _scan(workspace)
+            workspace: Path | None = None
+            before: dict[str, float] = {}
             try:
+                workspace = self._work_folder(rt)
+                before = _scan(workspace)
                 session = await self._session(rt, workspace)
                 first = session.prompts_sent == 0
                 await session.prompt(self._preamble(rt.record) + text if first else text)
@@ -324,7 +356,8 @@ class AgentManager:
                 self._record_failure(rt, f"Something went wrong: {e}")
             finally:
                 rt.turn = None
-                self._report_new_files(rt, workspace, before)
+                if workspace is not None:
+                    self._report_new_files(rt, workspace, before)
                 self._save_transcript(rt)
 
     def _record_failure(self, rt: _Runtime, reason: str) -> None:
@@ -336,6 +369,12 @@ class AgentManager:
     async def _session(self, rt: _Runtime, workspace: Path) -> AcpSession:
         if rt.session is not None and rt.session.alive:
             return rt.session
+        async with rt.starting:
+            if rt.session is not None and rt.session.alive:
+                return rt.session
+            return await self._start_session(rt, workspace)
+
+    async def _start_session(self, rt: _Runtime, workspace: Path) -> AcpSession:
         await self._drop_session(rt)
         h = harnesses.find(rt.record.harness)
         if h is None:
@@ -343,7 +382,7 @@ class AgentManager:
         if shutil.which(h.requires, path=harnesses.search_path()) is None:
             raise AgentError(f"{h.name} is not installed (`{h.requires}` was not found).")
         servers = [server for provide in self.mcp_providers for server in provide(rt.record)]
-        session = AcpSession(rt.record.id, h, workspace, rt, mcp_servers=servers)
+        session = AcpSession(rt.record.id, h, workspace, rt, mcp_servers=servers, wanted=rt.record.options)
         await session.start()
         rt.session = session
         return session
@@ -389,6 +428,142 @@ class AgentManager:
         if not turn.done():
             await self._drop_session(rt)
             turn.cancel()
+
+    # --- Harness and its settings (model, reasoning level, mode) --------------------------------
+
+    async def options(self, agent_id: str, start: bool = True) -> AgentOptions:
+        """The agent's session settings as its harness offers them. Starts the session when it is
+        not running (the harness reports its settings only for a session), unless `start` is
+        false: then the last ones seen, or None. Raises `BadRequest` when it cannot start."""
+        rt = self._get(agent_id)
+        if not start and not (rt.session is not None and rt.session.alive):
+            return AgentOptions(harness=rt.record.harness, options=rt.known_options)
+        try:
+            session = await self._session(rt, self._work_folder(rt))
+        except AgentError as e:
+            raise BadRequest(str(e)) from e
+        return AgentOptions(harness=rt.record.harness, options=session.options)
+
+    async def set_option(self, agent_id: str, option_id: str, value: str | bool) -> AgentOptions:
+        """Saves one choice and applies it to the session (starting it when needed)."""
+        rt = self._get(agent_id)
+        try:
+            session = await self._session(rt, self._work_folder(rt))
+            await session.set_option(option_id, value)
+        except AgentError as e:
+            raise BadRequest(str(e)) from e
+        rt.record.options = {**rt.record.options, option_id: value}
+        self._save()
+        self._publish_updated(rt)
+        return AgentOptions(harness=rt.record.harness, options=session.options)
+
+    async def change_harness(self, agent_id: str, harness_id: str) -> AgentRecord:
+        """Moves an agent to another harness. Its session ends (the next message starts one on the
+        new harness), its option choices are dropped, and the conversation stays."""
+        rt = self._get(agent_id)
+        if harnesses.find(harness_id) is None:
+            raise BadRequest(f"unknown harness {harness_id!r}")
+        if harness_id == rt.record.harness:
+            return rt.record
+        if rt.turn is not None:
+            raise Conflict(f"{rt.record.name} is working. Stop the turn first, then change the harness.")
+        await self._drop_session(rt)
+        rt.record.harness = harness_id
+        rt.record.options = {}
+        rt.known_options = None
+        state, detail = self._resting_state(harness_id)
+        rt.record.state, rt.record.state_detail, rt.record.current_task = state, detail, ""
+        self._save()
+        self._publish_updated(rt)
+        self.hub.publish({"type": "agent.options", "agentId": agent_id, "options": None})
+        return rt.record
+
+    # --- Where an agent works ------------------------------------------------------------------
+
+    def _work_path(self, record: AgentRecord) -> Path:
+        """The folder the agent works in: the one the user chose, or a folder of its own."""
+        return Path(record.folder) if record.folder else self.store.workspace(record.id)
+
+    def _work_folder(self, rt: _Runtime) -> Path:
+        """Like `_work_path`, for a session about to start: a chosen folder that is gone is an
+        error the user can act on, never a silent move to another folder."""
+        path = self._work_path(rt.record)
+        if not path.is_dir():
+            raise AgentError(f"The folder {path} is gone. Choose another one in {rt.record.name}'s setup.")
+        return path
+
+    def _check_folder(self, folder: str) -> str:
+        """A folder the user chose, made absolute and checked; "" stays "" (the agent's own)."""
+        folder = folder.strip()
+        if not folder:
+            return ""
+        path = Path(folder).expanduser()
+        if not path.is_absolute():
+            raise BadRequest("Give the folder's full path, like ~/Developer/my-app.")
+        path = path.resolve()
+        if not path.is_dir():
+            raise BadRequest(f"There is no folder at {path}.")
+        if path == Path(path.anchor) or path == Path.home().resolve():
+            raise BadRequest("Choose a project folder, not the whole disk or your home folder.")
+        data = self.store.root.resolve()
+        if path == data or data in path.parents:
+            raise BadRequest("That is inside Polly's own data folder. Choose a folder of yours.")
+        return str(path)
+
+    def _remember(self, folder: str) -> None:
+        recent = [folder] + [f for f in self.folders.recent_folders if f != folder]
+        self.folders.recent_folders = recent[:RECENT_FOLDERS]
+        self.store.save_folders(self.folders)
+
+    async def change_folder(self, agent_id: str, folder: str) -> AgentRecord:
+        """Moves an agent to another folder ("" for its own). Its session ends, so the next message
+        starts one there; the conversation and its settings stay."""
+        rt = self._get(agent_id)
+        folder = self._check_folder(folder)
+        if folder == rt.record.folder:
+            return rt.record
+        if rt.turn is not None:
+            raise Conflict(f"{rt.record.name} is working. Stop the turn first, then change the folder.")
+        await self._drop_session(rt)
+        rt.record.folder = folder
+        rt.record.work_folder = str(self._work_path(rt.record))
+        if folder:
+            self._remember(folder)
+        self._save()
+        self._publish_updated(rt)
+        return rt.record
+
+    def folder_settings(self) -> FolderSettings:
+        # Folders deleted since are dropped from the quick picks.
+        recent = [f for f in self.folders.recent_folders if Path(f).is_dir()]
+        return FolderSettings(default_folder=self.folders.default_folder, recent_folders=recent)
+
+    def set_default_folder(self, folder: str) -> FolderSettings:
+        folder = self._check_folder(folder)
+        self.folders.default_folder = folder
+        if folder:
+            self._remember(folder)
+        else:
+            self.store.save_folders(self.folders)
+        return self.folder_settings()
+
+    async def clear(self, agent_id: str) -> None:
+        """Empties an agent's conversation and starts it afresh: the running turn stops, waiting
+        approvals are cancelled, queued messages are dropped and the session ends, so the next
+        message opens a new one (sessions are never resumed). The workspace and its files stay."""
+        rt = self._get(agent_id)
+        rt.generation += 1
+        turn = rt.turn
+        await self._halt(rt)
+        if turn is not None and not turn.done():
+            await asyncio.wait({turn}, timeout=CANCEL_GRACE)
+        rt.transcript = Transcript()
+        rt.dirty = True
+        self._save_transcript(rt)
+        # A stuck agent's reason was about the old conversation; an offline one's still holds.
+        if rt.record.state != "offline":
+            self.set_state(rt, "idle", task="")
+        self.hub.publish({"type": "agent.cleared", "agentId": agent_id})
 
     # --- Approvals -----------------------------------------------------------------------------
 
@@ -479,7 +654,8 @@ _SCAN_LIMIT = 5000
 
 
 def _scan(root: Path) -> dict[str, float]:
-    """Path to modification time for the files under `root` (bounded, skipping tool folders)."""
+    """Path to modification time for the files under `root` (bounded, skipping tool folders and
+    hidden files)."""
     out: dict[str, float] = {}
     stack = [root]
     while stack and len(out) < _SCAN_LIMIT:
@@ -489,6 +665,9 @@ def _scan(root: Path) -> dict[str, float]:
         except OSError:
             continue
         for entry in entries:
+            # Hidden files and folders are the harness's own (`.claude/settings.local.json`), not work.
+            if entry.name.startswith("."):
+                continue
             try:
                 if entry.is_symlink():
                     continue

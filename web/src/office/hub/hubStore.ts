@@ -120,6 +120,7 @@ export const hubStore = {
   },
   send: (agentId: string, text: string) => source?.send(agentId, text) ?? Promise.resolve(),
   cancel: (agentId: string) => source?.cancel(agentId) ?? Promise.resolve(),
+  clear: (agentId: string) => source?.clear(agentId) ?? Promise.resolve(),
   resolve: (approvalId: string, decision: string, text?: string) => source?.resolve(approvalId, decision, text) ?? Promise.resolve(),
 };
 

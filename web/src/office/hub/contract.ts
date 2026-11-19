@@ -18,6 +18,10 @@ export type Agent = {
   currentTask: string;
   /** Why the agent is stuck or offline, in words the user can act on. */
   stateDetail?: string;
+  /** The folder the user chose for it to work in; "" or missing for a folder of its own. */
+  folder?: string;
+  /** The folder it works in now. */
+  workFolder?: string;
 };
 
 export type ApprovalOption = { id: string; label: string; kind: "allow" | "deny" | "other" };
@@ -39,6 +43,8 @@ export type ChatMessage = { id: string; agentId: string; role: "user" | "agent";
 export type HubEvent =
   | { type: "agent.created" | "agent.updated"; agent: Agent }
   | { type: "agent.removed"; agentId: string }
+  /** The conversation was cleared: the agent starts afresh. */
+  | { type: "agent.cleared"; agentId: string }
   | { type: "agent.message"; agentId: string; messageId: string; role: "user" | "agent"; text: string; done: boolean }
   | { type: "agent.activity"; agentId: string; text: string }
   | { type: "approval.requested"; approval: Approval }
@@ -72,6 +78,8 @@ export type HubSource = {
   history(agentId: string): Promise<ChatMessage[]>;
   send(agentId: string, text: string): Promise<void>;
   cancel(agentId: string): Promise<void>;
+  /** Empties the conversation; the agent forgets it and starts afresh with the next message. */
+  clear(agentId: string): Promise<void>;
   resolve(approvalId: string, decision: string, text?: string): Promise<void>;
   voiceSettings(): Promise<VoiceSettings>;
   saveVoiceSettings(update: VoiceSettingsUpdate): Promise<VoiceSettings>;

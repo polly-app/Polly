@@ -23,6 +23,10 @@ enum WebSurfaces {
                             onLoadState: @escaping @MainActor (WebLoadState) -> Void = { _ in },
                             onMessage: @escaping @MainActor (BridgeMessage) -> Void) -> WKWebView {
         let config = WKWebViewConfiguration()
+        // The office draws its own text fields: no system Writing Tools affordance or inline
+        // predictions over them (they float over the chat composer and the search fields).
+        config.writingToolsBehavior = .none
+        config.allowsInlinePredictions = false
         config.setURLSchemeHandler(PollySchemeHandler(), forURLScheme: PollySchemeHandler.scheme)
         let coordinator = Coordinator(page: page, onMessage: onMessage, onLoadState: onLoadState)
         config.userContentController.add(coordinator, name: "polly")

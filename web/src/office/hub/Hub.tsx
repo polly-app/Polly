@@ -5,7 +5,7 @@
 // the screen only while the tablet is open. Keys are handled in a capture-phase listener, so while
 // the tablet is open nothing reaches the world (no walking, no camera switch).
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { appsKey } from "../apps/appsKeys";
 import { armMouseLook, exploreInput, releaseMouse } from "../explore/input";
 import { modeStore } from "../explore/mode";
@@ -17,6 +17,7 @@ import { useTheme } from "../interior/themeStore";
 import { perform } from "./actions";
 import { ChatPane } from "./ChatPane";
 import { DeviceStage } from "./device/DeviceStage";
+import { HomeTab } from "./HomeTab";
 import { hubKey } from "./hubKeys";
 import { chiefOf } from "./hubState";
 import { hubStore, useHub } from "./hubStore";
@@ -24,17 +25,31 @@ import { hubUi, useHubUi } from "./hubUi";
 import { mapKeyDown } from "../map/mapKeyDown";
 import { NeedsYouTab } from "./NeedsYouTab";
 import { PeopleTab } from "./PeopleTab";
-import { ScreenTitle, TabDock } from "./ScreenChrome";
+import { ScreenTitle, Sidebar } from "./ScreenChrome";
 import { SettingsTab } from "./SettingsTab";
 import { SlotTab } from "./SlotTab";
 import { VoicePill } from "./voice/VoicePill";
 import "../ui/puffy.css";
 import "./hub.css";
+import "./shell.css";
 
 const isEditable = (t: EventTarget | null): boolean => {
   const el = t as HTMLElement | null;
   return !!el && !!el.tagName && (el.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(el.tagName));
 };
+
+const NARROW = "(max-width: 900px)";
+/** True while the window is too narrow for the open sidebar. */
+function useNarrow(): boolean {
+  const [narrow, setNarrow] = useState(() => typeof matchMedia !== "undefined" && matchMedia(NARROW).matches);
+  useEffect(() => {
+    const q = matchMedia(NARROW);
+    const on = () => setNarrow(q.matches);
+    q.addEventListener("change", on);
+    return () => q.removeEventListener("change", on);
+  }, []);
+  return narrow;
+}
 
 export function HubOverlay() {
   const ui = useHubUi();
@@ -54,6 +69,16 @@ export function HubOverlay() {
       // The apps screens (Settings) move focus with the arrows; they take their keys first.
       if (appsKey(e, now.open, now.tab)) return;
       const editable = isEditable(e.target) || isEditable(document.activeElement);
+      // "/" finds someone: it focuses the sidebar's search.
+      if (now.open && !editable && e.code === "Slash" && !e.metaKey && !e.ctrlKey && !e.altKey) {
+        const search = document.querySelector<HTMLInputElement>(".hub-search input");
+        if (search) {
+          e.preventDefault();
+          e.stopImmediatePropagation();
+          search.focus({ preventScroll: true });
+          return;
+        }
+      }
       // The map's keys (office/map): G, M, and on the Map tab the arrows and Enter.
       if (mapKeyDown(e, editable)) return;
       // The Buildings layer (office/departments): B, E at a plot, and its own views' keys.
@@ -95,6 +120,10 @@ export function HubOverlay() {
     wasOpen.current = ui.open;
   }, [ui.open]);
 
+  const narrow = useNarrow();
+  // A narrow window always shows the folded rail.
+  const folded = ui.sideCollapsed || narrow;
+
   const chief = chiefOf(data.agents);
   // The chat screens (the Chief's tab, or someone opened from People) bring their own header.
   const chatId = ui.tab === "chief" ? (chief?.id ?? null) : ui.tab === "people" ? ui.chatAgentId : null;
@@ -117,26 +146,12 @@ export function HubOverlay() {
       </div>
 
       <DeviceStage open={ui.open} onDismiss={() => hubUi.close()}>
-            <div className="hub-screen pf" ref={screen} tabIndex={-1}>
-              <aside className="hub-side">
-                <div className="hub-brand">
-                  <img src="./brand/app-icon.png" alt="" draggable={false} />
-                  Polly
-                </div>
-                <TabDock />
-                <div className="hub-side-foot">
-                  {status.source === "fake" && (
-                    <p className="hub-status" title="No backend answered, so this is built-in sample data.">
-                      Demo data
-                    </p>
-                  )}
-                  {status.source === "backend" && !status.online && <p className="hub-status is-warn">Reconnecting…</p>}
-                </div>
-              </aside>
-              <section className="hub-main" data-chat={chatId ? "" : undefined}>
+            <div className="hub-screen pf" ref={screen} tabIndex={-1} data-side={folded ? "folded" : undefined}>
+              <Sidebar status={status} collapsed={folded} narrow={narrow} />
+              <section className="hub-main" data-chat={chatId ? "" : undefined} data-home={!chatId && ui.tab === "home" ? "" : undefined}>
                 {!chatId && (
-                  <header className="hub-bar">
-                    <ScreenTitle />
+                  <header className="hub-bar" data-home={ui.tab === "home" || undefined}>
+                    {ui.tab === "home" ? <span /> : <ScreenTitle />}
                     {closeButton}
                   </header>
                 )}
@@ -145,6 +160,8 @@ export function HubOverlay() {
                     <p className="hub-empty">Connecting…</p>
                   ) : chatId ? (
                     <ChatPane key={chatId} agentId={chatId} onBack={ui.tab === "people" ? () => hubUi.back() : undefined} actions={closeButton} />
+                  ) : ui.tab === "home" ? (
+                    <HomeTab />
                   ) : ui.tab === "people" ? (
                     <PeopleTab />
                   ) : ui.tab === "needs" ? (

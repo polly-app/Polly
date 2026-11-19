@@ -23,7 +23,34 @@ export type AgentRecord = {
   currentTask: string;
   /** Why the agent is stuck or offline; empty otherwise. */
   stateDetail?: string;
+  /** The user's choices among the harness's settings (model, reasoning, mode), by option id. */
+  options?: Record<string, string | boolean>;
+  /** The folder the user chose for the agent to work in; "" when it works in a folder of its own. */
+  folder?: string;
+  /** The folder it works in now, whichever it is (its own, or the chosen one). */
+  workFolder?: string;
 };
+
+/** Where new agents work ("" for a folder of their own) and the folders chosen lately. */
+export type FolderSettings = { defaultFolder: string; recentFolders: string[] };
+
+/** One choice of a select setting, in the harness's own group ("Anthropic") when it has one. */
+export type ConfigChoice = { value: string; name: string; description: string; group: string };
+/**
+ * A session setting as the harness offers it over ACP. `category` is ACP's hint: "model",
+ * "thought_level" (reasoning), "mode", "model_config", or another word.
+ */
+export type ConfigOption = {
+  id: string;
+  name: string;
+  description: string;
+  category: string;
+  kind: "select" | "boolean";
+  value: string | boolean;
+  choices: ConfigChoice[];
+};
+/** `options` is null while not known (no session has reported them since the backend started). */
+export type AgentOptions = { harness: string; options: ConfigOption[] | null };
 
 export type NewAgent = {
   name: string;
@@ -33,9 +60,11 @@ export type NewAgent = {
   role?: AgentRole;
   teamId?: string | null;
   desk?: AgentDesk;
+  /** A folder to work in; "" for a folder of its own; left out for the default in Settings. */
+  folder?: string;
 };
 
-export type AgentPatch = Partial<Pick<AgentRecord, "name" | "appearance" | "instructions" | "role" | "teamId" | "desk">>;
+export type AgentPatch = Partial<Pick<AgentRecord, "name" | "appearance" | "instructions" | "role" | "teamId" | "desk" | "harness" | "folder">>;
 
 export type ChatMessage = { id: string; role: "user" | "agent"; text: string; streaming: boolean; ts: number };
 
@@ -65,6 +94,8 @@ export type AgentEvent =
   | { type: "agent.created"; agent: AgentRecord }
   | { type: "agent.updated"; agent: AgentRecord }
   | { type: "agent.removed"; id: string }
+  | { type: "agent.cleared"; agentId: string }
+  | { type: "agent.options"; agentId: string; options: ConfigOption[] | null }
   | { type: "agent.message"; agentId: string; message: ChatMessage }
   | { type: "agent.activity"; agentId: string; activity: Activity }
   | { type: "approval.requested"; approval: Approval }
@@ -82,4 +113,8 @@ export type AgentStoreState = {
   approvals: Approval[];
   conversations: Record<string, Conversation>;
   harnesses: HarnessStatus[];
+  /** Each agent's session settings, once read (or reported by its session). */
+  options: Record<string, ConfigOption[]>;
+  /** Where new agents work and the recent folders, once read. */
+  folders?: FolderSettings | null;
 };

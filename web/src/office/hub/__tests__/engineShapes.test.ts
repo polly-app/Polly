@@ -37,6 +37,7 @@ describe("the engine's shapes, as the tablet reads them", () => {
 
   it("reads removals and resolutions by either id name", () => {
     expect(readEvent({ type: "agent.removed", id: "a" })).toEqual({ type: "agent.removed", agentId: "a" });
+    expect(readEvent({ type: "agent.cleared", agentId: "a" })).toEqual({ type: "agent.cleared", agentId: "a" });
     expect(readEvent({ type: "approval.resolved", id: "ap", decision: "allow" })).toEqual({ type: "approval.resolved", approvalId: "ap", decision: "allow" });
   });
 

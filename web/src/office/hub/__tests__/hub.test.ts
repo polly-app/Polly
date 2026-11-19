@@ -48,11 +48,12 @@ describe("tablet keys", () => {
   });
 
   it("numbers switch tabs, but not while typing; Option+number always does", () => {
-    expect(key("Digit2", { open: true }).action).toEqual({ kind: "tab", tab: "needs" });
-    expect(key("Digit6", { open: true }).action).toEqual({ kind: "tab", tab: "settings" });
+    expect(key("Digit1", { open: true }).action).toEqual({ kind: "tab", tab: "home" });
+    expect(key("Digit3", { open: true }).action).toEqual({ kind: "tab", tab: "needs" });
+    expect(key("Digit7", { open: true }).action).toEqual({ kind: "tab", tab: "settings" });
     expect(key("Digit2", { open: true, editable: true }).handled).toBe(false);
-    expect(key("Digit3", { open: true, editable: true, alt: true }).action).toEqual({ kind: "tab", tab: "chief" });
-    expect(key("Digit7", { open: true }).handled).toBe(false);
+    expect(key("Digit4", { open: true, editable: true, alt: true }).action).toEqual({ kind: "tab", tab: "chief" });
+    expect(key("Digit8", { open: true }).handled).toBe(false);
   });
 
   it("Needs you is answerable with the keyboard alone", () => {
@@ -156,5 +157,20 @@ describe("voice", () => {
   it("reads 16-bit PCM", () => {
     const bytes = new Int16Array([0, 16384, -32768]).buffer;
     expect([...pcm16ToFloat(bytes)]).toEqual([0, 0.5, -1]);
+  });
+});
+
+describe("clearing a chat", () => {
+  it("empties that agent's messages, activity line and asks, and leaves the others", () => {
+    let d = applySnapshot(EMPTY_HUB, { agents: [agent("a"), agent("b")], approvals: [approval("p", "a", 1), approval("q", "b", 2)] });
+    d = applyEvent(d, { type: "agent.message", agentId: "a", messageId: "m1", role: "user", text: "hi", done: true });
+    d = applyEvent(d, { type: "agent.message", agentId: "b", messageId: "m2", role: "user", text: "yo", done: true });
+    d = applyEvent(d, { type: "agent.activity", agentId: "a", text: "Reading" });
+    d = applyEvent(d, { type: "agent.cleared", agentId: "a" });
+    expect(d.messages.a).toEqual([]);
+    expect(d.messages.b).toHaveLength(1);
+    expect(d.activity.a).toBeUndefined();
+    expect(d.approvals.map((x) => x.id)).toEqual(["q"]);
+    expect(d.agents).toHaveLength(2);
   });
 });

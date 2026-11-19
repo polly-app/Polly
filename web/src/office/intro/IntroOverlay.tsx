@@ -94,8 +94,11 @@ export function IntroOverlay() {
       <div className="intro-scrim" aria-hidden />
       <div className="intro-panel">
         <img className="intro-logo" src="./brand/app-icon.png" alt="Polly" draggable={false} />
-        <h1 className="intro-title">Your AI office, open for work.</h1>
-        <p className="intro-lede">Walk the floor, see what your agents are doing, and answer what needs you.</p>
+        <h1 className="intro-title">Your agents. Your office. You're the boss.</h1>
+        <p className="intro-lede">
+          A 3D office where your AI agents work. Talk to any of them, see what they're building, and coordinate
+          every team from the floor.
+        </p>
         <div className="intro-actions">
           {phase === "menu" ? (
             <button type="button" className="intro-enter" onClick={() => introStore.start()} autoFocus>

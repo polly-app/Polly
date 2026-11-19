@@ -134,6 +134,13 @@ export function createFakeSource(speed = 1): HubSource {
     async cancel(id) {
       patch(id, { state: "idle", currentTask: "" });
     },
+    async clear(id) {
+      if (!agents.has(id)) throw new Error("no such agent");
+      messages.set(id, []);
+      for (const [key, entry] of approvals) if (entry.approval.agentId === id) approvals.delete(key);
+      patch(id, { state: "idle", currentTask: "" });
+      emit({ type: "agent.cleared", agentId: id });
+    },
     async resolve(id, decision, text) {
       const entry = approvals.get(id);
       if (!entry) return;

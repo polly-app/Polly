@@ -5,8 +5,8 @@ Makefile                 all build/run entry points
 apps/macos/              Swift app
   project.yml            XcodeGen spec (source of truth for the Xcode project)
   Polly/
-    App/                 PollyApp, RootView, AppState, Brand.swift, BrandFonts.swift,
-                         Navigation/ (NavItem, PageScaffold, TabPill)
+    App/                 PollyApp, RootView, AppState, StatusChip, Brand.swift, BrandFonts.swift,
+                         Navigation/ (NavItem, PageScaffold)
     Backend/             BackendProcess (spawns sidecar), BackendClient (HTTP/WS)
     Web/                 WebSurface (WKWebView + bridge), PollySchemeHandler (polly://)
     Features/

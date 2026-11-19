@@ -709,3 +709,22 @@ tbody:last-child .apps-person:last-child td {
     animation: none;
   }
 }
+
+/* A real brand mark: on a white tile, lifted a little, not tinted. */
+.apps-icon[data-logo] {
+  background: var(--pf-card);
+  box-shadow: 0 1px 2px rgb(16 14 30 / 0.08), 0 3px 8px -3px rgb(16 14 30 / 0.12);
+}
+.apps-icon img {
+  width: 58%;
+  height: 58%;
+  object-fit: contain;
+  user-select: none;
+  -webkit-user-drag: none;
+}
+.apps-icon[data-size="lg"] {
+  width: 52px;
+  height: 52px;
+  border-radius: 14px;
+  font-size: 19px;
+}

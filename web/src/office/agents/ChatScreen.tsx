@@ -8,7 +8,8 @@ import { avatarById } from "../characters/catalog";
 import { Face } from "../hub/Face";
 import { fileName, filesOf, timeline, type TimelineItem } from "./agentEvents";
 import { agentStore, useAgent, useAgentStore, useApprovals, useConversation } from "./agentStore";
-import { harnessColor, STATE_LABEL } from "./labels";
+import { folderName, shortPath } from "./folders";
+import { STATE_LABEL } from "./labels";
 import type { Activity, AgentRecord, Approval } from "./types";
 
 const STATUS_MARK: Record<Activity["status"], string> = { pending: "○", running: "◐", done: "●", failed: "✕" };
@@ -95,7 +96,6 @@ function Header({ agent, onClose }: { agent: AgentRecord; onClose(): void }) {
       <div className="chat-who">
         <h2>
           {agent.name}
-          <span className="chat-harness" style={{ background: harnessColor(agent.harness) }} title={agent.harness} />
         </h2>
         <p>
           <span className="chat-state" data-state={agent.state}>
@@ -242,7 +242,7 @@ export function ChatScreen({ agentId, onClose, active = true }: { agentId: strin
               {files.map((f) => (
                 <li key={f} title={f}>
                   <span>{fileName(f)}</span>
-                  <small>{f.slice(0, Math.max(0, f.length - fileName(f).length - 1)).replace(/^.*\/workspaces\/[^/]+/, "its folder") || "/"}</small>
+                  <small>{whereIs(f, agent.workFolder, agent.folder)}</small>
                 </li>
               ))}
             </ul>
@@ -251,4 +251,13 @@ export function ChatScreen({ agentId, onClose, active = true }: { agentId: strin
       </div>
     </section>
   );
+}
+
+/** Where a file is, for the files list: inside the agent's folder by that folder's name (or "its
+ * folder" for its own), anywhere else as a short path. */
+function whereIs(file: string, workFolder = "", folder = ""): string {
+  const dir = file.slice(0, Math.max(0, file.length - fileName(file).length - 1));
+  const label = folder ? folderName(folder) : "its folder";
+  if (workFolder && (dir === workFolder || dir.startsWith(workFolder + "/"))) return label + dir.slice(workFolder.length);
+  return shortPath(dir.replace(/^.*\/workspaces\/[^/]+/, "its folder")) || "/";
 }

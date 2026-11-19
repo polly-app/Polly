@@ -2,7 +2,8 @@
 
     agents.json            the staff (agent records without their live state)
     transcripts/<id>.json  the last items of each conversation
-    workspaces/<id>/       the folder each agent works in
+    workspaces/<id>/       the folder of its own each agent works in, unless it was given one
+    folders.json           the default folder for new agents and the folders chosen lately
 """
 
 import json
@@ -11,7 +12,7 @@ import shutil
 import tempfile
 from pathlib import Path
 
-from .models import AgentRecord, Transcript
+from .models import AgentRecord, FolderSettings, Transcript
 
 # How much of a conversation is kept on disk.
 TRANSCRIPT_LIMIT = 300
@@ -58,13 +59,23 @@ class StaffStore:
 
     def save_agents(self, agents: list[AgentRecord]) -> None:
         # Live state is not saved: it is worked out again at launch.
-        rows = [a.model_dump(by_alias=True, exclude={"state", "current_task", "state_detail"}) for a in agents]
+        rows = [a.model_dump(by_alias=True, exclude={"state", "current_task", "state_detail", "work_folder"}) for a in agents]
         _write_json(self.root / "agents.json", {"version": 1, "agents": rows})
 
     def workspace(self, agent_id: str) -> Path:
         path = self.root / "workspaces" / agent_id
         path.mkdir(parents=True, exist_ok=True)
         return path
+
+    def load_folders(self) -> FolderSettings:
+        raw = _read_json(self.root / "folders.json")
+        try:
+            return FolderSettings.model_validate(raw) if raw else FolderSettings()
+        except ValueError:
+            return FolderSettings()
+
+    def save_folders(self, folders: FolderSettings) -> None:
+        _write_json(self.root / "folders.json", folders.model_dump(by_alias=True))
 
     def load_transcript(self, agent_id: str) -> Transcript:
         raw = _read_json(self.root / "transcripts" / f"{agent_id}.json")

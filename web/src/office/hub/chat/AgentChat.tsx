@@ -14,6 +14,7 @@ import { agentStore, useAgentStore, useConversation } from "../../agents/agentSt
 import { timeline } from "../../agents/agentEvents";
 import type { Activity } from "../../agents/types";
 import { ComputerButton } from "../../computers/ComputerEntry";
+import { teleportTo } from "../../map/teleport";
 import { useAgentAvatars } from "../avatars";
 import type { Approval } from "../contract";
 import { Face } from "../Face";
@@ -21,6 +22,7 @@ import { STATE_LABEL } from "../hubState";
 import { hubStore, useHub } from "../hubStore";
 import { MicButton } from "../voice/VoicePill";
 import { type Block, blocks as toBlocks, type ChatItem, clock, elapsed, latestPlan, type Plan, stepsLabel, unanswered } from "./chatModel";
+import { AgentSettings } from "./AgentSettings";
 import { Markdown } from "./Markdown";
 import "./chat.css";
 
@@ -42,7 +44,8 @@ export function AgentChat({ agentId, onBack, actions }: { agentId: string; onBac
   // Live (steps and times) when the agents store has this conversation; else the plain messages.
   const live = store.connection === "connected" && conv.loaded;
   const items: ChatItem[] = useMemo(() => {
-    if (live) return timeline(conv) as ChatItem[];
+    // Files the agent made show in its folder; the chat keeps to what it said and did.
+    if (live) return (timeline(conv) as ChatItem[]).filter((it) => it.kind !== "activity" || it.activity.kind !== "file");
     return (data.messages[agentId] ?? []).map((m, i) => ({ kind: "message" as const, ts: i, message: { id: m.id, role: m.role, text: m.text, streaming: !m.done, ts: 0 } }));
   }, [live, conv, data.messages, agentId]);
   const list = useMemo(() => toBlocks(items), [items]);
@@ -68,16 +71,19 @@ export function AgentChat({ agentId, onBack, actions }: { agentId: string; onBac
   if (!agent) return <p className="hub-empty">This agent no longer works here.</p>;
   const trouble = (agent.state === "stuck" || agent.state === "offline") && agent.stateDetail;
   const noReply = !busy && approvals.length === 0 && unanswered(list);
+  // A new chat: the greeting, the composer and suggestions sit together in the middle.
+  const fresh = list.length === 0 && !busy && approvals.length === 0;
+  const avatar = avatarOf(agent);
 
   return (
-    <section className="ac" aria-label={`Chat with ${agent.name}`}>
+    <section className="ac" data-fresh={fresh || undefined} aria-label={`Chat with ${agent.name}`}>
       <header className="ac-bar">
         {onBack && (
           <button type="button" className="ac-back" tabIndex={-1} onClick={onBack} aria-label="Back to People">
             <Glyph d="M15 6l-6 6 6 6" />
           </button>
         )}
-        <Face avatar={avatarOf(agent)} size="lg" />
+        <Face avatar={avatar} size="lg" />
         <div className="ac-who">
           <span className="ac-name">
             {agent.name}
@@ -87,9 +93,11 @@ export function AgentChat({ agentId, onBack, actions }: { agentId: string; onBac
             {busy ? <Working since={busySince.current ?? Date.now()} /> : STATE_LABEL[agent.state]}
           </span>
         </div>
+        <AgentSettings agentId={agentId} name={agent.name} harness={agent.harness} busy={busy} folder={agent.folder} workFolder={agent.workFolder} />
         <div className="ac-bar-actions">
+          {!fresh && <ClearChat agentId={agentId} name={agent.name} busy={busy} empty={false} />}
+          <GoTo agentId={agentId} name={agent.name} />
           <ComputerButton agentId={agentId} />
-          <MicButton agentId={agentId} />
           {actions}
         </div>
       </header>
@@ -104,18 +112,39 @@ export function AgentChat({ agentId, onBack, actions }: { agentId: string; onBac
         aria-live="polite"
       >
         <div className="ac-col">
-          {list.length === 0 && !busy ? (
-            <Empty name={agent.name} chief={agent.role === "chief"} onPick={(t) => void hubStore.send(agentId, t)} />
+          {fresh ? (
+            <Empty name={agent.name} avatar={avatar} chief={agent.role === "chief"} onPick={(t) => void hubStore.send(agentId, t)}>
+              <Composer agentId={agentId} name={agent.name} busy={busy} />
+            </Empty>
           ) : (
-            list.map((b) => <BlockView key={b.id} block={b} live={live} />)
+            list.map((b, i) => (
+              <div key={b.id} className="ac-turn" data-kind={b.kind}>
+                {/* Who is talking, once at the start of each of the agent's turns. */}
+                {b.kind !== "user" && (i === 0 || list[i - 1].kind === "user") && (
+                  <span className="ac-turn-who">
+                    <Face avatar={avatar} size="xs" />
+                    {agent.name}
+                  </span>
+                )}
+                <BlockView block={b} live={live} />
+              </div>
+            ))
+          )}
+          {approvals.length > 0 && (list.length === 0 || list[list.length - 1].kind === "user") && (
+            <span className="ac-turn-who">
+              <Face avatar={avatar} size="xs" />
+              {agent.name}
+            </span>
           )}
           {approvals.map((a) => (
             <Ask key={a.id} approval={a} />
           ))}
           {busy && !list.some((b) => b.kind === "steps" && b.running) && !(list[list.length - 1]?.kind === "reply" && (list[list.length - 1] as { streaming: boolean }).streaming) && (
-            <div className="ac-working">
-              <Spinner />
-              <span className="ac-shimmer">{agent.currentTask || data.activity[agentId] || "Working"}</span>
+            <div className="ac-working" role="status">
+              <span className="ac-working-mark" aria-hidden>
+                <Spinner />
+              </span>
+              <span className="ac-shimmer">{runningStep(items) || "Thinking"}</span>
             </div>
           )}
           {noReply && (
@@ -149,10 +178,20 @@ export function AgentChat({ agentId, onBack, actions }: { agentId: string; onBac
           </p>
         )}
         {plan && <PlanStrip plan={plan} />}
-        <Composer agentId={agentId} name={agent.name} busy={busy} />
+        {!fresh && <Composer agentId={agentId} name={agent.name} busy={busy} />}
       </div>
     </section>
   );
+}
+
+/** What the agent is doing right now: the latest step still running, if any. */
+function runningStep(items: readonly ChatItem[]): string {
+  for (let i = items.length - 1; i >= 0; i--) {
+    const it = items[i];
+    if (it.kind === "message" && it.message.role === "user") return "";
+    if (it.kind === "activity" && (it.activity.status === "running" || it.activity.status === "pending")) return it.activity.kind === "thought" ? "Thinking" : it.activity.title;
+  }
+  return "";
 }
 
 // --- Blocks ------------------------------------------------------------------------------------
@@ -179,7 +218,11 @@ function Reply({ text, streaming, ts }: { text: string; streaming: boolean; ts: 
         <div className="ac-reply-tools">
           <button
             type="button"
+            className="ac-icon-btn"
             tabIndex={-1}
+            data-done={copied || undefined}
+            aria-label={copied ? "Copied" : "Copy reply"}
+            title={copied ? "Copied" : "Copy"}
             onClick={() => {
               void navigator.clipboard?.writeText(text).then(() => {
                 setCopied(true);
@@ -187,7 +230,7 @@ function Reply({ text, streaming, ts }: { text: string; streaming: boolean; ts: 
               });
             }}
           >
-            {copied ? "Copied" : "Copy"}
+            {copied ? <Glyph d="M5 12.5l4.5 4.5L19 7.5" /> : <Glyph d="M9 9h10v11H9zM5 15V4h10" />}
           </button>
           {ts !== null && <span className="ac-time">{clock(ts)}</span>}
         </div>
@@ -219,8 +262,6 @@ function Steps({ block }: { block: Extract<Block, { kind: "steps" }> }) {
   );
 }
 
-const fileName = (p: string) => p.split("/").filter(Boolean).pop() ?? p;
-
 function StepRow({ step }: { step: Activity }) {
   const [open, setOpen] = useState(false);
   const detail = step.detail.trim();
@@ -230,16 +271,6 @@ function StepRow({ step }: { step: Activity }) {
       <StatusIcon status={step.status} kind={step.kind} />
       <span className="ac-step-title">{title}</span>
       {step.kind === "thought" && detail && <span className="ac-step-peek">{detail.split("\n")[0]}</span>}
-      {step.files.length > 0 && (
-        <span className="ac-step-files">
-          {step.files.slice(0, 3).map((f) => (
-            <span key={f} title={f}>
-              {fileName(f)}
-            </span>
-          ))}
-          {step.files.length > 3 && <span>+{step.files.length - 3}</span>}
-        </span>
-      )}
       {detail && <Chevron open={open} />}
     </>
   );
@@ -377,6 +408,10 @@ function Composer({ agentId, name, busy }: { agentId: string; name: string; busy
         value={draft}
         placeholder={`Message ${name}`}
         aria-label={`Message ${name}`}
+        autoCorrect="off"
+        autoCapitalize="sentences"
+        // No system writing suggestions over the composer (WebKit's `writingsuggestions`).
+        {...{ writingsuggestions: "false" }}
         onChange={(e) => setDraft(e.target.value)}
         onKeyDown={(e) => {
           if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
@@ -389,6 +424,7 @@ function Composer({ agentId, name, busy }: { agentId: string; name: string; busy
         <span className="ac-hint">
           <kbd>↵</kbd> send <kbd>⇧↵</kbd> new line
         </span>
+        <MicButton agentId={agentId} />
         {busy ? (
           <button
             type="button"
@@ -414,20 +450,41 @@ function Composer({ agentId, name, busy }: { agentId: string; name: string; busy
   );
 }
 
-function Empty({ name, chief, onPick }: { name: string; chief: boolean; onPick(text: string): void }) {
+const SUGGEST_MEMBER = ["What are you working on?", "Show me what you made today", "Plan your next steps"];
+
+/** Icons for the suggestion cards, in order. */
+const SUGGEST_ICON = [
+  "M4 6h16M4 12h16M4 18h10",
+  "M12 4v16M4 12h16",
+  "M7 4v3M17 4v3M4.5 9h15M5.5 6h13a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1h-13a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1z",
+];
+const SUGGEST_ICON_MEMBER = ["M12 7v5l3 2M12 21a9 9 0 1 1 0-18 9 9 0 0 1 0 18z", "M4 6h16v12H4zM4 14l4-4 4 4 3-3 5 5", SUGGEST_ICON[2]];
+
+function Empty({ name, avatar, chief, onPick, children }: { name: string; avatar: string; chief: boolean; onPick(text: string): void; children: ReactNode }) {
+  const ideas = chief ? SUGGEST_CHIEF : SUGGEST_MEMBER;
+  const icons = chief ? SUGGEST_ICON : SUGGEST_ICON_MEMBER;
   return (
     <div className="ac-empty">
-      <h2>{chief ? "What should the office do today?" : `What should ${name} work on?`}</h2>
-      <p>{chief ? "The Chief of Staff plans the work, hires and briefs the team, and reports back." : `${name} works on it at their desk and tells you when it needs you.`}</p>
-      {chief && (
-        <div className="ac-suggest">
-          {SUGGEST_CHIEF.map((s) => (
-            <button key={s} type="button" tabIndex={-1} onClick={() => onPick(s)}>
-              {s}
-            </button>
-          ))}
-        </div>
-      )}
+      <Face avatar={avatar} size="xl" />
+      <h2>
+        {chief ? "What should the office do today?" : `What should ${name} work on?`}
+        <span>{chief ? "The Chief of Staff plans the work, hires and briefs the team, and reports back." : `${name} works on it at their desk and tells you when it needs you.`}</span>
+      </h2>
+      <div className="ac-empty-compose">{children}</div>
+      <div className="ac-suggest">
+        {ideas.map((idea, k) => (
+          <button key={idea} type="button" tabIndex={-1} onClick={() => onPick(idea)}>
+            <span className="ac-suggest-icon">
+              <Glyph d={icons[k]} />
+            </span>
+            <span className="ac-suggest-text">{idea}</span>
+            <span className="ac-suggest-go">
+              Ask
+              <Glyph d="M5 12h14M13 6l6 6-6 6" />
+            </span>
+          </button>
+        ))}
+      </div>
     </div>
   );
 }
@@ -441,6 +498,96 @@ function Working({ since }: { since: number }) {
     return () => clearInterval(t);
   }, []);
   return <span className="ac-shimmer">Working for {elapsed(now - since)}</span>;
+}
+
+/** Teleports you to the agent in the office (the map's teleport): the tablet closes on arrival. If
+ *  the agent cannot be reached, the teleport says why and nothing moves. */
+function GoTo({ agentId, name }: { agentId: string; name: string }) {
+  const [going, setGoing] = useState(false);
+  return (
+    <button
+      type="button"
+      className="hub-mic ac-goto"
+      tabIndex={-1}
+      disabled={going}
+      title={`Teleport to ${name}'s desk`}
+      aria-label={`Go to ${name}`}
+      onClick={() => {
+        setGoing(true);
+        void teleportTo({ kind: "agent", agentId }).finally(() => setGoing(false));
+      }}
+    >
+      {going ? <Spinner /> : <Glyph d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11zM12 12.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z" />}
+      Go to
+    </button>
+  );
+}
+
+/** Clears the conversation after asking: the agent forgets it and starts fresh. */
+function ClearChat({ agentId, name, busy, empty }: { agentId: string; name: string; busy: boolean; empty: boolean }) {
+  const [asking, setAsking] = useState(false);
+  const [clearing, setClearing] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!asking) return;
+    // A click anywhere else puts the question away.
+    const away = (e: PointerEvent) => {
+      if (box.current && !box.current.contains(e.target as Node)) setAsking(false);
+    };
+    window.addEventListener("pointerdown", away, true);
+    return () => window.removeEventListener("pointerdown", away, true);
+  }, [asking]);
+  useEffect(() => {
+    setAsking(false);
+    setFailed(false);
+  }, [agentId]);
+  const clear = async () => {
+    setClearing(true);
+    setFailed(false);
+    try {
+      await hubStore.clear(agentId);
+      setAsking(false);
+    } catch {
+      setFailed(true);
+    } finally {
+      setClearing(false);
+    }
+  };
+  return (
+    <div className="ac-clear" ref={box}>
+      <button
+        type="button"
+        className="hub-mic"
+        tabIndex={-1}
+        disabled={empty}
+        aria-expanded={asking}
+        title={empty ? "Nothing to clear" : "Clear this chat"}
+        onClick={() => setAsking((a) => !a)}
+      >
+        <Glyph d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 002 2h6a2 2 0 002-2l1-12M9 7V4h6v3" />
+        Clear
+      </button>
+      {asking && (
+        <div className="ac-clear-ask" role="dialog" aria-label="Clear this chat">
+          <b>Clear this chat?</b>
+          <p>
+            {name} forgets this conversation and starts fresh with your next message.
+            {busy ? ` This also stops what ${name} is doing.` : ""} Files in its folder stay.
+          </p>
+          {failed && <p className="ac-clear-failed">Could not clear it. Is Polly's backend running?</p>}
+          <div className="ac-clear-actions">
+            <button type="button" className="ac-clear-go" tabIndex={-1} disabled={clearing} onClick={() => void clear()}>
+              {clearing ? "Clearing…" : "Clear chat"}
+            </button>
+            <button type="button" className="ac-clear-keep" tabIndex={-1} onClick={() => setAsking(false)}>
+              Keep
+            </button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
 }
 
 function Glyph({ d, children }: { d?: string; children?: ReactNode }) {

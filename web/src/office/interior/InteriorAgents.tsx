@@ -44,7 +44,6 @@ function hash(s: string): number {
 function Tag({ agent }: { agent: AgentSpec }) {
   return (
     <div className="agent-tag" data-status={agent.status} data-state={agent.state}>
-      <span className="agent-tag-harness" style={{ background: harnessColor(agent.harnessId ?? agent.harness) }} />
       {agent.name}
       <span className="agent-tag-status">{agent.state ? STATE_LABEL[agent.state] : agent.status === "busy" ? "Working" : "Idle"}</span>
     </div>
