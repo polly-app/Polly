@@ -3,7 +3,8 @@
 It is a real ACP agent over stdio, driven exactly like Claude Code or any other harness, but
 it only acts out a turn: it thinks, plans, streams a reply and, when asked to write or make
 something, asks permission and writes a small file into its working folder. Say "slow" for a
-long turn (to try the stop button). Listed only with `POLLY_PRACTICE_HARNESS=1`.
+long turn (to try the stop button). As a UI Studio resident it does its part of a job with the
+real studio tools (`practice_studio.py`). Listed only with `POLLY_PRACTICE_HARNESS=1`.
 
 Run by the backend as `python -m polly_backend.agents.practice_agent`.
 """
@@ -16,6 +17,8 @@ from typing import Any
 import acp
 from acp import schema
 
+from . import practice_studio
+
 
 def _text(text: str) -> schema.TextContentBlock:
     return schema.TextContentBlock(type="text", text=text)
@@ -25,6 +28,7 @@ class PracticeAgent:
     def __init__(self) -> None:
         self.conn: Any = None
         self.cwd: dict[str, Path] = {}
+        self.mcp: dict[str, list[Any]] = {}
         self.cancelled: set[str] = set()
         self.files = 0
 
@@ -37,9 +41,10 @@ class PracticeAgent:
             agent_info=schema.Implementation(name="polly-practice", title="Practice agent", version="1"),
         )
 
-    async def new_session(self, cwd: str, **kwargs: Any) -> schema.NewSessionResponse:
+    async def new_session(self, cwd: str, mcp_servers: list[Any] | None = None, **kwargs: Any) -> schema.NewSessionResponse:
         session_id = uuid.uuid4().hex
         self.cwd[session_id] = Path(cwd)
+        self.mcp[session_id] = list(mcp_servers or [])
         return schema.NewSessionResponse(session_id=session_id)
 
     async def cancel(self, session_id: str, **kwargs: Any) -> None:
@@ -67,6 +72,20 @@ class PracticeAgent:
             update=schema.AgentThoughtChunk(session_update="agent_thought_chunk", content=_text("Reading the request.")),
         )
         await asyncio.sleep(0.2)
+
+        studio = practice_studio.studio_server(self.mcp.get(session_id, []))
+        if studio is not None and ("job-" in said or "was sent back" in said):
+
+            async def say(text: str) -> None:
+                await self._say(session_id, text)
+
+            try:
+                acted = await practice_studio.act(studio, said, say)
+            except Exception as e:  # noqa: BLE001 - a practice run reports and goes on
+                await self._say(session_id, f"The studio tools did not answer: {e}")
+                acted = True
+            if acted:
+                return schema.PromptResponse(stop_reason="end_turn")
 
         if "slow" in low:
             await self._say(session_id, "This will take a while. Press stop when you have seen enough.")

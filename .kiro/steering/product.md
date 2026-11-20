@@ -14,7 +14,7 @@ Polly is a macOS app. It shows a 3D island with an HQ tower where the user's own
 | Map and teleport | Illustrated island map in the Map tab, agent dots, click to teleport, G goes to whoever needs you |
 | Agent computers | One Daytona sandbox per agent. Watch it live, take over, hand back. The agent can ask the user to log in |
 | Connected apps | Composio app links. Agents ask for access, the user grants it, one Access screen removes it |
-| Departments | Department towers on the island, walk in with E. The first kind is the Design Studio: it makes pictures from a brief (Gemini images), with a wall screen, a canvas (F for full screen) and a review tray |
+| Departments | Department towers on the island, walk in with E. Two kinds, both built in (every office has them from the start, the Media Studio west of the HQ and the UI Studio east of it; they cannot be moved out): the Media Studio (posters, videos, clips, audio and small games on HyperFrames, with editors and notes) and the UI Studio (screens for web and mobile apps on a shared 2D design canvas: layers, inspector, comments, references, import and export; agents edit designs through tools, other agents read them to build) |
 | 3D world | Island, plaza, HQ with lobby, lift and floors, department towers, Rocketbox characters, adaptive quality |
 | Multiplayer | Shared offices by invite link on a Cloudflare Worker. People see each other walk. Presence only, agent data never leaves the Mac |
 | Office voice | LiveKit proximity voice, cameras, boardroom screen share on HQ level 27 |

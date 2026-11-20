@@ -328,6 +328,12 @@ def make_router(
         except KitError as e:
             raise refuse(e) from e
 
+    # --- Design files (the UI Studio's items) -------------------------------------------------
+
+    from .design import routes as design_routes
+
+    router.include_router(design_routes.make_router(svc))
+
     # --- Signed paths for sandboxed frames (no token) --------------------------------------------
 
     @outer.get("/signed/{signature}/{path:path}", include_in_schema=False)

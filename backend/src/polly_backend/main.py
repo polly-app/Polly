@@ -1,5 +1,6 @@
 import asyncio
 import contextlib
+import logging
 import os
 import secrets
 import socket
@@ -21,6 +22,7 @@ from .departments import wiring as departments
 from .sandboxes import wiring as computers
 from .teams import wiring as teams
 
+log = logging.getLogger(__name__)
 settings: Settings = load_settings()
 
 hub = EventHub()
@@ -29,6 +31,11 @@ agents = AgentManager(hub, StaffStore(Path(settings.data_dir).expanduser() if se
 
 @contextlib.asynccontextmanager
 async def lifespan(_: FastAPI):
+    # The buildings every office has (the Media Studio, the UI Studio) are there from the start.
+    try:
+        await department_service.ensure_built_in()
+    except Exception:
+        log.exception("could not place the built-in departments")
     yield
     # Leave no agent process behind.
     await agents.shutdown()
@@ -72,7 +79,7 @@ computers.install(app, require_token, agents, settings, token=settings.token)
 # Connected apps: outside apps through Composio, used by agents by permission.
 apps.install(app, require_token, agents, token=settings.token)
 # Departments: buildings on the island with resident agents (after teams and apps, which it uses).
-departments.install(app, require_token, agents, token=settings.token)
+department_service = departments.install(app, require_token, agents, token=settings.token)
 
 
 @app.websocket("/ws")

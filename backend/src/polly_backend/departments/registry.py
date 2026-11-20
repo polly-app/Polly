@@ -1,9 +1,10 @@
 """Every department kind, by id. Adding a kind is one file in `kinds/` and one line here."""
 
 from .kinds.media_studio import MEDIA_STUDIO
+from .kinds.ui_studio import UI_STUDIO
 from .models import DepartmentKind
 
-KINDS: list[DepartmentKind] = [MEDIA_STUDIO]
+KINDS: list[DepartmentKind] = [MEDIA_STUDIO, UI_STUDIO]
 # Old kind ids, read as their new ones.
 ALIASES: dict[str, str] = {"design-studio": "media-studio"}
 

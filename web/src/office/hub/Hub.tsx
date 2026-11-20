@@ -12,7 +12,7 @@ import { modeStore } from "../explore/mode";
 import { ComputerLayer } from "../computers/ComputerEntry";
 import { computerKeys } from "../computers/computerUi";
 import { DepartmentLayer } from "../departments/DepartmentLayer";
-import { departmentKey } from "../departments/deptUi";
+import { departmentKey, designKey } from "../departments/deptUi";
 import { useTheme } from "../interior/themeStore";
 import { perform } from "./actions";
 import { ChatPane } from "./ChatPane";
@@ -65,6 +65,8 @@ export function HubOverlay() {
   // Keys: Tab opens from anywhere; while open, everything stays in the tablet.
   useEffect(() => {
     const down = (e: KeyboardEvent) => {
+      // A design open in the design editor takes every key (office/departments/deptUi.ts).
+      if (designKey(e)) return;
       // An open computer pane takes its own keys first (all of them while the user drives it).
       if (computerKeys.handle(e)) return;
       const now = hubUi.get();

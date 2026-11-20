@@ -7,6 +7,7 @@ Nothing here knows a kind by id: every kind-specific word comes from its config 
 import asyncio
 import contextlib
 import logging
+import os
 import re
 from collections.abc import Callable, Coroutine
 from typing import Any
@@ -73,6 +74,12 @@ class DepartmentService:
         self.job_turns: dict[str, set[asyncio.Task]] = {}
         # Jobs the Producer is checking: their results are not offered for review yet.
         self.checking: set[str] = set()
+        # Design files and their comments (the UI Studio's items, `design/`).
+        from .design.comments import DesignComments
+        from .design.store import DesignFiles
+
+        self.designs = DesignFiles(self)
+        self.design_comments = DesignComments(self)
         self._asks: dict[str, dict] = {}
         self._repair()
         self._asks = {a["id"]: a for a in self._current_asks()}
@@ -214,10 +221,39 @@ class DepartmentService:
         self._dept_changed(dept)
         return dept
 
+    @staticmethod
+    def built_ins_on() -> bool:
+        """Whether the office's built-in buildings are kept (always, but for `POLLY_BUILT_IN_DEPARTMENTS=0`,
+        which the tests use to start from an empty island)."""
+        return os.environ.get("POLLY_BUILT_IN_DEPARTMENTS", "1") != "0"
+
+    async def ensure_built_in(self) -> list[Department]:
+        """Places every built-in kind that has no department yet (a new office, or one made before
+        the kind was built in), each on its home plot. Answers the ones it placed. A kind that
+        cannot be placed now is tried again at the next start."""
+        placed: list[Department] = []
+        if not self.built_ins_on():
+            return placed
+        for kind in registry.kinds():
+            if not kind.builtIn or any(d.kindId == kind.id for d in self.store.departments.values()):
+                continue
+            plot = rules.home_plot(kind, list(self.store.departments.values()))
+            if plot is None:
+                log.warning("no free tower for the %s", kind.name)
+                continue
+            try:
+                placed.append(await self.place(kind.id, plot))
+            except KitError as e:
+                log.warning("could not place the %s: %s", kind.name, e)
+        return placed
+
     async def remove(self, dept_id: str) -> None:
         """Stops the residents, removes them from staff, cancels open jobs (Leads are told),
         removes its grants and clears the plot. Its files stay on disk."""
         dept = self.department(dept_id)
+        reason = rules.can_remove(registry.find(dept.kindId)) if self.built_ins_on() else None
+        if reason:
+            raise KitError(reason)
         dept.status = "removing"
         self._dept_changed(dept)
         for job in self.store.jobs_of(dept.id):
@@ -238,6 +274,9 @@ class DepartmentService:
                 await self.residents.remove(agent_id)
         self.grants.remove(dept.grantIds)
         notes.drop_for(self, {i.id for i in self.store.items_of(dept.id)})
+        from .design import kit as design_kit
+
+        design_kit.drop_for(self, {i.id for i in self.store.items_of(dept.id)})
         for item in self.store.items_of(dept.id):
             self.store.items.pop(item.id, None)
             self.making.discard(item.id)
@@ -344,6 +383,20 @@ class DepartmentService:
         if item.id in self.making:
             return item
         from . import studio
+
+        if item.kind == "design":
+            # A design is made by a designer with the design tools; the kit only starts an
+            # empty file to work from (or puts an existing one back up).
+            from .design import kit as design_kit
+
+            if by is not None:
+                item.madeBy = by
+            design_kit.make_starter(self, item, brief)
+            item.updatedAt = now()
+            self.store.save()
+            self._item_changed(item)
+            self.refresh_job(self.job(item.jobId))
+            return item
 
         if studio.has_page(self, item):
             from .engine.refusal import Refusal

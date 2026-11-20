@@ -196,6 +196,8 @@ export const departmentStore = {
     }, 2500);
   },
   retry: () => backendInfo && void tryBackend(backendInfo),
+  /** The backend the store talks to, once it answers (null in the demo and while offline). */
+  backend: (): BackendInfo | null => (state.status === "ready" ? backendInfo : null),
   clearNotice: () => set({ notice: "" }),
   demo: () => state.status === "demo",
 

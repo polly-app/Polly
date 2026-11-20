@@ -9,22 +9,28 @@ import { useDepartments } from "../departmentStore";
 import { kindOf, waitingCount } from "../departmentState";
 import { deptUi, type StudioTab, useDeptUi } from "../deptUi";
 import { StudioCanvas } from "../StudioCanvas";
-import type { Department } from "../types";
+import { DesignsView } from "../designs/DesignsView";
+import type { Department, MediaGroup } from "../types";
 import { GROUP_WORD, GROUPS, waitingByGroup } from "../work";
 import { EditorShell, GROUP_ICON } from "./EditorShell";
 import { Icon } from "./icons";
 import "./editors.css";
 
-const TABS: StudioTab[] = ["all", ...GROUPS];
+type MediaTab = "all" | MediaGroup;
+const TABS: MediaTab[] = ["all", ...GROUPS];
 const TAB_WORD = (tab: StudioTab) => (tab === "all" ? "Every job" : GROUP_WORD[tab].title);
+/** Whether a kind makes design files (the UI Studio): it shows the designs view. */
+export const makesDesigns = (workKinds: readonly string[] | undefined): boolean => !!workKinds?.includes("design");
 
 export function StudioViews({ dept }: { dept: Department }) {
   const { data } = useDepartments();
-  const { tab } = useDeptUi();
+  const ui = useDeptUi();
   const kind = kindOf(data, dept);
-  const tabbed = !!kind?.workKinds?.length;
+  const designs = makesDesigns(kind?.workKinds);
+  const tabbed = !!kind?.workKinds?.length && !designs;
   const waiting = useMemo(() => waitingByGroup(data, dept.id), [data, dept.id]);
   const all = waitingCount(data, dept.id);
+  const tab: MediaTab = ui.tab === "designs" ? "all" : ui.tab;
 
   useEffect(() => {
     if (!tabbed) return;
@@ -38,6 +44,7 @@ export function StudioViews({ dept }: { dept: Department }) {
     return () => deptUi.setTabKeys(null);
   }, [tabbed]);
 
+  if (designs) return <DesignsView key={dept.id} dept={dept} />;
   if (!tabbed) return <StudioCanvas key={dept.id} dept={dept} />;
   return (
     <div className="med-views">
@@ -69,10 +76,20 @@ export function StudioViews({ dept }: { dept: Department }) {
 /** The key hints under a studio view, for the tab on screen. */
 export function StudioKeys({ dept, leave }: { dept: Department; leave: string }) {
   const { data } = useDepartments();
-  const { tab } = useDeptUi();
+  const { tab: rawTab } = useDeptUi();
   const kind = kindOf(data, dept);
-  const tabbed = !!kind?.workKinds?.length;
   const k = (...keys: string[]) => keys.map((key) => <kbd key={key} className="hub-kbd">{key}</kbd>);
+  if (makesDesigns(kind?.workKinds))
+    return (
+      <footer className="dpt-keys" aria-hidden>
+        <span>{k("←", "→", "↑", "↓")} choose</span>
+        <span>{k("↵")} open in the editor</span>
+        <span>{k("N")} new design</span>
+        <span>{k("Esc")} {leave}</span>
+      </footer>
+    );
+  const tabbed = !!kind?.workKinds?.length;
+  const tab: MediaTab = rawTab === "designs" ? "all" : rawTab;
   if (!tabbed || tab === "all")
     return (
       <footer className="dpt-keys" aria-hidden>
@@ -87,7 +104,7 @@ export function StudioKeys({ dept, leave }: { dept: Department; leave: string })
         <span>{k("Esc")} {leave}</span>
       </footer>
     );
-  const own: Record<Exclude<StudioTab, "all">, [string[], string][]> = {
+  const own: Record<MediaGroup, [string[], string][]> = {
     video: [
       [["Space"], "play"],
       [["←", "→"], "frame"],

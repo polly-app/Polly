@@ -142,8 +142,10 @@ describe("demo", () => {
     const events: string[] = [];
     demo.subscribe((e) => events.push(e.type), () => {}, () => {});
     const snap = await demo.snapshot();
-    expect(snap.departments).toHaveLength(1);
-    const dept = snap.departments[0];
+    // The Media Studio and the UI Studio.
+    expect(snap.departments.map((d) => d.name).sort()).toEqual(["Media Studio", "UI Studio"]);
+    expect(snap.items.filter((i) => i.kind === "design").map((i) => i.id).sort()).toEqual(["demo-design-1", "demo-design-2", "demo-design-3"]);
+    const dept = snap.departments.find((d) => d.name === "Media Studio")!;
     const made = await demo.newJob(dept.id, "a kite", 2);
     await new Promise((r) => setTimeout(r, 10));
     const items = (await demo.snapshot()).items.filter((i) => i.jobId === made.id);
@@ -154,6 +156,17 @@ describe("demo", () => {
     await expect(demo.place("demo-studio", "plot-north")).rejects.toThrow(/already a Media Studio/);
     expect(events).toContain("item.state");
     expect(demoPicture("x")).toMatch(/^data:image\/svg\+xml/);
+  });
+
+  it("makes a design job in the UI Studio and sends a design back as a copied version", async () => {
+    const demo = createDemoApi(0);
+    const ui = (await demo.snapshot()).departments.find((d) => d.name === "UI Studio")!;
+    const job = await demo.newJob(ui.id, "a settings screen", 1);
+    expect(job.workKind).toBe("design");
+    const v2 = await demo.comment("demo-design-1", "make the buttons bigger");
+    expect(v2.kind).toBe("design");
+    expect(v2.versionOf).toBe("demo-design-1");
+    await expect(demo.place("demo-ui-studio", "plot-north")).rejects.toThrow(/already a UI Studio/);
   });
 });
 

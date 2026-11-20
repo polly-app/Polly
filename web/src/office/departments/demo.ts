@@ -7,6 +7,8 @@ import { demoFrameStill, demoGame, demoGameCover, demoPicture, demoPoster, demoS
 import type { Department, DepartmentKind, DepartmentsSnapshot, Format, Item, ItemKind, Job, Note, RenderProgress } from "./types";
 import { elementAt } from "./editors/notes";
 import { groupOf } from "./work";
+import { OFFERED_PLOTS } from "./plots";
+import { demoDesignApi } from "../design/demoDesignApi";
 
 export { demoPicture };
 
@@ -58,13 +60,51 @@ const KIND: DepartmentKind = {
   tools: ["write_plan", "assign", "new_composition", "check", "stills", "render", "generate_image", "voice_over", "captions", "play_test"],
   trayActions: ["approve", "comment", "redo"],
   itemKind: "poster",
+  builtIn: true,
   maxCount: 4,
   workKinds: ["poster", "video", "clip", "audio", "game"],
   formats: FORMATS,
 };
 
 const RESIDENTS = ["agent-mira", "agent-theo", "agent-june", "agent-kai"];
-const makerOf = (kind: ItemKind) => (groupOf(kind) === "audio" ? "agent-june" : groupOf(kind) === "games" ? "agent-kai" : "agent-theo");
+
+/** The UI Studio, as the backend's config (kinds/ui_studio.py). */
+const UI_KIND: DepartmentKind = {
+  id: "demo-ui-studio",
+  name: "UI Studio",
+  summary: "Screens for web and mobile apps, designed on a shared canvas. A design lead plans the screens and two designers build them with you: edit, comment and send back.",
+  makesWhat: "designs",
+  look: {
+    model: "studio",
+    accent: "blue",
+    sign: "UI Studio",
+    wall: "designs",
+    interior: {
+      palette: { accentLobby: "#4f6d8f", accentMeeting: "#4f6d8f", sofa: "#8fa3b8", sofaAlt: "#4f6d8f", rug: "#d6dde5", rugAlt: "#e8edf2", chair: "#2f3a46", wall: "#f6f7f8", core: "#eceff2", booth: "#c9b18f" },
+      halloween: { accentLobby: "#1f2d4a", accentMeeting: "#1f2d4a", sofa: "#2a3550", rug: "#1c2236" },
+      furniture: { workplace: "desk", lounge: "sofa", table: "meetingTable", plant: "tallPlant", rug: "rugLarge", storage: "shelf" },
+    },
+  },
+  workspace: "demo-ui-studio",
+  allowedApps: [{ app: "figma", level: "read", why: "read existing files" }],
+  residents: [
+    { name: "Nova", title: "Design lead", takesJobs: true, makes: false, harness: "" },
+    { name: "Mira", title: "Product designer", takesJobs: false, makes: true, harness: "" },
+    { name: "Kai", title: "Product designer", takesJobs: false, makes: true, harness: "" },
+  ],
+  tools: ["write_plan", "assign", "new_design", "read_design", "edit_design", "design_from_html", "inspect_design", "look", "finish_design"],
+  trayActions: ["approve", "comment", "redo"],
+  itemKind: "design",
+  builtIn: true,
+  maxCount: 3,
+  workKinds: ["design"],
+  formats: [],
+};
+const UI_RESIDENTS = ["agent-nova", "agent-mira-ui", "agent-kai-ui"];
+
+const makerOf = (kind: ItemKind, brief = "") =>
+  groupOf(kind) === "designs" ? (/web|desktop|dashboard/i.test(brief) ? "agent-kai-ui" : "agent-mira-ui") : groupOf(kind) === "audio" ? "agent-june" : groupOf(kind) === "games" ? "agent-kai" : "agent-theo";
+const UI_NAMES: Record<string, string> = { "agent-mira-ui": "Mira", "agent-kai-ui": "Kai" };
 
 type Listener = (event: { type: string } & Record<string, unknown>) => void;
 
@@ -117,12 +157,12 @@ export function createDemoApi(delay = 1400): DepartmentApi {
   const finished = (item: Item, brief: string): Item => {
     const fail = /fail/i.test(brief);
     const group = groupOf(item.kind);
-    const ext = group === "posters" ? "svg" : group === "audio" ? "wav" : group === "games" ? "html" : "mp4";
+    const ext = group === "posters" ? "svg" : group === "audio" ? "wav" : group === "games" ? "html" : group === "designs" ? "json" : "mp4";
     return {
       ...item,
       brief,
       state: fail ? "failed" : "review",
-      reason: fail ? "REFUSED title: text cut off at 0:04 (element #title). Fix: shorten it or lower the font size." : "",
+      reason: fail ? (group === "designs" ? "REFUSED Sign in / Title: text overflows its frame by 24 px. Fix: let it wrap or shorten it." : "REFUSED title: text cut off at 0:04 (element #title). Fix: shorten it or lower the font size.") : "",
       file: fail ? "" : `${item.id}.${ext}`,
       cover: fail || group === "posters" ? "" : `${item.id}.cover.png`,
       report: fail || group !== "video" ? "" : `${item.id}.report.json`,
@@ -131,8 +171,12 @@ export function createDemoApi(delay = 1400): DepartmentApi {
     };
   };
   const make = (item: Item, brief: string) => {
-    const motion = groupOf(item.kind) !== "posters";
-    const total = motion ? delay * 3 : delay;
+    const designs = groupOf(item.kind) === "designs";
+    const motion = groupOf(item.kind) !== "posters" && !designs;
+    // A design stays "being made" while the demo's designers build it live (about 12 s).
+    const total = designs ? Math.max(delay * 4, delay > 0 ? 14000 : 0) : motion ? delay * 3 : delay;
+    // A designer builds the file live, as a real agent would, while it is being made.
+    if (designs) demoDesignApi.simulateAgent(item.id, UI_NAMES[item.madeBy] ?? "Mira");
     const list: ReturnType<typeof setTimeout>[] = [];
     if (motion) {
       const stages: RenderProgress["stage"][] = ["check", "stills", "render", "render", "render", "file_checks"];
@@ -165,7 +209,7 @@ export function createDemoApi(delay = 1400): DepartmentApi {
     const itemId = id("item");
     const version = of ? 1 + Math.max(...[...items.values()].filter((i) => i.group === of.group).map((i) => i.version)) : 1;
     const kind = of?.kind ?? job.workKind ?? "poster";
-    return { id: itemId, jobId: job.id, departmentId: job.departmentId, kind, brief, group: of ? of.group : itemId, version, versionOf: of?.id ?? null, file: "", state: "making", comment: "", reason: "", madeBy: makerOf(kind), report: "", cover: "", notes: [], help: "", createdAt: now() + n * 1e-3, updatedAt: now() };
+    return { id: itemId, jobId: job.id, departmentId: job.departmentId, kind, brief, group: of ? of.group : itemId, version, versionOf: of?.id ?? null, file: "", state: "making", comment: "", reason: "", madeBy: of?.madeBy || makerOf(kind, brief), report: "", cover: "", notes: [], help: "", createdAt: now() + n * 1e-3, updatedAt: now() };
   };
   const startJob = (job: Job) => {
     for (let k = 0; k < job.count; k++) {
@@ -181,6 +225,8 @@ export function createDemoApi(delay = 1400): DepartmentApi {
     putItem({ ...item, state: said ? "commented" : "redo", comment: said, updatedAt: now() });
     const job = jobs.get(item.jobId)!;
     const version = newItem(job, item.brief, item);
+    // A new version of a design starts as a copy of the one sent back.
+    if (groupOf(item.kind) === "designs") demoDesignApi.copy(item.id, version.id);
     putItem(version);
     make(version, item.brief);
     refresh(job);
@@ -232,8 +278,24 @@ export function createDemoApi(delay = 1400): DepartmentApi {
   seed("A tiny game: catch falling coffee cups, with our colours", "game", { width: 1280, height: 720, seconds: null }, [["review"]]);
   seed("Square post for the community, a friendly hello", "poster", { width: 1080, height: 1080, seconds: null }, [["approved"]]);
 
+  // A UI Studio in another tower, with three design files (their documents are the design demo's
+  // samples, `design/demoDesignApi.ts`, under the same item ids).
+  // The same tower the backend gives it (kinds/ui_studio.py `homePlots`).
+  const uiPlot = OFFERED_PLOTS.find((p) => p.id === "plot-tower-11")?.id ?? OFFERED_PLOTS.find((p) => p.id !== studio.plotId)?.id ?? "plot-tower-1";
+  const ui: Department = { id: "dept-demo-ui", kindId: UI_KIND.id, plotId: uiPlot, name: UI_KIND.name, status: "ready", residentIds: UI_RESIDENTS, grantIds: [], settings: { teamsWithoutAsking: false }, createdAt: now() - 3000 };
+  departments.set(ui.id, ui);
+  const seedDesign = (itemId: string, brief: string, state: Item["state"], madeBy: string, ago: number) => {
+    const job: Job = { id: id("job"), departmentId: ui.id, from: user, brief, count: 1, status: state === "approved" ? "done" : "review", reason: "", takenAsIs: false, workKind: "design", format: null, plan: "", createdAt: now() - ago, updatedAt: now() - ago };
+    jobs.set(job.id, job);
+    const item: Item = { ...finished({ ...newItem(job, brief), id: itemId, group: itemId, madeBy }, brief), state, createdAt: now() - ago, updatedAt: now() - ago / 2 };
+    items.set(item.id, item);
+  };
+  seedDesign("demo-design-1", "Onboarding for a meditation app: three calm screens that end in sign up\n\nPlatform: iPhone app (iOS), frames at 393 × 852.", "review", "agent-mira-ui", 1800);
+  seedDesign("demo-design-2", "A dashboard for a small SaaS team: revenue, active users and recent sign-ups at a glance\n\nPlatform: website or web app, desktop frames at 1440 wide.", "review", "agent-kai-ui", 2400);
+  seedDesign("demo-design-3", "Checkout for a coffee shop app: cart, delivery and pay\n\nPlatform: iPhone app (iOS), frames at 393 × 852.", "approved", "agent-mira-ui", 5400);
+
   const snapshot = (): DepartmentsSnapshot => ({
-    kinds: [KIND],
+    kinds: [KIND, UI_KIND],
     departments: [...departments.values()],
     jobs: [...jobs.values()],
     items: [...items.values()],
@@ -248,13 +310,17 @@ export function createDemoApi(delay = 1400): DepartmentApi {
     snapshot: async () => snapshot(),
     async place(kindId, plotId) {
       if ([...departments.values()].some((d) => d.plotId === plotId)) throw new Error("That plot already has a building on it. Pick a free plot.");
-      if ([...departments.values()].some((d) => d.kindId === kindId)) throw new Error(`There is already a ${KIND.name} on the island.`);
-      const dept: Department = { id: id("dept"), kindId, plotId, name: KIND.name, status: "ready", residentIds: RESIDENTS, grantIds: [], settings: { teamsWithoutAsking: false, maxSeconds: 60 }, createdAt: now() };
+      const kind = kindId === UI_KIND.id ? UI_KIND : KIND;
+      if ([...departments.values()].some((d) => d.kindId === kind.id)) throw new Error(`There is already a ${kind.name} on the island.`);
+      const dept: Department = { id: id("dept"), kindId: kind.id, plotId, name: kind.name, status: "ready", residentIds: kind === UI_KIND ? UI_RESIDENTS : RESIDENTS, grantIds: [], settings: { teamsWithoutAsking: false, maxSeconds: 60 }, createdAt: now() };
       departments.set(dept.id, dept);
       emit({ type: "department.state", department: { ...dept } });
       return dept;
     },
     async remove(deptId) {
+      const dept = must(departments.get(deptId), "building");
+      const kind = dept.kindId === UI_KIND.id ? UI_KIND : KIND;
+      if (kind.builtIn) throw new Error(`The ${kind.name} is part of the office, so it stays.`);
       departments.delete(deptId);
       for (const [k, j] of jobs) if (j.departmentId === deptId) jobs.delete(k);
       for (const [k, i] of items) if (i.departmentId === deptId) items.delete(k);
@@ -268,8 +334,8 @@ export function createDemoApi(delay = 1400): DepartmentApi {
       return dept;
     },
     async newJob(deptId, brief, count, options) {
-      must(departments.get(deptId), "building");
-      const job: Job = { id: id("job"), departmentId: deptId, from: user, brief, count, status: "making", reason: "", takenAsIs: false, workKind: options?.workKind ?? "poster", format: options?.format ?? null, plan: "", createdAt: now(), updatedAt: now() };
+      const dept = must(departments.get(deptId), "building");
+      const job: Job = { id: id("job"), departmentId: deptId, from: user, brief, count, status: "making", reason: "", takenAsIs: false, workKind: options?.workKind ?? (dept.kindId === UI_KIND.id ? "design" : "poster"), format: options?.format ?? null, plan: "", createdAt: now(), updatedAt: now() };
       putJob(job);
       startJob(job);
       return job;
@@ -336,6 +402,12 @@ export function createDemoApi(delay = 1400): DepartmentApi {
         return still;
       }
       const f = jobs.get(item.jobId)?.format;
+      if (group === "designs") {
+        if (part === "main") throw new Error("A design opens in the design editor.");
+        const cover = await demoDesignApi.cover(item.id);
+        if (!cover) throw new Error("This design has nothing to show yet.");
+        return cover;
+      }
       if (group === "posters") return item.kind === "image" ? demoPicture(s) : demoPoster(s, item.brief, f?.width || 1080, f?.height || 1080);
       if (group === "video") return part === "cover" ? demoFrameStill(s, item.brief, 0.9, demoVideoReport(s, secondsOf(item))) : demoVideoUrl(s, item.brief, secondsOf(item));
       if (group === "audio") {

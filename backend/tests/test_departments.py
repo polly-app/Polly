@@ -580,3 +580,55 @@ def test_a_kind_sets_how_its_tower_looks_inside() -> None:
     plain = BuildingLook(sign="Plain").model_dump()["interior"]
     assert plain["palette"] == {} and plain["halloween"] == {}
     assert plain["furniture"]["workplace"] == "desk"
+
+
+# --- built-in buildings -------------------------------------------------------------------------
+
+
+def test_the_built_in_studios_are_there_from_the_start_and_stay(tmp_path, monkeypatch) -> None:
+    monkeypatch.setenv("POLLY_BUILT_IN_DEPARTMENTS", "1")
+
+    async def go() -> None:
+        svc, _ = make(tmp_path)
+        placed = await svc.ensure_built_in()
+        by_kind = {d.kindId: d for d in svc.store.departments.values()}
+        assert {d.kindId for d in placed} == {"media-studio", "ui-studio"} == set(by_kind)
+        assert by_kind["media-studio"].plotId == "plot-tower-5"
+        assert by_kind["ui-studio"].plotId == "plot-tower-11"
+        assert all(d.status == "ready" and d.residentIds for d in by_kind.values())
+        # A second start places nothing more.
+        assert await svc.ensure_built_in() == []
+        assert len(svc.store.departments) == 2
+        # They cannot be moved out.
+        for dept in by_kind.values():
+            with pytest.raises(KitError, match="part of the office"):
+                await svc.remove(dept.id)
+        assert len(svc.store.departments) == 2
+
+    run(go())
+
+
+def test_a_built_in_studio_takes_the_next_free_tower_and_an_old_one_is_kept_where_it_is(tmp_path, monkeypatch) -> None:
+    async def go() -> None:
+        svc, _ = make(tmp_path)
+        # An office from before: its Media Studio stands elsewhere, and the UI Studio's home tower
+        # is taken by it.
+        old = await svc.place("media-studio", "plot-tower-11")
+        monkeypatch.setenv("POLLY_BUILT_IN_DEPARTMENTS", "1")
+        placed = await svc.ensure_built_in()
+        assert [d.kindId for d in placed] == ["ui-studio"]
+        assert placed[0].plotId == "plot-tower-2"
+        assert svc.store.departments[old.id].plotId == "plot-tower-11"
+
+    run(go())
+
+
+def test_home_plot_falls_back_to_the_nearest_free_walk_in_tower() -> None:
+    from polly_backend.departments.kinds.ui_studio import UI_STUDIO
+    from polly_backend.departments.models import Department
+
+    taken = [Department(kindId="x", plotId=p, name="x") for p in UI_STUDIO.homePlots]
+    assert rules.home_plot(UI_STUDIO, taken) == next(p for p in rules.WALK_IN_PLOTS if p not in UI_STUDIO.homePlots)
+    every = [Department(kindId="x", plotId=p, name="x") for p in {*UI_STUDIO.homePlots, *rules.WALK_IN_PLOTS}]
+    assert rules.home_plot(UI_STUDIO, every) is None
+    assert rules.can_remove(UI_STUDIO) and rules.can_remove(None) is None

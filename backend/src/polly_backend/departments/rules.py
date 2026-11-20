@@ -33,6 +33,33 @@ _RESULT: dict[str, ItemState] = {
 }
 
 
+# The towers a department can be walked into, nearest the HQ first. Mirrors `OFFERED_PLOTS` in
+# `web/src/office/departments/plots.ts` (the web derives them from the island's lots).
+WALK_IN_PLOTS: tuple[str, ...] = (
+    "plot-tower-11",
+    "plot-tower-4",
+    "plot-tower-2",
+    "plot-tower-5",
+    "plot-tower-8",
+    "plot-tower-9",
+    "plot-tower-10",
+    "plot-tower-6",
+)
+
+
+def home_plot(kind: DepartmentKind, departments: list[Department]) -> str | None:
+    """Where a built-in kind goes: its first free home plot, else the nearest free walk-in tower."""
+    taken = {d.plotId for d in departments}
+    return next((p for p in [*kind.homePlots, *WALK_IN_PLOTS] if p not in taken), None)
+
+
+def can_remove(kind: DepartmentKind | None) -> str | None:
+    """None when a department of this kind may be moved out, else why not."""
+    if kind is not None and kind.builtIn:
+        return f"The {kind.name} is part of the office, so it stays."
+    return None
+
+
 def can_place(
     kind: DepartmentKind | None, plot_id: str, departments: list[Department]
 ) -> str | None:
@@ -62,12 +89,19 @@ def check_job(kind: DepartmentKind, brief: str, count: int) -> str | None:
 def check_work(work_kind: str | None, fmt: Format | None, settings: DepartmentSettings) -> str | None:
     """None when a job's work kind and format may be made, else why not."""
     if work_kind is not None and work_kind not in ITEM_KINDS:
-        return "Ask for a poster, video, clip, audio or game."
+        return "Ask for a poster, video, clip, audio, game or design."
     if fmt is not None and fmt.seconds is not None and fmt.seconds > settings.maxSeconds:
         return f"Keep it to {settings.maxSeconds:g} seconds or less."
     if fmt is not None and work_kind == "poster" and fmt.seconds is not None:
         return "A poster has no length: leave seconds out."
     return None
+
+
+def check_kind(kind: DepartmentKind, work_kind: str | None) -> str | None:
+    """None when the department makes that kind of work (or the job names none), else why not."""
+    if work_kind is None or work_kind in kind.workKinds:
+        return None
+    return f"The {kind.name} makes {kind.makesWhat}, not {work_kind}s."
 
 
 def move(item: Item, action: str) -> ItemState | None:

@@ -33,9 +33,14 @@ type State = {
   nearGroup: WorkGroup | null;
   /** The tab a studio view shows (full screen and in the tablet). */
   tab: StudioTab;
+  /** A design file open in the design editor (full screen over everything), or null. */
+  design: OpenDesign | null;
 };
 
-let state: State = { view: null, fullScreen: null, nearPlot: null, nearScreen: null, nearGroup: null, tab: "all" };
+/** Which design is open, and where the editor goes back to when it closes. */
+export type OpenDesign = { deptId: string; itemId: string; from: "tablet" | "full" | "world" };
+
+let state: State = { view: null, fullScreen: null, nearPlot: null, nearScreen: null, nearGroup: null, tab: "all", design: null };
 const listeners = new Set<() => void>();
 const set = (patch: Partial<State>) => {
   const next = { ...state, ...patch };
@@ -102,6 +107,22 @@ export const deptUi = {
   setViewKeys(keys: ViewKeys | null) {
     viewKeys = keys;
   },
+  /** Opens a design in the editor, over the tablet or the full screen it was picked in. */
+  openDesign(deptId: string, itemId: string) {
+    const from: OpenDesign["from"] = state.design ? state.design.from : hubUi.get().open ? "tablet" : state.fullScreen ? "full" : "world";
+    if (hubUi.get().open) hubUi.close();
+    set({ design: { deptId, itemId, from } });
+  },
+  /** Closes the editor and goes back to the designs it was opened from. */
+  closeDesign() {
+    const was = state.design;
+    if (!was) return;
+    set({ design: null });
+    if (was.from === "tablet") {
+      hubUi.open();
+      set({ view: { kind: "studio", deptId: was.deptId }, tab: "designs" });
+    }
+  },
 };
 
 const take = (e: KeyboardEvent) => {
@@ -110,7 +131,26 @@ const take = (e: KeyboardEvent) => {
 };
 
 /** True when the key was the Buildings layer's: the tablet then leaves it alone. */
+/**
+ * While a design is open the editor owns every key, modifiers included; the tablet asks this before
+ * anything else. Keys aimed inside the editor go on to it (it stops them at its root, so the world
+ * never hears them); keys aimed elsewhere are dropped and the editor takes the focus back.
+ */
+export function designKey(e: KeyboardEvent): boolean {
+  if (!state.design) return false;
+  const host = document.querySelector<HTMLElement>(".dsn-host");
+  const editor = host?.querySelector<HTMLElement>(".de-root") ?? null;
+  const inside = !!editor && e.target instanceof Node && editor.contains(e.target);
+  if (!inside) {
+    // Aimed at the host or elsewhere: dropped, and the editor takes the focus for the next key.
+    take(e);
+    (editor ?? host)?.focus({ preventScroll: true });
+  }
+  return true;
+}
+
 export function departmentKey(e: KeyboardEvent, editable: boolean): boolean {
+  if (designKey(e)) return true;
   if (e.metaKey || e.ctrlKey || e.altKey) return false;
   const hub = hubUi.get();
   // Full screen: every key is the canvas's (or closes it); the world hears none.

@@ -1,0 +1,11 @@
+{
+ "error": false,
+ "status": 200,
+ "meta": {
+  "images": {
+   "img-hero": "https://s3-alpha.figma.com/img/aa/bb/hero",
+   "img-unused": "https://s3-alpha.figma.com/img/cc/dd/other"
+  }
+ },
+ "i18n": null
+}

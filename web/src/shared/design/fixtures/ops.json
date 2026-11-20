@@ -1,0 +1,7085 @@
+[
+  {
+    "name": "create a rectangle with defaults",
+    "doc": {
+      "schema": 1,
+      "name": "Case",
+      "pages": [
+        {
+          "id": "page-1",
+          "name": "Page 1",
+          "background": "#f5f5f5",
+          "children": []
+        }
+      ],
+      "nodes": {},
+      "references": []
+    },
+    "ops": [
+      {
+        "op": "create",
+        "parent": "page-1",
+        "node": {
+          "type": "rect",
+          "x": 10,
+          "y": 20
+        }
+      }
+    ],
+    "result": {
+      "doc": {
+        "schema": 1,
+        "name": "Case",
+        "pages": [
+          {
+            "id": "page-1",
+            "name": "Page 1",
+            "background": "#f5f5f5",
+            "children": [
+              "n1"
+            ]
+          }
+        ],
+        "nodes": {
+          "n1": {
+            "x": 10,
+            "y": 20,
+            "w": 100,
+            "h": 100,
+            "rotation": 0,
+            "flipX": false,
+            "flipY": false,
+            "visible": true,
+            "locked": false,
+            "opacity": 1,
+            "sizing": {
+              "h": "fixed",
+              "v": "fixed"
+            },
+            "absolute": false,
+            "effects": [],
+            "type": "rect",
+            "fills": [
+              {
+                "type": "solid",
+                "color": "#d9d9d9",
+                "opacity": 1,
+                "visible": true
+              }
+            ],
+            "stroke": null,
+            "radius": 0,
+            "id": "n1",
+            "name": "Rectangle",
+            "parent": "page-1"
+          }
+        },
+        "references": []
+      },
+      "ids": {}
+    }
+  },
+  {
+    "name": "create a frame with nested children and temporary ids",
+    "doc": {
+      "schema": 1,
+      "name": "Case",
+      "pages": [
+        {
+          "id": "page-1",
+          "name": "Page 1",
+          "background": "#f5f5f5",
+          "children": []
+        }
+      ],
+      "nodes": {},
+      "references": []
+    },
+    "ops": [
+      {
+        "op": "create",
+        "parent": "page-1",
+        "node": {
+          "id": "$screen",
+          "type": "frame",
+          "name": "Sign in",
+          "w": 393,
+          "h": 852,
+          "layout": {
+            "mode": "column",
+            "gap": 12,
+            "padding": 24
+          },
+          "children": [
+            {
+              "id": "$title",
+              "type": "text",
+              "text": "Welcome back",
+              "size": 28,
+              "weight": 700,
+              "sizing": {
+                "h": "fill",
+                "v": "hug"
+              }
+            },
+            {
+              "type": "rect",
+              "h": 48,
+              "sizing": {
+                "h": "fill",
+                "v": "fixed"
+              },
+              "radius": 12
+            }
+          ]
+        }
+      },
+      {
+        "op": "update",
+        "id": "$title",
+        "set": {
+          "fills": [
+            {
+              "type": "solid",
+              "color": "#17151F"
+            }
+          ]
+        }
+      }
+    ],
+    "result": {
+      "doc": {
+        "schema": 1,
+        "name": "Case",
+        "pages": [
+          {
+            "id": "page-1",
+            "name": "Page 1",
+            "background": "#f5f5f5",
+            "children": [
+              "n1"
+            ]
+          }
+        ],
+        "nodes": {
+          "n1": {
+            "x": 0,
+            "y": 0,
+            "w": 393,
+            "h": 852,
+            "rotation": 0,
+            "flipX": false,
+            "flipY": false,
+            "visible": true,
+            "locked": false,
+            "opacity": 1,
+            "sizing": {
+              "h": "fixed",
+              "v": "fixed"
+            },
+            "absolute": false,
+            "effects": [],
+            "type": "frame",
+            "children": [
+              "n2",
+              "n3"
+            ],
+            "fills": [
+              {
+                "type": "solid",
+                "color": "#ffffff",
+                "opacity": 1,
+                "visible": true
+              }
+            ],
+            "stroke": null,
+            "radius": 0,
+            "clip": true,
+            "layout": {
+              "mode": "column",
+              "gap": 12,
+              "padding": [
+                24,
+                24,
+                24,
+                24
+              ],
+              "align": "start",
+              "justify": "start",
+              "wrap": false
+            },
+            "id": "n1",
+            "name": "Sign in",
+            "parent": "page-1"
+          },
+          "n2": {
+            "x": 0,
+            "y": 0,
+            "w": 0,
+            "h": 0,
+            "rotation": 0,
+            "flipX": false,
+            "flipY": false,
+            "visible": true,
+            "locked": false,
+            "opacity": 1,
+            "sizing": {
+              "h": "fill",
+              "v": "hug"
+            },
+            "absolute": false,
+            "effects": [],
+            "type": "text",
+            "text": "Welcome back",
+            "fills": [
+              {
+                "type": "solid",
+                "color": "#17151f",
+                "opacity": 1,
+                "visible": true
+              }
+            ],
+            "font": "SF Pro",
+            "size": 28,
+            "weight": 700,
+            "italic": false,
+            "lineHeight": 0,
+            "letterSpacing": 0,
+            "align": "left",
+            "valign": "top",
+            "decoration": "none",
+            "case": "none",
+            "id": "n2",
+            "name": "Welcome back",
+            "parent": "n1"
+          },
+          "n3": {
+            "x": 0,
+            "y": 0,
+            "w": 100,
+            "h": 48,
+            "rotation": 0,
+            "flipX": false,
+            "flipY": false,
+            "visible": true,
+            "locked": false,
+            "opacity": 1,
+            "sizing": {
+              "h": "fill",
+              "v": "fixed"
+            },
+            "absolute": false,
+            "effects": [],
+            "type": "rect",
+            "fills": [
+              {
+                "type": "solid",
+                "color": "#d9d9d9",
+                "opacity": 1,
+                "visible": true
+              }
+            ],
+            "stroke": null,
+            "radius": 12,
+            "id": "n3",
+            "name": "Rectangle",
+            "parent": "n1"
+          }
+        },
+        "references": []
+      },
+      "ids": {
+        "$screen": "n1",
+        "$title": "n2"
+      }
+    }
+  },
+  {
+    "name": "update merges layout, sizing and stroke; replaces fills",
+    "doc": {
+      "schema": 1,
+      "name": "Case",
+      "pages": [
+        {
+          "id": "page-1",
+          "name": "Page 1",
+          "background": "#f5f5f5",
+          "children": [
+            "f",
+            "g"
+          ]
+        }
+      ],
+      "nodes": {
+        "f": {
+          "id": "f",
+          "type": "frame",
+          "name": "Home",
+          "parent": "page-1",
+          "x": 0,
+          "y": 0,
+          "w": 393,
+          "h": 852,
+          "rotation": 0,
+          "flipX": false,
+          "flipY": false,
+          "visible": true,
+          "locked": false,
+          "opacity": 1,
+          "sizing": {
+            "h": "fixed",
+            "v": "fixed"
+          },
+          "absolute": false,
+          "effects": [],
+          "children": [
+            "r"
+          ],
+          "fills": [
+            {
+              "type": "solid",
+              "color": "#ffffff",
+              "opacity": 1,
+              "visible": true
+            }
+          ],
+          "stroke": null,
+          "radius": 0,
+          "clip": true,
+          "layout": {
+            "mode": "none",
+            "gap": 0,
+            "padding": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "align": "start",
+            "justify": "start",
+            "wrap": false
+          }
+        },
+        "r": {
+          "id": "r",
+          "type": "rect",
+          "name": "Card",
+          "parent": "f",
+          "x": 16,
+          "y": 16,
+          "w": 100,
+          "h": 50,
+          "rotation": 0,
+          "flipX": false,
+          "flipY": false,
+          "visible": true,
+          "locked": false,
+          "opacity": 1,
+          "sizing": {
+            "h": "fixed",
+            "v": "fixed"
+          },
+          "absolute": false,
+          "effects": [],
+          "fills": [
+            {
+              "type": "solid",
+              "color": "#d9d9d9",
+              "opacity": 1,
+              "visible": true
+            }
+          ],
+          "stroke": null,
+          "radius": 0
+        },
+        "g": {
+          "id": "g",
+          "type": "group",
+          "name": "Group",
+          "parent": "page-1",
+          "x": 500,
+          "y": 100,
+          "w": 60,
+          "h": 60,
+          "rotation": 0,
+          "visible": true,
+          "locked": false,
+          "opacity": 1,
+          "sizing": {
+            "h": "fixed",
+            "v": "fixed"
+          },
+          "absolute": false,
+          "children": [
+            "g1",
+            "g2"
+          ]
+        },
+        "g1": {
+          "id": "g1",
+          "type": "rect",
+          "name": "A",
+          "parent": "g",
+          "x": 0,
+          "y": 0,
+          "w": 20,
+          "h": 20,
+          "rotation": 0,
+          "flipX": false,
+          "flipY": false,
+          "visible": true,
+          "locked": false,
+          "opacity": 1,
+          "sizing": {
+            "h": "fixed",
+            "v": "fixed"
+          },
+          "absolute": false,
+          "effects": [],
+          "fills": [],
+          "stroke": null,
+          "radius": 0
+        },
+        "g2": {
+          "id": "g2",
+          "type": "rect",
+          "name": "B",
+          "parent": "g",
+          "x": 40,
+          "y": 40,
+          "w": 20,
+          "h": 20,
+          "rotation": 0,
+          "flipX": false,
+          "flipY": false,
+          "visible": true,
+          "locked": false,
+          "opacity": 1,
+          "sizing": {
+            "h": "fixed",
+            "v": "fixed"
+          },
+          "absolute": false,
+          "effects": [],
+          "fills": [],
+          "stroke": null,
+          "radius": 0
+        }
+      },
+      "references": []
+    },
+    "ops": [
+      {
+        "op": "update",
+        "id": "f",
+        "set": {
+          "layout": {
+            "mode": "row",
+            "gap": 8
+          },
+          "sizing": {
+            "v": "hug"
+          },
+          "stroke": {
+            "width": 2
+          }
+        }
+      },
+      {
+        "op": "update",
+        "id": "r",
+        "set": {
+          "fills": [
+            {
+              "type": "linear",
+              "angle": 90,
+              "stops": [
+                {
+                  "at": 0,
+                  "color": "#000"
+                },
+                {
+                  "at": 1,
+                  "color": "#ffffff80"
+                }
+              ]
+            }
+          ],
+          "stroke": {
+            "color": "#ff0000",
+            "align": "center"
+          }
+        }
+      }
+    ],
+    "result": {
+      "doc": {
+        "schema": 1,
+        "name": "Case",
+        "pages": [
+          {
+            "id": "page-1",
+            "name": "Page 1",
+            "background": "#f5f5f5",
+            "children": [
+              "f",
+              "g"
+            ]
+          }
+        ],
+        "nodes": {
+          "f": {
+            "id": "f",
+            "type": "frame",
+            "name": "Home",
+            "parent": "page-1",
+            "x": 0,
+            "y": 0,
+            "w": 393,
+            "h": 852,
+            "rotation": 0,
+            "flipX": false,
+            "flipY": false,
+            "visible": true,
+            "locked": false,
+            "opacity": 1,
+            "sizing": {
+              "h": "fixed",
+              "v": "hug"
+            },
+            "absolute": false,
+            "effects": [],
+            "children": [
+              "r"
+            ],
+            "fills": [
+              {
+                "type": "solid",
+                "color": "#ffffff",
+                "opacity": 1,
+                "visible": true
+              }
+            ],
+            "stroke": {
+              "color": "#000000",
+              "width": 2,
+              "align": "inside",
+              "dashed": false
+            },
+            "radius": 0,
+            "clip": true,
+            "layout": {
+              "mode": "row",
+              "gap": 8,
+              "padding": [
+                0,
+                0,
+                0,
+                0
+              ],
+              "align": "start",
+              "justify": "start",
+              "wrap": false
+            }
+          },
+          "r": {
+            "id": "r",
+            "type": "rect",
+            "name": "Card",
+            "parent": "f",
+            "x": 16,
+            "y": 16,
+            "w": 100,
+            "h": 50,
+            "rotation": 0,
+            "flipX": false,
+            "flipY": false,
+            "visible": true,
+            "locked": false,
+            "opacity": 1,
+            "sizing": {
+              "h": "fixed",
+              "v": "fixed"
+            },
+            "absolute": false,
+            "effects": [],
+            "fills": [
+              {
+                "type": "linear",
+                "angle": 90,
+                "stops": [
+                  {
+                    "at": 0,
+                    "color": "#000000"
+                  },
+                  {
+                    "at": 1,
+                    "color": "#ffffff80"
+                  }
+                ],
+                "opacity": 1,
+                "visible": true
+              }
+            ],
+            "stroke": {
+              "color": "#ff0000",
+              "width": 1,
+              "align": "center",
+              "dashed": false
+            },
+            "radius": 0
+          },
+          "g": {
+            "id": "g",
+            "type": "group",
+            "name": "Group",
+            "parent": "page-1",
+            "x": 500,
+            "y": 100,
+            "w": 60,
+            "h": 60,
+            "rotation": 0,
+            "visible": true,
+            "locked": false,
+            "opacity": 1,
+            "sizing": {
+              "h": "fixed",
+              "v": "fixed"
+            },
+            "absolute": false,
+            "children": [
+              "g1",
+              "g2"
+            ]
+          },
+          "g1": {
+            "id": "g1",
+            "type": "rect",
+            "name": "A",
+            "parent": "g",
+            "x": 0,
+            "y": 0,
+            "w": 20,
+            "h": 20,
+            "rotation": 0,
+            "flipX": false,
+            "flipY": false,
+            "visible": true,
+            "locked": false,
+            "opacity": 1,
+            "sizing": {
+              "h": "fixed",
+              "v": "fixed"
+            },
+            "absolute": false,
+            "effects": [],
+            "fills": [],
+            "stroke": null,
+            "radius": 0
+          },
+          "g2": {
+            "id": "g2",
+            "type": "rect",
+            "name": "B",
+            "parent": "g",
+            "x": 40,
+            "y": 40,
+            "w": 20,
+            "h": 20,
+            "rotation": 0,
+            "flipX": false,
+            "flipY": false,
+            "visible": true,
+            "locked": false,
+            "opacity": 1,
+            "sizing": {
+              "h": "fixed",
+              "v": "fixed"
+            },
+            "absolute": false,
+            "effects": [],
+            "fills": [],
+            "stroke": null,
+            "radius": 0
+          }
+        },
+        "references": []
+      },
+      "ids": {}
+    }
+  },
+  {
+    "name": "values are normalised",
+    "doc": {
+      "schema": 1,
+      "name": "Case",
+      "pages": [
+        {
+          "id": "page-1",
+          "name": "Page 1",
+          "background": "#f5f5f5",
+          "children": [
+            "f",
+            "g"
+          ]
+        }
+      ],
+      "nodes": {
+        "f": {
+          "id": "f",
+          "type": "frame",
+          "name": "Home",
+          "parent": "page-1",
+          "x": 0,
+          "y": 0,
+          "w": 393,
+          "h": 852,
+          "rotation": 0,
+          "flipX": false,
+          "flipY": false,
+          "visible": true,
+          "locked": false,
+          "opacity": 1,
+          "sizing": {
+            "h": "fixed",
+            "v": "fixed"
+          },
+          "absolute": false,
+          "effects": [],
+          "children": [
+            "r"
+          ],
+          "fills": [
+            {
+              "type": "solid",
+              "color": "#ffffff",
+              "opacity": 1,
+              "visible": true
+            }
+          ],
+          "stroke": null,
+          "radius": 0,
+          "clip": true,
+          "layout": {
+            "mode": "none",
+            "gap": 0,
+            "padding": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "align": "start",
+            "justify": "start",
+            "wrap": false
+          }
+        },
+        "r": {
+          "id": "r",
+          "type": "rect",
+          "name": "Card",
+          "parent": "f",
+          "x": 16,
+          "y": 16,
+          "w": 100,
+          "h": 50,
+          "rotation": 0,
+          "flipX": false,
+          "flipY": false,
+          "visible": true,
+          "locked": false,
+          "opacity": 1,
+          "sizing": {
+            "h": "fixed",
+            "v": "fixed"
+          },
+          "absolute": false,
+          "effects": [],
+          "fills": [
+            {
+              "type": "solid",
+              "color": "#d9d9d9",
+              "opacity": 1,
+              "visible": true
+            }
+          ],
+          "stroke": null,
+          "radius": 0
+        },
+        "g": {
+          "id": "g",
+          "type": "group",
+          "name": "Group",
+          "parent": "page-1",
+          "x": 500,
+          "y": 100,
+          "w": 60,
+          "h": 60,
+          "rotation": 0,
+          "visible": true,
+          "locked": false,
+          "opacity": 1,
+          "sizing": {
+            "h": "fixed",
+            "v": "fixed"
+          },
+          "absolute": false,
+          "children": [
+            "g1",
+            "g2"
+          ]
+        },
+        "g1": {
+          "id": "g1",
+          "type": "rect",
+          "name": "A",
+          "parent": "g",
+          "x": 0,
+          "y": 0,
+          "w": 20,
+          "h": 20,
+          "rotation": 0,
+          "flipX": false,
+          "flipY": false,
+          "visible": true,
+          "locked": false,
+          "opacity": 1,
+          "sizing": {
+            "h": "fixed",
+            "v": "fixed"
+          },
+          "absolute": false,
+          "effects": [],
+          "fills": [],
+          "stroke": null,
+          "radius": 0
+        },
+        "g2": {
+          "id": "g2",
+          "type": "rect",
+          "name": "B",
+          "parent": "g",
+          "x": 40,
+          "y": 40,
+          "w": 20,
+          "h": 20,
+          "rotation": 0,
+          "flipX": false,
+          "flipY": false,
+          "visible": true,
+          "locked": false,
+          "opacity": 1,
+          "sizing": {
+            "h": "fixed",
+            "v": "fixed"
+          },
+          "absolute": false,
+          "effects": [],
+          "fills": [],
+          "stroke": null,
+          "radius": 0
+        }
+      },
+      "references": []
+    },
+    "ops": [
+      {
+        "op": "update",
+        "id": "r",
+        "set": {
+          "rotation": 270,
+          "opacity": 1.5,
+          "w": -5,
+          "fills": [
+            {
+              "type": "solid",
+              "color": "#ABC"
+            },
+            {
+              "type": "solid",
+              "color": "#112233ff",
+              "opacity": 0.5
+            }
+          ],
+          "name": "  Card\u0001 name  "
+        }
+      }
+    ],
+    "result": {
+      "doc": {
+        "schema": 1,
+        "name": "Case",
+        "pages": [
+          {
+            "id": "page-1",
+            "name": "Page 1",
+            "background": "#f5f5f5",
+            "children": [
+              "f",
+              "g"
+            ]
+          }
+        ],
+        "nodes": {
+          "f": {
+            "id": "f",
+            "type": "frame",
+            "name": "Home",
+            "parent": "page-1",
+            "x": 0,
+            "y": 0,
+            "w": 393,
+            "h": 852,
+            "rotation": 0,
+            "flipX": false,
+            "flipY": false,
+            "visible": true,
+            "locked": false,
+            "opacity": 1,
+            "sizing": {
+              "h": "fixed",
+              "v": "fixed"
+            },
+            "absolute": false,
+            "effects": [],
+            "children": [
+              "r"
+            ],
+            "fills": [
+              {
+                "type": "solid",
+                "color": "#ffffff",
+                "opacity": 1,
+                "visible": true
+              }
+            ],
+            "stroke": null,
+            "radius": 0,
+            "clip": true,
+            "layout": {
+              "mode": "none",
+              "gap": 0,
+              "padding": [
+                0,
+                0,
+                0,
+                0
+              ],
+              "align": "start",
+              "justify": "start",
+              "wrap": false
+            }
+          },
+          "r": {
+            "id": "r",
+            "type": "rect",
+            "name": "Card name",
+            "parent": "f",
+            "x": 16,
+            "y": 16,
+            "w": 0,
+            "h": 50,
+            "rotation": -90,
+            "flipX": false,
+            "flipY": false,
+            "visible": true,
+            "locked": false,
+            "opacity": 1,
+            "sizing": {
+              "h": "fixed",
+              "v": "fixed"
+            },
+            "absolute": false,
+            "effects": [],
+            "fills": [
+              {
+                "type": "solid",
+                "color": "#aabbcc",
+                "opacity": 1,
+                "visible": true
+              },
+              {
+                "type": "solid",
+                "color": "#112233",
+                "opacity": 0.5,
+                "visible": true
+              }
+            ],
+            "stroke": null,
+            "radius": 0
+          },
+          "g": {
+            "id": "g",
+            "type": "group",
+            "name": "Group",
+            "parent": "page-1",
+            "x": 500,
+            "y": 100,
+            "w": 60,
+            "h": 60,
+            "rotation": 0,
+            "visible": true,
+            "locked": false,
+            "opacity": 1,
+            "sizing": {
+              "h": "fixed",
+              "v": "fixed"
+            },
+            "absolute": false,
+            "children": [
+              "g1",
+              "g2"
+            ]
+          },
+          "g1": {
+            "id": "g1",
+            "type": "rect",
+            "name": "A",
+            "parent": "g",
+            "x": 0,
+            "y": 0,
+            "w": 20,
+            "h": 20,
+            "rotation": 0,
+            "flipX": false,
+            "flipY": false,
+            "visible": true,
+            "locked": false,
+            "opacity": 1,
+            "sizing": {
+              "h": "fixed",
+              "v": "fixed"
+            },
+            "absolute": false,
+            "effects": [],
+            "fills": [],
+            "stroke": null,
+            "radius": 0
+          },
+          "g2": {
+            "id": "g2",
+            "type": "rect",
+            "name": "B",
+            "parent": "g",
+            "x": 40,
+            "y": 40,
+            "w": 20,
+            "h": 20,
+            "rotation": 0,
+            "flipX": false,
+            "flipY": false,
+            "visible": true,
+            "locked": false,
+            "opacity": 1,
+            "sizing": {
+              "h": "fixed",
+              "v": "fixed"
+            },
+            "absolute": false,
+            "effects": [],
+            "fills": [],
+            "stroke": null,
+            "radius": 0
+          }
+        },
+        "references": []
+      },
+      "ids": {}
+    }
+  },
+  {
+    "name": "text weight rounds to a hundred and names itself",
+    "doc": {
+      "schema": 1,
+      "name": "Case",
+      "pages": [
+        {
+          "id": "page-1",
+          "name": "Page 1",
+          "background": "#f5f5f5",
+          "children": []
+        }
+      ],
+      "nodes": {},
+      "references": []
+    },
+    "ops": [
+      {
+        "op": "create",
+        "parent": "page-1",
+        "node": {
+          "type": "text",
+          "text": "  Hello there  ",
+          "weight": 450,
+          "lineHeight": 24
+        }
+      }
+    ],
+    "result": {
+      "doc": {
+        "schema": 1,
+        "name": "Case",
+        "pages": [
+          {
+            "id": "page-1",
+            "name": "Page 1",
+            "background": "#f5f5f5",
+            "children": [
+              "n1"
+            ]
+          }
+        ],
+        "nodes": {
+          "n1": {
+            "x": 0,
+            "y": 0,
+            "w": 0,
+            "h": 0,
+            "rotation": 0,
+            "flipX": false,
+            "flipY": false,
+            "visible": true,
+            "locked": false,
+            "opacity": 1,
+            "sizing": {
+              "h": "hug",
+              "v": "hug"
+            },
+            "absolute": false,
+            "effects": [],
+            "type": "text",
+            "text": "  Hello there  ",
+            "fills": [
+              {
+                "type": "solid",
+                "color": "#000000",
+                "opacity": 1,
+                "visible": true
+              }
+            ],
+            "font": "SF Pro",
+            "size": 16,
+            "weight": 500,
+            "italic": false,
+            "lineHeight": 24,
+            "letterSpacing": 0,
+            "align": "left",
+            "valign": "top",
+            "decoration": "none",
+            "case": "none",
+            "id": "n1",
+            "name": "Hello there",
+            "parent": "page-1"
+          }
+        },
+        "references": []
+      },
+      "ids": {}
+    }
+  },
+  {
+    "name": "delete removes the subtree",
+    "doc": {
+      "schema": 1,
+      "name": "Case",
+      "pages": [
+        {
+          "id": "page-1",
+          "name": "Page 1",
+          "background": "#f5f5f5",
+          "children": [
+            "f",
+            "g"
+          ]
+        }
+      ],
+      "nodes": {
+        "f": {
+          "id": "f",
+          "type": "frame",
+          "name": "Home",
+          "parent": "page-1",
+          "x": 0,
+          "y": 0,
+          "w": 393,
+          "h": 852,
+          "rotation": 0,
+          "flipX": false,
+          "flipY": false,
+          "visible": true,
+          "locked": false,
+          "opacity": 1,
+          "sizing": {
+            "h": "fixed",
+            "v": "fixed"
+          },
+          "absolute": false,
+          "effects": [],
+          "children": [
+            "r"
+          ],
+          "fills": [
+            {
+              "type": "solid",
+              "color": "#ffffff",
+              "opacity": 1,
+              "visible": true
+            }
+          ],
+          "stroke": null,
+          "radius": 0,
+          "clip": true,
+          "layout": {
+            "mode": "none",
+            "gap": 0,
+            "padding": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "align": "start",
+            "justify": "start",
+            "wrap": false
+          }
+        },
+        "r": {
+          "id": "r",
+          "type": "rect",
+          "name": "Card",
+          "parent": "f",
+          "x": 16,
+          "y": 16,
+          "w": 100,
+          "h": 50,
+          "rotation": 0,
+          "flipX": false,
+          "flipY": false,
+          "visible": true,
+          "locked": false,
+          "opacity": 1,
+          "sizing": {
+            "h": "fixed",
+            "v": "fixed"
+          },
+          "absolute": false,
+          "effects": [],
+          "fills": [
+            {
+              "type": "solid",
+              "color": "#d9d9d9",
+              "opacity": 1,
+              "visible": true
+            }
+          ],
+          "stroke": null,
+          "radius": 0
+        },
+        "g": {
+          "id": "g",
+          "type": "group",
+          "name": "Group",
+          "parent": "page-1",
+          "x": 500,
+          "y": 100,
+          "w": 60,
+          "h": 60,
+          "rotation": 0,
+          "visible": true,
+          "locked": false,
+          "opacity": 1,
+          "sizing": {
+            "h": "fixed",
+            "v": "fixed"
+          },
+          "absolute": false,
+          "children": [
+            "g1",
+            "g2"
+          ]
+        },
+        "g1": {
+          "id": "g1",
+          "type": "rect",
+          "name": "A",
+          "parent": "g",
+          "x": 0,
+          "y": 0,
+          "w": 20,
+          "h": 20,
+          "rotation": 0,
+          "flipX": false,
+          "flipY": false,
+          "visible": true,
+          "locked": false,
+          "opacity": 1,
+          "sizing": {
+            "h": "fixed",
+            "v": "fixed"
+          },
+          "absolute": false,
+          "effects": [],
+          "fills": [],
+          "stroke": null,
+          "radius": 0
+        },
+        "g2": {
+          "id": "g2",
+          "type": "rect",
+          "name": "B",
+          "parent": "g",
+          "x": 40,
+          "y": 40,
+          "w": 20,
+          "h": 20,
+          "rotation": 0,
+          "flipX": false,
+          "flipY": false,
+          "visible": true,
+          "locked": false,
+          "opacity": 1,
+          "sizing": {
+            "h": "fixed",
+            "v": "fixed"
+          },
+          "absolute": false,
+          "effects": [],
+          "fills": [],
+          "stroke": null,
+          "radius": 0
+        }
+      },
+      "references": []
+    },
+    "ops": [
+      {
+        "op": "delete",
+        "id": "f"
+      }
+    ],
+    "result": {
+      "doc": {
+        "schema": 1,
+        "name": "Case",
+        "pages": [
+          {
+            "id": "page-1",
+            "name": "Page 1",
+            "background": "#f5f5f5",
+            "children": [
+              "g"
+            ]
+          }
+        ],
+        "nodes": {
+          "g": {
+            "id": "g",
+            "type": "group",
+            "name": "Group",
+            "parent": "page-1",
+            "x": 500,
+            "y": 100,
+            "w": 60,
+            "h": 60,
+            "rotation": 0,
+            "visible": true,
+            "locked": false,
+            "opacity": 1,
+            "sizing": {
+              "h": "fixed",
+              "v": "fixed"
+            },
+            "absolute": false,
+            "children": [
+              "g1",
+              "g2"
+            ]
+          },
+          "g1": {
+            "id": "g1",
+            "type": "rect",
+            "name": "A",
+            "parent": "g",
+            "x": 0,
+            "y": 0,
+            "w": 20,
+            "h": 20,
+            "rotation": 0,
+            "flipX": false,
+            "flipY": false,
+            "visible": true,
+            "locked": false,
+            "opacity": 1,
+            "sizing": {
+              "h": "fixed",
+              "v": "fixed"
+            },
+            "absolute": false,
+            "effects": [],
+            "fills": [],
+            "stroke": null,
+            "radius": 0
+          },
+          "g2": {
+            "id": "g2",
+            "type": "rect",
+            "name": "B",
+            "parent": "g",
+            "x": 40,
+            "y": 40,
+            "w": 20,
+            "h": 20,
+            "rotation": 0,
+            "flipX": false,
+            "flipY": false,
+            "visible": true,
+            "locked": false,
+            "opacity": 1,
+            "sizing": {
+              "h": "fixed",
+              "v": "fixed"
+            },
+            "absolute": false,
+            "effects": [],
+            "fills": [],
+            "stroke": null,
+            "radius": 0
+          }
+        },
+        "references": []
+      },
+      "ids": {}
+    }
+  },
+  {
+    "name": "move into a frame at an index",
+    "doc": {
+      "schema": 1,
+      "name": "Case",
+      "pages": [
+        {
+          "id": "page-1",
+          "name": "Page 1",
+          "background": "#f5f5f5",
+          "children": [
+            "f",
+            "g"
+          ]
+        }
+      ],
+      "nodes": {
+        "f": {
+          "id": "f",
+          "type": "frame",
+          "name": "Home",
+          "parent": "page-1",
+          "x": 0,
+          "y": 0,
+          "w": 393,
+          "h": 852,
+          "rotation": 0,
+          "flipX": false,
+          "flipY": false,
+          "visible": true,
+          "locked": false,
+          "opacity": 1,
+          "sizing": {
+            "h": "fixed",
+            "v": "fixed"
+          },
+          "absolute": false,
+          "effects": [],
+          "children": [
+            "r"
+          ],
+          "fills": [
+            {
+              "type": "solid",
+              "color": "#ffffff",
+              "opacity": 1,
+              "visible": true
+            }
+          ],
+          "stroke": null,
+          "radius": 0,
+          "clip": true,
+          "layout": {
+            "mode": "none",
+            "gap": 0,
+            "padding": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "align": "start",
+            "justify": "start",
+            "wrap": false
+          }
+        },
+        "r": {
+          "id": "r",
+          "type": "rect",
+          "name": "Card",
+          "parent": "f",
+          "x": 16,
+          "y": 16,
+          "w": 100,
+          "h": 50,
+          "rotation": 0,
+          "flipX": false,
+          "flipY": false,
+          "visible": true,
+          "locked": false,
+          "opacity": 1,
+          "sizing": {
+            "h": "fixed",
+            "v": "fixed"
+          },
+          "absolute": false,
+          "effects": [],
+          "fills": [
+            {
+              "type": "solid",
+              "color": "#d9d9d9",
+              "opacity": 1,
+              "visible": true
+            }
+          ],
+          "stroke": null,
+          "radius": 0
+        },
+        "g": {
+          "id": "g",
+          "type": "group",
+          "name": "Group",
+          "parent": "page-1",
+          "x": 500,
+          "y": 100,
+          "w": 60,
+          "h": 60,
+          "rotation": 0,
+          "visible": true,
+          "locked": false,
+          "opacity": 1,
+          "sizing": {
+            "h": "fixed",
+            "v": "fixed"
+          },
+          "absolute": false,
+          "children": [
+            "g1",
+            "g2"
+          ]
+        },
+        "g1": {
+          "id": "g1",
+          "type": "rect",
+          "name": "A",
+          "parent": "g",
+          "x": 0,
+          "y": 0,
+          "w": 20,
+          "h": 20,
+          "rotation": 0,
+          "flipX": false,
+          "flipY": false,
+          "visible": true,
+          "locked": false,
+          "opacity": 1,
+          "sizing": {
+            "h": "fixed",
+            "v": "fixed"
+          },
+          "absolute": false,
+          "effects": [],
+          "fills": [],
+          "stroke": null,
+          "radius": 0
+        },
+        "g2": {
+          "id": "g2",
+          "type": "rect",
+          "name": "B",
+          "parent": "g",
+          "x": 40,
+          "y": 40,
+          "w": 20,
+          "h": 20,
+          "rotation": 0,
+          "flipX": false,
+          "flipY": false,
+          "visible": true,
+          "locked": false,
+          "opacity": 1,
+          "sizing": {
+            "h": "fixed",
+            "v": "fixed"
+          },
+          "absolute": false,
+          "effects": [],
+          "fills": [],
+          "stroke": null,
+          "radius": 0
+        }
+      },
+      "references": []
+    },
+    "ops": [
+      {
+        "op": "move",
+        "id": "g",
+        "parent": "f",
+        "index": 0
+      }
+    ],
+    "result": {
+      "doc": {
+        "schema": 1,
+        "name": "Case",
+        "pages": [
+          {
+            "id": "page-1",
+            "name": "Page 1",
+            "background": "#f5f5f5",
+            "children": [
+              "f"
+            ]
+          }
+        ],
+        "nodes": {
+          "f": {
+            "id": "f",
+            "type": "frame",
+            "name": "Home",
+            "parent": "page-1",
+            "x": 0,
+            "y": 0,
+            "w": 393,
+            "h": 852,
+            "rotation": 0,
+            "flipX": false,
+            "flipY": false,
+            "visible": true,
+            "locked": false,
+            "opacity": 1,
+            "sizing": {
+              "h": "fixed",
+              "v": "fixed"
+            },
+            "absolute": false,
+            "effects": [],
+            "children": [
+              "g",
+              "r"
+            ],
+            "fills": [
+              {
+                "type": "solid",
+                "color": "#ffffff",
+                "opacity": 1,
+                "visible": true
+              }
+            ],
+            "stroke": null,
+            "radius": 0,
+            "clip": true,
+            "layout": {
+              "mode": "none",
+              "gap": 0,
+              "padding": [
+                0,
+                0,
+                0,
+                0
+              ],
+              "align": "start",
+              "justify": "start",
+              "wrap": false
+            }
+          },
+          "r": {
+            "id": "r",
+            "type": "rect",
+            "name": "Card",
+            "parent": "f",
+            "x": 16,
+            "y": 16,
+            "w": 100,
+            "h": 50,
+            "rotation": 0,
+            "flipX": false,
+            "flipY": false,
+            "visible": true,
+            "locked": false,
+            "opacity": 1,
+            "sizing": {
+              "h": "fixed",
+              "v": "fixed"
+            },
+            "absolute": false,
+            "effects": [],
+            "fills": [
+              {
+                "type": "solid",
+                "color": "#d9d9d9",
+                "opacity": 1,
+                "visible": true
+              }
+            ],
+            "stroke": null,
+            "radius": 0
+          },
+          "g": {
+            "id": "g",
+            "type": "group",
+            "name": "Group",
+            "parent": "f",
+            "x": 500,
+            "y": 100,
+            "w": 60,
+            "h": 60,
+            "rotation": 0,
+            "visible": true,
+            "locked": false,
+            "opacity": 1,
+            "sizing": {
+              "h": "fixed",
+              "v": "fixed"
+            },
+            "absolute": false,
+            "children": [
+              "g1",
+              "g2"
+            ]
+          },
+          "g1": {
+            "id": "g1",
+            "type": "rect",
+            "name": "A",
+            "parent": "g",
+            "x": 0,
+            "y": 0,
+            "w": 20,
+            "h": 20,
+            "rotation": 0,
+            "flipX": false,
+            "flipY": false,
+            "visible": true,
+            "locked": false,
+            "opacity": 1,
+            "sizing": {
+              "h": "fixed",
+              "v": "fixed"
+            },
+            "absolute": false,
+            "effects": [],
+            "fills": [],
+            "stroke": null,
+            "radius": 0
+          },
+          "g2": {
+            "id": "g2",
+            "type": "rect",
+            "name": "B",
+            "parent": "g",
+            "x": 40,
+            "y": 40,
+            "w": 20,
+            "h": 20,
+            "rotation": 0,
+            "flipX": false,
+            "flipY": false,
+            "visible": true,
+            "locked": false,
+            "opacity": 1,
+            "sizing": {
+              "h": "fixed",
+              "v": "fixed"
+            },
+            "absolute": false,
+            "effects": [],
+            "fills": [],
+            "stroke": null,
+            "radius": 0
+          }
+        },
+        "references": []
+      },
+      "ids": {}
+    }
+  },
+  {
+    "name": "move into itself is refused",
+    "doc": {
+      "schema": 1,
+      "name": "Case",
+      "pages": [
+        {
+          "id": "page-1",
+          "name": "Page 1",
+          "background": "#f5f5f5",
+          "children": [
+            "f",
+            "g"
+          ]
+        }
+      ],
+      "nodes": {
+        "f": {
+          "id": "f",
+          "type": "frame",
+          "name": "Home",
+          "parent": "page-1",
+          "x": 0,
+          "y": 0,
+          "w": 393,
+          "h": 852,
+          "rotation": 0,
+          "flipX": false,
+          "flipY": false,
+          "visible": true,
+          "locked": false,
+          "opacity": 1,
+          "sizing": {
+            "h": "fixed",
+            "v": "fixed"
+          },
+          "absolute": false,
+          "effects": [],
+          "children": [
+            "r"
+          ],
+          "fills": [
+            {
+              "type": "solid",
+              "color": "#ffffff",
+              "opacity": 1,
+              "visible": true
+            }
+          ],
+          "stroke": null,
+          "radius": 0,
+          "clip": true,
+          "layout": {
+            "mode": "none",
+            "gap": 0,
+            "padding": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "align": "start",
+            "justify": "start",
+            "wrap": false
+          }
+        },
+        "r": {
+          "id": "r",
+          "type": "rect",
+          "name": "Card",
+          "parent": "f",
+          "x": 16,
+          "y": 16,
+          "w": 100,
+          "h": 50,
+          "rotation": 0,
+          "flipX": false,
+          "flipY": false,
+          "visible": true,
+          "locked": false,
+          "opacity": 1,
+          "sizing": {
+            "h": "fixed",
+            "v": "fixed"
+          },
+          "absolute": false,
+          "effects": [],
+          "fills": [
+            {
+              "type": "solid",
+              "color": "#d9d9d9",
+              "opacity": 1,
+              "visible": true
+            }
+          ],
+          "stroke": null,
+          "radius": 0
+        },
+        "g": {
+          "id": "g",
+          "type": "group",
+          "name": "Group",
+          "parent": "page-1",
+          "x": 500,
+          "y": 100,
+          "w": 60,
+          "h": 60,
+          "rotation": 0,
+          "visible": true,
+          "locked": false,
+          "opacity": 1,
+          "sizing": {
+            "h": "fixed",
+            "v": "fixed"
+          },
+          "absolute": false,
+          "children": [
+            "g1",
+            "g2"
+          ]
+        },
+        "g1": {
+          "id": "g1",
+          "type": "rect",
+          "name": "A",
+          "parent": "g",
+          "x": 0,
+          "y": 0,
+          "w": 20,
+          "h": 20,
+          "rotation": 0,
+          "flipX": false,
+          "flipY": false,
+          "visible": true,
+          "locked": false,
+          "opacity": 1,
+          "sizing": {
+            "h": "fixed",
+            "v": "fixed"
+          },
+          "absolute": false,
+          "effects": [],
+          "fills": [],
+          "stroke": null,
+          "radius": 0
+        },
+        "g2": {
+          "id": "g2",
+          "type": "rect",
+          "name": "B",
+          "parent": "g",
+          "x": 40,
+          "y": 40,
+          "w": 20,
+          "h": 20,
+          "rotation": 0,
+          "flipX": false,
+          "flipY": false,
+          "visible": true,
+          "locked": false,
+          "opacity": 1,
+          "sizing": {
+            "h": "fixed",
+            "v": "fixed"
+          },
+          "absolute": false,
+          "effects": [],
+          "fills": [],
+          "stroke": null,
+          "radius": 0
+        }
+      },
+      "references": []
+    },
+    "ops": [
+      {
+        "op": "move",
+        "id": "f",
+        "parent": "f"
+      }
+    ],
+    "result": {
+      "refused": true
+    }
+  },
+  {
+    "name": "reorder a page",
+    "doc": {
+      "schema": 1,
+      "name": "Case",
+      "pages": [
+        {
+          "id": "page-1",
+          "name": "Page 1",
+          "background": "#f5f5f5",
+          "children": [
+            "f",
+            "g"
+          ]
+        }
+      ],
+      "nodes": {
+        "f": {
+          "id": "f",
+          "type": "frame",
+          "name": "Home",
+          "parent": "page-1",
+          "x": 0,
+          "y": 0,
+          "w": 393,
+          "h": 852,
+          "rotation": 0,
+          "flipX": false,
+          "flipY": false,
+          "visible": true,
+          "locked": false,
+          "opacity": 1,
+          "sizing": {
+            "h": "fixed",
+            "v": "fixed"
+          },
+          "absolute": false,
+          "effects": [],
+          "children": [
+            "r"
+          ],
+          "fills": [
+            {
+              "type": "solid",
+              "color": "#ffffff",
+              "opacity": 1,
+              "visible": true
+            }
+          ],
+          "stroke": null,
+          "radius": 0,
+          "clip": true,
+          "layout": {
+            "mode": "none",
+            "gap": 0,
+            "padding": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "align": "start",
+            "justify": "start",
+            "wrap": false
+          }
+        },
+        "r": {
+          "id": "r",
+          "type": "rect",
+          "name": "Card",
+          "parent": "f",
+          "x": 16,
+          "y": 16,
+          "w": 100,
+          "h": 50,
+          "rotation": 0,
+          "flipX": false,
+          "flipY": false,
+          "visible": true,
+          "locked": false,
+          "opacity": 1,
+          "sizing": {
+            "h": "fixed",
+            "v": "fixed"
+          },
+          "absolute": false,
+          "effects": [],
+          "fills": [
+            {
+              "type": "solid",
+              "color": "#d9d9d9",
+              "opacity": 1,
+              "visible": true
+            }
+          ],
+          "stroke": null,
+          "radius": 0
+        },
+        "g": {
+          "id": "g",
+          "type": "group",
+          "name": "Group",
+          "parent": "page-1",
+          "x": 500,
+          "y": 100,
+          "w": 60,
+          "h": 60,
+          "rotation": 0,
+          "visible": true,
+          "locked": false,
+          "opacity": 1,
+          "sizing": {
+            "h": "fixed",
+            "v": "fixed"
+          },
+          "absolute": false,
+          "children": [
+            "g1",
+            "g2"
+          ]
+        },
+        "g1": {
+          "id": "g1",
+          "type": "rect",
+          "name": "A",
+          "parent": "g",
+          "x": 0,
+          "y": 0,
+          "w": 20,
+          "h": 20,
+          "rotation": 0,
+          "flipX": false,
+          "flipY": false,
+          "visible": true,
+          "locked": false,
+          "opacity": 1,
+          "sizing": {
+            "h": "fixed",
+            "v": "fixed"
+          },
+          "absolute": false,
+          "effects": [],
+          "fills": [],
+          "stroke": null,
+          "radius": 0
+        },
+        "g2": {
+          "id": "g2",
+          "type": "rect",
+          "name": "B",
+          "parent": "g",
+          "x": 40,
+          "y": 40,
+          "w": 20,
+          "h": 20,
+          "rotation": 0,
+          "flipX": false,
+          "flipY": false,
+          "visible": true,
+          "locked": false,
+          "opacity": 1,
+          "sizing": {
+            "h": "fixed",
+            "v": "fixed"
+          },
+          "absolute": false,
+          "effects": [],
+          "fills": [],
+          "stroke": null,
+          "radius": 0
+        }
+      },
+      "references": []
+    },
+    "ops": [
+      {
+        "op": "reorder",
+        "parent": "page-1",
+        "children": [
+          "g",
+          "f"
+        ]
+      }
+    ],
+    "result": {
+      "doc": {
+        "schema": 1,
+        "name": "Case",
+        "pages": [
+          {
+            "id": "page-1",
+            "name": "Page 1",
+            "background": "#f5f5f5",
+            "children": [
+              "g",
+              "f"
+            ]
+          }
+        ],
+        "nodes": {
+          "f": {
+            "id": "f",
+            "type": "frame",
+            "name": "Home",
+            "parent": "page-1",
+            "x": 0,
+            "y": 0,
+            "w": 393,
+            "h": 852,
+            "rotation": 0,
+            "flipX": false,
+            "flipY": false,
+            "visible": true,
+            "locked": false,
+            "opacity": 1,
+            "sizing": {
+              "h": "fixed",
+              "v": "fixed"
+            },
+            "absolute": false,
+            "effects": [],
+            "children": [
+              "r"
+            ],
+            "fills": [
+              {
+                "type": "solid",
+                "color": "#ffffff",
+                "opacity": 1,
+                "visible": true
+              }
+            ],
+            "stroke": null,
+            "radius": 0,
+            "clip": true,
+            "layout": {
+              "mode": "none",
+              "gap": 0,
+              "padding": [
+                0,
+                0,
+                0,
+                0
+              ],
+              "align": "start",
+              "justify": "start",
+              "wrap": false
+            }
+          },
+          "r": {
+            "id": "r",
+            "type": "rect",
+            "name": "Card",
+            "parent": "f",
+            "x": 16,
+            "y": 16,
+            "w": 100,
+            "h": 50,
+            "rotation": 0,
+            "flipX": false,
+            "flipY": false,
+            "visible": true,
+            "locked": false,
+            "opacity": 1,
+            "sizing": {
+              "h": "fixed",
+              "v": "fixed"
+            },
+            "absolute": false,
+            "effects": [],
+            "fills": [
+              {
+                "type": "solid",
+                "color": "#d9d9d9",
+                "opacity": 1,
+                "visible": true
+              }
+            ],
+            "stroke": null,
+            "radius": 0
+          },
+          "g": {
+            "id": "g",
+            "type": "group",
+            "name": "Group",
+            "parent": "page-1",
+            "x": 500,
+            "y": 100,
+            "w": 60,
+            "h": 60,
+            "rotation": 0,
+            "visible": true,
+            "locked": false,
+            "opacity": 1,
+            "sizing": {
+              "h": "fixed",
+              "v": "fixed"
+            },
+            "absolute": false,
+            "children": [
+              "g1",
+              "g2"
+            ]
+          },
+          "g1": {
+            "id": "g1",
+            "type": "rect",
+            "name": "A",
+            "parent": "g",
+            "x": 0,
+            "y": 0,
+            "w": 20,
+            "h": 20,
+            "rotation": 0,
+            "flipX": false,
+            "flipY": false,
+            "visible": true,
+            "locked": false,
+            "opacity": 1,
+            "sizing": {
+              "h": "fixed",
+              "v": "fixed"
+            },
+            "absolute": false,
+            "effects": [],
+            "fills": [],
+            "stroke": null,
+            "radius": 0
+          },
+          "g2": {
+            "id": "g2",
+            "type": "rect",
+            "name": "B",
+            "parent": "g",
+            "x": 40,
+            "y": 40,
+            "w": 20,
+            "h": 20,
+            "rotation": 0,
+            "flipX": false,
+            "flipY": false,
+            "visible": true,
+            "locked": false,
+            "opacity": 1,
+            "sizing": {
+              "h": "fixed",
+              "v": "fixed"
+            },
+            "absolute": false,
+            "effects": [],
+            "fills": [],
+            "stroke": null,
+            "radius": 0
+          }
+        },
+        "references": []
+      },
+      "ids": {}
+    }
+  },
+  {
+    "name": "reorder with other layers is refused",
+    "doc": {
+      "schema": 1,
+      "name": "Case",
+      "pages": [
+        {
+          "id": "page-1",
+          "name": "Page 1",
+          "background": "#f5f5f5",
+          "children": [
+            "f",
+            "g"
+          ]
+        }
+      ],
+      "nodes": {
+        "f": {
+          "id": "f",
+          "type": "frame",
+          "name": "Home",
+          "parent": "page-1",
+          "x": 0,
+          "y": 0,
+          "w": 393,
+          "h": 852,
+          "rotation": 0,
+          "flipX": false,
+          "flipY": false,
+          "visible": true,
+          "locked": false,
+          "opacity": 1,
+          "sizing": {
+            "h": "fixed",
+            "v": "fixed"
+          },
+          "absolute": false,
+          "effects": [],
+          "children": [
+            "r"
+          ],
+          "fills": [
+            {
+              "type": "solid",
+              "color": "#ffffff",
+              "opacity": 1,
+              "visible": true
+            }
+          ],
+          "stroke": null,
+          "radius": 0,
+          "clip": true,
+          "layout": {
+            "mode": "none",
+            "gap": 0,
+            "padding": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "align": "start",
+            "justify": "start",
+            "wrap": false
+          }
+        },
+        "r": {
+          "id": "r",
+          "type": "rect",
+          "name": "Card",
+          "parent": "f",
+          "x": 16,
+          "y": 16,
+          "w": 100,
+          "h": 50,
+          "rotation": 0,
+          "flipX": false,
+          "flipY": false,
+          "visible": true,
+          "locked": false,
+          "opacity": 1,
+          "sizing": {
+            "h": "fixed",
+            "v": "fixed"
+          },
+          "absolute": false,
+          "effects": [],
+          "fills": [
+            {
+              "type": "solid",
+              "color": "#d9d9d9",
+              "opacity": 1,
+              "visible": true
+            }
+          ],
+          "stroke": null,
+          "radius": 0
+        },
+        "g": {
+          "id": "g",
+          "type": "group",
+          "name": "Group",
+          "parent": "page-1",
+          "x": 500,
+          "y": 100,
+          "w": 60,
+          "h": 60,
+          "rotation": 0,
+          "visible": true,
+          "locked": false,
+          "opacity": 1,
+          "sizing": {
+            "h": "fixed",
+            "v": "fixed"
+          },
+          "absolute": false,
+          "children": [
+            "g1",
+            "g2"
+          ]
+        },
+        "g1": {
+          "id": "g1",
+          "type": "rect",
+          "name": "A",
+          "parent": "g",
+          "x": 0,
+          "y": 0,
+          "w": 20,
+          "h": 20,
+          "rotation": 0,
+          "flipX": false,
+          "flipY": false,
+          "visible": true,
+          "locked": false,
+          "opacity": 1,
+          "sizing": {
+            "h": "fixed",
+            "v": "fixed"
+          },
+          "absolute": false,
+          "effects": [],
+          "fills": [],
+          "stroke": null,
+          "radius": 0
+        },
+        "g2": {
+          "id": "g2",
+          "type": "rect",
+          "name": "B",
+          "parent": "g",
+          "x": 40,
+          "y": 40,
+          "w": 20,
+          "h": 20,
+          "rotation": 0,
+          "flipX": false,
+          "flipY": false,
+          "visible": true,
+          "locked": false,
+          "opacity": 1,
+          "sizing": {
+            "h": "fixed",
+            "v": "fixed"
+          },
+          "absolute": false,
+          "effects": [],
+          "fills": [],
+          "stroke": null,
+          "radius": 0
+        }
+      },
+      "references": []
+    },
+    "ops": [
+      {
+        "op": "reorder",
+        "parent": "page-1",
+        "children": [
+          "g",
+          "r"
+        ]
+      }
+    ],
+    "result": {
+      "refused": true
+    }
+  },
+  {
+    "name": "a group refits to its children",
+    "doc": {
+      "schema": 1,
+      "name": "Case",
+      "pages": [
+        {
+          "id": "page-1",
+          "name": "Page 1",
+          "background": "#f5f5f5",
+          "children": [
+            "f",
+            "g"
+          ]
+        }
+      ],
+      "nodes": {
+        "f": {
+          "id": "f",
+          "type": "frame",
+          "name": "Home",
+          "parent": "page-1",
+          "x": 0,
+          "y": 0,
+          "w": 393,
+          "h": 852,
+          "rotation": 0,
+          "flipX": false,
+          "flipY": false,
+          "visible": true,
+          "locked": false,
+          "opacity": 1,
+          "sizing": {
+            "h": "fixed",
+            "v": "fixed"
+          },
+          "absolute": false,
+          "effects": [],
+          "children": [
+            "r"
+          ],
+          "fills": [
+            {
+              "type": "solid",
+              "color": "#ffffff",
+              "opacity": 1,
+              "visible": true
+            }
+          ],
+          "stroke": null,
+          "radius": 0,
+          "clip": true,
+          "layout": {
+            "mode": "none",
+            "gap": 0,
+            "padding": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "align": "start",
+            "justify": "start",
+            "wrap": false
+          }
+        },
+        "r": {
+          "id": "r",
+          "type": "rect",
+          "name": "Card",
+          "parent": "f",
+          "x": 16,
+          "y": 16,
+          "w": 100,
+          "h": 50,
+          "rotation": 0,
+          "flipX": false,
+          "flipY": false,
+          "visible": true,
+          "locked": false,
+          "opacity": 1,
+          "sizing": {
+            "h": "fixed",
+            "v": "fixed"
+          },
+          "absolute": false,
+          "effects": [],
+          "fills": [
+            {
+              "type": "solid",
+              "color": "#d9d9d9",
+              "opacity": 1,
+              "visible": true
+            }
+          ],
+          "stroke": null,
+          "radius": 0
+        },
+        "g": {
+          "id": "g",
+          "type": "group",
+          "name": "Group",
+          "parent": "page-1",
+          "x": 500,
+          "y": 100,
+          "w": 60,
+          "h": 60,
+          "rotation": 0,
+          "visible": true,
+          "locked": false,
+          "opacity": 1,
+          "sizing": {
+            "h": "fixed",
+            "v": "fixed"
+          },
+          "absolute": false,
+          "children": [
+            "g1",
+            "g2"
+          ]
+        },
+        "g1": {
+          "id": "g1",
+          "type": "rect",
+          "name": "A",
+          "parent": "g",
+          "x": 0,
+          "y": 0,
+          "w": 20,
+          "h": 20,
+          "rotation": 0,
+          "flipX": false,
+          "flipY": false,
+          "visible": true,
+          "locked": false,
+          "opacity": 1,
+          "sizing": {
+            "h": "fixed",
+            "v": "fixed"
+          },
+          "absolute": false,
+          "effects": [],
+          "fills": [],
+          "stroke": null,
+          "radius": 0
+        },
+        "g2": {
+          "id": "g2",
+          "type": "rect",
+          "name": "B",
+          "parent": "g",
+          "x": 40,
+          "y": 40,
+          "w": 20,
+          "h": 20,
+          "rotation": 0,
+          "flipX": false,
+          "flipY": false,
+          "visible": true,
+          "locked": false,
+          "opacity": 1,
+          "sizing": {
+            "h": "fixed",
+            "v": "fixed"
+          },
+          "absolute": false,
+          "effects": [],
+          "fills": [],
+          "stroke": null,
+          "radius": 0
+        }
+      },
+      "references": []
+    },
+    "ops": [
+      {
+        "op": "update",
+        "id": "g1",
+        "set": {
+          "x": -10,
+          "y": 5
+        }
+      }
+    ],
+    "result": {
+      "doc": {
+        "schema": 1,
+        "name": "Case",
+        "pages": [
+          {
+            "id": "page-1",
+            "name": "Page 1",
+            "background": "#f5f5f5",
+            "children": [
+              "f",
+              "g"
+            ]
+          }
+        ],
+        "nodes": {
+          "f": {
+            "id": "f",
+            "type": "frame",
+            "name": "Home",
+            "parent": "page-1",
+            "x": 0,
+            "y": 0,
+            "w": 393,
+            "h": 852,
+            "rotation": 0,
+            "flipX": false,
+            "flipY": false,
+            "visible": true,
+            "locked": false,
+            "opacity": 1,
+            "sizing": {
+              "h": "fixed",
+              "v": "fixed"
+            },
+            "absolute": false,
+            "effects": [],
+            "children": [
+              "r"
+            ],
+            "fills": [
+              {
+                "type": "solid",
+                "color": "#ffffff",
+                "opacity": 1,
+                "visible": true
+              }
+            ],
+            "stroke": null,
+            "radius": 0,
+            "clip": true,
+            "layout": {
+              "mode": "none",
+              "gap": 0,
+              "padding": [
+                0,
+                0,
+                0,
+                0
+              ],
+              "align": "start",
+              "justify": "start",
+              "wrap": false
+            }
+          },
+          "r": {
+            "id": "r",
+            "type": "rect",
+            "name": "Card",
+            "parent": "f",
+            "x": 16,
+            "y": 16,
+            "w": 100,
+            "h": 50,
+            "rotation": 0,
+            "flipX": false,
+            "flipY": false,
+            "visible": true,
+            "locked": false,
+            "opacity": 1,
+            "sizing": {
+              "h": "fixed",
+              "v": "fixed"
+            },
+            "absolute": false,
+            "effects": [],
+            "fills": [
+              {
+                "type": "solid",
+                "color": "#d9d9d9",
+                "opacity": 1,
+                "visible": true
+              }
+            ],
+            "stroke": null,
+            "radius": 0
+          },
+          "g": {
+            "id": "g",
+            "type": "group",
+            "name": "Group",
+            "parent": "page-1",
+            "x": 490,
+            "y": 105,
+            "w": 70,
+            "h": 55,
+            "rotation": 0,
+            "visible": true,
+            "locked": false,
+            "opacity": 1,
+            "sizing": {
+              "h": "fixed",
+              "v": "fixed"
+            },
+            "absolute": false,
+            "children": [
+              "g1",
+              "g2"
+            ]
+          },
+          "g1": {
+            "id": "g1",
+            "type": "rect",
+            "name": "A",
+            "parent": "g",
+            "x": 0,
+            "y": 0,
+            "w": 20,
+            "h": 20,
+            "rotation": 0,
+            "flipX": false,
+            "flipY": false,
+            "visible": true,
+            "locked": false,
+            "opacity": 1,
+            "sizing": {
+              "h": "fixed",
+              "v": "fixed"
+            },
+            "absolute": false,
+            "effects": [],
+            "fills": [],
+            "stroke": null,
+            "radius": 0
+          },
+          "g2": {
+            "id": "g2",
+            "type": "rect",
+            "name": "B",
+            "parent": "g",
+            "x": 50,
+            "y": 35,
+            "w": 20,
+            "h": 20,
+            "rotation": 0,
+            "flipX": false,
+            "flipY": false,
+            "visible": true,
+            "locked": false,
+            "opacity": 1,
+            "sizing": {
+              "h": "fixed",
+              "v": "fixed"
+            },
+            "absolute": false,
+            "effects": [],
+            "fills": [],
+            "stroke": null,
+            "radius": 0
+          }
+        },
+        "references": []
+      },
+      "ids": {}
+    }
+  },
+  {
+    "name": "a rotated child refits its group by its rotated box",
+    "doc": {
+      "schema": 1,
+      "name": "Case",
+      "pages": [
+        {
+          "id": "page-1",
+          "name": "Page 1",
+          "background": "#f5f5f5",
+          "children": [
+            "f",
+            "g"
+          ]
+        }
+      ],
+      "nodes": {
+        "f": {
+          "id": "f",
+          "type": "frame",
+          "name": "Home",
+          "parent": "page-1",
+          "x": 0,
+          "y": 0,
+          "w": 393,
+          "h": 852,
+          "rotation": 0,
+          "flipX": false,
+          "flipY": false,
+          "visible": true,
+          "locked": false,
+          "opacity": 1,
+          "sizing": {
+            "h": "fixed",
+            "v": "fixed"
+          },
+          "absolute": false,
+          "effects": [],
+          "children": [
+            "r"
+          ],
+          "fills": [
+            {
+              "type": "solid",
+              "color": "#ffffff",
+              "opacity": 1,
+              "visible": true
+            }
+          ],
+          "stroke": null,
+          "radius": 0,
+          "clip": true,
+          "layout": {
+            "mode": "none",
+            "gap": 0,
+            "padding": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "align": "start",
+            "justify": "start",
+            "wrap": false
+          }
+        },
+        "r": {
+          "id": "r",
+          "type": "rect",
+          "name": "Card",
+          "parent": "f",
+          "x": 16,
+          "y": 16,
+          "w": 100,
+          "h": 50,
+          "rotation": 0,
+          "flipX": false,
+          "flipY": false,
+          "visible": true,
+          "locked": false,
+          "opacity": 1,
+          "sizing": {
+            "h": "fixed",
+            "v": "fixed"
+          },
+          "absolute": false,
+          "effects": [],
+          "fills": [
+            {
+              "type": "solid",
+              "color": "#d9d9d9",
+              "opacity": 1,
+              "visible": true
+            }
+          ],
+          "stroke": null,
+          "radius": 0
+        },
+        "g": {
+          "id": "g",
+          "type": "group",
+          "name": "Group",
+          "parent": "page-1",
+          "x": 500,
+          "y": 100,
+          "w": 60,
+          "h": 60,
+          "rotation": 0,
+          "visible": true,
+          "locked": false,
+          "opacity": 1,
+          "sizing": {
+            "h": "fixed",
+            "v": "fixed"
+          },
+          "absolute": false,
+          "children": [
+            "g1",
+            "g2"
+          ]
+        },
+        "g1": {
+          "id": "g1",
+          "type": "rect",
+          "name": "A",
+          "parent": "g",
+          "x": 0,
+          "y": 0,
+          "w": 20,
+          "h": 20,
+          "rotation": 0,
+          "flipX": false,
+          "flipY": false,
+          "visible": true,
+          "locked": false,
+          "opacity": 1,
+          "sizing": {
+            "h": "fixed",
+            "v": "fixed"
+          },
+          "absolute": false,
+          "effects": [],
+          "fills": [],
+          "stroke": null,
+          "radius": 0
+        },
+        "g2": {
+          "id": "g2",
+          "type": "rect",
+          "name": "B",
+          "parent": "g",
+          "x": 40,
+          "y": 40,
+          "w": 20,
+          "h": 20,
+          "rotation": 0,
+          "flipX": false,
+          "flipY": false,
+          "visible": true,
+          "locked": false,
+          "opacity": 1,
+          "sizing": {
+            "h": "fixed",
+            "v": "fixed"
+          },
+          "absolute": false,
+          "effects": [],
+          "fills": [],
+          "stroke": null,
+          "radius": 0
+        }
+      },
+      "references": []
+    },
+    "ops": [
+      {
+        "op": "update",
+        "id": "g2",
+        "set": {
+          "rotation": 45
+        }
+      }
+    ],
+    "result": {
+      "doc": {
+        "schema": 1,
+        "name": "Case",
+        "pages": [
+          {
+            "id": "page-1",
+            "name": "Page 1",
+            "background": "#f5f5f5",
+            "children": [
+              "f",
+              "g"
+            ]
+          }
+        ],
+        "nodes": {
+          "f": {
+            "id": "f",
+            "type": "frame",
+            "name": "Home",
+            "parent": "page-1",
+            "x": 0,
+            "y": 0,
+            "w": 393,
+            "h": 852,
+            "rotation": 0,
+            "flipX": false,
+            "flipY": false,
+            "visible": true,
+            "locked": false,
+            "opacity": 1,
+            "sizing": {
+              "h": "fixed",
+              "v": "fixed"
+            },
+            "absolute": false,
+            "effects": [],
+            "children": [
+              "r"
+            ],
+            "fills": [
+              {
+                "type": "solid",
+                "color": "#ffffff",
+                "opacity": 1,
+                "visible": true
+              }
+            ],
+            "stroke": null,
+            "radius": 0,
+            "clip": true,
+            "layout": {
+              "mode": "none",
+              "gap": 0,
+              "padding": [
+                0,
+                0,
+                0,
+                0
+              ],
+              "align": "start",
+              "justify": "start",
+              "wrap": false
+            }
+          },
+          "r": {
+            "id": "r",
+            "type": "rect",
+            "name": "Card",
+            "parent": "f",
+            "x": 16,
+            "y": 16,
+            "w": 100,
+            "h": 50,
+            "rotation": 0,
+            "flipX": false,
+            "flipY": false,
+            "visible": true,
+            "locked": false,
+            "opacity": 1,
+            "sizing": {
+              "h": "fixed",
+              "v": "fixed"
+            },
+            "absolute": false,
+            "effects": [],
+            "fills": [
+              {
+                "type": "solid",
+                "color": "#d9d9d9",
+                "opacity": 1,
+                "visible": true
+              }
+            ],
+            "stroke": null,
+            "radius": 0
+          },
+          "g": {
+            "id": "g",
+            "type": "group",
+            "name": "Group",
+            "parent": "page-1",
+            "x": 500,
+            "y": 100,
+            "w": 64.142136,
+            "h": 64.142136,
+            "rotation": 0,
+            "visible": true,
+            "locked": false,
+            "opacity": 1,
+            "sizing": {
+              "h": "fixed",
+              "v": "fixed"
+            },
+            "absolute": false,
+            "children": [
+              "g1",
+              "g2"
+            ]
+          },
+          "g1": {
+            "id": "g1",
+            "type": "rect",
+            "name": "A",
+            "parent": "g",
+            "x": 0,
+            "y": 0,
+            "w": 20,
+            "h": 20,
+            "rotation": 0,
+            "flipX": false,
+            "flipY": false,
+            "visible": true,
+            "locked": false,
+            "opacity": 1,
+            "sizing": {
+              "h": "fixed",
+              "v": "fixed"
+            },
+            "absolute": false,
+            "effects": [],
+            "fills": [],
+            "stroke": null,
+            "radius": 0
+          },
+          "g2": {
+            "id": "g2",
+            "type": "rect",
+            "name": "B",
+            "parent": "g",
+            "x": 40,
+            "y": 40,
+            "w": 20,
+            "h": 20,
+            "rotation": 45,
+            "flipX": false,
+            "flipY": false,
+            "visible": true,
+            "locked": false,
+            "opacity": 1,
+            "sizing": {
+              "h": "fixed",
+              "v": "fixed"
+            },
+            "absolute": false,
+            "effects": [],
+            "fills": [],
+            "stroke": null,
+            "radius": 0
+          }
+        },
+        "references": []
+      },
+      "ids": {}
+    }
+  },
+  {
+    "name": "an emptied group goes away",
+    "doc": {
+      "schema": 1,
+      "name": "Case",
+      "pages": [
+        {
+          "id": "page-1",
+          "name": "Page 1",
+          "background": "#f5f5f5",
+          "children": [
+            "f",
+            "g"
+          ]
+        }
+      ],
+      "nodes": {
+        "f": {
+          "id": "f",
+          "type": "frame",
+          "name": "Home",
+          "parent": "page-1",
+          "x": 0,
+          "y": 0,
+          "w": 393,
+          "h": 852,
+          "rotation": 0,
+          "flipX": false,
+          "flipY": false,
+          "visible": true,
+          "locked": false,
+          "opacity": 1,
+          "sizing": {
+            "h": "fixed",
+            "v": "fixed"
+          },
+          "absolute": false,
+          "effects": [],
+          "children": [
+            "r"
+          ],
+          "fills": [
+            {
+              "type": "solid",
+              "color": "#ffffff",
+              "opacity": 1,
+              "visible": true
+            }
+          ],
+          "stroke": null,
+          "radius": 0,
+          "clip": true,
+          "layout": {
+            "mode": "none",
+            "gap": 0,
+            "padding": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "align": "start",
+            "justify": "start",
+            "wrap": false
+          }
+        },
+        "r": {
+          "id": "r",
+          "type": "rect",
+          "name": "Card",
+          "parent": "f",
+          "x": 16,
+          "y": 16,
+          "w": 100,
+          "h": 50,
+          "rotation": 0,
+          "flipX": false,
+          "flipY": false,
+          "visible": true,
+          "locked": false,
+          "opacity": 1,
+          "sizing": {
+            "h": "fixed",
+            "v": "fixed"
+          },
+          "absolute": false,
+          "effects": [],
+          "fills": [
+            {
+              "type": "solid",
+              "color": "#d9d9d9",
+              "opacity": 1,
+              "visible": true
+            }
+          ],
+          "stroke": null,
+          "radius": 0
+        },
+        "g": {
+          "id": "g",
+          "type": "group",
+          "name": "Group",
+          "parent": "page-1",
+          "x": 500,
+          "y": 100,
+          "w": 60,
+          "h": 60,
+          "rotation": 0,
+          "visible": true,
+          "locked": false,
+          "opacity": 1,
+          "sizing": {
+            "h": "fixed",
+            "v": "fixed"
+          },
+          "absolute": false,
+          "children": [
+            "g1",
+            "g2"
+          ]
+        },
+        "g1": {
+          "id": "g1",
+          "type": "rect",
+          "name": "A",
+          "parent": "g",
+          "x": 0,
+          "y": 0,
+          "w": 20,
+          "h": 20,
+          "rotation": 0,
+          "flipX": false,
+          "flipY": false,
+          "visible": true,
+          "locked": false,
+          "opacity": 1,
+          "sizing": {
+            "h": "fixed",
+            "v": "fixed"
+          },
+          "absolute": false,
+          "effects": [],
+          "fills": [],
+          "stroke": null,
+          "radius": 0
+        },
+        "g2": {
+          "id": "g2",
+          "type": "rect",
+          "name": "B",
+          "parent": "g",
+          "x": 40,
+          "y": 40,
+          "w": 20,
+          "h": 20,
+          "rotation": 0,
+          "flipX": false,
+          "flipY": false,
+          "visible": true,
+          "locked": false,
+          "opacity": 1,
+          "sizing": {
+            "h": "fixed",
+            "v": "fixed"
+          },
+          "absolute": false,
+          "effects": [],
+          "fills": [],
+          "stroke": null,
+          "radius": 0
+        }
+      },
+      "references": []
+    },
+    "ops": [
+      {
+        "op": "move",
+        "id": "g1",
+        "parent": "page-1"
+      },
+      {
+        "op": "delete",
+        "id": "g2"
+      }
+    ],
+    "result": {
+      "doc": {
+        "schema": 1,
+        "name": "Case",
+        "pages": [
+          {
+            "id": "page-1",
+            "name": "Page 1",
+            "background": "#f5f5f5",
+            "children": [
+              "f",
+              "g1"
+            ]
+          }
+        ],
+        "nodes": {
+          "f": {
+            "id": "f",
+            "type": "frame",
+            "name": "Home",
+            "parent": "page-1",
+            "x": 0,
+            "y": 0,
+            "w": 393,
+            "h": 852,
+            "rotation": 0,
+            "flipX": false,
+            "flipY": false,
+            "visible": true,
+            "locked": false,
+            "opacity": 1,
+            "sizing": {
+              "h": "fixed",
+              "v": "fixed"
+            },
+            "absolute": false,
+            "effects": [],
+            "children": [
+              "r"
+            ],
+            "fills": [
+              {
+                "type": "solid",
+                "color": "#ffffff",
+                "opacity": 1,
+                "visible": true
+              }
+            ],
+            "stroke": null,
+            "radius": 0,
+            "clip": true,
+            "layout": {
+              "mode": "none",
+              "gap": 0,
+              "padding": [
+                0,
+                0,
+                0,
+                0
+              ],
+              "align": "start",
+              "justify": "start",
+              "wrap": false
+            }
+          },
+          "r": {
+            "id": "r",
+            "type": "rect",
+            "name": "Card",
+            "parent": "f",
+            "x": 16,
+            "y": 16,
+            "w": 100,
+            "h": 50,
+            "rotation": 0,
+            "flipX": false,
+            "flipY": false,
+            "visible": true,
+            "locked": false,
+            "opacity": 1,
+            "sizing": {
+              "h": "fixed",
+              "v": "fixed"
+            },
+            "absolute": false,
+            "effects": [],
+            "fills": [
+              {
+                "type": "solid",
+                "color": "#d9d9d9",
+                "opacity": 1,
+                "visible": true
+              }
+            ],
+            "stroke": null,
+            "radius": 0
+          },
+          "g1": {
+            "id": "g1",
+            "type": "rect",
+            "name": "A",
+            "parent": "page-1",
+            "x": 0,
+            "y": 0,
+            "w": 20,
+            "h": 20,
+            "rotation": 0,
+            "flipX": false,
+            "flipY": false,
+            "visible": true,
+            "locked": false,
+            "opacity": 1,
+            "sizing": {
+              "h": "fixed",
+              "v": "fixed"
+            },
+            "absolute": false,
+            "effects": [],
+            "fills": [],
+            "stroke": null,
+            "radius": 0
+          }
+        },
+        "references": []
+      },
+      "ids": {}
+    }
+  },
+  {
+    "name": "pages: create, rename, move, delete",
+    "doc": {
+      "schema": 1,
+      "name": "Case",
+      "pages": [
+        {
+          "id": "page-1",
+          "name": "Page 1",
+          "background": "#f5f5f5",
+          "children": [
+            "f",
+            "g"
+          ]
+        }
+      ],
+      "nodes": {
+        "f": {
+          "id": "f",
+          "type": "frame",
+          "name": "Home",
+          "parent": "page-1",
+          "x": 0,
+          "y": 0,
+          "w": 393,
+          "h": 852,
+          "rotation": 0,
+          "flipX": false,
+          "flipY": false,
+          "visible": true,
+          "locked": false,
+          "opacity": 1,
+          "sizing": {
+            "h": "fixed",
+            "v": "fixed"
+          },
+          "absolute": false,
+          "effects": [],
+          "children": [
+            "r"
+          ],
+          "fills": [
+            {
+              "type": "solid",
+              "color": "#ffffff",
+              "opacity": 1,
+              "visible": true
+            }
+          ],
+          "stroke": null,
+          "radius": 0,
+          "clip": true,
+          "layout": {
+            "mode": "none",
+            "gap": 0,
+            "padding": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "align": "start",
+            "justify": "start",
+            "wrap": false
+          }
+        },
+        "r": {
+          "id": "r",
+          "type": "rect",
+          "name": "Card",
+          "parent": "f",
+          "x": 16,
+          "y": 16,
+          "w": 100,
+          "h": 50,
+          "rotation": 0,
+          "flipX": false,
+          "flipY": false,
+          "visible": true,
+          "locked": false,
+          "opacity": 1,
+          "sizing": {
+            "h": "fixed",
+            "v": "fixed"
+          },
+          "absolute": false,
+          "effects": [],
+          "fills": [
+            {
+              "type": "solid",
+              "color": "#d9d9d9",
+              "opacity": 1,
+              "visible": true
+            }
+          ],
+          "stroke": null,
+          "radius": 0
+        },
+        "g": {
+          "id": "g",
+          "type": "group",
+          "name": "Group",
+          "parent": "page-1",
+          "x": 500,
+          "y": 100,
+          "w": 60,
+          "h": 60,
+          "rotation": 0,
+          "visible": true,
+          "locked": false,
+          "opacity": 1,
+          "sizing": {
+            "h": "fixed",
+            "v": "fixed"
+          },
+          "absolute": false,
+          "children": [
+            "g1",
+            "g2"
+          ]
+        },
+        "g1": {
+          "id": "g1",
+          "type": "rect",
+          "name": "A",
+          "parent": "g",
+          "x": 0,
+          "y": 0,
+          "w": 20,
+          "h": 20,
+          "rotation": 0,
+          "flipX": false,
+          "flipY": false,
+          "visible": true,
+          "locked": false,
+          "opacity": 1,
+          "sizing": {
+            "h": "fixed",
+            "v": "fixed"
+          },
+          "absolute": false,
+          "effects": [],
+          "fills": [],
+          "stroke": null,
+          "radius": 0
+        },
+        "g2": {
+          "id": "g2",
+          "type": "rect",
+          "name": "B",
+          "parent": "g",
+          "x": 40,
+          "y": 40,
+          "w": 20,
+          "h": 20,
+          "rotation": 0,
+          "flipX": false,
+          "flipY": false,
+          "visible": true,
+          "locked": false,
+          "opacity": 1,
+          "sizing": {
+            "h": "fixed",
+            "v": "fixed"
+          },
+          "absolute": false,
+          "effects": [],
+          "fills": [],
+          "stroke": null,
+          "radius": 0
+        }
+      },
+      "references": []
+    },
+    "ops": [
+      {
+        "op": "page.create",
+        "page": {
+          "id": "$p2",
+          "name": "Flows"
+        }
+      },
+      {
+        "op": "page.update",
+        "id": "$p2",
+        "set": {
+          "background": "#1E1E1E"
+        }
+      },
+      {
+        "op": "page.move",
+        "id": "$p2",
+        "index": 0
+      },
+      {
+        "op": "create",
+        "parent": "$p2",
+        "node": {
+          "type": "ellipse",
+          "w": 40,
+          "h": 40
+        }
+      },
+      {
+        "op": "page.delete",
+        "id": "page-1"
+      }
+    ],
+    "result": {
+      "doc": {
+        "schema": 1,
+        "name": "Case",
+        "pages": [
+          {
+            "id": "n1",
+            "name": "Flows",
+            "background": "#1e1e1e",
+            "children": [
+              "n2"
+            ]
+          }
+        ],
+        "nodes": {
+          "n2": {
+            "x": 0,
+            "y": 0,
+            "w": 40,
+            "h": 40,
+            "rotation": 0,
+            "flipX": false,
+            "flipY": false,
+            "visible": true,
+            "locked": false,
+            "opacity": 1,
+            "sizing": {
+              "h": "fixed",
+              "v": "fixed"
+            },
+            "absolute": false,
+            "effects": [],
+            "type": "ellipse",
+            "fills": [
+              {
+                "type": "solid",
+                "color": "#d9d9d9",
+                "opacity": 1,
+                "visible": true
+              }
+            ],
+            "stroke": null,
+            "id": "n2",
+            "name": "Ellipse",
+            "parent": "n1"
+          }
+        },
+        "references": []
+      },
+      "ids": {
+        "$p2": "n1"
+      }
+    }
+  },
+  {
+    "name": "the last page cannot be deleted",
+    "doc": {
+      "schema": 1,
+      "name": "Case",
+      "pages": [
+        {
+          "id": "page-1",
+          "name": "Page 1",
+          "background": "#f5f5f5",
+          "children": []
+        }
+      ],
+      "nodes": {},
+      "references": []
+    },
+    "ops": [
+      {
+        "op": "page.delete",
+        "id": "page-1"
+      }
+    ],
+    "result": {
+      "refused": true
+    }
+  },
+  {
+    "name": "references",
+    "doc": {
+      "schema": 1,
+      "name": "Case",
+      "pages": [
+        {
+          "id": "page-1",
+          "name": "Page 1",
+          "background": "#f5f5f5",
+          "children": [
+            "f",
+            "g"
+          ]
+        }
+      ],
+      "nodes": {
+        "f": {
+          "id": "f",
+          "type": "frame",
+          "name": "Home",
+          "parent": "page-1",
+          "x": 0,
+          "y": 0,
+          "w": 393,
+          "h": 852,
+          "rotation": 0,
+          "flipX": false,
+          "flipY": false,
+          "visible": true,
+          "locked": false,
+          "opacity": 1,
+          "sizing": {
+            "h": "fixed",
+            "v": "fixed"
+          },
+          "absolute": false,
+          "effects": [],
+          "children": [
+            "r"
+          ],
+          "fills": [
+            {
+              "type": "solid",
+              "color": "#ffffff",
+              "opacity": 1,
+              "visible": true
+            }
+          ],
+          "stroke": null,
+          "radius": 0,
+          "clip": true,
+          "layout": {
+            "mode": "none",
+            "gap": 0,
+            "padding": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "align": "start",
+            "justify": "start",
+            "wrap": false
+          }
+        },
+        "r": {
+          "id": "r",
+          "type": "rect",
+          "name": "Card",
+          "parent": "f",
+          "x": 16,
+          "y": 16,
+          "w": 100,
+          "h": 50,
+          "rotation": 0,
+          "flipX": false,
+          "flipY": false,
+          "visible": true,
+          "locked": false,
+          "opacity": 1,
+          "sizing": {
+            "h": "fixed",
+            "v": "fixed"
+          },
+          "absolute": false,
+          "effects": [],
+          "fills": [
+            {
+              "type": "solid",
+              "color": "#d9d9d9",
+              "opacity": 1,
+              "visible": true
+            }
+          ],
+          "stroke": null,
+          "radius": 0
+        },
+        "g": {
+          "id": "g",
+          "type": "group",
+          "name": "Group",
+          "parent": "page-1",
+          "x": 500,
+          "y": 100,
+          "w": 60,
+          "h": 60,
+          "rotation": 0,
+          "visible": true,
+          "locked": false,
+          "opacity": 1,
+          "sizing": {
+            "h": "fixed",
+            "v": "fixed"
+          },
+          "absolute": false,
+          "children": [
+            "g1",
+            "g2"
+          ]
+        },
+        "g1": {
+          "id": "g1",
+          "type": "rect",
+          "name": "A",
+          "parent": "g",
+          "x": 0,
+          "y": 0,
+          "w": 20,
+          "h": 20,
+          "rotation": 0,
+          "flipX": false,
+          "flipY": false,
+          "visible": true,
+          "locked": false,
+          "opacity": 1,
+          "sizing": {
+            "h": "fixed",
+            "v": "fixed"
+          },
+          "absolute": false,
+          "effects": [],
+          "fills": [],
+          "stroke": null,
+          "radius": 0
+        },
+        "g2": {
+          "id": "g2",
+          "type": "rect",
+          "name": "B",
+          "parent": "g",
+          "x": 40,
+          "y": 40,
+          "w": 20,
+          "h": 20,
+          "rotation": 0,
+          "flipX": false,
+          "flipY": false,
+          "visible": true,
+          "locked": false,
+          "opacity": 1,
+          "sizing": {
+            "h": "fixed",
+            "v": "fixed"
+          },
+          "absolute": false,
+          "effects": [],
+          "fills": [],
+          "stroke": null,
+          "radius": 0
+        }
+      },
+      "references": []
+    },
+    "ops": [
+      {
+        "op": "ref.add",
+        "ref": {
+          "id": "$a",
+          "kind": "link",
+          "url": "https://example.com/pricing",
+          "title": "Pricing page",
+          "note": "Calm, lots of white"
+        }
+      },
+      {
+        "op": "ref.add",
+        "ref": {
+          "kind": "design",
+          "itemId": "item-1234",
+          "title": "Old app"
+        },
+        "index": 0
+      },
+      {
+        "op": "ref.update",
+        "id": "$a",
+        "set": {
+          "note": "Only the header"
+        }
+      }
+    ],
+    "result": {
+      "doc": {
+        "schema": 1,
+        "name": "Case",
+        "pages": [
+          {
+            "id": "page-1",
+            "name": "Page 1",
+            "background": "#f5f5f5",
+            "children": [
+              "f",
+              "g"
+            ]
+          }
+        ],
+        "nodes": {
+          "f": {
+            "id": "f",
+            "type": "frame",
+            "name": "Home",
+            "parent": "page-1",
+            "x": 0,
+            "y": 0,
+            "w": 393,
+            "h": 852,
+            "rotation": 0,
+            "flipX": false,
+            "flipY": false,
+            "visible": true,
+            "locked": false,
+            "opacity": 1,
+            "sizing": {
+              "h": "fixed",
+              "v": "fixed"
+            },
+            "absolute": false,
+            "effects": [],
+            "children": [
+              "r"
+            ],
+            "fills": [
+              {
+                "type": "solid",
+                "color": "#ffffff",
+                "opacity": 1,
+                "visible": true
+              }
+            ],
+            "stroke": null,
+            "radius": 0,
+            "clip": true,
+            "layout": {
+              "mode": "none",
+              "gap": 0,
+              "padding": [
+                0,
+                0,
+                0,
+                0
+              ],
+              "align": "start",
+              "justify": "start",
+              "wrap": false
+            }
+          },
+          "r": {
+            "id": "r",
+            "type": "rect",
+            "name": "Card",
+            "parent": "f",
+            "x": 16,
+            "y": 16,
+            "w": 100,
+            "h": 50,
+            "rotation": 0,
+            "flipX": false,
+            "flipY": false,
+            "visible": true,
+            "locked": false,
+            "opacity": 1,
+            "sizing": {
+              "h": "fixed",
+              "v": "fixed"
+            },
+            "absolute": false,
+            "effects": [],
+            "fills": [
+              {
+                "type": "solid",
+                "color": "#d9d9d9",
+                "opacity": 1,
+                "visible": true
+              }
+            ],
+            "stroke": null,
+            "radius": 0
+          },
+          "g": {
+            "id": "g",
+            "type": "group",
+            "name": "Group",
+            "parent": "page-1",
+            "x": 500,
+            "y": 100,
+            "w": 60,
+            "h": 60,
+            "rotation": 0,
+            "visible": true,
+            "locked": false,
+            "opacity": 1,
+            "sizing": {
+              "h": "fixed",
+              "v": "fixed"
+            },
+            "absolute": false,
+            "children": [
+              "g1",
+              "g2"
+            ]
+          },
+          "g1": {
+            "id": "g1",
+            "type": "rect",
+            "name": "A",
+            "parent": "g",
+            "x": 0,
+            "y": 0,
+            "w": 20,
+            "h": 20,
+            "rotation": 0,
+            "flipX": false,
+            "flipY": false,
+            "visible": true,
+            "locked": false,
+            "opacity": 1,
+            "sizing": {
+              "h": "fixed",
+              "v": "fixed"
+            },
+            "absolute": false,
+            "effects": [],
+            "fills": [],
+            "stroke": null,
+            "radius": 0
+          },
+          "g2": {
+            "id": "g2",
+            "type": "rect",
+            "name": "B",
+            "parent": "g",
+            "x": 40,
+            "y": 40,
+            "w": 20,
+            "h": 20,
+            "rotation": 0,
+            "flipX": false,
+            "flipY": false,
+            "visible": true,
+            "locked": false,
+            "opacity": 1,
+            "sizing": {
+              "h": "fixed",
+              "v": "fixed"
+            },
+            "absolute": false,
+            "effects": [],
+            "fills": [],
+            "stroke": null,
+            "radius": 0
+          }
+        },
+        "references": [
+          {
+            "id": "n2",
+            "kind": "design",
+            "title": "Old app",
+            "note": "",
+            "itemId": "item-1234"
+          },
+          {
+            "id": "n1",
+            "kind": "link",
+            "title": "Pricing page",
+            "note": "Only the header",
+            "url": "https://example.com/pricing"
+          }
+        ]
+      },
+      "ids": {
+        "$a": "n1"
+      }
+    }
+  },
+  {
+    "name": "an image reference needs an asset",
+    "doc": {
+      "schema": 1,
+      "name": "Case",
+      "pages": [
+        {
+          "id": "page-1",
+          "name": "Page 1",
+          "background": "#f5f5f5",
+          "children": [
+            "f",
+            "g"
+          ]
+        }
+      ],
+      "nodes": {
+        "f": {
+          "id": "f",
+          "type": "frame",
+          "name": "Home",
+          "parent": "page-1",
+          "x": 0,
+          "y": 0,
+          "w": 393,
+          "h": 852,
+          "rotation": 0,
+          "flipX": false,
+          "flipY": false,
+          "visible": true,
+          "locked": false,
+          "opacity": 1,
+          "sizing": {
+            "h": "fixed",
+            "v": "fixed"
+          },
+          "absolute": false,
+          "effects": [],
+          "children": [
+            "r"
+          ],
+          "fills": [
+            {
+              "type": "solid",
+              "color": "#ffffff",
+              "opacity": 1,
+              "visible": true
+            }
+          ],
+          "stroke": null,
+          "radius": 0,
+          "clip": true,
+          "layout": {
+            "mode": "none",
+            "gap": 0,
+            "padding": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "align": "start",
+            "justify": "start",
+            "wrap": false
+          }
+        },
+        "r": {
+          "id": "r",
+          "type": "rect",
+          "name": "Card",
+          "parent": "f",
+          "x": 16,
+          "y": 16,
+          "w": 100,
+          "h": 50,
+          "rotation": 0,
+          "flipX": false,
+          "flipY": false,
+          "visible": true,
+          "locked": false,
+          "opacity": 1,
+          "sizing": {
+            "h": "fixed",
+            "v": "fixed"
+          },
+          "absolute": false,
+          "effects": [],
+          "fills": [
+            {
+              "type": "solid",
+              "color": "#d9d9d9",
+              "opacity": 1,
+              "visible": true
+            }
+          ],
+          "stroke": null,
+          "radius": 0
+        },
+        "g": {
+          "id": "g",
+          "type": "group",
+          "name": "Group",
+          "parent": "page-1",
+          "x": 500,
+          "y": 100,
+          "w": 60,
+          "h": 60,
+          "rotation": 0,
+          "visible": true,
+          "locked": false,
+          "opacity": 1,
+          "sizing": {
+            "h": "fixed",
+            "v": "fixed"
+          },
+          "absolute": false,
+          "children": [
+            "g1",
+            "g2"
+          ]
+        },
+        "g1": {
+          "id": "g1",
+          "type": "rect",
+          "name": "A",
+          "parent": "g",
+          "x": 0,
+          "y": 0,
+          "w": 20,
+          "h": 20,
+          "rotation": 0,
+          "flipX": false,
+          "flipY": false,
+          "visible": true,
+          "locked": false,
+          "opacity": 1,
+          "sizing": {
+            "h": "fixed",
+            "v": "fixed"
+          },
+          "absolute": false,
+          "effects": [],
+          "fills": [],
+          "stroke": null,
+          "radius": 0
+        },
+        "g2": {
+          "id": "g2",
+          "type": "rect",
+          "name": "B",
+          "parent": "g",
+          "x": 40,
+          "y": 40,
+          "w": 20,
+          "h": 20,
+          "rotation": 0,
+          "flipX": false,
+          "flipY": false,
+          "visible": true,
+          "locked": false,
+          "opacity": 1,
+          "sizing": {
+            "h": "fixed",
+            "v": "fixed"
+          },
+          "absolute": false,
+          "effects": [],
+          "fills": [],
+          "stroke": null,
+          "radius": 0
+        }
+      },
+      "references": []
+    },
+    "ops": [
+      {
+        "op": "ref.add",
+        "ref": {
+          "kind": "image",
+          "title": "Mood"
+        }
+      }
+    ],
+    "result": {
+      "refused": true
+    }
+  },
+  {
+    "name": "unknown properties are refused",
+    "doc": {
+      "schema": 1,
+      "name": "Case",
+      "pages": [
+        {
+          "id": "page-1",
+          "name": "Page 1",
+          "background": "#f5f5f5",
+          "children": [
+            "f",
+            "g"
+          ]
+        }
+      ],
+      "nodes": {
+        "f": {
+          "id": "f",
+          "type": "frame",
+          "name": "Home",
+          "parent": "page-1",
+          "x": 0,
+          "y": 0,
+          "w": 393,
+          "h": 852,
+          "rotation": 0,
+          "flipX": false,
+          "flipY": false,
+          "visible": true,
+          "locked": false,
+          "opacity": 1,
+          "sizing": {
+            "h": "fixed",
+            "v": "fixed"
+          },
+          "absolute": false,
+          "effects": [],
+          "children": [
+            "r"
+          ],
+          "fills": [
+            {
+              "type": "solid",
+              "color": "#ffffff",
+              "opacity": 1,
+              "visible": true
+            }
+          ],
+          "stroke": null,
+          "radius": 0,
+          "clip": true,
+          "layout": {
+            "mode": "none",
+            "gap": 0,
+            "padding": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "align": "start",
+            "justify": "start",
+            "wrap": false
+          }
+        },
+        "r": {
+          "id": "r",
+          "type": "rect",
+          "name": "Card",
+          "parent": "f",
+          "x": 16,
+          "y": 16,
+          "w": 100,
+          "h": 50,
+          "rotation": 0,
+          "flipX": false,
+          "flipY": false,
+          "visible": true,
+          "locked": false,
+          "opacity": 1,
+          "sizing": {
+            "h": "fixed",
+            "v": "fixed"
+          },
+          "absolute": false,
+          "effects": [],
+          "fills": [
+            {
+              "type": "solid",
+              "color": "#d9d9d9",
+              "opacity": 1,
+              "visible": true
+            }
+          ],
+          "stroke": null,
+          "radius": 0
+        },
+        "g": {
+          "id": "g",
+          "type": "group",
+          "name": "Group",
+          "parent": "page-1",
+          "x": 500,
+          "y": 100,
+          "w": 60,
+          "h": 60,
+          "rotation": 0,
+          "visible": true,
+          "locked": false,
+          "opacity": 1,
+          "sizing": {
+            "h": "fixed",
+            "v": "fixed"
+          },
+          "absolute": false,
+          "children": [
+            "g1",
+            "g2"
+          ]
+        },
+        "g1": {
+          "id": "g1",
+          "type": "rect",
+          "name": "A",
+          "parent": "g",
+          "x": 0,
+          "y": 0,
+          "w": 20,
+          "h": 20,
+          "rotation": 0,
+          "flipX": false,
+          "flipY": false,
+          "visible": true,
+          "locked": false,
+          "opacity": 1,
+          "sizing": {
+            "h": "fixed",
+            "v": "fixed"
+          },
+          "absolute": false,
+          "effects": [],
+          "fills": [],
+          "stroke": null,
+          "radius": 0
+        },
+        "g2": {
+          "id": "g2",
+          "type": "rect",
+          "name": "B",
+          "parent": "g",
+          "x": 40,
+          "y": 40,
+          "w": 20,
+          "h": 20,
+          "rotation": 0,
+          "flipX": false,
+          "flipY": false,
+          "visible": true,
+          "locked": false,
+          "opacity": 1,
+          "sizing": {
+            "h": "fixed",
+            "v": "fixed"
+          },
+          "absolute": false,
+          "effects": [],
+          "fills": [],
+          "stroke": null,
+          "radius": 0
+        }
+      },
+      "references": []
+    },
+    "ops": [
+      {
+        "op": "update",
+        "id": "r",
+        "set": {
+          "colour": "#fff"
+        }
+      }
+    ],
+    "result": {
+      "refused": true
+    }
+  },
+  {
+    "name": "a line has no fills",
+    "doc": {
+      "schema": 1,
+      "name": "Case",
+      "pages": [
+        {
+          "id": "page-1",
+          "name": "Page 1",
+          "background": "#f5f5f5",
+          "children": []
+        }
+      ],
+      "nodes": {},
+      "references": []
+    },
+    "ops": [
+      {
+        "op": "create",
+        "parent": "page-1",
+        "node": {
+          "type": "line",
+          "fills": []
+        }
+      }
+    ],
+    "result": {
+      "refused": true
+    }
+  },
+  {
+    "name": "the id cannot be set",
+    "doc": {
+      "schema": 1,
+      "name": "Case",
+      "pages": [
+        {
+          "id": "page-1",
+          "name": "Page 1",
+          "background": "#f5f5f5",
+          "children": [
+            "f",
+            "g"
+          ]
+        }
+      ],
+      "nodes": {
+        "f": {
+          "id": "f",
+          "type": "frame",
+          "name": "Home",
+          "parent": "page-1",
+          "x": 0,
+          "y": 0,
+          "w": 393,
+          "h": 852,
+          "rotation": 0,
+          "flipX": false,
+          "flipY": false,
+          "visible": true,
+          "locked": false,
+          "opacity": 1,
+          "sizing": {
+            "h": "fixed",
+            "v": "fixed"
+          },
+          "absolute": false,
+          "effects": [],
+          "children": [
+            "r"
+          ],
+          "fills": [
+            {
+              "type": "solid",
+              "color": "#ffffff",
+              "opacity": 1,
+              "visible": true
+            }
+          ],
+          "stroke": null,
+          "radius": 0,
+          "clip": true,
+          "layout": {
+            "mode": "none",
+            "gap": 0,
+            "padding": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "align": "start",
+            "justify": "start",
+            "wrap": false
+          }
+        },
+        "r": {
+          "id": "r",
+          "type": "rect",
+          "name": "Card",
+          "parent": "f",
+          "x": 16,
+          "y": 16,
+          "w": 100,
+          "h": 50,
+          "rotation": 0,
+          "flipX": false,
+          "flipY": false,
+          "visible": true,
+          "locked": false,
+          "opacity": 1,
+          "sizing": {
+            "h": "fixed",
+            "v": "fixed"
+          },
+          "absolute": false,
+          "effects": [],
+          "fills": [
+            {
+              "type": "solid",
+              "color": "#d9d9d9",
+              "opacity": 1,
+              "visible": true
+            }
+          ],
+          "stroke": null,
+          "radius": 0
+        },
+        "g": {
+          "id": "g",
+          "type": "group",
+          "name": "Group",
+          "parent": "page-1",
+          "x": 500,
+          "y": 100,
+          "w": 60,
+          "h": 60,
+          "rotation": 0,
+          "visible": true,
+          "locked": false,
+          "opacity": 1,
+          "sizing": {
+            "h": "fixed",
+            "v": "fixed"
+          },
+          "absolute": false,
+          "children": [
+            "g1",
+            "g2"
+          ]
+        },
+        "g1": {
+          "id": "g1",
+          "type": "rect",
+          "name": "A",
+          "parent": "g",
+          "x": 0,
+          "y": 0,
+          "w": 20,
+          "h": 20,
+          "rotation": 0,
+          "flipX": false,
+          "flipY": false,
+          "visible": true,
+          "locked": false,
+          "opacity": 1,
+          "sizing": {
+            "h": "fixed",
+            "v": "fixed"
+          },
+          "absolute": false,
+          "effects": [],
+          "fills": [],
+          "stroke": null,
+          "radius": 0
+        },
+        "g2": {
+          "id": "g2",
+          "type": "rect",
+          "name": "B",
+          "parent": "g",
+          "x": 40,
+          "y": 40,
+          "w": 20,
+          "h": 20,
+          "rotation": 0,
+          "flipX": false,
+          "flipY": false,
+          "visible": true,
+          "locked": false,
+          "opacity": 1,
+          "sizing": {
+            "h": "fixed",
+            "v": "fixed"
+          },
+          "absolute": false,
+          "effects": [],
+          "fills": [],
+          "stroke": null,
+          "radius": 0
+        }
+      },
+      "references": []
+    },
+    "ops": [
+      {
+        "op": "update",
+        "id": "r",
+        "set": {
+          "id": "x"
+        }
+      }
+    ],
+    "result": {
+      "refused": true
+    }
+  },
+  {
+    "name": "groups do not rotate",
+    "doc": {
+      "schema": 1,
+      "name": "Case",
+      "pages": [
+        {
+          "id": "page-1",
+          "name": "Page 1",
+          "background": "#f5f5f5",
+          "children": [
+            "f",
+            "g"
+          ]
+        }
+      ],
+      "nodes": {
+        "f": {
+          "id": "f",
+          "type": "frame",
+          "name": "Home",
+          "parent": "page-1",
+          "x": 0,
+          "y": 0,
+          "w": 393,
+          "h": 852,
+          "rotation": 0,
+          "flipX": false,
+          "flipY": false,
+          "visible": true,
+          "locked": false,
+          "opacity": 1,
+          "sizing": {
+            "h": "fixed",
+            "v": "fixed"
+          },
+          "absolute": false,
+          "effects": [],
+          "children": [
+            "r"
+          ],
+          "fills": [
+            {
+              "type": "solid",
+              "color": "#ffffff",
+              "opacity": 1,
+              "visible": true
+            }
+          ],
+          "stroke": null,
+          "radius": 0,
+          "clip": true,
+          "layout": {
+            "mode": "none",
+            "gap": 0,
+            "padding": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "align": "start",
+            "justify": "start",
+            "wrap": false
+          }
+        },
+        "r": {
+          "id": "r",
+          "type": "rect",
+          "name": "Card",
+          "parent": "f",
+          "x": 16,
+          "y": 16,
+          "w": 100,
+          "h": 50,
+          "rotation": 0,
+          "flipX": false,
+          "flipY": false,
+          "visible": true,
+          "locked": false,
+          "opacity": 1,
+          "sizing": {
+            "h": "fixed",
+            "v": "fixed"
+          },
+          "absolute": false,
+          "effects": [],
+          "fills": [
+            {
+              "type": "solid",
+              "color": "#d9d9d9",
+              "opacity": 1,
+              "visible": true
+            }
+          ],
+          "stroke": null,
+          "radius": 0
+        },
+        "g": {
+          "id": "g",
+          "type": "group",
+          "name": "Group",
+          "parent": "page-1",
+          "x": 500,
+          "y": 100,
+          "w": 60,
+          "h": 60,
+          "rotation": 0,
+          "visible": true,
+          "locked": false,
+          "opacity": 1,
+          "sizing": {
+            "h": "fixed",
+            "v": "fixed"
+          },
+          "absolute": false,
+          "children": [
+            "g1",
+            "g2"
+          ]
+        },
+        "g1": {
+          "id": "g1",
+          "type": "rect",
+          "name": "A",
+          "parent": "g",
+          "x": 0,
+          "y": 0,
+          "w": 20,
+          "h": 20,
+          "rotation": 0,
+          "flipX": false,
+          "flipY": false,
+          "visible": true,
+          "locked": false,
+          "opacity": 1,
+          "sizing": {
+            "h": "fixed",
+            "v": "fixed"
+          },
+          "absolute": false,
+          "effects": [],
+          "fills": [],
+          "stroke": null,
+          "radius": 0
+        },
+        "g2": {
+          "id": "g2",
+          "type": "rect",
+          "name": "B",
+          "parent": "g",
+          "x": 40,
+          "y": 40,
+          "w": 20,
+          "h": 20,
+          "rotation": 0,
+          "flipX": false,
+          "flipY": false,
+          "visible": true,
+          "locked": false,
+          "opacity": 1,
+          "sizing": {
+            "h": "fixed",
+            "v": "fixed"
+          },
+          "absolute": false,
+          "effects": [],
+          "fills": [],
+          "stroke": null,
+          "radius": 0
+        }
+      },
+      "references": []
+    },
+    "ops": [
+      {
+        "op": "update",
+        "id": "g",
+        "set": {
+          "rotation": 10
+        }
+      }
+    ],
+    "result": {
+      "refused": true
+    }
+  },
+  {
+    "name": "a layer flips",
+    "doc": {
+      "schema": 1,
+      "name": "Case",
+      "pages": [
+        {
+          "id": "page-1",
+          "name": "Page 1",
+          "background": "#f5f5f5",
+          "children": [
+            "f",
+            "g"
+          ]
+        }
+      ],
+      "nodes": {
+        "f": {
+          "id": "f",
+          "type": "frame",
+          "name": "Home",
+          "parent": "page-1",
+          "x": 0,
+          "y": 0,
+          "w": 393,
+          "h": 852,
+          "rotation": 0,
+          "flipX": false,
+          "flipY": false,
+          "visible": true,
+          "locked": false,
+          "opacity": 1,
+          "sizing": {
+            "h": "fixed",
+            "v": "fixed"
+          },
+          "absolute": false,
+          "effects": [],
+          "children": [
+            "r"
+          ],
+          "fills": [
+            {
+              "type": "solid",
+              "color": "#ffffff",
+              "opacity": 1,
+              "visible": true
+            }
+          ],
+          "stroke": null,
+          "radius": 0,
+          "clip": true,
+          "layout": {
+            "mode": "none",
+            "gap": 0,
+            "padding": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "align": "start",
+            "justify": "start",
+            "wrap": false
+          }
+        },
+        "r": {
+          "id": "r",
+          "type": "rect",
+          "name": "Card",
+          "parent": "f",
+          "x": 16,
+          "y": 16,
+          "w": 100,
+          "h": 50,
+          "rotation": 0,
+          "flipX": false,
+          "flipY": false,
+          "visible": true,
+          "locked": false,
+          "opacity": 1,
+          "sizing": {
+            "h": "fixed",
+            "v": "fixed"
+          },
+          "absolute": false,
+          "effects": [],
+          "fills": [
+            {
+              "type": "solid",
+              "color": "#d9d9d9",
+              "opacity": 1,
+              "visible": true
+            }
+          ],
+          "stroke": null,
+          "radius": 0
+        },
+        "g": {
+          "id": "g",
+          "type": "group",
+          "name": "Group",
+          "parent": "page-1",
+          "x": 500,
+          "y": 100,
+          "w": 60,
+          "h": 60,
+          "rotation": 0,
+          "visible": true,
+          "locked": false,
+          "opacity": 1,
+          "sizing": {
+            "h": "fixed",
+            "v": "fixed"
+          },
+          "absolute": false,
+          "children": [
+            "g1",
+            "g2"
+          ]
+        },
+        "g1": {
+          "id": "g1",
+          "type": "rect",
+          "name": "A",
+          "parent": "g",
+          "x": 0,
+          "y": 0,
+          "w": 20,
+          "h": 20,
+          "rotation": 0,
+          "flipX": false,
+          "flipY": false,
+          "visible": true,
+          "locked": false,
+          "opacity": 1,
+          "sizing": {
+            "h": "fixed",
+            "v": "fixed"
+          },
+          "absolute": false,
+          "effects": [],
+          "fills": [],
+          "stroke": null,
+          "radius": 0
+        },
+        "g2": {
+          "id": "g2",
+          "type": "rect",
+          "name": "B",
+          "parent": "g",
+          "x": 40,
+          "y": 40,
+          "w": 20,
+          "h": 20,
+          "rotation": 0,
+          "flipX": false,
+          "flipY": false,
+          "visible": true,
+          "locked": false,
+          "opacity": 1,
+          "sizing": {
+            "h": "fixed",
+            "v": "fixed"
+          },
+          "absolute": false,
+          "effects": [],
+          "fills": [],
+          "stroke": null,
+          "radius": 0
+        }
+      },
+      "references": []
+    },
+    "ops": [
+      {
+        "op": "update",
+        "id": "r",
+        "set": {
+          "flipX": true,
+          "flipY": false
+        }
+      },
+      {
+        "op": "create",
+        "parent": "f",
+        "node": {
+          "type": "text",
+          "text": "Mirror",
+          "flipY": true
+        }
+      }
+    ],
+    "result": {
+      "doc": {
+        "schema": 1,
+        "name": "Case",
+        "pages": [
+          {
+            "id": "page-1",
+            "name": "Page 1",
+            "background": "#f5f5f5",
+            "children": [
+              "f",
+              "g"
+            ]
+          }
+        ],
+        "nodes": {
+          "f": {
+            "id": "f",
+            "type": "frame",
+            "name": "Home",
+            "parent": "page-1",
+            "x": 0,
+            "y": 0,
+            "w": 393,
+            "h": 852,
+            "rotation": 0,
+            "flipX": false,
+            "flipY": false,
+            "visible": true,
+            "locked": false,
+            "opacity": 1,
+            "sizing": {
+              "h": "fixed",
+              "v": "fixed"
+            },
+            "absolute": false,
+            "effects": [],
+            "children": [
+              "r",
+              "n1"
+            ],
+            "fills": [
+              {
+                "type": "solid",
+                "color": "#ffffff",
+                "opacity": 1,
+                "visible": true
+              }
+            ],
+            "stroke": null,
+            "radius": 0,
+            "clip": true,
+            "layout": {
+              "mode": "none",
+              "gap": 0,
+              "padding": [
+                0,
+                0,
+                0,
+                0
+              ],
+              "align": "start",
+              "justify": "start",
+              "wrap": false
+            }
+          },
+          "r": {
+            "id": "r",
+            "type": "rect",
+            "name": "Card",
+            "parent": "f",
+            "x": 16,
+            "y": 16,
+            "w": 100,
+            "h": 50,
+            "rotation": 0,
+            "flipX": true,
+            "flipY": false,
+            "visible": true,
+            "locked": false,
+            "opacity": 1,
+            "sizing": {
+              "h": "fixed",
+              "v": "fixed"
+            },
+            "absolute": false,
+            "effects": [],
+            "fills": [
+              {
+                "type": "solid",
+                "color": "#d9d9d9",
+                "opacity": 1,
+                "visible": true
+              }
+            ],
+            "stroke": null,
+            "radius": 0
+          },
+          "g": {
+            "id": "g",
+            "type": "group",
+            "name": "Group",
+            "parent": "page-1",
+            "x": 500,
+            "y": 100,
+            "w": 60,
+            "h": 60,
+            "rotation": 0,
+            "visible": true,
+            "locked": false,
+            "opacity": 1,
+            "sizing": {
+              "h": "fixed",
+              "v": "fixed"
+            },
+            "absolute": false,
+            "children": [
+              "g1",
+              "g2"
+            ]
+          },
+          "g1": {
+            "id": "g1",
+            "type": "rect",
+            "name": "A",
+            "parent": "g",
+            "x": 0,
+            "y": 0,
+            "w": 20,
+            "h": 20,
+            "rotation": 0,
+            "flipX": false,
+            "flipY": false,
+            "visible": true,
+            "locked": false,
+            "opacity": 1,
+            "sizing": {
+              "h": "fixed",
+              "v": "fixed"
+            },
+            "absolute": false,
+            "effects": [],
+            "fills": [],
+            "stroke": null,
+            "radius": 0
+          },
+          "g2": {
+            "id": "g2",
+            "type": "rect",
+            "name": "B",
+            "parent": "g",
+            "x": 40,
+            "y": 40,
+            "w": 20,
+            "h": 20,
+            "rotation": 0,
+            "flipX": false,
+            "flipY": false,
+            "visible": true,
+            "locked": false,
+            "opacity": 1,
+            "sizing": {
+              "h": "fixed",
+              "v": "fixed"
+            },
+            "absolute": false,
+            "effects": [],
+            "fills": [],
+            "stroke": null,
+            "radius": 0
+          },
+          "n1": {
+            "x": 0,
+            "y": 0,
+            "w": 0,
+            "h": 0,
+            "rotation": 0,
+            "flipX": false,
+            "flipY": true,
+            "visible": true,
+            "locked": false,
+            "opacity": 1,
+            "sizing": {
+              "h": "hug",
+              "v": "hug"
+            },
+            "absolute": false,
+            "effects": [],
+            "type": "text",
+            "text": "Mirror",
+            "fills": [
+              {
+                "type": "solid",
+                "color": "#000000",
+                "opacity": 1,
+                "visible": true
+              }
+            ],
+            "font": "SF Pro",
+            "size": 16,
+            "weight": 400,
+            "italic": false,
+            "lineHeight": 0,
+            "letterSpacing": 0,
+            "align": "left",
+            "valign": "top",
+            "decoration": "none",
+            "case": "none",
+            "id": "n1",
+            "name": "Mirror",
+            "parent": "f"
+          }
+        },
+        "references": []
+      },
+      "ids": {}
+    }
+  },
+  {
+    "name": "groups do not flip",
+    "doc": {
+      "schema": 1,
+      "name": "Case",
+      "pages": [
+        {
+          "id": "page-1",
+          "name": "Page 1",
+          "background": "#f5f5f5",
+          "children": [
+            "f",
+            "g"
+          ]
+        }
+      ],
+      "nodes": {
+        "f": {
+          "id": "f",
+          "type": "frame",
+          "name": "Home",
+          "parent": "page-1",
+          "x": 0,
+          "y": 0,
+          "w": 393,
+          "h": 852,
+          "rotation": 0,
+          "flipX": false,
+          "flipY": false,
+          "visible": true,
+          "locked": false,
+          "opacity": 1,
+          "sizing": {
+            "h": "fixed",
+            "v": "fixed"
+          },
+          "absolute": false,
+          "effects": [],
+          "children": [
+            "r"
+          ],
+          "fills": [
+            {
+              "type": "solid",
+              "color": "#ffffff",
+              "opacity": 1,
+              "visible": true
+            }
+          ],
+          "stroke": null,
+          "radius": 0,
+          "clip": true,
+          "layout": {
+            "mode": "none",
+            "gap": 0,
+            "padding": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "align": "start",
+            "justify": "start",
+            "wrap": false
+          }
+        },
+        "r": {
+          "id": "r",
+          "type": "rect",
+          "name": "Card",
+          "parent": "f",
+          "x": 16,
+          "y": 16,
+          "w": 100,
+          "h": 50,
+          "rotation": 0,
+          "flipX": false,
+          "flipY": false,
+          "visible": true,
+          "locked": false,
+          "opacity": 1,
+          "sizing": {
+            "h": "fixed",
+            "v": "fixed"
+          },
+          "absolute": false,
+          "effects": [],
+          "fills": [
+            {
+              "type": "solid",
+              "color": "#d9d9d9",
+              "opacity": 1,
+              "visible": true
+            }
+          ],
+          "stroke": null,
+          "radius": 0
+        },
+        "g": {
+          "id": "g",
+          "type": "group",
+          "name": "Group",
+          "parent": "page-1",
+          "x": 500,
+          "y": 100,
+          "w": 60,
+          "h": 60,
+          "rotation": 0,
+          "visible": true,
+          "locked": false,
+          "opacity": 1,
+          "sizing": {
+            "h": "fixed",
+            "v": "fixed"
+          },
+          "absolute": false,
+          "children": [
+            "g1",
+            "g2"
+          ]
+        },
+        "g1": {
+          "id": "g1",
+          "type": "rect",
+          "name": "A",
+          "parent": "g",
+          "x": 0,
+          "y": 0,
+          "w": 20,
+          "h": 20,
+          "rotation": 0,
+          "flipX": false,
+          "flipY": false,
+          "visible": true,
+          "locked": false,
+          "opacity": 1,
+          "sizing": {
+            "h": "fixed",
+            "v": "fixed"
+          },
+          "absolute": false,
+          "effects": [],
+          "fills": [],
+          "stroke": null,
+          "radius": 0
+        },
+        "g2": {
+          "id": "g2",
+          "type": "rect",
+          "name": "B",
+          "parent": "g",
+          "x": 40,
+          "y": 40,
+          "w": 20,
+          "h": 20,
+          "rotation": 0,
+          "flipX": false,
+          "flipY": false,
+          "visible": true,
+          "locked": false,
+          "opacity": 1,
+          "sizing": {
+            "h": "fixed",
+            "v": "fixed"
+          },
+          "absolute": false,
+          "effects": [],
+          "fills": [],
+          "stroke": null,
+          "radius": 0
+        }
+      },
+      "references": []
+    },
+    "ops": [
+      {
+        "op": "update",
+        "id": "g",
+        "set": {
+          "flipX": true
+        }
+      }
+    ],
+    "result": {
+      "refused": true
+    }
+  },
+  {
+    "name": "path data is checked",
+    "doc": {
+      "schema": 1,
+      "name": "Case",
+      "pages": [
+        {
+          "id": "page-1",
+          "name": "Page 1",
+          "background": "#f5f5f5",
+          "children": []
+        }
+      ],
+      "nodes": {},
+      "references": []
+    },
+    "ops": [
+      {
+        "op": "create",
+        "parent": "page-1",
+        "node": {
+          "type": "vector",
+          "paths": [
+            {
+              "d": "M0 0 L10 10 <script>"
+            }
+          ]
+        }
+      }
+    ],
+    "result": {
+      "refused": true
+    }
+  },
+  {
+    "name": "a vector with an icon",
+    "doc": {
+      "schema": 1,
+      "name": "Case",
+      "pages": [
+        {
+          "id": "page-1",
+          "name": "Page 1",
+          "background": "#f5f5f5",
+          "children": []
+        }
+      ],
+      "nodes": {},
+      "references": []
+    },
+    "ops": [
+      {
+        "op": "create",
+        "parent": "page-1",
+        "node": {
+          "type": "vector",
+          "name": "Check",
+          "color": "#16A34A",
+          "paths": [
+            {
+              "d": "M20 6 9 17l-5-5",
+              "fill": "none",
+              "stroke": "current",
+              "strokeWidth": 2,
+              "cap": "round",
+              "join": "round"
+            }
+          ]
+        }
+      }
+    ],
+    "result": {
+      "doc": {
+        "schema": 1,
+        "name": "Case",
+        "pages": [
+          {
+            "id": "page-1",
+            "name": "Page 1",
+            "background": "#f5f5f5",
+            "children": [
+              "n1"
+            ]
+          }
+        ],
+        "nodes": {
+          "n1": {
+            "x": 0,
+            "y": 0,
+            "w": 24,
+            "h": 24,
+            "rotation": 0,
+            "flipX": false,
+            "flipY": false,
+            "visible": true,
+            "locked": false,
+            "opacity": 1,
+            "sizing": {
+              "h": "fixed",
+              "v": "fixed"
+            },
+            "absolute": false,
+            "effects": [],
+            "type": "vector",
+            "viewBox": [
+              0,
+              0,
+              24,
+              24
+            ],
+            "paths": [
+              {
+                "d": "M20 6 9 17l-5-5",
+                "fill": "none",
+                "stroke": "current",
+                "strokeWidth": 2,
+                "cap": "round",
+                "join": "round",
+                "fillRule": "nonzero"
+              }
+            ],
+            "color": "#16a34a",
+            "id": "n1",
+            "name": "Check",
+            "parent": "page-1"
+          }
+        },
+        "references": []
+      },
+      "ids": {}
+    }
+  },
+  {
+    "name": "a batch is all or nothing",
+    "doc": {
+      "schema": 1,
+      "name": "Case",
+      "pages": [
+        {
+          "id": "page-1",
+          "name": "Page 1",
+          "background": "#f5f5f5",
+          "children": [
+            "f",
+            "g"
+          ]
+        }
+      ],
+      "nodes": {
+        "f": {
+          "id": "f",
+          "type": "frame",
+          "name": "Home",
+          "parent": "page-1",
+          "x": 0,
+          "y": 0,
+          "w": 393,
+          "h": 852,
+          "rotation": 0,
+          "flipX": false,
+          "flipY": false,
+          "visible": true,
+          "locked": false,
+          "opacity": 1,
+          "sizing": {
+            "h": "fixed",
+            "v": "fixed"
+          },
+          "absolute": false,
+          "effects": [],
+          "children": [
+            "r"
+          ],
+          "fills": [
+            {
+              "type": "solid",
+              "color": "#ffffff",
+              "opacity": 1,
+              "visible": true
+            }
+          ],
+          "stroke": null,
+          "radius": 0,
+          "clip": true,
+          "layout": {
+            "mode": "none",
+            "gap": 0,
+            "padding": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "align": "start",
+            "justify": "start",
+            "wrap": false
+          }
+        },
+        "r": {
+          "id": "r",
+          "type": "rect",
+          "name": "Card",
+          "parent": "f",
+          "x": 16,
+          "y": 16,
+          "w": 100,
+          "h": 50,
+          "rotation": 0,
+          "flipX": false,
+          "flipY": false,
+          "visible": true,
+          "locked": false,
+          "opacity": 1,
+          "sizing": {
+            "h": "fixed",
+            "v": "fixed"
+          },
+          "absolute": false,
+          "effects": [],
+          "fills": [
+            {
+              "type": "solid",
+              "color": "#d9d9d9",
+              "opacity": 1,
+              "visible": true
+            }
+          ],
+          "stroke": null,
+          "radius": 0
+        },
+        "g": {
+          "id": "g",
+          "type": "group",
+          "name": "Group",
+          "parent": "page-1",
+          "x": 500,
+          "y": 100,
+          "w": 60,
+          "h": 60,
+          "rotation": 0,
+          "visible": true,
+          "locked": false,
+          "opacity": 1,
+          "sizing": {
+            "h": "fixed",
+            "v": "fixed"
+          },
+          "absolute": false,
+          "children": [
+            "g1",
+            "g2"
+          ]
+        },
+        "g1": {
+          "id": "g1",
+          "type": "rect",
+          "name": "A",
+          "parent": "g",
+          "x": 0,
+          "y": 0,
+          "w": 20,
+          "h": 20,
+          "rotation": 0,
+          "flipX": false,
+          "flipY": false,
+          "visible": true,
+          "locked": false,
+          "opacity": 1,
+          "sizing": {
+            "h": "fixed",
+            "v": "fixed"
+          },
+          "absolute": false,
+          "effects": [],
+          "fills": [],
+          "stroke": null,
+          "radius": 0
+        },
+        "g2": {
+          "id": "g2",
+          "type": "rect",
+          "name": "B",
+          "parent": "g",
+          "x": 40,
+          "y": 40,
+          "w": 20,
+          "h": 20,
+          "rotation": 0,
+          "flipX": false,
+          "flipY": false,
+          "visible": true,
+          "locked": false,
+          "opacity": 1,
+          "sizing": {
+            "h": "fixed",
+            "v": "fixed"
+          },
+          "absolute": false,
+          "effects": [],
+          "fills": [],
+          "stroke": null,
+          "radius": 0
+        }
+      },
+      "references": []
+    },
+    "ops": [
+      {
+        "op": "update",
+        "id": "r",
+        "set": {
+          "x": 99
+        }
+      },
+      {
+        "op": "delete",
+        "id": "nope"
+      }
+    ],
+    "result": {
+      "refused": true
+    }
+  },
+  {
+    "name": "a taken id is refused",
+    "doc": {
+      "schema": 1,
+      "name": "Case",
+      "pages": [
+        {
+          "id": "page-1",
+          "name": "Page 1",
+          "background": "#f5f5f5",
+          "children": [
+            "f",
+            "g"
+          ]
+        }
+      ],
+      "nodes": {
+        "f": {
+          "id": "f",
+          "type": "frame",
+          "name": "Home",
+          "parent": "page-1",
+          "x": 0,
+          "y": 0,
+          "w": 393,
+          "h": 852,
+          "rotation": 0,
+          "flipX": false,
+          "flipY": false,
+          "visible": true,
+          "locked": false,
+          "opacity": 1,
+          "sizing": {
+            "h": "fixed",
+            "v": "fixed"
+          },
+          "absolute": false,
+          "effects": [],
+          "children": [
+            "r"
+          ],
+          "fills": [
+            {
+              "type": "solid",
+              "color": "#ffffff",
+              "opacity": 1,
+              "visible": true
+            }
+          ],
+          "stroke": null,
+          "radius": 0,
+          "clip": true,
+          "layout": {
+            "mode": "none",
+            "gap": 0,
+            "padding": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "align": "start",
+            "justify": "start",
+            "wrap": false
+          }
+        },
+        "r": {
+          "id": "r",
+          "type": "rect",
+          "name": "Card",
+          "parent": "f",
+          "x": 16,
+          "y": 16,
+          "w": 100,
+          "h": 50,
+          "rotation": 0,
+          "flipX": false,
+          "flipY": false,
+          "visible": true,
+          "locked": false,
+          "opacity": 1,
+          "sizing": {
+            "h": "fixed",
+            "v": "fixed"
+          },
+          "absolute": false,
+          "effects": [],
+          "fills": [
+            {
+              "type": "solid",
+              "color": "#d9d9d9",
+              "opacity": 1,
+              "visible": true
+            }
+          ],
+          "stroke": null,
+          "radius": 0
+        },
+        "g": {
+          "id": "g",
+          "type": "group",
+          "name": "Group",
+          "parent": "page-1",
+          "x": 500,
+          "y": 100,
+          "w": 60,
+          "h": 60,
+          "rotation": 0,
+          "visible": true,
+          "locked": false,
+          "opacity": 1,
+          "sizing": {
+            "h": "fixed",
+            "v": "fixed"
+          },
+          "absolute": false,
+          "children": [
+            "g1",
+            "g2"
+          ]
+        },
+        "g1": {
+          "id": "g1",
+          "type": "rect",
+          "name": "A",
+          "parent": "g",
+          "x": 0,
+          "y": 0,
+          "w": 20,
+          "h": 20,
+          "rotation": 0,
+          "flipX": false,
+          "flipY": false,
+          "visible": true,
+          "locked": false,
+          "opacity": 1,
+          "sizing": {
+            "h": "fixed",
+            "v": "fixed"
+          },
+          "absolute": false,
+          "effects": [],
+          "fills": [],
+          "stroke": null,
+          "radius": 0
+        },
+        "g2": {
+          "id": "g2",
+          "type": "rect",
+          "name": "B",
+          "parent": "g",
+          "x": 40,
+          "y": 40,
+          "w": 20,
+          "h": 20,
+          "rotation": 0,
+          "flipX": false,
+          "flipY": false,
+          "visible": true,
+          "locked": false,
+          "opacity": 1,
+          "sizing": {
+            "h": "fixed",
+            "v": "fixed"
+          },
+          "absolute": false,
+          "effects": [],
+          "fills": [],
+          "stroke": null,
+          "radius": 0
+        }
+      },
+      "references": []
+    },
+    "ops": [
+      {
+        "op": "create",
+        "parent": "page-1",
+        "node": {
+          "id": "r",
+          "type": "rect"
+        }
+      }
+    ],
+    "result": {
+      "refused": true
+    }
+  },
+  {
+    "name": "the file is renamed",
+    "doc": {
+      "schema": 1,
+      "name": "Case",
+      "pages": [
+        {
+          "id": "page-1",
+          "name": "Page 1",
+          "background": "#f5f5f5",
+          "children": [
+            "f",
+            "g"
+          ]
+        }
+      ],
+      "nodes": {
+        "f": {
+          "id": "f",
+          "type": "frame",
+          "name": "Home",
+          "parent": "page-1",
+          "x": 0,
+          "y": 0,
+          "w": 393,
+          "h": 852,
+          "rotation": 0,
+          "flipX": false,
+          "flipY": false,
+          "visible": true,
+          "locked": false,
+          "opacity": 1,
+          "sizing": {
+            "h": "fixed",
+            "v": "fixed"
+          },
+          "absolute": false,
+          "effects": [],
+          "children": [
+            "r"
+          ],
+          "fills": [
+            {
+              "type": "solid",
+              "color": "#ffffff",
+              "opacity": 1,
+              "visible": true
+            }
+          ],
+          "stroke": null,
+          "radius": 0,
+          "clip": true,
+          "layout": {
+            "mode": "none",
+            "gap": 0,
+            "padding": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "align": "start",
+            "justify": "start",
+            "wrap": false
+          }
+        },
+        "r": {
+          "id": "r",
+          "type": "rect",
+          "name": "Card",
+          "parent": "f",
+          "x": 16,
+          "y": 16,
+          "w": 100,
+          "h": 50,
+          "rotation": 0,
+          "flipX": false,
+          "flipY": false,
+          "visible": true,
+          "locked": false,
+          "opacity": 1,
+          "sizing": {
+            "h": "fixed",
+            "v": "fixed"
+          },
+          "absolute": false,
+          "effects": [],
+          "fills": [
+            {
+              "type": "solid",
+              "color": "#d9d9d9",
+              "opacity": 1,
+              "visible": true
+            }
+          ],
+          "stroke": null,
+          "radius": 0
+        },
+        "g": {
+          "id": "g",
+          "type": "group",
+          "name": "Group",
+          "parent": "page-1",
+          "x": 500,
+          "y": 100,
+          "w": 60,
+          "h": 60,
+          "rotation": 0,
+          "visible": true,
+          "locked": false,
+          "opacity": 1,
+          "sizing": {
+            "h": "fixed",
+            "v": "fixed"
+          },
+          "absolute": false,
+          "children": [
+            "g1",
+            "g2"
+          ]
+        },
+        "g1": {
+          "id": "g1",
+          "type": "rect",
+          "name": "A",
+          "parent": "g",
+          "x": 0,
+          "y": 0,
+          "w": 20,
+          "h": 20,
+          "rotation": 0,
+          "flipX": false,
+          "flipY": false,
+          "visible": true,
+          "locked": false,
+          "opacity": 1,
+          "sizing": {
+            "h": "fixed",
+            "v": "fixed"
+          },
+          "absolute": false,
+          "effects": [],
+          "fills": [],
+          "stroke": null,
+          "radius": 0
+        },
+        "g2": {
+          "id": "g2",
+          "type": "rect",
+          "name": "B",
+          "parent": "g",
+          "x": 40,
+          "y": 40,
+          "w": 20,
+          "h": 20,
+          "rotation": 0,
+          "flipX": false,
+          "flipY": false,
+          "visible": true,
+          "locked": false,
+          "opacity": 1,
+          "sizing": {
+            "h": "fixed",
+            "v": "fixed"
+          },
+          "absolute": false,
+          "effects": [],
+          "fills": [],
+          "stroke": null,
+          "radius": 0
+        }
+      },
+      "references": []
+    },
+    "ops": [
+      {
+        "op": "doc.update",
+        "set": {
+          "name": "Checkout"
+        }
+      }
+    ],
+    "result": {
+      "doc": {
+        "schema": 1,
+        "name": "Checkout",
+        "pages": [
+          {
+            "id": "page-1",
+            "name": "Page 1",
+            "background": "#f5f5f5",
+            "children": [
+              "f",
+              "g"
+            ]
+          }
+        ],
+        "nodes": {
+          "f": {
+            "id": "f",
+            "type": "frame",
+            "name": "Home",
+            "parent": "page-1",
+            "x": 0,
+            "y": 0,
+            "w": 393,
+            "h": 852,
+            "rotation": 0,
+            "flipX": false,
+            "flipY": false,
+            "visible": true,
+            "locked": false,
+            "opacity": 1,
+            "sizing": {
+              "h": "fixed",
+              "v": "fixed"
+            },
+            "absolute": false,
+            "effects": [],
+            "children": [
+              "r"
+            ],
+            "fills": [
+              {
+                "type": "solid",
+                "color": "#ffffff",
+                "opacity": 1,
+                "visible": true
+              }
+            ],
+            "stroke": null,
+            "radius": 0,
+            "clip": true,
+            "layout": {
+              "mode": "none",
+              "gap": 0,
+              "padding": [
+                0,
+                0,
+                0,
+                0
+              ],
+              "align": "start",
+              "justify": "start",
+              "wrap": false
+            }
+          },
+          "r": {
+            "id": "r",
+            "type": "rect",
+            "name": "Card",
+            "parent": "f",
+            "x": 16,
+            "y": 16,
+            "w": 100,
+            "h": 50,
+            "rotation": 0,
+            "flipX": false,
+            "flipY": false,
+            "visible": true,
+            "locked": false,
+            "opacity": 1,
+            "sizing": {
+              "h": "fixed",
+              "v": "fixed"
+            },
+            "absolute": false,
+            "effects": [],
+            "fills": [
+              {
+                "type": "solid",
+                "color": "#d9d9d9",
+                "opacity": 1,
+                "visible": true
+              }
+            ],
+            "stroke": null,
+            "radius": 0
+          },
+          "g": {
+            "id": "g",
+            "type": "group",
+            "name": "Group",
+            "parent": "page-1",
+            "x": 500,
+            "y": 100,
+            "w": 60,
+            "h": 60,
+            "rotation": 0,
+            "visible": true,
+            "locked": false,
+            "opacity": 1,
+            "sizing": {
+              "h": "fixed",
+              "v": "fixed"
+            },
+            "absolute": false,
+            "children": [
+              "g1",
+              "g2"
+            ]
+          },
+          "g1": {
+            "id": "g1",
+            "type": "rect",
+            "name": "A",
+            "parent": "g",
+            "x": 0,
+            "y": 0,
+            "w": 20,
+            "h": 20,
+            "rotation": 0,
+            "flipX": false,
+            "flipY": false,
+            "visible": true,
+            "locked": false,
+            "opacity": 1,
+            "sizing": {
+              "h": "fixed",
+              "v": "fixed"
+            },
+            "absolute": false,
+            "effects": [],
+            "fills": [],
+            "stroke": null,
+            "radius": 0
+          },
+          "g2": {
+            "id": "g2",
+            "type": "rect",
+            "name": "B",
+            "parent": "g",
+            "x": 40,
+            "y": 40,
+            "w": 20,
+            "h": 20,
+            "rotation": 0,
+            "flipX": false,
+            "flipY": false,
+            "visible": true,
+            "locked": false,
+            "opacity": 1,
+            "sizing": {
+              "h": "fixed",
+              "v": "fixed"
+            },
+            "absolute": false,
+            "effects": [],
+            "fills": [],
+            "stroke": null,
+            "radius": 0
+          }
+        },
+        "references": []
+      },
+      "ids": {}
+    }
+  },
+  {
+    "name": "a rectangle cannot hold layers",
+    "doc": {
+      "schema": 1,
+      "name": "Case",
+      "pages": [
+        {
+          "id": "page-1",
+          "name": "Page 1",
+          "background": "#f5f5f5",
+          "children": [
+            "f",
+            "g"
+          ]
+        }
+      ],
+      "nodes": {
+        "f": {
+          "id": "f",
+          "type": "frame",
+          "name": "Home",
+          "parent": "page-1",
+          "x": 0,
+          "y": 0,
+          "w": 393,
+          "h": 852,
+          "rotation": 0,
+          "flipX": false,
+          "flipY": false,
+          "visible": true,
+          "locked": false,
+          "opacity": 1,
+          "sizing": {
+            "h": "fixed",
+            "v": "fixed"
+          },
+          "absolute": false,
+          "effects": [],
+          "children": [
+            "r"
+          ],
+          "fills": [
+            {
+              "type": "solid",
+              "color": "#ffffff",
+              "opacity": 1,
+              "visible": true
+            }
+          ],
+          "stroke": null,
+          "radius": 0,
+          "clip": true,
+          "layout": {
+            "mode": "none",
+            "gap": 0,
+            "padding": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "align": "start",
+            "justify": "start",
+            "wrap": false
+          }
+        },
+        "r": {
+          "id": "r",
+          "type": "rect",
+          "name": "Card",
+          "parent": "f",
+          "x": 16,
+          "y": 16,
+          "w": 100,
+          "h": 50,
+          "rotation": 0,
+          "flipX": false,
+          "flipY": false,
+          "visible": true,
+          "locked": false,
+          "opacity": 1,
+          "sizing": {
+            "h": "fixed",
+            "v": "fixed"
+          },
+          "absolute": false,
+          "effects": [],
+          "fills": [
+            {
+              "type": "solid",
+              "color": "#d9d9d9",
+              "opacity": 1,
+              "visible": true
+            }
+          ],
+          "stroke": null,
+          "radius": 0
+        },
+        "g": {
+          "id": "g",
+          "type": "group",
+          "name": "Group",
+          "parent": "page-1",
+          "x": 500,
+          "y": 100,
+          "w": 60,
+          "h": 60,
+          "rotation": 0,
+          "visible": true,
+          "locked": false,
+          "opacity": 1,
+          "sizing": {
+            "h": "fixed",
+            "v": "fixed"
+          },
+          "absolute": false,
+          "children": [
+            "g1",
+            "g2"
+          ]
+        },
+        "g1": {
+          "id": "g1",
+          "type": "rect",
+          "name": "A",
+          "parent": "g",
+          "x": 0,
+          "y": 0,
+          "w": 20,
+          "h": 20,
+          "rotation": 0,
+          "flipX": false,
+          "flipY": false,
+          "visible": true,
+          "locked": false,
+          "opacity": 1,
+          "sizing": {
+            "h": "fixed",
+            "v": "fixed"
+          },
+          "absolute": false,
+          "effects": [],
+          "fills": [],
+          "stroke": null,
+          "radius": 0
+        },
+        "g2": {
+          "id": "g2",
+          "type": "rect",
+          "name": "B",
+          "parent": "g",
+          "x": 40,
+          "y": 40,
+          "w": 20,
+          "h": 20,
+          "rotation": 0,
+          "flipX": false,
+          "flipY": false,
+          "visible": true,
+          "locked": false,
+          "opacity": 1,
+          "sizing": {
+            "h": "fixed",
+            "v": "fixed"
+          },
+          "absolute": false,
+          "effects": [],
+          "fills": [],
+          "stroke": null,
+          "radius": 0
+        }
+      },
+      "references": []
+    },
+    "ops": [
+      {
+        "op": "create",
+        "parent": "r",
+        "node": {
+          "type": "rect"
+        }
+      }
+    ],
+    "result": {
+      "refused": true
+    }
+  },
+  {
+    "name": "effects and corner radii",
+    "doc": {
+      "schema": 1,
+      "name": "Case",
+      "pages": [
+        {
+          "id": "page-1",
+          "name": "Page 1",
+          "background": "#f5f5f5",
+          "children": [
+            "f",
+            "g"
+          ]
+        }
+      ],
+      "nodes": {
+        "f": {
+          "id": "f",
+          "type": "frame",
+          "name": "Home",
+          "parent": "page-1",
+          "x": 0,
+          "y": 0,
+          "w": 393,
+          "h": 852,
+          "rotation": 0,
+          "flipX": false,
+          "flipY": false,
+          "visible": true,
+          "locked": false,
+          "opacity": 1,
+          "sizing": {
+            "h": "fixed",
+            "v": "fixed"
+          },
+          "absolute": false,
+          "effects": [],
+          "children": [
+            "r"
+          ],
+          "fills": [
+            {
+              "type": "solid",
+              "color": "#ffffff",
+              "opacity": 1,
+              "visible": true
+            }
+          ],
+          "stroke": null,
+          "radius": 0,
+          "clip": true,
+          "layout": {
+            "mode": "none",
+            "gap": 0,
+            "padding": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "align": "start",
+            "justify": "start",
+            "wrap": false
+          }
+        },
+        "r": {
+          "id": "r",
+          "type": "rect",
+          "name": "Card",
+          "parent": "f",
+          "x": 16,
+          "y": 16,
+          "w": 100,
+          "h": 50,
+          "rotation": 0,
+          "flipX": false,
+          "flipY": false,
+          "visible": true,
+          "locked": false,
+          "opacity": 1,
+          "sizing": {
+            "h": "fixed",
+            "v": "fixed"
+          },
+          "absolute": false,
+          "effects": [],
+          "fills": [
+            {
+              "type": "solid",
+              "color": "#d9d9d9",
+              "opacity": 1,
+              "visible": true
+            }
+          ],
+          "stroke": null,
+          "radius": 0
+        },
+        "g": {
+          "id": "g",
+          "type": "group",
+          "name": "Group",
+          "parent": "page-1",
+          "x": 500,
+          "y": 100,
+          "w": 60,
+          "h": 60,
+          "rotation": 0,
+          "visible": true,
+          "locked": false,
+          "opacity": 1,
+          "sizing": {
+            "h": "fixed",
+            "v": "fixed"
+          },
+          "absolute": false,
+          "children": [
+            "g1",
+            "g2"
+          ]
+        },
+        "g1": {
+          "id": "g1",
+          "type": "rect",
+          "name": "A",
+          "parent": "g",
+          "x": 0,
+          "y": 0,
+          "w": 20,
+          "h": 20,
+          "rotation": 0,
+          "flipX": false,
+          "flipY": false,
+          "visible": true,
+          "locked": false,
+          "opacity": 1,
+          "sizing": {
+            "h": "fixed",
+            "v": "fixed"
+          },
+          "absolute": false,
+          "effects": [],
+          "fills": [],
+          "stroke": null,
+          "radius": 0
+        },
+        "g2": {
+          "id": "g2",
+          "type": "rect",
+          "name": "B",
+          "parent": "g",
+          "x": 40,
+          "y": 40,
+          "w": 20,
+          "h": 20,
+          "rotation": 0,
+          "flipX": false,
+          "flipY": false,
+          "visible": true,
+          "locked": false,
+          "opacity": 1,
+          "sizing": {
+            "h": "fixed",
+            "v": "fixed"
+          },
+          "absolute": false,
+          "effects": [],
+          "fills": [],
+          "stroke": null,
+          "radius": 0
+        }
+      },
+      "references": []
+    },
+    "ops": [
+      {
+        "op": "update",
+        "id": "r",
+        "set": {
+          "radius": [
+            8,
+            8,
+            0,
+            0
+          ],
+          "effects": [
+            {
+              "type": "drop-shadow"
+            },
+            {
+              "type": "background-blur",
+              "blur": 20
+            }
+          ]
+        }
+      }
+    ],
+    "result": {
+      "doc": {
+        "schema": 1,
+        "name": "Case",
+        "pages": [
+          {
+            "id": "page-1",
+            "name": "Page 1",
+            "background": "#f5f5f5",
+            "children": [
+              "f",
+              "g"
+            ]
+          }
+        ],
+        "nodes": {
+          "f": {
+            "id": "f",
+            "type": "frame",
+            "name": "Home",
+            "parent": "page-1",
+            "x": 0,
+            "y": 0,
+            "w": 393,
+            "h": 852,
+            "rotation": 0,
+            "flipX": false,
+            "flipY": false,
+            "visible": true,
+            "locked": false,
+            "opacity": 1,
+            "sizing": {
+              "h": "fixed",
+              "v": "fixed"
+            },
+            "absolute": false,
+            "effects": [],
+            "children": [
+              "r"
+            ],
+            "fills": [
+              {
+                "type": "solid",
+                "color": "#ffffff",
+                "opacity": 1,
+                "visible": true
+              }
+            ],
+            "stroke": null,
+            "radius": 0,
+            "clip": true,
+            "layout": {
+              "mode": "none",
+              "gap": 0,
+              "padding": [
+                0,
+                0,
+                0,
+                0
+              ],
+              "align": "start",
+              "justify": "start",
+              "wrap": false
+            }
+          },
+          "r": {
+            "id": "r",
+            "type": "rect",
+            "name": "Card",
+            "parent": "f",
+            "x": 16,
+            "y": 16,
+            "w": 100,
+            "h": 50,
+            "rotation": 0,
+            "flipX": false,
+            "flipY": false,
+            "visible": true,
+            "locked": false,
+            "opacity": 1,
+            "sizing": {
+              "h": "fixed",
+              "v": "fixed"
+            },
+            "absolute": false,
+            "effects": [
+              {
+                "type": "drop-shadow",
+                "x": 0,
+                "y": 4,
+                "blur": 8,
+                "spread": 0,
+                "color": "#00000040",
+                "visible": true
+              },
+              {
+                "type": "background-blur",
+                "blur": 20,
+                "visible": true
+              }
+            ],
+            "fills": [
+              {
+                "type": "solid",
+                "color": "#d9d9d9",
+                "opacity": 1,
+                "visible": true
+              }
+            ],
+            "stroke": null,
+            "radius": [
+              8,
+              8,
+              0,
+              0
+            ]
+          },
+          "g": {
+            "id": "g",
+            "type": "group",
+            "name": "Group",
+            "parent": "page-1",
+            "x": 500,
+            "y": 100,
+            "w": 60,
+            "h": 60,
+            "rotation": 0,
+            "visible": true,
+            "locked": false,
+            "opacity": 1,
+            "sizing": {
+              "h": "fixed",
+              "v": "fixed"
+            },
+            "absolute": false,
+            "children": [
+              "g1",
+              "g2"
+            ]
+          },
+          "g1": {
+            "id": "g1",
+            "type": "rect",
+            "name": "A",
+            "parent": "g",
+            "x": 0,
+            "y": 0,
+            "w": 20,
+            "h": 20,
+            "rotation": 0,
+            "flipX": false,
+            "flipY": false,
+            "visible": true,
+            "locked": false,
+            "opacity": 1,
+            "sizing": {
+              "h": "fixed",
+              "v": "fixed"
+            },
+            "absolute": false,
+            "effects": [],
+            "fills": [],
+            "stroke": null,
+            "radius": 0
+          },
+          "g2": {
+            "id": "g2",
+            "type": "rect",
+            "name": "B",
+            "parent": "g",
+            "x": 40,
+            "y": 40,
+            "w": 20,
+            "h": 20,
+            "rotation": 0,
+            "flipX": false,
+            "flipY": false,
+            "visible": true,
+            "locked": false,
+            "opacity": 1,
+            "sizing": {
+              "h": "fixed",
+              "v": "fixed"
+            },
+            "absolute": false,
+            "effects": [],
+            "fills": [],
+            "stroke": null,
+            "radius": 0
+          }
+        },
+        "references": []
+      },
+      "ids": {}
+    }
+  }
+]

@@ -87,6 +87,7 @@ export function DeptFloorExtras({ layout, theme, shown }: { layout: FloorLayout;
           theme={theme}
           size={{ w: scr.w, h: scr.h }}
           who={who}
+          wall={kind?.look.wall ?? "media"}
         />
       )}
       <Suspense fallback={null}>

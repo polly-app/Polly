@@ -8,6 +8,7 @@ import { useTheme } from "../interior/themeStore";
 import { departmentStore, useDepartments } from "./departmentStore";
 import { useDeptUi } from "./deptUi";
 import { StudioFullScreen } from "./StudioFullScreen";
+import { DesignEditorHost } from "./designs/DesignEditorHost";
 import { useTowerVisit } from "../interior/towerVisit";
 import { GROUP_WORD } from "./work";
 import "./departments.css";
@@ -22,6 +23,7 @@ export function DepartmentHint() {
       <PlotHint />
       <ScreenHint />
       <StudioFullScreen />
+      <DesignEditorHost />
       <TowerFade />
     </>
   );

@@ -1,0 +1,518 @@
+/* The UI Studio's designs view: a New design panel and the studio's design files, in the look of a
+   design tool's file browser. Same language as the Media Studio views (neutral canvas, floating
+   white panels, dark primary button, accent only for selection); state is a word in a tinted
+   badge, never a dot. */
+
+.dsg-views {
+  --dsg-ink: var(--pf-ink);
+  --dsg-muted: var(--pf-muted);
+  --dsg-panel: var(--pf-card);
+  --dsg-well: color-mix(in srgb, var(--pf-ink) 4%, var(--pf-card));
+  --dsg-well-2: color-mix(in srgb, var(--pf-ink) 7%, var(--pf-card));
+  --dsg-line: color-mix(in srgb, var(--pf-ink) 8%, transparent);
+  --dsg-shadow: 0 1px 2px color-mix(in srgb, var(--pf-ink) 6%, transparent), 0 4px 16px color-mix(in srgb, var(--pf-ink) 5%, transparent);
+  --dsg-shadow-up: 0 2px 4px color-mix(in srgb, var(--pf-ink) 7%, transparent), 0 12px 32px color-mix(in srgb, var(--pf-ink) 10%, transparent);
+  display: grid;
+  grid-template-columns: minmax(268px, 300px) minmax(0, 1fr);
+  gap: 14px;
+  height: 100%;
+  min-height: 0;
+  color: var(--dsg-ink);
+  font-family: var(--pf-font);
+}
+.dpt-layer .dsg-views h3,
+.dpt-layer .dsg-views p {
+  margin: 0;
+  color: inherit;
+  font-family: var(--pf-font);
+  text-transform: none;
+  letter-spacing: normal;
+  line-height: 1.4;
+}
+.dsg-views button {
+  font-family: var(--pf-font);
+}
+.dsg-views button:focus-visible,
+.dsg-views input:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--pf-accent) 60%, transparent);
+  outline-offset: 2px;
+}
+
+/* --- New design --------------------------------------------------------------------------------- */
+.dsg-new {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  align-self: start;
+  max-height: 100%;
+  overflow: auto;
+  box-sizing: border-box;
+  padding: 18px;
+  border-radius: 16px;
+  background: var(--dsg-panel);
+  box-shadow: var(--dsg-shadow);
+}
+.dsg-new-head {
+  display: grid;
+  gap: 3px;
+}
+.dsg-views .dsg-new h3 {
+  font-size: 15px;
+  font-weight: 600;
+}
+.dsg-views .dsg-new-head p {
+  font-size: 12.5px;
+  color: var(--dsg-muted);
+}
+.dsg-field {
+  display: grid;
+  gap: 7px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--dsg-ink);
+}
+.dsg-field > span:first-child {
+  display: flex;
+  justify-content: space-between;
+}
+.dsg-field em {
+  font-style: normal;
+  font-weight: 500;
+  color: var(--dsg-muted);
+  font-variant-numeric: tabular-nums;
+}
+.dsg-field textarea {
+  width: 100%;
+  box-sizing: border-box;
+  resize: none;
+  min-height: 128px;
+  padding: 11px 12px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  background: var(--dsg-well);
+  color: var(--dsg-ink);
+  font: 400 13px/1.5 var(--pf-font);
+  outline: none;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+.dsg-field textarea::placeholder {
+  color: color-mix(in srgb, var(--dsg-muted) 80%, transparent);
+}
+.dsg-field textarea:focus {
+  background: var(--dsg-panel);
+  border-color: color-mix(in srgb, var(--pf-accent) 55%, transparent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--pf-accent) 14%, transparent);
+}
+.dsg-examples {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: -6px;
+}
+.dsg-examples button {
+  padding: 5px 9px;
+  border: 1px solid var(--dsg-line);
+  border-radius: 7px;
+  background: var(--dsg-panel);
+  color: var(--dsg-muted);
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+}
+.dsg-examples button:hover {
+  color: var(--dsg-ink);
+  background: var(--dsg-well);
+}
+.dsg-seg {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 9px;
+  background: var(--dsg-well);
+}
+.dsg-seg button {
+  padding: 6px 4px;
+  border: 0;
+  border-radius: 7px;
+  background: none;
+  color: var(--dsg-muted);
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+}
+.dsg-seg button:hover {
+  color: var(--dsg-ink);
+}
+.dsg-seg button[aria-pressed="true"] {
+  background: var(--dsg-panel);
+  color: var(--dsg-ink);
+  font-weight: 600;
+  box-shadow: 0 1px 2px color-mix(in srgb, var(--pf-ink) 12%, transparent);
+}
+.dsg-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 10px 14px;
+  border: 0;
+  border-radius: 10px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s ease, opacity 0.15s ease;
+}
+.dsg-btn kbd {
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: color-mix(in srgb, #fff 16%, transparent);
+  font: 500 11px var(--pf-font);
+}
+.dsg-btn.is-dark {
+  background: var(--dsg-ink);
+  color: #fff;
+}
+.dsg-btn.is-dark:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--dsg-ink) 86%, #fff);
+}
+.dsg-btn:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+/* --- Files -------------------------------------------------------------------------------------- */
+.dsg-files {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  min-width: 0;
+}
+.dsg-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 0 2px 12px;
+}
+.dsg-tabs {
+  display: flex;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 10px;
+  background: var(--dsg-well-2);
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.dsg-tabs button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 11px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--dsg-muted);
+  font-size: 12.5px;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.dsg-tabs button:hover {
+  color: var(--dsg-ink);
+}
+.dsg-tabs button[aria-selected="true"] {
+  background: var(--dsg-panel);
+  color: var(--dsg-ink);
+  font-weight: 600;
+  box-shadow: 0 1px 2px color-mix(in srgb, var(--pf-ink) 12%, transparent);
+}
+.dsg-tab-n {
+  min-width: 18px;
+  padding: 0 5px;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--pf-ink) 7%, transparent);
+  color: var(--dsg-muted);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 18px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.dsg-search {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  width: 220px;
+  flex: none;
+  box-sizing: border-box;
+  padding: 0 10px;
+  height: 32px;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  background: var(--dsg-panel);
+  box-shadow: var(--dsg-shadow);
+  color: var(--dsg-muted);
+}
+.dsg-search:focus-within {
+  border-color: color-mix(in srgb, var(--pf-accent) 55%, transparent);
+}
+.dsg-search input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  background: none;
+  color: var(--dsg-ink);
+  font: 400 13px var(--pf-font);
+  outline: none;
+}
+.dsg-search input::-webkit-search-cancel-button {
+  cursor: pointer;
+}
+.dsg-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 4px 4px 20px;
+  scrollbar-width: thin;
+}
+.dsg-empty {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  max-width: 400px;
+  margin: 64px auto;
+  text-align: center;
+}
+.dsg-empty.is-small {
+  margin-top: 48px;
+}
+.dsg-empty-art {
+  width: 160px;
+  margin-bottom: 8px;
+}
+.dsg-empty-art .a-panel {
+  fill: var(--dsg-panel);
+  stroke: color-mix(in srgb, var(--pf-ink) 14%, transparent);
+}
+.dsg-empty-art .a-line {
+  fill: color-mix(in srgb, var(--pf-ink) 12%, transparent);
+}
+.dsg-empty-art .a-fill {
+  fill: color-mix(in srgb, var(--pf-ink) 6%, transparent);
+}
+.dsg-empty-art .a-accent {
+  fill: var(--pf-accent);
+}
+.dsg-views .dsg-empty h3 {
+  font-size: 15px;
+  font-weight: 600;
+}
+.dsg-views .dsg-empty p {
+  font-size: 13px;
+  color: var(--dsg-muted);
+}
+.dsg-section + .dsg-section {
+  margin-top: 24px;
+}
+.dsg-views .dsg-section-title {
+  margin: 0 0 10px 2px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--dsg-ink);
+}
+.dsg-section-title span {
+  margin-left: 4px;
+  color: var(--dsg-muted);
+  font-weight: 500;
+}
+.dsg-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 14px;
+}
+
+.dsg-card {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  border-radius: 14px;
+  background: var(--dsg-panel);
+  box-shadow: var(--dsg-shadow);
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: box-shadow 0.18s ease, transform 0.18s ease;
+}
+.dsg-card:hover {
+  box-shadow: var(--dsg-shadow-up);
+}
+.dsg-card[aria-current="true"] {
+  box-shadow: 0 0 0 2px var(--pf-accent), var(--dsg-shadow-up);
+}
+/* The cover: the first frame on a quiet canvas with a fine dot grid, as the editor shows it. */
+.dsg-cover {
+  position: relative;
+  display: block;
+  aspect-ratio: 16 / 10;
+  /* The editor's canvas, so a design looks the same in the list as on the canvas. */
+  background-color: #eceff3;
+  background-image: radial-gradient(rgb(23 21 31 / 0.12) 1px, transparent 1.4px);
+  background-size: 14px 14px;
+}
+.dsg-cover .dpt-pic {
+  width: 100%;
+  height: 100%;
+  aspect-ratio: auto;
+  border-radius: 0;
+  background: none;
+}
+/* The whole first frame, letterboxed (the grid around it would size it by its own height). */
+.dsg-cover .dpt-pic img {
+  position: absolute;
+  inset: 0;
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  /* Room at the top for the platform tag. */
+  padding: 34px 20px 14px;
+  object-fit: contain;
+  filter: drop-shadow(0 1px 2px rgb(16 14 30 / 0.08)) drop-shadow(0 8px 20px rgb(16 14 30 / 0.14));
+}
+.dsg-platform {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  padding: 3px 7px;
+  border-radius: 6px;
+  background: rgb(255 255 255 / 0.9);
+  box-shadow: 0 1px 2px rgb(16 14 30 / 0.1);
+  color: var(--dsg-muted);
+  font-size: 11px;
+  font-weight: 600;
+}
+.dsg-open {
+  position: absolute;
+  right: 10px;
+  bottom: 10px;
+  padding: 5px 10px;
+  border-radius: 8px;
+  background: var(--dsg-ink);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 600;
+  opacity: 0;
+  transform: translateY(3px);
+  transition: opacity 0.15s ease, transform 0.15s ease;
+}
+.dsg-card:hover .dsg-open,
+.dsg-card[aria-current="true"] .dsg-open {
+  opacity: 1;
+  transform: none;
+}
+.dsg-card-body {
+  display: grid;
+  gap: 8px;
+  padding: 12px 14px 14px;
+}
+.dsg-card-title {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  min-height: calc(13.5px * 1.38 * 2);
+  font-size: 13.5px;
+  font-weight: 600;
+  line-height: 1.38;
+}
+.dsg-card-meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  color: var(--dsg-muted);
+  font-size: 12px;
+}
+.dsg-meta-rest {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.dsg-state {
+  flex: none;
+  padding: 2px 7px;
+  border-radius: 6px;
+  background: var(--dsg-well-2);
+  color: var(--dsg-ink);
+  font-size: 11.5px;
+  font-weight: 600;
+}
+.dsg-state[data-state="review"] {
+  background: color-mix(in srgb, var(--pf-accent) 12%, transparent);
+  color: var(--pf-accent);
+}
+.dsg-state[data-state="approved"] {
+  background: color-mix(in srgb, #16a34a 12%, transparent);
+  color: #15803d;
+}
+.dsg-state[data-state="failed"] {
+  background: color-mix(in srgb, #dc2626 12%, transparent);
+  color: #b91c1c;
+}
+.dsg-reason {
+  font-size: 12px;
+  line-height: 1.4;
+  color: #b91c1c;
+}
+
+/* The design editor's host, over everything. */
+.dsn-host {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  outline: none;
+}
+.dsn-host-wait {
+  display: grid;
+  place-items: center;
+  height: 100%;
+  background: #f4f4f6;
+  color: var(--pf-muted, #6c6979);
+  font: 500 14px -apple-system, system-ui, sans-serif;
+}
+
+@media (max-width: 980px) {
+  .dsg-search {
+    width: 160px;
+  }
+}
+@media (max-width: 760px) {
+  .dsg-views {
+    grid-template-columns: 1fr;
+    overflow: auto;
+  }
+  .dsg-bar {
+    flex-wrap: wrap;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .dsg-card,
+  .dsg-open {
+    transition: none;
+  }
+}
+
+/* Words on the cover. */
+.dsg-cover .dpt-pic-word {
+  color: var(--dsg-muted);
+  font-weight: 600;
+}
+.dsg-cover .dpt-pic.is-failed {
+  background: none;
+}

@@ -18,8 +18,9 @@ Look = Literal["studio", "workshop"]
 # Brand token names the web knows (`brand.ts`). The web maps a name to a colour per theme.
 Accent = Literal["purple", "lilac", "blue", "lime", "yellow"]
 # What a result is. A plain picture is a poster with one frame; the old "image" reads as "poster".
-ItemKind = Literal["poster", "video", "clip", "audio", "game"]
-ITEM_KINDS: tuple[str, ...] = ("poster", "video", "clip", "audio", "game")
+# A design is a file of screens on the UI Studio's design canvas (`design/`).
+ItemKind = Literal["poster", "video", "clip", "audio", "game", "design"]
+ITEM_KINDS: tuple[str, ...] = ("poster", "video", "clip", "audio", "game", "design")
 # How many of a kind are called, in a sentence ("3 videos").
 PLURAL: dict[str, str] = {
     "poster": "posters",
@@ -27,6 +28,7 @@ PLURAL: dict[str, str] = {
     "clip": "clips",
     "audio": "audio pieces",
     "game": "games",
+    "design": "designs",
 }
 
 
@@ -65,6 +67,8 @@ class BuildingLook(BaseModel):
     accent: Accent = "purple"
     # The words on the building's sign.
     sign: str
+    # What the wall screen on each studio floor shows: the media wall, or the designs wall.
+    wall: Literal["media", "designs"] = "media"
     # Inside its tower.
     interior: InteriorLook = Field(default_factory=InteriorLook)
 
@@ -118,6 +122,11 @@ class DepartmentKind(BaseModel):
     )
     # Bounds of a job's count.
     maxCount: int = 4
+    # Part of every office: placed on its own at start-up when missing, and never moved out.
+    builtIn: bool = False
+    # Where a built-in kind goes, first free one first (plot ids as the web names them,
+    # `web/src/office/departments/plots.ts`).
+    homePlots: list[str] = Field(default_factory=list)
 
 
 # --- State --------------------------------------------------------------------------------------
@@ -297,6 +306,8 @@ class Item(BaseModel):
     notes: list[str] = Field(default_factory=list)
     # A game's short controls help, written by its maker.
     help: str = ""
+    # The maker's few words about the result when it was put up for review (a design's summary).
+    summary: str = ""
     # The size and length it is made at.
     format: Format | None = None
     createdAt: float = Field(default_factory=now)

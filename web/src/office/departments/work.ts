@@ -6,21 +6,23 @@
 //   game                         → Games
 
 import type { DepartmentsData } from "./departmentState";
-import type { Item, ItemKind, Job, RenderProgress, WorkGroup } from "./types";
+import type { Item, ItemKind, Job, MediaGroup, RenderProgress, WorkGroup } from "./types";
 
-export const GROUPS: readonly WorkGroup[] = ["video", "posters", "audio", "games"];
+/** The Media Studio's groups, in tab and wall order. */
+export const GROUPS: readonly MediaGroup[] = ["video", "posters", "audio", "games"];
 
 export const GROUP_WORD: Record<WorkGroup, { title: string; one: string; many: string }> = {
   video: { title: "Video", one: "video", many: "videos" },
   posters: { title: "Posters", one: "poster", many: "posters" },
   audio: { title: "Audio", one: "sound", many: "sounds" },
   games: { title: "Games", one: "game", many: "games" },
+  designs: { title: "Designs", one: "design", many: "designs" },
 };
 
 /** What a new job of a group makes (video jobs make videos; clips come from a source video). */
-export const GROUP_KIND: Record<WorkGroup, ItemKind> = { video: "video", posters: "poster", audio: "audio", games: "game" };
+export const GROUP_KIND: Record<WorkGroup, ItemKind> = { video: "video", posters: "poster", audio: "audio", games: "game", designs: "design" };
 
-export const KIND_WORD: Record<ItemKind, string> = { poster: "poster", image: "picture", video: "video", clip: "clip", audio: "sound", game: "game" };
+export const KIND_WORD: Record<ItemKind, string> = { poster: "poster", image: "picture", video: "video", clip: "clip", audio: "sound", game: "game", design: "design" };
 
 /** An old `image` is a poster with one frame. */
 export const normalKind = (kind: ItemKind): Exclude<ItemKind, "image"> => (kind === "image" ? "poster" : kind);
@@ -34,6 +36,8 @@ export function groupOf(kind: ItemKind): WorkGroup {
       return "audio";
     case "game":
       return "games";
+    case "design":
+      return "designs";
     default:
       return "posters";
   }
@@ -80,8 +84,8 @@ export function groupSummary(data: DepartmentsData, deptId: string, group: WorkG
 }
 
 /** How many results in each group wait for the user. */
-export function waitingByGroup(data: DepartmentsData, deptId: string): Record<WorkGroup, number> {
-  const out: Record<WorkGroup, number> = { video: 0, posters: 0, audio: 0, games: 0 };
+export function waitingByGroup(data: DepartmentsData, deptId: string): Record<MediaGroup, number> {
+  const out: Record<MediaGroup, number> = { video: 0, posters: 0, audio: 0, games: 0 };
   for (const g of GROUPS) out[g] = worksOf(data, deptId, g).filter((w) => w.newest.state === "review").length;
   return out;
 }

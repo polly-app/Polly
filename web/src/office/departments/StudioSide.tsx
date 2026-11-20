@@ -47,7 +47,8 @@ export function StudioSide({ dept, kind }: { dept: Department; kind: DepartmentK
       )}
       {offersMotion && !data.motion && <p className="dpt-quiet">Motion graphics: install raea on this Mac and the studio can render short videos too.</p>}
       {offersMotion && data.motion && <p className="dpt-quiet">Motion graphics: raea is installed, so the studio can render short videos.</p>}
-      {removing ? (
+      {!kind.builtIn &&
+        (removing ? (
         <div className="dpt-confirm" role="alertdialog" aria-label={`Remove the ${dept.name}?`}>
           <p>
             Move the {dept.name} out? {kind.residents.map((r) => r.name).join(" and ")} stop and leave the staff, open jobs are cancelled, and the tower is free again. The files stay in your Polly folder.
@@ -72,7 +73,7 @@ export function StudioSide({ dept, kind }: { dept: Department; kind: DepartmentK
         <button type="button" className="dpt-link dpt-remove" tabIndex={-1} onClick={() => setRemoving(true)}>
           Move out of this tower…
         </button>
-      )}
+        ))}
     </section>
   );
 }

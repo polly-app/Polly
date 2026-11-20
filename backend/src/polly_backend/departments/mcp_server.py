@@ -57,7 +57,9 @@ class Backend:
             timeout=CALL_TIMEOUT,
         )
         if status == 200 and isinstance(data, dict):
-            return True, json.dumps(data.get("result"), indent=2)
+            result = data.get("result")
+            # Plain-text answers (the design tools) go through as they are.
+            return True, result if isinstance(result, str) else json.dumps(result, indent=2)
         detail = data.get("detail") if isinstance(data, dict) else data
         return False, detail if isinstance(detail, str) else json.dumps(detail)
 

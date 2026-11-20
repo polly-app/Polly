@@ -160,5 +160,8 @@ MEDIA_STUDIO = DepartmentKind(
         "render_motion",
     ],
     itemKind="poster",
+    # In every office from the start, in the faceted tower west of the HQ.
+    builtIn=True,
+    homePlots=["plot-tower-5", "plot-tower-9", "plot-tower-6", "plot-tower-8"],
     workKinds=["poster", "video", "clip", "audio", "game"],
 )

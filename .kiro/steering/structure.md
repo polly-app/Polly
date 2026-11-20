@@ -35,8 +35,11 @@ web/                     TypeScript surfaces (one Vite HTML entry each)
       explore/           walking: input, movement, slide solver, follow camera, HUD
       agents/            agents in the world: staff panel, desk tablets, status markers, chat
       teams/             team floors, task board, Teams tab (TeamsView)
-      departments/       department towers and the Design Studio: canvas, review tray, wall
-                         screen, full screen, New department; world/ and interior/
+      departments/       department towers, the Media Studio's views and editors, the UI Studio's
+                         designs view and editor host (designs/), wall screens, full screen,
+                         New department; world/ and interior/
+      design/            the design editor (2D canvas, layers, inspector, comments, references,
+                         sync, undo), its API client and an in-memory demo
       computers/         agent computer pane: live view, take over, hand back, Daytona key field
       apps/              connected apps: Settings section, Access screen, app asks
       map/               Map tab: illustrated island, floor stack, dots, teleport, next need (G)
@@ -54,6 +57,8 @@ web/                     TypeScript surfaces (one Vite HTML entry each)
     overlay/ canvas/     main.tsx per surface
     paddle/              phone paddle page: main.tsx, orientation.ts (sensors, calibration)
     shared/              bridge.ts, brand.ts, base.css (fonts, --polly-* tokens)
+      design/            the design document: types, ops (apply, inverse), node to CSS, presets,
+                         fixtures/ the backend's design/ tests against too
       net/               multiplayer wire protocol, guards, invite codes: pure, imported by server/
                          as @polly/net. table.ts (table and match), voice.ts (tickets, screen lock)
         games/           game kit (kit.ts, registry.ts) and tableTennis/: pure, imported as
@@ -74,8 +79,9 @@ backend/                 Python sidecar
     sandboxes/           agent computers: provider.py, daytona_provider.py, fake_provider.py,
                          stream.py (live view), its tool server
     apps/                connected apps: composio_client.py, fake_client.py, gate, grants, asks
-    departments/         department kit: kinds/ (design_studio.py), jobs, tray, images
-                         (gemini_images.py, fake_images.py), its tool server
+    departments/         department kit: kinds/ (media_studio.py, ui_studio.py), jobs, tray, images
+                         (gemini_images.py, fake_images.py), engine/ (HyperFrames), design/ (design
+                         files, ops, renders, comments, design tools), its tool server
   tests/                 pytest suite (`cd backend && uv run pytest`)
 design-lab/              stand-alone UI style lab (not in the app build); DIRECTION.md
 .kiro/specs/             one folder per feature (requirements.md, design.md, tasks.md,

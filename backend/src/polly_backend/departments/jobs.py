@@ -36,7 +36,11 @@ def create(
     if dept.status != "ready":
         raise KitError(f"The {dept.name} is not ready yet.")
     kind = svc.kind_of(dept)
-    reason = rules.check_job(kind, brief, count) or rules.check_work(work_kind, fmt, dept.settings)
+    reason = (
+        rules.check_job(kind, brief, count)
+        or rules.check_work(work_kind, fmt, dept.settings)
+        or rules.check_kind(kind, work_kind)
+    )
     if reason:
         raise KitError(reason)
     asks_first = source.kind == "team" and not dept.settings.teamsWithoutAsking

@@ -4,9 +4,13 @@
 export type Look = "studio" | "workshop";
 export type Accent = "purple" | "lilac" | "blue" | "lime" | "yellow";
 /** The kinds of work. Old saved items may still say `image` (read as a poster) until the backend moves them. */
-export type ItemKind = "poster" | "video" | "clip" | "audio" | "game" | "image";
-/** The four editors (and wall screens): video and clips share one. */
-export type WorkGroup = "video" | "posters" | "audio" | "games";
+export type ItemKind = "poster" | "video" | "clip" | "audio" | "game" | "design" | "image";
+/** The Media Studio's four editors (and wall screens): video and clips share one. */
+export type MediaGroup = "video" | "posters" | "audio" | "games";
+/** Every group of work: the media groups, and the UI Studio's design files. */
+export type WorkGroup = MediaGroup | "designs";
+/** What a studio floor's wall shows: the 2 x 2 media wall, or the designs screen. */
+export type WallKind = "media" | "designs";
 export type TrayAction = "approve" | "comment" | "redo";
 
 export type DepartmentKind = {
@@ -15,7 +19,7 @@ export type DepartmentKind = {
   summary: string;
   /** What it makes, plural ("pictures"). */
   makesWhat: string;
-  look: { model: Look; accent: Accent; sign: string; interior?: InteriorLookSpec };
+  look: { model: Look; accent: Accent; sign: string; interior?: InteriorLookSpec; wall?: WallKind };
   workspace: string;
   allowedApps: { app: string; level: "read" | "write"; why: string }[];
   residents: { name: string; title: string; takesJobs: boolean; makes: boolean; harness: string }[];
@@ -27,6 +31,8 @@ export type DepartmentKind = {
   workKinds?: ItemKind[];
   /** Ready-made sizes for new jobs (square, story, landscape). */
   formats?: FormatPreset[];
+  /** Part of every office: there from the start and never moved out. */
+  builtIn?: boolean;
 };
 
 export type FormatPreset = { id: string; name: string; width: number; height: number };

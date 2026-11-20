@@ -32,6 +32,17 @@ export function mediaWall(w: number, h: number, gap = WALL_GAP): WallScreen[] {
   return ORDER.map(({ group, col, row }) => ({ group, dx: col * (sw / 2 + gap / 2), dy: row * (sh / 2 + gap / 2), w: sw, h: sh }));
 }
 
+/** The UI Studio's wall: one 16:9 screen (Designs), as large as fits the spot, centred. */
+export function designWall(w: number, h: number): WallScreen[] {
+  let sw = w;
+  let sh = (sw * 9) / 16;
+  if (sh > h) {
+    sh = h;
+    sw = (sh * 16) / 9;
+  }
+  return [{ group: "designs", dx: 0, dy: 0, w: sw, h: sh }];
+}
+
 /**
  * Which screen a point on the wall plane (offsets as above) falls on, or the nearest one when it is
  * in a gap or off the wall. Used when the view's centre does not land on a screen.

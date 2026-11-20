@@ -1,0 +1,386 @@
+{
+  "devices": [
+    {
+      "id": "iphone-16",
+      "name": "iPhone 16",
+      "group": "Phone",
+      "w": 393,
+      "h": 852
+    },
+    {
+      "id": "iphone-16-pro-max",
+      "name": "iPhone 16 Pro Max",
+      "group": "Phone",
+      "w": 440,
+      "h": 956
+    },
+    {
+      "id": "android",
+      "name": "Android",
+      "group": "Phone",
+      "w": 412,
+      "h": 917
+    },
+    {
+      "id": "ipad",
+      "name": "iPad",
+      "group": "Tablet",
+      "w": 820,
+      "h": 1180
+    },
+    {
+      "id": "desktop",
+      "name": "Desktop",
+      "group": "Desktop",
+      "w": 1440,
+      "h": 1024
+    },
+    {
+      "id": "laptop",
+      "name": "Laptop",
+      "group": "Desktop",
+      "w": 1280,
+      "h": 832
+    },
+    {
+      "id": "wide",
+      "name": "Wide",
+      "group": "Desktop",
+      "w": 1920,
+      "h": 1080
+    }
+  ],
+  "fonts": [
+    {
+      "name": "SF Pro",
+      "css": "-apple-system, BlinkMacSystemFont, \"SF Pro Text\", \"Helvetica Neue\", sans-serif",
+      "kind": "sans"
+    },
+    {
+      "name": "SF Pro Rounded",
+      "css": "ui-rounded, \"SF Pro Rounded\", -apple-system, sans-serif",
+      "kind": "sans"
+    },
+    {
+      "name": "New York",
+      "css": "ui-serif, \"New York\", Georgia, serif",
+      "kind": "serif"
+    },
+    {
+      "name": "SF Mono",
+      "css": "ui-monospace, \"SF Mono\", Menlo, monospace",
+      "kind": "mono"
+    },
+    {
+      "name": "Helvetica Neue",
+      "css": "\"Helvetica Neue\", Helvetica, Arial, sans-serif",
+      "kind": "sans"
+    },
+    {
+      "name": "Avenir Next",
+      "css": "\"Avenir Next\", Avenir, sans-serif",
+      "kind": "sans"
+    },
+    {
+      "name": "Futura",
+      "css": "Futura, \"Avenir Next\", sans-serif",
+      "kind": "display"
+    },
+    {
+      "name": "Gill Sans",
+      "css": "\"Gill Sans\", \"Gill Sans MT\", sans-serif",
+      "kind": "sans"
+    },
+    {
+      "name": "Optima",
+      "css": "Optima, \"Avenir Next\", sans-serif",
+      "kind": "sans"
+    },
+    {
+      "name": "Georgia",
+      "css": "Georgia, serif",
+      "kind": "serif"
+    },
+    {
+      "name": "Palatino",
+      "css": "Palatino, \"Palatino Linotype\", serif",
+      "kind": "serif"
+    },
+    {
+      "name": "Times New Roman",
+      "css": "\"Times New Roman\", Times, serif",
+      "kind": "serif"
+    },
+    {
+      "name": "Baskerville",
+      "css": "Baskerville, Georgia, serif",
+      "kind": "serif"
+    },
+    {
+      "name": "Didot",
+      "css": "Didot, \"Bodoni 72\", serif",
+      "kind": "display"
+    },
+    {
+      "name": "Charter",
+      "css": "Charter, Georgia, serif",
+      "kind": "serif"
+    },
+    {
+      "name": "American Typewriter",
+      "css": "\"American Typewriter\", Courier, monospace",
+      "kind": "display"
+    },
+    {
+      "name": "Menlo",
+      "css": "Menlo, monospace",
+      "kind": "mono"
+    }
+  ],
+  "defaultFont": "SF Pro",
+  "typeNames": {
+    "frame": "Frame",
+    "group": "Group",
+    "rect": "Rectangle",
+    "ellipse": "Ellipse",
+    "line": "Line",
+    "text": "Text",
+    "image": "Image",
+    "vector": "Vector"
+  },
+  "defaults": {
+    "frame": {
+      "x": 0,
+      "y": 0,
+      "w": 100,
+      "h": 100,
+      "rotation": 0,
+      "flipX": false,
+      "flipY": false,
+      "visible": true,
+      "locked": false,
+      "opacity": 1,
+      "sizing": {
+        "h": "fixed",
+        "v": "fixed"
+      },
+      "absolute": false,
+      "effects": [],
+      "type": "frame",
+      "children": [],
+      "fills": [
+        {
+          "type": "solid",
+          "color": "#ffffff",
+          "opacity": 1,
+          "visible": true
+        }
+      ],
+      "stroke": null,
+      "radius": 0,
+      "clip": true,
+      "layout": {
+        "mode": "none",
+        "gap": 0,
+        "padding": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "align": "start",
+        "justify": "start",
+        "wrap": false
+      }
+    },
+    "group": {
+      "x": 0,
+      "y": 0,
+      "w": 100,
+      "h": 100,
+      "rotation": 0,
+      "visible": true,
+      "locked": false,
+      "opacity": 1,
+      "sizing": {
+        "h": "fixed",
+        "v": "fixed"
+      },
+      "absolute": false,
+      "type": "group",
+      "children": []
+    },
+    "rect": {
+      "x": 0,
+      "y": 0,
+      "w": 100,
+      "h": 100,
+      "rotation": 0,
+      "flipX": false,
+      "flipY": false,
+      "visible": true,
+      "locked": false,
+      "opacity": 1,
+      "sizing": {
+        "h": "fixed",
+        "v": "fixed"
+      },
+      "absolute": false,
+      "effects": [],
+      "type": "rect",
+      "fills": [
+        {
+          "type": "solid",
+          "color": "#d9d9d9",
+          "opacity": 1,
+          "visible": true
+        }
+      ],
+      "stroke": null,
+      "radius": 0
+    },
+    "ellipse": {
+      "x": 0,
+      "y": 0,
+      "w": 100,
+      "h": 100,
+      "rotation": 0,
+      "flipX": false,
+      "flipY": false,
+      "visible": true,
+      "locked": false,
+      "opacity": 1,
+      "sizing": {
+        "h": "fixed",
+        "v": "fixed"
+      },
+      "absolute": false,
+      "effects": [],
+      "type": "ellipse",
+      "fills": [
+        {
+          "type": "solid",
+          "color": "#d9d9d9",
+          "opacity": 1,
+          "visible": true
+        }
+      ],
+      "stroke": null
+    },
+    "line": {
+      "x": 0,
+      "y": 0,
+      "w": 100,
+      "h": 0,
+      "rotation": 0,
+      "flipX": false,
+      "flipY": false,
+      "visible": true,
+      "locked": false,
+      "opacity": 1,
+      "sizing": {
+        "h": "fixed",
+        "v": "fixed"
+      },
+      "absolute": false,
+      "effects": [],
+      "type": "line",
+      "stroke": {
+        "color": "#000000",
+        "width": 1,
+        "align": "center",
+        "dashed": false
+      },
+      "arrowStart": "none",
+      "arrowEnd": "none"
+    },
+    "text": {
+      "x": 0,
+      "y": 0,
+      "w": 0,
+      "h": 0,
+      "rotation": 0,
+      "flipX": false,
+      "flipY": false,
+      "visible": true,
+      "locked": false,
+      "opacity": 1,
+      "sizing": {
+        "h": "hug",
+        "v": "hug"
+      },
+      "absolute": false,
+      "effects": [],
+      "type": "text",
+      "text": "",
+      "fills": [
+        {
+          "type": "solid",
+          "color": "#000000",
+          "opacity": 1,
+          "visible": true
+        }
+      ],
+      "font": "SF Pro",
+      "size": 16,
+      "weight": 400,
+      "italic": false,
+      "lineHeight": 0,
+      "letterSpacing": 0,
+      "align": "left",
+      "valign": "top",
+      "decoration": "none",
+      "case": "none"
+    },
+    "image": {
+      "x": 0,
+      "y": 0,
+      "w": 100,
+      "h": 100,
+      "rotation": 0,
+      "flipX": false,
+      "flipY": false,
+      "visible": true,
+      "locked": false,
+      "opacity": 1,
+      "sizing": {
+        "h": "fixed",
+        "v": "fixed"
+      },
+      "absolute": false,
+      "effects": [],
+      "type": "image",
+      "asset": "",
+      "fit": "cover",
+      "stroke": null,
+      "radius": 0
+    },
+    "vector": {
+      "x": 0,
+      "y": 0,
+      "w": 24,
+      "h": 24,
+      "rotation": 0,
+      "flipX": false,
+      "flipY": false,
+      "visible": true,
+      "locked": false,
+      "opacity": 1,
+      "sizing": {
+        "h": "fixed",
+        "v": "fixed"
+      },
+      "absolute": false,
+      "effects": [],
+      "type": "vector",
+      "viewBox": [
+        0,
+        0,
+        24,
+        24
+      ],
+      "paths": [],
+      "color": "#000000"
+    }
+  }
+}

@@ -20,7 +20,7 @@ import { departmentStore, useDepartments } from "../departmentStore";
 import { kindOf, notesOf } from "../departmentState";
 import { deptUi } from "../deptUi";
 import { ItemPicture } from "../ItemPicture";
-import type { Department, DepartmentKind, Format, Item, Note, WorkGroup } from "../types";
+import type { Department, DepartmentKind, Format, Item, Note, MediaGroup } from "../types";
 import { clock, GROUP_KIND, GROUP_WORD, STAGE_WORD, type Work, worksOf } from "../work";
 import { AudioStage } from "./AudioEditor";
 import { GameStage } from "./GameEditor";
@@ -52,10 +52,10 @@ export type StageProps = {
   compare: { can: boolean; on: boolean; toggle(): void };
 };
 
-const STAGES: Record<WorkGroup, ComponentType<StageProps>> = { video: VideoStage, posters: PosterStage, audio: AudioStage, games: GameStage };
-export const GROUP_ICON: Record<WorkGroup, IconName> = { video: "video", posters: "poster", audio: "audio", games: "game" };
+const STAGES: Record<MediaGroup, ComponentType<StageProps>> = { video: VideoStage, posters: PosterStage, audio: AudioStage, games: GameStage };
+export const GROUP_ICON: Record<MediaGroup, IconName> = { video: "video", posters: "poster", audio: "audio", games: "game" };
 
-const HINT: Record<WorkGroup, string> = {
+const HINT: Record<MediaGroup, string> = {
   video: "Pause on a moment and click on the picture to leave a note there.",
   posters: "Click on the poster to leave a note on that spot.",
   audio: "Click on the waveform to leave a note at that moment.",
@@ -66,7 +66,7 @@ type Panel = "review" | "notes" | "new";
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
-export function EditorShell({ dept, group }: { dept: Department; group: WorkGroup }) {
+export function EditorShell({ dept, group }: { dept: Department; group: MediaGroup }) {
   const { data, busy } = useDepartments();
   const kind = kindOf(data, dept);
   const works = useMemo(() => worksOf(data, dept.id, group), [data, dept.id, group]);
@@ -536,9 +536,9 @@ function SendBack({ item, notes, busy, onDone }: { item: Item; notes: number; bu
   );
 }
 
-const LENGTHS: Record<WorkGroup, number[]> = { video: [6, 15, 30, 60], audio: [6, 15, 30], posters: [], games: [] };
+const LENGTHS: Record<MediaGroup, number[]> = { video: [6, 15, 30, 60], audio: [6, 15, 30], posters: [], games: [] };
 
-function NewJob(props: { dept: Department; kind: DepartmentKind; group: WorkGroup; briefRef: React.RefObject<HTMLTextAreaElement | null>; onStarted(): void }) {
+function NewJob(props: { dept: Department; kind: DepartmentKind; group: MediaGroup; briefRef: React.RefObject<HTMLTextAreaElement | null>; onStarted(): void }) {
   const { dept, kind, group, briefRef } = props;
   const { data, busy } = useDepartments();
   const [brief, setBrief] = useState("");

@@ -3,17 +3,21 @@
 Who is calling comes from a per-agent secret the tool server carries (like connected apps), not
 from an id it sends. A team's Lead gets the Lead tools. A resident gets the tools its kind lists
 (narrowed by its own `tools` in config), minus any that cannot run on this Mac; it acts only in
-its own department. An engine refusal comes back as its one line, unchanged."""
+its own department. While a studio that makes designs is on the island, every agent also gets the
+read-only design tools (`design/tools.py`, "staff"). An engine refusal comes back as its one line,
+unchanged."""
 
 import asyncio
-from collections.abc import Awaitable, Callable
-from dataclasses import dataclass, field
 from typing import Any
 
 from . import jobs, motion, notes, registry, rules, studio
+from .design.tools import TOOLS as _DESIGN_TOOLS
 from .engine.refusal import Refusal
 from .models import ITEM_KINDS, Format, Item, wire
 from .service import DepartmentService, KitError, NotFound
+from .tool_table import Run, Tool, _schema
+
+__all__ = ["TOOLS", "Run", "Tool", "_schema", "call", "listing", "role_of", "tools_for"]
 
 _STR = {"type": "string"}
 _INT = {"type": "integer", "minimum": 1}
@@ -24,25 +28,21 @@ _MOMENTS = {"type": "array", "items": {"type": "number", "minimum": 0}, "minItem
 _STEPS = {"type": "array", "items": {"type": "object"}, "minItems": 1, "maxItems": 200}
 
 
-def _schema(required: list[str], **props: dict) -> dict:
-    return {"type": "object", "properties": props, "required": required, "additionalProperties": False}
-
-
-Run = Callable[[DepartmentService, str, dict], Awaitable[Any]]
-
-
-@dataclass(frozen=True)
-class Tool:
-    name: str
-    who: str  # "lead" or "resident"
-    description: str
-    schema: dict
-    run: Run
-    # Whether it can run on this Mac now (a program it needs is there).
-    available: Callable[[], bool] = field(default=lambda: True)
 
 
 def _item_row(svc: DepartmentService, item: Item) -> dict:
+    if item.kind == "design":
+        return {
+            "itemId": item.id,
+            "jobId": item.jobId,
+            "kind": item.kind,
+            "version": item.version,
+            "state": item.state,
+            "brief": item.brief,
+            "comment": item.comment,
+            "design": f"design:{item.id}",
+            "reason": item.reason,
+        }
     path = svc.file_of(item)
     row = {
         "itemId": item.id,
@@ -73,7 +73,12 @@ def _own_job(svc: DepartmentService, agent_id: str, job_id: str):
 
 
 async def _generate(svc: DepartmentService, agent_id: str, args: dict) -> dict:
-    _, job = _own_job(svc, agent_id, str(args["job_id"]))
+    dept, job = _own_job(svc, agent_id, str(args["job_id"]))
+    if (job.workKind or svc.kind_of(dept).itemKind) == "design":
+        # Pictures to use in designs, not results of the job.
+        from .design import tools as design_tools
+
+        return await design_tools.pictures(svc, dept, str(args["brief"]).strip() or job.brief, int(args.get("count") or 1))
     left = job.count - rules.first_versions(svc.store.items_of_job(job.id))
     if left <= 0:
         raise KitError("This job already has all its pictures. Stop here; the user reviews them.")
@@ -474,18 +479,30 @@ TOOLS: dict[str, Tool] = {
 }
 
 
+def _staff_tools(svc: DepartmentService) -> list[Tool]:
+    """The read-only design tools, while a studio that makes designs is on the island."""
+    from .design import kit as design_kit
+
+    if not design_kit.makes_designs(svc):
+        return []
+    return [t for t in TOOLS.values() if t.who == "staff"]
+
+
 def role_of(svc: DepartmentService, agent_id: str) -> str | None:
     if svc.department_of(agent_id) is not None:
         return "resident"
     if svc.teams.lead_team(agent_id) is not None:
         return "lead"
+    if _staff_tools(svc):
+        return "staff"
     return None
 
 
 def tools_for(svc: DepartmentService, agent_id: str) -> list[Tool]:
     role = role_of(svc, agent_id)
+    staff = _staff_tools(svc)
     if role == "lead":
-        return [t for t in TOOLS.values() if t.who == "lead"]
+        return [t for t in TOOLS.values() if t.who == "lead"] + staff
     if role == "resident":
         dept = svc.department_of(agent_id)
         assert dept is not None
@@ -493,7 +510,14 @@ def tools_for(svc: DepartmentService, agent_id: str) -> list[Tool]:
         spec = svc.spec_of(agent_id)
         if spec is not None and spec.tools is not None:
             listed = [n for n in listed if n in spec.tools]
-        return [TOOLS[n] for n in listed if n in TOOLS and TOOLS[n].who == "resident" and TOOLS[n].available()]
+        own = [
+            TOOLS[n]
+            for n in listed
+            if n in TOOLS and TOOLS[n].who in ("resident", "staff") and TOOLS[n].available()
+        ]
+        return own + [t for t in staff if t not in own]
+    if role == "staff":
+        return staff
     return []
 
 
@@ -528,3 +552,7 @@ async def call(svc: DepartmentService, agent_id: str, name: str, args: dict[str,
         raise KitError(f"Bad arguments: {e}") from e
     except asyncio.CancelledError:
         raise KitError("The department was removed.") from None
+
+
+# The design tools (`design/tools.py`) join the table.
+TOOLS.update({t.name: t for t in _DESIGN_TOOLS})

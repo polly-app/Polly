@@ -104,22 +104,36 @@ def _message(svc: DepartmentService, item: Item, version: Item, comment: str, no
 def send_back(svc: DepartmentService, item: Item, comment: str, notes: list[Note] | None = None) -> Item:
     """Marks the item and starts its new version, made by a resident or by the kit."""
     notes = notes or []
-    item.state = "commented" if comment or notes else "redo"
+    pinned = item.kind == "design" and bool(svc.design_comments.open_of(item.id))
+    item.state = "commented" if comment or notes or pinned else "redo"
     item.comment = comment
     svc.store.save()
     svc._item_changed(item)
     maker = _maker(svc, item)
     version = svc.new_version(item, by=maker or "")
-    composed = studio.copy_for_version(svc, item, version)
+    carried = []
+    if item.kind == "design":
+        from .design import kit as design_kit
+
+        composed, carried = design_kit.copy_for_version(svc, item, version)
+    else:
+        composed = studio.copy_for_version(svc, item, version)
     from . import notes as notes_mod
 
     notes_mod.sent_with(svc, notes, version)
     change = "; ".join([comment, *(n.text for n in notes)] if comment else [n.text for n in notes])
+
+    def message() -> str:
+        if item.kind == "design":
+            from .design import kit as design_kit
+
+            return design_kit.send_back_message(svc, item, version, comment, carried)
+        return _message(svc, item, version, comment, notes, composed)
     brief = item.brief if not change else f"{item.brief}\nChange: {change}"
 
     async def work() -> None:
         if maker:
-            turn = svc.residents.prompt(maker, _message(svc, item, version, comment, notes, composed))
+            turn = svc.residents.prompt(maker, message())
             if turn is not None:
                 with contextlib.suppress(Exception):
                     await turn
@@ -145,7 +159,9 @@ def comment(svc: DepartmentService, item_id: str, text: str) -> Item:
     item = svc.item(item_id)
     check_move(svc, item, "comment")
     pinned = notes_mod.open_notes(svc, item)
-    if not text.strip() and not pinned:
+    if item.kind == "design" and not text.strip() and not svc.design_comments.open_of(item.id):
+        raise KitError("Write what to change, or pin a comment first.")
+    if item.kind != "design" and not text.strip() and not pinned:
         raise KitError("Write what to change, or pin a note first.")
     return send_back(svc, item, text.strip(), notes=pinned)
 

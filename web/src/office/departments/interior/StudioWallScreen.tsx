@@ -21,8 +21,8 @@ import type { Theme } from "../../interior/themes";
 import { readDemoVideo } from "../demo";
 import { departmentStore, fileUrl } from "../departmentStore";
 import { deptUi, useDeptUi } from "../deptUi";
-import type { WorkGroup } from "../types";
-import { mediaWall, screenAt, type WallScreen } from "./screenLayout";
+import type { WallKind, WorkGroup } from "../types";
+import { designWall, mediaWall, screenAt, type WallScreen } from "./screenLayout";
 import { drawScreen, picturesOf, SCREEN_H, SCREEN_W, type ScreenColours, screenKey, screenSummary, type WhoOf } from "./studioScreen";
 
 /** The plane: 4.8 by 2.7 m. */
@@ -47,10 +47,12 @@ type Props = {
   size?: { w: number; h: number };
   /** "Theo, floor 2" for an agent id. */
   who: WhoOf;
+  /** The 2 x 2 media wall (default), or the UI Studio's one Designs screen. */
+  wall?: WallKind;
 };
 
-export function MediaWall({ deptId, position, rotationY, world, theme, size = STUDIO_SCREEN, who }: Props) {
-  const screens = useMemo(() => mediaWall(size.w, size.h), [size.w, size.h]);
+export function MediaWall({ deptId, position, rotationY, world, theme, size = STUDIO_SCREEN, who, wall: kind = "media" }: Props) {
+  const screens = useMemo(() => (kind === "designs" ? designWall(size.w, size.h) : mediaWall(size.w, size.h)), [kind, size.w, size.h]);
   const meshes = useRef<Partial<Record<WorkGroup, Mesh>>>({});
   const { camera } = useThree();
   const ui = useDeptUi();

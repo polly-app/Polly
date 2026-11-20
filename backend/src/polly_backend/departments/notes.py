@@ -77,6 +77,8 @@ async def add(
     from . import tray
 
     item = svc.item(item_id)
+    if item.kind == "design":
+        raise KitError("Pin a comment on the design instead: open it and press C.")
     text = text.strip()
     if not text:
         raise KitError("Write what to change.")

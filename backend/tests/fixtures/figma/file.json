@@ -1,0 +1,164 @@
+{
+ "name": "Habit app",
+ "lastModified": "2026-11-01T10:00:00Z",
+ "version": "123",
+ "role": "owner",
+ "editorType": "figma",
+ "document": {
+  "id": "0:0",
+  "name": "Document",
+  "type": "DOCUMENT",
+  "children": [
+   {
+    "id": "0:1",
+    "name": "Mobile",
+    "type": "CANVAS",
+    "backgroundColor": {
+     "r": 0.96,
+     "g": 0.96,
+     "b": 0.96,
+     "a": 1
+    },
+    "children": [
+     {
+      "id": "1:2",
+      "name": "Sign in",
+      "type": "FRAME",
+      "absoluteBoundingBox": {
+       "x": 100,
+       "y": 200,
+       "width": 393,
+       "height": 852
+      },
+      "absoluteRenderBounds": {
+       "x": 100,
+       "y": 200,
+       "width": 393,
+       "height": 852
+      },
+      "blendMode": "PASS_THROUGH",
+      "constraints": {
+       "vertical": "TOP",
+       "horizontal": "LEFT"
+      },
+      "fills": [
+       {
+        "blendMode": "NORMAL",
+        "type": "SOLID",
+        "color": {
+         "r": 1,
+         "g": 1,
+         "b": 1,
+         "a": 1
+        }
+       }
+      ],
+      "strokes": [],
+      "strokeWeight": 1,
+      "strokeAlign": "INSIDE",
+      "clipsContent": true,
+      "layoutMode": "VERTICAL",
+      "itemSpacing": 12,
+      "paddingTop": 24,
+      "paddingRight": 24,
+      "paddingBottom": 24,
+      "paddingLeft": 24,
+      "primaryAxisAlignItems": "MIN",
+      "counterAxisAlignItems": "CENTER",
+      "layoutSizingHorizontal": "FIXED",
+      "layoutSizingVertical": "FIXED",
+      "cornerRadius": 0,
+      "effects": [
+       {
+        "type": "DROP_SHADOW",
+        "visible": true,
+        "color": {
+         "r": 0,
+         "g": 0,
+         "b": 0,
+         "a": 0.25
+        },
+        "blendMode": "NORMAL",
+        "offset": {
+         "x": 0,
+         "y": 4
+        },
+        "radius": 12,
+        "spread": 0,
+        "showShadowBehindNode": false
+       },
+       {
+        "type": "TEXTURE",
+        "visible": true
+       }
+      ]
+     },
+     {
+      "id": "2:1",
+      "name": "Canvas",
+      "type": "FRAME",
+      "absoluteBoundingBox": {
+       "x": 600,
+       "y": 200,
+       "width": 400,
+       "height": 600
+      },
+      "absoluteRenderBounds": {
+       "x": 600,
+       "y": 200,
+       "width": 400,
+       "height": 600
+      },
+      "blendMode": "PASS_THROUGH",
+      "constraints": {
+       "vertical": "TOP",
+       "horizontal": "LEFT"
+      },
+      "fills": [
+       {
+        "blendMode": "NORMAL",
+        "type": "SOLID",
+        "color": {
+         "r": 0.96,
+         "g": 0.96,
+         "b": 0.97,
+         "a": 1
+        }
+       }
+      ],
+      "strokes": [],
+      "clipsContent": false,
+      "cornerRadius": 24,
+      "effects": [
+       {
+        "type": "BACKGROUND_BLUR",
+        "visible": true,
+        "radius": 10
+       }
+      ]
+     },
+     {
+      "id": "2:12",
+      "name": "Export",
+      "type": "SLICE",
+      "absoluteBoundingBox": {
+       "x": 600,
+       "y": 200,
+       "width": 10,
+       "height": 10
+      }
+     }
+    ]
+   },
+   {
+    "id": "0:2",
+    "name": "Archive",
+    "type": "CANVAS",
+    "children": []
+   }
+  ]
+ },
+ "components": {},
+ "schemaVersion": 0,
+ "styles": {}
+}

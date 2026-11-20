@@ -27,6 +27,8 @@ MAKERS: dict[ItemKind, Callable[[str], Awaitable[Picture]]] = {
     "clip": _composed,
     "audio": _composed,
     "game": _composed,
+    # Never called: the service starts a design file itself (`design/kit.py`).
+    "design": _composed,
 }
 
 
@@ -36,6 +38,10 @@ async def make(kind: ItemKind, brief: str) -> Picture:
 
 def ready_message(kind: ItemKind) -> str:
     """Plain words when items of this kind cannot be made now, else ""."""
+    if kind == "design":
+        # Designs are built from operations; pictures of them need Chrome, which is checked
+        # when one is asked for.
+        return ""
     if kind == "poster":
         pictures = images.status()
         # A poster is a picture, or a composition rendered by the engine.

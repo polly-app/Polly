@@ -32,7 +32,7 @@ export function screenSummary(data: DepartmentsData, deptId: string, group: Work
     group,
     title: GROUP_WORD[group].title,
     newest: s.newest,
-    making: s.making.slice(0, 3).map(({ item, progress }) => ({ item, done: progress?.done ?? null, stage: progress ? STAGE_WORD[progress.stage] : "Writing", who: who(item.madeBy) })),
+    making: s.making.slice(0, 3).map(({ item, progress }) => ({ item, done: progress?.done ?? null, stage: progress ? STAGE_WORD[progress.stage] : group === "designs" ? "Designing" : "Writing", who: who(item.madeBy) })),
     waiting: s.waiting,
   };
 }
@@ -112,7 +112,7 @@ export function drawScreen(ctx: CanvasRenderingContext2D, s: ScreenSummary | nul
   const top = 104;
   const leftW = 560;
   const picH = 330;
-  picture(ctx, s.newest ? pictures.get(s.newest.id) : undefined, pad, top, leftW, picH, 16, c.panel, s.group === "posters" ? "contain" : "cover");
+  picture(ctx, s.newest ? pictures.get(s.newest.id) : undefined, pad, top, leftW, picH, 16, c.panel, s.group === "posters" || s.group === "designs" ? "contain" : "cover");
   if (!s.newest) {
     ctx.fillStyle = c.muted;
     ctx.font = `600 24px ${TEXT}`;
