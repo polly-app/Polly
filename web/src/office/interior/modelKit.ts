@@ -7,7 +7,7 @@
 // Sources: Poly Haven (CC0) and Sketchfab (CC-BY, credited in public/models/interior/CREDITS.md).
 
 import { lookKey } from "./building";
-import { Box3, BufferGeometry, Float32BufferAttribute, Matrix4, type Material, type Mesh, type MeshPhysicalMaterial, type MeshStandardMaterial, type Object3D, type Texture, Vector3 } from "three";
+import { Box3, BufferGeometry, Color, Float32BufferAttribute, Matrix4, type Material, type Mesh, type MeshPhysicalMaterial, type MeshStandardMaterial, type Object3D, type Texture, Vector3 } from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { FURNITURE_SIZE } from "./furniture";
 import { MONITOR_BASE_Y } from "./furnitureKit";
@@ -123,7 +123,7 @@ const ATTRIBUTES = ["position", "normal", "uv", "uv1"];
  * A copy of a geometry with plain float attributes (position, normal, uv, uv1 only). The
  * compressed files store them as quantised integers, which would clamp anything baked into them.
  */
-function floatCopy(src: BufferGeometry, aoOnUv0 = false): BufferGeometry {
+export function floatCopy(src: BufferGeometry, aoOnUv0 = false): BufferGeometry {
   const g = new BufferGeometry();
   for (const name of ATTRIBUTES) {
     const a = src.getAttribute(name);
@@ -404,6 +404,15 @@ export type DecorName =
   | "vase_brass"
   | "plant_pot";
 
+/** The laptop's finishes, the same in every theme (it is a product, not the room). */
+const LAPTOP = {
+  aluminium: new Color("#b9bcc0"),
+  trackpad: new Color("#c4c7cb"),
+  bezel: new Color("#060607"),
+  keys: new Color("#141517"),
+  well: new Color("#1d1e21"),
+};
+
 export const DECOR_SPECS: Record<DecorName, ModelSpec> = {
   pendant: {
     file: "pendant",
@@ -444,16 +453,21 @@ export const DECOR_SPECS: Record<DecorName, ModelSpec> = {
   bust: { file: "bust", fit: "height", size: { h: 0.42 } },
   vase_brass: { file: "vase_brass", fit: "height", size: { h: 0.38 } },
   plant_pot: { file: "plant_pot", fit: "height", size: { h: 0.32 } },
-  // Open about 100°, the keyboard toward +z and the display facing +z: the person sits on +z.
+  // Built by scripts/agents/build_laptop.py: open about 110°, the keyboard toward +z and the
+  // display facing +z, so the person sits on +z. Aluminium body and trackpad, satin black keys in
+  // a black well, a gloss black bezel; the office draws its screen on `Screen`.
   laptop: {
     file: "laptop",
     fit: "width",
-    size: { w: 0.33 },
+    size: { w: 0.32 },
     screen: "Screen",
     material: (name, _m, theme) => {
       if (name === "Screen") return null;
-      const p = paletteFor(theme);
-      return name === "Body" || name === "Trackpad" ? solidSurface(theme, "metal", p.doorLeaf) : solidSurface(theme, "metal", p.monitor);
+      if (name === "Body") return solidSurface(theme, "metal", LAPTOP.aluminium);
+      if (name === "Trackpad") return solidSurface(theme, "metal", LAPTOP.trackpad);
+      if (name === "Bezel") return solidSurface(theme, "lacquer", LAPTOP.bezel);
+      if (name === "Keys") return solidSurface(theme, "powder", LAPTOP.keys);
+      return solidSurface(theme, "powder", LAPTOP.well);
     },
   },
 };

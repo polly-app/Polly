@@ -31,6 +31,12 @@ export const LEAF_H = 2.6;
 const LEAF_T = 0.08;
 /** Open leaves go this far past the jamb, so their edges hide in the dark pocket (liftCabin.ts). */
 const POCKET = 0.015;
+/**
+ * Shut, the leaves overlap this much in the middle (one a hair in front of the other), so no
+ * hairline of the bright landing shows between them as they meet.
+ */
+const OVERLAP = 0.006;
+const LEAF_STAGGER = 0.004;
 
 /** Brushed steel for the feature strip, the operating panel and the sill. */
 const STEEL = new Color("#b3b5b8");
@@ -62,9 +68,9 @@ export function Lift({ level, theme, shown: labelShown = true, dollhouse = false
       shown.current.door = door;
       // Closed: leaves meet at x = 0. Open: each has slid its full width (and the pocket) into the jamb, easing
       // in and out (zero speed at both ends).
-      const slide = easedDoor(door) * (LEAF_W + POCKET);
-      if (left.current) left.current.position.x = -LEAF_W / 2 - slide;
-      if (right.current) right.current.position.x = LEAF_W / 2 + slide;
+      const slide = easedDoor(door) * (LEAF_W + POCKET + OVERLAP);
+      if (left.current) left.current.position.x = -LEAF_W / 2 + OVERLAP - slide;
+      if (right.current) right.current.position.x = LEAF_W / 2 - OVERLAP + slide;
     }
     if (labelShown) showCounter(theme, interiorSession.counter, counterArrow(interiorSession.direction, interiorSession.ride !== null));
     if (interiorSession.ticks !== ticks.current) {
@@ -78,12 +84,12 @@ export function Lift({ level, theme, shown: labelShown = true, dollhouse = false
   const leaf = leafGeometry(LEAF_W, LEAF_H, LEAF_T);
   const oak = surfaceMaterial(theme, "oak");
   // Start where the doors are now, so a floor that mounts mid-ride never shows a wrong frame.
-  const slide0 = easedDoor(interiorSession.door) * (LEAF_W + POCKET);
+  const slide0 = easedDoor(interiorSession.door) * (LEAF_W + POCKET + OVERLAP);
   return (
     <group>
       {/* Door leaves. */}
-      <mesh ref={left} geometry={leaf} material={oak} position={[-LEAF_W / 2 - slide0, floor + LEAF_H / 2, LEAF_Z]} receiveShadow />
-      <mesh ref={right} geometry={leaf} material={oak} position={[LEAF_W / 2 + slide0, floor + LEAF_H / 2, LEAF_Z]} receiveShadow />
+      <mesh ref={left} geometry={leaf} material={oak} position={[-LEAF_W / 2 + OVERLAP - slide0, floor + LEAF_H / 2, LEAF_Z - LEAF_STAGGER]} receiveShadow />
+      <mesh ref={right} geometry={leaf} material={oak} position={[LEAF_W / 2 - OVERLAP + slide0, floor + LEAF_H / 2, LEAF_Z + LEAF_STAGGER]} receiveShadow />
       {/* Header over the doorway, inside the front wall. */}
       {headerH > 0 && (
         <mesh

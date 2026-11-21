@@ -4,8 +4,12 @@
 // anchors and writes `transform` and `opacity` only when they change by more than 0.5 px or 0.01
 // alpha. A label that has faded out gets `display: none` once and then no writes at all.
 //
-// Placement and size match the old `<Html center distanceFactor={7}>`: centred on the anchor, and
-// scaled by 7 / (2 · tan(fov / 2) · distance) with a perspective camera.
+// A character's name tag sits a little above its head bone, at one size wherever the character
+// is, and shows only while the character is drawn, on screen, and not behind a wall or a floor
+// (labelOcclusion.ts). Tags never pile up: nearer tags go first, a farther one that would overlap
+// one steps up above it once, and hides if it still overlaps. Other labels (a sign by a door) are
+// placed and sized as the old `<Html center distanceFactor={7}>`: centred on the anchor, scaled
+// by 7 / (2 · tan(fov / 2) · distance).
 
 import { useFrame, useThree } from "@react-three/fiber";
 import { type ReactNode, useEffect } from "react";
@@ -13,6 +17,7 @@ import { createPortal } from "react-dom";
 import { createRoot, type Root } from "react-dom/client";
 import { MathUtils, type Object3D, type PerspectiveCamera, Vector3 } from "three";
 import { recordSpan } from "../perf/report";
+import { behindPlayer, headHidden } from "./labelOcclusion";
 import { HIDDEN, type LabelState, stepLabel, wantLabel } from "./labelVisibility";
 
 const DISTANCE_FACTOR = 7;
@@ -20,6 +25,13 @@ const PX_EPS = 0.5;
 const ALPHA_EPS = 0.01;
 /** A change of scale that moves the edge of a ~200 px label by about half a pixel. */
 const SCALE_EPS = 0.0025;
+/** Name tags: their one scale, and the gap between the top of the head bone and the tag's middle. */
+const TAG_SCALE = 0.86;
+const HEAD_GAP = 0.36;
+/** Frames between two occlusion tests of one tag (tests are spread over the frames). */
+const OCCLUSION_EVERY = 4;
+/** Pixels kept between two tags. */
+const TAG_GAP = 4;
 
 type Entry = {
   id: string;
@@ -27,6 +39,13 @@ type Entry = {
   anchor: Object3D;
   /** Offset of the label above the anchor's origin, in the anchor's frame. */
   offset: Vector3;
+  /** A character's head bone: the label is its name tag (see the top of the file). */
+  head: Object3D | null;
+  /** Whether the head was behind something at the last test. */
+  hidden: boolean;
+  /** The tag's size in CSS pixels at scale 1, measured once it shows; 0 until then. */
+  w: number;
+  h: number;
   /** Outer element: positioned and faded by the layer. */
   el: HTMLDivElement;
   /** Inner element: centred on the anchor; the label content renders here. */
@@ -56,15 +75,17 @@ function makeElement(): { el: HTMLDivElement; inner: HTMLDivElement } {
  * Shows `node` above `anchor` (at `offsetY` in the anchor's frame). Calling it again with the same
  * id updates the content. Returns the function that removes the label.
  */
-export function registerLabel(id: string, node: ReactNode, anchor: Object3D, offsetY = 2.25): () => void {
+export function registerLabel(id: string, node: ReactNode, anchor: Object3D, offsetY = 2.25, head: Object3D | null = null): () => void {
   const existing = entries.get(id);
   if (existing) {
     existing.node = node;
     existing.anchor = anchor;
     existing.offset.set(0, offsetY, 0);
+    existing.head = head;
+    existing.w = 0;
   } else {
     const { el, inner } = makeElement();
-    entries.set(id, { id, node, anchor, offset: new Vector3(0, offsetY, 0), el, inner, state: HIDDEN, x: Infinity, y: Infinity, scale: Infinity, alpha: 0, displayed: false });
+    entries.set(id, { id, node, anchor, offset: new Vector3(0, offsetY, 0), head, hidden: false, w: 0, h: 0, el, inner, state: HIDDEN, x: Infinity, y: Infinity, scale: Infinity, alpha: 0, displayed: false });
   }
   emit();
   return () => unregisterLabel(id);
@@ -86,6 +107,17 @@ function worldVisible(o: Object3D | null): boolean {
 
 const world = new Vector3();
 const ndc = new Vector3();
+
+/** One frame's answer for a label: where it goes and whether it is wanted. */
+type Frame = { e: Entry; want: boolean; projected: boolean; x: number; y: number; scale: number; distance: number };
+const frames: Frame[] = [];
+const placed: [number, number, number, number][] = [];
+let tick = 0;
+
+function overlaps(x0: number, y0: number, x1: number, y1: number): boolean {
+  for (const [a0, b0, a1, b1] of placed) if (x0 < a1 + TAG_GAP && x1 + TAG_GAP > a0 && y0 < b1 + TAG_GAP && y1 + TAG_GAP > b0) return true;
+  return false;
+}
 
 /** Mount once inside the Canvas. */
 export function LabelLayer() {
@@ -122,20 +154,70 @@ export function LabelLayer() {
     const camera = state.camera as PerspectiveCamera;
     const { width, height } = state.size;
     const fovScale = camera.isPerspectiveCamera ? 2 * Math.tan(MathUtils.degToRad(camera.fov) / 2) : 1;
+    tick++;
+    frames.length = 0;
+    let k = 0;
     for (const e of entries.values()) {
+      k++;
       let want = false;
       let distance = Infinity;
-      const projected = worldVisible(e.anchor);
+      let x = e.x;
+      let y = e.y;
+      let scale = e.scale;
+      // A name tag follows the head (a hidden body hides it); any other label, its anchor.
+      const projected = worldVisible(e.head ?? e.anchor);
       if (projected) {
-        world.copy(e.offset);
-        e.anchor.localToWorld(world);
+        if (e.head) {
+          e.head.getWorldPosition(world);
+          world.y += HEAD_GAP;
+        } else {
+          world.copy(e.offset);
+          e.anchor.localToWorld(world);
+        }
         distance = world.distanceTo(camera.position);
         ndc.copy(world).project(camera);
         const inFrustum = ndc.z < 1 && ndc.z > -1 && Math.abs(ndc.x) <= 1.05 && Math.abs(ndc.y) <= 1.05;
         want = wantLabel(distance, inFrustum);
+        if (want && e.head) {
+          // The player's own body, every frame (it moves with the camera); walls, every few frames.
+          const overPlayer = behindPlayer(camera.position, world);
+          world.y -= HEAD_GAP;
+          if ((tick + k) % OCCLUSION_EVERY === 0) e.hidden = headHidden(camera.position, world);
+          if (overPlayer || behindPlayer(camera.position, world)) want = false;
+          world.y += HEAD_GAP;
+        }
+        if (e.head && e.hidden) want = false;
+        x = (ndc.x * 0.5 + 0.5) * width;
+        y = (-ndc.y * 0.5 + 0.5) * height;
+        scale = e.head ? TAG_SCALE : camera.isPerspectiveCamera ? DISTANCE_FACTOR / (fovScale * Math.max(distance, 0.01)) : 1;
       }
-      const next = stepLabel(e.state, want, dt);
-      if (next === e.state && next.alpha === 0) continue; // Hidden and settled: no writes.
+      frames.push({ e, want, projected, x, y, scale, distance });
+    }
+
+    // Name tags, nearest first: one that would overlap a nearer one steps up once, else hides.
+    frames.sort((a, b) => a.distance - b.distance);
+    placed.length = 0;
+    for (const f of frames) {
+      const e = f.e;
+      if (!e.head || !f.want || !f.projected || e.w === 0) continue;
+      const w = (e.w * f.scale) / 2;
+      const h = e.h * f.scale;
+      let y = f.y;
+      if (overlaps(f.x - w, y - h / 2, f.x + w, y + h / 2)) {
+        y -= h + TAG_GAP;
+        if (overlaps(f.x - w, y - h / 2, f.x + w, y + h / 2)) {
+          f.want = false;
+          continue;
+        }
+      }
+      f.y = y;
+      placed.push([f.x - w, y - h / 2, f.x + w, y + h / 2]);
+    }
+
+    frames.forEach((f, rank) => {
+      const e = f.e;
+      const next = stepLabel(e.state, f.want, dt);
+      if (next === e.state && next.alpha === 0) return; // Hidden and settled: no writes.
       e.state = next;
       const style = e.el.style;
       if (next.alpha === 0) {
@@ -145,27 +227,32 @@ export function LabelLayer() {
           e.displayed = false;
           e.alpha = 0;
         }
-        continue;
+        return;
       }
       if (!e.displayed) {
         style.display = "";
         e.displayed = true;
       }
-      const x = (ndc.x * 0.5 + 0.5) * width;
-      const y = (-ndc.y * 0.5 + 0.5) * height;
-      const scale = camera.isPerspectiveCamera ? DISTANCE_FACTOR / (fovScale * Math.max(distance, 0.01)) : 1;
+      // Measured once per content, the first frame it shows (its size at scale 1).
+      if (e.head && e.w === 0) {
+        e.w = e.inner.offsetWidth;
+        e.h = e.inner.offsetHeight;
+      }
+      // Nearer tags draw over farther ones.
+      const z = String(1000 - rank);
+      if (style.zIndex !== z) style.zIndex = z;
       // A label fading out because its character was hidden keeps its last position.
-      if (projected && (Math.abs(x - e.x) > PX_EPS || Math.abs(y - e.y) > PX_EPS || Math.abs(scale - e.scale) > SCALE_EPS)) {
-        style.transform = `translate3d(${x.toFixed(1)}px,${y.toFixed(1)}px,0) scale(${scale.toFixed(4)})`;
-        e.x = x;
-        e.y = y;
-        e.scale = scale;
+      if (f.projected && (Math.abs(f.x - e.x) > PX_EPS || Math.abs(f.y - e.y) > PX_EPS || Math.abs(f.scale - e.scale) > SCALE_EPS)) {
+        style.transform = `translate3d(${f.x.toFixed(1)}px,${f.y.toFixed(1)}px,0) scale(${f.scale.toFixed(4)})`;
+        e.x = f.x;
+        e.y = f.y;
+        e.scale = f.scale;
       }
       if (Math.abs(next.alpha - e.alpha) > ALPHA_EPS || (next.alpha === 1 && e.alpha !== 1)) {
         style.opacity = next.alpha.toFixed(2);
         e.alpha = next.alpha;
       }
-    }
+    });
     recordSpan("labels", performance.now() - t0); // a no-op unless a benchmark runs
   });
 

@@ -200,7 +200,7 @@ function watchItRise(name: string, plotId: string) {
     const away = p.lot.d / 2 + p.lot.front + 16;
     playerControl.place = { x: p.x + fx * away, z: p.z + fz * away, yaw: Math.atan2(-fx, -fz) };
   }
-  mapUi.say(`The ${name} has moved in. Walk up to its door and press E to go in.`);
+  mapUi.say(`The ${name} has moved in. Walk in through its front door.`);
 }
 
 /** The island from above (north up, the HQ in the middle): the towers a department can take, the taken ones, and the rest dimmed. */

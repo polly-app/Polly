@@ -13,7 +13,7 @@ export type TabletEntry = {
   /** The New badge. Never set on the special floors. */
   isNew: boolean;
   current: boolean;
-  /** The accessible name, for example "Floor 27, CEO Office, key P, current floor". */
+  /** The accessible name, for example "Floor 3, Research, current floor" or "CEO Office, key P". */
   name: string;
 };
 
@@ -56,7 +56,7 @@ export function tabletEntries(
     const isNew = !levels && isOfficeLevel(level) && badges.has(level);
     const isCurrent = level === current;
     const special = level === CEO_LEVEL || level === AMENITY_LEVEL;
-    const name = `Floor ${level}, ${label}${special ? `, key ${key}` : ""}${isNew ? ", new" : ""}${isCurrent ? ", current floor" : ""}`;
+    const name = `${special ? label : `Floor ${level}, ${label}`}${special ? `, key ${key}` : ""}${isNew ? ", new" : ""}${isCurrent ? ", current floor" : ""}`;
     return { level, label, key, isNew, current: isCurrent, name };
   });
 }

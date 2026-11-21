@@ -722,7 +722,7 @@
 
 /* The shell (canvas, sidebar card, main card, Home, People cards) is in shell.css. */
 
-/* Beside someone (office/talk): no sidebar, the one chat fills the upright screen. */
+/* Beside someone (office/talk): no sidebar, the one chat fills the landscape screen. */
 .hub-screen[data-layout="talk"] {
   grid-template-columns: minmax(0, 1fr);
   container: talk-screen / inline-size;

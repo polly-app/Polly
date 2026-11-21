@@ -4,6 +4,7 @@
 //
 // It moves with the player every frame through plain style writes, so it never re-renders.
 
+import { levelPlace } from "../interior/specialFloors";
 import { useEffect, useRef } from "react";
 import { playerPose } from "../explore/Explorer";
 import { hubUi } from "../hub/hubUi";
@@ -37,7 +38,7 @@ export function Minimap() {
       if (arrow.current) arrow.current.style.transform = `rotate(${(180 - (playerPose.yaw * 180) / Math.PI).toFixed(1)}deg)`;
       const current = currentBuilding();
       const building = isHq(current) ? "HQ" : current.name;
-      const place = interiorSession.active ? (interiorSession.level === 0 ? `${building} · Lobby` : `${building} · Floor ${interiorSession.level}`) : "";
+      const place = interiorSession.active ? `${building} · ${levelPlace(interiorSession.level)}` : "";
       if (place !== lastPlace && where.current) {
         lastPlace = place;
         where.current.textContent = place;

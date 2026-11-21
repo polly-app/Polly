@@ -92,8 +92,8 @@ export type ClipName = (typeof CLIP_NAMES)[number];
 export type PlayClip = ClipName | "dash";
 /**
  * What a speed-driven body (the player, remote people) plays for walk and run. The agents' walk
- * clip covers ~1.0 m/s and the run clip ~2.8 m/s, so at the player's 1.45 and 4.2 m/s they had to
- * play about 1.45 times too fast (quick, tiny steps). These match those speeds at about 1x.
+ * clip covers ~1.0 m/s and the run clip ~2.9 m/s, far short of the player's 2.2 and 6 m/s (quick,
+ * tiny steps). The brisk walk (~1.5 m/s) and the sprint (~5.6 m/s) stride out to them.
  */
 export const PLAYER_CLIPS: Partial<Record<ClipName, PlayClip>> = { walk: "brisk", run: "dash" };
 export const clipUrl = (gender: Gender, clip: ClipName) => `${OPT}anims/${gender}_${clip}.glb`;

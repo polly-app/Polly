@@ -1,16 +1,20 @@
 // Tuning values for explore mode (walking the character around the island).
 
-/** Ground speeds, m/s. The walk and run clips play at the rate that matches (see Character). */
-export const WALK_SPEED = 1.45;
-export const RUN_SPEED = 4.2;
-/** Speed changes, m/s². Quick enough to feel responsive, slow enough that starts and stops blend. */
-export const ACCELERATION = 9;
-export const DECELERATION = 11;
+/**
+ * Ground speeds, m/s: a fast walk and a sprint, so crossing a floor or the plaza takes seconds.
+ * The walk plays the brisk clip (~1.5 m/s) about twice as quick; the run is the sprint clip (~5.4
+ * to 5.8 m/s) sped up by about a third (see Character and rigTemplate's `dash`), so the feet hold.
+ */
+export const WALK_SPEED = 3.3;
+export const RUN_SPEED = 7.8;
+/** Speed changes, m/s². Up to a sprint in under half a second, and a stop just as quick. */
+export const ACCELERATION = 15;
+export const DECELERATION = 18;
 /** Below this the character counts as standing still. */
 export const IDLE_SPEED = 0.15;
 /** Above this the run clip takes over from the walk clip (with a little hysteresis). */
-export const RUN_CLIP_ABOVE = 2.6;
-export const WALK_CLIP_BELOW = 2.2;
+export const RUN_CLIP_ABOVE = 4.5;
+export const WALK_CLIP_BELOW = 4.0;
 /** Radians per second; turning on the spot is quicker than turning at a run. */
 export const TURN_RATE_SLOW = 12;
 export const TURN_RATE_FAST = 7;

@@ -104,8 +104,9 @@ function measure(scene: Object3D, clips: Record<ClipName, AnimationClip>): RigTe
     kept[name] = new AnimationClip(name, src.duration, tracks);
     playable[name] = new AnimationClip(name, src.duration, tracks.map(inPlace));
   }
-  // The player's run: between the run and the sprint, at the weight that covers RUN_SPEED, so it
-  // plays at its own pace instead of a run sped up by half. Blended from the pinned clips, so only
+  // The player's run: between the run and the sprint, at the weight that covers RUN_SPEED (all
+  // sprint once RUN_SPEED reaches the sprint's own speed), so it plays at its own pace instead of
+  // a run sped up by half. Blended from the pinned clips, so only
   // the bob is mixed: the sprint is sampled out of phase (SPRINT_PHASE), and its unpinned root is
   // ~3.4 m into its stride there, which would put the whole body that far ahead times the weight.
   // The speed follows from the two clips' measured speeds.

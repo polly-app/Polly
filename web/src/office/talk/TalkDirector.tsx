@@ -15,6 +15,7 @@ import { useEffect, useRef } from "react";
 import { armMouseLook, releaseMouse } from "../explore/input";
 import { playerControl } from "../explore/Explorer";
 import { modeStore } from "../explore/mode";
+import { mapUi } from "../map/mapUi";
 import { chiefOf, STATE_LABEL } from "../hub/hubState";
 import { hubStore } from "../hub/hubStore";
 import { hubUi } from "../hub/hubUi";
@@ -161,6 +162,8 @@ export function TalkDirector() {
             stage.desk = true;
             talkCut();
             releaseMouse(true);
+            // Whoever is called in arrives in the teleport's dust: have its shader ready.
+            mapUi.warmUp();
           }
         }
       }
@@ -176,7 +179,7 @@ export function TalkDirector() {
 
     // --- The tablet beside the person --------------------------------------------------------------
     const sNow = talkStore.get();
-    if (sNow.phase === "on" && sNow.arrival === "walk" && sNow.arrived && !tablet.current) {
+    if (sNow.phase === "on" && sNow.arrival === "call" && sNow.arrived && !tablet.current) {
       tablet.current = { at: clock.current + ARRIVAL_TABLET_DELAY, seq: sNow.seq, opened: false };
     }
     const tb = tablet.current;

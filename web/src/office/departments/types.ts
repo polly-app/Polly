@@ -107,13 +107,34 @@ export type Item = {
 };
 
 /** Feedback pinned to a moment (`at`, seconds; null on a poster) and a spot (x, y in 0..1). */
+/** A change made by hand on the video's timeline, for the maker to apply. Times in seconds. */
+export type NoteEdit = {
+  op: "split" | "delete" | "move" | "trim" | "speed" | "volume";
+  element: string;
+  start?: number | null;
+  end?: number | null;
+  wasStart?: number | null;
+  wasEnd?: number | null;
+  /** speed: playback rate; volume: 0..2 of the original. */
+  value?: number | null;
+};
+
+/** Strokes drawn over the picture, each a list of [x, y] points as 0..1 of the frame. */
+export type Marks = [number, number][][];
+
 export type Note = {
   id: string;
   itemId: string;
   at: number | null;
+  /** The end of the stretch the note is about (marked on the timeline). Absent on older backends. */
+  to?: number | null;
   x: number;
   y: number;
   element: string | null;
+  marks?: Marks;
+  edit?: NoteEdit | null;
+  /** The earlier note this one reopens. */
+  reopens?: string;
   still: string;
   text: string;
   state: "open" | "dealt" | "not_dealt";
@@ -127,14 +148,32 @@ export type Note = {
 export type RenderStage = "check" | "stills" | "render" | "file_checks";
 export type RenderProgress = { itemId: string; done: number; stage: RenderStage };
 
-/** What each stretch of a render shows (the render report). Boxes are 0..1 of the frame. */
+/** One element of a scene in the render report. `box` is 0..1 of the frame (null when it was
+ * not on screen at the scene's middle); `boxes` are pixel boxes sampled over time. */
+export type ReportElement = {
+  id: string;
+  label: string;
+  from?: number;
+  to?: number;
+  tag?: string;
+  track?: number | null;
+  box: [number, number, number, number] | null;
+  boxes?: { at: number; box: [number, number, number, number] }[];
+};
+
+/** A finding of the engine's checks (blocking ones refuse the work; these are what was told). */
+export type ReportCheck = { code: string; why: string; hint?: string; severity: "error" | "warning" | "info"; element?: string | null; at?: number | null };
+
+/** What each stretch of a render shows (the render report). */
 export type RenderReport = {
   width: number;
   height: number;
   duration: number;
   fps: number;
-  /** An element's box is null when it was not on screen at the scene's middle. */
-  scenes: { from: number; to: number; title: string; elements: { id: string; label: string; box: [number, number, number, number] | null }[] }[];
+  scenes: { id?: string; from: number; to: number; title: string; elements: ReportElement[] }[];
+  /** Every timed element once, for the timeline's tracks. Absent on older reports. */
+  elements?: { id: string; label: string; from: number; to: number; tag?: string; track?: number | null; scene?: boolean }[];
+  checks?: ReportCheck[];
 };
 
 export type EngineStatus = { ready: boolean; message: string; engine?: string };

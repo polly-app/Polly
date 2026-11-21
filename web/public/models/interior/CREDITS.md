@@ -13,6 +13,10 @@ guest_chair ("modern_arm_chair_01"), books ("book_encyclopedia_set_01"), bust ("
 vase_brass ("brass_vase_01"), plant_pot ("potted_plant_04"). The CEO bookcases use shelf_cubes
 ("wooden_display_shelves_01") and the credenzas credenza ("modern_wooden_cabinet").
 
+Built by script (no source model): laptop, by `web/scripts/agents/build_laptop.py` (Blender): an
+open 14-inch class laptop, keys, trackpad, hinge and bezel modelled from simple shapes, about 5.9k
+triangles, no textures, nothing branded.
+
 Sketchfab (CC Attribution 4.0):
 - monitor_ultrawide: "Ultrawide Monitor" by dylanheyes,
   https://sketchfab.com/3d-models/f84d24b6df3648d884fd9be9c8007dd4
@@ -34,9 +38,6 @@ desk's ground plane was removed and its top retextured in oak.
 Supplied by the project owner (converted in Blender, simplified and recompressed):
 - sofa_curved: the "Jacques" curved velvet sofa from a Minotti Lawrence / Clan seating set (FBX).
 - floor_lamp: the "Theia" floor lamp from the same set.
-- laptop: "EC-0002 Laptop" (OBJ): the open laptop only, its materials merged into five untextured
-  ones (the wallpaper and logo textures dropped, the glass over the display removed), decimated
-  to about 5.6k triangles.
 - tablet: the desk tablet, from "ipad_pro" (ASCII FBX 7.3), converted by
   `web/scripts/agents/convert_tablet.py`. Only the plain parts are kept (body shell, back plate,
   front glass, screen); the logo, camera cluster, front camera, buttons, connector, speaker grilles

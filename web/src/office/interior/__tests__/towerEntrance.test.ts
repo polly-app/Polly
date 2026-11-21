@@ -10,8 +10,8 @@ import { VESTIBULE } from "../../world/vestibule";
 import { departmentBuilding, entranceDrop, HQ_BUILDING, TOWER_LOBBY_LIFT, towerEntrance } from "../building";
 import { deptLayout } from "../deptLayouts";
 import { ENTRANCE } from "../dimensions";
-import { doorwayOf, entranceCrossing } from "../entrance";
-import { APPROACH, outdoorBuilding } from "../approach";
+import { doorwayOf, entranceCrossing, inDoorway } from "../entrance";
+import { APPROACH, handsOver, lobbyDistance, outdoorBuilding } from "../approach";
 
 const towers = OFFERED_PLOTS.map((p) => departmentBuilding(p.id, p.lot, { id: `d-${p.id}`, name: "Studio" }, null)!);
 
@@ -67,7 +67,7 @@ describe("entranceDrop", () => {
 
 describe("doorwayOf", () => {
   it("is the HQ's doorway for the HQ", () => {
-    expect(doorwayOf(HQ_BUILDING)).toEqual({ thresholdZ: ENTRANCE.thresholdZ, halfWidth: ENTRANCE.halfWidth, height: ENTRANCE.height });
+    expect(doorwayOf(HQ_BUILDING)).toEqual({ thresholdZ: ENTRANCE.thresholdZ, halfWidth: ENTRANCE.halfWidth, height: ENTRANCE.height, facadeZ: ENTRANCE.facadeZ });
   });
 
   it("enters and leaves a tower through its doorway only", () => {
@@ -77,6 +77,55 @@ describe("doorwayOf", () => {
     expect(entranceCrossing([0, z + 0.2], [0, z - 0.2], false, 0, door)).toBe("enter");
     expect(entranceCrossing([0, z - 0.2], [0, z + 0.2], true, 0, door)).toBe("exit");
     expect(entranceCrossing([door.halfWidth + 0.1, z + 0.2], [door.halfWidth + 0.1, z - 0.2], false, 0, door)).toBeNull();
+  });
+});
+
+describe("inDoorway", () => {
+  it("holds an outdoor player standing between a doorway's threshold and its facade", () => {
+    for (const b of [HQ_BUILDING, towers[0]]) {
+      const door = doorwayOf(b)!;
+      const mid = (door.thresholdZ + door.facadeZ) / 2;
+      expect(inDoorway([0, mid], false, door)).toBe(true);
+      expect(inDoorway([0, door.thresholdZ], false, door)).toBe(true);
+      // Already inside, outside the plane, beside the opening, or deep in the lobby: no.
+      expect(inDoorway([0, mid], true, door)).toBe(false);
+      expect(inDoorway([0, door.thresholdZ + 0.05], false, door)).toBe(false);
+      expect(inDoorway([door.halfWidth + 0.05, mid], false, door)).toBe(false);
+      expect(inDoorway([0, door.facadeZ - 2], false, door)).toBe(false);
+    }
+  });
+});
+
+describe("handsOver", () => {
+  it("moves the interior to a lobby clearly nearer the camera, and only then", () => {
+    const b = towers[0];
+    const y = HQ_BUILDING.lot.baseY + APPROACH.centreY;
+    // At the HQ's doors, with the interior still in a tower: the HQ takes over.
+    const [hx, hz] = lotPoint(HQ_BUILDING.lot, 0, HQ_BUILDING.lot.d / 2 + 5);
+    expect(handsOver(b, towers, hx, y, hz)).toBe(true);
+    expect(handsOver(HQ_BUILDING, towers, hx, y, hz)).toBe(false);
+    // In front of the tower with the interior in the HQ: the tower takes over.
+    const [tx, tz] = lotPoint(b.lot, 0, b.lot.d / 2 + 6);
+    expect(handsOver(HQ_BUILDING, towers, tx, b.lot.baseY + APPROACH.centreY, tz)).toBe(true);
+    expect(handsOver(b, towers, tx, b.lot.baseY + APPROACH.centreY, tz)).toBe(false);
+  });
+
+  it("keeps the current lobby while the other is not nearer by the handover margin", () => {
+    const b = towers[0];
+    const [ax, az] = [HQ_BUILDING.lot.x, HQ_BUILDING.lot.z];
+    const [bx, bz] = [b.lot.x, b.lot.z];
+    // Points along the line between the two lobbies, from the HQ to the tower.
+    for (let k = 0; k <= 1; k += 0.05) {
+      const x = ax + (bx - ax) * k;
+      const z = az + (bz - az) * k;
+      const y = b.lot.baseY + APPROACH.centreY;
+      const dHq = lobbyDistance(HQ_BUILDING, x, y, z);
+      const dB = lobbyDistance(b, x, y, z);
+      if (Math.abs(dHq - dB) <= APPROACH.handover) {
+        expect(handsOver(HQ_BUILDING, towers, x, y, z)).toBe(false);
+        expect(handsOver(b, towers, x, y, z)).toBe(false);
+      }
+    }
   });
 });
 

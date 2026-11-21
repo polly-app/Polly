@@ -594,7 +594,7 @@ def test_the_built_in_studios_are_there_from_the_start_and_stay(tmp_path, monkey
         by_kind = {d.kindId: d for d in svc.store.departments.values()}
         assert {d.kindId for d in placed} == {"media-studio", "ui-studio"} == set(by_kind)
         assert by_kind["media-studio"].plotId == "plot-tower-5"
-        assert by_kind["ui-studio"].plotId == "plot-tower-11"
+        assert by_kind["ui-studio"].plotId == "plot-tower-9"
         assert all(d.status == "ready" and d.residentIds for d in by_kind.values())
         # A second start places nothing more.
         assert await svc.ensure_built_in() == []
@@ -608,17 +608,48 @@ def test_the_built_in_studios_are_there_from_the_start_and_stay(tmp_path, monkey
     run(go())
 
 
-def test_a_built_in_studio_takes_the_next_free_tower_and_an_old_one_is_kept_where_it_is(tmp_path, monkeypatch) -> None:
+def test_the_ui_studio_goes_beside_a_media_studio_that_stands_elsewhere(tmp_path, monkeypatch) -> None:
     async def go() -> None:
         svc, _ = make(tmp_path)
-        # An office from before: its Media Studio stands elsewhere, and the UI Studio's home tower
-        # is taken by it.
+        # An office from before: its Media Studio stands elsewhere, and is kept where it is.
         old = await svc.place("media-studio", "plot-tower-11")
         monkeypatch.setenv("POLLY_BUILT_IN_DEPARTMENTS", "1")
         placed = await svc.ensure_built_in()
         assert [d.kindId for d in placed] == ["ui-studio"]
-        assert placed[0].plotId == "plot-tower-2"
+        assert placed[0].plotId == "plot-tower-10"
         assert svc.store.departments[old.id].plotId == "plot-tower-11"
+
+    run(go())
+
+
+def test_a_ui_studio_placed_before_moves_beside_the_media_studio(tmp_path, monkeypatch) -> None:
+    async def go() -> None:
+        svc, _ = make(tmp_path)
+        media = await svc.place("media-studio", "plot-tower-11")
+        ui = await svc.place("ui-studio", "plot-tower-2")
+        monkeypatch.setenv("POLLY_BUILT_IN_DEPARTMENTS", "1")
+        assert await svc.ensure_built_in() == []
+        assert svc.store.departments[ui.id].plotId == "plot-tower-10"
+        assert svc.store.departments[media.id].plotId == "plot-tower-11"
+        # Saved: a restart reads it back there.
+        again, _ = make(tmp_path)
+        assert again.store.departments[ui.id].plotId == "plot-tower-10"
+
+    run(go())
+
+
+def test_the_ui_studio_stays_put_when_the_tower_beside_is_taken(tmp_path, monkeypatch) -> None:
+    async def go() -> None:
+        svc, _ = make(tmp_path)
+        await svc.place("media-studio", "plot-tower-11")
+        other = await svc.place("ui-studio", "plot-tower-2")
+        from polly_backend.departments.models import Department
+
+        blocker = Department(kindId="someone-else", plotId="plot-tower-10", name="x")
+        svc.store.departments[blocker.id] = blocker
+        monkeypatch.setenv("POLLY_BUILT_IN_DEPARTMENTS", "1")
+        await svc.ensure_built_in()
+        assert svc.store.departments[other.id].plotId == "plot-tower-2"
 
     run(go())
 

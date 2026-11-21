@@ -7,13 +7,13 @@
 import { useFrame, useLoader } from "@react-three/fiber";
 import { useEffect, useMemo, useRef } from "react";
 import { type BufferGeometry, CanvasTexture, type Group, type Material, type Mesh, MeshBasicMaterial, MeshStandardMaterial, SRGBColorSpace, Vector3 } from "three";
-import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
+import { AssetGLTFLoader, optimizedUrl } from "../characters/loaders";
 import { brand } from "../../shared/brand";
 import { playerPose } from "../explore/Explorer";
 import { modeStore } from "../explore/mode";
 import { useDeskState } from "../interior/deskStore";
 import { floorY } from "../interior/dimensions";
-import { modelUrl } from "../interior/modelKit";
+import { floatCopy, modelUrl } from "../interior/modelKit";
 import { paletteFor } from "../interior/palette";
 import { type AgentSpec, useRoster } from "../interior/roster";
 import { useTheme } from "../interior/themeStore";
@@ -29,14 +29,15 @@ type Part = { geometry: BufferGeometry; name: string };
 
 /** The model's meshes by material name (`Body`, `Bezel`, `Screen`, `Stand`). */
 function useTabletParts(): Part[] {
-  const gltf = useLoader(GLTFLoader, modelUrl("tablet"));
+  const gltf = useLoader(AssetGLTFLoader, optimizedUrl(modelUrl("tablet")));
   return useMemo(() => {
     const parts: Part[] = [];
     gltf.scene.updateMatrixWorld(true);
     gltf.scene.traverse((o) => {
       const mesh = o as Mesh;
       if (!mesh.isMesh) return;
-      const geometry = mesh.geometry.clone().applyMatrix4(mesh.matrixWorld);
+      // Float first: the optimized file stores positions as quantised integers, which would clamp.
+      const geometry = floatCopy(mesh.geometry).applyMatrix4(mesh.matrixWorld);
       parts.push({ geometry, name: (mesh.material as Material).name });
     });
     return parts;

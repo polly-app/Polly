@@ -94,6 +94,18 @@ const PATHS = {
     </>
   ),
   layers: <path d="m12 3 9 5-9 5-9-5 9-5Zm-9 9 9 5 9-5M3 16l9 5 9-5" />,
+  pointer: <path d="M5 3.5 18.5 10l-6 1.8-2.6 6.2L5 3.5Z" />,
+  pen: <path d="M4 20c3-1 4.5-3 6.5-5.5S15 8 17.5 5.5a2.1 2.1 0 0 1 3 3C18 11 15 13.5 12.5 15.5S7 19 4 20Zm9.5-11.5 3 3" />,
+  pencil: <path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16v4Zm9-13 4 4" />,
+  trash: <path d="M4 7h16M9 7V4.5h6V7M6.5 7l1 13h9l1-13M10 11v5.5M14 11v5.5" />,
+  scissors: (
+    <>
+      <circle cx="6" cy="6.5" r="2.5" />
+      <circle cx="6" cy="17.5" r="2.5" />
+      <path d="M8 8.2 20 18M8 15.8 20 6" />
+    </>
+  ),
+  gauge: <path d="M4.5 17a8 8 0 1 1 15 0M12 13l3.5-4.5" />,
 } satisfies Record<string, ReactNode>;
 
 export type IconName = keyof typeof PATHS;

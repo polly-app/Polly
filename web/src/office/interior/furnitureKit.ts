@@ -8,7 +8,7 @@
 // sofa's seat, a screen, a focus pod's opening; a desk's modesty panel and a chair's open side). Sizes come from `FURNITURE_SIZE` and triangle limits from `FURNITURE_TRIANGLES`.
 
 import { lookKey } from "./building";
-import { BoxGeometry, BufferGeometry, CylinderGeometry, Float32BufferAttribute, IcosahedronGeometry, type Color } from "three";
+import { BoxGeometry, BufferGeometry, Color, CylinderGeometry, Float32BufferAttribute, IcosahedronGeometry } from "three";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { turn } from "./footprint";
@@ -107,6 +107,125 @@ function legs(c: Color, w: number, d: number, top: number, leg: number, inset: n
 /** A castor under a leg at (x, z): a small dark wheel, 7 cm tall. */
 const castor = (c: Color, x: number, z: number): BufferGeometry =>
   paint(new CylinderGeometry(0.035, 0.035, 0.03, 8, 1).rotateX(Math.PI / 2).translate(x, 0.035, z), c);
+
+// --- The planning board ---------------------------------------------------------------------
+
+/** Sticky-note and marker colours (painted: they keep their colour in every theme). */
+const NOTE = {
+  yellow: new Color("#f3d55b"),
+  pink: new Color("#f2a2b6"),
+  blue: new Color("#9ccbef"),
+  green: new Color("#a9d9a7"),
+  orange: new Color("#f5b26b"),
+} as const;
+const INK = new Color("#26282e");
+const INK_BLUE = new Color("#2f5fb3");
+const INK_RED = new Color("#c8433a");
+const TAPE = new Color("#c4c8ce");
+const LABEL = { todo: new Color("#4d5866"), doing: new Color("#d99a1e"), done: new Color("#3c9466") } as const;
+const LABEL_TEXT = new Color("#f6f5f1");
+
+/** The board face, in the board's own metres: from `y0` to `y1`, `half` either side of the middle. */
+const FACE = { y0: 0.82, y1: 1.82, half: 0.85, front: 0.012 } as const;
+
+/** A flat box on the board's face (6 mm proud at most), turned by `tilt` about its own centre. */
+function onFace(c: Color, cx: number, cy: number, w: number, h: number, z0: number, depth: number, tilt = 0): BufferGeometry {
+  return paint(new BoxGeometry(w, h, depth).rotateZ(tilt).translate(cx, cy, z0 + depth / 2), c);
+}
+
+/**
+ * A sticky note at (cx, cy), slightly turned, with `lines` strokes of marker on it (the last one
+ * shorter), and a tick across it when the task is done.
+ */
+function stickyNote(c: Color, cx: number, cy: number, tilt: number, lines: number, done = false): BufferGeometry[] {
+  const size = 0.115;
+  const z = FACE.front;
+  const out = [paint(new BoxGeometry(size, size, 0.003).rotateZ(tilt).translate(cx, cy, z + 0.0015), c)];
+  const cos = Math.cos(tilt);
+  const sin = Math.sin(tilt);
+  const place = (g: BufferGeometry, lx: number, ly: number) => g.rotateZ(tilt).translate(cx + lx * cos - ly * sin, cy + lx * sin + ly * cos, 0);
+  for (let k = 0; k < lines; k++) {
+    const len = k === lines - 1 ? 0.045 : 0.075;
+    const ly = 0.03 - k * 0.022;
+    const lx = -size / 2 + 0.018 + len / 2;
+    out.push(place(paint(new BoxGeometry(len, 0.006, 0.001).translate(0, 0, z + 0.0035), INK), lx, ly));
+  }
+  if (done) {
+    // A green tick in the lower right corner: a short stroke and a long one.
+    out.push(place(paint(new BoxGeometry(0.018, 0.006, 0.001).rotateZ(-Math.PI / 4).translate(0, 0, z + 0.0035), LABEL.done), 0.022, -0.036));
+    out.push(place(paint(new BoxGeometry(0.036, 0.006, 0.001).rotateZ(Math.PI / 4).translate(0, 0, z + 0.0035), LABEL.done), 0.04, -0.028));
+  }
+  return out;
+}
+
+/** A pen lying along x in the tray: a body and a cap of its ink colour. */
+function marker(body: Color, ink: Color, cx: number, y: number, z: number): BufferGeometry[] {
+  const along = (r: number, len: number, x: number, c: Color) => paint(new CylinderGeometry(r, r, len, 8, 1).rotateZ(Math.PI / 2).translate(x, y, z), c);
+  return [along(0.009, 0.1, cx, body), along(0.0095, 0.03, cx + 0.065, ink)];
+}
+
+/** The planning board: see `BUILDERS.whiteboard`. Faces +z, centred on its footprint. */
+function planningBoard(p: Palette, w: number, d: number): BufferGeometry[] {
+  const alu = p.doorLeaf;
+  const { y0, y1, half, front } = FACE;
+  const out: BufferGeometry[] = [
+    // The enamel face and its slim aluminium frame.
+    cube(p.counter, [-half, half], [y0, y1], [-0.012, front]),
+    cube(alu, [-half - 0.03, half + 0.03], [y1, y1 + 0.035], [-0.02, 0.02]),
+    cube(alu, [-w / 2, -half - 0.01], [0.07, y1 + 0.035], [-0.02, 0.02]),
+    cube(alu, [half + 0.01, w / 2], [0.07, y1 + 0.035], [-0.02, 0.02]),
+    // The pen tray along the bottom edge, with a lip.
+    cube(alu, [-half, half], [y0 - 0.035, y0], [-0.02, 0.075]),
+    onFace(alu, 0, y0 + 0.006, half * 2, 0.012, 0.07, 0.005),
+    // Feet across the posts, on castors.
+    cube(p.metal, [-w / 2, -half - 0.01], [0.04, 0.08], [-d / 2 + 0.02, d / 2 - 0.02]),
+    cube(p.metal, [half + 0.01, w / 2], [0.04, 0.08], [-d / 2 + 0.02, d / 2 - 0.02]),
+  ];
+  for (const x of [-(w / 2 - 0.037), w / 2 - 0.037]) for (const z of [-d / 2 + 0.06, d / 2 - 0.06]) out.push(castor(p.metal, x, z));
+
+  // The heading: the sprint's name in marker, top left, and its dates on the right.
+  out.push(onFace(INK, -half + 0.2, y1 - 0.075, 0.26, 0.026, front, 0.001));
+  out.push(onFace(INK, -half + 0.4, y1 - 0.075, 0.08, 0.026, front, 0.001));
+  out.push(onFace(INK_BLUE, half - 0.14, y1 - 0.075, 0.18, 0.012, front, 0.001));
+
+  // Three columns split by thin tape, a coloured magnetic label on each.
+  const colW = (half * 2) / 3;
+  const top = y1 - 0.15;
+  for (const x of [-colW / 2, colW / 2]) out.push(onFace(TAPE, x, (y0 + top) / 2 + 0.01, 0.006, top - y0 - 0.04, front, 0.0008));
+  const cols = [LABEL.todo, LABEL.doing, LABEL.done];
+  cols.forEach((c, i) => {
+    const cx = -colW + i * colW;
+    out.push(onFace(c, cx - colW / 2 + 0.13, top - 0.02, 0.2, 0.05, front, 0.004));
+    out.push(onFace(LABEL_TEXT, cx - colW / 2 + 0.11, top - 0.02, 0.1 + (i === 1 ? -0.03 : 0), 0.008, front + 0.004, 0.001));
+  });
+
+  // The cards: four waiting, three in progress, three done (ticked).
+  const row = (k: number) => top - 0.14 - k * 0.155;
+  const todo: [Color, number, number, number][] = [
+    [NOTE.yellow, -0.065, 0, 3], [NOTE.pink, 0.07, 0, 2],
+    [NOTE.yellow, -0.065, 1, 2], [NOTE.blue, 0.07, 1, 3],
+    [NOTE.orange, -0.065, 2, 2],
+  ];
+  const doing: [Color, number, number, number][] = [
+    [NOTE.blue, -0.065, 0, 3], [NOTE.yellow, 0.07, 0, 2],
+    [NOTE.pink, -0.065, 1, 3],
+  ];
+  const done: [Color, number, number, number][] = [
+    [NOTE.green, -0.065, 0, 2], [NOTE.green, 0.07, 0, 3],
+    [NOTE.yellow, -0.065, 1, 2], [NOTE.green, 0.07, 1, 2],
+  ];
+  const tilts = [0.03, -0.025, 0.012, -0.04, 0.022, -0.012];
+  [todo, doing, done].forEach((cards, i) => {
+    const cx = -colW + i * colW;
+    cards.forEach(([c, dx, k, lines], n) => out.push(...stickyNote(c, cx + dx, row(k), tilts[(n + i) % tilts.length], lines, i === 2)));
+  });
+
+  // In the tray: three markers and an eraser.
+  const ty = y0 + 0.01;
+  out.push(...marker(INK, INK, -0.52, ty, 0.03), ...marker(LABEL_TEXT, INK_BLUE, -0.36, ty, 0.04), ...marker(LABEL_TEXT, INK_RED, -0.2, ty, 0.03));
+  out.push(cube(p.metal, [0.42, 0.56], [y0, y0 + 0.028], [0.012, 0.052]));
+  return out;
+}
 
 type Builder = (p: Palette, w: number, d: number, h: number) => BufferGeometry[];
 
@@ -330,19 +449,9 @@ const BUILDERS: Record<FurnitureType, Builder> = {
     cube(p.doorLeaf, [-w / 2 + 0.02, w / 2 - 0.02], [0.02, h - 0.02], [d / 2 - 0.02, d / 2]),
     cube(p.metal, [w / 2 - 0.1, w / 2 - 0.07], [0.9, 1.5], [d / 2 - 0.02, d / 2]),
   ],
-  whiteboard: (p, w, d, h) => [
-    cube(p.counter, [-w / 2 + 0.05, w / 2 - 0.05], [0.8, h - 0.05], [-0.02, 0.02]),
-    cube(p.metal, [-w / 2, w / 2], [h - 0.05, h], [-0.03, 0.03]),
-    cube(p.metal, [-w / 2, w / 2], [0.75, 0.8], [-0.03, 0.06]),
-    cube(p.metal, [-w / 2, -w / 2 + 0.05], [0, h], [-0.03, 0.03]),
-    cube(p.metal, [w / 2 - 0.05, w / 2], [0, h], [-0.03, 0.03]),
-    cube(p.metal, [-w / 2, -w / 2 + 0.05], [0, 0.04], [-d / 2, d / 2]),
-    cube(p.metal, [w / 2 - 0.05, w / 2], [0, 0.04], [-d / 2, d / 2]),
-    // A few strokes of marker.
-    cube(p.sofa, [-w / 2 + 0.2, -0.1], [1.45, 1.48], [0.02, 0.025]),
-    cube(p.screen, [-w / 2 + 0.2, 0.3], [1.3, 1.33], [0.02, 0.025]),
-    cube(p.book, [-w / 2 + 0.2, -0.3], [1.15, 1.18], [0.02, 0.025]),
-  ],
+  // A rolling planning board: a white enamel face in a slim brushed aluminium frame on castor
+  // feet, laid out as a task board (To do, Doing, Done) with sticky-note cards, and a marker tray.
+  whiteboard: (p, w, d) => planningBoard(p, w, d),
   stool: (p, w, _d, h) => [
     paint(new CylinderGeometry(w / 2, w / 2, 0.06, 10, 1).translate(0, h - 0.03, 0), p.chair),
     paint(new CylinderGeometry(0.025, 0.025, h - 0.06, 6, 1).translate(0, (h - 0.06) / 2, 0), p.metal),

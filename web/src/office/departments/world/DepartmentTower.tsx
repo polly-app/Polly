@@ -78,7 +78,7 @@ export function DepartmentTower({ plot, look, accent, sign, name, moveIn, walkIn
     let live = true;
     const paint = () => {
       drawBanner(signs.banner.canvas, sign, accentHex, theme);
-      drawSign(signs.face.canvas, { title: name.replace(/\s+/g, "\n"), line: "Press E at the door", accent: accentHex }, theme);
+      drawSign(signs.face.canvas, { title: name.replace(/\s+/g, "\n"), accent: accentHex }, theme);
       signs.banner.texture.needsUpdate = true;
       signs.face.texture.needsUpdate = true;
     };

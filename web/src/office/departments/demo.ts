@@ -220,7 +220,7 @@ export function createDemoApi(delay = 1400): DepartmentApi {
     refresh(job);
   };
   const sendBack = (item: Item, comment: string) => {
-    const open = [...notes.values()].filter((x) => x.itemId === item.id && x.state === "open");
+    const open = [...notes.values()].filter((x) => x.itemId === item.id && x.state === "open" && !x.versionId);
     const said = comment || (open.length ? `${open.length === 1 ? "One note" : `${open.length} notes`} on the picture` : "");
     putItem({ ...item, state: said ? "commented" : "redo", comment: said, updatedAt: now() });
     const job = jobs.get(item.jobId)!;
@@ -228,6 +228,7 @@ export function createDemoApi(delay = 1400): DepartmentApi {
     // A new version of a design starts as a copy of the one sent back.
     if (groupOf(item.kind) === "designs") demoDesignApi.copy(item.id, version.id);
     putItem(version);
+    for (const note of open) putNote({ ...note, versionId: version.id }, "note.updated");
     make(version, item.brief);
     refresh(job);
     return version;
@@ -270,18 +271,17 @@ export function createDemoApi(delay = 1400): DepartmentApi {
   const [[v1, v2]] = seed("A 8 second teaser for the app: title card, the phone, an end card", "video", { width: 1920, height: 1080, seconds: 8 }, [["commented", "review"]]);
   // The first cut had a note at the title; the second version dealt with it.
   items.set(v1.id, { ...v1, comment: "One note on the picture" });
-  const note: Note = { id: id("note"), itemId: v1.id, at: 1.2, x: 0.3, y: 0.45, element: "title", still: `${v1.id}.note.png`, text: "Make the title bigger and hold it a little longer.", state: "dealt", createdAt: now() - 500 };
+  const note: Note = { id: id("note"), itemId: v1.id, at: 1.2, x: 0.3, y: 0.45, element: "title", still: `${v1.id}.note.png`, text: "Make the title bigger and hold it a little longer.", state: "dealt", reply: "Title is 30% bigger and holds 0.6 s longer.", versionId: v2.id, createdAt: now() - 500 };
   notes.set(note.id, note);
   stills.set(note.id, "");
-  void v2;
   seed("Intro jingle for the weekly update, warm and short", "audio", { width: 0, height: 0, seconds: 6 }, [["review"]]);
   seed("A tiny game: catch falling coffee cups, with our colours", "game", { width: 1280, height: 720, seconds: null }, [["review"]]);
   seed("Square post for the community, a friendly hello", "poster", { width: 1080, height: 1080, seconds: null }, [["approved"]]);
 
   // A UI Studio in another tower, with three design files (their documents are the design demo's
   // samples, `design/demoDesignApi.ts`, under the same item ids).
-  // The same tower the backend gives it (kinds/ui_studio.py `homePlots`).
-  const uiPlot = OFFERED_PLOTS.find((p) => p.id === "plot-tower-11")?.id ?? OFFERED_PLOTS.find((p) => p.id !== studio.plotId)?.id ?? "plot-tower-1";
+  // On the Media Studio's right, as the backend places it (departments/rules.py `RIGHT_OF`).
+  const uiPlot = OFFERED_PLOTS.find((p) => p.id === "plot-tower-9")?.id ?? OFFERED_PLOTS.find((p) => p.id !== studio.plotId)?.id ?? "plot-tower-1";
   const ui: Department = { id: "dept-demo-ui", kindId: UI_KIND.id, plotId: uiPlot, name: UI_KIND.name, status: "ready", residentIds: UI_RESIDENTS, grantIds: [], settings: { teamsWithoutAsking: false }, createdAt: now() - 3000 };
   departments.set(ui.id, ui);
   const seedDesign = (itemId: string, brief: string, state: Item["state"], madeBy: string, ago: number) => {
@@ -381,12 +381,42 @@ export function createDemoApi(delay = 1400): DepartmentApi {
       const item = must(items.get(itemId), "item");
       const noteId = id("note");
       const report = groupOf(item.kind) === "video" ? demoVideoReport(seedOf(item), secondsOf(item)) : null;
-      const element = draft.at !== null ? (elementAt(report, draft.at, draft)?.id ?? null) : null;
-      stills.set(noteId, noteStill(item, draft.at));
-      const note: Note = { id: noteId, itemId, at: draft.at, x: draft.x, y: draft.y, element, still: `${noteId}.png`, text: draft.text, state: "open", createdAt: now() };
+      const known = new Set([...(report?.elements ?? []).map((e) => e.id), ...(report?.scenes ?? []).flatMap((s) => s.elements.map((e) => e.id))]);
+      const picked = draft.edit?.element ?? (draft.element && known.has(draft.element) ? draft.element : null);
+      const to = draft.to != null && draft.at != null && draft.to - draft.at >= 0.05 ? draft.to : null;
+      const element = picked ?? (draft.at !== null && to === null ? (elementAt(report, draft.at, draft)?.id ?? null) : null);
+      stills.set(noteId, draft.still || noteStill(item, to != null && draft.at != null ? (draft.at + to) / 2 : draft.at));
+      const note: Note = { id: noteId, itemId, at: draft.at, to, x: draft.x, y: draft.y, element, marks: draft.marks ?? [], edit: draft.edit ?? null, reopens: "", still: `${noteId}.png`, text: draft.text, state: "open", createdAt: now() };
       putNote(note, "note.added");
       putItem({ ...item, notes: [...(item.notes ?? []), noteId] });
       return note;
+    },
+    async changeNote(_itemId, noteId, text) {
+      const note = must(notes.get(noteId), "note");
+      if (note.versionId || note.state !== "open") throw new Error("This note was already sent back, so it can no longer be changed.");
+      const next = { ...note, text: text.trim() };
+      putNote(next, "note.updated");
+      return next;
+    },
+    async removeNote(itemId, noteId) {
+      const note = must(notes.get(noteId), "note");
+      if (note.versionId || note.state !== "open") throw new Error("This note was already sent back, so it can no longer be changed.");
+      notes.delete(noteId);
+      stills.delete(noteId);
+      emit({ type: "note.removed", noteId, itemId });
+      const item = items.get(itemId);
+      if (item) putItem({ ...item, notes: (item.notes ?? []).filter((n) => n !== noteId) });
+    },
+    async reopenNote(itemId, noteId) {
+      const old = must(notes.get(noteId), "note");
+      const item = must(items.get(itemId), "item");
+      const target = [...items.values()].filter((i) => i.group === item.group).sort((a, b) => b.version - a.version)[0] ?? item;
+      if ([...notes.values()].some((n) => n.reopens === old.id && n.itemId === target.id)) throw new Error("This note is already reopened on the newest version.");
+      if (target.state !== "review" && target.state !== "approved") throw new Error("The newest version is still being made. Reopen it once it is ready.");
+      const reopened = await this.addNote(target.id, { text: old.text, at: old.at, to: old.to, x: old.x, y: old.y, element: old.element, marks: old.marks, edit: old.edit });
+      const next = { ...reopened, reopens: old.id };
+      putNote(next, "note.updated");
+      return next;
     },
     async file(itemId, part = "main") {
       const item = must(items.get(itemId), "item");

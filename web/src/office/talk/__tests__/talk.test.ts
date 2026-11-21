@@ -121,7 +121,7 @@ describe("the conversation's phases", () => {
     expect(talkStore.call(request)).toBe(false);
     talkStore.sitAtDesk();
     expect(talkStore.call(request)).toBe(true);
-    expect(talkStore.get()).toMatchObject({ phase: "on", arrival: "walk", arrived: false, desk: true });
+    expect(talkStore.get()).toMatchObject({ phase: "on", arrival: "call", arrived: false, desk: true });
     talkStore.arrived();
     expect(talkStore.get().arrived).toBe(true);
     talkStore.leaveDesk();
@@ -155,6 +155,20 @@ describe("an agent in a meeting", () => {
     expect(brain.pose.z).toBeCloseTo(desk.seat[1]);
   });
 
+  it("called to the desk, appears beside the guest chair and sits within a couple of seconds", () => {
+    const layout = layoutFor(CEO_LEVEL, 0);
+    const brain = new AgentBrain("v", { layout, ...createClaims() }, null, false, mulberry32(3));
+    const at = brain.appearBeside(CEO_GUEST);
+    expect(at).toEqual(CEO_GUEST.stand);
+    expect(brain.pose.sit).toBe(0);
+    const took = run(brain, 10, () => brain.settled);
+    expect(brain.settled).toBe(true);
+    expect(took).toBeLessThan(2.5);
+    expect(brain.pose.x).toBeCloseTo(CEO_GUEST.x);
+    expect(brain.pose.z).toBeCloseTo(CEO_GUEST.z);
+    expect(brain.pose.sit).toBe(1);
+  });
+
   it("walks from the lift to the guest chair and sits, then back into the lift", () => {
     const layout = layoutFor(CEO_LEVEL, 0);
     const brain = new AgentBrain("v", { layout, ...createClaims() }, null, false, mulberry32(2));
@@ -174,7 +188,7 @@ describe("an agent in a meeting", () => {
 });
 
 describe("the talk shot", () => {
-  it("holds the agent's face at the requested place across the window, over the user's left shoulder", () => {
+  it("holds the agent's face at the requested place across the window, close up from the user's left", () => {
     const hfov = 1.2;
     const vfov = 0.73;
     const out = { key: "", pos: new Vector3(), look: new Vector3() };
@@ -182,9 +196,10 @@ describe("the talk shot", () => {
     const face = { x: 0, y: 1.3, z: 2.4 };
     for (const ndc of [-0.6, -0.45, -0.3]) {
       talkShot(user, face, ndc, hfov, vfov, out);
-      // Behind the user and to their left (facing +z, left is +x).
-      expect(out.pos.z).toBeLessThan(user.z);
+      // To the user's left (facing +z, left is +x), short of the face, and close on it.
       expect(out.pos.x).toBeGreaterThan(user.x);
+      expect(out.pos.z).toBeLessThan(face.z);
+      expect(out.pos.distanceTo(new Vector3(face.x, face.y, face.z))).toBeLessThan(2.26);
       // The face's bearing from the view direction, flat: left of centre by the asked amount.
       const look = new Vector3().subVectors(out.look, out.pos).setY(0).normalize();
       const toFace = new Vector3(face.x - out.pos.x, 0, face.z - out.pos.z).normalize();

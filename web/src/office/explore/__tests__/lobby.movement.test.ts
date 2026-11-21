@@ -7,6 +7,7 @@ import { interiorSession } from "../../interior/interiorStore";
 import { isInteriorWalkable } from "../../interior/interiorWalkable";
 import { interiorWorld } from "../../interior/interiorWorld";
 import { interiorSlideWorld } from "../interiorObstacles";
+import { WALK_SPEED } from "../constants";
 import { createPlayer, stepPlayer, type World } from "../movement";
 
 type Step = { forward: number; right: number; run: boolean; jump: boolean; yaw: number; dt: number };
@@ -61,7 +62,9 @@ describe.each([
     const [wx, wz] = localToWorld(0, 18.5);
     const player = createPlayer(wx, wz, HQ.ry + Math.PI, world);
     // Facing -z in HQ-local space is world yaw HQ.ry + PI.
-    for (let i = 0; i < 600; i++) stepPlayer(player, { forward: 1, right: 0, run: false, jump: false }, 1 / 60, HQ.ry + Math.PI, world);
+    // About 14.4 m at walking pace (ten seconds of the old 1.45 m/s walk).
+    const frames = Math.round((14.4 / WALK_SPEED) * 60);
+    for (let i = 0; i < frames; i++) stepPlayer(player, { forward: 1, right: 0, run: false, jump: false }, 1 / 60, HQ.ry + Math.PI, world);
     const [lx, lz] = worldToLocal(player.x, player.z);
     expect(Math.abs(lx)).toBeLessThan(0.5);
     expect(lz).toBeLessThan(4.5);

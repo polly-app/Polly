@@ -52,10 +52,11 @@ export type DepartmentEvent =
   | { type: "job.state"; job: Job }
   | { type: "item.state"; item: Item }
   | { type: "note.added" | "note.updated"; note: Note }
+  | { type: "note.removed"; noteId: string; itemId: string }
   | { type: "render.progress"; progress: RenderProgress }
   | { type: "render.done"; itemId: string };
 
-const TYPES = new Set(["department.state", "department.removed", "job.state", "item.state", "note.added", "note.updated", "render.progress", "render.done"]);
+const TYPES = new Set(["department.state", "department.removed", "job.state", "item.state", "note.added", "note.updated", "note.removed", "render.progress", "render.done"]);
 
 /** The event, when it is one of the kit's and well formed; else null. */
 export function readDepartmentEvent(raw: { type: string } & Record<string, unknown>): DepartmentEvent | null {
@@ -65,6 +66,7 @@ export function readDepartmentEvent(raw: { type: string } & Record<string, unkno
   if (raw.type === "department.state") return has("department") ? (raw as unknown as DepartmentEvent) : null;
   if (raw.type === "job.state") return has("job") ? (raw as unknown as DepartmentEvent) : null;
   if (raw.type === "note.added" || raw.type === "note.updated") return has("note") ? (raw as unknown as DepartmentEvent) : null;
+  if (raw.type === "note.removed") return typeof raw.noteId === "string" ? (raw as unknown as DepartmentEvent) : null;
   if (raw.type === "render.done") return typeof raw.itemId === "string" ? (raw as unknown as DepartmentEvent) : null;
   if (raw.type === "render.progress") {
     const p = raw.progress as { itemId?: unknown; done?: unknown } | null;
@@ -98,6 +100,11 @@ export function reduce(data: DepartmentsData, e: DepartmentEvent): DepartmentsDa
     case "note.added":
     case "note.updated":
       return { ...data, notes: { ...data.notes, [e.note.id]: e.note } };
+    case "note.removed": {
+      if (!(e.noteId in data.notes)) return data;
+      const { [e.noteId]: _gone, ...notes } = data.notes;
+      return { ...data, notes };
+    }
     case "render.progress":
       return { ...data, progress: { ...data.progress, [e.progress.itemId]: e.progress } };
     case "render.done": {

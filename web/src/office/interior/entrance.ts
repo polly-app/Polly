@@ -6,10 +6,13 @@ import { ENTRANCE } from "./dimensions";
 export type Crossing = "enter" | "exit" | null;
 type Point = readonly [number, number];
 
-/** A doorway as the interior sees it: the threshold plane, the half width and the height above the lobby floor. */
-export type Doorway = { thresholdZ: number; halfWidth: number; height: number };
+/**
+ * A doorway as the interior sees it: the threshold plane, the half width, the height above the
+ * lobby floor, and the facade's front face (the tower footprint outdoors stops the body there).
+ */
+export type Doorway = { thresholdZ: number; halfWidth: number; height: number; facadeZ: number };
 
-const HQ_DOORWAY: Doorway = { thresholdZ: ENTRANCE.thresholdZ, halfWidth: ENTRANCE.halfWidth, height: ENTRANCE.height };
+const HQ_DOORWAY: Doorway = { thresholdZ: ENTRANCE.thresholdZ, halfWidth: ENTRANCE.halfWidth, height: ENTRANCE.height, facadeZ: ENTRANCE.facadeZ };
 
 /**
  * The front doorway of `b`: the HQ's, or a department tower's (its threshold at the vestibule's
@@ -19,7 +22,21 @@ const HQ_DOORWAY: Doorway = { thresholdZ: ENTRANCE.thresholdZ, halfWidth: ENTRAN
 export function doorwayOf(b: Building): Doorway | null {
   if (isHq(b)) return HQ_DOORWAY;
   const e = towerEntrance(b.lot);
-  return e ? { thresholdZ: e.thresholdZ, halfWidth: e.door.halfWidth, height: Infinity } : null;
+  return e ? { thresholdZ: e.thresholdZ, halfWidth: e.door.halfWidth, height: Infinity, facadeZ: e.facadeZ } : null;
+}
+
+/** How far inside the facade line the doorway strip reaches (the body stops short of it outdoors). */
+const DOORWAY_DEPTH = 0.5;
+
+/**
+ * Whether an outdoor player (not active) stands in the doorway strip of `door`: through the
+ * opening, past the threshold, short of the facade. Outdoors the strip is only reached by walking
+ * in, and the tower footprint stops the body at the facade, so a player there whose crossing was
+ * missed (the interior was still in another building) would be stuck. They go in instead.
+ */
+export function inDoorway(cur: Point, active: boolean, door: Doorway = HQ_DOORWAY): boolean {
+  if (active) return false;
+  return Math.abs(cur[0]) < door.halfWidth && cur[1] <= door.thresholdZ && cur[1] >= door.facadeZ - DOORWAY_DEPTH;
 }
 
 /**

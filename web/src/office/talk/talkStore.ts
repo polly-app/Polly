@@ -3,7 +3,8 @@
 // Phases of a conversation:
 //   in    the world dips to black (the user pressed E at an agent); nothing has moved yet
 //   on    both are seated, face to face, the agent's chat open on the tablet beside its face. A
-//         called-in agent (`arrival` "walk") is still on its way until `arrived`.
+//         called-in agent (`arrival` "call") appears beside the guest chair in a puff of dust and
+//         is still sitting down until `arrived`.
 //   out   the tablet goes down, the agent gets up and walks back to its desk, the user stands
 //   off   nothing
 //
@@ -29,8 +30,8 @@ export type TalkState = {
   /** The user's seat, and the agent's. */
   user: UserSeat | null;
   agent: Spot | null;
-  /** "cut": both are seated at once behind the dip to black. "walk": the agent walks in. */
-  arrival: "cut" | "walk";
+  /** "cut": both are seated at once behind the dip to black. "call": the agent appears beside its chair and sits. */
+  arrival: "cut" | "call";
   /** The agent has sat down: the conversation framing and the tablet follow. */
   arrived: boolean;
   /** The user sits at the desk on the top floor. */
@@ -74,10 +75,10 @@ export const talkStore = {
     return true;
   },
 
-  /** From the desk: calls someone in. They walk to the guest chair; the user stays seated. */
+  /** From the desk: calls someone in. They appear beside the guest chair and sit; the user stays seated. */
   call(r: Omit<TalkRequest, "user">): boolean {
     if (state.phase !== "off" || !state.desk) return false;
-    set({ phase: "on", agentId: r.agentId, chief: r.chief, level: r.level, user: null, agent: r.agent, arrival: "walk", arrived: false });
+    set({ phase: "on", agentId: r.agentId, chief: r.chief, level: r.level, user: null, agent: r.agent, arrival: "call", arrived: false });
     return true;
   },
 

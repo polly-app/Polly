@@ -84,7 +84,7 @@ export const FURNITURE_TRIANGLES: Record<FurnitureType, number> = {
   stool: 150,
   tallPlant: 200,
   wallScreen: 750,
-  whiteboard: 2700,
+  whiteboard: 3200, // the planning board: frame and castors, ~40 flat cards and strokes
   leatherSofa: 1900,
   loungeChair: 3000,
   guestChair: 3000,

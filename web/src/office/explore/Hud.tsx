@@ -1,14 +1,12 @@
 // Heads-up display over the 3D office. Kept to two places so the world stays the picture:
 //   - bottom left, the minimap (click or M for the full map);
 //   - bottom centre, one dock with everything you do from the world: the tablet (the main way
-//     to work), staff, the map, your character, the camera view and the keys (H).
+//     to work), the map, your character, the camera view and the keys (H).
 // Plus a short hint at the top when mouse look is lost. Panels opened from the dock (keys, the
 // character picker) sit just above it, one at a time.
 import { type ReactNode, useCallback, useEffect, useState } from "react";
 import "../ui/puffy.css";
 import "./hud.css";
-import { useAgentStore } from "../agents/agentStore";
-import { staffUi } from "../agents/staffUi";
 import { AvatarPanel } from "../characters/AvatarPanel";
 import { avatarById } from "../characters/catalog";
 import { Face } from "../hub/Face";
@@ -56,7 +54,6 @@ export function Hud() {
 
 function Dock({ mode, ready, popover, toggle }: { mode: Mode; ready: boolean; popover: Popover; toggle(p: Exclude<Popover, null>): void }) {
   const { data } = useHub();
-  const { connection, agents } = useAgentStore();
   const { user } = useCharacterState();
   const needs = data.approvals.length;
   const avatar = avatarById(user.avatar);
@@ -78,20 +75,6 @@ function Dock({ mode, ready, popover, toggle }: { mode: Mode; ready: boolean; po
         <span className="hud-dock-label">Tablet</span>
         {needs > 0 && <span className="hud-badge">{needs}</span>}
         <Key>Tab</Key>
-      </button>
-      <button
-        type="button"
-        className="hud-dock-btn"
-        tabIndex={-1}
-        title="Who works here"
-        onClick={(e) => {
-          staffUi.open();
-          blur(e);
-        }}
-      >
-        <PeopleIcon />
-        <span className="hud-dock-label">Staff</span>
-        {connection === "connected" && <span className="hud-dock-count">{agents.length}</span>}
       </button>
       <button
         type="button"
@@ -300,15 +283,6 @@ function TabletIcon() {
     <Icon>
       <rect x="4" y="3" width="16" height="18" rx="2.5" />
       <path d="M10 18h4" />
-    </Icon>
-  );
-}
-function PeopleIcon() {
-  return (
-    <Icon>
-      <circle cx="9" cy="8" r="3.2" />
-      <path d="M3.5 19c.6-3.2 2.9-5 5.5-5s4.9 1.8 5.5 5" />
-      <path d="M15.5 5.2a3 3 0 0 1 0 5.6M17.5 14.3c1.6.7 2.7 2.3 3 4.7" />
     </Icon>
   );
 }

@@ -1250,3 +1250,356 @@
     transition: none;
   }
 }
+
+/* --- Review tools: Select, Draw, Comment ------------------------------------------------------------ */
+.med-tools {
+  justify-self: start;
+  display: inline-flex;
+  gap: 2px;
+  padding: 3px;
+  border: 1px solid var(--med-line);
+  border-radius: 10px;
+  background: var(--med-panel);
+}
+.med-tools button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 30px;
+  min-width: 32px;
+  justify-content: center;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 7px;
+  background: none;
+  color: var(--pf-muted);
+  font: 600 12px var(--pf-font);
+  cursor: pointer;
+}
+.med-tools button:hover:not(:disabled) {
+  background: var(--med-well);
+  color: var(--med-ink);
+}
+.med-tools button[aria-pressed="true"] {
+  padding-right: 11px;
+  background: var(--med-ink);
+  color: var(--pf-card);
+}
+.med-tools button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.med-notes[data-tool="select"] {
+  cursor: default;
+}
+.med-notes[data-tool="draw"] {
+  cursor: crosshair;
+  touch-action: none;
+}
+.med-notes-svg {
+  position: absolute;
+  z-index: 1;
+  overflow: visible;
+  pointer-events: none;
+}
+.med-outline {
+  fill: color-mix(in srgb, var(--pf-accent) 8%, transparent);
+  stroke: var(--pf-accent);
+  stroke-width: 1.5px;
+  stroke-dasharray: 5 4;
+}
+.med-outline[data-hover] {
+  fill: color-mix(in srgb, var(--pf-accent) 12%, transparent);
+  stroke-dasharray: none;
+}
+.med-outline-label {
+  position: absolute;
+  z-index: 2;
+  padding: 2px 7px;
+  border-radius: 5px 5px 5px 0;
+  background: var(--pf-accent);
+  color: #fff;
+  font: 600 11px/16px var(--pf-font);
+  white-space: nowrap;
+  transform: translateY(-100%);
+  pointer-events: none;
+}
+.med-mark {
+  fill: none;
+  stroke: var(--pf-accent);
+  stroke-width: 3.5px;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  filter: drop-shadow(0 0 1.5px rgb(255 255 255 / 0.95));
+}
+.med-mark[data-state="dealt"] {
+  stroke: var(--pf-good);
+}
+.med-mark[data-state="not_dealt"] {
+  stroke: var(--pf-bad);
+}
+
+/* --- Notes list: change, remove, reopen, send ------------------------------------------------------- */
+.med-note-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  border-radius: 10px;
+}
+.med-note-row:hover,
+.med-note-row[data-focused] {
+  background: var(--med-well);
+}
+.med-note-row .med-note:hover {
+  background: none;
+}
+.med-note-actions {
+  display: flex;
+  gap: 2px;
+  padding: 6px 6px 0 0;
+  opacity: 0;
+  transition: opacity 0.12s;
+}
+.med-note-row:hover .med-note-actions,
+.med-note-row[data-focused] .med-note-actions,
+.med-note-actions.is-wide {
+  opacity: 1;
+}
+.med-note-actions .med-iconbtn {
+  width: 28px;
+  height: 28px;
+  border: 0;
+  background: none;
+}
+.med-note-actions .med-iconbtn:hover:not(:disabled) {
+  background: var(--med-panel);
+}
+.med-note-edit {
+  grid-column: 1 / -1;
+  display: grid;
+  gap: 8px;
+  padding: 0 8px 8px 38px;
+}
+.med-note-edit textarea {
+  width: 100%;
+  box-sizing: border-box;
+  resize: none;
+  padding: 8px 10px;
+  border: 1px solid color-mix(in srgb, var(--pf-accent) 50%, transparent);
+  border-radius: 9px;
+  background: var(--med-panel);
+  color: var(--med-ink);
+  font: 400 13px/1.45 var(--pf-font);
+}
+.med-note-edit textarea:focus {
+  outline: none;
+}
+.med-btn.is-small {
+  height: 28px;
+  padding: 0 10px;
+  gap: 6px;
+  font-size: 12px;
+}
+.med-send-all {
+  justify-content: center;
+  width: 100%;
+}
+
+/* --- Timeline: element tracks, stretches, hand edits, checks ---------------------------------------- */
+.med-tl-body {
+  max-height: 268px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+.med-tl-name.is-track {
+  font-size: 11.5px;
+}
+.med-tl-lane.is-track {
+  border-radius: 7px;
+}
+.med-tl-elwrap {
+  display: contents;
+}
+.med-tl-el,
+.med-tl-was {
+  position: absolute;
+  top: 3px;
+  bottom: 3px;
+  box-sizing: border-box;
+  border-radius: 6px;
+}
+.med-tl-el {
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 6px;
+  padding: 0 8px;
+  overflow: hidden;
+  border: 1px solid var(--med-line);
+  background: var(--med-panel);
+  box-shadow: 0 1px 2px color-mix(in srgb, var(--pf-ink) 6%, transparent);
+  color: var(--med-ink);
+  font-size: 11.5px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.med-tl-el[data-editable] {
+  cursor: grab;
+}
+.med-tl-el[data-editable]::before,
+.med-tl-el[data-editable]::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 7px;
+  cursor: ew-resize;
+}
+.med-tl-el[data-editable]::before {
+  left: 0;
+}
+.med-tl-el[data-editable]::after {
+  right: 0;
+}
+.med-tl-el[data-editable]:active {
+  cursor: grabbing;
+}
+.med-tl-el-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.med-tl-el[data-picked] {
+  border-color: var(--pf-accent);
+  box-shadow: 0 0 0 1.5px var(--pf-accent);
+}
+.med-tl-el[data-edited] {
+  border: 1.5px dashed var(--pf-accent);
+  background: color-mix(in srgb, var(--pf-accent) 9%, var(--pf-card));
+}
+.med-tl-el[data-deleted] {
+  border-style: dashed;
+  border-color: var(--pf-bad);
+  background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--pf-bad) 10%, var(--pf-card)) 0 6px, var(--pf-card) 6px 12px);
+  color: var(--pf-muted);
+}
+.med-tl-el[data-deleted] .med-tl-el-name {
+  text-decoration: line-through;
+}
+.med-tl-was {
+  border: 1px dashed color-mix(in srgb, var(--pf-ink) 22%, transparent);
+  pointer-events: none;
+}
+.med-tl-el-badge {
+  flex: none;
+  padding: 0 5px;
+  border-radius: 4px;
+  background: var(--pf-accent);
+  color: #fff;
+  font-size: 10px;
+  line-height: 16px;
+}
+.med-tl-cut {
+  position: absolute;
+  top: -3px;
+  bottom: -3px;
+  width: 2px;
+  margin-left: -1px;
+  background: var(--pf-accent);
+}
+.med-tl-ruler[data-range] {
+  cursor: crosshair;
+}
+.med-tl-band {
+  position: absolute;
+  bottom: 1px;
+  height: 4px;
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--pf-accent) 55%, transparent);
+  pointer-events: none;
+}
+.med-tl-band[data-state="dealt"] {
+  background: color-mix(in srgb, var(--pf-good) 55%, transparent);
+}
+.med-tl-band[data-state="not_dealt"] {
+  background: color-mix(in srgb, var(--pf-bad) 55%, transparent);
+}
+.med-tl-check {
+  position: absolute;
+  top: 3px;
+  z-index: 4;
+  display: grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  margin-left: -8px;
+  padding: 0;
+  border: 2px solid var(--pf-card);
+  border-radius: 4px;
+  background: var(--pf-warn);
+  color: #fff;
+  font: 800 10px var(--pf-font);
+  cursor: pointer;
+}
+.med-tl-check[data-severity="error"] {
+  background: var(--pf-bad);
+}
+.med-tl-marker[data-edit] {
+  border-radius: 5px;
+}
+.med-tl-range {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  z-index: 2;
+  border-inline: 1.5px solid var(--pf-accent);
+  background: color-mix(in srgb, var(--pf-accent) 10%, transparent);
+  pointer-events: none;
+}
+.med-tl-range b {
+  position: absolute;
+  top: 2px;
+  left: 4px;
+  padding: 0 6px;
+  border-radius: 4px;
+  background: var(--pf-accent);
+  color: #fff;
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 16px;
+  white-space: nowrap;
+}
+.med-tl-pick {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.med-tl-pick-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-right: 6px;
+  font-size: 12.5px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.med-tl-pick-name .med-quiet {
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+.med-tl-pick .med-seg button {
+  padding: 0 10px;
+}
+.med-note-tip {
+  margin-top: -2px;
+  font-size: 12px;
+}
+.med-tl-range.is-pending {
+  background: color-mix(in srgb, var(--pf-accent) 7%, transparent);
+  border-inline-style: dashed;
+}
+.med-note-actions.is-wide {
+  grid-column: 1 / -1;
+  padding: 0 8px 8px 38px;
+}

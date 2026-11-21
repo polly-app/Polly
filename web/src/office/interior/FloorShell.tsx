@@ -107,8 +107,9 @@ export function FloorShell({ plate, layout, theme, ceilingVisible = true }: Prop
   const features = useMemo(() => featureGeometry(layout), [layout]);
   const core = useMemo(() => layout.walkable.blockers.filter((b) => b.kind === "core"), [layout]);
   const patches = useMemo(() => patchGeometry(layout), [layout]);
-  const fixtures = useMemo(() => fixtureGeometry(layout, height), [layout, height]);
-  const rafts = useMemo(() => raftGeometry(layout, height), [layout, height]);
+  // A department tower's rafts and lights follow its own plate; the HQ's follow the level.
+  const fixtures = useMemo(() => fixtureGeometry(layout, height, hq ? undefined : plate), [layout, height, hq, plate]);
+  const rafts = useMemo(() => raftGeometry(layout, height, hq ? undefined : plate), [layout, height, hq, plate]);
   const soffit = useMemo(() => soffitGeometry(plate, height), [plate, height]);
   const columns = useMemo(() => columnGeometry(plate, height), [plate, height]);
   const clad = useMemo(() => coreCladding(plate, height, LEAF_H), [plate, height]);

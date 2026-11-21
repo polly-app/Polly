@@ -58,6 +58,34 @@ export function specialLabel(level: number): string | null {
   return level === AMENITY_LEVEL ? "Amenity" : level === CEO_LEVEL ? "CEO Office" : null;
 }
 
+/**
+ * What a lift display, a floor badge or a place line shows for a level. The CEO office and the
+ * Amenity floor are not numbered floors (they are there on demand, not stacked in order), so
+ * they show a short name instead of 27 and 26: "CEO" and "Amenity". Only for the HQ.
+ */
+export function levelMark(level: number): string {
+  if (isHq(currentBuilding())) {
+    if (level === CEO_LEVEL) return "CEO";
+    if (level === AMENITY_LEVEL) return "Amenity";
+  }
+  return level === 0 ? "L" : String(level);
+}
+
+/** The mark in a small floor badge (a round button, a map row): "L", "3", "CEO", "AM". */
+export function levelBadge(level: number): string {
+  if (isHq(currentBuilding()) && level === AMENITY_LEVEL) return "AM";
+  return levelMark(level);
+}
+
+/** "Floor 3", "the CEO Office", "the Amenity floor": a place in words. */
+export function levelPlace(level: number): string {
+  if (isHq(currentBuilding())) {
+    if (level === CEO_LEVEL) return "CEO Office";
+    if (level === AMENITY_LEVEL) return "Amenity";
+  }
+  return level === 0 ? "Lobby" : `Floor ${level}`;
+}
+
 /** The Floor_Key of each special level, matched by `KeyboardEvent.code`. */
 export const SPECIAL_KEY: Record<SpecialLevel, "KeyF" | "KeyP"> = { 26: "KeyF", 27: "KeyP" };
 

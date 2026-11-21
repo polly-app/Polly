@@ -16,6 +16,7 @@ from .models import (
     JobBody,
     JobFrom,
     NoteBody,
+    NoteChange,
     PlaceBody,
     SettingsBody,
     ToolCall,
@@ -256,15 +257,47 @@ def make_router(
 
     @router.post("/items/{item_id}/notes")
     async def add_note(item_id: str, body: NoteRequest) -> dict:
-        """A note at a moment and a spot. The backend makes the still (unless the editor sent
-        one) and finds the element from the render report; a new version is started."""
+        """A note at a moment (or over a stretch) and a spot, maybe with a drawing, a picked
+        element or a hand edit of the timeline. It only pins: nothing is sent until Send back.
+        The backend makes the still (unless the editor sent one, as with a drawing) and finds the
+        element from the render report."""
         try:
-            note = await notes.add(svc, item_id, body.text, body.at, body.x, body.y, body.still)
+            note = await notes.add(
+                svc, item_id, body.text, body.at, body.x, body.y, body.still,
+                to=body.to, element=body.element, marks=body.marks, edit=body.edit,
+            )
         except Refusal as r:
             raise HTTPException(400, r.line) from r
         except KitError as e:
             raise refuse(e) from e
         return wire(note)
+
+    @router.patch("/items/{item_id}/notes/{note_id}")
+    async def change_note(item_id: str, note_id: str, body: NoteChange) -> dict:
+        """New words for a note not yet sent back."""
+        try:
+            return wire(notes.change(svc, item_id, note_id, body.text))
+        except KitError as e:
+            raise refuse(e) from e
+
+    @router.delete("/items/{item_id}/notes/{note_id}")
+    async def remove_note(item_id: str, note_id: str) -> dict:
+        """Drops a note not yet sent back."""
+        try:
+            notes.remove(svc, item_id, note_id)
+        except KitError as e:
+            raise refuse(e) from e
+        return {"ok": True}
+
+    @router.post("/items/{item_id}/notes/{note_id}/reopen")
+    async def reopen_note(item_id: str, note_id: str) -> dict:
+        """Puts a note the maker marked back on the newest version, open."""
+        try:
+            return wire(await notes.reopen(svc, item_id, note_id))
+        except Refusal as r:
+            raise HTTPException(400, r.line) from r
+        except KitError as e:
+            raise refuse(e) from e
 
     @router.get("/items/{item_id}/notes")
     async def list_notes(item_id: str) -> list[dict]:

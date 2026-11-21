@@ -187,6 +187,23 @@ class JobInput(BaseModel):
     name: str = ""
 
 
+class NoteEdit(BaseModel):
+    """A change the user made by hand on the timeline, for the maker to apply to the composition:
+    split an element at the note's moment, delete it, move or trim it to a new start and end,
+    or set a media element's speed or volume. Times are seconds into the item."""
+
+    op: Literal["split", "delete", "move", "trim", "speed", "volume"]
+    # The composition element's id.
+    element: str = Field(min_length=1, max_length=120, pattern=r"^[A-Za-z_][\w:.-]*$")
+    # move and trim: the new start and end, and where it was before.
+    start: float | None = Field(default=None, ge=0)
+    end: float | None = Field(default=None, ge=0)
+    wasStart: float | None = Field(default=None, ge=0)
+    wasEnd: float | None = Field(default=None, ge=0)
+    # speed: playback rate (0.25..4); volume: 0..2 of the original.
+    value: float | None = Field(default=None, ge=0, le=4)
+
+
 class Note(BaseModel):
     """The user's feedback pinned to a moment and a spot of one item."""
 
@@ -197,8 +214,16 @@ class Note(BaseModel):
     # The spot, as 0..1 of the frame's width and height.
     x: float = Field(ge=0, le=1)
     y: float = Field(ge=0, le=1)
+    # The end of the stretch of time the note is about (marked on the timeline), or None.
+    to: float | None = None
     # The composition element there, from the render report, when known.
     element: str | None = None
+    # Strokes drawn over the picture, each a list of [x, y] points as 0..1 of the frame.
+    marks: list[list[list[float]]] = Field(default_factory=list)
+    # A change made by hand on the timeline, or None for words alone.
+    edit: NoteEdit | None = None
+    # The earlier note this one reopens (it was marked dealt with, but is not), or "".
+    reopens: str = ""
     # The frame's picture, a path inside the department's folder ("" when none could be made).
     still: str = ""
     text: str
@@ -344,8 +369,17 @@ class JobBody(BaseModel):
 class NoteBody(BaseModel):
     text: str = Field(min_length=1, max_length=2000)
     at: float | None = Field(default=None, ge=0)
+    to: float | None = Field(default=None, ge=0)
     x: float = Field(ge=0, le=1)
     y: float = Field(ge=0, le=1)
+    # The element the user picked with Select (checked against the render report).
+    element: str | None = Field(default=None, max_length=120)
+    marks: list[list[list[float]]] = Field(default_factory=list, max_length=24)
+    edit: NoteEdit | None = None
+
+
+class NoteChange(BaseModel):
+    text: str = Field(min_length=1, max_length=2000)
 
 
 class CommentBody(BaseModel):

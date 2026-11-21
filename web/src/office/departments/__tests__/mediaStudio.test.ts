@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { fromSnapshot, notesOf, readDepartmentEvent, reduce } from "../departmentState";
 import { analyse, loudnessWord } from "../editors/media";
-import { elementAt, fitted, markers, notesLine, notesNow, orderNotes, pinAt, sceneAt, spotAt } from "../editors/notes";
+import { editedClip, editLabel, elementAt, elementsAt, elementsUnder, fitted, isDraft, markers, marksBox, notesLine, notesNow, noteStateWord, orderNotes, pinAt, sceneAt, snapTime, spotAt, thin, tracksOf } from "../editors/notes";
 import { frameSrcAllowed, readSnapshot } from "../editors/sandboxFrame";
 import { mediaWall, screenAt } from "../interior/screenLayout";
 import type { Item, Note, RenderReport } from "../types";
@@ -117,6 +117,89 @@ describe("kinds of work", () => {
   });
 });
 
+describe("review tools and the timeline", () => {
+  const timed: RenderReport = {
+    width: 1000,
+    height: 500,
+    duration: 8,
+    fps: 30,
+    scenes: [
+      {
+        id: "intro",
+        from: 0,
+        to: 4,
+        title: "Intro",
+        elements: [
+          { id: "card", label: "Card", from: 0, to: 4, tag: "div", track: 1, box: [0, 0, 0.5, 0.5] },
+          // Sampled boxes (pixels) win over the one box, nearest moment first.
+          { id: "title", label: "Title", from: 1, to: 4, tag: "h1", track: 2, box: [0.9, 0.9, 0.05, 0.05], boxes: [{ at: 1, box: [100, 50, 200, 100] }, { at: 3, box: [500, 250, 200, 100] }] },
+        ],
+      },
+      { id: "end", from: 4, to: 8, title: "End", elements: [{ id: "logo", label: "Logo", from: 4, to: 8, tag: "img", track: 1, box: [0.4, 0.4, 0.2, 0.2] }] },
+    ],
+    elements: [
+      { id: "intro", label: "Intro", from: 0, to: 4, scene: true, track: 0 },
+      { id: "card", label: "Card", from: 0, to: 4, tag: "div", track: 1 },
+      { id: "title", label: "Title", from: 1, to: 4, tag: "h1", track: 2 },
+      { id: "logo", label: "Logo", from: 4, to: 8, tag: "img", track: 1 },
+      { id: "music", label: "Music", from: 0, to: 8, tag: "audio", track: null },
+    ],
+  };
+
+  it("finds what is on the picture at a moment, smallest first, so Select can cycle outwards", () => {
+    expect(elementsAt(timed, 0.5).map((e) => e.id)).toEqual(["card"]);
+    expect(elementsAt(timed, 1.2).find((e) => e.id === "title")?.box).toEqual([0.1, 0.1, 0.2, 0.2]);
+    expect(elementsAt(timed, 2.9).find((e) => e.id === "title")?.box).toEqual([0.5, 0.5, 0.2, 0.2]);
+    expect(elementsUnder(timed, 1.2, { x: 0.15, y: 0.15 }).map((e) => e.id)).toEqual(["title", "card"]);
+    expect(elementsUnder(timed, 5, { x: 0.5, y: 0.5 }).map((e) => e.id)).toEqual(["logo"]);
+    expect(elementsAt(null, 1)).toEqual([]);
+  });
+
+  it("keeps drawings small and knows the box around them", () => {
+    const line = thin([[0, 0], [0.001, 0.001], [0.01, 0], [0.0101, 0], [0.5, 0.5]]);
+    expect(line).toEqual([[0, 0], [0.01, 0], [0.5, 0.5]]);
+    const box = marksBox([[[0.2, 0.3], [0.4, 0.1]], [[0.5, 0.2]]])!;
+    [0.2, 0.1, 0.3, 0.2].forEach((v, i) => expect(box[i]).toBeCloseTo(v));
+    expect(marksBox([])).toBeNull();
+  });
+
+  it("lays the elements out as tracks and draws hand edits on their clips", () => {
+    const tracks = tracksOf(timed);
+    expect(tracks.map((t) => [t.track, t.clips.map((c) => c.id)])).toEqual([
+      [1, ["card", "logo"]],
+      [2, ["title"]],
+      // No track index: the first track where it does not overlap anything.
+      [3, ["music"]],
+    ]);
+    // An older report without `elements` is read from its scenes.
+    expect(tracksOf({ ...timed, elements: undefined }).flatMap((t) => t.clips.map((c) => c.id)).sort()).toEqual(["card", "logo", "title"]);
+    const title = tracks[1].clips[0];
+    const edits = [
+      note("m", { edit: { op: "move", element: "title", start: 2, end: 5 } }),
+      note("s", { at: 3, edit: { op: "split", element: "title" } }),
+      note("v", { edit: { op: "volume", element: "title", value: 0.5 } }),
+      note("other", { edit: { op: "delete", element: "logo" } }),
+    ];
+    expect(editedClip(title, edits)).toEqual({ from: 2, to: 5, deleted: false, cuts: [3], badge: "50%" });
+    expect(editedClip(tracks[0].clips[1], edits).deleted).toBe(true);
+    expect(editLabel({ op: "move", element: "title", start: 2, end: 5 }, 2, "Title")).toBe("Move Title to 0:02.0 – 0:05.0");
+    expect(editLabel({ op: "split", element: "title" }, 3.2, "Title")).toBe("Split Title at 0:03.2");
+    expect(editLabel({ op: "speed", element: "phone", value: 1.5 }, 0)).toBe("Play phone at 1.5× speed");
+    // Snapping: the nearest target within reach, else a tenth of a second.
+    expect(snapTime(2.04, [0, 2, 4], 0.1)).toBe(2);
+    expect(snapTime(2.34, [0, 2, 4], 0.1)).toBe(2.3);
+  });
+
+  it("keeps edits and stretches off the picture and says where a note stands", () => {
+    const list = [note("spot", { at: 2 }), note("edit", { at: 2, edit: { op: "delete", element: "a" } }), note("stretch", { at: 2, to: 4 })];
+    expect(notesNow(list, 2).map((n) => n.id)).toEqual(["spot"]);
+    expect(noteStateWord(note("a", { versionId: "v2" }))).toBe("Sent");
+    expect(noteStateWord(note("a", { state: "dealt", versionId: "v2" }))).toBe("Dealt with");
+    expect(isDraft(note("a"))).toBe(true);
+    expect(isDraft(note("a", { versionId: "v2" }))).toBe(false);
+  });
+});
+
 describe("notes and renders in the page's data", () => {
   it("takes note and progress events, and drops progress when the render ends", () => {
     expect(readDepartmentEvent({ type: "note.added" })).toBeNull();
@@ -130,6 +213,11 @@ describe("notes and renders in the page's data", () => {
       ["n1", "dealt"],
       ["n2", "open"],
     ]);
+    expect(readDepartmentEvent({ type: "note.removed" })).toBeNull();
+    const removed = readDepartmentEvent({ type: "note.removed", noteId: "n2", itemId: "c" });
+    expect(removed).not.toBeNull();
+    data = reduce(data, removed!);
+    expect(notesOf(data, "c").map((n) => n.id)).toEqual(["n1"]);
     data = reduce(data, { type: "render.progress", progress: { itemId: "c", done: 0.3, stage: "render" } });
     expect(data.progress.c.done).toBe(0.3);
     data = reduce(data, { type: "item.state", item: item("c", { state: "review" }) });

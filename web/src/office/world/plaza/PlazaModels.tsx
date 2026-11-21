@@ -13,7 +13,8 @@
 import { useLoader } from "@react-three/fiber";
 import { useEffect, useMemo } from "react";
 import { BoxGeometry, BufferAttribute, type BufferGeometry, Mesh, type MeshStandardMaterial, Vector3 } from "three";
-import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
+import { AssetGLTFLoader, optimizedUrl } from "../../characters/loaders";
+import { floatCopy } from "../../interior/modelKit";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { addCollider } from "../colliders";
 import { singleUnits } from "../cull/chunks";
@@ -36,7 +37,8 @@ function partsOf(scene: { updateMatrixWorld: (force?: boolean) => void; traverse
   const out: { geometry: BufferGeometry; material: MeshStandardMaterial }[] = [];
   scene.traverse((o) => {
     if (!(o instanceof Mesh)) return;
-    out.push({ geometry: (o.geometry as BufferGeometry).clone().applyMatrix4(o.matrixWorld), material: o.material as MeshStandardMaterial });
+    // Float first: the optimized file stores positions as quantised integers, which would clamp.
+    out.push({ geometry: floatCopy(o.geometry as BufferGeometry).applyMatrix4(o.matrixWorld), material: o.material as MeshStandardMaterial });
   });
   return out;
 }
@@ -87,7 +89,7 @@ function fountainMesh(parts: { geometry: BufferGeometry }[], items: ModelInstanc
 }
 
 export function PlazaModels({ models }: { models: ModelInstance[] }) {
-  const [benchGltf, fountainGltf] = useLoader(GLTFLoader, [BASE + "bench.glb", BASE + "fountain.glb"]);
+  const [benchGltf, fountainGltf] = useLoader(AssetGLTFLoader, [optimizedUrl(BASE + "bench.glb"), optimizedUrl(BASE + "fountain.glb")]);
   const benches = useMemo(() => models.filter((m) => m.kind === "bench"), [models]);
   const fountains = useMemo(() => models.filter((m) => m.kind === "fountain"), [models]);
 

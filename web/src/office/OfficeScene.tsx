@@ -1,3 +1,4 @@
+import { AgentsFullScreen, OfficeHint } from "./interior/AgentsFullScreen";
 import { OrbitControls } from "@react-three/drei";
 import { Canvas, useFrame } from "@react-three/fiber";
 import { type ComponentRef, lazy, Suspense, useEffect, useRef, useState } from "react";
@@ -229,6 +230,8 @@ export function OfficeScene() {
         <TeamsPanel />
         <MapOverlay />
         <DepartmentHint />
+        <OfficeHint />
+        <AgentsFullScreen />
         <PresenceChip />
         <VoiceRuntime />
         <MicControls />

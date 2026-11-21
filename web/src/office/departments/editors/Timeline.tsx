@@ -1,15 +1,20 @@
-// The Video editor's timeline, full width under the preview. View only: tracks for the scenes (from
-// the render report), the picture (a strip of frames), the sound (its waveform) and the notes (as
-// numbered markers on the ruler), with the playhead across them all. Click or drag to move the
-// playhead; zoom to see more of each second.
+// The Video editor's timeline, full width under the preview: the scenes (from the render report),
+// one track per layer of the composition's elements, the picture (a strip of frames), the sound
+// (its waveform), and on the ruler the notes (numbered markers, a band for a stretch) and the
+// engine's check findings. Click or drag to move the playhead; zoom to see more of each second.
+//
+// Nothing here changes the video itself. Dragging on the ruler marks a stretch for a note;
+// dragging a clip moves it (or, by its ends, trims it), and the selected clip's bar offers Note,
+// Split at the playhead, Speed and Volume (video and audio) and Delete. Each hand edit is kept as a
+// note for the maker and drawn on its clip until it is sent back.
 
 import { useEffect, useRef, useState } from "react";
 import { readDemoVideo } from "../demo";
 import { demoFrameStill, demoVideoReport } from "../demoMedia";
-import type { Item, Note, RenderReport } from "../types";
+import type { Item, Note, NoteEdit, RenderReport } from "../types";
 import { clock } from "../work";
-import { Icon } from "./icons";
-import { markers, orderNotes } from "./notes";
+import { Icon, type IconName } from "./icons";
+import { type Clip, editedClip, markers, orderNotes, snapTime, type Track } from "./notes";
 
 const FRAMES = 12;
 
@@ -57,6 +62,17 @@ function useFilmstrip(url: string | null, duration: number): string[] {
   return frames;
 }
 
+const TAG_ICON: Record<string, IconName> = { video: "film", audio: "volume", img: "poster", picture: "poster", canvas: "poster", svg: "poster" };
+const SPEEDS = [0.5, 0.75, 1.25, 1.5, 2];
+const VOLUMES = [0, 0.25, 0.5, 0.75, 1.5];
+/** How close (px) a dragged edge comes to a target before it snaps. */
+const SNAP_PX = 8;
+/** How close (px) to a clip's end a drag trims instead of moving. */
+const EDGE_PX = 7;
+
+type Drag = { id: string; mode: "move" | "start" | "end"; x0: number; from: number; to: number; was: { from: number; to: number }; moved: boolean };
+type Range = { x0: number; t0: number; from: number; to: number; on: boolean };
+
 export function Timeline(props: {
   item: Item;
   url: string | null;
@@ -69,12 +85,33 @@ export function Timeline(props: {
   loop: { from: number; to: number } | null;
   onSeek(t: number): void;
   onPickNote(note: Note): void;
+  /** The composition's elements as tracks, and the hand edits not yet sent back. */
+  tracks?: Track[];
+  edits?: readonly Note[];
+  /** Whether hand edits and stretches can be made (the newest version, ready). */
+  canNote?: boolean;
+  picked?: string | null;
+  onPickClip?(id: string | null): void;
+  labelOf?(id: string): string;
+  /** A stretch marked on the ruler. */
+  onRange?(from: number, to: number): void;
+  /** A note on a clip, over its stretch. */
+  onClipNote?(clip: Clip): void;
+  onEdit?(edit: NoteEdit, at: number | null): void;
+  /** The stretch of the note being written, drawn on the ruler. */
+  pendingRange?: { from: number; to: number } | null;
 }) {
   const { duration, time, report, peaks, notes } = props;
+  const tracks = props.tracks ?? [];
+  const edits = props.edits ?? [];
   const [zoom, setZoom] = useState(1);
+  const [drag, setDrag] = useState<Drag | null>(null);
+  const [range, setRange] = useState<Range | null>(null);
+  const [menu, setMenu] = useState<"speed" | "volume" | null>(null);
   const lanes = useRef<HTMLDivElement>(null);
   const dragging = useRef(false);
   const frames = useFilmstrip(props.url, duration);
+  const width = () => lanes.current?.getBoundingClientRect().width ?? 1;
   const at = (clientX: number) => {
     const r = lanes.current?.getBoundingClientRect();
     if (!r || !(duration > 0)) return 0;
@@ -85,7 +122,12 @@ export function Timeline(props: {
   const scenes = report?.scenes.length ? report.scenes : duration > 0 ? [{ from: 0, to: duration, title: "Whole video", elements: [] }] : [];
   const step = tickStep(duration / zoom);
   const ticks = duration > 0 ? Array.from({ length: Math.floor(duration / step) + 1 }, (_, i) => i * step) : [];
+  const clips = tracks.flatMap((t) => t.clips);
+  const picked = clips.find((c) => c.id === props.picked) ?? null;
+  const checks = (report?.checks ?? []).filter((c) => c.at != null && c.severity !== "info");
+  const rows = ["22px", "30px", ...tracks.map(() => "28px"), "40px", "30px"].join(" ");
 
+  useEffect(() => setMenu(null), [props.picked]);
   // Keep the playhead in view while zoomed.
   useEffect(() => {
     const scroller = lanes.current?.parentElement;
@@ -94,13 +136,120 @@ export function Timeline(props: {
     if (x < scroller.scrollLeft + 40 || x > scroller.scrollLeft + scroller.clientWidth - 40) scroller.scrollLeft = x - scroller.clientWidth / 2;
   }, [time, zoom, duration]);
 
+  /** A dragged time, snapped to the playhead, the ends, scene and other clips' edges. */
+  const snap = (t: number, id: string) => {
+    const targets = [0, duration, time, ...scenes.flatMap((s) => [s.from, s.to]), ...clips.filter((c) => c.id !== id).flatMap((c) => [c.from, c.to])];
+    return Math.max(0, Math.min(duration, snapTime(t, targets, (SNAP_PX / width()) * duration)));
+  };
+  const startClip = (e: React.PointerEvent, clip: Clip, shown: { from: number; to: number }) => {
+    e.stopPropagation();
+    props.onPickClip?.(clip.id);
+    if (!props.canNote || !(duration > 0)) return;
+    const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
+    const mode = e.clientX - r.left < EDGE_PX ? "start" : r.right - e.clientX < EDGE_PX ? "end" : "move";
+    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+    setDrag({ id: clip.id, mode, x0: e.clientX, from: shown.from, to: shown.to, was: { from: clip.from, to: clip.to }, moved: false });
+  };
+  const moveClip = (e: React.PointerEvent) => {
+    if (!drag) return;
+    const dt = ((e.clientX - drag.x0) / width()) * duration;
+    const moved = drag.moved || Math.abs(e.clientX - drag.x0) > 3;
+    if (!moved) return;
+    const base = editedClip({ ...drag.was, id: drag.id, label: "", tag: "" }, edits);
+    const length = base.to - base.from;
+    let { from, to } = base;
+    if (drag.mode === "move") {
+      from = snap(base.from + dt, drag.id);
+      // Snap whichever end lands closer to a target.
+      const end = snap(base.to + dt, drag.id);
+      if (Math.abs(end - (base.to + dt)) < Math.abs(from - (base.from + dt))) from = end - length;
+      from = Math.max(0, Math.min(duration - length, from));
+      to = from + length;
+    } else if (drag.mode === "start") from = Math.min(snap(base.from + dt, drag.id), base.to - 0.1);
+    else to = Math.max(snap(base.to + dt, drag.id), base.from + 0.1);
+    setDrag({ ...drag, from, to, moved: true });
+  };
+  const endClip = () => {
+    if (!drag) return;
+    setDrag(null);
+    const base = editedClip({ ...drag.was, id: drag.id, label: "", tag: "" }, edits);
+    if (!drag.moved || (Math.abs(drag.from - base.from) < 0.05 && Math.abs(drag.to - base.to) < 0.05)) return;
+    const r = (v: number) => Math.round(v * 100) / 100;
+    props.onEdit?.({ op: drag.mode === "move" ? "move" : "trim", element: drag.id, start: r(drag.from), end: r(drag.to), wasStart: r(drag.was.from), wasEnd: r(drag.was.to) }, r(drag.from));
+  };
+
+  const label = (id: string) => props.labelOf?.(id) ?? id;
+  const pickedShown = picked ? editedClip(picked, edits) : null;
+  const media = picked && (picked.tag === "video" || picked.tag === "audio");
+  const canSplit = !!picked && !!pickedShown && time > pickedShown.from + 0.05 && time < pickedShown.to - 0.05;
+
   return (
     <section className="med-card med-track" aria-label="Timeline">
       <header className="med-tl-bar">
-        <span className="med-quiet">
-          {scenes.length} {scenes.length === 1 ? "scene" : "scenes"} · {clock(duration)}
-          {notes.length > 0 && ` · ${notes.length} ${notes.length === 1 ? "note" : "notes"}`}
-        </span>
+        {picked && pickedShown ? (
+          <span className="med-tl-pick" role="toolbar" aria-label={`${label(picked.id)}: clip actions`}>
+            <span className="med-tl-pick-name">
+              <Icon name={TAG_ICON[picked.tag] ?? "layers"} size={14} />
+              {label(picked.id)}
+              <span className="med-quiet">
+                {clock(pickedShown.from, true)} – {clock(pickedShown.to, true)}
+              </span>
+            </span>
+            {menu ? (
+              <span className="med-seg" role="group" aria-label={menu === "speed" ? "Speed" : "Volume"}>
+                {(menu === "speed" ? SPEEDS : VOLUMES).map((v) => (
+                  <button
+                    key={v}
+                    type="button"
+                    tabIndex={-1}
+                    onClick={() => {
+                      setMenu(null);
+                      props.onEdit?.({ op: menu, element: picked.id, value: v }, pickedShown.from);
+                    }}
+                  >
+                    {menu === "speed" ? `${v}×` : `${Math.round(v * 100)}%`}
+                  </button>
+                ))}
+                <button type="button" tabIndex={-1} aria-label="Close" onClick={() => setMenu(null)}>
+                  <Icon name="close" size={14} />
+                </button>
+              </span>
+            ) : (
+              props.canNote && (
+                <>
+                  <button type="button" tabIndex={-1} className="med-btn is-small" onClick={() => props.onClipNote?.(picked)} title="A note on this element over its time">
+                    <Icon name="note" size={14} /> Note
+                  </button>
+                  <button type="button" tabIndex={-1} className="med-btn is-small" disabled={!canSplit} onClick={() => props.onEdit?.({ op: "split", element: picked.id }, Math.round(time * 100) / 100)} title="Split at the playhead">
+                    <Icon name="scissors" size={14} /> Split
+                  </button>
+                  {media && (
+                    <>
+                      <button type="button" tabIndex={-1} className="med-btn is-small" onClick={() => setMenu("speed")}>
+                        <Icon name="gauge" size={14} /> Speed
+                      </button>
+                      <button type="button" tabIndex={-1} className="med-btn is-small" onClick={() => setMenu("volume")}>
+                        <Icon name="volume" size={14} /> Volume
+                      </button>
+                    </>
+                  )}
+                  <button type="button" tabIndex={-1} className="med-btn is-small" disabled={pickedShown.deleted} onClick={() => props.onEdit?.({ op: "delete", element: picked.id }, pickedShown.from)}>
+                    <Icon name="trash" size={14} /> Delete
+                  </button>
+                </>
+              )
+            )}
+            <button type="button" tabIndex={-1} className="med-iconbtn" aria-label="Done with this clip" onClick={() => props.onPickClip?.(null)}>
+              <Icon name="close" />
+            </button>
+          </span>
+        ) : (
+          <span className="med-quiet">
+            {scenes.length} {scenes.length === 1 ? "scene" : "scenes"} · {clock(duration)}
+            {notes.length > 0 && ` · ${notes.length} ${notes.length === 1 ? "note" : "notes"}`}
+            {props.canNote && " · drag on the ruler to mark a stretch, drag a clip to move or trim it"}
+          </span>
+        )}
         <span className="med-spacer" />
         <button type="button" tabIndex={-1} className="med-iconbtn" aria-label="Zoom out" onClick={() => setZoom((z) => Math.max(1, z / 1.5))} disabled={zoom <= 1}>
           <Icon name="zoomOut" />
@@ -111,12 +260,18 @@ export function Timeline(props: {
         </button>
       </header>
       <div className="med-tl-body">
-        <div className="med-tl-names">
+        <div className="med-tl-names" style={{ gridTemplateRows: rows }}>
           <div className="med-tl-name is-ruler" />
           <div className="med-tl-name">
             <Icon name="scene" />
             <span>Scenes</span>
           </div>
+          {tracks.map((t, i) => (
+            <div key={t.track} className="med-tl-name is-track">
+              <Icon name={TAG_ICON[t.clips[0]?.tag ?? ""] ?? "layers"} />
+              <span>Track {i + 1}</span>
+            </div>
+          ))}
           <div className="med-tl-name">
             <Icon name="film" />
             <span>Picture</span>
@@ -130,22 +285,59 @@ export function Timeline(props: {
           <div
             ref={lanes}
             className="med-tl-lanes"
-            style={{ width: `${zoom * 100}%` }}
+            style={{ width: `${zoom * 100}%`, gridTemplateRows: rows }}
             onPointerDown={(e) => {
-              if ((e.target as HTMLElement).closest(".med-tl-marker")) return;
-              dragging.current = true;
+              const target = e.target as HTMLElement;
+              if (target.closest(".med-tl-marker, .med-tl-check")) return;
               (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+              if (target.closest(".med-tl-ruler") && props.canNote) {
+                const t = at(e.clientX);
+                setRange({ x0: e.clientX, t0: t, from: t, to: t, on: false });
+                props.onSeek(t);
+                return;
+              }
+              if (!target.closest(".med-tl-el")) props.onPickClip?.(null);
+              dragging.current = true;
               props.onSeek(at(e.clientX));
             }}
-            onPointerMove={(e) => dragging.current && props.onSeek(at(e.clientX))}
-            onPointerUp={() => (dragging.current = false)}
-            onPointerCancel={() => (dragging.current = false)}
+            onPointerMove={(e) => {
+              if (range) {
+                const on = range.on || Math.abs(e.clientX - range.x0) > 4;
+                const t = at(e.clientX);
+                setRange({ ...range, on, from: Math.min(range.t0, t), to: Math.max(range.t0, t) });
+                if (!on) return;
+                props.onSeek(t);
+                return;
+              }
+              if (dragging.current) props.onSeek(at(e.clientX));
+            }}
+            onPointerUp={() => {
+              dragging.current = false;
+              if (range) {
+                setRange(null);
+                if (range.on && range.to - range.from >= 0.1) props.onRange?.(Math.round(range.from * 100) / 100, Math.round(range.to * 100) / 100);
+              }
+            }}
+            onPointerCancel={() => {
+              dragging.current = false;
+              setRange(null);
+            }}
           >
-            <div className="med-tl-ruler">
+            <div className="med-tl-ruler" data-range={props.canNote || undefined}>
               {ticks.map((t) => (
                 <span key={t} style={{ left: pct(t) }}>
                   {clock(t)}
                 </span>
+              ))}
+              {notes
+                .filter((n) => n.at !== null && n.to != null)
+                .map((n) => (
+                  <i key={`band-${n.id}`} className="med-tl-band" data-state={n.state} style={{ left: pct(n.at as number), width: pct((n.to as number) - (n.at as number)) }} aria-hidden />
+                ))}
+              {checks.map((c, i) => (
+                <button key={`check-${i}`} type="button" tabIndex={-1} className="med-tl-check" data-severity={c.severity} style={{ left: pct(c.at as number) }} title={`${c.why}${c.hint ? ` ${c.hint}` : ""}`} aria-label={`Check at ${clock(c.at as number, true)}: ${c.why}`} onClick={() => props.onSeek(c.at as number)}>
+                  !
+                </button>
               ))}
               {markers(notes, duration).map(({ note, left }) => (
                 <button
@@ -154,6 +346,7 @@ export function Timeline(props: {
                   tabIndex={-1}
                   className="med-tl-marker"
                   data-state={note.state}
+                  data-edit={note.edit ? true : undefined}
                   style={{ left: `${left * 100}%` }}
                   title={`${clock(note.at ?? 0, true)}: ${note.text}`}
                   onClick={() => props.onPickNote(note)}
@@ -170,6 +363,42 @@ export function Timeline(props: {
                 </span>
               ))}
             </div>
+            {tracks.map((t) => (
+              <div key={t.track} className="med-tl-lane is-track">
+                {t.clips.map((clip) => {
+                  const shown = editedClip(clip, edits);
+                  const live = drag?.id === clip.id && drag.moved ? { from: drag.from, to: drag.to } : shown;
+                  const changed = Math.abs(live.from - clip.from) > 0.01 || Math.abs(live.to - clip.to) > 0.01;
+                  return (
+                    <span key={clip.id} className="med-tl-elwrap">
+                      {changed && <span className="med-tl-was" style={{ left: pct(clip.from), width: pct(clip.to - clip.from) }} aria-hidden />}
+                      <span
+                        className="med-tl-el"
+                        data-picked={props.picked === clip.id || undefined}
+                        data-edited={changed || shown.badge || shown.cuts.length ? true : undefined}
+                        data-deleted={shown.deleted || undefined}
+                        data-editable={props.canNote || undefined}
+                        style={{ left: pct(live.from), width: pct(Math.max(0, live.to - live.from)) }}
+                        title={`${label(clip.id)}, ${clock(live.from, true)} to ${clock(live.to, true)}`}
+                        onPointerDown={(e) => startClip(e, clip, shown)}
+                        onPointerMove={moveClip}
+                        onPointerUp={(e) => {
+                          e.stopPropagation();
+                          endClip();
+                        }}
+                        onPointerCancel={() => setDrag(null)}
+                      >
+                        <span className="med-tl-el-name">{label(clip.id)}</span>
+                        {shown.badge && <span className="med-tl-el-badge">{shown.badge}</span>}
+                        {shown.cuts.map((c) => (
+                          <i key={c} className="med-tl-cut" style={{ left: `${((c - live.from) / Math.max(0.001, live.to - live.from)) * 100}%` }} aria-hidden />
+                        ))}
+                      </span>
+                    </span>
+                  );
+                })}
+              </div>
+            ))}
             <div className="med-tl-lane is-picture">
               <span className="med-tl-strip">
                 {frames.map((f, i) => (
@@ -187,6 +416,14 @@ export function Timeline(props: {
               )}
             </div>
             {props.loop && <span className="med-tl-loop" style={{ left: pct(props.loop.from), width: pct(props.loop.to - props.loop.from) }} aria-hidden />}
+            {props.pendingRange && !range?.on && <span className="med-tl-range is-pending" style={{ left: pct(props.pendingRange.from), width: pct(props.pendingRange.to - props.pendingRange.from) }} aria-hidden />}
+            {range?.on && (
+              <span className="med-tl-range" style={{ left: pct(range.from), width: pct(range.to - range.from) }} aria-hidden>
+                <b>
+                  {clock(range.from, true)} – {clock(range.to, true)}
+                </b>
+              </span>
+            )}
             <span className="med-tl-head" style={{ left: pct(time) }} aria-hidden />
           </div>
         </div>

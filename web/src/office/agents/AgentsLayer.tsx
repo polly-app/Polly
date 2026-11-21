@@ -1,6 +1,6 @@
-// The flat screens of the agents feature, as one DOM layer over the office: the staff panel (opened
-// from the HUD's dock) and the chat screen. While one is open the keyboard and the mouse belong to it: the
-// player does not walk, mouse look is released, and Esc closes it.
+// The flat screens of the agents feature, as one DOM layer over the office: the chat screen and the
+// hint for the desk tablet nearby. While the chat is open the keyboard and the mouse belong to it:
+// the player does not walk, mouse look is released, and Esc closes it.
 
 import { useEffect } from "react";
 import { armMouseLook, exploreInput, onShortcut, releaseMouse } from "../explore/input";
@@ -8,8 +8,6 @@ import { useTheme } from "../interior/themeStore";
 import { agentStore, useAgentStore } from "./agentStore";
 import { ChatScreen } from "./ChatScreen";
 import { connectRoster } from "./rosterSync";
-import { StaffPanel } from "./StaffPanel";
-import { staffUi, useStaffOpen } from "./staffUi";
 import { useNearTablet } from "./tabletAnchors";
 import { tabletFocus, useTabletFocus } from "./tabletFocus";
 import "../ui/puffy.css";
@@ -24,10 +22,8 @@ export function AgentsLayer() {
   const theme = useTheme();
   const focus = useTabletFocus();
   const { agents } = useAgentStore();
-  const staff = useStaffOpen();
-  const setStaff = (v: boolean) => (v ? staffUi.open() : staffUi.close());
   const chatOpen = focus.phase !== "closed";
-  const open = staff || chatOpen;
+  const open = chatOpen;
   // The desk tablet the walking player stands next to: E opens it.
   const near = useNearTablet();
   const nearAgent = agents.find((a) => a.id === near);
@@ -47,7 +43,7 @@ export function AgentsLayer() {
     };
   }, []);
 
-  // While a flat screen is open, the world gets no keys and no mouse look.
+  // While the chat is open, the world gets no keys and no mouse look.
   useEffect(() => {
     if (!open) return;
     exploreInput.suspended = true;
@@ -57,8 +53,7 @@ export function AgentsLayer() {
       if (e.code === "Escape") {
         e.preventDefault();
         e.stopPropagation();
-        if (tabletFocus.get().phase !== "closed") tabletFocus.close();
-        else setStaff(false);
+        tabletFocus.close();
         return;
       }
       // Keys typed outside a text field must not reach the world's shortcuts (C, H, WASD).
@@ -77,11 +72,6 @@ export function AgentsLayer() {
       {!open && nearAgent && (
         <div className="tablet-hint">
           <kbd>E</kbd> Open {nearAgent.name}'s tablet
-        </div>
-      )}
-      {staff && !chatOpen && (
-        <div className="agents-scrim" onPointerDown={(e) => e.target === e.currentTarget && setStaff(false)}>
-          <StaffPanel onClose={() => setStaff(false)} />
         </div>
       )}
       {chatOpen && focus.agentId && (

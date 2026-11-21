@@ -135,10 +135,9 @@ function studioFurniture(b: Building, level: number): { items: Placement[]; desk
   put(o, "fridge", kx + 0.1, -5.95, 1, "common");
   for (const z of [-3.5, -4.6]) put(o, "stool", kx + 1.0, z, 3, "common");
 
-  // Back right, behind the pod: reference shelves on the side glass, a printer, a plant by the pod.
+  // Back right, behind the pod: reference shelves on the side glass, a plant by the pod.
   const bx = h - 0.85;
   for (const z of [-3.6, -4.9]) put(o, "bookcase", bx, z, 3, "studio");
-  put(o, "kiosk", podX - 0.2, -4.5, 0, "studio");
   put(o, "plant", podX + 2.6, -2.4, 0, "studio");
 
   // Toward the front glass, either side of the shared table: a reading chair and a side table.
@@ -171,8 +170,6 @@ function lobbyFurniture(b: Building): { items: Placement[]; features: Feature[] 
   put(o, "monitor", rx, 2.43, 2, "reception");
   put(o, "credenza", rx, 0.95, 0, "reception");
   for (const dx of [-0.7, 0.7]) put(o, "guestChair", rx + dx, 4.0, 2, "reception");
-  // A directory stand by the walk in.
-  put(o, "kiosk", -2.7, 4.6, 0, "common");
   // The lounge on the right.
   const lx = 5.0 + s * 0.5;
   put(o, f.rug, lx, 2.4, 0, "lounge");

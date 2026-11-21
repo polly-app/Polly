@@ -4,8 +4,10 @@
      "duration": 15, "fps": 30,
      "scenes": [{"id": "intro", "title": "Intro", "from": 0, "to": 4,
                  "elements": [{"id": "title", "label": "title", "from": 0, "to": 4,
+                               "tag": "h1", "track": 1,
                                "box": [x, y, w, h] as 0..1 of the frame, or null,
                                "boxes": [{"at": 2, "box": [x, y, w, h] in pixels}]}]}],
+     "elements": [{"id", "label", "from", "to", "tag", "track", "scene"}],
      "checks": [{"code", "why", "hint", "severity", "element", "at"}],
      "sound": {"lufs": -15.2, "words": "good", "beats": [...], "bpm": 120} | null}
 
@@ -21,14 +23,21 @@ from .port import AudioFacts, Finding, Layout
 FPS = 30
 
 
-def _element(eid: str, start: float, to: float, samples: list[dict], width: int, height: int, label: str = "") -> dict:
+def _element(
+    eid: str, start: float, to: float, samples: list[dict], width: int, height: int, label: str = "",
+    tag: str = "", track: float | None = None,
+) -> dict:
     """One element of a scene: its pixel boxes over time, and one box as 0..1 of the frame (the
-    first sample) for editors that draw it."""
+    first sample) for editors that draw it. `tag` is its HTML tag (video, audio, img, h1...) and
+    `track` its `data-track-index`, for the editor's timeline."""
     box = None
     if samples and width and height:
         x, y, w, h = samples[0]["box"]
         box = [round(x / width, 4), round(y / height, 4), round(w / width, 4), round(h / height, 4)]
-    return {"id": eid, "label": label or eid, "from": start, "to": to, "box": box, "boxes": samples}
+    return {
+        "id": eid, "label": label or eid, "from": start, "to": to, "tag": tag,
+        "track": int(track) if track is not None else None, "box": box, "boxes": samples,
+    }
 
 
 def _timed(html: str, seconds: float) -> list[dict]:
@@ -51,6 +60,8 @@ def _timed(html: str, seconds: float) -> list[dict]:
                 "scene": "data-scene" in tag.attrs or "scene" in tag.attrs.get("class", "").split(),
                 "title": tag.attrs.get("data-title") or tag.attrs.get("data-scene") or eid,
                 "label": tag.attrs.get("data-label") or tag.attrs.get("aria-label") or eid,
+                "tag": tag.name,
+                "track": number(tag.attrs.get("data-track-index")),
             }
         )
     return rows
@@ -81,7 +92,7 @@ def build(
     out_scenes = []
     for scene in scenes:
         elements = [
-            _element(t["id"], t["from"], t["to"], boxes.get(t["id"], []), width, height, t["label"])
+            _element(t["id"], t["from"], t["to"], boxes.get(t["id"], []), width, height, t["label"], t["tag"], t["track"])
             for t in timed
             if not t["scene"] and t["from"] < max(scene["to"], scene["from"] + 1e-6) and t["to"] > scene["from"]
         ]
@@ -100,6 +111,12 @@ def build(
         "duration": length,
         "fps": FPS,
         "scenes": out_scenes,
+        # Every timed element once, scenes included, for the editor's timeline tracks.
+        "elements": [
+            {"id": t["id"], "label": t["label"], "from": t["from"], "to": t["to"], "tag": t["tag"],
+             "track": int(t["track"]) if t["track"] is not None else None, "scene": t["scene"]}
+            for t in timed
+        ],
         "checks": [asdict(f) for f in checks or []],
         "sound": None
         if sound is None

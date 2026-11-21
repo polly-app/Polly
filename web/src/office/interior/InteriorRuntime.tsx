@@ -14,14 +14,14 @@
 import { useFrame, useThree } from "@react-three/fiber";
 import { useEffect, useRef } from "react";
 import { prepareDing } from "./ding";
-import { allLobbyGlasses, approachStep, approachStore, lobbyDistance, lobbyGlassOf, lobbyReveal, nearLobby, outdoorBuilding, stepOpen } from "./approach";
+import { allLobbyGlasses, approachStep, approachStore, handsOver, lobbyDistance, lobbyGlassOf, lobbyReveal, nearLobby, outdoorBuilding, stepOpen } from "./approach";
 import { playerControl, playerPose } from "../explore/Explorer";
 import { modeStore } from "../explore/mode";
 import { detailCull } from "../world/detailCull";
 import { CUT_OFF, CUT_PLANE, cutConstant } from "./cutPlane";
 import { deskStore } from "./deskStore";
 import { devRenderer } from "./devRenderer";
-import { doorwayOf, entranceCrossing } from "./entrance";
+import { doorwayOf, entranceCrossing, inDoorway } from "./entrance";
 import { rectContains } from "./geom";
 import { localToWorld, localYawToWorld, worldToLocal } from "./hqFrame";
 import { currentBuilding, HQ_BUILDING, isHq, walkInTowers } from "./building";
@@ -35,11 +35,14 @@ import { preloadModels } from "./FurnitureKit.tsx";
 import { prewarmInterior } from "./prewarm";
 import { setInteriorEnvMap } from "./surfaces";
 import { RIDE, rideAdvance, rideCameraWeight, rideSample } from "./ride";
+import { showFloorNow } from "./floorShow";
 import { themeStore } from "./themeStore";
 import { startStatusTicker } from "./roster";
 
 /** Seconds the player takes to walk to the stand point when a ride starts (before the doors close at 0.5 s). */
 const GLIDE_TIME = 0.35;
+/** Seconds the camera takes to turn round to the doors when a ride starts (into the travel, doors shut). */
+const CAMERA_TURN = 1.1;
 /** A step longer than this between two frames is a placement, not a walk through the doors (metres). */
 const MAX_DOOR_STEP = 2;
 /** The largest frame step a ride clock takes, so a stalled frame cannot skip ticks. */
@@ -171,15 +174,33 @@ export function InteriorRuntime() {
       r = { ride, t: 0, swapped: false, reduce: prefersReducedMotion() };
       run.current = r;
       playerControl.locked = true;
-      playerControl.glide = { ...standPoint(ride.from), duration: GLIDE_TIME };
+      // The camera turns to face the doors on its own, slower clock (a half turn in 0.35 s whipped
+      // the view round); it carries on through the swap below, which keeps the camera as it is.
+      playerControl.glide = { ...standPoint(ride.from), duration: GLIDE_TIME, turn: CAMERA_TURN };
       interiorStore.setCameraTarget("ride");
     }
     r.t = rideAdvance(r.t, dt, interiorStore.get().ready[ride.to] === true);
     if (!r.swapped && r.t >= RIDE.close) {
       // The doors are fully closed: swap the floor and stand the player in the new cabin (on
-      // another plate it is somewhere else, which nobody can see with the doors shut).
+      // another plate it is somewhere else, which nobody can see with the doors shut). The swap
+      // runs where the Explorer moves the player, in the same frame, and shows the new floor at
+      // once: the floor, the body and the camera all change before that frame is drawn.
       r.swapped = true;
+      const to = ride.to;
+      playerControl.place = {
+        ...standPoint(to),
+        keepCam: true,
+        before: () => {
+          interiorStore.setLevel(to);
+          showFloorNow(to);
+        },
+      };
+    }
+    // The Explorer never took the placement (not exploring): swap here before the doors open.
+    if (r.swapped && r.t >= RIDE.travelEnd && interiorStore.get().level !== ride.to) {
+      playerControl.place = null;
       interiorStore.setLevel(ride.to);
+      showFloorNow(ride.to);
       playerControl.place = standPoint(ride.to);
     }
     const sample = rideSample(ride.from, ride.path, r.t, r.reduce);
@@ -213,7 +234,9 @@ export function InteriorRuntime() {
     const door = doorwayOf(building);
     if (last && door && ready && Math.hypot(cur[0] - last[0], cur[1] - last[1]) < MAX_DOOR_STEP) {
       const crossing = entranceCrossing(last, cur, state.active, state.level, door);
-      if (crossing === "enter") {
+      // Standing in the doorway outdoors also goes in: the crossing was missed while the interior
+      // was still in another building, and the facade would otherwise hold the player in the porch.
+      if (crossing === "enter" || inDoorway(cur, state.active, door)) {
         interiorStore.enter();
       } else if (crossing === "exit") {
         interiorStore.exit();
@@ -229,13 +252,14 @@ export function InteriorRuntime() {
       glass.value = stepOpen(glass.value, state.level === 0 ? 1 : 0, dt);
     } else {
       const { x, y, z } = camera.position;
-      near.current = nearLobby(near.current, lobbyDistance(building, x, y, z));
+      const towers = walkInTowers();
+      // Another lobby clearly nearer the camera takes over: this one closes and the interior moves.
+      near.current = !handsOver(building, towers, x, y, z) && nearLobby(near.current, lobbyDistance(building, x, y, z));
       const step = approachStep(near.current, approachStore.get(), lobbyReveal.done, glass.value, dt);
       glass.value = step.open;
       approachStore.set(step.show);
       // Once this lobby is shut and hidden, the interior may move to the building now near (or
       // back to the HQ): the old lobby unmounts, the new one mounts hidden and warms.
-      const towers = walkInTowers();
       const gone = !isHq(building) && !towers.includes(building);
       if (gone || (!near.current && !step.show && step.open === 0 && !towerVisit.get().busy)) {
         const next = gone ? HQ_BUILDING : outdoorBuilding(towers, x, y, z);

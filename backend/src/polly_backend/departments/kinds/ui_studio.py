@@ -159,10 +159,10 @@ UI_STUDIO = DepartmentKind(
         "generate_image",
     ],
     itemKind="design",
-    # In every office from the start, in the stepped tower east of the HQ (the nearest one that
-    # can be walked into).
+    # In every office from the start, on the Media Studio's right as you face its door
+    # (`rules.BESIDE`); these towers are where it goes when that one is taken.
     builtIn=True,
-    homePlots=["plot-tower-11", "plot-tower-2", "plot-tower-10", "plot-tower-4"],
+    homePlots=["plot-tower-9", "plot-tower-11", "plot-tower-2", "plot-tower-10"],
     workKinds=["design"],
     formats=[],
 )

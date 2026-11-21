@@ -153,10 +153,6 @@
   font: 600 11px/1 var(--pf-font);
   font-variant-numeric: tabular-nums;
 }
-.hud-dock-count {
-  color: var(--pf-muted);
-  font-variant-numeric: tabular-nums;
-}
 .hud-dock-me img {
   width: 24px;
   height: 24px;

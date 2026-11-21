@@ -170,6 +170,30 @@ export class AgentBrain {
     this.hold(target, now);
   }
 
+  /**
+   * Holds the agent at a seat `spot` for a meeting, putting it on its feet right beside the seat at
+   * once (it was called there: no walk across the building), from where it turns and sits down.
+   * Returns where it now stands, or null when the spot is not a seat (it is then put on it).
+   */
+  appearBeside(spot: Spot): Point | null {
+    const target: Target = { kind: "spot", spot, key: `meet:${spotKey(spot)}` };
+    this.meet = target;
+    this.meetTargets.add(target);
+    this.claim(target.key);
+    if (!this.isSeat(target)) {
+      this.pose = this.restPose(target);
+      this.phase = { kind: "rest", target, until: Infinity };
+      this.clip = this.restClip(target);
+      return null;
+    }
+    const { stand } = this.seatWay(target);
+    // Facing the chair: the turn into the seat's own facing, then the lowering, follow.
+    this.pose = { x: stand[0], z: stand[1], yaw: Math.atan2(spot.x - stand[0], spot.z - stand[1]), y: 0, sit: 0 };
+    this.phase = { kind: "turn", target };
+    this.clip = "idle";
+    return stand;
+  }
+
   /** Holds the agent standing at a point (`now`: put there at once), facing `yaw`. */
   standAt(x: number, z: number, yaw: number, now = false): void {
     this.hold({ kind: "stand", x, z, yaw, clip: "idle" }, now);

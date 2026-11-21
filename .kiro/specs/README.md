@@ -50,3 +50,9 @@ Run A first. B and C can then run in parallel. Both edit `officeRoom.ts` and `we
 | Spec | What | Builds on |
 | --- | --- | --- |
 | media-studio | Design Studio becomes Media Studio: posters, video, clips, audio, games on HyperFrames; editors with notes; four screens a floor | departments-design-studio |
+
+## CEO office pass
+
+| Spec | What | Builds on |
+| --- | --- | --- |
+| ceo-office-pass | faster walk and run, real laptops facing their user, landscape talk view, live agents wall with F full screen, called-in people appear by the chair | work-floors-and-talk |

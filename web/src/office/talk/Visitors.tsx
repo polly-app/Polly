@@ -1,7 +1,6 @@
-// Agents called to the CEO's desk (not the Chief, who works on this floor). Each appears in the
-// lift cabin, its doors open on this floor, walks to the guest chair and sits down facing the user.
-// When the conversation ends it gets up, walks back into the lift and is gone, back at its own
-// desk. Mounted with the top floor's office (hub/office/ChiefOffice.tsx), HQ-local coordinates.
+// Agents called to the CEO's desk (not the Chief, who works on this floor). Each appears beside the
+// guest chair in a puff of dust (the way the user teleports) and sits down facing the user. When
+// the conversation ends it gets up, walks back into the lift and is gone, back at its own desk. Mounted with the top floor's office (hub/office/ChiefOffice.tsx), HQ-local coordinates.
 
 import { useFrame } from "@react-three/fiber";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -20,7 +19,7 @@ import { CEO_LEVEL } from "../interior/specialFloors";
 import { mulberry32 } from "../world/noise";
 import { awayStore } from "./away";
 import { bindBrain, reportArrival } from "./bindBrain";
-import { ceoLiftSpots } from "./talkPlaces";
+import { CEO_GUEST, ceoLiftSpots } from "./talkPlaces";
 import { useTalk } from "./useTalk";
 
 const CLIP_SEAT_Y = 0.47;
@@ -37,10 +36,12 @@ function Visitor({ agent, visit, onGone }: { agent: Agent; visit: Visit; onGone(
   // Seated across the desk while called in; on the way back to the lift once it is over.
   useEffect(
     () =>
-      bindBrain(agent.id, visit.brain, () => {
-        const { leave } = ceoLiftSpots();
-        visit.leaving = true;
-        visit.brain.standAt(leave[0], leave[1], 0);
+      bindBrain(agent.id, visit.brain, {
+        onEnd: () => {
+          const { leave } = ceoLiftSpots();
+          visit.leaving = true;
+          visit.brain.standAt(leave[0], leave[1], 0);
+        },
       }),
     [agent.id, visit],
   );
@@ -75,16 +76,15 @@ export function Visitors() {
   const claims = useMemo(() => createClaims(), []);
   const [visits, setVisits] = useState<Visit[]>([]);
 
-  // Called in: a new visitor in the lift.
-  const calledIn = talk.phase === "on" && talk.arrival === "walk" && !talk.chief && talk.level === CEO_LEVEL ? talk.agentId : null;
+  // Called in: a new visitor beside the guest chair.
+  const calledIn = talk.phase === "on" && talk.arrival === "call" && !talk.chief && talk.level === CEO_LEVEL ? talk.agentId : null;
   useEffect(() => {
     if (!calledIn) return;
     setVisits((list) => {
       if (list.some((v) => v.id === calledIn && !v.leaving)) return list;
       const brain = new AgentBrain(calledIn, { layout, ...claims }, null, false, mulberry32(calledIn.length * 7919));
-      const { arrive } = ceoLiftSpots();
-      // Out of the cabin, facing the room.
-      brain.standAt(arrive[0], arrive[1], 0, true);
+      // Where it will appear (bindBrain puts it there with the dust), so no frame shows it elsewhere.
+      brain.standAt(CEO_GUEST.stand[0], CEO_GUEST.stand[1], 0, true);
       return [...list.filter((v) => v.id !== calledIn), { id: calledIn, brain, leaving: false }];
     });
   }, [calledIn, layout, claims]);

@@ -16,6 +16,7 @@
 // mounted hidden the moment the ride starts and warmed (programs compiled, textures uploaded); it
 // reports Destination_Ready only when that is done, and the lift doors wait for it.
 
+import { registerFloor } from "./floorShow";
 import { useFrame, useThree } from "@react-three/fiber";
 import { Component, type ReactNode, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { Group } from "three";
@@ -122,6 +123,8 @@ function FloorInterior({ level, seed, theme, dollhouse, shown, seenFromOutside =
   const layout = useMemo(() => layoutFor(level, seed), [level, seed]);
   const groups = useMemo(() => buildInstanceGroups(layout), [layout]);
   const root = useRef<Group>(null);
+  // A lift ride shows this floor the moment it moves the player here (floorShow.ts).
+  useEffect(() => (root.current ? registerFloor(root.current, level) : undefined), [level]);
   const gl = useThree((s) => s.gl);
   const scene = useThree((s) => s.scene);
   const camera = useThree((s) => s.camera);

@@ -77,7 +77,7 @@ function Chief({ agent, shown }: { agent: Agent; shown: boolean }) {
     () => new AgentBrain(agent.id, { layout: inHq(() => layoutFor(CEO_LEVEL, 0)), ...createClaims() }, CHIEF_DESK, true, mulberry32(27)),
     [agent.id],
   );
-  useEffect(() => bindBrain(agent.id, brain), [agent.id, brain]);
+  useEffect(() => bindBrain(agent.id, brain, { seen: true }), [agent.id, brain]);
   useEffect(() => {
     liveAgents.set(agent.id, { level: CEO_LEVEL, brain });
     return () => {

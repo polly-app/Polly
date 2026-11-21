@@ -4,7 +4,11 @@ import { insideOctagon } from "../geom";
 import { layoutFor } from "../layouts";
 import { liftFrame } from "../liftFrame";
 import { triangleCount } from "../shellGeometry";
-import { columnGeometry, coreCladding, fixtureGeometry, patchGeometry, raftGeometry, soffitGeometry } from "../shellFinish";
+import { columnGeometry, coreCladding, fixtureGeometry, patchGeometry, raftGeometry, raftRects, SOFFIT, soffitGeometry } from "../shellFinish";
+import { liftFrameFor } from "../liftFrame";
+import { departmentBuilding } from "../building";
+import { deptLayout } from "../deptLayouts";
+import { OFFERED_PLOTS } from "../../departments/plots";
 import { plateFor } from "../specialFloors";
 import { clearHeight } from "../shell";
 
@@ -45,5 +49,36 @@ describe("shell finishes", () => {
     const zs = walk.polygon.map(([, z]) => z);
     expect(Math.min(...zs)).toBeLessThanOrEqual(liftFrame(0).liftLobby.z0 + 1e-9);
     expect(Math.max(...zs)).toBeGreaterThan(16.5);
+  });
+});
+
+describe("department tower ceilings", () => {
+  const towers = OFFERED_PLOTS.map((p) => departmentBuilding(p.id, p.lot, { id: `d-${p.id}`, name: "Studio" }, null)!);
+
+  it("hangs every raft on the tower's own plate: in front of its Core and short of its glass", () => {
+    for (const b of towers) {
+      const plate = b.plates[0];
+      const core = liftFrameFor(plate).core;
+      for (const level of [0, 1]) {
+        const rafts = raftRects(deptLayout(b, level), plate);
+        expect(rafts.length).toBeGreaterThan(0);
+        for (const r of rafts) {
+          expect(r.z0).toBeGreaterThanOrEqual(core.z1 + 0.5);
+          expect(r.z1).toBeLessThanOrEqual(plate.half - SOFFIT.depth);
+          expect(r.z1 - r.z0).toBeGreaterThan(2);
+          for (const [x, z] of [[r.x0, r.z0], [r.x1, r.z0], [r.x0, r.z1], [r.x1, r.z1]] as const) expect(insideOctagon(x, z, SOFFIT.depth, plate)).toBe(true);
+        }
+      }
+    }
+  });
+
+  it("lays the tower's lights inside its own glass, not the HQ's", () => {
+    for (const b of towers) {
+      const plate = b.plates[0];
+      const layout = deptLayout(b, 1);
+      const g = fixtureGeometry(layout, 3.5, plate)!;
+      const pos = g.getAttribute("position");
+      for (let i = 0; i < pos.count; i++) expect(insideOctagon(pos.getX(i), pos.getZ(i), SOFFIT.depth, plate)).toBe(true);
+    }
   });
 });

@@ -216,6 +216,21 @@ export const departmentStore = {
     if (made) set({ data: reduce(state.data, { type: "note.added", note: made }) });
     return made;
   },
+  changeNote: async (itemId: string, noteId: string, text: string): Promise<boolean> => {
+    const made = await change(`${noteId}:note`, "The note could not be changed.", (a) => a.changeNote(itemId, noteId, text));
+    if (made) set({ data: reduce(state.data, { type: "note.updated", note: made }) });
+    return !!made;
+  },
+  removeNote: async (itemId: string, noteId: string): Promise<boolean> => {
+    const done = await change(`${noteId}:note`, "The note could not be removed.", (a) => a.removeNote(itemId, noteId).then(() => true));
+    if (done) set({ data: reduce(state.data, { type: "note.removed", noteId, itemId }) });
+    return !!done;
+  },
+  reopenNote: async (itemId: string, noteId: string): Promise<Note | null> => {
+    const made = await change(`${noteId}:note`, "The note could not be reopened.", (a) => a.reopenNote(itemId, noteId));
+    if (made) set({ data: reduce(state.data, { type: "note.added", note: made }) });
+    return made;
+  },
   cancel: async (itemId: string) => put.item(await change(itemId, "The render could not be stopped.", (a) => a.cancel(itemId))),
   retryItem: async (itemId: string) => put.item(await change(itemId, "That could not be tried again.", (a) => a.retry(itemId))),
 };

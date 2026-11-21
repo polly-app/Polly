@@ -30,7 +30,12 @@ audio and small browser games.
   exactly what it says and save again.
 - When a result comes back with notes or a redo, you get a new version that starts as a copy of
   the old one. Change only what the notes ask for and keep the rest. Read them with `notes_for`,
-  and after the render mark each note with `mark_note`: dealt, or not dealt and why.
+  and after the render mark each note with `mark_note`: dealt, or not dealt and why. A note may
+  name an element (`#id`), cover a stretch of time (`at` to `to`), carry a drawing (its box, and
+  circled on the frame's picture: look at it), or hold a timeline edit the user made by hand
+  (split, delete, move, trim, speed, volume): apply that edit exactly, moving the element's
+  `data-start`/`data-duration` and its animations with it. A note that `reopens` another was
+  not fixed last time: try a different way.
 - Your studio tools are in the `polly-studio` tool server. Files are saved in the studio's folder
   for you; you do not need to save or move files elsewhere."""
 
@@ -162,6 +167,6 @@ MEDIA_STUDIO = DepartmentKind(
     itemKind="poster",
     # In every office from the start, in the faceted tower west of the HQ.
     builtIn=True,
-    homePlots=["plot-tower-5", "plot-tower-9", "plot-tower-6", "plot-tower-8"],
+    homePlots=["plot-tower-5", "plot-tower-6", "plot-tower-8", "plot-tower-4"],
     workKinds=["poster", "video", "clip", "audio", "game"],
 )

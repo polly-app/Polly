@@ -3,6 +3,7 @@
 // Clicking a dot or a place goes there. Mounted only while the tab shows; it follows the stores,
 // and reads the player's and the agents' live positions ten times a second while it is open.
 
+import { levelBadge, levelPlace } from "../interior/specialFloors";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { playerPose } from "../explore/Explorer";
 import { useAgentAvatars } from "../hub/avatars";
@@ -259,7 +260,7 @@ export function MapTab() {
     if (view !== "island" && !floorOf(view)) setView("island");
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [model.floors]);
-  const floorName = (f: FloorRow) => (f.kind === "lobby" ? "Lobby" : `${f.level} · ${f.label}`);
+  const floorName = (f: FloorRow) => (f.kind === "lobby" ? "Lobby" : f.kind === "chief" || f.kind === "amenity" ? f.label : `${f.level} · ${f.label}`);
   // A press focuses the row, and focusing shows its plan, before the click lands: the click
   // compares with the floor shown when the press began, so only a second click goes there.
   const viewAtPress = useRef<"island" | number | null>(null);
@@ -297,7 +298,7 @@ export function MapTab() {
     // A filter whose last person left: back to everyone.
     if (filter !== "all" && tally[filter] === 0) setFilter("all");
   }, [filter, tally]);
-  const placeOf = (d: Dot) => (d.level === null ? "No desk yet" : d.level === 0 ? "Lobby" : (floorOf(d.level)?.label ?? `Floor ${d.level}`));
+  const placeOf = (d: Dot) => (d.level === null ? "No desk yet" : d.level === 0 ? "Lobby" : (floorOf(d.level)?.label ?? levelPlace(d.level)));
   const navFloors = model.floors.length;
   const hqFaces = useMemo(() => model.floors.flatMap((f) => f.dots).slice(0, 3).map((d) => faces(d.agentId)), [model, faces]);
 
@@ -489,7 +490,7 @@ export function MapTab() {
                   onFocus={() => setView(f.level)}
                   aria-label={`${floorName(f)}, ${n ? people(n) : "nobody"}${here ? ", you are here" : ""}. ${selected ? "Press again to go there." : "Show its plan."}`}
                 >
-                  <span className="map-level">{f.kind === "lobby" ? "L" : f.level}</span>
+                  <span className="map-level">{f.kind === "lobby" ? "L" : levelBadge(f.level)}</span>
                   <span className="map-floor-main">
                     <span className="map-floor-label-text">
                       {f.kind === "lobby" ? "Lobby" : f.label}
@@ -602,7 +603,7 @@ export function MapTab() {
           <Face avatar={faces(shown.agentId)} size="md" />
           <div className="map-card-text">
             <span className="map-card-name">{shown.name}</span>
-            <span className="map-card-role">{[shown.role === shown.name ? "" : shown.role, shown.level === null ? "" : shown.level === 0 ? "Lobby" : `Floor ${shown.level}`].filter(Boolean).join(" · ")}</span>
+            <span className="map-card-role">{[shown.role === shown.name ? "" : shown.role, shown.level === null ? "" : levelPlace(shown.level)].filter(Boolean).join(" · ")}</span>
           </div>
           <span className="hub-state" data-state={shown.state}>
             {STATE_SIGN[shown.state].label}

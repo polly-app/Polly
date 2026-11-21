@@ -42,7 +42,7 @@ from polly_backend.departments.engine.refusal import (
     from_finding,
     remember_good,
 )
-from polly_backend.departments.models import Format, Item, Job, JobFrom
+from polly_backend.departments.models import Format, Item, Job, JobFrom, NoteEdit
 from polly_backend.departments.service import REVIEW_ASK, KitError
 from polly_backend.departments.store import STOPPED, DepartmentStore, migrate
 
@@ -198,6 +198,11 @@ def test_the_render_report_knows_scenes_elements_and_what_is_under_a_spot() -> N
     assert report.element_at(data, 7.0, 200 / 1920, 150 / 1080) is None  # the title is gone by then
     assert report.scene_at(data, 5)["title"] == "Logo"
     assert report.sample_times(html, 10) == [2.0, 7.0]
+    # Every timed element once, with its tag and track, for the editor's timeline.
+    rows = {e["id"]: e for e in data["elements"]}
+    assert rows["logo"]["tag"] == "img" and rows["logo"]["from"] == 4 and rows["logo"]["to"] == 10
+    assert rows["intro"]["scene"] is True and rows["title"]["scene"] is False
+    assert data["scenes"][0]["elements"][0]["tag"] == "h1"
 
 
 def test_play_test_steps_are_checked_before_anything_runs() -> None:
@@ -362,6 +367,72 @@ def test_a_note_at_a_moment_and_spot_makes_a_new_version_the_maker_deals_with(tm
         # The old version takes no more notes; the new one does.
         with pytest.raises(KitError, match="newer version"):
             await notes.add(svc, first_version.id, "again", 1.0, 0.1, 0.1)
+
+    run(go())
+
+
+def test_notes_over_a_stretch_with_a_drawing_a_picked_element_or_a_hand_edit(tmp_path) -> None:
+    async def go() -> None:
+        svc, events = make(tmp_path)
+        dept = await svc.place("media-studio", "plot-west")
+        motion = dept.residentIds[1]
+        svc.residents.act = _producer_and_motion(svc, dept, [])
+        job = jobs.create(svc, dept.id, JobFrom(kind="user"), "a launch video", 1, work_kind="video", fmt=Format(width=1920, height=1080, seconds=8))
+        await settle(svc)
+        [v1] = svc.store.items_of_job(job.id)
+        svc.residents.act = None
+
+        stretch = await notes.add(svc, v1.id, "Tighten this part", 2.0, 0.5, 0.5, to=5.5)
+        assert stretch.at == 2.0 and stretch.to == 5.5
+        # A stretch shorter than a frame or two is a moment.
+        assert (await notes.add(svc, v1.id, "x", 3.0, 0.5, 0.5, to=3.01)).to is None
+        drawn = await notes.add(svc, v1.id, "Circle: move this up", 4.0, 0.4, 0.4, marks=[[[0.3, 0.3], [0.5, 0.3], [2.0, -1.0]], []])
+        assert drawn.marks == [[[0.3, 0.3], [0.5, 0.3], [1.0, 0.0]]]
+        assert notes.drawing_box(drawn.marks) == [0.3, 0.0, 0.7, 0.3]
+        # Select names the element; one the report does not know falls back to the spot.
+        picked = await notes.add(svc, v1.id, "Warmer", 4.0, 0.9, 0.9, element="scene-1")
+        assert picked.element == "scene-1"
+        assert (await notes.add(svc, v1.id, "Warmer", 4.0, 0.5, 0.45, element="nope")).element == "title"
+        edit = await notes.add(svc, v1.id, "Move the title", 1.0, 0.5, 0.5, edit=NoteEdit(op="move", element="title", start=2.0, end=6.0, wasStart=0.0, wasEnd=8.0))
+        assert edit.element == "title"
+        with pytest.raises(KitError, match="no element #ghost"):
+            await notes.add(svc, v1.id, "x", 1.0, 0.5, 0.5, edit=NoteEdit(op="delete", element="ghost"))
+        with pytest.raises(KitError, match="start before its end"):
+            await notes.add(svc, v1.id, "x", 1.0, 0.5, 0.5, edit=NoteEdit(op="trim", element="title", start=5, end=2))
+
+        # Until sent back, a note can be changed or removed.
+        assert notes.change(svc, v1.id, picked.id, "Warmer colours").text == "Warmer colours"
+        notes.remove(svc, v1.id, picked.id)
+        assert picked.id not in svc.store.notes and picked.id not in v1.notes
+        assert any(e["type"] == "note.removed" and e["noteId"] == picked.id for e in events)
+
+        told: list[str] = []
+
+        async def remake(agent_id: str, text: str) -> None:
+            if agent_id == motion and "was sent back" in text:
+                told.append(text)
+
+        svc.residents.act = remake
+        v2 = tray.comment(svc, v1.id, "")
+        await settle(svc)
+        line = told[-1]
+        assert "over the stretch from 0:02 (2 s) to 0:05 (5.5 s)" in line
+        assert "a drawing around 30-100% across, 0-30% down (drawn on the frame's picture)" in line
+        assert "a timeline edit to apply: move #title to run from 0:02 (2 s) to 0:06 (6 s) (it was 0:00 (0 s) to 0:08 (8 s))" in line
+        found = await tools.call(svc, motion, "notes_for", {"item_id": v2.id})
+        row = next(n for n in found["notes"] if n["noteId"] == edit.id)
+        assert row["edit"].startswith("move #title") and next(n for n in found["notes"] if n["noteId"] == stretch.id)["to"] == 5.5
+        with pytest.raises(KitError, match="already sent back"):
+            notes.change(svc, v1.id, stretch.id, "again")
+
+        # The maker says it is dealt with; the user disagrees and reopens it on the newest version.
+        await tools.call(svc, motion, "mark_note", {"note_id": drawn.id, "dealt": True, "reply": "moved up"})
+        v2.state = "review"
+        again = await notes.reopen(svc, v1.id, drawn.id)
+        assert again.itemId == v2.id and again.reopens == drawn.id and again.marks == drawn.marks and again.state == "open"
+        with pytest.raises(KitError, match="already reopened"):
+            await notes.reopen(svc, v1.id, drawn.id)
+        assert "reopened: an earlier version marked it dealt with" in notes.describe(svc, again, v2)
 
     run(go())
 
@@ -693,10 +764,17 @@ def test_notes_cancel_inputs_files_and_signed_paths_over_http(tmp_path) -> None:
         assert sent.status_code == 200, sent.text
         note = sent.json()
         assert note["element"] == "title" and note["versionId"] == "" and note["state"] == "open"
+        extra = http.post(f"/items/{row['id']}/notes", headers=auth, json={"text": "Tighten", "at": 1, "to": 3, "x": 0.5, "y": 0.5, "edit": {"op": "trim", "element": "title", "start": 1, "end": 3}}).json()
+        assert extra["to"] == 3 and extra["edit"]["op"] == "trim"
+        assert http.patch(f"/items/{row['id']}/notes/{extra['id']}", headers=auth, json={"text": "Shorter"}).json()["text"] == "Shorter"
+        assert http.delete(f"/items/{row['id']}/notes/{extra['id']}", headers=auth).json() == {"ok": True}
+        assert http.delete(f"/items/{row['id']}/notes/{extra['id']}", headers=auth).status_code == 404
+        assert http.post(f"/items/{row['id']}/notes", headers=auth, json={"text": "x", "x": 0, "y": 0, "edit": {"op": "move", "element": "a b"}}).status_code == 422
         back = http.post(f"/items/{row['id']}/comment", headers=auth, json={"text": ""})
         assert back.status_code == 200 and back.json()["versionOf"] == row["id"]
         note = http.get(f"/items/{row['id']}/notes", headers=auth).json()[0]
         assert note["versionId"] == back.json()["id"]
+        assert http.patch(f"/items/{row['id']}/notes/{note['id']}", headers=auth, json={"text": "late"}).status_code == 400
         listed = http.get(f"/items/{row['id']}/notes", headers=auth).json()
         assert [n["id"] for n in listed] == [note["id"]]
         still = http.get(f"/items/{row['id']}/file?part=still:{note['id']}", headers=auth)

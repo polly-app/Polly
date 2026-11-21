@@ -1,0 +1,566 @@
+/* The agents dashboard full screen (AgentsFullScreen.tsx): a calm light page of white cards, the
+   same parts as the wall screen. Colours come from the --pf-* tokens, so the Halloween theme needs
+   no rules of its own. No status dots: state is words, and colour only when something is wrong or
+   waits on the user. */
+
+.dash-root {
+  position: absolute;
+  inset: 0;
+  z-index: 40;
+  display: grid;
+  place-items: center;
+  padding: max(20px, var(--hud-top, 0px)) 20px 20px;
+  box-sizing: border-box;
+  background: color-mix(in srgb, var(--polly-ink) 30%, transparent);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  animation: dash-in 0.22s var(--pf-ease) both;
+}
+.hub-root.dash-root {
+  pointer-events: auto;
+}
+
+.dash {
+  display: grid;
+  grid-template-rows: auto auto minmax(0, 1fr);
+  gap: 16px;
+  width: min(1520px, 100%);
+  height: min(960px, 100%);
+  box-sizing: border-box;
+  padding: 26px 28px 28px;
+  border-radius: 22px;
+  background: #eef0f4;
+  box-shadow: 0 30px 80px -30px rgb(16 14 30 / 0.45), 0 0 0 1px var(--pf-line);
+  color: var(--pf-ink);
+  font: 400 14px/1.4 var(--pf-font);
+  outline: none;
+  overflow: hidden;
+}
+
+/* --- Head ------------------------------------------------------------------------------------- */
+.dash-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+}
+.dash-greet {
+  margin: 0 0 2px;
+  color: var(--pf-muted);
+  font-size: 15px;
+}
+.dash-title {
+  margin: 0;
+  font: 650 30px/1.1 var(--pf-display);
+  letter-spacing: -0.02em;
+}
+.dash-head-side {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.dash-date {
+  color: var(--pf-muted);
+  font-size: 14px;
+}
+
+/* --- Cards and buttons --------------------------------------------------------------------------- */
+.dash-card {
+  border-radius: 16px;
+  background: var(--pf-card);
+  box-shadow: var(--pf-card-shadow);
+}
+.dash-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 30px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 9px;
+  background: var(--pf-card);
+  box-shadow: var(--pf-btn-shadow);
+  color: var(--pf-ink);
+  font: 550 13px/1 var(--pf-font);
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 0.12s var(--pf-ease), transform 0.12s var(--pf-ease);
+}
+.dash-btn:hover:not(:disabled) {
+  background: var(--pf-card-2);
+}
+.dash-btn:active:not(:disabled) {
+  transform: translateY(1px);
+}
+.dash-btn:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.dash-btn[data-kind="allow"] {
+  background: var(--pf-cta);
+  color: var(--pf-cta-ink);
+  box-shadow: var(--pf-go-shadow);
+}
+.dash-btn[data-kind="allow"]:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--pf-cta) 88%, black);
+}
+.dash-back {
+  height: 34px;
+}
+
+/* --- Tones: one colour per meaning, used for title bars, chips, bars and charts ------------------ */
+.dash {
+  --tone-purple: var(--polly-purple, #5b4bff);
+  --tone-blue: #2f9bff;
+  --tone-amber: #f0a020;
+  --tone-green: #18b26b;
+  --tone-red: #e5484d;
+  --tone-slate: #8b8a99;
+}
+[data-tone="purple"] { --tone: var(--tone-purple); }
+[data-tone="blue"] { --tone: var(--tone-blue); }
+[data-tone="amber"] { --tone: var(--tone-amber); }
+[data-tone="green"] { --tone: var(--tone-green); }
+[data-tone="red"] { --tone: var(--tone-red); }
+[data-tone="slate"] { --tone: var(--tone-slate); }
+
+/* A card title with its coloured bar. */
+.dash-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 10px;
+}
+.dash-card-head h2 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  font: 650 15px/1.2 var(--pf-display);
+}
+.dash-card-head h2::before {
+  content: "";
+  width: 4px;
+  height: 18px;
+  border-radius: 2px;
+  background: var(--tone);
+}
+.dash-kpi-note {
+  overflow: hidden;
+  color: var(--pf-muted);
+  font-size: 12.5px;
+  font-weight: 550;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* A tinted chip: the colour on a pale wash of itself. */
+.dash-chip-tint {
+  display: inline-flex;
+  align-items: center;
+  height: 22px;
+  padding: 0 9px;
+  border-radius: 7px;
+  background: color-mix(in srgb, var(--tone) 13%, transparent);
+  color: color-mix(in srgb, var(--tone) 88%, var(--pf-ink));
+  font: 650 12px/1 var(--pf-font);
+  white-space: nowrap;
+}
+
+/* --- Headline cards ------------------------------------------------------------------------------- */
+.dash-kpis {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+.dash-kpi {
+  display: grid;
+  align-content: start;
+  gap: 8px;
+  padding: 16px 18px 18px;
+  min-height: 132px;
+  box-sizing: border-box;
+}
+.dash-kpi-activity {
+  position: relative;
+  overflow: hidden;
+}
+.dash-kpi-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.dash-kpi-row b {
+  font: 700 38px/1 var(--pf-display);
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+}
+.dash-kpi-row b[data-tone] {
+  color: var(--tone);
+}
+.dash-meter {
+  display: block;
+  height: 12px;
+  margin-top: 6px;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--tone-purple) 14%, transparent);
+  overflow: hidden;
+}
+.dash-meter i {
+  display: block;
+  height: 100%;
+  border-radius: 6px;
+  background: var(--tone-purple);
+}
+.dash-slots {
+  display: flex;
+  gap: 6px;
+  height: 12px;
+  margin-top: 6px;
+}
+.dash-slots i {
+  flex: 1;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--tone-amber) 14%, transparent);
+}
+.dash-slots i[data-on] {
+  background: var(--tone-amber);
+}
+.dash-spark {
+  position: absolute;
+  right: 18px;
+  bottom: 16px;
+  width: 52%;
+  height: 54px;
+  color: var(--tone-green);
+}
+
+/* --- The team in four columns, a coloured bar under each ------------------------------------------ */
+.dash-cols {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin: 4px 0 14px;
+}
+.dash-col-stat {
+  display: grid;
+  gap: 6px;
+  padding: 0 14px;
+}
+.dash-col-stat + .dash-col-stat {
+  border-left: 1px dashed var(--pf-line-strong);
+}
+.dash-col-stat:first-child {
+  padding-left: 0;
+}
+.dash-col-stat span {
+  color: var(--pf-muted);
+  font-size: 12.5px;
+  font-weight: 600;
+}
+.dash-col-stat b {
+  font: 700 26px/1 var(--pf-display);
+  font-variant-numeric: tabular-nums;
+}
+.dash-col-stat i {
+  height: 5px;
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--tone) 18%, transparent);
+}
+.dash-col-stat[data-on] i {
+  background: var(--tone);
+}
+
+/* --- The activity table ---------------------------------------------------------------------------- */
+.dash-table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 13.5px;
+  table-layout: fixed;
+}
+.dash-table th {
+  padding: 9px 10px;
+  background: var(--pf-card-2);
+  color: var(--pf-muted);
+  font-size: 12px;
+  font-weight: 600;
+  text-align: left;
+}
+.dash-table th:first-child {
+  width: 58px;
+  border-radius: 9px 0 0 9px;
+}
+.dash-table th:nth-child(2) {
+  width: 22%;
+}
+.dash-table th:nth-child(4) {
+  width: 15%;
+}
+.dash-table th:nth-child(5) {
+  width: 92px;
+}
+.dash-table th:last-child {
+  width: 64px;
+  border-radius: 0 9px 9px 0;
+}
+.dash-table td {
+  padding: 9px 10px;
+  border-bottom: 1px solid var(--pf-line);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.dash-table tr:last-child td {
+  border-bottom: 0;
+}
+.dash-who-cell {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 650;
+}
+.dash-text {
+  font-weight: 500;
+}
+.dash-muted {
+  color: var(--pf-muted);
+}
+.dash-num,
+.dash-table th.dash-num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.dash-num-left {
+  font-variant-numeric: tabular-nums;
+}
+
+/* --- The two columns ------------------------------------------------------------------------------ */
+.dash-main {
+  display: grid;
+  grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr);
+  gap: 14px;
+  min-height: 0;
+}
+.dash-col {
+  display: grid;
+  /* Each card as tall as its content; the column scrolls when they do not fit. */
+  grid-auto-rows: max-content;
+  align-content: start;
+  gap: 14px;
+  min-height: 0;
+  overflow: auto;
+  scrollbar-width: thin;
+}
+.dash-panel {
+  padding: 16px 18px 10px;
+}
+.dash-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.dash-list > li + li {
+  border-top: 1px solid var(--pf-line);
+}
+.dash-empty {
+  display: grid;
+  gap: 4px;
+  padding: 28px 0 24px;
+  color: var(--pf-muted);
+  text-align: center;
+}
+.dash-empty b {
+  font-size: 15px;
+  font-weight: 600;
+}
+
+/* Someone at work. The actions show on hover (and keyboard focus). */
+.dash-person {
+  display: grid;
+  grid-template-columns: auto minmax(120px, 0.8fr) minmax(0, 2fr) auto;
+  align-items: center;
+  gap: 14px;
+  padding: 10px 0;
+}
+.dash-who,
+.dash-doing {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.dash-who b {
+  font-size: 15px;
+  font-weight: 650;
+}
+.dash-who span,
+.dash-doing small {
+  overflow: hidden;
+  color: var(--pf-muted);
+  font-size: 12.5px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.dash-who span[data-tone="bad"] {
+  color: var(--pf-bad);
+}
+.dash-doing span {
+  overflow: hidden;
+  font-size: 14px;
+  font-weight: 550;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.dash-actions {
+  display: flex;
+  gap: 6px;
+  opacity: 0;
+  transition: opacity 0.12s var(--pf-ease);
+}
+.dash-person:hover .dash-actions,
+.dash-person:focus-within .dash-actions {
+  opacity: 1;
+}
+
+/* Everyone, by floor. */
+.dash-floors {
+  display: grid;
+  gap: 12px;
+  padding: 4px 0 8px;
+}
+.dash-floor h4 {
+  margin: 0 0 6px;
+  color: var(--pf-muted);
+  font: 600 12px/1.2 var(--pf-font);
+}
+.dash-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.dash-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 34px;
+  padding: 0 12px 0 4px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--pf-card-2);
+  color: var(--pf-ink);
+  font: 600 13px/1 var(--pf-font);
+  cursor: pointer;
+}
+.dash-chip:hover {
+  background: color-mix(in srgb, var(--pf-card-2) 70%, var(--pf-line-strong));
+}
+.dash-chip small {
+  color: var(--pf-muted);
+  font-size: 12px;
+  font-weight: 500;
+}
+.dash-chip[data-state="working"] small {
+  color: var(--tone-green);
+}
+.dash-chip[data-state="needs_you"] small {
+  color: var(--pf-warn);
+}
+.dash-chip:is([data-state="stuck"], [data-state="offline"]) small {
+  color: var(--pf-bad);
+}
+
+/* Something waiting on the user. */
+.dash-ask {
+  display: grid;
+  gap: 5px;
+  padding: 12px 0;
+}
+.dash-ask-top,
+.dash-ask-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.dash-tag {
+  padding: 4px 7px;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--pf-warn) 13%, transparent);
+  color: var(--pf-warn);
+  font: 700 11px/1 var(--pf-font);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.dash-tag[data-kind="question"] {
+  background: color-mix(in srgb, var(--pf-accent) 12%, transparent);
+  color: var(--pf-accent);
+}
+.dash-age,
+.dash-from {
+  color: var(--pf-muted);
+  font-size: 12.5px;
+}
+.dash-ask-title {
+  font-size: 15px;
+  font-weight: 600;
+}
+.dash-ask-detail {
+  display: -webkit-box;
+  margin: 0;
+  overflow: hidden;
+  color: var(--pf-muted);
+  font-size: 13px;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+.dash-ask-options {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
+.dash-dept {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 0;
+}
+.dash-dept b {
+  font-size: 14px;
+  font-weight: 600;
+}
+.dash-dept span {
+  color: var(--pf-muted);
+  font-size: 13px;
+}
+.dash-dept span[data-tone="warn"] {
+  color: var(--pf-warn);
+}
+
+@keyframes dash-in {
+  from {
+    opacity: 0;
+    transform: scale(0.985);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .dash-root {
+    animation: none;
+  }
+}
+@media (max-width: 1000px) {
+  .dash-kpis {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .dash-main {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .dash-main,
+  .dash-col {
+    overflow: visible;
+  }
+  .dash {
+    overflow: auto;
+  }
+}

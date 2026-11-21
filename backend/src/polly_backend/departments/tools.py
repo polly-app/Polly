@@ -450,8 +450,11 @@ TOOLS: dict[str, Tool] = {
         Tool(
             "notes_for",
             "resident",
-            "The user's notes on a result and its earlier versions: moment, spot, element, words "
-            "and the frame's picture, and whether each was dealt with.",
+            "The user's notes on a result and its earlier versions: moment (or the stretch "
+            "from `at` to `to`), spot, element, a drawing's box (circled on the frame's picture), "
+            "a timeline edit to apply (split, delete, move, trim, speed, volume), words, the "
+            "frame's picture, and whether each was dealt with. A note that `reopens` another "
+            "was not fixed by the last version.",
             _schema(["item_id"], item_id=_STR),
             _notes_for,
         ),

@@ -3,12 +3,25 @@
 // header, and a token in a URL would end up in the server's log).
 
 import { api, type BackendInfo, openSocket } from "../agents/backend";
-import type { Department, DepartmentsSnapshot, Format, Item, ItemKind, Job, Note, RenderReport } from "./types";
+import type { Department, DepartmentsSnapshot, Format, Item, ItemKind, Job, Marks, Note, NoteEdit, RenderReport } from "./types";
 
 export type JobOptions = { workKind?: ItemKind; format?: Format };
 /** `still`: a picture of the moment the page took itself (a game's screenshot, a data URL); without
  * it the backend makes the still. */
-export type NewNote = { text: string; at: number | null; x: number; y: number; still?: string };
+export type NewNote = {
+  text: string;
+  at: number | null;
+  /** The end of a stretch marked on the timeline. */
+  to?: number | null;
+  x: number;
+  y: number;
+  /** A PNG data URL of the frame (a game's picture, or the frame with a drawing on it). */
+  still?: string;
+  /** The element picked with Select. */
+  element?: string | null;
+  marks?: Marks;
+  edit?: NoteEdit | null;
+};
 /** A part of an item's files: the main file, its cover still, a note's still. */
 export type FilePart = "main" | "cover" | `still:${string}`;
 
@@ -31,6 +44,12 @@ export interface DepartmentApi {
   /** A short-lived address for a sandboxed frame (a game): it carries no token. */
   signed(itemId: string): Promise<string>;
   addNote(itemId: string, note: NewNote): Promise<Note>;
+  /** New words for a note not yet sent back. */
+  changeNote(itemId: string, noteId: string, text: string): Promise<Note>;
+  /** Drops a note not yet sent back. */
+  removeNote(itemId: string, noteId: string): Promise<void>;
+  /** Puts a note the maker marked back on the newest version, open. */
+  reopenNote(itemId: string, noteId: string): Promise<Note>;
   cancel(itemId: string): Promise<Item>;
   subscribe(onEvent: (event: { type: string } & Record<string, unknown>) => void, onOpen: () => void, onClose: () => void): () => void;
 }
@@ -68,6 +87,9 @@ export function createDepartmentApi(info: BackendInfo): DepartmentApi {
       return new URL(url, info.url).toString();
     },
     addNote: (itemId, note) => call<Note>("POST", `/items/${enc(itemId)}/notes`, note),
+    changeNote: (itemId, noteId, text) => call<Note>("PATCH", `/items/${enc(itemId)}/notes/${enc(noteId)}`, { text }),
+    removeNote: async (itemId, noteId) => void (await call("DELETE", `/items/${enc(itemId)}/notes/${enc(noteId)}`)),
+    reopenNote: (itemId, noteId) => call<Note>("POST", `/items/${enc(itemId)}/notes/${enc(noteId)}/reopen`),
     cancel: (itemId) => call<Item>("POST", `/items/${enc(itemId)}/cancel`),
     subscribe(onEvent, onOpen, onClose) {
       const socket = openSocket(info, { onEvent: (e) => onEvent(e as { type: string } & Record<string, unknown>), onOpen, onClose });

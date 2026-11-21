@@ -62,7 +62,14 @@ type Props = {
   motion?: { current: Motion };
 };
 
+/** The bone the name tag floats over (every avatar is a Biped rig; GLTF loading may turn its spaces to underscores). */
+const HEAD_BONE = "Bip01 Head";
 const LOCOMOTION_FADE = 0.22;
+/**
+ * Fastest a walk or run clip plays relative to its own pace: the player's walk (WALK_SPEED) is
+ * the brisk clip at about 2.2x, and a clip held below the body's speed would slide the feet.
+ */
+const MAX_STRIDE_RATE = 2.4;
 const ACTION_FADE = 0.35;
 /**
  * Into or out of the sit clip. There is no sit-down clip, so the cross-fade is the movement: it
@@ -209,7 +216,7 @@ export function Character({ appearance, action, position, rotationY = 0, phase =
         const clip = clipOf(name);
         const a = rig.mixer.existingAction(rig.playable[clip]);
         const natural = rig.speeds[clip];
-        if (a && natural > 0.1) a.timeScale = Math.min(Math.max(m.speed / natural, 0.55), 1.8);
+        if (a && natural > 0.1) a.timeScale = Math.min(Math.max(m.speed / natural, 0.55), MAX_STRIDE_RATE);
       }
       // In the air the clip nearly holds, so the pose layer reads as a jump rather than a run.
       rig.mixer.timeScale = 1 - 0.75 * Math.min(m.air, 1);
@@ -226,9 +233,9 @@ export function Character({ appearance, action, position, rotationY = 0, phase =
   // the content keeps the same element, so the label does not fade out and in again.
   const labelId = useId();
   useEffect(() => {
-    if (label && outer.current) registerLabel(labelId, label, outer.current);
+    if (label && outer.current) registerLabel(labelId, label, outer.current, undefined, rig.root.getObjectByName(HEAD_BONE) ?? rig.root.getObjectByName(HEAD_BONE.replace(/ /g, "_")) ?? null);
     else unregisterLabel(labelId);
-  }, [label, labelId]);
+  }, [label, labelId, rig]);
   useEffect(() => () => unregisterLabel(labelId), [labelId]);
 
   return (

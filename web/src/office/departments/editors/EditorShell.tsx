@@ -8,7 +8,7 @@
 // The stage renders the preview card (and, for video, the timeline card) straight into this grid.
 //
 // Keys (no text box focused):
-//   ↑ ↓  choose a piece      [ ]  versions      V  compare with the version before
+//   ↑ ↓  choose a piece      [ ]  versions      B (or V, where the stage leaves it)  compare
 //   A    approve             S  send back (with the notes)       R  redo, or try again
 //   N    new job             Esc  drop the note being written, then the comparison
 // The stage adds its own (Space play and pause, ← → step, and so on).
@@ -20,14 +20,15 @@ import { departmentStore, useDepartments } from "../departmentStore";
 import { kindOf, notesOf } from "../departmentState";
 import { deptUi } from "../deptUi";
 import { ItemPicture } from "../ItemPicture";
-import type { Department, DepartmentKind, Format, Item, Note, MediaGroup } from "../types";
+import type { Department, DepartmentKind, Format, Item, Note, NoteEdit, MediaGroup } from "../types";
 import { clock, GROUP_KIND, GROUP_WORD, STAGE_WORD, type Work, worksOf } from "../work";
 import { AudioStage } from "./AudioEditor";
 import { GameStage } from "./GameEditor";
 import { Icon, type IconName } from "./icons";
+import { editLabel } from "./notes";
 import { NotesPanel, type Pending } from "./NotesLayer";
 import { PosterStage } from "./PosterEditor";
-import { VideoStage } from "./VideoEditor";
+import { useReport, VideoStage } from "./VideoEditor";
 
 /** What the shell can ask of the stage on screen. */
 export type StageControls = {
@@ -50,13 +51,15 @@ export type StageProps = {
   register(c: StageControls | null): void;
   /** Whether comparing is possible, and the switch for it (the stage's transport shows it). */
   compare: { can: boolean; on: boolean; toggle(): void };
+  /** A hand edit of the timeline, kept at once as a note for the maker (video only). */
+  onEdit?(edit: NoteEdit, at: number | null, text: string): void;
 };
 
 const STAGES: Record<MediaGroup, ComponentType<StageProps>> = { video: VideoStage, posters: PosterStage, audio: AudioStage, games: GameStage };
 export const GROUP_ICON: Record<MediaGroup, IconName> = { video: "video", posters: "poster", audio: "audio", games: "game" };
 
 const HINT: Record<MediaGroup, string> = {
-  video: "Pause on a moment and click on the picture to leave a note there.",
+  video: "Select an element, draw over the picture or comment on a spot. Drag on the timeline's ruler to talk about a stretch, or move, trim and split clips: everything waits here until you send it back.",
   posters: "Click on the poster to leave a note on that spot.",
   audio: "Click on the waveform to leave a note at that moment.",
   games: "Press Note while playing: the game pauses and you click on what felt wrong.",
@@ -103,10 +106,15 @@ export function EditorShell({ dept, group }: { dept: Department; group: MediaGro
   const before = work ? (work.versions[shownIndex + 1] ?? null) : null;
   const other = comparing ? before : null;
   const notes = item ? notesOf(data, item.id) : [];
-  const openNotes = notes.filter((n) => n.state === "open");
+  const openNotes = notes.filter((n) => n.state === "open" && !n.versionId);
   const isNewest = shownIndex === 0;
   const canNote = !!item && isNewest && (item.state === "review" || item.state === "approved");
   const ready = !!item && item.state !== "making" && !(item.state === "failed" && !item.file);
+  // Reopening puts a note on the newest version, so that one must take notes.
+  const newestItem = work?.versions[0] ?? null;
+  const canReopen = !!newestItem && (newestItem.state === "review" || newestItem.state === "approved");
+  const labels = useLabels(item);
+  const labelOf = (id: string) => labels.get(id) ?? id;
 
   const act = {
     approve: () => item && isNewest && item.state === "review" && void departmentStore.approve(item.id),
@@ -171,6 +179,7 @@ export function EditorShell({ dept, group }: { dept: Department; group: MediaGro
       case "BracketRight":
         setStep(Math.max(0, shownIndex - 1));
         return true;
+      case "KeyB":
       case "KeyV":
         if (before) setComparing(!comparing);
         return true;
@@ -280,6 +289,14 @@ export function EditorShell({ dept, group }: { dept: Department; group: MediaGro
           }}
           register={(c) => (controls.current = c)}
           compare={{ can: !!before, on: comparing, toggle: () => setComparing(!comparing) }}
+          onEdit={async (edit, at, text) => {
+            setPending(null);
+            const made = await departmentStore.addNote(item.id, { text, at, x: 0.5, y: 0.5, edit });
+            if (made) {
+              setFocusNote(made.id);
+              setPanel("notes");
+            }
+          }}
         />
       ) : (
         <section className="med-card med-preview">
@@ -326,9 +343,35 @@ export function EditorShell({ dept, group }: { dept: Department; group: MediaGro
                 setFocusNote(n.id);
                 controls.current?.jump(n);
               }}
+              label={(id) => labelOf(id)}
+              canEdit={canNote}
+              canReopen={canReopen}
+              noteBusy={(n) => !!busy[`${n.id}:note`]}
+              onChange={(n, text) => departmentStore.changeNote(item.id, n.id, text)}
+              onRemove={(n) => void departmentStore.removeNote(item.id, n.id)}
+              onReopen={async (n) => {
+                const made = await departmentStore.reopenNote(item.id, n.id);
+                if (made) {
+                  setStep(0);
+                  setFocusNote(made.id);
+                }
+              }}
+              onSend={act.sendBack}
               onAdd={async (text) => {
                 if (!pending) return false;
-                const made = await departmentStore.addNote(item.id, { text, at: pending.at, x: pending.x, y: pending.y, still: pending.still });
+                const words = text || (pending.edit ? editLabel(pending.edit, pending.at, labelOf(pending.edit.element)) : "");
+                if (!words) return false;
+                const made = await departmentStore.addNote(item.id, {
+                  text: words,
+                  at: pending.at,
+                  to: pending.to ?? null,
+                  x: pending.x,
+                  y: pending.y,
+                  still: pending.still,
+                  element: pending.element?.id ?? null,
+                  marks: pending.marks,
+                  edit: pending.edit ?? null,
+                });
                 if (made) {
                   setPending(null);
                   setFocusNote(made.id);
@@ -345,6 +388,15 @@ export function EditorShell({ dept, group }: { dept: Department; group: MediaGro
       </aside>
     </div>
   );
+}
+
+/** The render report's element names by id, for the notes list ("Title" for #title). */
+function useLabels(item: Item | null): Map<string, string> {
+  const report = useReport(item);
+  const out = new Map<string, string>();
+  report?.scenes.forEach((s) => s.elements.forEach((e) => out.set(e.id, e.label || e.id)));
+  report?.elements?.forEach((e) => out.set(e.id, e.label || e.id));
+  return out;
 }
 
 /** "v3 · Ready for review · Theo, motion designer". */

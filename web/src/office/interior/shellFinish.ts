@@ -64,8 +64,13 @@ export function featureGeometry(layout: FloorLayout): Partial<Record<FeatureFini
   return out;
 }
 
-/** Rectangles under the slat rafts (no light fixtures there: the rafts carry their own glow). */
-export function raftRects(layout: FloorLayout): Rect[] {
+/**
+ * Rectangles under the slat rafts (no light fixtures there: the rafts carry their own glow).
+ * `tower` is a department tower's plate: its rafts follow its own Core and glass. Without it the
+ * layout is the HQ's, whose plate follows from the level.
+ */
+export function raftRects(layout: FloorLayout, tower?: Plate): Rect[] {
+  if (tower) return towerRafts(layout.level, tower);
   const lift = liftFrameFor(plateOf(layout));
   if (layout.level === 0) return [{ x0: -3.2, z0: lift.core.z1 + 0.6, x1: 3.2, z1: 13.5 }];
   if (layout.level === 27) return [{ x0: -3.0, z0: 4.0, x1: 3.0, z1: 8.6 }];
@@ -76,20 +81,35 @@ export function raftRects(layout: FloorLayout): Rect[] {
   ];
 }
 
+/** Gap between a raft and the Core's front, and between a raft and the soffit along the glass. */
+const RAFT_CLEAR = { core: 0.6, soffit: 0.8 } as const;
+
+/**
+ * A department tower's rafts, on its own (smaller) plate: in the lobby over the walk from the
+ * doors to the lift, on a studio floor over the middle. Never into the Core or the soffit.
+ */
+function towerRafts(level: number, plate: Plate): Rect[] {
+  const core = liftFrameFor(plate).core;
+  const front = plate.half - SOFFIT.depth - RAFT_CLEAR.soffit;
+  if (level === 0) return [{ x0: -3.2, z0: core.z1 + RAFT_CLEAR.core, x1: 3.2, z1: Math.min(13.5, front) }];
+  return [{ x0: -3.8, z0: Math.max(-3.8, core.z1 + RAFT_CLEAR.core), x1: 3.8, z1: Math.min(3.8, front) }];
+}
+
 const plateOf = (layout: FloorLayout): Plate => plateFor(layout.level);
 
 const lights = new Map<string, BufferGeometry | null>();
 
 /**
  * The light fixtures of a floor: slim linear lights in rows across the ceiling, clear of the
- * Core, the soffit and the rafts. One merged geometry, its bottom face at y = height.
+ * Core, the soffit and the rafts. One merged geometry, its bottom face at y = height. `tower` as
+ * for `raftRects`.
  */
-export function fixtureGeometry(layout: FloorLayout, height: number): BufferGeometry | null {
-  const key = `${layout.level}:${layout.seed}:${height}`;
+export function fixtureGeometry(layout: FloorLayout, height: number, tower?: Plate): BufferGeometry | null {
+  const plate = tower ?? plateOf(layout);
+  const key = `${plate.id}:${layout.level}:${layout.seed}:${height}`;
   if (lights.has(key)) return lights.get(key) ?? null;
-  const plate = plateOf(layout);
   const core = growRect(liftFrameFor(plate).core, 0.7);
-  const rafts = raftRects(layout).map((r) => growRect(r, 0.4));
+  const rafts = raftRects(layout, tower).map((r) => growRect(r, 0.4));
   const parts: BufferGeometry[] = [];
   const n = Math.ceil(plate.half / FIXTURE.pitchX);
   const L = FIXTURE.length / 2;
@@ -175,14 +195,14 @@ const raftCache = new WeakMap<FloorLayout, { slats: BufferGeometry | null; glow:
  * Wood slat rafts hung under the ceiling over the social zones: slats along z on a dark backing,
  * with a slim warm glow strip along each long edge. Slats carry UVs in metres (oak veneer).
  */
-export function raftGeometry(layout: FloorLayout, height: number): { slats: BufferGeometry | null; glow: BufferGeometry | null } {
+export function raftGeometry(layout: FloorLayout, height: number, tower?: Plate): { slats: BufferGeometry | null; glow: BufferGeometry | null } {
   const hit = raftCache.get(layout);
   if (hit) return hit;
   const slats: BufferGeometry[] = [];
   const glow: BufferGeometry[] = [];
   const y1 = height - 0.12;
   const y0 = y1 - SLAT.depth;
-  for (const r of raftRects(layout)) {
+  for (const r of raftRects(layout, tower)) {
     for (let x = r.x0 + SLAT.width / 2; x <= r.x1 - SLAT.width / 2 + 1e-9; x += SLAT.pitch) {
       slats.push(box(x - SLAT.width / 2, x + SLAT.width / 2, y0, y1, r.z0, r.z1));
     }

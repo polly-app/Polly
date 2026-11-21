@@ -245,7 +245,23 @@ class DepartmentService:
                 placed.append(await self.place(kind.id, plot))
             except KitError as e:
                 log.warning("could not place the %s: %s", kind.name, e)
+        self._move_beside()
         return placed
+
+    def _move_beside(self) -> None:
+        """Moves a built-in department that stands beside another (the UI Studio, on the Media
+        Studio's right) into that tower when it is elsewhere and the tower is free. Nothing in a
+        department depends on its tower, so it is only its plot that changes."""
+        departments = list(self.store.departments.values())
+        for dept in departments:
+            kind = registry.find(dept.kindId)
+            if kind is None or not kind.builtIn:
+                continue
+            plot = rules.beside_plot(kind, departments)
+            if plot and plot != dept.plotId:
+                log.info("moving the %s from %s to %s", kind.name, dept.plotId, plot)
+                dept.plotId = plot
+                self._dept_changed(dept)
 
     async def remove(self, dept_id: str) -> None:
         """Stops the residents, removes them from staff, cancels open jobs (Leads are told),

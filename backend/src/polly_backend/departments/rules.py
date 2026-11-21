@@ -47,10 +47,38 @@ WALK_IN_PLOTS: tuple[str, ...] = (
 )
 
 
+# The walk-in tower on the right of each one, as you stand at its door facing it (the nearest
+# such tower; computed from the island's lots in `web/src/office/departments/plots.ts`).
+RIGHT_OF: dict[str, str] = {
+    "plot-tower-2": "plot-tower-10",
+    "plot-tower-4": "plot-tower-6",
+    "plot-tower-5": "plot-tower-9",
+    "plot-tower-6": "plot-tower-5",
+    "plot-tower-8": "plot-tower-2",
+    "plot-tower-9": "plot-tower-5",
+    "plot-tower-11": "plot-tower-10",
+}
+
+# A built-in kind that stands beside another: the UI Studio is on the Media Studio's right.
+BESIDE: dict[str, str] = {"ui-studio": "media-studio"}
+
+
+def beside_plot(kind: DepartmentKind, departments: list[Department]) -> str | None:
+    """The tower on the right of the department `kind` stands beside, when there is one and no
+    other department is in it (its own department may be). None otherwise."""
+    partner = next((d for d in departments if d.kindId == BESIDE.get(kind.id)), None)
+    plot = RIGHT_OF.get(partner.plotId) if partner else None
+    if plot is None or any(d.plotId == plot and d.kindId != kind.id for d in departments):
+        return None
+    return plot
+
+
 def home_plot(kind: DepartmentKind, departments: list[Department]) -> str | None:
-    """Where a built-in kind goes: its first free home plot, else the nearest free walk-in tower."""
+    """Where a built-in kind goes: beside its partner when it has one, else its first free home
+    plot, else the nearest free walk-in tower."""
     taken = {d.plotId for d in departments}
-    return next((p for p in [*kind.homePlots, *WALK_IN_PLOTS] if p not in taken), None)
+    beside = beside_plot(kind, departments)
+    return next((p for p in [*([beside] if beside else []), *kind.homePlots, *WALK_IN_PLOTS] if p not in taken), None)
 
 
 def can_remove(kind: DepartmentKind | None) -> str | None:

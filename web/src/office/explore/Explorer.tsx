@@ -44,6 +44,7 @@ import { DOLLHOUSE, dollhouseCenter } from "../interior/dollhouse";
 import { type CameraTarget, interiorSession, interiorStore } from "../interior/interiorStore";
 import { LOTS, lotPoint } from "../world/city";
 import { raycastBuildings } from "../world/colliders";
+import { playerBody } from "../characters/labelOcclusion";
 
 /** Where the player stands and the way it faces, shared with the world-view orbit target and the map. */
 export const playerPose = { x: 0, y: 0, z: 0, yaw: 0 };
@@ -59,9 +60,16 @@ export const playerMotion: { clip: ClipName; speed: number; air: number } = { cl
 export const playerControl: {
   /** True: keyboard input and mouse look are ignored. */
   locked: boolean;
-  /** `cam`: the camera's yaw after the placement, when it should not sit straight behind the player. */
-  place: { x: number; z: number; yaw: number; cam?: number } | null;
-  glide: { x: number; z: number; yaw: number; duration: number } | null;
+  /**
+   * `cam`: the camera's yaw after the placement, when it should not sit straight behind the player.
+   * `keepCam`: the camera keeps its yaw and moves with the player (a lift ride's swap from one
+   * cabin to the same cabin on another floor: nothing on screen should move). `before` runs in the
+   * same frame, just before the player is moved (the ride swaps the floor there, so the new floor
+   * and the new position are drawn together).
+   */
+  place: { x: number; z: number; yaw: number; cam?: number; keepCam?: boolean; before?: () => void } | null;
+  /** `turn`: the camera turns to `yaw` on its own, over this many seconds (smootherstep), instead of with the glide. */
+  glide: { x: number; z: number; yaw: number; duration: number; turn?: number } | null;
   /** While set, the follow camera eases to this distance and pitch and looks `ahead` metres in
    * front of the player, so the player's body does not hide what they face (the game floor). */
   view: { dist: number; pitch: number; ahead: number } | null;
@@ -156,6 +164,8 @@ export function Explorer() {
   /** The rig at the start of a lift ride, while a ride runs; `peaked` once the ride rig was reached. */
   const rideCam = useRef<{ fromDist: number; fromPitch: number; peaked: boolean } | null>(null);
   const glide = useRef<Glide | null>(null);
+  /** A camera turn requested with a glide (`turn`), eased on its own clock. */
+  const camTurn = useRef<{ from: number; to: number; t: number; duration: number } | null>(null);
   const rayWorld = useRef<{ key: string; world: ReturnType<typeof interiorCameraWorld> } | null>(null);
   const flight = useRef<Flight | null>(null);
   /** Who has the camera when no flight is running. It starts on the world-view overview. */
@@ -277,21 +287,32 @@ export function Explorer() {
     if (placed) {
       control.place = null;
       glide.current = null;
+      placed.before?.();
+      const was = { x: s.x, y: s.y, z: s.z };
       s.x = placed.x;
       s.z = placed.z;
       s.yaw = placed.yaw;
-      s.y = world.groundHeight(s.x, s.z);
+      s.y = (interiorSession.active ? interiorSlideWorld : realWorld).groundHeight(s.x, s.z);
       s.speed = 0;
       s.moved = 0;
       s.vy = 0;
       s.grounded = true;
       visualY.current = s.y;
-      rig.current = { ...rig.current, yaw: placed.cam ?? placed.yaw };
-      follow.current.initialised = false; // snap the camera, don't sweep it across the room
+      if (placed.keepCam && follow.current.initialised) {
+        // Carry the camera with the body: same yaw, same offset, same occlusion.
+        v.head.x += s.x - was.x;
+        v.head.y += s.y - was.y;
+        v.head.z += s.z - was.z;
+      } else {
+        camTurn.current = null;
+        rig.current = { ...rig.current, yaw: placed.cam ?? placed.yaw };
+        follow.current.initialised = false; // snap the camera, don't sweep it across the room
+      }
     }
     const asked = control.glide;
     if (asked) {
       control.glide = null;
+      camTurn.current = asked.turn ? { from: rig.current.yaw, to: asked.yaw, t: 0, duration: asked.turn } : null;
       glide.current = { fx: s.x, fz: s.z, fyaw: s.yaw, fcam: rig.current.yaw, tx: asked.x, tz: asked.z, tyaw: asked.yaw, t: 0, duration: Math.max(asked.duration, 1e-3) };
     }
     const input = exploring && !control.locked ? exploreInput.snapshot() : { ...NO_INPUT };
@@ -315,6 +336,13 @@ export function Explorer() {
       visualY.current = s.y;
     }
     const events = puppet ? { jumped: false, landed: false, impact: 0 } : stepPlayer(s, input, dt, rig.current.yaw, world);
+    const turn = camTurn.current;
+    if (turn) {
+      turn.t = Math.min(turn.t + dt / turn.duration, 1);
+      const u = turn.t;
+      rig.current.yaw = wrapAngle(turn.from + wrapAngle(turn.to - turn.from) * (u * u * u * (u * (u * 6 - 15) + 10)));
+      if (turn.t >= 1) camTurn.current = null;
+    }
     const gd = glide.current;
     if (gd) {
       // Moved by hand: no collision, the caller picked a free point. Walks, so the legs move.
@@ -325,8 +353,9 @@ export function Explorer() {
       s.x = gd.fx + (gd.tx - gd.fx) * k;
       s.z = gd.fz + (gd.tz - gd.fz) * k;
       s.yaw = wrapAngle(gd.fyaw + wrapAngle(gd.tyaw - gd.fyaw) * k);
-      // The ride camera looks the way the player faces (out through the doors), whatever way it looked before.
-      rig.current.yaw = wrapAngle(gd.fcam + wrapAngle(gd.tyaw - gd.fcam) * k);
+      // The ride camera looks the way the player faces (out through the doors), whatever way it
+      // looked before: with the glide, or on its own slower clock when a turn was asked for.
+      if (!camTurn.current) rig.current.yaw = wrapAngle(gd.fcam + wrapAngle(gd.tyaw - gd.fcam) * k);
       s.y = world.groundHeight(s.x, s.z);
       s.speed = gd.t < 1 ? Math.min(Math.hypot(s.x - px, s.z - pz) / Math.max(dt, 1e-3), RUN_SPEED) : 0;
       s.moved = s.speed;
@@ -387,6 +416,11 @@ export function Explorer() {
     playerPose.x = s.x;
     playerPose.y = s.y;
     playerPose.z = s.z;
+    // Name tags hide behind the player's body (characters/labelOcclusion.ts).
+    playerBody.x = s.x;
+    playerBody.y = g ? g.position.y : s.y;
+    playerBody.z = s.z;
+    playerBody.on = true;
     playerPose.yaw = s.yaw;
     playerMotion.clip = nextClip;
     playerMotion.speed = m.speed;

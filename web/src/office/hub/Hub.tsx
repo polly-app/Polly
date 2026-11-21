@@ -24,6 +24,7 @@ import { hubStore, useHub } from "./hubStore";
 import { hubUi, useHubUi } from "./hubUi";
 import { mapKeyDown } from "../map/mapKeyDown";
 import { talkKey } from "../talk/talkKeys";
+import { officeKey } from "../interior/officeUi";
 import { talkStore } from "../talk/talkStore";
 import { NeedsYouTab } from "./NeedsYouTab";
 import { PeopleTab } from "./PeopleTab";
@@ -83,6 +84,8 @@ export function HubOverlay() {
           return;
         }
       }
+      // The agents dashboard (CEO office wall): F at the wall, and every key while it is open.
+      if (officeKey(e, editable)) return;
       // Sitting with someone (office/talk): E, and Esc or Tab to end the conversation.
       if (talkKey(e, editable)) return;
       // The map's keys (office/map): G, M, and on the Map tab the arrows and Enter.

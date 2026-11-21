@@ -108,7 +108,7 @@ export function StudioKeys({ dept, leave }: { dept: Department; leave: string })
     video: [
       [["Space"], "play"],
       [["←", "→"], "frame"],
-      [["L"], "loop"],
+      [["V", "D", "C"], "select, draw, comment"],
     ],
     posters: [
       [["+", "−"], "zoom"],
@@ -135,7 +135,7 @@ export function StudioKeys({ dept, leave }: { dept: Department; leave: string })
       <span>{k("A")} approve</span>
       <span>{k("S")} send back</span>
       <span>{k("R")} redo</span>
-      <span>{k("V")} compare</span>
+      <span>{k(tab === "video" ? "B" : "V")} compare</span>
       <span>{k("Esc")} {leave}</span>
     </footer>
   );

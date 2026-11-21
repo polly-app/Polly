@@ -32,6 +32,11 @@ export const APPROACH = {
   fade: 0.6,
   /** Height of the point the distance is measured to, above the HQ base. */
   centreY: 3.5,
+  /**
+   * Metres by which another building's lobby must be nearer than the current one's before the
+   * interior moves there, so a camera halfway between two lobbies does not swap back and forth.
+   */
+  handover: 6,
 } as const;
 
 /** The camera's distance to the middle of `b`'s lobby (its axis, `APPROACH.centreY` up). */
@@ -55,6 +60,17 @@ export function outdoorBuilding(towers: readonly Building[], x: number, y: numbe
     }
   }
   return best;
+}
+
+/**
+ * Whether the interior should leave `current` for another building's lobby: the one
+ * `outdoorBuilding` picks is nearer the camera than `current`'s by more than `APPROACH.handover`.
+ * Without this the current lobby holds on until the camera is `APPROACH.hide` from it, so standing
+ * at the HQ's doors can keep the interior in a tower 57 m away and the HQ's doorway goes unwatched.
+ */
+export function handsOver(current: Building, towers: readonly Building[], x: number, y: number, z: number): boolean {
+  const next = outdoorBuilding(towers, x, y, z);
+  return next !== current && lobbyDistance(next, x, y, z) + APPROACH.handover < lobbyDistance(current, x, y, z);
 }
 
 /** Whether the camera is near: `was` the previous answer, `dist` the camera's distance to the lobby. */

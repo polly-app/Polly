@@ -30,7 +30,9 @@ describe("tabletEntries", () => {
         expect(entries.filter((e) => e.current).map((e) => e.level)).toEqual([current]);
         for (const e of entries) {
           expect(e.label).toBe(names[e.level]);
-          expect(e.name).toContain(`Floor ${e.level}`);
+          // The special floors are not numbered: their name only.
+          if (e.level === 26 || e.level === 27) expect(e.name).not.toContain("Floor");
+          else expect(e.name).toContain(`Floor ${e.level}`);
           expect(e.name).toContain(names[e.level]);
           expect(e.name.includes("current floor")).toBe(e.current);
           if (e.level === 26) expect(e.name).toContain("key F");
@@ -64,8 +66,8 @@ describe("tabletEntries", () => {
 
   it("names the special floors as the spec words them", () => {
     const entries = tabletEntries(3, [], 2, (l) => (l === 27 ? "CEO Office" : l === 26 ? "Amenity" : `L${l}`), true);
-    expect(entries[0].name).toBe("Floor 27, CEO Office, key P");
-    expect(entries[1].name).toBe("Floor 26, Amenity, key F");
+    expect(entries[0].name).toBe("CEO Office, key P");
+    expect(entries[1].name).toBe("Amenity, key F");
     expect(entries.find((e) => e.level === 2)?.name).toBe("Floor 2, L2, current floor");
   });
 });

@@ -71,22 +71,22 @@
   pointer-events: none !important;
 }
 
-/* Sitting with someone (office/talk): the tablet stands upright at the right, the person's face
-   in the clear part of the window to its left. Only the strip behind the tablet is dimmed, and
-   nothing is blurred, so the face stays sharp. Upright 3:4, as tall as the window allows and no
-   wider than a little over half of it. */
+/* Sitting with someone (office/talk): the tablet lies landscape at the right, about three quarters
+   of the window wide, and the person sits in the clear strip to its left, framed close
+   (talk/talkCamera.ts reads where the tablet's left edge is). 16:10, no taller than the window
+   allows with the bezel (2.53% of the width on every side: 0.625 + 0.0506 of the width tall).
+   Only the side behind the tablet is dimmed, and nothing is blurred, so the face stays sharp. */
 .hub-backdrop[data-layout="talk"] {
   place-items: center end;
-  padding-right: max(24px, 3.2cqw);
+  padding-right: max(20px, 1.8cqw);
 }
 .hub-backdrop[data-layout="talk"] .hub-device {
-  --hub-talk-h: calc(100cqh - 8px);
-  /* Never so narrow the chat cramps: at least 560 px (or 62% of a small window). */
-  width: max(min(var(--hub-talk-h) * 0.74, 52cqw), min(560px, 62cqw));
-  height: min(var(--hub-talk-h), 52cqw / 0.74);
+  --hub-talk-w: min(76cqw, (100cqh - 4px) * 1.48);
+  width: var(--hub-talk-w);
+  height: calc(var(--hub-talk-w) * 0.625);
 }
 .hub-backdrop[data-layout="talk"] .hub-dim {
-  background: linear-gradient(90deg, transparent 30%, color-mix(in srgb, var(--polly-ink) 16%, transparent) 62%, color-mix(in srgb, var(--polly-ink) 30%, transparent));
+  background: linear-gradient(90deg, transparent 18%, color-mix(in srgb, var(--polly-ink) 14%, transparent) 36%, color-mix(in srgb, var(--polly-ink) 28%, transparent));
   backdrop-filter: none;
   -webkit-backdrop-filter: none;
 }

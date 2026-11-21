@@ -9,6 +9,7 @@
 import { CanvasTexture, Color, MeshBasicMaterial, SRGBColorSpace } from "three";
 import { brand } from "../../shared/brand";
 import { paletteFor } from "./palette";
+import { levelMark } from "./specialFloors";
 import type { Theme } from "./themes";
 
 /** Canvas size. The display panels have the same 2:1 aspect, so the digits are not stretched. */
@@ -63,11 +64,21 @@ function draw(ctx: CanvasRenderingContext2D, theme: Theme, counter: number, arro
   ctx.fillStyle = lit;
   ctx.shadowColor = lit;
   ctx.shadowBlur = 14;
-  // The digits, centred; pushed right when the arrow is shown.
-  ctx.font = `800 ${Math.round(h * 0.72)}px ui-rounded, "SF Pro Rounded", -apple-system, system-ui, sans-serif`;
+  // The floor, centred; pushed right when the arrow is shown. The special floors show a word
+  // ("CEO", "Amenity"), shrunk to fit the glass.
+  const text = levelMark(counter);
+  const room = (arrow !== 0 ? 0.62 : 0.86) * w;
+  let size = Math.round(h * 0.72);
+  const face = (px: number) => `800 ${px}px ui-rounded, "SF Pro Rounded", -apple-system, system-ui, sans-serif`;
+  ctx.font = face(size);
+  const wide = ctx.measureText(text).width;
+  if (wide > room) {
+    size = Math.max(Math.floor((size * room) / wide), Math.round(h * 0.3));
+    ctx.font = face(size);
+  }
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
-  ctx.fillText(`${counter}`, arrow !== 0 ? w * 0.62 : w / 2, h * 0.54);
+  ctx.fillText(text, arrow !== 0 ? w * 0.6 : w / 2, h * 0.54);
   if (arrow !== 0) {
     // A solid triangle on the left, pointing the way the cabin moves.
     const cx = w * 0.2;

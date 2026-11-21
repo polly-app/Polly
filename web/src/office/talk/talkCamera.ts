@@ -4,9 +4,10 @@
 // own over a second, so the camera never jumps.
 //
 // Shots, in the HQ's frame (the floor group sits at the HQ base):
-//   talk  over the user's left shoulder, a little behind and above their head, on the agent's
-//         face. The face is held in the middle of the part of the window the tablet leaves free
-//         (its left edge, `talkView.leftEdge`), a touch above centre, so it reads like a call.
+//   talk  from the user's left, a little above their eyes, close on the agent: head and body to
+//         the knees. The face is held in the middle of the strip of window the landscape tablet
+//         leaves free (its left edge, `talkView.leftEdge`), in the upper part, so it reads like a
+//         call.
 //   desk  from behind the executive chair, over the user's left shoulder, across the desk to the
 //         guest chairs and the room, with the lift at the far end (who is coming in).
 //
@@ -32,12 +33,17 @@ export const stage = { desk: false };
 /** Seated eye height above the seat (a Rocketbox character in the sit clip). */
 export const HEAD_ABOVE_SEAT = 0.84;
 
-/** Where the talk camera sits from the user's eyes: behind, to the left, and up (metres). */
-export type ShoulderRig = { back: number; side: number; rise: number };
-/** Armchairs face to face: far enough back to see the agent whole in the chair. */
-const NOOK_RIG: ShoulderRig = { back: 1.0, side: 0.62, rise: 0.2 };
-/** Across the desk: closer and higher, so the line of sight clears the user's monitor. */
-const DESK_RIG: ShoulderRig = { back: 0.45, side: 0.58, rise: 0.4 };
+/**
+ * Where the talk camera sits from the user's eyes: behind, to the left, and up (metres); then it
+ * moves in along its line of sight until it is no further than `reach` from the agent's face (the
+ * close-up), and `lift` is how far above the middle of the window the face is held (share of the
+ * half height).
+ */
+export type ShoulderRig = { back: number; side: number; rise: number; reach: number; lift: number };
+/** Armchairs face to face: on the agent in the chair, the whole seated figure in the narrow strip. */
+const NOOK_RIG: ShoulderRig = { back: 1.0, side: 0.62, rise: 0.12, reach: 2.25, lift: 0.22 };
+/** Across the desk: higher, so the line of sight clears the user's monitor. */
+const DESK_RIG: ShoulderRig = { back: 0.45, side: 0.58, rise: 0.36, reach: 2.4, lift: 0.22 };
 
 /** Seconds a change of shot takes, and the hand back to the follow camera. */
 const DOLLY = 1.25;
@@ -103,11 +109,14 @@ export function talkShot(
   const lx = fz;
   const lz = -fx;
   out.pos.set(user.x - fx * rig.back + lx * rig.side, user.head + rig.rise, user.z - fz * rig.back + lz * rig.side);
-  // Straight at the face, then turned right so the face sits at ndcX, then down a touch so it sits
-  // above the middle.
+  // In toward the face for the close-up, never nearer than `reach`.
   const dir = tmp.f.set(face.x - out.pos.x, face.y - out.pos.y, face.z - out.pos.z);
-  const range = dir.length();
+  const far = dir.length();
   dir.normalize();
+  if (far > rig.reach) out.pos.addScaledVector(dir, far - rig.reach);
+  const range = Math.min(far, rig.reach);
+  // Straight at the face, then turned right so the face sits at ndcX, then down so it sits above
+  // the middle.
   const turn = Math.atan(Math.abs(ndcX) * Math.tan(hfovRad / 2)) * Math.sign(-ndcX);
   // Turning right (negative yaw about +y) moves the face left on screen.
   const c = Math.cos(-turn);
@@ -116,7 +125,7 @@ export function talkShot(
   const z = -dir.x * s + dir.z * c;
   dir.set(x, dir.y, z);
   out.look.copy(out.pos).addScaledVector(dir, range);
-  out.look.y -= range * Math.tan(vfovRad / 2) * 0.14;
+  out.look.y -= range * Math.tan(vfovRad / 2) * rig.lift;
   return out;
 }
 

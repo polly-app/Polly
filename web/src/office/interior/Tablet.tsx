@@ -19,8 +19,8 @@ import { tabletEntries } from "./tabletEntries";
 import { currentBuilding, isHq } from "./building";
 import { tabletKey } from "./tabletKeys";
 import { decideSelection } from "./tabletState";
+import { levelBadge, levelMark } from "./specialFloors";
 import { useTheme } from "./themeStore";
-import "../ui/puffy.css";
 import "./tablet.css";
 
 const isEditable = (el: Element | null): boolean =>
@@ -130,9 +130,18 @@ export function Tablet() {
   }, [shown]);
 
   if (!shown) return null;
+  const here = entries.find((e) => e.current);
   return (
-    <aside className="tablet pf" role="dialog" aria-label="Floors" data-theme={theme}>
-      <h2 className="tablet-title">Floors</h2>
+    <aside className="tablet" role="dialog" aria-label="Floors" data-theme={theme}>
+      <span className="tablet-screw" data-at="tl" aria-hidden />
+      <span className="tablet-screw" data-at="tr" aria-hidden />
+      <span className="tablet-screw" data-at="bl" aria-hidden />
+      <span className="tablet-screw" data-at="br" aria-hidden />
+      <div className="tablet-display" aria-hidden>
+        <span className="tablet-display-mark">{here ? levelMark(here.level) : ""}</span>
+        <span className="tablet-display-name">{here?.label ?? ""}</span>
+      </div>
+      <h2 className="tablet-title">Select a floor</h2>
       <ul className="tablet-list" ref={list}>
         {entries.map((e) => (
           <li key={e.level}>
@@ -148,15 +157,19 @@ export function Tablet() {
                 ev.currentTarget.blur();
               }}
             >
-              <span className="tablet-num">{e.level === 0 ? "G" : e.level}</span>
-              <span className="tablet-label">{e.label}</span>
-              {(e.detail || e.current) && (
-                <span className="tablet-detail">
-                  {e.current && <span className="tablet-here">You are here</span>}
-                  {e.current && e.detail && " · "}
-                  {e.detail}
-                </span>
-              )}
+              <span className="tablet-button" data-long={levelBadge(e.level).length > 2 || undefined}>
+                <span className="tablet-num">{levelBadge(e.level)}</span>
+              </span>
+              <span className="tablet-plate">
+                <span className="tablet-label">{e.label}</span>
+                {(e.detail || e.current) && (
+                  <span className="tablet-detail">
+                    {e.current && <span className="tablet-here">You are here</span>}
+                    {e.current && e.detail && " · "}
+                    {e.detail}
+                  </span>
+                )}
+              </span>
               {e.isNew && <span className="tablet-new">New</span>}
               {e.key && <kbd className="tablet-key">{e.key}</kbd>}
             </button>

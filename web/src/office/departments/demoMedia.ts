@@ -56,40 +56,25 @@ export function demoPoster(seedText: string, title: string, width: number, heigh
 /** The demo video's size and scenes: a title card, the product, an end card. */
 export function demoVideoReport(_seedText: string, seconds = 8): RenderReport {
   const third = seconds / 3;
+  const r = (v: number) => Math.round(v * 100) / 100;
+  const el = (id: string, label: string, from: number, to: number, tag: string, track: number, box: [number, number, number, number]) => ({ id, label, from: r(from), to: r(to), tag, track, box });
+  const scenes = [
+    { id: "scene-title", from: 0, to: third, title: "Title card", elements: [el("title", "Title", 0, third, "h1", 1, [0.1, 0.36, 0.8, 0.16]), el("subtitle", "Subtitle", 0.4, third, "p", 2, [0.1, 0.54, 0.6, 0.07])] },
+    { id: "scene-product", from: third, to: third * 2, title: "The product", elements: [el("phone", "Phone screen", third, third * 2, "video", 1, [0.36, 0.12, 0.28, 0.78]), el("caption", "Caption", third + 0.5, third * 2, "p", 2, [0.06, 0.8, 0.28, 0.08])] },
+    { id: "scene-end", from: third * 2, to: seconds, title: "End card", elements: [el("logo", "Logo", third * 2, seconds, "img", 1, [0.42, 0.3, 0.16, 0.24]), el("cta", "Call to action", third * 2 + 0.6, seconds, "a", 2, [0.35, 0.62, 0.3, 0.1])] },
+  ];
   return {
     width: 1280,
     height: 720,
     duration: seconds,
     fps: 30,
-    scenes: [
-      {
-        from: 0,
-        to: third,
-        title: "Title card",
-        elements: [
-          { id: "title", label: "Title", box: [0.1, 0.36, 0.8, 0.16] },
-          { id: "subtitle", label: "Subtitle", box: [0.1, 0.54, 0.6, 0.07] },
-        ],
-      },
-      {
-        from: third,
-        to: third * 2,
-        title: "The product",
-        elements: [
-          { id: "phone", label: "Phone screen", box: [0.36, 0.12, 0.28, 0.78] },
-          { id: "caption", label: "Caption", box: [0.06, 0.8, 0.28, 0.08] },
-        ],
-      },
-      {
-        from: third * 2,
-        to: seconds,
-        title: "End card",
-        elements: [
-          { id: "logo", label: "Logo", box: [0.42, 0.3, 0.16, 0.24] },
-          { id: "cta", label: "Call to action", box: [0.35, 0.62, 0.3, 0.1] },
-        ],
-      },
+    scenes,
+    elements: [
+      ...scenes.map((s) => ({ id: s.id, label: s.title, from: r(s.from), to: r(s.to), tag: "section", track: 0, scene: true })),
+      ...scenes.flatMap((s) => s.elements.map(({ box: _box, ...e }) => ({ ...e, scene: false }))),
+      { id: "music", label: "Music", from: 0, to: seconds, tag: "audio", track: 3, scene: false },
     ],
+    checks: [{ code: "safe_area", why: "The caption sits close to the bottom edge, outside the title-safe area.", hint: "Move it up by about 40 px.", severity: "warning", element: "caption", at: r(third + 1) }],
   };
 }
 
