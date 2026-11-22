@@ -36,8 +36,8 @@ type Status = { word: string; tone: Tone; ready: boolean };
 const KEYS: [string[], string][] = [
   [["Tab"], "Open and close the tablet"],
   [["Esc"], "Close"],
-  [["1", "to", "6"], "Switch tabs"],
-  [["⌥", "1", "to", "6"], "Switch tabs while typing"],
+  [["1", "to", "9"], "Switch tabs"],
+  [["⌥", "1", "to", "9"], "Switch tabs while typing"],
   [["T"], "Talk"],
   [["G"], "Go to who needs you next"],
   [["M"], "Map"],

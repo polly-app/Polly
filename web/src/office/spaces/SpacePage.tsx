@@ -4,7 +4,7 @@
 // for. Opened from a space screen it also offers "Show on this screen"; from a screen that shows
 // nothing it opens as the choice of what to show. Esc closes it first.
 
-import { type FormEvent, useEffect, useMemo, useState } from "react";
+import { type FormEvent, useEffect, useLayoutEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import { useEscape } from "../hub/escape";
 import { hubStore, useHub } from "../hub/hubStore";
@@ -22,14 +22,36 @@ import "./spaces.css";
 export function SpacePageLayer() {
   const hub = useHubUi();
   const ui = useSpaceUi();
+  const active = hub.open && (!!ui.spaceId || !!ui.screen);
+  const host = useHubScreen(active);
   // Closing the tablet closes the page with it.
   useEffect(() => {
     if (!hub.open) spaceUi.close();
   }, [hub.open]);
-  if (!hub.open || (!ui.spaceId && !ui.screen)) return null;
-  const host = typeof document === "undefined" ? null : document.querySelector(".hub-screen");
-  const page = <SpacePage key={`${ui.spaceId ?? ""}|${ui.screen?.key ?? ""}`} spaceId={ui.spaceId} screen={ui.screen} />;
-  return host ? createPortal(page, host) : page;
+  if (!active || !host) return null;
+  return createPortal(<SpacePage key={`${ui.spaceId ?? ""}|${ui.screen?.key ?? ""}`} spaceId={ui.spaceId} screen={ui.screen} />, host);
+}
+
+/** The tablet's screen element, found after it is in the page. Opening the tablet and a space at
+ *  once (F at a wall screen) mounts both in one commit, so it is looked up after the commit, again
+ *  each frame until the screen is there, and again when the screen changes (the talk layout). */
+function useHubScreen(active: boolean): Element | null {
+  const [host, setHost] = useState<Element | null>(null);
+  useLayoutEffect(() => {
+    if (!active) {
+      setHost(null);
+      return;
+    }
+    let frame = 0;
+    const find = () => {
+      const el = document.querySelector(".hub-root .hub-screen");
+      if (el) setHost(el);
+      else frame = requestAnimationFrame(find);
+    };
+    find();
+    return () => cancelAnimationFrame(frame);
+  });
+  return active && host?.isConnected ? host : null;
 }
 
 const IDEAS_AGENT = ["Make me a weekly report of what you did", "Keep a tracker of my open tasks", "Build a dashboard of the numbers you watch"];

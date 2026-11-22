@@ -80,9 +80,13 @@ Context: HQ from `deskStore` (agent to desk id) and `teamOnFloor`; studios from 
 
 ### Pictures and cost
 
-A screen's picture: dark ground as the studio screens; the owner (face for an agent, a lettered tile for a team or department) and its name, the title, the summary, up to four highlight tiles, "Updated 2h ago". Nothing: "No space on this screen", "Walk up and press F to choose one". 1024 x 576 per screen, redrawn only when its key changes (owner, title, version, the minute bucket of the age). One mesh per screen (two draw calls a floor where there was one), the screens' shared unlit material type, so no new program.
+A screen's picture: the space page's own light colours (page `#f7f7f9`, white tiles with a soft shadow, ink text), so walking up swaps it for the live page without a flash; the owner (face for an agent, a lettered tile for a team or department) and its name, the title, the summary, up to four highlight tiles, "Updated 2h ago", "Space · version 7". Nothing: the dark empty state, as the studio screens, "No space on this screen", "Walk up and press F to choose one". 1024 x 576 per screen, redrawn only when its key changes (owner, title, version, the minute bucket of the age). One mesh per screen, the screens' shared unlit material type (`MeshBasicMaterial` with a map, not tone mapped), so no new program.
 
-Live up close: `ScreenHtml` with the frame at 1280 x 720, only on the shown floor, only while the screen is large in view. The walk-up check is a 5 Hz timer on the shown floor.
+Measured (headless Chrome, `renderStats`, the same nine HQ floor 1 views and four Media Studio floor 1 views before and after): HQ floor 1 has one more interior mesh (105 to 106), draw calls within one of before in every view (each screen now culls on its own, so a view with one screen in it can draw one fewer), programs unchanged (145). The Media Studio's numbers are the same as before in all four views (its one screen was one mesh before too). Textures: 1024 x 576 per screen in place of one shared 1600 x 900 per theme.
+
+Live up close: `ScreenHtml` with the frame at 1280 x 720, only on the shown floor, only while the screen is large in view; while the page loads it shows the page's light ground. The walk-up check is a 5 Hz timer on the shown floor: in front of the screen (more than 0.4 m out), within 4.4 m and on its floor.
+
+F at a screen (`spaceScreenKey`, asked by the tablet's key listener after the Buildings layer, so a studio's own wall keeps its F): the space with "Show on floor 1, screen 2" in its header, or the choice of what to show when the screen shows nothing. A studio's screen is called "second screen" ("Floor 1, second screen"), as its first is the studio's own. The page finds the tablet's screen after the commit that mounts it, so opening the tablet and a space at once still puts the page inside the tablet's styles.
 
 ### Tablet
 
@@ -90,7 +94,7 @@ Live up close: `ScreenHtml` with the frame at 1280 x 720, only on the shown floo
 - Chat cards: the owner's changes by this agent (`history`, by `by`), one per turn: placed after the last block at or before the change's time; in the demo (no times) the newest change goes at the end.
 - Teams: a Space button in the team card's header.
 - Spaces section: a ninth tab between Teams and Marketplace (digits 1 to 9; Settings moves to 9).
-- Space page: header (back, owner face or tile, title, "Ava's space · version 7 · updated 2h ago", a Screens button listing where it shows, Close), the frame filling the rest, the ask line at the foot. Opened from a screen: a "Show on this screen" choice in the header.
+- Space page: header (back, owner face or tile, title, "Ava's space · Version 7 · Updated 2h ago · On Floor 1, screen 2", Close), the frame filling the rest, the ask line at the foot. Opened from a screen: a "Show on floor 1, screen 2" choice in the header.
 
 ## Testing
 

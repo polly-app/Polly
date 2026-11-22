@@ -97,3 +97,12 @@
   font-weight: 500;
   line-height: 1;
 }
+
+/* A space's live page on a wall screen (SpaceScreens.tsx), laid out at 1280 x 720. */
+.sps-live {
+  display: block;
+  width: 1280px;
+  height: 720px;
+  border: 0;
+  background: #f7f7f9;
+}

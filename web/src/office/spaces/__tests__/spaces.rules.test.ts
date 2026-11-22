@@ -123,6 +123,7 @@ describe("what a space screen shows", () => {
 
   it("names its floor and screen, and lists the floors with people", () => {
     expect(screenLabel(3, "L3-S2")).toBe("Floor 3, screen 2");
+    expect(screenLabel(1, "L1-S1", true)).toBe("Floor 1, second screen");
     expect(peopledLevels(assignment, [7, 26])).toEqual([3, 4, 7]);
   });
 });

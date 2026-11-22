@@ -34,10 +34,10 @@ Spaces: an interactive page per agent and per team or department, kept by the ag
     - _Requirements: 4.1, 4.2_
   - [x] 4.3 Teams button, Spaces section with the screens list
     - _Requirements: 4.3, 4.4, 5.5_
-- [ ] 5. Screens
+- [x] 5. Screens
   - [x] 5.1 What a screen shows (pure, tested)
     - _Requirements: 5.1_
-  - [ ] 5.2 Pictures, live page up close, walk-up, F and the hint, the choice on the page
+  - [x] 5.2 Pictures, live page up close, walk-up, F and the hint, the choice on the page
     - _Requirements: 5.2, 5.3, 5.4, 5.7, 6.4_
 - [ ] 6. Checks
   - [ ] 6.1 Screenshots: the space page, a chat card, Spaces, Teams; an HQ floor and a studio floor from afar and up close; Halloween

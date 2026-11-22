@@ -36,7 +36,7 @@ export function useScreens(): ScreenRow[] {
       const levels = new Set([1, ...[...places.values()].map((p) => p.level)]);
       for (const level of [...levels].sort((a, b) => a - b)) {
         const ctx = studioScreen(dept.id, level, places);
-        rows.push({ ctx, pick: screenSpace(ctx, spaces.screens, spaces.spaces), place: dept.name, label: screenLabel(level, `L${level}-S1`) });
+        rows.push({ ctx, pick: screenSpace(ctx, spaces.screens, spaces.spaces), place: dept.name, label: screenLabel(level, `L${level}-S1`, true) });
       }
     }
     return rows;
