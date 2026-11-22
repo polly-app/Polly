@@ -32,8 +32,10 @@ export type ScreenPick = {
 
 export const screenKey = (building: string, screenId: string): string => `${building}:${screenId}`;
 
-/** "Floor 3, screen 1". */
-export function screenLabel(level: number, screenId: string): string {
+/** "Floor 3, screen 1"; on a studio floor, whose first screen is the studio's own, "Floor 1,
+ *  second screen". */
+export function screenLabel(level: number, screenId: string, studio = false): string {
+  if (studio) return `Floor ${level}, second screen`;
   const n = /-S(\d+)$/.exec(screenId)?.[1] ?? "1";
   return `Floor ${level}, screen ${n}`;
 }

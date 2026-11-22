@@ -1,6 +1,6 @@
-// A space screen as live HTML, over its texture when near enough to read (worldScreen/ScreenHtml).
-// The same layout as the picture (pagesPicture.ts), from the same numbers, so the swap moves
-// nothing. Colours come in as --sps-* variables.
+// A space screen that shows no space, as live HTML over its picture when near enough to read
+// (worldScreen/ScreenHtml). The same layout as the picture (emptyPicture.ts), from the same numbers,
+// so the swap moves nothing. Colours come in as --sps-* variables.
 
 import type { CSSProperties } from "react";
 import { BAR_HEIGHTS, cardWidth, LINE_POINTS, LIST_ROWS, EMPTY_H, EMPTY_LAYOUT as L, EMPTY_TEXT, EMPTY_W, type EmptyColours } from "./emptyPicture";

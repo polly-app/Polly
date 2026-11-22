@@ -22,6 +22,7 @@ import { HomeTab } from "./HomeTab";
 import { MarketplaceView } from "../marketplace/MarketplaceView";
 import { AgentProfileLayer } from "../agents/profile/AgentProfile";
 import { SpacePageLayer } from "../spaces/SpacePage";
+import { spaceScreenKey } from "../spaces/screens/spaceScreenUi";
 import { SpacesTab } from "../spaces/SpacesTab";
 import { hubKey } from "./hubKeys";
 import { chiefOf } from "./hubState";
@@ -103,6 +104,8 @@ export function HubOverlay() {
       if (mapKeyDown(e, editable)) return;
       // The Buildings layer (office/departments): B, E at a plot, and its own views' keys.
       if (departmentKey(e, editable)) return;
+      // A space screen on the floors (office/spaces): F opens its space.
+      if (spaceScreenKey(e, editable)) return;
       const result = hubKey({
         code: e.code,
         modified: e.metaKey || e.ctrlKey,

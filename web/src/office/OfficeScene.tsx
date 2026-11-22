@@ -25,6 +25,7 @@ import { ModelPrewarm } from "./interior/ModelPrewarm";
 import { Tablet } from "./interior/Tablet";
 import { TeamsPanel } from "./teams/TeamsPanel";
 import { DepartmentHint } from "./departments/DepartmentHint";
+import { SpaceScreenHint } from "./spaces/screens/SpaceScreenHint";
 import { DepartmentsWorld } from "./departments/world/DepartmentsWorld";
 import { useAdaptiveDpr } from "./perf/dprStore";
 import { WorldScreenLayer } from "./worldScreen/layer";
@@ -234,6 +235,7 @@ export function OfficeScene() {
         <MapOverlay />
         <DepartmentHint />
         <OfficeHint />
+        <SpaceScreenHint />
         <AgentsFullScreen />
         <PresenceChip />
         <VoiceRuntime />

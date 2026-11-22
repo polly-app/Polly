@@ -1,10 +1,9 @@
-// What a space screen shows until the Spaces feature fills it: a header ("Spaces", "Kept up to date by
-// your agents"), three faint page outlines (a chart, bars, a list) and "No space here yet" with one
-// line under it. Drawn once per theme on a 1600 x 900 canvas and shared by every space screen on
-// every floor and tower (one texture, never redrawn); near enough to read, the same layout shows
-// as live HTML (EmptyScreenHtml.tsx), from the same numbers below.
+// What a space screen shows when it shows no space: a header ("Spaces", "Kept up to date by your
+// agents"), three faint page outlines (a chart, bars, a list), "No space on this screen" and how to
+// choose one. Laid out on a 1600 x 900 grid; the screen's picture draws it scaled (spaceCard.ts),
+// and near enough to read the same layout shows as live HTML (EmptyScreenHtml.tsx), from the same
+// numbers below. Also the colours every space screen's picture uses.
 
-import { CanvasTexture, MeshBasicMaterial, SRGBColorSpace } from "three";
 import { brand } from "../../../shared/brand";
 import type { Theme } from "../../interior/themes";
 
@@ -22,8 +21,8 @@ export const EMPTY_COLOURS: Record<Theme, EmptyColours> = {
 export const EMPTY_TEXT = {
   title: "Spaces",
   note: "Kept up to date by your agents",
-  empty: "No space here yet",
-  line: "Spaces your agents build and keep up to date will show here.",
+  empty: "No space on this screen",
+  line: "Walk up and press F to choose one.",
 } as const;
 
 /** The layout on the 1600 x 900 grid: margins, header, the three cards, the empty state. */
@@ -135,32 +134,4 @@ export function drawEmpty(ctx: CanvasRenderingContext2D, c: EmptyColours): void 
   ctx.fillStyle = c.muted;
   ctx.font = `500 ${L.lineSize}px ${FONT}`;
   ctx.fillText(EMPTY_TEXT.line, L.pad, L.lineY + L.lineSize * 0.8);
-}
-
-const materials = new Map<Theme, { material: MeshBasicMaterial; redraw(): void }>();
-
-/**
- * The faces' material in a theme: unlit and not tone mapped, as every screen; one per theme, kept
- * for the session (the texture is drawn once, again only when the bundled font arrives).
- */
-export function emptyMaterial(theme: Theme): MeshBasicMaterial {
-  const hit = materials.get(theme);
-  if (hit) return hit.material;
-  const canvas = document.createElement("canvas");
-  canvas.width = EMPTY_W;
-  canvas.height = EMPTY_H;
-  const texture = new CanvasTexture(canvas);
-  texture.colorSpace = SRGBColorSpace;
-  texture.anisotropy = 8;
-  const material = new MeshBasicMaterial({ map: texture, toneMapped: false });
-  const redraw = () => {
-    const ctx = canvas.getContext("2d");
-    if (!ctx) return;
-    drawEmpty(ctx, EMPTY_COLOURS[theme]);
-    texture.needsUpdate = true;
-  };
-  redraw();
-  void document.fonts?.ready.then(redraw);
-  materials.set(theme, { material, redraw });
-  return material;
 }
