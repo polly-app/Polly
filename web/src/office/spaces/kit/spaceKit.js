@@ -161,17 +161,21 @@
       host.innerHTML = '<p class="polly-chart-error">This chart could not be read.</p>';
       return;
     }
-    var w = Math.max(120, host.clientWidth || 320);
-    var h = Number(spec.height) || (spec.type === "donut" ? 180 : 200);
+    var round = spec.type === "donut";
+    var full = Math.max(120, host.clientWidth || 320);
+    var h = Number(spec.height) || (round ? 180 : 200);
+    // A donut is a square, its legend beside it with the values.
+    var w = round ? Math.min(full, h) : full;
     host.textContent = "";
     host.classList.add("polly-chart");
+    host.setAttribute("data-type", round ? "donut" : spec.type === "line" ? "line" : "bar");
     var svg = el("svg", { width: w, height: h, viewBox: "0 0 " + w + " " + h, role: "img", "aria-label": spec.title || "Chart" }, host);
-    if (spec.type === "donut") donut(svg, spec, spec.labels.length ? Math.min(w, h) : w, h);
+    if (round) donut(svg, spec, w, h);
     else if (spec.type === "line") lines(svg, spec, w, h);
     else bars(svg, spec, w, h);
-    if (spec.type === "donut") {
-      svg.setAttribute("width", String(Math.min(w, h)));
-      if (spec.labels.length) legend(host, spec.labels);
+    if (round) {
+      var values = spec.series[0] ? spec.series[0].values : [];
+      if (spec.labels.length) legend(host, spec.labels.map(function (label, i) { return values[i] !== undefined ? label + "  " + short(Number(values[i]) || 0) : label; }));
     } else if (spec.series.length > 1) {
       legend(host, spec.series.map(function (s) { return s.name || ""; }));
     }

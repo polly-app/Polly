@@ -21,6 +21,8 @@ import { DeviceStage } from "./device/DeviceStage";
 import { HomeTab } from "./HomeTab";
 import { MarketplaceView } from "../marketplace/MarketplaceView";
 import { AgentProfileLayer } from "../agents/profile/AgentProfile";
+import { SpacePageLayer } from "../spaces/SpacePage";
+import { SpacesTab } from "../spaces/SpacesTab";
 import { hubKey } from "./hubKeys";
 import { chiefOf } from "./hubState";
 import { hubStore, useHub } from "./hubStore";
@@ -202,6 +204,8 @@ export function HubOverlay() {
                     <NeedsYouTab />
                   ) : ui.tab === "chief" ? (
                     <p className="hub-empty">The Chief of Staff is not here yet.</p>
+                  ) : ui.tab === "spaces" ? (
+                    <SpacesTab />
                   ) : ui.tab === "market" ? (
                     <MarketplaceView />
                   ) : ui.tab === "settings" ? (
@@ -216,6 +220,7 @@ export function HubOverlay() {
             </div>
           )}
         <AgentProfileLayer />
+        <SpacePageLayer />
       </DeviceStage>
     </div>
   );

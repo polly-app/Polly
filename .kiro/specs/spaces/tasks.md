@@ -27,15 +27,15 @@ Spaces: an interactive page per agent and per team or department, kept by the ag
     - _Requirements: 3.1, 3.2, 3.3, 3.4, 3.5, 4.7_
   - [x] 3.3 Tests for the document, messages
     - _Requirements: 6.2_
-- [ ] 4. Tablet
-  - [ ] 4.1 Space page (owner, ask line, empty state, Esc)
+- [x] 4. Tablet
+  - [x] 4.1 Space page (owner, ask line, empty state, Esc)
     - _Requirements: 4.5, 4.6, 4.8_
-  - [ ] 4.2 Chat header button and chat cards
+  - [x] 4.2 Chat header button and chat cards
     - _Requirements: 4.1, 4.2_
-  - [ ] 4.3 Teams button, Spaces section with the screens list
+  - [x] 4.3 Teams button, Spaces section with the screens list
     - _Requirements: 4.3, 4.4, 5.5_
 - [ ] 5. Screens
-  - [ ] 5.1 What a screen shows (pure, tested)
+  - [x] 5.1 What a screen shows (pure, tested)
     - _Requirements: 5.1_
   - [ ] 5.2 Pictures, live page up close, walk-up, F and the hint, the choice on the page
     - _Requirements: 5.2, 5.3, 5.4, 5.7, 6.4_

@@ -33,6 +33,10 @@ import { useAnswerStyle } from "../../harness/AnswerForm";
 import { type Block, blocks as toBlocks, type ChatItem, clock, elapsed, latestPlan, type Plan, stepsLabel, unanswered } from "./chatModel";
 import { AgentSettings } from "./AgentSettings";
 import { Markdown } from "./Markdown";
+import { changesBy, withSpaceCards } from "../../spaces/chatCards";
+import { SpaceChatCard } from "../../spaces/SpaceChatCard";
+import { useSpaces } from "../../spaces/spacesStore";
+import { spaceUi } from "../../spaces/spaceUi";
 import "./chat.css";
 
 const SUGGEST_CHIEF = ["What is everyone working on?", "Hire me a researcher", "Plan my week"];
@@ -60,6 +64,13 @@ export function AgentChat({ agentId, onBack, actions, beside = false }: { agentI
   }, [live, conv, data.messages, agentId]);
   const style = useAnswerStyle();
   const list = useMemo(() => toBlocks(items, { steps: style.steps, thinking: style.thinking }), [items, style.steps, style.thinking]);
+  // The agent's changes to its space (and its team's) as cards where they happened.
+  const { spaces } = useSpaces();
+  const teamId = agent?.teamId ?? null;
+  const shown = useMemo(() => {
+    const mine = [spaces[agentId], teamId ? spaces[teamId] : undefined].filter((s) => s !== undefined);
+    return withSpaceCards(list, changesBy(agentId, mine), live);
+  }, [list, spaces, agentId, teamId, live]);
   const plan = useMemo(() => latestPlan(items), [items]);
 
   const busy = agent?.state === "working";
@@ -118,6 +129,13 @@ export function AgentChat({ agentId, onBack, actions, beside = false }: { agentI
           </svg>
           Profile
         </button>
+        <button type="button" className="ac-profile-btn" tabIndex={-1} onClick={() => spaceUi.open(agentId)} title="Space: the page this agent keeps for you">
+          <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden>
+            <rect x="2.2" y="2.5" width="11.6" height="11" rx="2" fill="none" stroke="currentColor" strokeWidth="1.4" />
+            <path d="M2.2 6h11.6M6 6v7.5" fill="none" stroke="currentColor" strokeWidth="1.4" />
+          </svg>
+          Space
+        </button>
         <AgentSettings agentId={agentId} name={agent.name} harness={agent.harness} busy={busy} folder={agent.folder} workFolder={agent.workFolder} />
         <div className="ac-bar-actions">
           {!fresh && <ClearChat agentId={agentId} name={agent.name} busy={busy} empty={false} />}
@@ -142,16 +160,16 @@ export function AgentChat({ agentId, onBack, actions, beside = false }: { agentI
               <Composer agentId={agentId} name={agent.name} busy={busy} />
             </Empty>
           ) : (
-            list.map((b, i) => (
+            shown.map((b, i) => (
               <div key={b.id} className="ac-turn" data-kind={b.kind}>
                 {/* Who is talking, once at the start of each of the agent's turns. */}
-                {b.kind !== "user" && (i === 0 || list[i - 1].kind === "user") && (
+                {b.kind !== "user" && (i === 0 || shown[i - 1].kind === "user") && (
                   <span className="ac-turn-who">
                     <Face avatar={avatar} size="xs" />
                     {agent.name}
                   </span>
                 )}
-                <BlockView block={b} live={live} />
+                {b.kind === "space" ? <SpaceChatCard card={b} /> : <BlockView block={b} live={live} />}
               </div>
             ))
           )}
