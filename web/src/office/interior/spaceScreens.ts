@@ -1,21 +1,21 @@
-// The Pages screens: big displays on free-standing painted walls, two on every HQ office floor (one
+// The space screens: big displays on free-standing painted walls, two on every HQ office floor (one
 // beside each desk pod, `desks` in layout.ts) and one on every studio floor (facing the studio's
-// own wall, deptLayouts.ts). The Pages feature fills them; until then they show an empty state
-// (pages/screens/). Here: their sizes, and how a screen and its bezel hang on a wall's face.
+// own wall, deptLayouts.ts). They show spaces (office/spaces/); until one is there, an empty state
+// (spaces/screens/). Here: their sizes, and how a screen and its bezel hang on a wall's face.
 // Pure: no React, Three.js or DOM imports.
 
-import type { Feature, PageScreen } from "./types";
+import type { Feature, SpaceScreen } from "./types";
 
 /** The black glass round a screen's picture: margin each side, depth off the wall, the picture's gap in front of it. */
-export const PAGES_BEZEL = { margin: 0.06, depth: 0.035, standOff: 0.005 } as const;
+export const SCREEN_BEZEL = { margin: 0.06, depth: 0.035, standOff: 0.005 } as const;
 
 /**
- * An HQ work area's Pages wall, in the cell frame of its `desks` module (u across the cell, v
+ * An HQ work area's space wall, in the cell frame of its `desks` module (u across the cell, v
  * outward): the wall's centre line, its length and height (under the suspended lights at 3.14 m,
  * above the meeting rooms' 2.62 m glass), the 16:9 screen and its centre height (its bottom clears
  * the credenza under it), and how far the pod moves away from it.
  */
-export const OFFICE_PAGES = {
+export const OFFICE_SCREENS = {
   wallU: 4.1,
   wallLength: 4.4,
   wallH: 2.9,
@@ -28,17 +28,17 @@ export const OFFICE_PAGES = {
   standDv: 0.6,
 } as const;
 
-/** Pages screens on an HQ office floor, and on a studio floor. */
-export const OFFICE_PAGE_SCREENS = 2;
-export const STUDIO_PAGE_SCREENS = 1;
+/** space screens on an HQ office floor, and on a studio floor. */
+export const OFFICE_SPACE_SCREENS = 2;
+export const STUDIO_SPACE_SCREENS = 1;
 
 /**
  * A screen hung on a wall's face: `face` is the point on the face behind the screen's centre,
  * `dir` the unit axis direction it faces (out of the wall, one of +-x, +-z), `y` its centre's
  * height. Returns the screen (without its id) and its bezel, a `display` feature for the shell.
  */
-export function hangScreen(face: { x: number; z: number }, dir: [number, number], w: number, h: number, y: number): { screen: Omit<PageScreen, "id">; bezel: Feature } {
-  const { margin, depth, standOff } = PAGES_BEZEL;
+export function hangScreen(face: { x: number; z: number }, dir: [number, number], w: number, h: number, y: number): { screen: Omit<SpaceScreen, "id">; bezel: Feature } {
+  const { margin, depth, standOff } = SCREEN_BEZEL;
   const facesX = Math.abs(dir[0]) > Math.abs(dir[1]);
   const s = Math.sign(facesX ? dir[0] : dir[1]);
   const a = facesX ? face.x : face.z;
@@ -56,5 +56,5 @@ export function hangScreen(face: { x: number; z: number }, dir: [number, number]
   return { screen, bezel };
 }
 
-/** The id of a floor's `n`th Pages screen (from 1): "L3-P1". */
-export const pageScreenId = (level: number, n: number): PageScreen["id"] => `L${level}-P${n}`;
+/** The id of a floor's `n`th space screen (from 1): "L3-S1". */
+export const spaceScreenId = (level: number, n: number): SpaceScreen["id"] => `L${level}-S${n}`;

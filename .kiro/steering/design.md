@@ -60,10 +60,10 @@ Polly is a serious work app that happens to be a 3D world. The 2D UI (tablet, pa
 - A card opens a side panel over the main column (Esc closes it): connection state and actions, what agents can do there (reads, once you allow it, asks every time), who can use it, or the service's setup form. Sharing the office and the keys follow in an "Office" group.
 - Logos live in `web/public/logos/` and are listed in `settings/connections.ts`; an app without one shows its glyph or first letter.
 
-## Pages screens (in the world)
+## Space screens (in the world)
 
-- Two big screens on every HQ office floor (one on a free-standing accent wall beside each desk pod, a credenza under it) and one on every studio floor (on the review wall's twin, across the floor). Ids `L{level}-P1`, `L{level}-P2`; data in `FloorLayout.pageScreens`.
-- Until Pages is built they show one shared picture: "Pages" with a small accent page mark, "Kept up to date by your agents", three faint page outlines, "No pages yet" and one grey line, on the studio screens' near-black. Live HTML takes over up close (`pages/screens/`).
+- Two big screens on every HQ office floor (one on a free-standing accent wall beside each desk pod, a credenza under it) and one on every studio floor (on the review wall's twin, across the floor). Ids `L{level}-S1`, `L{level}-S2`; data in `FloorLayout.spaceScreens`.
+- They show spaces (`#spaces` below, `.kiro/specs/spaces/`). A screen with no space shows one shared picture: "Spaces" with a small accent page mark, three faint page outlines and one grey line, on the studio screens' near-black. Live HTML takes over up close (`spaces/screens/`).
 
 ## Title screen
 

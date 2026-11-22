@@ -6,8 +6,8 @@ Spaces: an interactive page per agent and per team or department, kept by the ag
 
 ## Tasks
 
-- [ ] 1. Rename the Pages screens to space screens
-  - [ ] 1.1 `spaceScreens`, ids `L{level}-S{n}`, `office/spaces/screens/`, the `space-screens` spec, steering
+- [x] 1. Rename the Pages screens to space screens
+  - [x] 1.1 `spaceScreens`, ids `L{level}-S{n}`, `office/spaces/screens/`, the `space-screens` spec, steering
     - _Requirements: 1.1, 1.2_
 - [ ] 2. Backend
   - [ ] 2.1 `spaces/` models, extraction, store, service, events

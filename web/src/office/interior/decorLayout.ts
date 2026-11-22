@@ -77,7 +77,7 @@ export function selectDecor(layout: FloorLayout): { props: DecorProp[]; cords: C
       props.push(on(p, "plant_pot", 1.18, 0.12, p.height, 0.6));
     }
     if (p.type === "credenza" && layout.level > 0 && !isSpecialLevel(layout.level) && /^c\d\d$/.test(p.cell)) {
-      // Under an office floor's Pages screen: books at one end, a small plant at the other, the
+      // Under an office floor's space screen: books at one end, a small plant at the other, the
       // middle left clear below the picture.
       props.push(on(p, "books", -0.62, 0, p.height, 0.15));
       props.push(on(p, "plant_pot", 0.66, 0, p.height, 0.9));
