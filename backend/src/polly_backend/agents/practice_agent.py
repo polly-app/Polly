@@ -4,7 +4,9 @@ It is a real ACP agent over stdio, driven exactly like Claude Code or any other 
 it only acts out a turn: it thinks, plans, streams a reply and, when asked to write or make
 something, asks permission and writes a small file into its working folder. Say "slow" for a
 long turn (to try the stop button). As a UI Studio resident it does its part of a job with the
-real studio tools (`practice_studio.py`). Listed only with `POLLY_PRACTICE_HARNESS=1`.
+real studio tools (`practice_studio.py`); asked for a space, a dashboard, a tracker or a report,
+it makes or changes its space with the real space tools (`practice_space.py`). Listed only with
+`POLLY_PRACTICE_HARNESS=1`.
 
 Run by the backend as `python -m polly_backend.agents.practice_agent`.
 """
@@ -17,7 +19,7 @@ from typing import Any
 import acp
 from acp import schema
 
-from . import practice_studio
+from . import practice_space, practice_studio
 
 
 def _text(text: str) -> schema.TextContentBlock:
@@ -86,6 +88,34 @@ class PracticeAgent:
                 acted = True
             if acted:
                 return schema.PromptResponse(stop_reason="end_turn")
+
+        spaces = practice_space.space_server(self.mcp.get(session_id, []))
+        if spaces is not None and practice_space.wants_space(low):
+            call_id = uuid.uuid4().hex
+            await update(
+                session_id=session_id,
+                update=schema.ToolCallStart(
+                    session_update="tool_call", tool_call_id=call_id, title="Update my space", kind="edit",
+                    status="in_progress",
+                ),
+            )
+
+            async def tell(text: str) -> None:
+                await self._say(session_id, text)
+
+            failed = False
+            try:
+                await practice_space.act(spaces, said, tell)
+            except Exception as e:  # noqa: BLE001 - a practice run reports and goes on
+                failed = True
+                await self._say(session_id, f"The space tools did not answer: {e}")
+            await update(
+                session_id=session_id,
+                update=schema.ToolCallProgress(
+                    session_update="tool_call_update", tool_call_id=call_id, status="failed" if failed else "completed"
+                ),
+            )
+            return schema.PromptResponse(stop_reason="end_turn")
 
         if "slow" in low:
             await self._say(session_id, "This will take a while. Press stop when you have seen enough.")
