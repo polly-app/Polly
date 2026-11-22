@@ -43,7 +43,7 @@ import { towerGrid } from "./towerGrid";
 import { HQ_DOORWAY, HQ_PORCH_OPENINGS, hqPorch, hqPorchRoof, VESTIBULE, vestibule, vestibuleRoof } from "./hqEntrance";
 import { HQ_GRID } from "./hqGrid";
 import { lobbyGlass, towerLobbyGlass } from "../interior/approach";
-import { towerEntrance } from "../interior/building";
+import { TOWER_DOOR_HALF, towerEntrance } from "../interior/building";
 import { CUT_OFF, CUT_PLANE } from "../interior/cutPlane";
 import { checkHqTiers } from "../interior/specialFloors";
 import { mulberry32 } from "./noise";
@@ -169,7 +169,11 @@ function buildSite({ lot, f, k, glass, solid, paving, r, facade }: Build): Plaza
   k.at(0, 0, half, 0, () => canopy(k, 12, 4.6));
 
   if (lot.drive) {
-    for (const x of [-4, -2, 0, 2, 4]) k.at(x, 0, apron0 - 0.4, 0, () => bollard(k));
+    // Bollards guard the apron's edge either side of the way in: the doorway's width is kept clear
+    // in line with the doors, a pair at its edges and a pair in line with the vestibule's corners.
+    const door = hq ? HQ_DOORWAY.width / 2 : TOWER_DOOR_HALF;
+    const corner = hq ? door + 1.7 : VESTIBULE.halfWidth + 0.5;
+    for (const x of [-corner, -(door + 0.7), door + 0.7, corner]) k.at(x, 0, apron0 - 0.4, 0, () => bollard(k));
     k.at(-6.0, 0, z1 - 0.9, 0, () => signPylon(k));
   }
 

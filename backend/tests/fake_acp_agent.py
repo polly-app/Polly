@@ -129,7 +129,52 @@ class FakeAgent(acp.Agent):
     async def prompt(self, session_id: str, prompt: Any, **kwargs: Any) -> schema.PromptResponse:
         text = " ".join(getattr(block, "text", "") for block in prompt)
         said = text.rsplit("The user says:", 1)[-1].strip()
-        if said == "where are you":
+        if said == "how to answer":
+            # What the agent was told about answering, in this prompt: the first line of the block.
+            marks = ("- Write for", "- The user is technical", "- Keep replies", "- Make replies", "- Give full")
+            told = [line for line in text.splitlines() if line.startswith(marks)]
+            await self._say(session_id, " | ".join(told) or "nothing")
+        elif said == "refuse":
+            return schema.PromptResponse(stop_reason="refusal")
+        elif said == "silent":
+            return schema.PromptResponse(stop_reason="end_turn")
+        elif said == "work":
+            # A shell step with no title (its kind and raw input say what it is) and an edit.
+            await self.conn.session_update(
+                session_id=session_id,
+                update=schema.ToolCallStart(
+                    session_update="tool_call", tool_call_id="w1", title="", kind="execute", status="in_progress", raw_input={"command": ["ls", "-la"]}
+                ),
+            )
+            await self.conn.session_update(
+                session_id=session_id,
+                update=schema.ToolCallProgress(session_update="tool_call_update", tool_call_id="w1", status="completed", raw_output={"output": "a.txt\nb.txt"}),
+            )
+            await self.conn.session_update(
+                session_id=session_id,
+                update=schema.ToolCallStart(
+                    session_update="tool_call",
+                    tool_call_id="w2",
+                    title="Edit notes.md",
+                    kind="edit",
+                    status="completed",
+                    content=[schema.FileEditToolCallContent(type="diff", path="/tmp/notes.md", old_text="a\nb", new_text="a\nb\nc")],
+                ),
+            )
+            await self.conn.session_update(
+                session_id=session_id,
+                update=schema.AgentMessageChunk(
+                    session_update="agent_message_chunk",
+                    content=schema.ResourceContentBlock(type="resource_link", uri="file:///tmp/notes.md", name="notes.md"),
+                ),
+            )
+        elif said.startswith("env "):
+            # The value of one variable in the harness's environment, as Polly started it.
+            name = said[4:].strip()
+            await self._say(session_id, f"{name}={os.environ.get(name, '<unset>')}")
+        elif said == "settings":
+            await self._say(session_id, f"model={self.model} effort={self.effort}")
+        elif said == "where are you":
             # The folder the session was opened in, and the one the process runs in.
             await self._say(session_id, f"In {self.cwd} | {os.getcwd()}")
         elif self.mcp is None:

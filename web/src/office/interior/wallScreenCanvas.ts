@@ -344,7 +344,8 @@ function team(ctx: Ctx, d: Dashboard, look: DashLook) {
   if (!d.asks.length) {
     text(ctx, "Nothing waits on you. Approvals and questions show up here.", x + 34, wy + 62, 24, look.muted, 500, w - 68);
   } else {
-    const shown = d.asks.slice(0, 2);
+    // Two fit, or one above the departments line.
+    const shown = d.asks.slice(0, d.departments.length ? 1 : 2);
     shown.forEach((a, i) => {
       const ry = wy + 44 + i * 92;
       const tw = chip(ctx, a.kind === "question" ? "Question" : "Approval", x + 34, ry + 22, a.kind === "question" ? look.purple : look.amber, 20);
@@ -360,21 +361,8 @@ function team(ctx: Ctx, d: Dashboard, look: DashLook) {
   }
 }
 
-function hint(ctx: Ctx, look: DashLook) {
-  font(ctx, 28, 600);
-  const label = "View the dashboard";
-  const tw = ctx.measureText(label).width;
-  const w = 56 + 18 + tw + 36;
-  const x = (SCREEN_WIDTH - w) / 2;
-  const y = SCREEN_HEIGHT - 62;
-  card(ctx, look, x, y, w, 50);
-  rr(ctx, x + 14, y + 9, 40, 32, 8, look.track);
-  text(ctx, "F", x + 34, y + 35, 22, look.ink, 700, 0, "center");
-  text(ctx, label, x + 72, y + 35, 28, look.ink, 600);
-}
-
-/** Draws the whole dashboard. `targeted`: the player stands at it (the F hint shows). */
-export function drawDashboard(ctx: Ctx, d: Dashboard, look: DashLook, faceOf: FaceOf, targeted: boolean): void {
+/** Draws the whole dashboard. The F hint is the HUD's (OfficeHint), not the screen's. */
+export function drawDashboard(ctx: Ctx, d: Dashboard, look: DashLook, faceOf: FaceOf): void {
   ctx.save();
   ctx.textBaseline = "alphabetic";
   ctx.fillStyle = look.page;
@@ -383,6 +371,5 @@ export function drawDashboard(ctx: Ctx, d: Dashboard, look: DashLook, faceOf: Fa
   kpis(ctx, d, look);
   activity(ctx, d, look, faceOf);
   team(ctx, d, look);
-  if (targeted) hint(ctx, look);
   ctx.restore();
 }

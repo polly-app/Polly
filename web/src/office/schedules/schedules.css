@@ -1,0 +1,509 @@
+/* An agent's Schedules section (AgentSchedules.tsx). On the --pf-* tokens (ui/puffy.css); light
+   first. No status dots: what went wrong is a tinted line of words. */
+
+.rh {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+
+.rh-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+.rh-head-text {
+  min-width: 0;
+}
+.rh-title {
+  margin: 0;
+  font: 600 16px/1.3 var(--pf-display);
+}
+.rh-sub {
+  margin: 2px 0 0;
+  color: var(--pf-muted);
+  font-size: 13px;
+}
+.rh-new {
+  flex: none;
+}
+
+.rh-alert {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 12px;
+  border-radius: var(--pf-r-sm);
+  background: color-mix(in srgb, var(--pf-bad) 8%, var(--pf-card));
+  color: color-mix(in srgb, var(--pf-bad) 85%, var(--pf-ink));
+  font-size: 13px;
+}
+.rh-text-btn {
+  border: 0;
+  padding: 0;
+  background: none;
+  color: inherit;
+  font: 600 12px/1 var(--pf-font);
+  cursor: pointer;
+}
+.rh-loading,
+.rh-foot {
+  margin: 0;
+  color: var(--pf-muted);
+  font-size: 12px;
+}
+
+/* --- The list --- */
+
+.rh-list {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.rh-item {
+  display: flex;
+  gap: 16px;
+  padding: 14px 16px;
+  border-radius: var(--pf-r);
+  background: var(--pf-card);
+  box-shadow: var(--pf-card-shadow);
+}
+.rh-item-main {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  gap: 4px;
+}
+.rh-item[data-off] .rh-item-main {
+  opacity: 0.55;
+}
+.rh-item-top {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+}
+.rh-name {
+  margin: 0;
+  overflow: hidden;
+  font: 600 14px/1.35 var(--pf-font);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.rh-origin {
+  flex: none;
+  padding: 2px 6px;
+  border-radius: 5px;
+  background: var(--pf-card-2);
+  color: var(--pf-muted);
+  font: 500 11px/1.3 var(--pf-font);
+}
+.rh-when {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  color: var(--pf-ink);
+  font: 500 13px/1.35 var(--pf-font);
+}
+.rh-when svg {
+  flex: none;
+  color: var(--pf-accent);
+}
+.rh-msg {
+  display: -webkit-box;
+  margin: 2px 0 0;
+  overflow: hidden;
+  color: var(--pf-muted);
+  font-size: 13px;
+  line-height: 1.45;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  white-space: pre-line;
+}
+.rh-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  margin: 4px 0 0;
+  color: var(--pf-faint);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.rh-meta span:first-child {
+  color: var(--pf-muted);
+}
+.rh-trouble {
+  margin: 6px 0 0;
+  padding: 6px 10px;
+  border-radius: var(--pf-r-sm);
+  font-size: 12px;
+  line-height: 1.4;
+}
+.rh-trouble[data-tone="warn"] {
+  background: color-mix(in srgb, var(--pf-warn) 9%, var(--pf-card));
+  color: color-mix(in srgb, var(--pf-warn) 70%, var(--pf-ink));
+}
+.rh-trouble[data-tone="bad"] {
+  background: color-mix(in srgb, var(--pf-bad) 8%, var(--pf-card));
+  color: color-mix(in srgb, var(--pf-bad) 80%, var(--pf-ink));
+}
+
+.rh-side {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+}
+.rh-actions,
+.rh-confirm {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.rh-confirm span {
+  margin-right: 4px;
+  color: var(--pf-muted);
+  font-size: 12px;
+}
+.rh-sm {
+  height: 28px;
+  gap: 6px;
+  padding: 0 10px;
+  font-size: 12px;
+}
+.rh-icon-btn {
+  display: inline-grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border: 0;
+  border-radius: var(--pf-r-sm);
+  background: transparent;
+  color: var(--pf-muted);
+  cursor: pointer;
+  transition: background-color 0.15s var(--pf-ease), color 0.15s var(--pf-ease);
+}
+.rh-icon-btn:hover {
+  background: var(--pf-card-2);
+  color: var(--pf-ink);
+}
+
+/* The on/off switch. */
+.rh-switch {
+  position: relative;
+  flex: none;
+  width: 34px;
+  height: 20px;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: var(--pf-line-strong);
+  cursor: pointer;
+  transition: background-color 0.15s var(--pf-ease);
+}
+.rh-switch[aria-checked="true"] {
+  background: var(--pf-accent);
+}
+.rh-switch-knob {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 2px rgb(16 14 30 / 0.25);
+  transition: transform 0.15s var(--pf-ease);
+}
+.rh-switch[aria-checked="true"] .rh-switch-knob {
+  transform: translateX(14px);
+}
+.rh-switch:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+/* --- Empty state --- */
+
+.rh-empty {
+  display: grid;
+  gap: 14px;
+  padding: 18px;
+  border-radius: var(--pf-r);
+  background: var(--pf-card-2);
+}
+.rh-empty-title {
+  margin: 0;
+  font: 600 14px/1.3 var(--pf-font);
+}
+.rh-empty-sub {
+  margin: 4px 0 0;
+  max-width: 44rem;
+  color: var(--pf-muted);
+  font-size: 13px;
+}
+.rh-starters {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+  gap: 8px;
+}
+.rh-starter {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  gap: 2px 10px;
+  padding: 10px 12px;
+  border: 0;
+  border-radius: var(--pf-r-sm);
+  background: var(--pf-card);
+  box-shadow: var(--pf-btn-shadow);
+  color: var(--pf-ink);
+  text-align: left;
+  cursor: pointer;
+  transition: box-shadow 0.15s var(--pf-ease), background-color 0.15s var(--pf-ease);
+}
+.rh-starter:hover {
+  box-shadow: 0 0 0 1px var(--pf-line-strong), 0 4px 12px -6px rgb(16 14 30 / 0.18);
+}
+.rh-starter-icon {
+  grid-row: span 2;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  background: var(--pf-accent-soft);
+  color: var(--pf-accent);
+}
+.rh-starter-own .rh-starter-icon {
+  background: var(--pf-card-2);
+  color: var(--pf-muted);
+}
+.rh-starter-name {
+  font: 600 13px/1.3 var(--pf-font);
+}
+.rh-starter-when {
+  color: var(--pf-muted);
+  font-size: 12px;
+  line-height: 1.3;
+}
+
+/* --- Editor --- */
+
+.rh-editor {
+  display: grid;
+  gap: 14px;
+  padding: 16px;
+  border-radius: var(--pf-r);
+  background: var(--pf-card);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--pf-accent) 35%, transparent), 0 10px 24px -14px rgb(16 14 30 / 0.2);
+}
+.rh-editor-title {
+  margin: 0;
+  font: 600 14px/1.3 var(--pf-font);
+}
+.rh-field {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+.rh-label {
+  color: var(--pf-muted);
+  font: 600 12px/1.2 var(--pf-font);
+}
+.rh-field .pf-input {
+  width: 100%;
+  box-sizing: border-box;
+}
+.rh-textarea {
+  height: auto;
+  min-height: 92px;
+  padding: 9px 12px;
+  line-height: 1.45;
+  resize: vertical;
+}
+.rh-presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.rh-preset {
+  height: 30px;
+  padding: 0 11px;
+  border: 0;
+  border-radius: var(--pf-r-sm);
+  background: var(--pf-card-2);
+  color: var(--pf-ink);
+  font: 500 12px/1 var(--pf-font);
+  cursor: pointer;
+  transition: background-color 0.15s var(--pf-ease), box-shadow 0.15s var(--pf-ease);
+}
+.rh-preset:hover {
+  background: color-mix(in srgb, var(--pf-ink) 8%, var(--pf-card));
+}
+.rh-preset[aria-checked="true"] {
+  background: var(--pf-accent-soft);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--pf-accent) 45%, transparent);
+  color: color-mix(in srgb, var(--pf-accent) 85%, var(--pf-ink));
+  font-weight: 600;
+}
+.rh-when-fields {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  margin-top: 4px;
+}
+.rh-inline {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--pf-muted);
+  font-size: 13px;
+}
+.rh-field .rh-inline .pf-input {
+  width: auto;
+}
+.rh-time {
+  width: 7.5em;
+  font-variant-numeric: tabular-nums;
+}
+.rh-num {
+  width: 5em;
+  font-variant-numeric: tabular-nums;
+}
+.rh-field .rh-time {
+  width: 7.5em;
+}
+.rh-field .rh-num {
+  width: 5em;
+}
+.rh-select {
+  padding-right: 8px;
+}
+.rh-days {
+  display: inline-flex;
+  gap: 4px;
+}
+.rh-day {
+  width: 32px;
+  height: 30px;
+  border: 0;
+  border-radius: var(--pf-r-sm);
+  background: var(--pf-card-2);
+  color: var(--pf-muted);
+  font: 600 12px/1 var(--pf-font);
+  cursor: pointer;
+}
+.rh-day[aria-pressed="true"] {
+  background: var(--pf-accent);
+  color: #fff;
+}
+.rh-preview {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  margin: 4px 0 0;
+  padding: 8px 12px;
+  border-radius: var(--pf-r-sm);
+  background: var(--pf-card-2);
+  font-size: 13px;
+}
+.rh-preview-say {
+  font-weight: 600;
+}
+.rh-preview-next {
+  color: var(--pf-muted);
+  font-variant-numeric: tabular-nums;
+}
+.rh-preview[data-bad] {
+  background: color-mix(in srgb, var(--pf-bad) 8%, var(--pf-card));
+  color: color-mix(in srgb, var(--pf-bad) 80%, var(--pf-ink));
+}
+.rh-editor-foot {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.rh-keys {
+  margin-right: auto;
+  color: var(--pf-faint);
+  font-size: 11px;
+}
+
+@media (max-width: 560px) {
+  .rh-item {
+    flex-direction: column;
+    gap: 10px;
+  }
+  .rh-side {
+    flex-direction: row;
+    align-items: center;
+  }
+  .rh-keys {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rh-switch,
+  .rh-switch-knob,
+  .rh-starter,
+  .rh-preset {
+    transition: none;
+  }
+}
+
+/* --- A schedule's message in the agent chat (ScheduleMessage.tsx) --- */
+
+.rh-chat {
+  display: grid;
+  gap: 6px;
+  margin: 4px 0;
+  padding: 10px 14px;
+  border-radius: var(--pf-r, 12px);
+  background: var(--pf-card-2, #f4f4f6);
+}
+.rh-chat-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  color: var(--pf-muted, #6c6979);
+  font: 500 12px/1.3 var(--pf-font, system-ui, sans-serif);
+}
+.rh-chat-head svg {
+  color: var(--pf-accent, #5b4bff);
+}
+.rh-chat-kind {
+  color: var(--pf-accent, #5b4bff);
+  font-weight: 600;
+}
+.rh-chat-name {
+  color: var(--pf-ink, #17151f);
+  font-weight: 600;
+}
+.rh-chat-when::before,
+.rh-chat-time::before {
+  content: "·";
+  margin-right: 8px;
+}
+.rh-chat-time {
+  font-variant-numeric: tabular-nums;
+}
+.rh-chat-text {
+  margin: 0;
+  color: var(--pf-ink, #17151f);
+  font-size: 14px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

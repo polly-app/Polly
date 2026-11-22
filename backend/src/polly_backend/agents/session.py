@@ -66,8 +66,74 @@ _STATUS: dict[str, ActivityStatus] = {
 _WRITING_KINDS = {"edit", "delete", "move"}
 
 
+# What a step is called when the harness gives it no title of its own.
+_KIND_TITLE = {
+    "read": "Read a file",
+    "edit": "Edited a file",
+    "delete": "Deleted a file",
+    "move": "Moved a file",
+    "search": "Searched",
+    "execute": "Ran a command",
+    "think": "Thought it through",
+    "fetch": "Looked something up",
+    "switch_mode": "Switched mode",
+}
+
+
 def _text_of(content: Any) -> str:
-    return getattr(content, "text", "") or ""
+    """The words of an ACP content block: text as it is, a linked resource as a Markdown link, an
+    embedded text resource as its text. Images and audio say nothing in a chat line."""
+    text = getattr(content, "text", None)
+    if isinstance(text, str):
+        return text
+    uri = getattr(content, "uri", None)
+    if isinstance(uri, str) and uri:
+        name = getattr(content, "title", None) or getattr(content, "name", None) or uri
+        return f"[{name}]({uri})"
+    inner = getattr(content, "resource", None)
+    if inner is not None:
+        return getattr(inner, "text", "") or ""
+    return ""
+
+
+def _unfence(text: str) -> str:
+    """A tool's output without the Markdown code fence some adapters wrap it in (the chat shows
+    step details as plain text)."""
+    lines = text.strip().splitlines()
+    if len(lines) >= 2 and lines[0].startswith("```") and lines[-1].strip() == "```":
+        return "\n".join(lines[1:-1])
+    return text
+
+
+def _raw_text(raw: Any) -> str:
+    """A tool's raw output when it sent no content: a string, or the usual fields of an object."""
+    if raw is None:
+        return ""
+    if isinstance(raw, str):
+        return raw
+    if isinstance(raw, dict):
+        for key in ("output", "stdout", "aggregated_output", "formatted_output", "result", "content", "error", "stderr"):
+            value = raw.get(key)
+            if isinstance(value, str) and value.strip():
+                return value
+        return ""
+    if isinstance(raw, list):
+        return "\n".join(t for t in (_raw_text(x) for x in raw) if t)
+    return ""
+
+
+def _command_of(raw: Any) -> str:
+    """The command a shell step ran, from its raw input, when the harness says."""
+    if not isinstance(raw, dict):
+        return ""
+    command = raw.get("command") or raw.get("cmd")
+    if isinstance(command, list):
+        command = " ".join(str(c) for c in command)
+    return command.strip() if isinstance(command, str) else ""
+
+
+def _lines(text: str | None) -> int:
+    return len(text.splitlines()) if text else 0
 
 
 def _clip(text: str) -> str:
@@ -120,10 +186,22 @@ class AcpSession:
         sink: SessionSink,
         mcp_servers: list[Any] | None = None,
         wanted: dict[str, str | bool] | None = None,
+        env: dict[str, str | None] | None = None,
+        choices: dict[str, str] | None = None,
+        stamp: str = "",
     ) -> None:
         self.mcp_servers = mcp_servers or []
-        # The user's saved choices, applied once the session exists.
+        # The user's saved choices for this agent, by option id, applied once the session exists.
         self.wanted = dict(wanted or {})
+        # The office's choices by setting category (`model`, `thought_level`); they win over the
+        # agent's own for those categories. See `harness_setup.run`.
+        self.choices = dict(choices or {})
+        # Extra environment for the harness; None removes a variable.
+        self.extra_env = dict(env or {})
+        # The office setup this session started under (`harness_setup.Run.stamp`).
+        self.stamp = stamp
+        # The answer style the agent was last told (`answers.stamp`), "" before its first prompt.
+        self.answer_stamp = ""
         # The session's settings as the harness reports them.
         self.options: list[ConfigOption] = []
         self.agent_id = agent_id
@@ -140,8 +218,11 @@ class AcpSession:
         self._message: Message | None = None
         self._thought: Activity | None = None
         self._tools: dict[str, Activity] = {}
+        self._commands: dict[str, str] = {}
         self._turn = 0
         self.prompts_sent = 0
+        # Messages and steps this turn, so a turn that ends with nothing to show can say so.
+        self.turn_output = 0
 
     # --- Lifetime -----------------------------------------------------------------------------
 
@@ -165,6 +246,11 @@ class AcpSession:
         """Owns the process for its whole life, so the transport is opened and closed in one task."""
         command, *args = self.harness.command
         env = {**os.environ, "PATH": search_path()}
+        for name, value in self.extra_env.items():
+            if value is None:
+                env.pop(name, None)
+            else:
+                env[name] = value
         stderr_task: asyncio.Task[None] | None = None
         try:
             async with acp.spawn_agent_process(self, command, *args, env=env, cwd=self.cwd) as (conn, proc):
@@ -202,9 +288,22 @@ class AcpSession:
     # --- Settings: model, reasoning level, mode -----------------------------------------------
 
     async def _apply_wanted(self) -> None:
-        """Puts back the user's choices. A choice the harness no longer offers is skipped."""
+        """Puts back the user's choices: the agent's own, then the office's model and effort. A
+        choice the harness no longer offers is skipped."""
+        # Model and effort are the office's (one setup for every agent), whatever it chose.
+        owned = {"model", "thought_level"}
         for option_id, value in self.wanted.items():
             option = next((o for o in self.options if o.id == option_id), None)
+            if option is None or option.value == value or option.category in owned:
+                continue
+            if option.kind == "select" and not any(c.value == value for c in option.choices):
+                continue
+            try:
+                await self._set(option, value)
+            except Exception:  # noqa: BLE001, S112 - an option the agent refuses is left as it is
+                continue
+        for category, value in self.choices.items():
+            option = next((o for o in self.options if o.category == category and o.kind == "select"), None)
             if option is None or option.value == value:
                 continue
             if option.kind == "select" and not any(c.value == value for c in option.choices):
@@ -290,6 +389,7 @@ class AcpSession:
             raise AgentError(f"{self.harness.name} is not running.")
         self._turn += 1
         self.prompts_sent += 1
+        self.turn_output = 0
         call = asyncio.create_task(
             self._conn.prompt(session_id=self._session_id, prompt=[schema.TextContentBlock(type="text", text=text)])
         )
@@ -324,6 +424,7 @@ class AcpSession:
                 activity.status = "failed"
                 self.sink.activity(activity)
         self._tools.clear()
+        self._commands.clear()
 
     # --- ACP client side: what the agent tells us ---------------------------------------------
 
@@ -332,12 +433,18 @@ class AcpSession:
 
     async def session_update(self, session_id: str, update: Any, **kwargs: Any) -> None:
         if isinstance(update, schema.AgentMessageChunk):
+            piece = _text_of(update.content)
+            if not piece:
+                return
             self._close_thought()
             if self._message is None:
                 self._message = Message(id=new_id("msg"), role="agent", text="", streaming=True)
-            self._message.text += _text_of(update.content)
+            self._message.text += piece
+            self.turn_output += 1
             self.sink.message(self._message)
         elif isinstance(update, schema.AgentThoughtChunk):
+            if not _text_of(update.content):
+                return
             self._close_message()
             if self._thought is None:
                 self._thought = Activity(id=new_id("act"), kind="thought", title="Thinking")
@@ -373,28 +480,54 @@ class AcpSession:
 
     def _tool(self, update: Any) -> Activity:
         activity = self._tools.get(update.tool_call_id)
+        kind = update.kind or (activity.tool if activity else "") or ""
+        # The title the harness gives, else the tool's own name (OpenCode 2), else its kind.
+        named = update.title or getattr(update, "name", None) or ""
         if activity is None:
-            activity = Activity(id=f"tool-{update.tool_call_id}", kind="tool", title=update.title or "Working")
+            activity = Activity(
+                id=f"tool-{update.tool_call_id}",
+                kind="tool",
+                title=named or _KIND_TITLE.get(kind, "Working"),
+                tool=kind,
+            )
             self._tools[update.tool_call_id] = activity
-        if update.title:
-            activity.title = update.title
+        if named:
+            activity.title = named
+        elif activity.title in ("Working", *_KIND_TITLE.values()) and kind in _KIND_TITLE:
+            activity.title = _KIND_TITLE[kind]
+        activity.tool = kind
         if update.status:
             activity.status = _STATUS.get(update.status, activity.status)
         elif isinstance(update, schema.ToolCallStart):
             activity.status = "pending"
         files = list(activity.files)
-        writes = (update.kind or "") in _WRITING_KINDS
+        writes = kind in _WRITING_KINDS
         texts: list[str] = []
         for item in update.content or []:
             if isinstance(item, schema.FileEditToolCallContent):
                 files.append(item.path)
+                added, removed = _lines(item.new_text), _lines(item.old_text)
+                texts.append(f"{item.path}: +{added} −{removed} lines" if item.old_text else f"{item.path}: new, {added} lines")
             elif isinstance(item, schema.ContentToolCallContent):
-                texts.append(_text_of(item.content))
+                texts.append(_unfence(_text_of(item.content)))
         if writes:
             files += [loc.path for loc in update.locations or []]
         activity.files = list(dict.fromkeys(files))
+        texts = [t for t in texts if t]
+        if not texts:
+            out = _raw_text(getattr(update, "raw_output", None))
+            if out:
+                texts.append(out)
+        # A shell step leads with its command; the raw input comes with the start only.
+        command = _command_of(getattr(update, "raw_input", None)) if kind == "execute" else ""
+        if command:
+            self._commands[update.tool_call_id] = command
+        command = self._commands.get(update.tool_call_id, "")
         if texts:
-            activity.detail = _clip("\n".join(t for t in texts if t))
+            activity.detail = _clip("\n".join([f"$ {command}", *texts] if command else texts))
+        elif command and not activity.detail:
+            activity.detail = f"$ {command}"
+        self.turn_output += 1
         return activity
 
     def _close_message(self) -> None:

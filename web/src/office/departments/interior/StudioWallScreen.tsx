@@ -1,6 +1,8 @@
 // A studio floor's media wall: four screens (Video, Posters, Audio, Games, `screenLayout.ts`), each
 // a canvas texture redrawn only when what it shows changes, never per frame; the store
-// subscriptions end on unmount. Only the floor the player is on mounts it (DeptFloor).
+// subscriptions end on unmount. Only the floor the player is on mounts it (DeptFloor). Near enough
+// to read, each screen shows over its texture as live HTML (StudioScreenHtml.tsx through
+// ScreenHtml), drawn by the page at the display's resolution.
 //
 // Walking up to the wall (checked 5 times a second on a timer, not per frame) picks the screen at
 // the centre of the view (or, when the view is off the wall, the one nearest the player's line of
@@ -22,11 +24,15 @@ import { readDemoVideo } from "../demo";
 import { departmentStore, fileUrl } from "../departmentStore";
 import { deptUi, useDeptUi } from "../deptUi";
 import type { WallKind, WorkGroup } from "../types";
+import { ScreenHtml } from "../../worldScreen/ScreenHtml";
 import { designWall, mediaWall, screenAt, type WallScreen } from "./screenLayout";
+import { StudioScreenHtml } from "./StudioScreenHtml";
 import { drawScreen, picturesOf, SCREEN_H, SCREEN_W, type ScreenColours, screenKey, screenSummary, type WhoOf } from "./studioScreen";
 
 /** The plane: 4.8 by 2.7 m. */
 export const STUDIO_SCREEN = { w: 4.8, h: 2.7 } as const;
+/** The live HTML's own size: the texture's grid (laid out up to twice that when seen large). */
+const HTML_PX = { w: SCREEN_W, h: SCREEN_H } as const;
 /** How close the player must stand (in front of it) for F to work. */
 const REACH = 4.5;
 
@@ -137,6 +143,8 @@ function Screen({ deptId, screen, theme, targeted, who, onMesh }: { deptId: stri
   /** Which file each picture was loaded from (item id to "id:file:part"). */
   const loaded = useRef(new Map<string, string>());
   const [newestVideo, setNewestVideo] = useState<{ id: string; file: string } | null>(null);
+  /** The live HTML is up over the texture (it plays the video itself then). */
+  const [html, setHtml] = useState(false);
   const targetedRef = useRef(targeted);
   targetedRef.current = targeted;
   const redraw = useRef<() => void>(() => undefined);
@@ -192,13 +200,14 @@ function Screen({ deptId, screen, theme, targeted, who, onMesh }: { deptId: stri
     };
   }, [gfx, deptId, theme, screen.group, who]);
 
-  // The footer says "Press F" while this screen is picked.
+  // The accent frame shows while this screen is picked.
   useEffect(() => redraw.current(), [targeted]);
 
   // Live: the picked Video screen plays its newest render (a real file; the demo's drawn video is
-  // shown as its still). One <video> at most, gone when the screen is not picked.
+  // shown as its still). One <video> at most, gone when the screen is not picked, and played by
+  // the live HTML instead while that is up.
   useEffect(() => {
-    if (!targeted || !newestVideo) return;
+    if (!targeted || !newestVideo || html) return;
     const item = departmentStore.get().data.items[newestVideo.id];
     const pending = item ? fileUrl(item) : null;
     if (!pending) return;
@@ -229,7 +238,7 @@ function Screen({ deptId, screen, theme, targeted, who, onMesh }: { deptId: stri
         video.load();
       }
     };
-  }, [targeted, newestVideo, gfx]);
+  }, [targeted, newestVideo, gfx, html]);
 
   useEffect(
     () => () => {
@@ -243,6 +252,10 @@ function Screen({ deptId, screen, theme, targeted, who, onMesh }: { deptId: stri
     <group position={[screen.dx, screen.dy, 0]}>
       <mesh ref={onMesh} material={gfx.material}>
         <planeGeometry args={[screen.w, screen.h]} />
+        {/* Near enough to read, the same screen as live HTML, sharp at the display's resolution. */}
+        <ScreenHtml width={screen.w} height={screen.h} px={HTML_PX} maxZoom={2} onShown={setHtml}>
+          <StudioScreenHtml deptId={deptId} group={screen.group} colours={COLOURS[theme]} targeted={targeted} who={(id) => who.current?.(id) ?? ""} />
+        </ScreenHtml>
       </mesh>
     </group>
   );

@@ -38,6 +38,62 @@ class Desk(Wire):
     index: int = Field(ge=0)
 
 
+class Helper(Wire):
+    """A colleague the agent goes to: by title ("QA Engineer") or name, and for what."""
+
+    who: str = Field(min_length=1, max_length=80)
+    when: str = Field(default="", max_length=300)
+
+
+class AgentProfile(Wire):
+    """What the agent is and how it works, in parts the user edits one by one. Turned into the
+    session preamble with the free `instructions`."""
+
+    summary: str = Field(default="", max_length=400)
+    how_it_works: list[str] = Field(default_factory=list, max_length=30)
+    always: list[str] = Field(default_factory=list, max_length=30)
+    never: list[str] = Field(default_factory=list, max_length=30)
+    helpers: list[Helper] = Field(default_factory=list, max_length=20)
+    # When it goes to the user rather than a colleague.
+    ask_user: str = Field(default="", max_length=600)
+
+
+BrowserUse = Literal["off", "ask"]
+
+
+class ComputerAccess(Wire):
+    """What the agent may drive: its own cloud computer, and the user's browser and desktop
+    (only ever after asking)."""
+
+    cloud: bool = True
+    browser: BrowserUse = "off"
+    desktop: BrowserUse = "off"
+
+
+BannerColor = Literal["purple", "lilac", "blue", "lime", "yellow", "pink", "orange", "teal"]
+BannerPattern = Literal["dither", "grid", "waves", "rings", "stripes"]
+
+
+class Banner(Wire):
+    """The agent's colour and the animated pattern on its banner and chat header."""
+
+    color: BannerColor = "blue"
+    pattern: BannerPattern = "dither"
+
+
+# The parts of a profile a template sets; `edited` names the ones the user changed.
+PROFILE_PARTS = (
+    "title",
+    "summary",
+    "howItWorks",
+    "always",
+    "never",
+    "helpers",
+    "askUser",
+    "starters",
+)
+
+
 class AgentRecord(Wire):
     id: str
     name: str
@@ -61,6 +117,17 @@ class AgentRecord(Wire):
     folder: str = ""
     # Additive, live (not saved): the folder the agent works in now, whichever it is.
     work_folder: str = ""
+    # Additive: what it is ("QA Engineer"), how it works, and its first-message ideas.
+    title: str = ""
+    profile: AgentProfile = Field(default_factory=AgentProfile)
+    starters: list[str] = Field(default_factory=list)
+    access: ComputerAccess = Field(default_factory=ComputerAccess)
+    banner: Banner = Field(default_factory=Banner)
+    # Additive: the marketplace template it was hired from ("" for none), that template's version
+    # then, and the profile parts the user has changed since (`PROFILE_PARTS`).
+    template_id: str = ""
+    template_version: int = 0
+    edited: list[str] = Field(default_factory=list)
 
 
 class CreateAgent(Wire):
@@ -75,6 +142,13 @@ class CreateAgent(Wire):
     desk: Desk | None = None
     # A folder to work in; "" for a folder of its own; left out for the default in Settings.
     folder: str | None = None
+    title: str = Field(default="", max_length=60)
+    profile: AgentProfile | None = None
+    starters: list[str] = Field(default_factory=list, max_length=6)
+    access: ComputerAccess | None = None
+    banner: Banner | None = None
+    template_id: str = ""
+    template_version: int = 0
 
 
 class UpdateAgent(Wire):
@@ -88,6 +162,14 @@ class UpdateAgent(Wire):
     desk: Desk | None = None
     # A new folder ("" for the agent's own) starts a new session there; the conversation stays.
     folder: str | None = None
+    title: str | None = Field(default=None, max_length=60)
+    profile: AgentProfile | None = None
+    starters: list[str] | None = Field(default=None, max_length=6)
+    access: ComputerAccess | None = None
+    banner: Banner | None = None
+    template_id: str | None = None
+    template_version: int | None = None
+    edited: list[str] | None = None
 
 
 class FolderSettings(Wire):
@@ -154,6 +236,9 @@ class Activity(Wire):
     detail: str = ""
     files: list[str] = Field(default_factory=list)
     ts: float = Field(default_factory=now)
+    # Additive: what kind of tool a `tool` step is, as the harness says over ACP (read, edit,
+    # delete, move, search, execute, think, fetch, switch_mode, other), or "".
+    tool: str = ""
 
 
 class ApprovalOption(Wire):

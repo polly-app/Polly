@@ -85,12 +85,14 @@ def test_every_new_route_needs_the_token(server: str) -> None:
 
 def test_apps_are_listed_with_their_state(server: str) -> None:
     apps = httpx.get(f"{server}/apps", headers=AUTH).json()
-    assert [a["slug"] for a in apps] == ["gmail", "notion", "slack", "linear", "googledrive"]
-    assert [a["name"] for a in apps] == ["Gmail", "Notion", "Slack", "Linear", "Drive"]
+    assert [a["slug"] for a in apps][:5] == ["gmail", "notion", "slack", "linear", "googledrive"]
+    assert [a["name"] for a in apps][:5] == ["Gmail", "Notion", "Slack", "Linear", "Drive"]
+    assert {"googlecalendar", "github", "todoist"} <= {a["slug"] for a in apps}
+    assert all(a["group"] for a in apps)
     by = {a["slug"]: a for a in apps}
     assert by["gmail"]["state"] == "linked" and by["gmail"]["account"] == "you@example.com"
     assert by["slack"]["state"] == "not_linked" and by["slack"]["account"] is None
-    assert httpx.post(f"{server}/apps/trello/link", headers=AUTH).status_code == 404
+    assert httpx.post(f"{server}/apps/frobnik/link", headers=AUTH).status_code == 404
 
 
 def test_linking_shows_linked_within_seconds_and_unlinking_drops_the_grants(server: str) -> None:
@@ -134,7 +136,7 @@ def test_grants_can_be_added_listed_and_removed(server: str) -> None:
         # Nobody and nothing: refused.
         nobody = {**body, "subject": {"kind": "agent", "id": "agent-nobody"}}
         assert httpx.post(f"{server}/grants", headers=AUTH, json=nobody).status_code == 404
-        assert httpx.post(f"{server}/grants", headers=AUTH, json={**body, "app": "trello"}).status_code == 404
+        assert httpx.post(f"{server}/grants", headers=AUTH, json={**body, "app": "frobnik"}).status_code == 404
         assert httpx.post(f"{server}/grants", headers=AUTH, json={**body, "level": "ask"}).status_code == 422
         assert httpx.put(f"{server}/teams/team-nobody/defaults", headers=AUTH, json={"defaults": []}).status_code == 404
     finally:

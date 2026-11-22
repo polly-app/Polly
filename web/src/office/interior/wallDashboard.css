@@ -1,0 +1,370 @@
+/* The CEO wall screen as live HTML (WallDashboard.tsx). Every size and place is the canvas
+   texture's (wallScreenCanvas.ts), on its 2048 x 1024 grid, so near and far look the same.
+   Colours are the texture's look, passed in as --wsd-* variables. */
+
+.wsd {
+  position: relative;
+  overflow: hidden;
+  box-sizing: border-box;
+  background: var(--wsd-page);
+  color: var(--wsd-ink);
+  font: 500 26px/1 "Urbanist", -apple-system, system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+.wsd *,
+.wsd *::before {
+  box-sizing: border-box;
+}
+.wsd p,
+.wsd h2,
+.wsd h3,
+.wsd h4 {
+  margin: 0;
+}
+
+.wsd-muted {
+  color: var(--wsd-muted);
+}
+.wsd-clip {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.wsd-right {
+  text-align: right;
+}
+
+.wsd-card {
+  position: absolute;
+  border-radius: 26px;
+  background: var(--wsd-card);
+  box-shadow: 0 8px 30px var(--wsd-shadow);
+}
+
+/* ▍Title: a coloured bar, then the words. */
+.wsd-title {
+  position: relative;
+  padding-left: 22px;
+  font-size: 30px;
+  font-weight: 650;
+  line-height: 30px;
+}
+.wsd-title::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 1px;
+  width: 7px;
+  height: 29px;
+  border-radius: 4px;
+  background: var(--wsd-tone);
+}
+
+.wsd-chip {
+  display: inline-flex;
+  align-items: center;
+  height: 1.6em;
+  padding: 0 0.55em;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--wsd-tone) 14%, transparent);
+  color: var(--wsd-tone);
+  font-size: 24px;
+  font-weight: 700;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.wsd-note {
+  color: var(--wsd-muted);
+  font-size: 24px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.wsd-sep {
+  margin: 0 0.6em;
+}
+
+/* --- Head ------------------------------------------------------------------------------------- */
+.wsd-head {
+  position: absolute;
+  top: 60px;
+  left: 56px;
+  right: 56px;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+}
+.wsd-greet {
+  color: var(--wsd-muted);
+  font-size: 32px;
+  line-height: 32px;
+}
+.wsd-h {
+  margin-top: 14px !important;
+  font-size: 62px;
+  font-weight: 700;
+  line-height: 62px;
+  letter-spacing: -0.01em;
+}
+.wsd-head-side {
+  display: flex;
+  align-items: center;
+  gap: 28px;
+  margin-bottom: 4px;
+}
+.wsd-date {
+  color: var(--wsd-muted);
+  font-size: 30px;
+}
+
+/* --- The three numbers ------------------------------------------------------------------------ */
+.wsd-kpis {
+  position: absolute;
+  top: 186px;
+  left: 56px;
+  right: 56px;
+  height: 236px;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 24px;
+}
+.wsd-kpi {
+  position: relative;
+  padding: 36px 34px 0;
+}
+.wsd-kpi-row {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  height: 84px;
+  margin-top: 18px;
+}
+.wsd-kpi-row b {
+  font-size: 84px;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: -0.02em;
+}
+.wsd-kpi-row b[data-warn] {
+  color: var(--wsd-amber);
+}
+.wsd-kpi-row .wsd-note {
+  margin-left: auto;
+}
+.wsd-note-top {
+  position: absolute;
+  top: 38px;
+  right: 34px;
+}
+.wsd-meter,
+.wsd-slots {
+  display: flex;
+  gap: 10px;
+  height: 26px;
+  margin-top: 12px;
+}
+.wsd-meter {
+  border-radius: 13px;
+  background: color-mix(in srgb, var(--wsd-purple) 14%, transparent);
+}
+.wsd-meter i {
+  display: block;
+  height: 100%;
+  border-radius: 13px;
+  background: var(--wsd-purple);
+}
+.wsd-slots i {
+  flex: 1;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--wsd-amber) 14%, transparent);
+}
+.wsd-spark {
+  position: absolute;
+  top: 110px;
+  left: 42%;
+  width: calc(58% - 34px);
+  height: 96px;
+  overflow: visible;
+}
+
+/* --- Activity log ----------------------------------------------------------------------------- */
+.wsd-log {
+  top: 446px;
+  left: 56px;
+  width: 1248px;
+  height: 502px;
+  padding: 36px 22px 0;
+}
+.wsd-log .wsd-title {
+  margin-left: 12px;
+}
+.wsd-grid {
+  display: grid;
+  grid-template-columns: 126px 280px 350px 170px 1fr auto;
+  align-items: center;
+  padding: 0 18px 0 24px;
+}
+.wsd-grid-head {
+  height: 50px;
+  margin-top: 26px;
+  border-radius: 12px;
+  background: var(--wsd-headRow);
+  color: var(--wsd-muted);
+  font-size: 22px;
+  font-weight: 650;
+}
+.wsd-row {
+  height: 62px;
+  margin: 0 12px;
+  padding: 0 6px 0 12px;
+  font-weight: 550;
+}
+.wsd-row + .wsd-row {
+  border-top: 2px solid var(--wsd-line);
+}
+.wsd-row > span {
+  min-width: 0;
+  padding-right: 20px;
+}
+.wsd-row > span:last-child {
+  padding-right: 0;
+}
+.wsd-row [data-faint] {
+  color: var(--wsd-faint);
+}
+.wsd-row .wsd-muted {
+  font-size: 24px;
+}
+.wsd-who {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  overflow: hidden;
+}
+.wsd-who b {
+  overflow: hidden;
+  font-weight: 650;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.wsd-face {
+  position: relative;
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  overflow: hidden;
+  border-radius: 50%;
+  background: var(--wsd-tile);
+  color: var(--wsd-muted);
+  font-size: 18px;
+  font-weight: 600;
+}
+.wsd-face img {
+  position: absolute;
+  top: 4%;
+  left: -5%;
+  width: 110%;
+}
+.wsd-empty {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding-top: 80px;
+  color: var(--wsd-muted);
+  font-size: 32px;
+  font-weight: 600;
+}
+
+/* --- Team ------------------------------------------------------------------------------------- */
+.wsd-team {
+  top: 446px;
+  left: 1328px;
+  width: 664px;
+  height: 502px;
+  padding: 36px 34px 0;
+}
+.wsd-cols {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  height: 150px;
+  margin-top: 26px;
+}
+.wsd-col {
+  display: flex;
+  flex-direction: column;
+  padding: 10px 22px 0 10px;
+}
+.wsd-col + .wsd-col {
+  border-left: 2px dashed var(--wsd-line);
+  margin-left: -6px;
+  padding-left: 16px;
+}
+.wsd-col span {
+  color: var(--wsd-muted);
+  font-size: 22px;
+  font-weight: 600;
+}
+.wsd-col b {
+  margin-top: 22px;
+  font-size: 54px;
+  font-weight: 700;
+  line-height: 1;
+}
+.wsd-col i {
+  height: 10px;
+  margin-top: 14px;
+  border-radius: 5px;
+  background: color-mix(in srgb, var(--wsd-tone) 18%, transparent);
+}
+.wsd-col[data-on] i {
+  background: var(--wsd-tone);
+}
+.wsd-asks {
+  margin-top: 20px;
+  padding-top: 26px;
+  border-top: 2px solid var(--wsd-line);
+}
+.wsd-asks h4 {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  font-size: 26px;
+  font-weight: 650;
+}
+.wsd-asks h4 .wsd-note {
+  font-size: 22px;
+}
+.wsd-asks > p {
+  margin-top: 26px;
+  font-size: 24px;
+}
+.wsd-ask {
+  display: grid;
+  gap: 14px;
+  margin-top: 22px;
+}
+.wsd-ask-top {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+  font-size: 22px;
+  font-weight: 550;
+}
+.wsd-ask > b {
+  font-size: 27px;
+  font-weight: 600;
+}
+.wsd-dept {
+  position: absolute;
+  left: 34px;
+  right: 34px;
+  bottom: 24px;
+  color: var(--wsd-muted);
+  font-size: 22px;
+  font-weight: 600;
+}

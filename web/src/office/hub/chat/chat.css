@@ -1176,6 +1176,22 @@ button.ac-set-row:disabled {
   color: var(--pf-accent);
   font-weight: 600;
 }
+.ac-set-row.is-office {
+  min-height: 52px;
+}
+.ac-set-office {
+  display: grid;
+  flex: 1;
+  gap: 1px;
+  min-width: 0;
+}
+.ac-set-office small {
+  overflow: hidden;
+  font-size: 12px;
+  color: var(--ac-dim, var(--pf-muted));
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .hub-root .ac-set-row.is-more {
   min-height: 36px;
   color: var(--ac-dim);
@@ -1589,4 +1605,45 @@ button.ac-set-row:disabled {
   .ac .ac-suggest button {
     transition: none;
   }
+}
+
+/* --- The agent's banner behind the header: its pattern fades in from the right ----------------- */
+.ac-bar[data-banner] {
+  position: relative;
+  isolation: isolate;
+}
+.ac-bar-banner.ag-banner {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  -webkit-mask-image: linear-gradient(to right, transparent 0%, rgb(0 0 0 / 0.18) 34%, rgb(0 0 0 / 0.9) 78%, #000 100%);
+  mask-image: linear-gradient(to right, transparent 0%, rgb(0 0 0 / 0.18) 34%, rgb(0 0 0 / 0.9) 78%, #000 100%);
+}
+.ac-bar[data-banner] .ac-bar-actions > *,
+.ac-bar[data-banner] .ac-set-btn,
+.ac-profile-btn {
+  backdrop-filter: blur(8px);
+}
+.ac-face-btn {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+.ac-profile-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 30px;
+  padding: 0 11px;
+  border: 0;
+  border-radius: 9px;
+  background: rgb(255 255 255 / 0.86);
+  box-shadow: var(--pf-btn-shadow);
+  color: var(--pf-ink);
+  font: 600 12.5px/1 var(--pf-font);
+  cursor: pointer;
+}
+.ac-profile-btn:hover {
+  background: #fff;
 }

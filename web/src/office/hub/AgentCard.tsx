@@ -4,6 +4,7 @@
 
 import { useAgentAvatars } from "./avatars";
 import type { Agent } from "./contract";
+import { bannerOf } from "../agents/banner/pattern";
 import { Face } from "./Face";
 import { STATE_LABEL } from "./hubState";
 import { useHub } from "./hubStore";
@@ -37,7 +38,7 @@ export function AgentCard({ agent, compact = false }: { agent: Agent; compact?: 
       onClick={() => hubUi.openChat(agent.id, agent.role === "chief")}
     >
       <span className="hub-acard-head">
-        <Face avatar={avatarOf(agent)} size={compact ? "md" : "lg"} />
+        <Face avatar={avatarOf(agent)} size={compact ? "md" : "lg"} banner={bannerOf(agent)} seed={agent.id} alive />
         <span className="hub-acard-who">
           <b>{agent.name}</b>
           <span className="hub-acard-line" data-waiting={waiting > 0 || undefined}>
@@ -46,6 +47,7 @@ export function AgentCard({ agent, compact = false }: { agent: Agent; compact?: 
         </span>
       </span>
       <span className="hub-acard-tags">
+        {agent.title && <span className="hub-tag is-plain">{agent.title}</span>}
         <span className="hub-tag" data-state={agent.state}>
           {STATE_LABEL[agent.state]}
         </span>

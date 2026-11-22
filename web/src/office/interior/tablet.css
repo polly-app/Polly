@@ -18,7 +18,7 @@
   max-height: calc(100% - 56px);
   overflow-y: auto;
   scrollbar-width: none;
-  padding: 26px 22px 24px;
+  padding: 28px 20px 30px;
   border-radius: 16px;
   /* Brushed stainless: fine horizontal grain over a soft top light. */
   background:
@@ -108,7 +108,7 @@
 
 .tablet-list {
   display: grid;
-  gap: 4px;
+  gap: 2px;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -119,10 +119,11 @@
   display: grid;
   grid-template-columns: 50px minmax(0, 1fr) auto auto;
   align-items: center;
-  column-gap: 12px;
+  column-gap: 14px;
   width: 100%;
   box-sizing: border-box;
-  padding: 4px 6px 4px 2px;
+  /* Room round the button for its lit ring and glow, inside the row's highlight. */
+  padding: 8px 12px 8px 10px;
   border: 0;
   border-radius: 12px;
   background: transparent;

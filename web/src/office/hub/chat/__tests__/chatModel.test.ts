@@ -28,6 +28,27 @@ describe("chat blocks", () => {
     expect(steps.kind === "steps" && steps.running).toBe(true);
   });
 
+  it("hides finished steps and thinking when the answer style says so, never a failure or live work", () => {
+    const items = [
+      msg("u1", "user", "do it", 1),
+      act("think", 2, { kind: "thought" }),
+      act("a", 3),
+      act("bad", 4, { status: "failed", title: "Could not answer" }),
+      msg("r1", "agent", "done", 5),
+      act("live", 6, { status: "running" }),
+      act("thinking", 7, { kind: "thought", status: "running" }),
+    ];
+    const ids = (display: { steps: boolean; thinking: boolean }) =>
+      blocks(items, display)
+        .filter((b) => b.kind === "steps")
+        .map((b) => (b.kind === "steps" ? b.steps.map((s) => s.id) : []));
+    expect(ids({ steps: true, thinking: true })).toEqual([["think", "a", "bad"], ["live", "thinking"]]);
+    expect(ids({ steps: true, thinking: false })).toEqual([["a", "bad"], ["live", "thinking"]]);
+    expect(ids({ steps: false, thinking: true })).toEqual([["bad"], ["live", "thinking"]]);
+    const hidden = blocks([msg("u", "user", "hi", 1), act("a", 2), msg("r", "agent", "ok", 3)], { steps: false, thinking: true });
+    expect(hidden.map((b) => b.kind)).toEqual(["user", "reply"]);
+  });
+
   it("drops empty finished replies but keeps a streaming one", () => {
     expect(blocks([msg("r", "agent", "  ", 1)])).toEqual([]);
     expect(blocks([msg("r", "agent", "", 1, true)])).toHaveLength(1);

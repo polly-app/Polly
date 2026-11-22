@@ -1,20 +1,14 @@
 // The built-in fake: what the tablet runs on when no backend answers (a plain browser). It keeps
-// agents, chat and approvals in memory and plays a few scripted replies. Delete this folder when
-// Stage 1's agent store lands; `hubStore.ts` is the only importer.
+// agents, chat and approvals in memory and plays a few scripted replies. The office starts with
+// only the Chief of Staff; people are hired from the marketplace (`fakeRoutes.ts`).
 
 import type { Agent, Approval, ChatMessage, HubEvent, HubSource, VoiceSettings } from "../contract";
+import rawCatalog from "../../marketplace/catalog.json";
+import type { Catalog, Hired } from "../../marketplace/types";
+import { createFakeRoutes } from "./fakeRoutes";
 
-// The office's demo roster (interior/roster.ts), so the cards match the people on the floors.
-const DEMO: [string, string, string][] = [
-  ["agent-ava", "Ava", "kiro"],
-  ["agent-ben", "Ben", "claude-code"],
-  ["agent-cleo", "Cleo", "codex"],
-  ["agent-dev", "Dev", "kiro"],
-  ["agent-eli", "Eli", "gemini-cli"],
-  ["agent-fay", "Fay", "opencode"],
-  ["agent-gus", "Gus", "claude-code"],
-  ["agent-hal", "Hal", "goose"],
-];
+const CATALOG = rawCatalog as unknown as Catalog;
+
 const NAMES = ["Rhea", "Milo", "Nora", "Theo", "Iris", "Omar", "Lena", "Kai"];
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -74,14 +68,21 @@ export function createFakeSource(speed = 1): HubSource {
     if (agent.role === "chief") {
       const hire = /\bhire\b(?: me)?(?: an?| the)?\s+([a-z][a-z -]{2,40})/i.exec(text);
       if (hire) {
+        // A marketplace agent when one fits ("hire me a trip planner"), else someone new.
         const role = hire[1].replace(/[ .!?]+$/, "");
-        const taken = new Set([...agents.values()].map((a) => a.name));
-        const name = NAMES.find((n) => !taken.has(n)) ?? `Agent ${agents.size}`;
-        const hired = add({ id: uid("agent"), name, harness: "kiro", instructions: `You are the team's ${role}.`, desk: { level: 2, index: 0 } });
-        emit({ type: "agent.created", agent: hired });
-        await say(agent.id, `Done. ${name} is your new ${role} and has a desk. Brief them any time.`);
+        const fit = CATALOG.templates.find((t) => t.title.toLowerCase().includes(role.toLowerCase()) || role.toLowerCase().includes(t.title.toLowerCase().split(" ")[0]));
+        if (fit) {
+          const { agent: hired } = await request<Hired>("POST", `/marketplace/${fit.id}/hire`, {});
+          await say(agent.id, `Done. ${hired.name}, our new ${fit.title}, is at a desk with their apps and schedules set up. Open their profile to change anything.`);
+        } else {
+          const taken = new Set([...agents.values()].map((a) => a.name));
+          const name = NAMES.find((n) => !taken.has(n)) ?? `Agent ${agents.size}`;
+          const hired = add({ id: uid("agent"), name, harness: "kiro", instructions: `You are the team's ${role}.`, desk: { level: 2, index: 0 } });
+          emit({ type: "agent.created", agent: hired });
+          await say(agent.id, `Done. ${name} is your new ${role} and has a desk. Brief them any time.`);
+        }
       } else {
-        await say(agent.id, 'This is the built-in demo (no backend is connected), so I am running on a script. Try "hire me a researcher".');
+        await say(agent.id, 'This is the built-in demo (no backend is connected), so I am running on a script. Try "hire me a trip planner", or open the Marketplace.');
       }
     } else if (/\b(deploy|delete|send|publish|pay)\b/i.test(text)) {
       const { decision } = await ask(agent.id, { kind: "approval", title: "Go ahead with this?", detail: text.slice(0, 200) });
@@ -94,28 +95,24 @@ export function createFakeSource(speed = 1): HubSource {
   };
 
   add({ id: "chief", name: "Chief of Staff", role: "chief", harness: "kiro", desk: { level: 27, index: 0 } });
-  DEMO.forEach(([id, name, harness], index) => add({ id, name, harness, desk: { level: 1, index } }));
 
-  const seed = async () => {
-    patch("agent-ava", { state: "working", currentTask: "Process this morning's refund queue" });
-    patch("agent-dev", { state: "working", currentTask: "Write the competitor report" });
-    void ask("agent-ava", { kind: "approval", title: "Send the refund email to 3 customers?", detail: "Orders 1042, 1057 and 1063. Total refund: $148.20." }).then(async ({ decision }) => {
-      patch("agent-ava", { state: "working" });
-      await say("agent-ava", decision === "allow" ? "Refund emails sent." : "Okay, holding the refunds.");
-      patch("agent-ava", { state: "idle", currentTask: "" });
-    });
-    void ask("agent-dev", { kind: "question", title: "Which competitors should the report cover?", detail: "I have five candidates; I can cover three in depth." }).then(async ({ text }) => {
-      patch("agent-dev", { state: "working" });
-      await say("agent-dev", `Got it, covering: ${text || "my top three"}.`);
-      patch("agent-dev", { state: "idle", currentTask: "" });
-    });
-  };
+  const request = createFakeRoutes({
+    agents,
+    add,
+    patch,
+    remove(id) {
+      if (!agents.delete(id)) return;
+      messages.delete(id);
+      emit({ type: "agent.removed", agentId: id });
+    },
+    emit: (e) => emit(e),
+    uid,
+  });
 
   return {
     kind: "fake",
     async start(handlers) {
       emit = handlers.event;
-      await seed();
       handlers.snapshot({ agents: [...agents.values()], approvals: [...approvals.values()].map((a) => a.approval) });
       handlers.online(true);
     },
@@ -154,5 +151,6 @@ export function createFakeSource(speed = 1): HubSource {
       return voice;
     },
     voiceUrl: () => null,
+    request,
   };
 }

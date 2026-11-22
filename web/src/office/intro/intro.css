@@ -170,3 +170,12 @@
 body:has(.intro:not([data-phase="entering"])) .label-layer {
   visibility: hidden;
 }
+
+/* While the setup card is up, the film dims a little more behind it. */
+.intro-scrim[data-setup] {
+  background: rgb(7 6 12 / 0.5);
+  transition: background 0.4s;
+}
+.intro-panel[hidden] {
+  display: none;
+}

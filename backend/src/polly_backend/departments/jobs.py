@@ -16,7 +16,7 @@ import contextlib
 import logging
 
 from . import inputs, makers, rules
-from .models import Format, ItemKind, Job, JobFrom
+from .models import Format, ItemKind, Job, JobFrom, members
 from .service import DepartmentService, KitError, NotFound, what_of
 
 log = logging.getLogger("polly.departments")
@@ -166,7 +166,7 @@ async def run(svc: DepartmentService, job: Job) -> None:
         svc.refresh_job(job)
         return
     lead = next(
-        (r for r, spec in zip(dept.residentIds, kind.residents, strict=False) if spec.takesJobs),
+        (r for r, spec in members(dept, kind) if spec.takesJobs),
         None,
     )
     if lead and svc.residents.available(lead):

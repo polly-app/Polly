@@ -18,7 +18,7 @@ import { interiorSession, useInterior } from "../interior/interiorStore";
 import { isHq } from "../interior/building";
 import { useRoster } from "../interior/roster";
 import { useTeams } from "../teams/teamsStore";
-import { findSpawn } from "../explore/walkable";
+import { plazaPlace } from "../explore/walkable";
 import { type DotHandlers } from "./FloorStack";
 import { FloorPlan } from "./FloorPlan";
 import { IslandMap, type You, YouArrow } from "./IslandMap";
@@ -38,8 +38,6 @@ import "./map.css";
 const LIVE_MS = 100;
 /** How long the card stays after the pointer leaves a dot, so the pointer can reach it, ms. */
 const CARD_LINGER_MS = 160;
-/** How far from the HQ's centre the Plaza label sits, metres (the plaza's radius is 50). */
-const PLAZA_PIN_RADIUS = 42;
 /** The card needs about this much room above a dot, px; with less it opens below. */
 const CARD_ROOM = 190;
 
@@ -100,7 +98,8 @@ export function MapTab() {
     () => collectFloors(interior.top, amenityListed(amenity, interior.active ? interior.level : 0), roster, desks.assignment, teams),
     [interior.top, interior.active, interior.level, amenity, roster, desks.assignment, teams],
   );
-  const plaza = useMemo(findSpawn, []);
+  // The plaza as a place: the pin sits where going there puts the player.
+  const plaza = useMemo(plazaPlace, []);
 
   // Live positions: read at a low rate, kept only when something moved.
   const [live, setLive] = useState<Record<string, Seat>>(() => collectLive(agents, chiefId));
@@ -243,13 +242,8 @@ export function MapTab() {
   const busyFloors = Math.max(1, model.floors.filter((f) => f.dots.length + f.overflow > 0).length);
   const waiting = orderedNeeds(data.approvals).length;
   const offline = status.source === "backend" && !status.online;
-  // The Plaza pin sits out on the plaza in front of the doors, clear of the HQ's own card.
-  const island = useMemo(() => {
-    // A quarter turn round from the doors, so it clears the player standing at them.
-    const len = Math.max(Math.hypot(plaza.x, plaza.z), 1);
-    const [dx, dz] = [plaza.x / len, plaza.z / len];
-    return { plaza: projectWorld(-dz * PLAZA_PIN_RADIUS, dx * PLAZA_PIN_RADIUS), hq: projectWorld(0, 0) };
-  }, [plaza]);
+  // The Plaza pin sits on the spot going there lands on: out on the main path in front of the doors.
+  const island = useMemo(() => ({ plaza: projectWorld(plaza.x, plaza.z), hq: projectWorld(0, 0) }), [plaza]);
 
   // --- What the canvas shows: the island, or one floor's plan ------------------------------
   const [view, setView] = useState<"island" | number>(() => (player.level !== null ? player.level : "island"));

@@ -19,8 +19,10 @@ import { computerStore, useComputers } from "../computers/computerStore";
 import { DaytonaKeyField } from "../computers/DaytonaKeyField";
 import type { DaytonaKeyStatus } from "../computers/types";
 import { TogetherSection } from "../multiplayer/InvitePane";
-import { ABILITY_LABEL, APP_INFO, APP_NAMES, type Ability, type ServiceId, SERVICES } from "../settings/connections";
+import { ABILITY_LABEL, AGENT_SETTINGS, ALL_SERVICES, APP_INFO, APP_NAMES, type Ability, type ServiceId, SERVICES } from "../settings/connections";
 import { useVoiceSettings, VoiceForm, voiceStatus } from "../settings/VoiceForm";
+import { AnswerForm, useAnswerStyle } from "../harness/AnswerForm";
+import { HarnessChoices, ModelEffort, SignIn, setupLine, useOfficeHarness } from "../harness/HarnessForm";
 import { useHub } from "./hubStore";
 import "../apps/apps.css";
 import "../settings/settings.css";
@@ -150,8 +152,8 @@ export function SettingsTab() {
   const demo = status.source === "fake";
   const voice = useVoiceSettings();
   const agentsLive = useAgentStore();
-  const harnesses = agentsLive.harnesses;
-  const installed = harnesses.filter((h) => h.installed).length;
+  const office = useOfficeHarness();
+  const answers = useAnswerStyle();
 
   // The panel belongs to this page: it goes when the page does.
   useEffect(() => () => appsUi.closePanel(), []);
@@ -188,7 +190,12 @@ export function SettingsTab() {
   const serviceStatus = (id: ServiceId): Status => {
     if (id === "harnesses") {
       if (agentsLive.connection !== "connected") return { word: demo ? "Demo" : "Offline", tone: "muted", ready: false };
-      return installed ? { word: `${installed} installed`, tone: "good", ready: true } : { word: "None installed", tone: "warn", ready: false };
+      if (!office.setup) return { word: "Checking", tone: "muted", ready: false };
+      if (office.setup.ready) return { word: "Ready", tone: "good", ready: true };
+      return { word: office.setup.installed ? "Needs a key" : "Not installed", tone: "warn", ready: false };
+    }
+    if (id === "answers") {
+      return { word: `${answers.words === "simple" ? "Simple" : "Technical"} words · ${answers.length[0].toUpperCase()}${answers.length.slice(1)} replies`, tone: "muted", ready: false };
     }
     if (id === "voice") {
       if (demo) return { word: "Demo", tone: "muted", ready: false };
@@ -207,9 +214,9 @@ export function SettingsTab() {
     return apps.settings.hasKey ? { word: "Ready", tone: "good", ready: true } : { word: "Needs a key", tone: "warn", ready: false };
   };
   const provider = (id: ServiceId) =>
-    id === "harnesses" ? "Agent Client Protocol" : id === "voice" ? (voice.voice?.provider === "vertex" ? "Google Cloud" : "Gemini Live") : id === "computers" ? "Daytona" : "Composio";
+    id === "harnesses" ? (office.harness?.name ?? "Agent Client Protocol") : id === "answers" ? "Every agent" : id === "voice" ? (voice.voice?.provider === "vertex" ? "Google Cloud" : "Gemini Live") : id === "computers" ? "Daytona" : "Composio";
   const markOf = (id: ServiceId) =>
-    id === "harnesses" ? "harnesses" : id === "voice" ? (voice.voice?.provider === "vertex" ? "googlecloud" : "gemini") : id === "computers" ? "daytona" : "composio";
+    id === "harnesses" || id === "answers" ? id : id === "voice" ? (voice.voice?.provider === "vertex" ? "googlecloud" : "gemini") : id === "computers" ? "daytona" : "composio";
 
   // --- What shows --------------------------------------------------------------------------
   const q = query.trim().toLowerCase();
@@ -220,13 +227,16 @@ export function SettingsTab() {
   const shownServices = SERVICES.filter(
     (s) => (filter === "all" || filter === "services" || (filter === "connected" && serviceStatus(s.id).ready)) && match(`${s.name} ${s.blurb} ${provider(s.id)}`),
   );
-  const connected = list.filter((a) => a.state === "linked").length + SERVICES.filter((s) => serviceStatus(s.id).ready).length;
+  const shownAgentSettings = AGENT_SETTINGS.filter(
+    (s) => (filter === "all" || filter === "services" || (filter === "connected" && serviceStatus(s.id).ready)) && match(`${s.name} ${s.blurb} ${provider(s.id)} harness model effort`),
+  );
+  const connected = list.filter((a) => a.state === "linked").length + ALL_SERVICES.filter((s) => serviceStatus(s.id).ready).length;
   const plain = filter === "all" && !q;
   const FILTERS: [Filter, string, number | null][] = [
-    ["all", "All", list.length + SERVICES.length],
+    ["all", "All", list.length + ALL_SERVICES.length],
     ["connected", "Connected", connected],
     ["apps", "Apps", list.length],
-    ["services", "Services", SERVICES.length],
+    ["services", "Services", ALL_SERVICES.length],
   ];
 
   const openApp = (slug: string) => appsUi.openPanel(slug);
@@ -289,6 +299,43 @@ export function SettingsTab() {
         </div>
       )}
 
+      {shownAgentSettings.length > 0 && (
+        <section className="set-group" aria-label="Your agents">
+          <h3>Your agents</h3>
+          <ul className="set-grid">
+            {shownAgentSettings.map((s) => {
+              const st = serviceStatus(s.id);
+              const isHarness = s.id === "harnesses";
+              return (
+                <Card
+                  key={s.id}
+                  logo={isHarness && office.harness ? <HarnessLogo id={office.harness.id} name={office.harness.name} size={36} /> : <ServiceLogo id={markOf(s.id)} provider={provider(s.id)} />}
+                  name={isHarness && office.harness ? office.harness.name : s.name}
+                  sub={isHarness ? (office.setup ? setupLine(office.setup, office.harness) : "Agent harness") : st.word}
+                  blurb={isHarness ? (office.setup && !office.setup.ready ? office.setup.problem : "The coding agent every agent in your office runs on. One for all of them.") : s.blurb}
+                  foot={
+                    <span className="set-card-care">
+                      <Icon d={isHarness ? ICON.lock : ICON.read} />
+                      {isHarness ? "Keys kept on this Mac, never shown again" : answers.steps ? "Steps shown under replies" : "Steps hidden once done"}
+                    </span>
+                  }
+                  action={
+                    !isHarness ? null : st.ready || st.tone === "muted" ? (
+                      <Pill status={st} />
+                    ) : (
+                      <button type="button" className="set-connect" tabIndex={-1} onClick={() => appsUi.openPanel(s.id)}>
+                        Set up
+                      </button>
+                    )
+                  }
+                  onOpen={() => appsUi.openPanel(s.id)}
+                />
+              );
+            })}
+          </ul>
+        </section>
+      )}
+
       {shownApps.length > 0 && (
         <section className="set-group" aria-label="Apps your agents use">
           <h3>
@@ -338,9 +385,7 @@ export function SettingsTab() {
                   foot={
                     <span className="set-card-care">
                       <Icon d={ICON.lock} />
-                      {s.id === "harnesses"
-                        ? "Model, reasoning and folder are set per agent, in its chat"
-                        : s.id === "voice" && voice.voice?.provider === "vertex"
+                      {s.id === "voice" && voice.voice?.provider === "vertex"
                           ? "Signs in with gcloud, no key stored"
                           : "Key kept on this Mac, never shown again"}
                     </span>
@@ -362,7 +407,7 @@ export function SettingsTab() {
         </section>
       )}
 
-      {shownApps.length === 0 && shownServices.length === 0 && (
+      {shownApps.length === 0 && shownServices.length === 0 && shownAgentSettings.length === 0 && (
         <p className="set-none">{filter === "connected" && !q ? "Nothing connected yet. Pick an app to get started." : "Nothing matches that."}</p>
       )}
 
@@ -414,9 +459,9 @@ export function SettingsTab() {
           people={peopleWithAccess(data.agents, apps.grants, open)}
           demo={demo}
           voice={voice}
-          provider={SERVICES.some((s) => s.id === open) ? provider(open as ServiceId) : ""}
-          mark={SERVICES.some((s) => s.id === open) ? markOf(open as ServiceId) : open}
-          status={SERVICES.some((s) => s.id === open) ? serviceStatus(open as ServiceId) : null}
+          provider={ALL_SERVICES.some((s) => s.id === open) ? provider(open as ServiceId) : ""}
+          mark={ALL_SERVICES.some((s) => s.id === open) ? markOf(open as ServiceId) : open}
+          status={ALL_SERVICES.some((s) => s.id === open) ? serviceStatus(open as ServiceId) : null}
           appState={(a) => appStatus(a)}
         />
       )}
@@ -444,7 +489,9 @@ type PanelProps = {
 function ConnectionPanel({ id, anchor, app, appsOffline, canLink, busy, people, demo, voice, provider, mark, status, appState }: PanelProps) {
   const apps = useApps();
   const host = anchor.closest(".hub-main");
-  const service = SERVICES.find((s) => s.id === id);
+  const service = ALL_SERVICES.find((s) => s.id === id);
+  const office = useOfficeHarness();
+  const forAgents = AGENT_SETTINGS.some((s) => s.id === id);
   const info = app ? APP_INFO[app.slug] : undefined;
   if (!host || (!service && !app)) return null;
   const name = service ? service.name : app!.name;
@@ -452,8 +499,14 @@ function ConnectionPanel({ id, anchor, app, appsOffline, canLink, busy, people, 
   const body = service ? (
     <>
       <p className="set-detail-blurb">{service.blurb}.</p>
+      {service.id === "harnesses" ? (
+        <HarnessPanels status={status} />
+      ) : service.id === "answers" ? (
+        <Panel title="How agents answer">
+          <AnswerForm />
+        </Panel>
+      ) : (
       <Panel title="Setup" trailing={status && <Pill status={status} />}>
-        {service.id === "harnesses" && <HarnessList />}
         {service.id === "voice" && (
           <>
             <p className="set-help">Talking with your agents uses Google's Gemini Live. Run it with a Gemini API key, or on your own Google Cloud project.</p>
@@ -477,6 +530,7 @@ function ConnectionPanel({ id, anchor, app, appsOffline, canLink, busy, people, 
             </>
           ))}
       </Panel>
+      )}
       {service.id === "harnesses" && (
         <Panel title="Where new agents work">
           <NewAgentFolder />
@@ -540,10 +594,18 @@ function ConnectionPanel({ id, anchor, app, appsOffline, canLink, busy, people, 
           <kbd className="hub-kbd">Esc</kbd>
         </button>
         <header className="set-detail-head">
-          {service ? <ServiceLogo id={mark} provider={provider} size="lg" /> : <AppIcon slug={app!.slug} name={app!.name} size="lg" />}
+          {service?.id === "harnesses" && office.harness ? (
+            <HarnessLogo id={office.harness.id} name={office.harness.name} size={40} />
+          ) : service ? (
+            <ServiceLogo id={mark} provider={provider} size="lg" />
+          ) : (
+            <AppIcon slug={app!.slug} name={app!.name} size="lg" />
+          )}
           <span>
             <h3>{name}</h3>
-            <span>{service ? `${provider} · Service Polly runs on` : `${info?.provider ?? app!.name} sign-in · App your agents use`}</span>
+            <span>
+              {forAgents ? `${provider} · For every agent` : service ? `${provider} · Service Polly runs on` : `${info?.provider ?? app!.name} sign-in · App your agents use`}
+            </span>
           </span>
         </header>
         {body}
@@ -582,44 +644,39 @@ function NewAgentFolder() {
   );
 }
 
-function HarnessList() {
-  const { connection, harnesses } = useAgentStore();
+/** The office's harness: which one, how it signs in, and its model and effort. */
+function HarnessPanels({ status }: { status: Status | null }) {
+  const { connection } = useAgentStore();
+  const { setup, harness } = useOfficeHarness();
   useEffect(() => {
-    if (connection === "connected") agentStore.refreshHarnesses();
+    if (connection === "connected") {
+      agentStore.refreshHarnesses();
+      void agentStore.loadSetup();
+    }
   }, [connection]);
   if (connection !== "connected") {
-    return <p className="set-help">Connect Polly's backend to see which harnesses are installed. This is the built-in demo.</p>;
+    return (
+      <Panel title="Harness">
+        <p className="set-help">Connect Polly's backend to choose the harness your agents run on. This is the built-in demo.</p>
+      </Panel>
+    );
   }
   return (
     <>
-      <p className="set-help">
-        Each agent runs on one harness, a coding agent Polly drives over the Agent Client Protocol. Pick an agent's harness, folder, model and reasoning from Setup,
-        next to its name in the chat. Polly finds a harness by its command on this Mac.
-      </p>
-      <ul className="set-harnesses">
-        {[...harnesses]
-          .sort((a, b) => Number(b.installed) - Number(a.installed))
-          .map((h) => (
-            <li key={h.id} data-installed={h.installed || undefined}>
-              <HarnessLogo id={h.id} name={h.name} size={26} />
-              <span className="set-harness-text">
-                <b>{h.name}</b>
-                <span>{h.installed ? (h.path ?? "Installed") : "Not installed on this Mac"}</span>
-              </span>
-              {h.installed ? (
-                <span className="set-pill" data-tone="good">
-                  Installed
-                </span>
-              ) : (
-                h.docs && (
-                  <a className="apps-btn" href={h.docs} target="_blank" rel="noreferrer">
-                    How to install
-                  </a>
-                )
-              )}
-            </li>
-          ))}
-      </ul>
+      <Panel title="Harness" trailing={status && <Pill status={status} />}>
+        <p className="set-help">Every agent runs on this one, a coding agent Polly drives over the Agent Client Protocol. Polly finds a harness by its command on this Mac.</p>
+        <HarnessChoices confirm />
+      </Panel>
+      {setup && harness && (
+        <>
+          <Panel title="Sign in">
+            <SignIn />
+          </Panel>
+          <Panel title="Model and effort">
+            <ModelEffort />
+          </Panel>
+        </>
+      )}
     </>
   );
 }

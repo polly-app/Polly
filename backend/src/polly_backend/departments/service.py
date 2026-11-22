@@ -19,12 +19,16 @@ from .models import (
     PLURAL,
     Department,
     DepartmentKind,
+    ExtraResident,
     Format,
     Item,
     ItemKind,
     Job,
     RenderProgress,
+    ResidentSpec,
+    members,
     now,
+    resident_ids,
     wire,
 )
 from .ports import AppGrants, Residents, Teams
@@ -110,7 +114,10 @@ class DepartmentService:
             for spec in kind.residents[len(dept.residentIds) :]:
                 try:
                     agent_id = self.residents.hire(
-                        spec.name, spec.harness or self.default_harness, self._instructions(kind, spec), dept.id
+                        spec.name,
+                        spec.harness or self.default_harness,
+                        self._instructions(kind, spec),
+                        dept.id,
                     )
                 except Exception:
                     log.exception("could not add %s to %s", spec.name, dept.name)
@@ -123,9 +130,45 @@ class DepartmentService:
     def _instructions(kind: DepartmentKind, spec) -> str:
         return "\n\n".join(
             part
-            for part in (kind.knowHow.strip(), f"Your role: {spec.title}.", spec.instructions.strip())
+            for part in (
+                kind.knowHow.strip(),
+                f"Your role: {spec.title}.",
+                spec.instructions.strip(),
+            )
             if part
         )
+
+    def add_resident(self, kind_id: str, spec: ResidentSpec, harness: str = "") -> str:
+        """Hires an agent into the building of this kind, on top of its own residents, working by
+        `spec` (its title, tools and instructions). Returns the new agent's id."""
+        dept = next((d for d in self.store.departments.values() if d.kindId == kind_id), None)
+        if dept is None:
+            raise NotFound("That building is not in this office.")
+        kind = self.kind_of(dept)
+        agent_id = self.residents.hire(
+            spec.name,
+            harness or spec.harness or self.default_harness,
+            self._instructions(kind, spec),
+            dept.id,
+        )
+        dept.extraResidents.append(ExtraResident(agentId=agent_id, spec=spec))
+        self.store.save()
+        self._dept_changed(dept)
+        return agent_id
+
+    def is_extra(self, agent_id: str) -> bool:
+        return any(
+            e.agentId == agent_id for d in self.store.departments.values() for e in d.extraResidents
+        )
+
+    def drop_resident(self, agent_id: str) -> None:
+        """Forgets a hired resident that left (the agent was removed)."""
+        for dept in self.store.departments.values():
+            kept = [e for e in dept.extraResidents if e.agentId != agent_id]
+            if len(kept) != len(dept.extraResidents):
+                dept.extraResidents = kept
+                self.store.save()
+                self._dept_changed(dept)
 
     def spec_of(self, agent_id: str):
         """The resident spec an agent was hired from, or None."""
@@ -133,9 +176,7 @@ class DepartmentService:
         if dept is None:
             return None
         kind = self.kind_of(dept)
-        return next(
-            (spec for rid, spec in zip(dept.residentIds, kind.residents, strict=False) if rid == agent_id), None
-        )
+        return next((spec for rid, spec in members(dept, kind) if rid == agent_id), None)
 
     # --- Reading -------------------------------------------------------------------------------
 
@@ -161,7 +202,7 @@ class DepartmentService:
 
     def department_of(self, agent_id: str) -> Department | None:
         return next(
-            (d for d in self.store.departments.values() if agent_id in d.residentIds), None
+            (d for d in self.store.departments.values() if agent_id in resident_ids(d)), None
         )
 
     def job(self, job_id: str) -> Job:
@@ -207,7 +248,10 @@ class DepartmentService:
         try:
             for spec in kind.residents:
                 agent_id = self.residents.hire(
-                    spec.name, spec.harness or self.default_harness, self._instructions(kind, spec), dept.id
+                    spec.name,
+                    spec.harness or self.default_harness,
+                    self._instructions(kind, spec),
+                    dept.id,
                 )
                 dept.residentIds.append(agent_id)
             dept.grantIds = await self.grants.add_defaults(
@@ -235,7 +279,9 @@ class DepartmentService:
         if not self.built_ins_on():
             return placed
         for kind in registry.kinds():
-            if not kind.builtIn or any(d.kindId == kind.id for d in self.store.departments.values()):
+            if not kind.builtIn or any(
+                d.kindId == kind.id for d in self.store.departments.values()
+            ):
                 continue
             plot = rules.home_plot(kind, list(self.store.departments.values()))
             if plot is None:
@@ -275,8 +321,11 @@ class DepartmentService:
         for job in self.store.jobs_of(dept.id):
             if job.status not in ("done", "cancelled"):
                 self._set_job(job, "cancelled", f"The {dept.name} was removed.")
-                self.tell_lead(job, f"The {dept.name} was removed, so your job {job.id} was "
-                               "cancelled. Nothing more will come from it.")
+                self.tell_lead(
+                    job,
+                    f"The {dept.name} was removed, so your job {job.id} was "
+                    "cancelled. Nothing more will come from it.",
+                )
         await self._take_down(dept)
 
     async def _take_down(self, dept: Department) -> None:
@@ -285,7 +334,7 @@ class DepartmentService:
         studio.stop_all(self, dept.id)
         for task in self._tasks.pop(dept.id, set()):
             task.cancel()
-        for agent_id in list(dept.residentIds):
+        for agent_id in resident_ids(dept):
             with contextlib.suppress(Exception):
                 await self.residents.remove(agent_id)
         self.grants.remove(dept.grantIds)
@@ -358,7 +407,14 @@ class DepartmentService:
     ) -> Item:
         dept = self.store.departments[job.departmentId]
         item_kind = kind or job.workKind or self.kind_of(dept).itemKind
-        item = Item(jobId=job.id, departmentId=dept.id, kind=item_kind, brief=brief, madeBy=by, format=fmt or job.format)
+        item = Item(
+            jobId=job.id,
+            departmentId=dept.id,
+            kind=item_kind,
+            brief=brief,
+            madeBy=by,
+            format=fmt or job.format,
+        )
         if of is None:
             item.group = item.id
         else:
@@ -555,7 +611,9 @@ class DepartmentService:
                 continue
             if job.status in ("done", "cancelled") or job.id in self.checking:
                 continue
-            waiting = [i for i in rules.latest(self.store.items_of_job(job.id)) if i.state == "review"]
+            waiting = [
+                i for i in rules.latest(self.store.items_of_job(job.id)) if i.state == "review"
+            ]
             if not waiting:
                 continue
             maker = next((i.madeBy for i in waiting if i.madeBy), "")
@@ -583,8 +641,15 @@ class DepartmentService:
         """Publishes the asks that appeared and the ones that went away."""
         now_asks = {a["id"]: a for a in self._current_asks()}
         for ask_id in [a for a in self._asks if a not in now_asks]:
-            self.publish({"type": "approval.resolved", "id": ask_id, "approvalId": ask_id,
-                          "agentId": self._asks[ask_id]["agentId"], "decision": "done"})
+            self.publish(
+                {
+                    "type": "approval.resolved",
+                    "id": ask_id,
+                    "approvalId": ask_id,
+                    "agentId": self._asks[ask_id]["agentId"],
+                    "decision": "done",
+                }
+            )
         for ask_id, ask in now_asks.items():
             if ask_id not in self._asks:
                 self.publish({"type": "approval.requested", "approval": ask})
@@ -598,4 +663,3 @@ class DepartmentService:
 
     def _item_changed(self, item: Item) -> None:
         self.publish({"type": "item.state", "item": wire(item)})
-

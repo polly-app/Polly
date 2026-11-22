@@ -6,8 +6,11 @@
 //
 // A character's name tag sits a little above its head bone, at one size wherever the character
 // is, and shows only while the character is drawn, on screen, and not behind a wall or a floor
-// (labelOcclusion.ts). Tags never pile up: nearer tags go first, a farther one that would overlap
-// one steps up above it once, and hides if it still overlaps. Other labels (a sign by a door) are
+// (labelOcclusion.ts). Tags never pile up: tags already on screen keep their place, then nearer
+// tags go first; one that would overlap another steps up above it once, and hides if it still
+// overlaps (`placeTags`). A tag hides or shows only once its reason has held for a moment
+// (`stepHold`), and a new tag is measured before it first shows, so tags of people sitting close
+// together, or a head bobbing at a wall's edge, never flicker. Other labels (a sign by a door) are
 // placed and sized as the old `<Html center distanceFactor={7}>`: centred on the anchor, scaled
 // by 7 / (2 · tan(fov / 2) · distance).
 
@@ -18,7 +21,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { MathUtils, type Object3D, type PerspectiveCamera, Vector3 } from "three";
 import { recordSpan } from "../perf/report";
 import { behindPlayer, headHidden } from "./labelOcclusion";
-import { HIDDEN, type LabelState, stepLabel, wantLabel } from "./labelVisibility";
+import { HIDDEN, type Hold, type LabelState, placeTags, stepHold, stepLabel, type TagBox, wantLabel } from "./labelVisibility";
 
 const DISTANCE_FACTOR = 7;
 const PX_EPS = 0.5;
@@ -32,6 +35,9 @@ const HEAD_GAP = 0.36;
 const OCCLUSION_EVERY = 4;
 /** Pixels kept between two tags. */
 const TAG_GAP = 4;
+/** A name tag starts blocked, so it first shows once it has been clear for a moment. */
+const BLOCKED: Hold = Object.freeze({ on: true, held: 0 });
+const LOW: Hold = Object.freeze({ on: false, held: 0 });
 
 type Entry = {
   id: string;
@@ -43,9 +49,15 @@ type Entry = {
   head: Object3D | null;
   /** Whether the head was behind something at the last test. */
   hidden: boolean;
-  /** The tag's size in CSS pixels at scale 1, measured once it shows; 0 until then. */
+  /** The tag's size in CSS pixels at scale 1; 0 until measured. */
   w: number;
   h: number;
+  /** The content changed: measure again the next time it shows (the old size serves till then). */
+  remeasure: boolean;
+  /** Held: behind a wall or the player, or crowded out by another tag. */
+  blocked: Hold;
+  /** Held: sitting one tag-height up because its own spot is taken. */
+  lifted: Hold;
   /** Outer element: positioned and faded by the layer. */
   el: HTMLDivElement;
   /** Inner element: centred on the anchor; the label content renders here. */
@@ -82,10 +94,11 @@ export function registerLabel(id: string, node: ReactNode, anchor: Object3D, off
     existing.anchor = anchor;
     existing.offset.set(0, offsetY, 0);
     existing.head = head;
-    existing.w = 0;
+    // Characters register again on every render; the size stays until the tag shows again.
+    existing.remeasure = true;
   } else {
     const { el, inner } = makeElement();
-    entries.set(id, { id, node, anchor, offset: new Vector3(0, offsetY, 0), head, hidden: false, w: 0, h: 0, el, inner, state: HIDDEN, x: Infinity, y: Infinity, scale: Infinity, alpha: 0, displayed: false });
+    entries.set(id, { id, node, anchor, offset: new Vector3(0, offsetY, 0), head, hidden: false, w: 0, h: 0, remeasure: false, blocked: BLOCKED, lifted: LOW, el, inner, state: HIDDEN, x: Infinity, y: Infinity, scale: Infinity, alpha: 0, displayed: false });
   }
   emit();
   return () => unregisterLabel(id);
@@ -108,15 +121,26 @@ function worldVisible(o: Object3D | null): boolean {
 const world = new Vector3();
 const ndc = new Vector3();
 
-/** One frame's answer for a label: where it goes and whether it is wanted. */
-type Frame = { e: Entry; want: boolean; projected: boolean; x: number; y: number; scale: number; distance: number };
+/** One frame's answer for a label: where it goes, whether it could show (`want`: drawn, on
+ * screen, near enough) and, for a name tag, whether something blocks it this frame. */
+type Frame = { e: Entry; want: boolean; block: boolean; projected: boolean; x: number; y: number; scale: number; distance: number };
 const frames: Frame[] = [];
-const placed: [number, number, number, number][] = [];
+const tagFrames: Frame[] = [];
+const boxes: TagBox[] = [];
 let tick = 0;
 
-function overlaps(x0: number, y0: number, x1: number, y1: number): boolean {
-  for (const [a0, b0, a1, b1] of placed) if (x0 < a1 + TAG_GAP && x1 + TAG_GAP > a0 && y0 < b1 + TAG_GAP && y1 + TAG_GAP > b0) return true;
-  return false;
+/** The tag's size at scale 1, read while it is laid out (with opacity 0 if it is not showing). */
+function measure(e: Entry): void {
+  const off = !e.displayed;
+  if (off) e.el.style.display = "";
+  const w = e.inner.offsetWidth;
+  const h = e.inner.offsetHeight;
+  if (off) e.el.style.display = "none";
+  if (w > 0) {
+    e.w = w;
+    e.h = h;
+    e.remeasure = false;
+  }
 }
 
 /** Mount once inside the Canvas. */
@@ -160,6 +184,7 @@ export function LabelLayer() {
     for (const e of entries.values()) {
       k++;
       let want = false;
+      let block = false;
       let distance = Infinity;
       let x = e.x;
       let y = e.y;
@@ -183,35 +208,48 @@ export function LabelLayer() {
           const overPlayer = behindPlayer(camera.position, world);
           world.y -= HEAD_GAP;
           if ((tick + k) % OCCLUSION_EVERY === 0) e.hidden = headHidden(camera.position, world);
-          if (overPlayer || behindPlayer(camera.position, world)) want = false;
+          block = overPlayer || behindPlayer(camera.position, world) || e.hidden;
           world.y += HEAD_GAP;
+          // A tag is placed by its size, so it shows only once that is known.
+          if (e.w === 0) measure(e);
+          if (e.w === 0) block = true;
         }
-        if (e.head && e.hidden) want = false;
         x = (ndc.x * 0.5 + 0.5) * width;
         y = (-ndc.y * 0.5 + 0.5) * height;
         scale = e.head ? TAG_SCALE : camera.isPerspectiveCamera ? DISTANCE_FACTOR / (fovScale * Math.max(distance, 0.01)) : 1;
       }
-      frames.push({ e, want, projected, x, y, scale, distance });
+      frames.push({ e, want, block, projected, x, y, scale, distance });
     }
 
-    // Name tags, nearest first: one that would overlap a nearer one steps up once, else hides.
+    // Name tags: those on screen keep their place, then nearest first (see `placeTags`).
     frames.sort((a, b) => a.distance - b.distance);
-    placed.length = 0;
+    tagFrames.length = 0;
+    for (const f of frames) if (f.e.head && f.want && !f.block && f.e.state.shown) tagFrames.push(f);
+    for (const f of frames) if (f.e.head && f.want && !f.block && !f.e.state.shown) tagFrames.push(f);
+    boxes.length = 0;
+    for (const f of tagFrames) boxes.push({ x: f.x, y: f.y, w: f.e.w * f.scale, h: f.e.h * f.scale, lifted: f.e.lifted.on });
+    placeTags(boxes, TAG_GAP).forEach((p, i) => {
+      const f = tagFrames[i];
+      const e = f.e;
+      if (p.crowded) {
+        f.block = true;
+        return;
+      }
+      f.y = p.y;
+      // A clash moves the tag at once; going back down waits until its own spot has been free a moment.
+      e.lifted = p.lifted !== e.lifted.on ? { on: p.lifted, held: 0 } : stepHold(e.lifted, p.wantLift, dt);
+    });
     for (const f of frames) {
       const e = f.e;
-      if (!e.head || !f.want || !f.projected || e.w === 0) continue;
-      const w = (e.w * f.scale) / 2;
-      const h = e.h * f.scale;
-      let y = f.y;
-      if (overlaps(f.x - w, y - h / 2, f.x + w, y + h / 2)) {
-        y -= h + TAG_GAP;
-        if (overlaps(f.x - w, y - h / 2, f.x + w, y + h / 2)) {
-          f.want = false;
-          continue;
-        }
+      if (!e.head) continue;
+      if (!f.want) {
+        // Off screen, too far or not drawn: hidden at once, and shown again only once clear.
+        e.blocked = BLOCKED;
+        e.lifted = LOW;
+        continue;
       }
-      f.y = y;
-      placed.push([f.x - w, y - h / 2, f.x + w, y + h / 2]);
+      e.blocked = stepHold(e.blocked, f.block, dt);
+      if (e.blocked.on) f.want = false;
     }
 
     frames.forEach((f, rank) => {
@@ -233,11 +271,8 @@ export function LabelLayer() {
         style.display = "";
         e.displayed = true;
       }
-      // Measured once per content, the first frame it shows (its size at scale 1).
-      if (e.head && e.w === 0) {
-        e.w = e.inner.offsetWidth;
-        e.h = e.inner.offsetHeight;
-      }
+      // New content is measured again once it shows (its size at scale 1).
+      if (e.head && e.remeasure) measure(e);
       // Nearer tags draw over farther ones.
       const z = String(1000 - rank);
       if (style.zIndex !== z) style.zIndex = z;

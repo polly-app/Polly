@@ -1,10 +1,12 @@
 // The CEO office's wall screen: the agents dashboard (dashboardModel.ts, drawn by
-// wallScreenCanvas.ts) on a 3.0 x 1.5 m plane in front of the screen wall. The 2048 x 1024 canvas
+// wallScreenCanvas.ts) on a 3.6 x 1.8 m plane in front of the screen wall. The 2048 x 1024 canvas
 // texture is drawn when what it shows changes (the tablet's data, the departments, where agents
-// sit, a portrait arriving, the player walking up) and once a minute for the ages, never per frame.
+// sit, a portrait arriving) and once a minute for the ages, never per frame.
+// Near enough to read, the same dashboard shows over it as live HTML (WallDashboard.tsx through
+// ScreenHtml), drawn by the page at the display's resolution; the texture is what shows from afar.
 //
 // Walking up to it (in front, within reach; checked 5 times a second on a timer) shows the F hint
-// on the wall and in the HUD (interior/officeUi.ts); F opens the same dashboard full screen.
+// in the HUD (interior/officeUi.ts); F opens the same dashboard full screen.
 //
 // Coordinates are HQ-local with y up from the HQ base (the parent group sits there), as in the
 // other floor components.
@@ -20,17 +22,23 @@ import { activityLog } from "./activityLog";
 import { dashboardKey, dashboardModel } from "./dashboardModel";
 import { agentLevel, deskStore } from "./deskStore";
 import { floorY } from "./dimensions";
-import { officeUi, useOfficeUi } from "./officeUi";
+import { officeUi } from "./officeUi";
 import type { Theme } from "./themes";
 import type { FloorLayout } from "./types";
+import { ScreenHtml } from "../worldScreen/ScreenHtml";
+import { WallDashboard } from "./WallDashboard";
 import { DASH_LOOK, drawDashboard, SCREEN_HEIGHT, SCREEN_WIDTH } from "./wallScreenCanvas";
 
 /** Size of the display plane and the height of its centre above the floor, in metres. */
-const PLANE = { w: 3.0, h: 1.5, centerY: 1.8 } as const;
+// The panel runs from the cabinet top (0.9 m) to 3.0 m: a 0.1 m bezel at the sides, 0.15 m above
+// and below.
+const PLANE = { w: 3.6, h: 1.8, centerY: 1.95 } as const;
 /** The screen wall is 0.12 m thick: the plane floats 0.02 m in front of its face. */
 const FACE_Z = 0.06 + 0.02;
+/** The live HTML's own size: the texture's grid. */
+const HTML_PX = { w: SCREEN_WIDTH, h: SCREEN_HEIGHT } as const;
 /** How close the player must stand, in front of it, for F to work (metres). */
-const REACH = 4.2;
+const REACH = 4.6;
 
 type Props = { layout: FloorLayout; theme: Theme };
 
@@ -38,7 +46,6 @@ export function WallScreen({ layout, theme }: Props) {
   const placement = useMemo(() => layout.furniture.find((p) => p.type === "wallScreen"), [layout]);
   const { data } = useHub();
   const avatarOf = useAgentAvatars();
-  const { near } = useOfficeUi();
   const mesh = useRef<Mesh>(null);
 
   const gfx = useMemo(() => {
@@ -80,9 +87,7 @@ export function WallScreen({ layout, theme }: Props) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [avatars]);
 
-  // Draw on change: the stores' events, the minute timer, the F hint, the theme.
-  const nearRef = useRef(near);
-  nearRef.current = near;
+  // Draw on change: the stores' events, the minute timer, the theme.
   useEffect(() => {
     const ctx = gfx.canvas.getContext("2d");
     if (!ctx) return;
@@ -91,10 +96,10 @@ export function WallScreen({ layout, theme }: Props) {
     const model = () => dashboardModel(hubStore.get().data, departmentStore.get().data, Date.now(), (id) => agentLevel(deskStore.get(), id), activityLog.get());
     const draw = (force = false) => {
       const m = model();
-      const key = `${dashboardKey(m)}|${nearRef.current}`;
+      const key = dashboardKey(m);
       if (!force && key === last) return;
       last = key;
-      drawDashboard(ctx, m, DASH_LOOK[theme], (id) => faces.current.get(id)?.img ?? undefined, nearRef.current);
+      drawDashboard(ctx, m, DASH_LOOK[theme], (id) => faces.current.get(id)?.img ?? undefined);
       gfx.texture.needsUpdate = true;
     };
     redraw.current = draw;
@@ -107,7 +112,6 @@ export function WallScreen({ layout, theme }: Props) {
       window.clearInterval(minute);
     };
   }, [gfx, theme]);
-  useEffect(() => redraw.current(), [near]);
 
   // The walk-up check: in front of the plane, within reach, on this floor.
   useEffect(() => {
@@ -155,6 +159,10 @@ export function WallScreen({ layout, theme }: Props) {
     <group position={[placement.x, floorY(layout.level, 0), placement.z]} rotation-y={(placement.rot * Math.PI) / 2}>
       <mesh ref={mesh} position={[0, PLANE.centerY, FACE_Z]} material={gfx.material}>
         <planeGeometry args={[PLANE.w, PLANE.h]} />
+        {/* Near enough to read, the same dashboard as live HTML, sharp at the display's resolution. */}
+        <ScreenHtml width={PLANE.w} height={PLANE.h} px={HTML_PX}>
+          <WallDashboard theme={theme} />
+        </ScreenHtml>
       </mesh>
     </group>
   );

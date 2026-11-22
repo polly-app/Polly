@@ -1,5 +1,6 @@
-"""An agent's harness, model, reasoning level and mode: read from the harness over ACP, changed
-by the user, kept, and put back whenever a new session starts."""
+"""An agent's session settings: read from the harness over ACP. The mode is the agent's own,
+kept and put back whenever a new session starts; the harness, model and effort are the office's
+(see test_harness_setup.py)."""
 
 import httpx
 from conftest import AUTH
@@ -23,20 +24,17 @@ def test_options_are_read_from_the_harness_set_and_kept(server: str) -> None:
         mode = _option(answer, "__mode")
         assert mode["value"] == "build" and [c["value"] for c in mode["choices"]] == ["plan", "build"]
 
-        changed = httpx.put(f"{server}/agents/{agent_id}/options/model", headers=AUTH, json={"value": "sage-3"}, timeout=60)
-        assert changed.status_code == 200
-        assert _option(changed.json(), "model")["value"] == "sage-3"
-        httpx.put(f"{server}/agents/{agent_id}/options/effort", headers=AUTH, json={"value": "high"}, timeout=60)
+        # The mode is the agent's own; model and effort are the office's.
         httpx.put(f"{server}/agents/{agent_id}/options/__mode", headers=AUTH, json={"value": "plan"}, timeout=60)
+        refused = httpx.put(f"{server}/agents/{agent_id}/options/model", headers=AUTH, json={"value": "sage-3"}, timeout=60)
+        assert refused.status_code == 400 and "Settings" in refused.json()["detail"]
 
         agent = next(a for a in httpx.get(f"{server}/agents", headers=AUTH).json() if a["id"] == agent_id)
-        assert agent["options"] == {"model": "sage-3", "effort": "high", "__mode": "plan"}
+        assert agent["options"] == {"__mode": "plan"}
 
-        # A new session (clearing the chat ends the old one) gets the same choices back.
+        # A new session (clearing the chat ends the old one) gets the same choice back.
         httpx.delete(f"{server}/agents/{agent_id}/messages", headers=AUTH)
         again = httpx.get(f"{server}/agents/{agent_id}/options", headers=AUTH, timeout=60).json()
-        assert _option(again, "model")["value"] == "sage-3"
-        assert _option(again, "effort")["value"] == "high"
         assert _option(again, "__mode")["value"] == "plan"
     finally:
         httpx.delete(f"{server}/agents/{agent_id}", headers=AUTH)
@@ -45,7 +43,7 @@ def test_options_are_read_from_the_harness_set_and_kept(server: str) -> None:
 def test_a_choice_the_harness_does_not_offer_is_refused(server: str) -> None:
     made = httpx.post(f"{server}/agents", headers=AUTH, json={"name": "Vale"}).json()
     try:
-        bad = httpx.put(f"{server}/agents/{made['id']}/options/model", headers=AUTH, json={"value": "nope-9"}, timeout=60)
+        bad = httpx.put(f"{server}/agents/{made['id']}/options/__mode", headers=AUTH, json={"value": "nope-9"}, timeout=60)
         assert bad.status_code == 400
         missing = httpx.put(f"{server}/agents/{made['id']}/options/colour", headers=AUTH, json={"value": "red"}, timeout=60)
         assert missing.status_code == 400
@@ -53,16 +51,17 @@ def test_a_choice_the_harness_does_not_offer_is_refused(server: str) -> None:
         httpx.delete(f"{server}/agents/{made['id']}", headers=AUTH)
 
 
-def test_changing_the_harness_drops_the_choices(server: str) -> None:
-    made = httpx.post(f"{server}/agents", headers=AUTH, json={"name": "Odo"}).json()
+def test_an_agent_cannot_take_a_harness_of_its_own(server: str) -> None:
+    made = httpx.post(f"{server}/agents", headers=AUTH, json={"name": "Odo", "harness": "kiro"}).json()
     try:
-        httpx.put(f"{server}/agents/{made['id']}/options/model", headers=AUTH, json={"value": "sage-2"}, timeout=60)
+        # Hired on the office's harness, whatever was asked for.
+        assert made["harness"] == "test-agent"
         unknown = httpx.patch(f"{server}/agents/{made['id']}", headers=AUTH, json={"harness": "no-such-harness"})
         assert unknown.status_code == 400
-        moved = httpx.patch(f"{server}/agents/{made['id']}", headers=AUTH, json={"harness": "kiro"})
-        assert moved.status_code == 200
-        assert moved.json()["harness"] == "kiro"
-        assert moved.json()["options"] == {}
+        other = httpx.patch(f"{server}/agents/{made['id']}", headers=AUTH, json={"harness": "kiro"})
+        assert other.status_code == 400 and "Settings" in other.json()["detail"]
+        same = httpx.patch(f"{server}/agents/{made['id']}", headers=AUTH, json={"harness": "test-agent"})
+        assert same.status_code == 200
     finally:
         httpx.delete(f"{server}/agents/{made['id']}", headers=AUTH)
 

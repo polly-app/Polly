@@ -5,9 +5,11 @@
 
 import { useProgress } from "@react-three/drei";
 import { useEffect, useRef, useState } from "react";
+import { useAgentStore } from "../agents/agentStore";
 import { useAvailability } from "../explore/mode";
+import { Onboarding } from "../harness/Onboarding";
 import { introFade } from "./fade";
-import { introStore, useIntro, useIntroWarm } from "./introStore";
+import { introStore, useIntro, useIntroSetup, useIntroWarm } from "./introStore";
 import "./intro.css";
 
 /** The shortest the bar takes, so a warm start still reads as a deliberate step. */
@@ -74,7 +76,18 @@ function LoadingBar() {
 
 export function IntroOverlay() {
   const phase = useIntro();
+  const setupStep = useIntroSetup();
+  const { connection, setup } = useAgentStore();
   const [gone, setGone] = useState(phase === "done");
+
+  // A new office (its backend has never been through setup) sets up first; the built-in demo,
+  // with no backend, goes straight in.
+  const firstRun = connection === "connected" && !!setup && !setup.setupDone;
+  useEffect(() => {
+    if (phase !== "menu") return;
+    if (firstRun && introStore.setup() === "none") introStore.setSetup("needed");
+    if (!firstRun && introStore.setup() === "needed") introStore.setSetup("none");
+  }, [firstRun, phase]);
 
   // Entering: fade out while the camera flies in, then step aside.
   useEffect(() => {
@@ -91,8 +104,9 @@ export function IntroOverlay() {
   return (
     <div className="intro" data-phase={phase}>
       <div className="intro-fade" ref={introFade.attach} aria-hidden />
-      <div className="intro-scrim" aria-hidden />
-      <div className="intro-panel">
+      <div className="intro-scrim" aria-hidden data-setup={setupStep === "open" || undefined} />
+      {setupStep === "open" && phase === "menu" && <Onboarding />}
+      <div className="intro-panel" hidden={setupStep === "open" && phase === "menu"}>
         <img className="intro-logo" src="./brand/app-icon.png" alt="Polly" draggable={false} />
         <h1 className="intro-title">Your agents. Your office. You're the boss.</h1>
         <p className="intro-lede">
@@ -102,7 +116,7 @@ export function IntroOverlay() {
         <div className="intro-actions">
           {phase === "menu" ? (
             <button type="button" className="intro-enter" onClick={() => introStore.start()} autoFocus>
-              Enter office
+              {setupStep === "needed" ? "Set up your office" : "Enter office"}
               <kbd>↵</kbd>
             </button>
           ) : (

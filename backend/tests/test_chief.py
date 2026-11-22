@@ -126,6 +126,8 @@ def test_mcp_tool_server_over_stdio(server: str) -> None:
         assert names == {
             "list_agents",
             "list_harnesses",
+            "list_templates",
+            "hire_from_template",
             "hire_agent",
             "brief_agent",
             "remove_agent",

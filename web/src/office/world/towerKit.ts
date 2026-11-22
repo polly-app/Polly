@@ -402,6 +402,11 @@ export class Kit {
     (o.light ? this.lights : this.solid).push(g);
   }
 
+  /** A hand-made geometry (with its own normals) placed at (x, y, z), in one colour. */
+  shape(g: BufferGeometry, x: number, y: number, z: number, color: Color, o?: Place) {
+    this.add(g, x, y, z, color, o);
+  }
+
   /** Box with bevelled edges standing on (x, y, z): stone copings, planters, kerbs. */
   rbox(x: number, y: number, z: number, sx: number, sy: number, sz: number, r: number, color: Color, o?: Place) {
     this.add(chamferBox(sx, sy, sz, r), x, y, z, color, o);

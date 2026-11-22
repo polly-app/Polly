@@ -9,7 +9,7 @@
   z-index: 40;
   display: grid;
   place-items: center;
-  padding: max(20px, var(--hud-top, 0px)) 20px 20px;
+  padding: max(16px, var(--hud-top, 0px)) 16px 16px;
   box-sizing: border-box;
   background: color-mix(in srgb, var(--polly-ink) 30%, transparent);
   backdrop-filter: blur(8px);
@@ -24,8 +24,9 @@
   display: grid;
   grid-template-rows: auto auto minmax(0, 1fr);
   gap: 16px;
-  width: min(1520px, 100%);
-  height: min(960px, 100%);
+  /* As large as the screen allows, with the same slim margin as the studios' full screen. */
+  width: 100%;
+  height: 100%;
   box-sizing: border-box;
   padding: 26px 28px 28px;
   border-radius: 22px;

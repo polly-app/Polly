@@ -68,7 +68,18 @@ export function createBackendSource(config: BackendConfig): HubSource {
       headers: { Authorization: `Bearer ${config.token}`, ...(body === undefined ? {} : { "Content-Type": "application/json" }) },
       body: body === undefined ? undefined : JSON.stringify(body),
     });
-    if (!r.ok) throw new Error(`${method} ${path}: ${r.status}`);
+    if (!r.ok) {
+      // The backend's own sentence when it gave one.
+      let detail = "";
+      try {
+        const body = (await r.json()) as { detail?: unknown };
+        if (typeof body?.detail === "string") detail = body.detail;
+      } catch {
+        // No body.
+      }
+      throw new Error(detail || `${method} ${path}: ${r.status}`);
+    }
+    if (r.status === 204) return null as T;
     return (await r.json()) as T;
   };
   const snapshot = async () => ({ agents: await call<Agent[]>("GET", "/agents"), approvals: (await call<Wire[]>("GET", "/approvals")).map(readApproval) });
@@ -115,6 +126,7 @@ export function createBackendSource(config: BackendConfig): HubSource {
     resolve: async (id, decision, text) => void (await call("POST", `/approvals/${encodeURIComponent(id)}`, { decision, text })),
     voiceSettings: () => call<VoiceSettings>("GET", "/settings/voice"),
     saveVoiceSettings: (update) => call<VoiceSettings>("PUT", "/settings/voice", update),
+    request: (method, path, body) => call(method, path, body),
     voiceUrl: (id) => `${config.url.replace(/^http/, "ws")}/voice?token=${encodeURIComponent(config.token)}&agentId=${encodeURIComponent(id)}`,
   };
 }

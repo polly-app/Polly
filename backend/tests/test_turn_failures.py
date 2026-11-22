@@ -19,7 +19,9 @@ harnesses.HARNESSES.append(
 
 
 def test_a_failed_turn_is_kept_in_the_transcript(server: str) -> None:
-    made = httpx.post(f"{server}/agents", headers=AUTH, json={"name": "Brittle", "harness": "broken-agent"}).json()
+    # The office runs on the broken harness for this test (every agent runs on the office's).
+    httpx.put(f"{server}/settings/harness", headers=AUTH, json={"harness": "broken-agent"})
+    made = httpx.post(f"{server}/agents", headers=AUTH, json={"name": "Brittle"}).json()
     try:
         assert httpx.post(f"{server}/agents/{made['id']}/messages", headers=AUTH, json={"text": "hello"}).status_code < 300
         deadline = time.time() + 30
@@ -35,3 +37,4 @@ def test_a_failed_turn_is_kept_in_the_transcript(server: str) -> None:
         assert agent["state"] == "stuck"
     finally:
         httpx.delete(f"{server}/agents/{made['id']}", headers=AUTH)
+        httpx.put(f"{server}/settings/harness", headers=AUTH, json={"harness": "test-agent"})

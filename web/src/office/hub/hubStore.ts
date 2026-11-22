@@ -5,7 +5,7 @@ import { useSyncExternalStore } from "react";
 import { isNative, send } from "../../shared/bridge";
 import { discoverBackend } from "../agents/backend";
 import { type BackendConfig, configFromApp, configFromSearch, createBackendSource, onBackendConfig, reachable } from "./connection";
-import type { HubSource } from "./contract";
+import type { HubEvent, HubSource } from "./contract";
 import { createFakeSource } from "./fake/fakeBackend";
 import { applyEvent, applySnapshot, EMPTY_HUB, type HubData, setHistory } from "./hubState";
 
@@ -22,6 +22,8 @@ let source: HubSource | null = null;
 let starting: Promise<void> | null = null;
 const loaded = new Set<string>();
 const listeners = new Set<() => void>();
+// Readers of the raw event stream (memory views refresh on `memory.updated`).
+const eventListeners = new Set<(e: HubEvent) => void>();
 
 function set(next: Partial<State>) {
   state = { ...state, ...next };
@@ -44,7 +46,11 @@ async function use(next: HubSource): Promise<void> {
   loaded.clear();
   set({ data: EMPTY_HUB });
   await next.start({
-    event: (e) => source === next && set({ data: applyEvent(state.data, e) }),
+    event: (e) => {
+      if (source !== next) return;
+      set({ data: applyEvent(state.data, e) });
+      eventListeners.forEach((l) => l(e));
+    },
     snapshot: (s) => source === next && set({ data: applySnapshot(state.data, s), status: { source: next.kind, online: true } }),
     online: (online) => source === next && set({ status: { source: next.kind, online } }),
   });
@@ -107,6 +113,16 @@ export const hubStore = {
     return starting;
   },
   source: (): HubSource | null => source,
+  /** Every event from the source, after the store applied it. Returns the unsubscribe. */
+  onEvent(listener: (e: HubEvent) => void): () => void {
+    eventListeners.add(listener);
+    return () => void eventListeners.delete(listener);
+  },
+  /** A backend route through the current source (the fake answers the demo's). */
+  request<T>(method: string, path: string, body?: unknown): Promise<T> {
+    if (!source) return Promise.reject(new Error("Not connected yet."));
+    return source.request<T>(method, path, body);
+  },
   /** Loads an agent's chat history once. */
   async loadHistory(agentId: string): Promise<void> {
     if (!source || loaded.has(agentId)) return;

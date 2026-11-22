@@ -38,6 +38,18 @@ harnesses.HARNESSES.append(
         requires=sys.executable,
         command=[sys.executable, str(Path(__file__).parent / "fake_acp_agent.py")],
         docs="",
+        account="Test plan",
+        sign_in="test-agent login",
+        providers=(
+            harnesses.Provider(
+                id="testai",
+                name="Test AI",
+                env=("TESTAI_API_KEY",),
+                prefix="tk-",
+                extra=(("TESTAI_BASE_URL", "https://test.invalid/v1"),),
+            ),
+        ),
+        model_env="TESTAI_MODEL",
     )
 )
 

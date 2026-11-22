@@ -15,12 +15,17 @@ import { timeline } from "../../agents/agentEvents";
 import type { Activity } from "../../agents/types";
 import { ComputerButton } from "../../computers/ComputerEntry";
 import { teleportTo } from "../../map/teleport";
+import { ScheduleMessage } from "../../schedules/ScheduleMessage";
 import { useAgentAvatars } from "../avatars";
-import type { Approval } from "../contract";
+import { Banner } from "../../agents/banner/Banner";
+import { bannerOf } from "../../agents/banner/pattern";
+import type { Agent, Approval } from "../contract";
 import { Face } from "../Face";
 import { STATE_LABEL } from "../hubState";
 import { hubStore, useHub } from "../hubStore";
+import { hubUi } from "../hubUi";
 import { MicButton } from "../voice/VoicePill";
+import { useAnswerStyle } from "../../harness/AnswerForm";
 import { type Block, blocks as toBlocks, type ChatItem, clock, elapsed, latestPlan, type Plan, stepsLabel, unanswered } from "./chatModel";
 import { AgentSettings } from "./AgentSettings";
 import { Markdown } from "./Markdown";
@@ -49,7 +54,8 @@ export function AgentChat({ agentId, onBack, actions, beside = false }: { agentI
     if (live) return (timeline(conv) as ChatItem[]).filter((it) => it.kind !== "activity" || it.activity.kind !== "file");
     return (data.messages[agentId] ?? []).map((m, i) => ({ kind: "message" as const, ts: i, message: { id: m.id, role: m.role, text: m.text, streaming: !m.done, ts: 0 } }));
   }, [live, conv, data.messages, agentId]);
-  const list = useMemo(() => toBlocks(items), [items]);
+  const style = useAnswerStyle();
+  const list = useMemo(() => toBlocks(items, { steps: style.steps, thinking: style.thinking }), [items, style.steps, style.thinking]);
   const plan = useMemo(() => latestPlan(items), [items]);
 
   const busy = agent?.state === "working";
@@ -78,22 +84,36 @@ export function AgentChat({ agentId, onBack, actions, beside = false }: { agentI
 
   return (
     <section className="ac" data-fresh={fresh || undefined} aria-label={`Chat with ${agent.name}`}>
-      <header className="ac-bar">
+      <header className="ac-bar" data-banner="">
+        <Banner className="ac-bar-banner" banner={bannerOf(agent)} seed={agent.id} cell={4} />
         {onBack && (
           <button type="button" className="ac-back" tabIndex={-1} onClick={onBack} aria-label="Back to People">
             <Glyph d="M15 6l-6 6 6 6" />
           </button>
         )}
-        <Face avatar={avatar} size="lg" />
+        <button type="button" className="ac-face-btn" tabIndex={-1} onClick={() => hubUi.openProfile(agentId)} aria-label={`${agent.name}'s profile`}>
+          <Face avatar={avatar} size="lg" banner={bannerOf(agent)} seed={agent.id} alive />
+        </button>
         <div className="ac-who">
           <span className="ac-name">
             {agent.name}
-            {agent.role !== "member" && !(agent.role === "chief" && agent.name === "Chief of Staff") && <span className="ac-role">{agent.role === "chief" ? "Chief of Staff" : "Lead"}</span>}
+            {agent.title ? (
+              <span className="ac-role">{agent.title}</span>
+            ) : (
+              agent.role !== "member" && !(agent.role === "chief" && agent.name === "Chief of Staff") && <span className="ac-role">{agent.role === "chief" ? "Chief of Staff" : "Lead"}</span>
+            )}
           </span>
           <span className="ac-status" data-state={agent.state}>
             {busy ? <Working since={busySince.current ?? Date.now()} /> : STATE_LABEL[agent.state]}
           </span>
         </div>
+        <button type="button" className="ac-profile-btn" tabIndex={-1} onClick={() => hubUi.openProfile(agentId)} title="Profile: instructions, memory, apps, schedules and computer">
+          <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden>
+            <circle cx="8" cy="5.5" r="2.6" fill="none" stroke="currentColor" strokeWidth="1.4" />
+            <path d="M3 13.5c.6-2.4 2.6-3.7 5-3.7s4.4 1.3 5 3.7" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
+          </svg>
+          Profile
+        </button>
         <AgentSettings agentId={agentId} name={agent.name} harness={agent.harness} busy={busy} folder={agent.folder} workFolder={agent.workFolder} />
         <div className="ac-bar-actions">
           {!fresh && <ClearChat agentId={agentId} name={agent.name} busy={busy} empty={false} />}
@@ -114,7 +134,7 @@ export function AgentChat({ agentId, onBack, actions, beside = false }: { agentI
       >
         <div className="ac-col">
           {fresh ? (
-            <Empty name={agent.name} avatar={avatar} chief={agent.role === "chief"} onPick={(t) => void hubStore.send(agentId, t)}>
+            <Empty agent={agent} name={agent.name} avatar={avatar} chief={agent.role === "chief"} onPick={(t) => void hubStore.send(agentId, t)}>
               <Composer agentId={agentId} name={agent.name} busy={busy} />
             </Empty>
           ) : (
@@ -198,6 +218,7 @@ function runningStep(items: readonly ChatItem[]): string {
 // --- Blocks ------------------------------------------------------------------------------------
 
 function BlockView({ block, live }: { block: Block; live: boolean }) {
+  if (block.kind === "user" && block.schedule) return <ScheduleMessage schedule={block.schedule} text={block.text} time={live ? clock(block.ts) : null} />;
   if (block.kind === "user") {
     return (
       <div className="ac-user">
@@ -269,7 +290,7 @@ function StepRow({ step }: { step: Activity }) {
   const title = step.kind === "thought" ? (step.status === "done" ? "Thought" : "Thinking") : step.title;
   const head = (
     <>
-      <StatusIcon status={step.status} kind={step.kind} />
+      <StatusIcon status={step.status} kind={step.kind} tool={step.tool} />
       <span className="ac-step-title">{title}</span>
       {step.kind === "thought" && detail && <span className="ac-step-peek">{detail.split("\n")[0]}</span>}
       {detail && <Chevron open={open} />}
@@ -461,22 +482,30 @@ const SUGGEST_ICON = [
 ];
 const SUGGEST_ICON_MEMBER = ["M12 7v5l3 2M12 21a9 9 0 1 1 0-18 9 9 0 0 1 0 18z", "M4 6h16v12H4zM4 14l4-4 4 4 3-3 5 5", SUGGEST_ICON[2]];
 
-function Empty({ name, avatar, chief, onPick, children }: { name: string; avatar: string; chief: boolean; onPick(text: string): void; children: ReactNode }) {
-  const ideas = chief ? SUGGEST_CHIEF : SUGGEST_MEMBER;
+function Empty({ agent, name, avatar, chief, onPick, children }: { agent: Agent; name: string; avatar: string; chief: boolean; onPick(text: string): void; children: ReactNode }) {
+  // An agent from the marketplace suggests its own first messages.
+  const own = (agent.starters ?? []).slice(0, 3);
+  const ideas = chief ? SUGGEST_CHIEF : own.length ? own : SUGGEST_MEMBER;
   const icons = chief ? SUGGEST_ICON : SUGGEST_ICON_MEMBER;
   return (
     <div className="ac-empty">
-      <Face avatar={avatar} size="xl" />
+      <Face avatar={avatar} size="xxl" banner={bannerOf(agent)} seed={agent.id} alive />
       <h2>
         {chief ? "What should the office do today?" : `What should ${name} work on?`}
-        <span>{chief ? "The Chief of Staff plans the work, hires and briefs the team, and reports back." : `${name} works on it at their desk and tells you when it needs you.`}</span>
+        <span>
+          {chief
+            ? "The Chief of Staff plans the work, hires and briefs the team, and reports back."
+            : agent.profile?.summary
+              ? `${agent.title ? `${name}, your ${agent.title}. ` : ""}${agent.profile.summary}`
+              : `${name} works on it at their desk and tells you when it needs you.`}
+        </span>
       </h2>
       <div className="ac-empty-compose">{children}</div>
       <div className="ac-suggest">
         {ideas.map((idea, k) => (
           <button key={idea} type="button" tabIndex={-1} onClick={() => onPick(idea)}>
             <span className="ac-suggest-icon">
-              <Glyph d={icons[k]} />
+              <Glyph d={icons[k % icons.length]} />
             </span>
             <span className="ac-suggest-text">{idea}</span>
             <span className="ac-suggest-go">
@@ -615,9 +644,21 @@ const KIND_ICON: Record<Activity["kind"], string> = {
   plan: "M4 7h16M4 12h16M4 17h10",
 };
 
-function StatusIcon({ status, kind }: { status: Activity["status"]; kind?: Activity["kind"] }) {
+/** A tool step's icon by the kind of tool the harness says it is (ACP's tool kinds). */
+const TOOL_ICON: Record<string, string> = {
+  read: "M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8l-5-5zM14 3v5h5M9 13h6M9 17h4",
+  edit: "M4 20h4L19 9l-4-4L4 16v4zM13.5 6.5l4 4",
+  delete: "M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13",
+  move: "M5 12h14M13 6l6 6-6 6",
+  search: "M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM20 20l-4-4",
+  execute: "M4 5h16v14H4zM7.5 10l2.5 2-2.5 2M12.5 14.5h4",
+  fetch: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM3 12h18M12 3c2.5 2.6 3.7 5.6 3.7 9s-1.2 6.4-3.7 9c-2.5-2.6-3.7-5.6-3.7-9s1.2-6.4 3.7-9z",
+};
+
+function StatusIcon({ status, kind, tool }: { status: Activity["status"]; kind?: Activity["kind"]; tool?: string }) {
   if (status === "running") return <Spinner />;
   if (status === "failed") return <Glyph d="M6 6l12 12M18 6 6 18" />;
   if (status === "pending") return <Glyph d="M12 7v5l3 2M12 21a9 9 0 1 1 0-18 9 9 0 0 1 0 18z" />;
+  if (kind === "tool" && tool && TOOL_ICON[tool]) return <Glyph d={TOOL_ICON[tool]} />;
   return <Glyph d={kind ? KIND_ICON[kind] : "M5 12l4 4 10-10"} />;
 }

@@ -78,6 +78,8 @@ export type Activity = {
   detail: string;
   files: string[];
   ts: number;
+  /** For a tool step: the kind of tool, as the harness says (read, edit, search, execute...), or "". */
+  tool?: string;
 };
 
 export type ApprovalOption = { id: string; label: string; kind: string };
@@ -86,7 +88,52 @@ export type Decision = "allow" | "deny";
 
 export type Transcript = { messages: ChatMessage[]; activities: Activity[]; files: string[]; approvals: Approval[] };
 
-export type HarnessStatus = { id: string; name: string; installed: boolean; path: string | null; command: string[]; docs: string };
+export type ProviderInfo = { id: string; name: string; keysUrl: string; prefix: string };
+
+export type HarnessStatus = {
+  id: string;
+  name: string;
+  installed: boolean;
+  path: string | null;
+  command: string[];
+  docs: string;
+  /** The account it signs in with ("Claude plan: Pro, Max..."), "" for none, and the command for it. */
+  account?: string;
+  signIn?: string;
+  /** API-key providers it can think with instead. */
+  providers?: ProviderInfo[];
+  /** The command that installs it. */
+  install?: string;
+};
+
+export type HarnessAuth = "account" | "key";
+export type KeyState = { hasKey: boolean; source: "env" | "file" | null };
+
+/** The office's one harness (every agent runs on it), how it signs in, and its model and effort. */
+export type HarnessSetup = {
+  harness: string;
+  installed: boolean;
+  auth: HarnessAuth;
+  provider: string;
+  keys: Record<string, KeyState>;
+  /** "auto" or a model the harness offers (or takes by name). */
+  model: string;
+  effort: string;
+  /** Null until the harness has been started once. */
+  models: ConfigChoice[] | null;
+  efforts: ConfigChoice[];
+  setupDone: boolean;
+  ready: boolean;
+  problem: string;
+};
+
+export type HarnessSetupPatch = Partial<Pick<HarnessSetup, "harness" | "auth" | "provider" | "model" | "effort" | "setupDone">> & { apiKey?: string };
+
+/** How agents answer (told to every agent), and what the chat shows under a reply once it is done. */
+export type AnswerStyle = { words: "simple" | "technical"; length: "short" | "balanced" | "detailed"; steps: boolean; thinking: boolean };
+
+export type HarnessAccount = { known: boolean; signedIn: boolean; plan: string };
+export type HarnessCheck = { ok: boolean; problem: string; setup: HarnessSetup; account: HarnessAccount };
 
 /** Everything the backend sends over `/ws`. Stage 3 adds `team.*` and `task.*`. */
 export type AgentEvent =
@@ -117,4 +164,8 @@ export type AgentStoreState = {
   options: Record<string, ConfigOption[]>;
   /** Where new agents work and the recent folders, once read. */
   folders?: FolderSettings | null;
+  /** The office's harness setup, once read. */
+  setup?: HarnessSetup | null;
+  /** How agents answer, once read. */
+  answers?: AnswerStyle | null;
 };

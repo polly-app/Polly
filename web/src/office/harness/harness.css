@@ -1,0 +1,529 @@
+/* The office's harness form (HarnessForm.tsx): grouped rows on a quiet well, the choice in a
+   radio, one dark primary button. Reads the --pf-* tokens, so it sits in the tablet's Settings
+   and in the onboarding card alike. */
+
+.hs-block {
+  /* The tablet hides --pf-line hairlines; its kept edges use --hub-edge. */
+  --hs-edge: var(--hub-edge, var(--pf-line-strong));
+  display: grid;
+  gap: 10px;
+}
+.hs-block p {
+  margin: 0;
+}
+.hs-help {
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--pf-muted);
+}
+
+/* --- Rows to choose from ------------------------------------------------------------------ */
+.hs-list {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: 4px;
+  list-style: none;
+  border-radius: 14px;
+  background: var(--pf-card-2);
+}
+.hs-row {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  width: 100%;
+  min-height: 52px;
+  padding: 6px 12px 6px 10px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.15s var(--pf-ease);
+}
+.hs-row:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--pf-card) 70%, transparent);
+}
+.hs-row[aria-checked="true"] {
+  background: var(--pf-card);
+  box-shadow: 0 0 0 1px var(--pf-line-strong), 0 1px 2px rgb(16 14 30 / 0.06);
+}
+.hs-row:disabled {
+  cursor: default;
+}
+.hs-row:not([data-installed]) .harness-logo {
+  opacity: 0.6;
+}
+.hs-row-text {
+  display: grid;
+  gap: 1px;
+  flex: 1;
+  min-width: 0;
+}
+.hs-row-text b {
+  font-size: 14px;
+  font-weight: 600;
+}
+.hs-row-text span {
+  overflow: hidden;
+  font-size: 12px;
+  color: var(--pf-muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.hs-radio {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1.5px var(--pf-line-strong);
+  transition: box-shadow 0.15s var(--pf-ease);
+}
+[aria-checked="true"] > .hs-radio {
+  box-shadow: inset 0 0 0 5px var(--pf-ink);
+}
+.hs-tag {
+  flex: none;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--pf-ink) 6%, transparent);
+  font-size: 11.5px;
+  font-weight: 500;
+  color: var(--pf-muted);
+}
+.hs-tag.is-on {
+  background: var(--pf-ink);
+  color: var(--pf-card);
+}
+
+.hs-install,
+.hs-confirm {
+  display: grid;
+  gap: 8px;
+  margin: 4px 6px 8px 37px;
+  font-size: 12.5px;
+  color: var(--pf-muted);
+}
+.hs-confirm {
+  padding: 12px;
+  border-radius: 10px;
+  background: var(--pf-card);
+  box-shadow: inset 0 0 0 1px var(--hs-edge);
+  color: var(--pf-ink);
+  line-height: 1.45;
+}
+.hs-confirm div {
+  display: flex;
+  gap: 8px;
+}
+
+/* --- Sign in: two ways side by side ----------------------------------------------------- */
+.hs-ways {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.hs-way {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--pf-card);
+  box-shadow: inset 0 0 0 1px var(--hs-edge);
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: box-shadow 0.15s var(--pf-ease);
+}
+.hs-way .hs-radio {
+  margin-top: 2px;
+}
+.hs-way > span:last-child {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.hs-way b {
+  font-size: 13.5px;
+  font-weight: 600;
+}
+.hs-way > span:last-child > span {
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--pf-muted);
+}
+.hs-way[aria-checked="true"] {
+  box-shadow: 0 0 0 1.5px var(--pf-ink);
+}
+
+.hs-well {
+  display: grid;
+  gap: 10px;
+  padding: 12px;
+  border-radius: 12px;
+  background: var(--pf-card-2);
+}
+
+.hs-providers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.hs-providers button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 30px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--pf-card);
+  box-shadow: var(--pf-btn-shadow);
+  color: var(--pf-ink);
+  font: 500 12.5px/1 var(--pf-font);
+  cursor: pointer;
+}
+.hs-providers button[aria-checked="true"] {
+  background: var(--pf-ink);
+  box-shadow: none;
+  color: var(--pf-card);
+}
+/* A small tick for a provider that already has a key. */
+.hs-chip-tick {
+  width: 8px;
+  height: 5px;
+  margin-top: -2px;
+  border: solid currentColor;
+  border-width: 0 0 1.6px 1.6px;
+  transform: rotate(-45deg);
+  opacity: 0.7;
+}
+
+.hs-key {
+  display: grid;
+  gap: 10px;
+}
+.hs-key label {
+  display: grid;
+  gap: 5px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--pf-muted);
+}
+.hs-key input,
+.hs-other input,
+.hs-field select {
+  height: 36px;
+  padding: 0 11px;
+  border: 0;
+  border-radius: 9px;
+  background: var(--pf-card);
+  box-shadow: inset 0 0 0 1px var(--hs-edge);
+  color: var(--pf-ink);
+  font: 400 13.5px/1 var(--pf-font);
+  outline: none;
+}
+.hs-key input:focus,
+.hs-other input:focus,
+.hs-field select:focus {
+  box-shadow: 0 0 0 1.5px var(--pf-ink);
+}
+.hs-row-end {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.hs-row-end .hs-link {
+  margin-right: auto;
+}
+.hs-link {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--pf-ink);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.hs-status {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.hs-status > span:first-child {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.hs-status b {
+  font-size: 13.5px;
+  font-weight: 600;
+}
+.hs-status.is-good b {
+  color: color-mix(in srgb, var(--pf-good) 80%, var(--pf-ink));
+}
+.hs-status > span:first-child > span {
+  font-size: 12px;
+  color: var(--pf-muted);
+}
+
+/* A command to copy. */
+.hs-cmd {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 4px 4px 4px 12px;
+  border-radius: 9px;
+  background: var(--pf-ink);
+  color: #fff;
+}
+.hs-cmd code {
+  flex: 1;
+  min-width: 0;
+  overflow-x: auto;
+  font: 500 12.5px/1.6 ui-monospace, "SF Mono", Menlo, monospace;
+  white-space: nowrap;
+}
+.hs-cmd button {
+  flex: none;
+  height: 28px;
+  padding: 0 11px;
+  border: 0;
+  border-radius: 7px;
+  background: rgb(255 255 255 / 0.14);
+  color: #fff;
+  font: 500 12px/1 var(--pf-font);
+  cursor: pointer;
+}
+.hs-cmd button:hover {
+  background: rgb(255 255 255 / 0.22);
+}
+
+/* --- Model and effort --------------------------------------------------------------------- */
+.hs-fields {
+  display: grid;
+  gap: 2px;
+  padding: 4px;
+  border-radius: 14px;
+  background: var(--pf-card-2);
+}
+.hs-field {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 10px 10px 10px 12px;
+  border-radius: 10px;
+  background: var(--pf-card);
+}
+.hs-field > span:first-child {
+  display: grid;
+  flex: 1;
+  gap: 2px;
+  min-width: 0;
+}
+.hs-field b {
+  font-size: 13.5px;
+  font-weight: 600;
+}
+.hs-field small {
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--pf-muted);
+}
+.hs-field select {
+  flex: none;
+  width: 196px;
+  cursor: pointer;
+}
+.hs-other {
+  display: flex;
+  gap: 8px;
+}
+.hs-other input {
+  flex: 1;
+  min-width: 0;
+  background: transparent;
+}
+
+/* --- Buttons and notes ---------------------------------------------------------------------- */
+.hs-btn {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 13px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--pf-card);
+  box-shadow: var(--pf-btn-shadow);
+  color: var(--pf-ink);
+  font: 500 12.5px/1 var(--pf-font);
+  white-space: nowrap;
+  cursor: pointer;
+}
+.hs-btn.is-go {
+  background: var(--pf-ink);
+  box-shadow: none;
+  color: var(--pf-card);
+}
+.hs-btn.is-quiet {
+  background: transparent;
+  box-shadow: none;
+  color: var(--pf-muted);
+}
+.hs-btn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.hs-note {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 8px 12px;
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--pf-muted);
+}
+.hs-note.is-good {
+  color: color-mix(in srgb, var(--pf-good) 82%, var(--pf-ink));
+}
+.hs-note.is-bad {
+  justify-content: space-between;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--pf-bad) 7%, var(--pf-card));
+  color: color-mix(in srgb, var(--pf-bad) 80%, var(--pf-ink));
+}
+.hs-spin {
+  flex: none;
+  width: 13px;
+  height: 13px;
+  border: 1.6px solid color-mix(in srgb, var(--pf-ink) 18%, transparent);
+  border-top-color: var(--pf-ink);
+  border-radius: 50%;
+  animation: hs-spin 0.8s linear infinite;
+}
+@keyframes hs-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* --- Answer style (AnswerForm) ------------------------------------------------------------ */
+.hs-seg {
+  display: inline-flex;
+  flex: none;
+  padding: 3px;
+  border-radius: 10px;
+  background: var(--pf-card-2);
+}
+.hs-seg button {
+  height: 28px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--pf-muted);
+  font: 500 12.5px/1 var(--pf-font);
+  cursor: pointer;
+}
+.hs-seg button[aria-checked="true"] {
+  background: var(--pf-card);
+  box-shadow: 0 0 0 1px var(--pf-line), 0 1px 2px rgb(16 14 30 / 0.08);
+  color: var(--pf-ink);
+}
+.hs-switch {
+  position: relative;
+  flex: none;
+  width: 36px;
+  height: 22px;
+  border: 0;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--pf-ink) 16%, transparent);
+  cursor: pointer;
+  transition: background 0.15s var(--pf-ease);
+}
+.hs-switch::after {
+  content: "";
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 2px rgb(16 14 30 / 0.2);
+  transition: transform 0.15s var(--pf-ease);
+}
+.hs-switch[aria-checked="true"] {
+  background: var(--pf-ink);
+}
+.hs-switch[aria-checked="true"]::after {
+  transform: translateX(14px);
+}
+.hs-sample {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--pf-card);
+  box-shadow: inset 0 0 0 1px var(--hs-edge);
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--pf-ink);
+}
+.hs-sample span {
+  display: block;
+  margin-bottom: 3px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: var(--pf-faint);
+  text-transform: uppercase;
+}
+
+/* In Settings' side panel, labels sit above their controls. */
+.set-detail .hs-ways {
+  grid-template-columns: 1fr;
+}
+.set-detail .hs-field {
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.set-detail .hs-field > span:first-child {
+  flex-basis: 100%;
+}
+.set-detail .hs-field select {
+  width: 100%;
+}
+
+@media (max-width: 520px) {
+  .hs-ways {
+    grid-template-columns: 1fr;
+  }
+  .hs-field {
+    flex-wrap: wrap;
+  }
+  .hs-field select {
+    width: 100%;
+    max-width: none;
+  }
+}
+.hs-sample code {
+  padding: 1px 4px;
+  border-radius: 4px;
+  background: var(--pf-card-2);
+  font: 500 11.5px/1 ui-monospace, "SF Mono", Menlo, monospace;
+}

@@ -142,6 +142,7 @@ def install(app: FastAPI, require_token: Callable, manager: AgentManager, token:
     manager.approval_sources.append(svc.pending)
     manager.approval_resolvers.append(lambda approval_id, body: _resolve(svc, approval_id, body))
     manager.removal_guards.append(lambda record: _keep_resident(svc, record))
+    manager.removal_listeners.append(svc.drop_resident)
 
     apps = ConnectedAppGrants._apps()
     if apps is not None:
@@ -203,7 +204,7 @@ def _resolve(svc: DepartmentService, approval_id: str, body: Decide) -> bool:
 
 def _keep_resident(svc: DepartmentService, record: AgentRecord) -> str | None:
     dept = svc.department_of(record.id)
-    if dept is None:
+    if dept is None or svc.is_extra(record.id):
         return None
     return f"{record.name} works in the {dept.name}. Remove the building instead."
 

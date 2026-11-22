@@ -4,6 +4,17 @@
 export type AgentRole = "chief" | "lead" | "member";
 export type AgentState = "idle" | "working" | "needs_you" | "stuck" | "offline";
 
+export type BannerColor = "purple" | "lilac" | "blue" | "lime" | "yellow" | "pink" | "orange" | "teal";
+export type BannerPattern = "dither" | "grid" | "waves" | "rings" | "stripes";
+/** The agent's colour and the animated pattern on its banner, chat header and face tile. */
+export type Banner = { color: BannerColor; pattern: BannerPattern };
+export type Helper = { who: string; when: string };
+/** What the agent is and how it works, in the parts the user edits one by one. */
+export type AgentProfile = { summary: string; howItWorks: string[]; always: string[]; never: string[]; helpers: Helper[]; askUser: string };
+export type Access = "off" | "ask";
+/** Its own cloud computer, and the user's browser and desktop (only ever after asking). */
+export type ComputerAccess = { cloud: boolean; browser: Access; desktop: Access };
+
 export type Agent = {
   id: string;
   name: string;
@@ -22,7 +33,21 @@ export type Agent = {
   folder?: string;
   /** The folder it works in now. */
   workFolder?: string;
+  /** What it is ("QA Engineer"). Older backends leave the rest of these out. */
+  title?: string;
+  profile?: AgentProfile;
+  /** First-message ideas for its chat's greeting. */
+  starters?: string[];
+  access?: ComputerAccess;
+  banner?: Banner;
+  /** The marketplace template it came from ("" for none), that version, and the parts changed since. */
+  templateId?: string;
+  templateVersion?: number;
+  edited?: string[];
 };
+
+/** What can change on an agent from the tablet. */
+export type AgentPatch = Partial<Pick<Agent, "name" | "appearance" | "instructions" | "title" | "profile" | "starters" | "access" | "banner" | "templateVersion" | "edited">>;
 
 export type ApprovalOption = { id: string; label: string; kind: "allow" | "deny" | "other" };
 
@@ -48,7 +73,9 @@ export type HubEvent =
   | { type: "agent.message"; agentId: string; messageId: string; role: "user" | "agent"; text: string; done: boolean }
   | { type: "agent.activity"; agentId: string; text: string }
   | { type: "approval.requested"; approval: Approval }
-  | { type: "approval.resolved"; approvalId: string; decision: string };
+  | { type: "approval.resolved"; approvalId: string; decision: string }
+  /** An agent's memory (`scope` is its id) or the office memory (`office`) changed. */
+  | { type: "memory.updated"; scope: string };
 
 export type VoiceProvider = "gemini" | "vertex";
 export type VoiceSettings = {
@@ -85,4 +112,9 @@ export type HubSource = {
   saveVoiceSettings(update: VoiceSettingsUpdate): Promise<VoiceSettings>;
   /** The `/voice` socket address for an agent, or null when this source cannot do voice. */
   voiceUrl(agentId: string): string | null;
+  /**
+   * Any other backend route (marketplace, memory, agent changes, grants). The built-in fake
+   * answers the ones the demo needs from memory. Errors carry the backend's own sentence.
+   */
+  request<T>(method: string, path: string, body?: unknown): Promise<T>;
 };

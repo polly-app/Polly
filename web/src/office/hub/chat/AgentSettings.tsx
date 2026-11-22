@@ -1,9 +1,7 @@
-// An agent's harness and its settings, from the chat header: which harness runs it (Claude Code,
-// Codex, Kiro...), the folder it works in (its own, or one the user chose) and the settings that
-// harness offers over ACP (model, reasoning level, mode).
-// The settings are the harness's own, read from the agent's session, so nothing here lists models.
-// The button shows the current choice; the panel changes it. Choices are kept and put back
-// whenever the agent starts a new session.
+// An agent's setup, from the chat header: the folder it works in (its own, or one the user chose)
+// and the session settings of its own the harness offers over ACP (its mode). The harness, model
+// and effort are the office's, the same for every agent: shown here, changed in Settings.
+// Choices are kept and put back whenever the agent starts a new session.
 
 import { useEffect, useRef, useState } from "react";
 import { agentStore, useAgentStore } from "../../agents/agentStore";
@@ -12,18 +10,18 @@ import { folderName } from "../../agents/folders";
 import { HarnessLogo } from "../../agents/HarnessLogo";
 import type { ConfigOption } from "../../agents/types";
 import { appsUi } from "../../apps/appsUi";
+import { setupLine, useOfficeHarness } from "../../harness/HarnessForm";
 import { hubUi } from "../hubUi";
 
-/** Settings in this order; the rest after, in the harness's order. */
-const ORDER = ["model", "thought_level", "mode", "model_config"];
-const LABEL: Record<string, string> = { model: "Model", thought_level: "Reasoning", mode: "Mode" };
+/**
+ * The agent's own settings, in this order: its permission mode and fast mode. Model and effort
+ * are the office's; anything else a harness offers (personas, extra modes) is left to it.
+ */
+const ORDER = ["mode", "speed"];
+const LABEL: Record<string, string> = { mode: "Mode", speed: "Fast mode" };
 
 function sorted(options: readonly ConfigOption[]): ConfigOption[] {
-  const rank = (o: ConfigOption) => {
-    const i = ORDER.indexOf(o.category);
-    return i < 0 ? ORDER.length : i;
-  };
-  return [...options].sort((a, b) => rank(a) - rank(b));
+  return options.filter((o) => ORDER.includes(o.category)).sort((a, b) => ORDER.indexOf(a.category) - ORDER.indexOf(b.category));
 }
 
 type Load = { state: "idle" | "loading" | "ready" | "failed"; error: string };
@@ -45,12 +43,12 @@ export function AgentSettings({ agentId, name, harness, busy, folder = "", workF
   const options = store.options[agentId];
   const harnesses = store.harnesses;
   const harnessName = harnesses.find((h) => h.id === harness)?.name ?? harness;
+  const office = useOfficeHarness();
 
   const [open, setOpen] = useState(false);
   const [load, setLoad] = useState<Load>({ state: "idle", error: "" });
   const [saving, setSaving] = useState<string | null>(null);
   const [problem, setProblem] = useState("");
-  const [switchTo, setSwitchTo] = useState<string | null>(null);
   const box = useRef<HTMLDivElement>(null);
 
   // A click anywhere else closes the panel.
@@ -65,7 +63,6 @@ export function AgentSettings({ agentId, name, harness, busy, folder = "", workF
   useEffect(() => {
     setOpen(false);
     setLoad({ state: "idle", error: "" });
-    setSwitchTo(null);
     setProblem("");
   }, [agentId]);
 
@@ -100,24 +97,16 @@ export function AgentSettings({ agentId, name, harness, busy, folder = "", workF
       setSaving(null);
     }
   };
-  const moveTo = async (id: string) => {
-    setSaving("harness");
-    setProblem("");
-    try {
-      await agentStore.update(agentId, { harness: id });
-      setSwitchTo(null);
-    } catch (e) {
-      setProblem(e instanceof Error ? e.message : "The harness did not change.");
-    } finally {
-      setSaving(null);
-    }
+  const toSettings = () => {
+    setOpen(false);
+    hubUi.setTab("settings");
+    appsUi.openPanel("harnesses");
   };
-
-  const others = harnesses.filter((h) => !h.installed && h.id !== harness).length;
+  const own = options ? sorted(options) : null;
 
   return (
     <div className="ac-set" ref={box}>
-      <button type="button" className="ac-set-btn" tabIndex={-1} aria-expanded={open} aria-label={`${name}'s setup`} title="Setup: harness, folder, model and reasoning" onClick={() => setOpen((o) => !o)}>
+      <button type="button" className="ac-set-btn" tabIndex={-1} aria-expanded={open} aria-label={`${name}'s setup`} title="Setup: folder and mode" onClick={() => setOpen((o) => !o)}>
         {/* The agent's face says who it is; how it runs (harness, model) lives in this panel. */}
         <svg className="ac-set-ico" viewBox="0 0 16 16" width="14" height="14" aria-hidden>
           <path d="M2.5 4.5h6M11.5 4.5h2M2.5 11.5h2M7.5 11.5h6" />
@@ -150,70 +139,22 @@ export function AgentSettings({ agentId, name, harness, busy, folder = "", workF
           </header>
 
           {!live ? (
-            <p className="ac-set-note">Connect Polly's backend to choose a harness, folder and model. This is the built-in demo.</p>
+            <p className="ac-set-note">Connect Polly's backend to choose a folder and mode. This is the built-in demo.</p>
           ) : (
             <>
               <section>
                 <h5>Harness</h5>
-                <ul className="ac-set-group">
-                  {harnesses
-                    .filter((h) => h.installed || h.id === harness)
-                    .map((h) => (
-                      <li key={h.id}>
-                        <button
-                          type="button"
-                          className="ac-set-row"
-                          tabIndex={-1}
-                          aria-pressed={h.id === harness}
-                          disabled={!h.installed || saving !== null}
-                          onClick={() => h.id !== harness && setSwitchTo(h.id)}
-                          title={h.installed ? undefined : `Install ${h.name} to use it`}
-                        >
-                          <span className="ac-set-radio" aria-hidden />
-                          <HarnessMark id={h.id} name={h.name} />
-                          <span className="ac-set-hname">{h.name}</span>
-                          {!h.installed && <span className="ac-set-tag">Not installed</span>}
-                          {h.id === harness && <span className="ac-set-tag is-on">In use</span>}
-                        </button>
-                      </li>
-                    ))}
-                  {others > 0 && (
-                    <li>
-                      <button
-                        type="button"
-                        className="ac-set-row is-more"
-                        tabIndex={-1}
-                        onClick={() => {
-                          setOpen(false);
-                          hubUi.setTab("settings");
-                          appsUi.openPanel("harnesses");
-                        }}
-                      >
-                        {others} more {others === 1 ? "is" : "are"} not installed on this Mac
-                        <svg viewBox="0 0 16 16" width="12" height="12" aria-hidden>
-                          <path d="M6 3.5 10.5 8 6 12.5" />
-                        </svg>
-                      </button>
-                    </li>
-                  )}
-                </ul>
-                {switchTo && (
-                  <div className="ac-set-confirm">
-                    <p>
-                      Switch {name} to {harnesses.find((h) => h.id === switchTo)?.name}? {name} starts a new session there and forgets the current one; this chat
-                      stays on screen.
-                      {busy ? ` Stop ${name}'s current work first.` : ""}
-                    </p>
-                    <div>
-                      <button type="button" className="ac-set-go" tabIndex={-1} disabled={busy || saving !== null} onClick={() => void moveTo(switchTo)}>
-                        {saving === "harness" ? "Switching…" : "Switch"}
-                      </button>
-                      <button type="button" className="ac-set-keep" tabIndex={-1} onClick={() => setSwitchTo(null)}>
-                        Cancel
-                      </button>
-                    </div>
-                  </div>
-                )}
+                <div className="ac-set-group">
+                <button type="button" className="ac-set-row is-office" tabIndex={-1} onClick={toSettings}>
+                  <HarnessMark id={harness} name={harnessName} />
+                  <span className="ac-set-office">
+                    <b>{harnessName}</b>
+                    <small>{office.setup ? setupLine(office.setup, office.harness) : "The office's harness"}</small>
+                  </span>
+                  <span className="ac-set-tag">Change in Settings</span>
+                </button>
+                </div>
+                <p className="ac-set-foot">Every agent runs on the same harness, model and effort.</p>
               </section>
 
               <section>
@@ -236,13 +177,13 @@ export function AgentSettings({ agentId, name, harness, busy, folder = "", workF
 
               <section>
                 <h5>Session</h5>
-                {load.state === "loading" || (!options && load.state === "idle") ? (
+                {load.state === "loading" || (!own && load.state === "idle") ? (
                   <div className="ac-set-group">
                     <p className="ac-set-note">
-                      <span className="ac-spin" aria-hidden /> Starting {harnessName} to read its models…
+                      <span className="ac-spin" aria-hidden /> Starting {harnessName} to read its settings…
                     </p>
                   </div>
-                ) : load.state === "failed" && !options ? (
+                ) : load.state === "failed" && !own ? (
                   <div className="ac-set-group">
                     <div className="ac-set-note is-bad">
                       {load.error}
@@ -251,13 +192,13 @@ export function AgentSettings({ agentId, name, harness, busy, folder = "", workF
                       </button>
                     </div>
                   </div>
-                ) : options && options.length === 0 ? (
+                ) : own && own.length === 0 ? (
                   <div className="ac-set-group">
-                    <p className="ac-set-note">{harnessName} offers no settings to Polly. It uses its own defaults; change those in {harnessName} itself.</p>
+                    <p className="ac-set-note">{harnessName} offers no settings of its own for {name}.</p>
                   </div>
                 ) : (
                   <div className="ac-set-group">
-                    {sorted(options ?? []).map((o) => (
+                    {(own ?? []).map((o) => (
                       <label key={o.id} className="ac-set-row is-field" data-kind={o.kind}>
                         <span className="ac-set-label">
                           <b>

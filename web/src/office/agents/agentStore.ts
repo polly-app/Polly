@@ -13,10 +13,15 @@ import type {
   AgentPatch,
   AgentRecord,
   AgentStoreState,
+  AnswerStyle,
   Approval,
   Conversation,
   Decision,
   FolderSettings,
+  HarnessAccount,
+  HarnessCheck,
+  HarnessSetup,
+  HarnessSetupPatch,
   HarnessStatus,
   NewAgent,
   Transcript,
@@ -45,6 +50,28 @@ export function createAgentStore() {
     api<HarnessStatus[]>(info, "GET", "/harnesses")
       .then((harnesses) => set({ ...state, harnesses }))
       .catch(() => {});
+  };
+
+  const loadSetup = async (): Promise<HarnessSetup | null> => {
+    if (!info) return null;
+    try {
+      const setup = await api<HarnessSetup>(info, "GET", "/settings/harness");
+      set({ ...state, setup });
+      return setup;
+    } catch {
+      return null;
+    }
+  };
+
+  const loadAnswers = async (): Promise<AnswerStyle | null> => {
+    if (!info) return null;
+    try {
+      const answers = await api<AnswerStyle>(info, "GET", "/settings/answers");
+      set({ ...state, answers });
+      return answers;
+    } catch {
+      return null;
+    }
   };
 
   const loadFolders = async (): Promise<FolderSettings | null> => {
@@ -78,6 +105,8 @@ export function createAgentStore() {
       onOpen: () => {
         loadHarnesses();
         void loadFolders();
+        void loadSetup();
+        void loadAnswers();
         // Conversations already on screen may have missed events while the socket was down.
         for (const [id, c] of Object.entries(state.conversations)) if (c.loaded) loadConversation(id, true);
       },
@@ -116,6 +145,29 @@ export function createAgentStore() {
     },
     /** Where new agents work and the folders chosen lately (for quick picks). */
     loadFolders,
+    /** The office's harness: every agent runs on it. */
+    loadSetup,
+    saveSetup: async (patch: HarnessSetupPatch): Promise<HarnessSetup> => {
+      const setup = await api<HarnessSetup>(need(), "PUT", "/settings/harness", patch);
+      set({ ...state, setup });
+      return setup;
+    },
+    /** Starts the harness once to see that it runs and signs in, and to read its models. */
+    checkSetup: async (): Promise<HarnessCheck> => {
+      const checked = await api<HarnessCheck>(need(), "POST", "/settings/harness/check");
+      set({ ...state, setup: checked.setup });
+      return checked;
+    },
+    /** How agents answer, for every agent. */
+    loadAnswers,
+    saveAnswers: async (patch: Partial<AnswerStyle>): Promise<AnswerStyle> => {
+      // Shown at once; the backend's answer replaces it.
+      if (state.answers) set({ ...state, answers: { ...state.answers, ...patch } });
+      const answers = await api<AnswerStyle>(need(), "PUT", "/settings/answers", patch);
+      set({ ...state, answers });
+      return answers;
+    },
+    loadAccount: () => api<HarnessAccount>(need(), "GET", "/settings/harness/account"),
     setDefaultFolder: async (folder: string): Promise<FolderSettings> => {
       const folders = await api<FolderSettings>(need(), "PUT", "/settings/folders", { defaultFolder: folder });
       set({ ...state, folders });

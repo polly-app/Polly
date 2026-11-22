@@ -2,6 +2,7 @@
 // lists the marks). An app with no mark falls back to a line glyph, then to its first letter.
 
 import type { ReactNode } from "react";
+import { brand } from "../../shared/brand";
 import { LOGOS } from "../settings/connections";
 
 const GLYPHS: Record<string, ReactNode> = {
@@ -35,11 +36,55 @@ const GLYPHS: Record<string, ReactNode> = {
       <path d="M7.5 10l2.5 2-2.5 2M12.5 14.5h4" />
     </>
   ),
+  // A speech bubble with lines: how agents answer.
+  answers: (
+    <>
+      <path d="M5 5.5h14a1.5 1.5 0 011.5 1.5v8.5a1.5 1.5 0 01-1.5 1.5h-7l-4.5 3v-3H5a1.5 1.5 0 01-1.5-1.5V7A1.5 1.5 0 015 5.5z" />
+      <path d="M8 10h8M8 13h5" />
+    </>
+  ),
   // A folder.
   googledrive: <path d="M4 8.5A2.5 2.5 0 016.5 6h3l2 2.5h6A2.5 2.5 0 0120 11v5.5a2.5 2.5 0 01-2.5 2.5h-11A2.5 2.5 0 014 16.5z" />,
 };
 
-export function AppIcon({ slug, name, size = "md" }: { slug: string; name: string; size?: "sm" | "md" | "lg" }) {
+/**
+ * Brand colours for apps with no mark in `public/logos/` yet: their first letters on a tile of
+ * that colour, so a row of apps still reads at a glance.
+ */
+const BRAND: Record<string, [string, string]> = {
+  outlook: ["#0a64d6", "Ol"],
+  googlecalendar: ["#1a73e8", "Ca"],
+  calendly: ["#006bff", "Cy"],
+  googlemeet: ["#00897b", "Me"],
+  zoom: ["#0b5cff", "Zm"],
+  googledocs: ["#2684fc", "Do"],
+  googlesheets: ["#0f9d58", "Sh"],
+  airtable: ["#f82b60", "At"],
+  googletasks: ["#2563eb", "Ta"],
+  todoist: ["#e44332", "Td"],
+  trello: ["#0c66e4", "Tr"],
+  asana: ["#f06a6a", "As"],
+  jira: ["#0052cc", "Ji"],
+  github: ["#24292f", "Gh"],
+  sentry: ["#362d59", "Se"],
+  supabase: ["#3ecf8e", "Sb"],
+  figma: ["#a259ff", "Fi"],
+  canva: ["#00c4cc", "Cv"],
+  youtube: ["#ff0033", "Yt"],
+  spotify: ["#1db954", "Sp"],
+  twitter: ["#0f1419", "X"],
+  linkedin: ["#0a66c2", "in"],
+  reddit: ["#ff4500", "Re"],
+  discord: ["#5865f2", "Dc"],
+  hubspot: ["#ff7a59", "Hs"],
+  ynab: ["#3b5eda", "Yn"],
+  yelp: ["#d32323", "Ye"],
+  accu_weather: ["#f05514", "Aw"],
+  composio_search: [brand.purple, "Ws"],
+  exa: ["#1f40ed", "Ex"],
+};
+
+export function AppIcon({ slug, name, size = "md" }: { slug: string; name: string; size?: "xs" | "sm" | "md" | "lg" }) {
   const glyph = GLYPHS[slug];
   const logo = LOGOS[slug];
   return (
@@ -50,6 +95,10 @@ export function AppIcon({ slug, name, size = "md" }: { slug: string; name: strin
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
           {glyph}
         </svg>
+      ) : BRAND[slug] ? (
+        <span className="apps-mono" style={{ background: BRAND[slug][0] }}>
+          {BRAND[slug][1]}
+        </span>
       ) : (
         name.slice(0, 1).toUpperCase()
       )}

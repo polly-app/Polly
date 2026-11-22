@@ -1,0 +1,264 @@
+/* Memory: sections as cards, entries with where they came from, and the journal. */
+
+.mem {
+  display: grid;
+  gap: 14px;
+}
+.mem-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.mem-seg {
+  display: inline-flex;
+  padding: 3px;
+  border-radius: 10px;
+  background: var(--pf-card-2);
+  box-shadow: var(--pf-well-shadow);
+}
+.mem-seg button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--pf-muted);
+  font: 600 12.5px/1 var(--pf-font);
+  cursor: pointer;
+}
+.mem-seg button span {
+  color: var(--pf-faint);
+  font-variant-numeric: tabular-nums;
+}
+.mem-seg button[aria-selected="true"] {
+  background: var(--pf-card);
+  color: var(--pf-ink);
+  box-shadow: 0 1px 2px rgb(16 14 30 / 0.1), 0 0 0 1px var(--pf-line);
+}
+.mem-tools {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-left: auto;
+}
+.mem-link {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--pf-muted);
+  font: 500 12.5px/1 var(--pf-font);
+  cursor: pointer;
+}
+.mem-link:hover {
+  color: var(--pf-ink);
+}
+.mem-link.is-bad,
+.mem-actions .is-bad {
+  color: var(--pf-bad);
+}
+.mem-confirm {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--pf-ink);
+  font: 500 12.5px/1 var(--pf-font);
+}
+.mem-note {
+  margin: 0;
+  color: var(--pf-muted);
+  font: 400 13px/1.45 var(--pf-font);
+}
+.mem-note.is-bad {
+  color: var(--pf-bad);
+}
+.mem-sections {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: 12px;
+  align-items: start;
+}
+.mem-card {
+  padding: 14px 14px 10px;
+  border-radius: 14px;
+  background: var(--pf-card);
+  box-shadow: var(--pf-card-shadow);
+}
+.mem-card header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 8px;
+}
+.mem-card h4 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font: 700 13.5px/1.2 var(--pf-display);
+}
+.mem-card h4 span {
+  color: var(--pf-faint);
+  font: 500 12px/1 var(--pf-font);
+}
+.mem-card[data-section="avoid"] h4 {
+  color: color-mix(in srgb, var(--pf-bad) 80%, var(--pf-ink));
+}
+.mem-add {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--pf-card-2);
+  color: var(--pf-muted);
+  cursor: pointer;
+}
+.mem-add:hover {
+  color: var(--pf-ink);
+  background: color-mix(in srgb, var(--pf-ink) 8%, var(--pf-card));
+}
+.mem-hint,
+.mem-empty {
+  margin: 0 0 6px;
+  color: var(--pf-faint);
+  font: 400 12.5px/1.45 var(--pf-font);
+}
+.mem-empty {
+  padding: 24px;
+  border-radius: 14px;
+  background: var(--pf-card);
+  box-shadow: var(--pf-card-shadow);
+  text-align: center;
+}
+.mem-new {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+.mem-new input {
+  flex: 1;
+  min-width: 0;
+  height: 32px;
+  padding: 0 10px;
+  border-radius: 8px;
+  font: 400 13px/1 var(--pf-font);
+}
+.mem-save {
+  height: 32px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--pf-ink);
+  color: #fff;
+  font: 600 12.5px/1 var(--pf-font);
+  cursor: pointer;
+}
+.mem-save:disabled {
+  opacity: 0.45;
+}
+.mem-entries {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.mem-entry {
+  padding: 9px 0;
+  border-top: 1px solid var(--pf-line);
+}
+.mem-entry:first-child {
+  border-top: 0;
+}
+.mem-entry p {
+  margin: 0 0 6px;
+  color: var(--pf-ink);
+  font: 400 13px/1.45 var(--pf-font);
+}
+.mem-entry[data-source="content"] p {
+  color: var(--pf-muted);
+  font-style: italic;
+}
+.mem-meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  color: var(--pf-faint);
+  font: 400 11.5px/1 var(--pf-font);
+}
+.mem-chip {
+  height: 18px;
+  padding: 0 6px;
+  border-radius: 5px;
+  background: var(--pf-card-2);
+  color: var(--pf-muted);
+  font: 600 10.5px/18px var(--pf-font);
+}
+.mem-chip.is-pin {
+  background: color-mix(in srgb, var(--pf-hi) 22%, var(--pf-card));
+  color: color-mix(in srgb, var(--pf-hi) 50%, var(--pf-ink));
+}
+.mem-chip[data-source="content"] {
+  background: color-mix(in srgb, var(--pf-warn) 12%, var(--pf-card));
+  color: color-mix(in srgb, var(--pf-warn) 80%, var(--pf-ink));
+}
+.mem-actions {
+  display: inline-flex;
+  gap: 10px;
+  margin-left: auto;
+  opacity: 0;
+  transition: opacity 0.12s;
+}
+.mem-entry:hover .mem-actions {
+  opacity: 1;
+}
+.mem-actions button {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--pf-muted);
+  font: 500 11.5px/1 var(--pf-font);
+  cursor: pointer;
+}
+.mem-actions button:hover {
+  color: var(--pf-ink);
+}
+.mem-journal {
+  display: grid;
+  gap: 14px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.mem-journal > li {
+  padding: 14px 16px;
+  border-radius: 14px;
+  background: var(--pf-card);
+  box-shadow: var(--pf-card-shadow);
+}
+.mem-journal h5 {
+  margin: 0 0 8px;
+  font: 700 13px/1.2 var(--pf-display);
+}
+.mem-journal ul {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.mem-journal ul li {
+  display: flex;
+  gap: 12px;
+  font: 400 13px/1.45 var(--pf-font);
+}
+.mem-journal time {
+  flex: none;
+  color: var(--pf-faint);
+  font-variant-numeric: tabular-nums;
+}

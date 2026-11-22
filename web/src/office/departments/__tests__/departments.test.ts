@@ -8,7 +8,7 @@ import { interiorLook, towerBuildingAt } from "../interior/towerBuilding";
 import { isDeptAskId, type Item, type Job } from "../types";
 import { screenKey, screenSummary } from "../interior/studioScreen";
 import { LOTS } from "../../world/city";
-import { bannerSpots, buildDressing, buildVacancy, landmarkSpot, totemSpot } from "../world/departmentGeometry";
+import { bannerSpots, buildDressing, buildVacancy, landmarkSpot, PENCIL, pencilParts, totemSpot } from "../world/departmentGeometry";
 
 const job = (id: string, patch: Partial<Job> = {}): Job => ({
   id,
@@ -195,6 +195,31 @@ describe("geometry", () => {
       const l = landmarkSpot(p.lot);
       expect(Math.abs(l.x)).toBeGreaterThan(p.lot.w / 2 + 4);
     }
+  });
+});
+
+describe("the studio's pencil", () => {
+  it("is a real pencil's shape: slender, upright, every face turned outwards, paint scalloped at the cut", () => {
+    const { paint, wood, lead } = pencilParts();
+    // About 18 times as long as it is wide across the flats.
+    const width = PENCIL.R * 2 * Math.cos(Math.PI / 6);
+    expect((PENCIL.eraser + PENCIL.ferrule + PENCIL.body + PENCIL.cone) / width).toBeGreaterThan(15);
+    for (const g of [paint, wood, lead]) {
+      const pos = g.attributes.position.array;
+      for (let i = 0; i < pos.length; i += 9) {
+        const [ax, ay, az, bx, by, bz, cx, cy, cz] = Array.from(pos.slice(i, i + 9));
+        const [ux, uy, uz, vx, vy, vz] = [bx - ax, by - ay, bz - az, cx - ax, cy - ay, cz - az];
+        const n = [uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx];
+        const c = [(ax + bx + cx) / 3, (ay + by + cy) / 3, (az + bz + cz) / 3];
+        // Facing away from the axis (or up, at the very tip).
+        expect(n[0] * c[0] + n[2] * c[2] + (Math.hypot(c[0], c[2]) < 0.02 ? n[1] : 0)).toBeGreaterThan(-1e-9);
+      }
+    }
+    // The paint reaches higher at a flat's middle than at its corners.
+    const ys = Array.from(paint.attributes.position.array).filter((_, i) => i % 3 === 1);
+    const top = Math.max(...ys);
+    expect(top).toBeGreaterThan(PENCIL.body + 0.2);
+    expect(Math.min(...ys.filter((y) => y > 1))).toBeCloseTo(PENCIL.body, 3);
   });
 });
 

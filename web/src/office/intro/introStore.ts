@@ -24,6 +24,12 @@ const skip = (): boolean => {
 };
 
 let phase: IntroPhase = skip() ? "done" : "menu";
+/**
+ * The office's first-run setup on the title screen: "none" (nothing to set up), "needed" (Enter
+ * opens it instead of starting) or "open" (keys go to its fields; Enter does not start).
+ */
+export type IntroSetup = "none" | "needed" | "open";
+let setup: IntroSetup = "none";
 /** The scene's materials have been compiled for the GPU (IntroWarmup), so the fly-in won't hitch. */
 let warm = false;
 const listeners = new Set<() => void>();
@@ -49,9 +55,23 @@ export const introStore = {
   holdsCamera: (): boolean => phase === "menu" || phase === "loading",
   /** True until the office is handed over: the HUD, the tablet and the world's keys wait. */
   active: (): boolean => phase !== "done",
-  /** Enter: from the menu to the loading bar. */
+  setup: (): IntroSetup => setup,
+  setSetup(next: IntroSetup) {
+    if (next === setup) return;
+    setup = next;
+    listeners.forEach((l) => l());
+  },
+  /** Enter: from the menu to the loading bar, or to the setup first when the office needs it. */
   start() {
+    if (phase !== "menu") return;
+    if (setup === "needed") introStore.setSetup("open");
+    else if (setup === "none") set("loading");
+  },
+  /** The setup is done (or put off): on to the loading bar. */
+  setupDone() {
+    setup = "none";
     if (phase === "menu") set("loading");
+    else listeners.forEach((l) => l());
   },
   /** Everything is in: hand the camera to the explore flight. */
   enter() {
@@ -65,6 +85,10 @@ export const introStore = {
 
 export const useIntro = (): IntroPhase => useSyncExternalStore(introStore.subscribe, introStore.get);
 export const useIntroWarm = (): boolean => useSyncExternalStore(introStore.subscribe, introStore.warm);
+export const useIntroSetup = (): IntroSetup => useSyncExternalStore(introStore.subscribe, introStore.setup);
+
+const editable = (t: EventTarget | null): boolean =>
+  t instanceof HTMLElement && (t.isContentEditable || t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.tagName === "SELECT");
 
 // Key guard: nothing reaches the world, the tablet or the map while the intro is up. Enter and
 // Space start from the menu. Command shortcuts go on to the app.
@@ -74,7 +98,11 @@ if (typeof window !== "undefined") {
     (e) => {
       if (phase === "done" || e.metaKey) return;
       e.stopImmediatePropagation();
-      if (e.code === "Tab" || e.code === "Space" || e.code === "Enter" || e.code === "NumpadEnter") e.preventDefault();
+      // The setup's fields and buttons take their keys as usual.
+      if (setup === "open") return;
+      if (e.code === "Tab" || e.code === "Space" || e.code === "Enter" || e.code === "NumpadEnter") {
+        if (!editable(e.target)) e.preventDefault();
+      }
       if (e.repeat) return;
       if (phase === "menu" && (e.code === "Enter" || e.code === "NumpadEnter" || e.code === "Space")) introStore.start();
     },

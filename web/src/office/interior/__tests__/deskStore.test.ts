@@ -80,10 +80,12 @@ describe("floors follow the head count", () => {
 });
 
 describe("the desk store", () => {
-  beforeEach(() => interiorStore.reset());
-  afterEach(() => {
-    while (rosterStore.get().length > DEMO_ROSTER.length) rosterStore.removeLast();
+  // The office starts empty; these tests sit the sample staff down first.
+  beforeEach(() => {
+    interiorStore.reset();
+    rosterStore.replace(DEMO_ROSTER);
   });
+  afterEach(() => rosterStore.replace([]));
 
   it("assigns on connect, saves, and tells the interior store how many floors there are", () => {
     const storage = memoryStorage();

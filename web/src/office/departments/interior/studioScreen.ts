@@ -8,7 +8,7 @@
 //   │ │                             │   ▸ A teaser… ▬▬▬▬▬░░ 45% Theo, fl 1 │
 //   │ │                             │   Waiting for you                   │
 //   │ └ brief ──────────────────────┘   [ ] [ ] [ ]                       │
-//   └ F to open ──────────────────────────────────────────────────────────┘
+//   └──────────────────────────────────────────────────────────────────────┘
 
 import type { DepartmentsData } from "../departmentState";
 import type { Item, WorkGroup } from "../types";
@@ -172,17 +172,10 @@ export function drawScreen(ctx: CanvasRenderingContext2D, s: ScreenSummary | nul
   }
   thumbs.forEach((item, i) => picture(ctx, pictures.get(item.id), rx + i * (tw + 12), y, tw, tw * 0.75, 10, c.panel, "cover"));
 
-  // The picked screen is framed in the accent.
+  // The picked screen is framed in the accent (the F hint is the HUD's, not the screen's).
   if (targeted) {
     ctx.strokeStyle = c.accent;
     ctx.lineWidth = 12;
     ctx.strokeRect(6, 6, W - 12, H - 12);
   }
-
-  // Footer: how to open it.
-  ctx.fillStyle = targeted ? c.accent : c.panel;
-  ctx.fillRect(0, H - 8, W, 8);
-  ctx.font = `600 21px ${TEXT}`;
-  ctx.fillStyle = targeted ? c.text : c.muted;
-  ctx.fillText(targeted ? "Press F to open" : "Walk up and press F to open", pad, H - 28);
 }

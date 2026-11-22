@@ -75,7 +75,8 @@ class Connections:
         return linked
 
     def _app(self, slug: str, linked: dict[str, LinkedAccount]) -> App:
-        app = App(slug=slug, name=catalog.name_of(slug))
+        spec = catalog.find(slug)
+        app = App(slug=slug, name=catalog.name_of(slug), group=spec.group if spec else "")
         if slug in linked:
             app.state, app.account = "linked", linked[slug].account or None
         elif slug in self._links:

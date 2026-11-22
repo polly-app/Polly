@@ -55,7 +55,18 @@ def call_backend(method: str, path: str, body: dict | None = None) -> Any:
 
 
 def _brief(agent: dict) -> dict:
-    keys = ("id", "name", "role", "harness", "teamId", "state", "currentTask", "instructions", "workFolder")
+    keys = (
+        "id",
+        "name",
+        "title",
+        "role",
+        "harness",
+        "teamId",
+        "state",
+        "currentTask",
+        "instructions",
+        "workFolder",
+    )
     return {k: agent.get(k) for k in keys}
 
 
@@ -70,7 +81,9 @@ def list_harnesses() -> Any:
     ]
 
 
-def hire_agent(name: str, instructions: str, harness: str = "", brief: str = "", folder: str = "") -> Any:
+def hire_agent(
+    name: str, instructions: str, harness: str = "", brief: str = "", folder: str = ""
+) -> Any:
     """Creates the agent, then (optionally) sends it a first brief."""
     if not harness:
         installed = [h["id"] for h in call_backend("GET", "/harnesses") if h["installed"]]
@@ -83,6 +96,44 @@ def hire_agent(name: str, instructions: str, harness: str = "", brief: str = "",
     if brief.strip():
         call_backend("POST", f"/agents/{agent['id']}/messages", {"text": brief})
     return {"hired": _brief(agent), "briefed": bool(brief.strip())}
+
+
+def list_templates() -> Any:
+    """The marketplace: ready-made agents Polly offers, and who was hired from each."""
+    data = call_backend("GET", "/marketplace")
+    hired = call_backend("GET", "/marketplace/hired")
+    return [
+        {
+            "id": t["id"],
+            "name": t["name"],
+            "title": t["title"],
+            "group": t["group"],
+            "summary": t["profile"]["summary"],
+            "apps": [a["app"] for a in t["apps"]],
+            "schedules": [r["name"] for r in t["schedules"]],
+            "where": t["where"],
+            "hired": len(hired.get(t["id"], [])),
+        }
+        for t in data["templates"]
+    ]
+
+
+def hire_from_template(template_id: str, name: str = "", brief: str = "", folder: str = "") -> Any:
+    body: dict = {}
+    if name.strip():
+        body["name"] = name.strip()
+    if folder.strip():
+        body["folder"] = folder.strip()
+    hired = call_backend("POST", f"/marketplace/{template_id}/hire", body)
+    agent = hired["agent"]
+    if brief.strip():
+        call_backend("POST", f"/agents/{agent['id']}/messages", {"text": brief})
+    return {
+        "hired": _brief(agent),
+        "appsToConnect": hired.get("toLink", []),
+        "schedules": hired.get("schedules", 0),
+        "briefed": bool(brief.strip()),
+    }
 
 
 def brief_agent(agent_id: str, message: str) -> Any:
@@ -138,6 +189,34 @@ TOOLS: dict[str, tuple[str, dict, Callable[..., Any]]] = {
             ["name", "instructions"],
         ),
         hire_agent,
+    ),
+    "list_templates": (
+        (
+            "List the marketplace: ready-made agents set up by Polly (Software Engineer, Inbox "
+            "Manager, Trip Planner...). Prefer hiring one of these over writing an agent from "
+            "nothing when one fits what the user asks for."
+        ),
+        _schema({}, []),
+        list_templates,
+    ),
+    "hire_from_template": (
+        (
+            "Hire a ready-made agent from the marketplace by its template id, with its apps, "
+            "schedules and instructions. The user can change anything on its profile later."
+        ),
+        _schema(
+            {
+                "template_id": {**_STR, "description": "Template id from list_templates."},
+                "name": {**_STR, "description": "A different first name. Optional."},
+                "brief": {
+                    **_STR,
+                    "description": "First task to send right after hiring. Optional.",
+                },
+                "folder": {**_STR, "description": "A folder on this Mac to work in. Optional."},
+            },
+            ["template_id"],
+        ),
+        hire_from_template,
     ),
     "brief_agent": (
         "Send an instruction to an existing agent. The agent's reply shows in its own chat.",

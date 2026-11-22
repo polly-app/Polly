@@ -29,13 +29,16 @@
   width: 74%;
   height: 74%;
 }
-.harness-logo.is-mono::before {
-  content: "";
+.harness-logo-mask {
   width: 70%;
   height: 70%;
   background: var(--pf-ink, #17151f);
-  -webkit-mask: var(--logo) center / contain no-repeat;
-  mask: var(--logo) center / contain no-repeat;
+  -webkit-mask-position: center;
+  mask-position: center;
+  -webkit-mask-size: contain;
+  mask-size: contain;
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
 }
 .harness-logo.is-letter {
   color: var(--pf-muted, #6c6979);

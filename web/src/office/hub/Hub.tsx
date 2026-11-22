@@ -16,8 +16,11 @@ import { departmentKey, designKey } from "../departments/deptUi";
 import { useTheme } from "../interior/themeStore";
 import { perform } from "./actions";
 import { ChatPane } from "./ChatPane";
+import { takeEscape } from "./escape";
 import { DeviceStage } from "./device/DeviceStage";
 import { HomeTab } from "./HomeTab";
+import { MarketplaceView } from "../marketplace/MarketplaceView";
+import { AgentProfileLayer } from "../agents/profile/AgentProfile";
 import { hubKey } from "./hubKeys";
 import { chiefOf } from "./hubState";
 import { hubStore, useHub } from "./hubStore";
@@ -66,6 +69,12 @@ export function HubOverlay() {
   // Keys: Tab opens from anywhere; while open, everything stays in the tablet.
   useEffect(() => {
     const down = (e: KeyboardEvent) => {
+      // A sheet or page over the tablet (hire sheet, profile) closes first.
+      if (e.code === "Escape" && hubUi.get().open && takeEscape()) {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        return;
+      }
       // A design open in the design editor takes every key (office/departments/deptUi.ts).
       if (designKey(e)) return;
       // An open computer pane takes its own keys first (all of them while the user drives it).
@@ -193,6 +202,8 @@ export function HubOverlay() {
                     <NeedsYouTab />
                   ) : ui.tab === "chief" ? (
                     <p className="hub-empty">The Chief of Staff is not here yet.</p>
+                  ) : ui.tab === "market" ? (
+                    <MarketplaceView />
                   ) : ui.tab === "settings" ? (
                     <SettingsTab />
                   ) : (
@@ -204,6 +215,7 @@ export function HubOverlay() {
               <DepartmentLayer />
             </div>
           )}
+        <AgentProfileLayer />
       </DeviceStage>
     </div>
   );

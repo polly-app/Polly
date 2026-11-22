@@ -11,7 +11,7 @@ import uvicorn
 from fastapi import Depends, FastAPI, Header, HTTPException, WebSocket, WebSocketDisconnect, status
 from fastapi.middleware.cors import CORSMiddleware
 
-from . import __version__, chief, harnesses
+from . import __version__, answers, chief, harness_setup, harnesses
 from .agents.events import EventHub
 from .agents.manager import AgentManager
 from .agents.routes import build_router as build_agent_router
@@ -19,7 +19,10 @@ from .agents.store import StaffStore, default_data_dir
 from .apps import wiring as apps
 from .config import Settings, load_settings
 from .departments import wiring as departments
+from .marketplace import wiring as marketplace
+from .memory import wiring as memory
 from .sandboxes import wiring as computers
+from .schedules import wiring as schedules
 from .teams import wiring as teams
 
 log = logging.getLogger(__name__)
@@ -70,6 +73,10 @@ def list_harnesses() -> list[harnesses.HarnessStatus]:
 
 
 app.include_router(build_agent_router(agents), dependencies=[Depends(require_token)])
+# The office's one harness: how it signs in, and its model and effort. A change moves every agent.
+app.include_router(harness_setup.build_router(require_token, agents.setup_changed))
+# How agents answer: simple or technical, short or detailed, and what the chat shows.
+app.include_router(answers.build_router(require_token))
 
 # The Chief of Staff and voice, then teams. Both run on the agent engine above and send their
 # events on its hub, so `/ws` carries one stream.
@@ -80,6 +87,12 @@ computers.install(app, require_token, agents, settings, token=settings.token)
 apps.install(app, require_token, agents, token=settings.token)
 # Departments: buildings on the island with resident agents (after teams and apps, which it uses).
 department_service = departments.install(app, require_token, agents, token=settings.token)
+# Schedules: timed messages to agents, like a standing task.
+schedule_service = schedules.install(app, require_token, agents, token=settings.token)
+# Memory: each agent's own and the office's, read at the start of every session.
+memory.install(app, require_token, agents, token=settings.token)
+# The marketplace: ready-made agents, hired with their apps, schedules and studio seat.
+marketplace.install(app, require_token, agents)
 
 
 @app.websocket("/ws")

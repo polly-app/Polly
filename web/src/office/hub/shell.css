@@ -503,7 +503,7 @@
 .hub-side[data-collapsed] .hub-logo {
   display: none;
 }
-.hub-side[data-collapsed] :is(.hub-label, .hub-tab-label, .hub-staff-name, .hub-staff-state, .hub-staff-more, .hub-group) {
+.hub-side[data-collapsed] :is(.hub-label, .hub-tab-label, .hub-staff-who, .hub-staff-state, .hub-staff-more, .hub-group) {
   display: none;
 }
 .hub-side[data-collapsed] .hub-rule {
@@ -1127,4 +1127,27 @@
     transition: none;
     animation: none;
   }
+}
+
+/* A staff row with a title: the face on its coloured tile, the name over the title. */
+.hub-staff-row:has(.hub-staff-title) {
+  height: 44px;
+}
+.hub-staff-who {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  gap: 3px;
+}
+.hub-staff-title {
+  overflow: hidden;
+  color: var(--pf-faint);
+  font: 500 11.5px/1 var(--pf-font);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.hub-staff-row .hub-face[data-tile="banner"] {
+  --face: 30px;
+  width: 30px;
+  height: 30px;
 }

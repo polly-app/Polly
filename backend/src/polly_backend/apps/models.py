@@ -29,6 +29,8 @@ def now() -> float:
 class App(BaseModel):
     slug: str
     name: str
+    # What kind of app it is ("Mail", "Calendar"), for grouping a long list.
+    group: str = ""
     state: AppState = "not_linked"
     # The linked account, when Composio names it.
     account: str | None = None

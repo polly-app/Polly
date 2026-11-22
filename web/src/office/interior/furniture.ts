@@ -21,7 +21,8 @@ export const FURNITURE_SIZE: Record<FurnitureType, { w: number; d: number; h: nu
   receptionDesk: { w: 3.0, d: 0.9, h: 1.1 },
   // An L: a 2.96 m main run along the front, a return on the sitter's left; the chair sits in the notch.
   executiveDesk: { w: 2.96, d: 2.29, h: 0.78 },
-  wallScreen: { w: 3.2, d: 0.12, h: 2.7 },
+  // A 0.9 m cabinet with the screen panel above it (the dashboard plane is WallScreen.tsx's).
+  wallScreen: { w: 3.8, d: 0.12, h: 3.0 },
   coffeeTable: { w: 1.2, d: 0.6, h: 0.45 },
   diningTable: { w: 1.6, d: 0.9, h: 0.75 },
   // A regulation table-tennis table (2.74 x 1.525 m, its top at 0.76 m); `h` is the top of the net.

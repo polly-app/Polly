@@ -14,7 +14,7 @@ from typing import TYPE_CHECKING
 
 from . import rules
 from .errors import KitError, NotFound
-from .models import Job, JobInput, now, wire
+from .models import Job, JobInput, members, now, wire
 from .store import inside
 
 if TYPE_CHECKING:
@@ -159,6 +159,6 @@ def tell_lead(svc: "DepartmentService", job: Job, text: str) -> None:
     if dept is None:
         return
     kind = svc.kind_of(dept)
-    lead = next((r for r, s in zip(dept.residentIds, kind.residents, strict=False) if s.takesJobs), None)
+    lead = next((r for r, s in members(dept, kind) if s.takesJobs), None)
     if lead and svc.residents.available(lead):
         svc.residents.prompt(lead, text)

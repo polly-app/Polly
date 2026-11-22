@@ -21,6 +21,9 @@ ASK_WORDS = frozenset(
         "send", "reply", "forward", "share", "invite", "publish", "broadcast", "notify",
         "delete", "remove", "trash", "archive", "purge", "destroy", "empty", "clear", "revoke",
         "unshare", "kick", "ban", "wipe", "erase", "discard", "cancel", "close", "leave",
+        # Money: paying, buying or booking always goes to the user.
+        "pay", "transfer", "purchase", "buy", "checkout", "charge", "refund", "book", "order",
+        "subscribe", "unsubscribe", "accept", "decline",
     }
 )  # fmt: skip
 READ_WORDS = frozenset(

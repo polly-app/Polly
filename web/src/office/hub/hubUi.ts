@@ -2,15 +2,27 @@
 
 import { useSyncExternalStore } from "react";
 
-export type HubTab = "home" | "people" | "needs" | "chief" | "map" | "teams" | "settings";
-export const HUB_TABS: readonly HubTab[] = ["home", "people", "needs", "chief", "map", "teams", "settings"];
-export const TAB_LABEL: Record<HubTab, string> = { home: "Home", people: "People", needs: "Needs you", chief: "Chief", map: "Map", teams: "Teams", settings: "Settings" };
+export type HubTab = "home" | "people" | "needs" | "chief" | "map" | "teams" | "market" | "settings";
+export const HUB_TABS: readonly HubTab[] = ["home", "people", "needs", "chief", "map", "teams", "market", "settings"];
+export const TAB_LABEL: Record<HubTab, string> = {
+  home: "Home",
+  people: "People",
+  needs: "Needs you",
+  chief: "Chief",
+  map: "Map",
+  teams: "Teams",
+  market: "Marketplace",
+  settings: "Settings",
+};
 
 export type HubUi = {
   open: boolean;
   tab: HubTab;
   /** The agent whose chat is open over the People tab, or null. */
   chatAgentId: string | null;
+  /** The agent whose profile page is open over its chat, or null; and the section shown. */
+  profileId: string | null;
+  profileSection: string;
   /** Needs you: the selected request and, for an approval, the focused option. */
   needsIndex: number;
   optionIndex: number;
@@ -34,7 +46,7 @@ function savedSide(): boolean {
   }
 }
 
-let state: HubUi = { open: false, tab: "home", chatAgentId: null, needsIndex: 0, optionIndex: 0, nearDesk: false, sideCollapsed: savedSide(), layout: "full" };
+let state: HubUi = { open: false, tab: "home", chatAgentId: null, profileId: null, profileSection: "overview", needsIndex: 0, optionIndex: 0, nearDesk: false, sideCollapsed: savedSide(), layout: "full" };
 const listeners = new Set<() => void>();
 function set(patch: Partial<HubUi>) {
   const next = { ...state, ...patch };
@@ -62,7 +74,17 @@ export const hubUi = {
     set({ open: false });
   },
   setTab(tab: HubTab) {
-    set({ tab, chatAgentId: null, needsIndex: 0, optionIndex: 0 });
+    set({ tab, chatAgentId: null, profileId: null, needsIndex: 0, optionIndex: 0 });
+  },
+  /** Opens an agent's profile page (from its chat, a card, or right after hiring). */
+  openProfile(agentId: string, section = "overview") {
+    set({ open: true, profileId: agentId, profileSection: section });
+  },
+  setProfileSection(profileSection: string) {
+    set({ profileSection });
+  },
+  closeProfile() {
+    set({ profileId: null });
   },
   /** Opens one agent's chat. The Chief has a tab of its own. */
   openChat(agentId: string, isChief: boolean) {

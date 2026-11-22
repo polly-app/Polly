@@ -746,7 +746,7 @@ def test_refusals_that_need_no_ask(tmp_path: Path) -> None:
     async def scenario() -> None:
         w = World(tmp_path)
         assert "does not know who" in (await w.gate.run("ghost", "gmail", "GMAIL_FETCH_EMAILS", {})).text
-        assert "no app called" in (await w.gate.run("mia", "trello", "X", {})).text
+        assert "no app called" in (await w.gate.run("mia", "frobnik", "X", {})).text
         unknown = await w.gate.run("mia", "gmail", "GMAIL_NOPE", {})
         assert not unknown.ok and "app_find_actions" in unknown.text
         # An action of another app is not this app's, whatever the grant.

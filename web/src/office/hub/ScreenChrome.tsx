@@ -5,6 +5,7 @@ import { type ReactNode, useRef, useState } from "react";
 import type { HubStatus } from "./hubStore";
 import { useAgentAvatars } from "./avatars";
 import type { Agent } from "./contract";
+import { bannerOf } from "../agents/banner/pattern";
 import { Face } from "./Face";
 import { chiefOf, sortPeople } from "./hubState";
 import { useHub } from "./hubStore";
@@ -32,6 +33,8 @@ export function ScreenTitle() {
     sub = "The island and every floor of the HQ";
   } else if (ui.tab === "teams") {
     sub = "Who works with whom, and where";
+  } else if (ui.tab === "market") {
+    sub = "Ready-made agents set up by Polly. Hire one, change anything later";
   } else if (ui.tab === "settings") {
     sub = "Connections, voice, computers and keys";
   }
@@ -85,6 +88,13 @@ const TAB_ICON: Record<HubTab, ReactNode> = {
       <rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5" />
       <rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5" />
       <rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.5" />
+    </>
+  ),
+  market: (
+    <>
+      <path d="M4 9.5 5.5 4.5h13L20 9.5" />
+      <path d="M4 9.5c0 1.4 1.1 2.5 2.7 2.5s2.6-1.1 2.6-2.5c0 1.4 1.1 2.5 2.7 2.5s2.7-1.1 2.7-2.5c0 1.4 1 2.5 2.6 2.5S20 10.9 20 9.5" />
+      <path d="M5.5 12v7.5h13V12M10 19.5v-4.5h4v4.5" />
     </>
   ),
   settings: (
@@ -283,7 +293,7 @@ const matches = (agents: readonly Agent[], query: string): Agent[] => {
   return q ? sortPeople(agents).filter((a) => a.name.toLowerCase().includes(q)) : [];
 };
 
-/** The sidebar's sections: the office ones up top, the app's own (Settings) by the footer. Keys 1 to 7 pick a section too. */
+/** The sidebar's sections: the office ones up top, the app's own (Settings) by the footer. Keys 1 to 8 pick a section too. */
 export function TabDock({ group = "office" }: { group?: "office" | "app" }) {
   const ui = useHubUi();
   const { data } = useHub();
@@ -341,8 +351,11 @@ export function StaffList({ query = "" }: { query?: string }) {
             onClick={() => hubUi.openChat(a.id, a.role === "chief")}
             data-tip={STAFF_WORD[a.state] ? `${a.name} · ${STAFF_WORD[a.state]}` : a.name}
           >
-            <Face avatar={avatarOf(a)} size="xs" />
-            <span className="hub-staff-name">{a.name}</span>
+            <Face avatar={avatarOf(a)} size="sm" banner={bannerOf(a)} seed={a.id} />
+            <span className="hub-staff-who">
+              <span className="hub-staff-name">{a.name}</span>
+              {a.title && <span className="hub-staff-title">{a.title}</span>}
+            </span>
             {STAFF_WORD[a.state] && <span className="hub-staff-state">{STAFF_WORD[a.state]}</span>}
           </button>
         ))}

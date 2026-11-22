@@ -1,5 +1,6 @@
-// The Interior_Agent roster: who works in the HQ and whether they are busy. A small demo store
-// until agents come from the backend. The Wall_Screen and (later) the desk assignment read it.
+// The Interior_Agent roster: who works in the HQ and whether they are busy. It starts empty: the
+// staff come from the backend (agents/rosterSync.ts) or are hired from the marketplace in the demo.
+// The Wall_Screen and the desk assignment read it.
 // Statuses change through `setStatus`; `startStatusTicker` flips one now and then so the demo
 // office looks alive until real agent sessions drive it.
 
@@ -32,7 +33,7 @@ export type AgentSpec = {
   teamId?: string;
 };
 
-/** Eight demo agents. The ids match the plaza crowd, so each keeps the same character. */
+/** Eight sample agents for tests (the office itself starts empty). The ids match the plaza crowd. */
 export const DEMO_ROSTER: readonly AgentSpec[] = [
   { id: "agent-ava", name: "Ava", department: "support", harness: "kiro", status: "busy" },
   { id: "agent-ben", name: "Ben", department: "support", harness: "claude-code", status: "idle" },
@@ -50,7 +51,7 @@ export type RosterSource = {
   subscribe(listener: () => void): () => void;
 };
 
-let roster: readonly AgentSpec[] = DEMO_ROSTER;
+let roster: readonly AgentSpec[] = [];
 const listeners = new Set<() => void>();
 const emit = () => listeners.forEach((l) => l());
 

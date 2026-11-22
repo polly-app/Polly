@@ -1162,7 +1162,9 @@
   z-index: 40;
   display: grid;
   place-items: center;
-  padding: 28px;
+  /* A slim margin round the window (clear of the app's see-through toolbar at the top). */
+  padding: max(16px, var(--hud-top, 0px)) 16px 16px;
+  box-sizing: border-box;
   background: color-mix(in srgb, var(--polly-ink) 35%, transparent);
   backdrop-filter: blur(6px);
   animation: dpt-in 0.2s var(--pf-ease) both;
@@ -1177,8 +1179,10 @@
   inset: auto;
   /* It borrows the tablet's screen look; not its sidebar column. */
   grid-template-columns: minmax(0, 1fr);
-  width: min(1500px, 100%);
-  height: min(940px, 100%);
+  /* As large as the screen allows, with room inside: the tablet's 10 px is too tight here. */
+  width: 100%;
+  height: 100%;
+  padding: 24px 28px 18px;
   border-radius: var(--pf-r-lg);
   box-shadow: var(--pf-card-shadow);
 }

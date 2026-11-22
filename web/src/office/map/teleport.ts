@@ -7,7 +7,7 @@ import { prefersReducedMotion, tabletFocus } from "../agents/tabletFocus";
 import { playerControl, playerPose } from "../explore/Explorer";
 import { exploreInput } from "../explore/input";
 import { modeStore } from "../explore/mode";
-import { findSpawn, surfaceHeight } from "../explore/walkable";
+import { plazaPlace, surfaceHeight } from "../explore/walkable";
 import { hubStore } from "../hub/hubStore";
 import { hubUi } from "../hub/hubUi";
 import { liveAgents } from "../interior/agentPoses";
@@ -99,8 +99,9 @@ function floorName(level: number): string {
 /** Where a place puts the player, in HQ-local coordinates (or world coordinates outdoors). */
 function placeLanding(placeId: string): Landing | string {
   if (placeId === "plaza") {
-    const spawn = findSpawn();
-    return { level: null, pose: { x: spawn.x, z: spawn.z, yaw: spawn.yaw } };
+    // The spot the map's Plaza pin marks: out on the main path, facing the HQ.
+    const at = plazaPlace();
+    return { level: null, pose: { x: at.x, z: at.z, yaw: at.yaw } };
   }
   if (placeId.startsWith("tower:")) {
     // A tower on the island: the middle of its entrance plaza, facing its doors.

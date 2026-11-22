@@ -13,7 +13,7 @@ from typing import Any
 from . import jobs, motion, notes, registry, rules, studio
 from .design.tools import TOOLS as _DESIGN_TOOLS
 from .engine.refusal import Refusal
-from .models import ITEM_KINDS, Format, Item, wire
+from .models import ITEM_KINDS, Format, Item, members, wire
 from .service import DepartmentService, KitError, NotFound
 from .tool_table import Run, Tool, _schema
 
@@ -129,13 +129,13 @@ async def _assign(svc: DepartmentService, agent_id: str, args: dict) -> dict:
     who = next(
         (
             (rid, spec)
-            for rid, spec in zip(dept.residentIds, kind.residents, strict=False)
+            for rid, spec in members(dept, kind)
             if want in (spec.name.lower(), spec.title.lower())
         ),
         None,
     )
     if who is None:
-        names = ", ".join(f"{s.name} ({s.title})" for s in kind.residents)
+        names = ", ".join(f"{s.name} ({s.title})" for _, s in members(dept, kind))
         raise KitError(f"There is no resident called {want!r}. The studio has {names}.")
     rid, spec = who
     if rid == agent_id:

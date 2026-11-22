@@ -4,13 +4,15 @@
 // DOM or stores, so it runs in tests.
 
 import type { Activity } from "../../agents/types";
+import { type ScheduleHeader, scheduleMessage } from "../../schedules/scheduleHeader";
 
 export type ChatItem =
   | { kind: "message"; ts: number; message: { id: string; role: "user" | "agent"; text: string; streaming: boolean; ts: number } }
   | { kind: "activity"; ts: number; activity: Activity };
 
 export type Block =
-  | { kind: "user"; id: string; text: string; ts: number }
+  /** `schedule`: sent by a schedule on its timing (then `text` is the message without its header). */
+  | { kind: "user"; id: string; text: string; ts: number; schedule?: ScheduleHeader }
   | { kind: "reply"; id: string; text: string; streaming: boolean; ts: number }
   /** A run of steps between two messages. `running`: one of them is still going. */
   | { kind: "steps"; id: string; steps: Activity[]; running: boolean; failed: number };
@@ -20,24 +22,39 @@ export type Plan = { entries: PlanEntry[]; done: number };
 
 const live = (a: Activity) => a.status === "running" || a.status === "pending";
 
+/**
+ * What the chat shows under a reply once it is done (the user's answer style). Live steps always
+ * show, and so does a step that failed: it says why a message got no answer.
+ */
+export type ChatDisplay = { steps: boolean; thinking: boolean };
+const SHOW_ALL: ChatDisplay = { steps: true, thinking: true };
+
 /** Messages and steps as blocks. Plans are left out (see `latestPlan`); empty replies too. */
-export function blocks(items: readonly ChatItem[]): Block[] {
+export function blocks(items: readonly ChatItem[], display: ChatDisplay = SHOW_ALL): Block[] {
   const out: Block[] = [];
   let run: Activity[] = [];
   const flush = () => {
     if (run.length === 0) return;
-    out.push({ kind: "steps", id: `steps-${run[0].id}`, steps: run, running: run.some(live), failed: run.filter((a) => a.status === "failed").length });
+    const running = run.some(live);
+    const kept = running || display.steps ? run : run.filter((a) => a.status === "failed");
+    if (kept.length > 0) out.push({ kind: "steps", id: `steps-${run[0].id}`, steps: kept, running, failed: kept.filter((a) => a.status === "failed").length });
     run = [];
   };
   for (const item of items) {
     if (item.kind === "activity") {
-      if (item.activity.kind !== "plan") run.push(item.activity);
+      const a = item.activity;
+      if (a.kind === "plan") continue;
+      if (a.kind === "thought" && !display.thinking && !live(a)) continue;
+      run.push(a);
       continue;
     }
     const m = item.message;
     if (m.role === "agent" && !m.text.trim() && !m.streaming) continue;
     flush();
-    out.push(m.role === "user" ? { kind: "user", id: m.id, text: m.text, ts: m.ts } : { kind: "reply", id: m.id, text: m.text, streaming: m.streaming, ts: m.ts });
+    if (m.role === "user") {
+      const sent = scheduleMessage(m.text);
+      out.push(sent ? { kind: "user", id: m.id, text: sent.text, ts: m.ts, schedule: sent.schedule } : { kind: "user", id: m.id, text: m.text, ts: m.ts });
+    } else out.push({ kind: "reply", id: m.id, text: m.text, streaming: m.streaming, ts: m.ts });
   }
   flush();
   return out;

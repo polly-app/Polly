@@ -198,3 +198,21 @@ export function findSpawn(): Spawn {
   const [x, z] = lotPoint(hq, 0, hq.d / 2 + 8);
   return { x, z, yaw: Math.atan2(x - hq.x, z - hq.z) };
 }
+
+/** How far out from the HQ's centre the plaza place is, along the front door's axis, metres. */
+export const PLAZA_PLACE_DISTANCE = 38;
+
+/**
+ * The plaza as a place (the map's Plaza pin, and where going there puts the player): out on the
+ * main path straight in front of the doors, past the ring path, facing the HQ. Steps in toward
+ * the doors until it finds paving at plaza height.
+ */
+export function plazaPlace(): Spawn {
+  const hq = LOTS[0];
+  for (let d = PLAZA_PLACE_DISTANCE; d >= hq.d / 2 + 8; d -= 0.5) {
+    const [x, z] = lotPoint(hq, 0, d);
+    if (isWalkable(x, z) && Math.abs(surfaceHeight(x, z) - PLAZA_HEIGHT) <= 0.5) return { x, z, yaw: Math.atan2(hq.x - x, hq.z - z) };
+  }
+  const spawn = findSpawn();
+  return { ...spawn, yaw: Math.atan2(hq.x - spawn.x, hq.z - spawn.z) };
+}

@@ -728,3 +728,30 @@ tbody:last-child .apps-person:last-child td {
   border-radius: 14px;
   font-size: 19px;
 }
+
+/* An app with no mark yet: its letters on its brand colour, filling the tile. */
+.apps-mono {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  border-radius: inherit;
+  color: #fff;
+  font-weight: 700;
+  font-size: 0.72em;
+  letter-spacing: -0.02em;
+}
+.apps-icon:has(.apps-mono) {
+  position: relative;
+}
+.apps-icon[data-size="xs"] {
+  width: 22px;
+  height: 22px;
+  border-radius: 7px;
+  font-size: 11px;
+}
+.apps-icon[data-size="xs"] svg,
+.apps-icon[data-size="xs"] img {
+  width: 14px;
+  height: 14px;
+}

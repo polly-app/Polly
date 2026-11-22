@@ -60,6 +60,8 @@ export function readEvent(e: Wire): HubEvent | null {
     }
     case "approval.requested":
       return { type: "approval.requested", approval: readApproval((e.approval ?? {}) as Wire) };
+    case "memory.updated":
+      return { type: "memory.updated", scope: str(e.scope) };
     case "approval.resolved":
       return { type: "approval.resolved", approvalId: str(e.approvalId, str(e.id)), decision: str(e.decision) };
     default:

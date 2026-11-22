@@ -251,6 +251,13 @@ class DepartmentSettings(BaseModel):
     formats: list[Format] = Field(default_factory=default_formats)
 
 
+class ExtraResident(BaseModel):
+    """A resident hired into a building on top of its kind's own, with the spec it works by."""
+
+    agentId: str
+    spec: ResidentSpec
+
+
 class Department(BaseModel):
     id: str = Field(default_factory=lambda: new_id("dept"))
     kindId: str
@@ -258,6 +265,8 @@ class Department(BaseModel):
     name: str
     status: DepartmentStatus = "starting"
     residentIds: list[str] = Field(default_factory=list)
+    # Residents the user hired into the building from the marketplace, after the kind's own.
+    extraResidents: list["ExtraResident"] = Field(default_factory=list)
     # The grants this department added for its residents (removed with it).
     grantIds: list[str] = Field(default_factory=list)
     settings: DepartmentSettings = Field(default_factory=DepartmentSettings)
@@ -402,3 +411,14 @@ def wire(model: BaseModel) -> dict:
 
 
 DepartmentKind.model_rebuild()
+
+
+def members(dept: Department, kind: DepartmentKind) -> list[tuple[str, ResidentSpec]]:
+    """Every resident of a building with its spec: the kind's own (by position), then the ones
+    the user hired into it."""
+    own = list(zip(dept.residentIds, kind.residents, strict=False))
+    return own + [(e.agentId, e.spec) for e in dept.extraResidents]
+
+
+def resident_ids(dept: Department) -> list[str]:
+    return [*dept.residentIds, *(e.agentId for e in dept.extraResidents)]

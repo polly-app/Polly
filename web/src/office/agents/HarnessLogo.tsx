@@ -35,7 +35,14 @@ export function HarnessLogo({ id, name, size = 18 }: { id: string; name: string;
     );
   }
   if (logo.kind === "mono") {
-    return <span className="harness-logo is-mono" style={{ ...style, "--logo": `url("${src(logo.file)}")` } as CSSProperties} aria-hidden />;
+    // The mask is set inline: a relative url() inside a CSS variable resolves against the
+    // stylesheet's address, not the page's, and the logo would not be found.
+    const mask = `url("${src(logo.file)}")`;
+    return (
+      <span className="harness-logo is-mono" style={style} aria-hidden>
+        <span className="harness-logo-mask" style={{ maskImage: mask, WebkitMaskImage: mask }} />
+      </span>
+    );
   }
   return (
     <span className={`harness-logo is-${logo.kind}`} style={style} aria-hidden>

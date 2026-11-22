@@ -1,0 +1,37 @@
+/* Live screen HTML in the world (ScreenHtml.tsx). The layer sits under the 3D canvas; a screen's
+   HTML is seen only through the clear hole its plane cuts in the canvas. Nothing here takes the
+   mouse: the world keeps it, and F opens the full-screen view as before. */
+
+.world-screens {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  contain: strict;
+}
+
+.world-screen {
+  position: absolute;
+  top: 0;
+  left: 0;
+  overflow: hidden;
+  transform-origin: 0 0;
+  visibility: hidden;
+  pointer-events: none;
+  user-select: none;
+  /* Text drawn from its outlines at every size the screen takes, never a cached small bitmap. */
+  text-rendering: geometricPrecision;
+  -webkit-font-smoothing: antialiased;
+}
+
+.world-screen[data-up] {
+  visibility: visible;
+}
+
+/* Laid out once at its own size; scaled (never zoomed) into the box, so steps move nothing. */
+.world-screen-content {
+  position: absolute;
+  top: 0;
+  left: 0;
+  transform-origin: 0 0;
+}

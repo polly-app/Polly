@@ -5,7 +5,7 @@
 //
 // Budget (see the design): a dressing at most 3k triangles; all vacancy signs together at most 3k.
 
-import { type BufferGeometry, Color } from "three";
+import { BufferGeometry, Color, Float32BufferAttribute } from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { brand } from "../../../shared/brand";
 import { TOWER_LOBBY_LIFT, type TowerEntrance } from "../../interior/building";
@@ -24,8 +24,12 @@ export const ACCENT: Record<Accent, Color> = {
   yellow: new Color(brand.yellow),
 };
 
-const WOOD = new Color("#c99a62");
-const GRAPHITE = new Color("#2a2a30");
+// A pencil's own materials: cedar where it is sharpened, graphite, a pink eraser, a brass ferrule.
+const CEDAR = new Color("#d8b083");
+const GRAPHITE = new Color("#34363c");
+const ERASER = new Color("#e59a94");
+const BRASS = new Color("#b99a5b");
+const BRASS_DARK = new Color("#8f7542");
 // Self-lit: values above 1 stay bright through tone mapping (as COL.lamp).
 const WARM = new Color(1.5, 1.25, 0.9);
 
@@ -103,23 +107,107 @@ function totem(k: Kit, lot: Lot, accent: Color) {
   });
 }
 
-/** The studio's landmark: a giant pencil standing on its end, leaning a little (about 10 m). */
+// The studio's landmark: a giant pencil standing upright on its eraser on a stone plinth, made to
+// a real pencil's proportions (about 18 times as long as it is wide). A six-sided painted body;
+// a brass ferrule crimped in two bands of rings; a pink eraser; and a sharpened end where the cone
+// cuts through the flats, so the paint ends in six scallops over a cedar cone and a graphite tip.
+
+/** Sizes in metres. R is the body's radius to a corner of the hexagon. */
+export const PENCIL = { R: 0.36, eraser: 0.42, ferrule: 0.72, body: 8.4, cone: 1.9, lead: 0.1, plinth: 0.85 } as const;
+
+type Tri = { p: number[]; n: number[] };
+
+/** Non-indexed geometry from triangles with their normals. */
+function triangles(list: Tri[]): BufferGeometry {
+  const g = new BufferGeometry();
+  g.setAttribute("position", new Float32BufferAttribute(list.flatMap((t) => t.p), 3));
+  g.setAttribute("normal", new Float32BufferAttribute(list.flatMap((t) => t.n), 3));
+  return g;
+}
+
+/**
+ * The painted body and the sharpened end, standing on y = 0 with its axis on y. The cone has its
+ * base (radius R) at the top of the body and its apex at `cone` above; where it meets the flats the
+ * paint ends higher at each flat's middle than at the corners, as on a real sharpened pencil.
+ */
+export function pencilParts(): { paint: BufferGeometry; wood: BufferGeometry; lead: BufferGeometry } {
+  const { R, body: Y0, cone: L, lead: rg } = PENCIL;
+  const apothem = R * Math.cos(Math.PI / 6);
+  const STEPS = 6; // samples along each flat
+  const paint: Tri[] = [];
+  const wood: Tri[] = [];
+  const lead: Tri[] = [];
+  // Where the cone's radius has shrunk to r.
+  const yAt = (r: number) => Y0 + L * (1 - r / R);
+  const yLead = yAt(rg);
+  const coneN = (x: number, z: number) => {
+    const len = Math.hypot(x, z) || 1;
+    const n = [x / len, R / L, z / len];
+    const m = Math.hypot(n[0], n[1], n[2]);
+    return n.map((v) => v / m);
+  };
+  for (let f = 0; f < 6; f++) {
+    const a = (f / 6) * Math.PI * 2;
+    const nx = Math.cos(a);
+    const nz = Math.sin(a);
+    // Points along the flat, from one corner to the next.
+    const pts = Array.from({ length: STEPS + 1 }, (_, i) => {
+      const s = (i / STEPS) * 2 - 1;
+      const x = apothem * nx - s * (R / 2) * nz;
+      const z = apothem * nz + s * (R / 2) * nx;
+      return { x, z, y: yAt(Math.hypot(x, z)) };
+    });
+    const flatN = [nx, 0, nz];
+    for (let i = 0; i < STEPS; i++) {
+      const p0 = pts[i];
+      const p1 = pts[i + 1];
+      // The flat, from the ferrule up to where the cone cuts it.
+      paint.push({ p: [p0.x, 0, p0.z, p1.x, 0, p1.z, p1.x, p1.y, p1.z], n: [...flatN, ...flatN, ...flatN] });
+      paint.push({ p: [p0.x, 0, p0.z, p1.x, p1.y, p1.z, p0.x, p0.y, p0.z], n: [...flatN, ...flatN, ...flatN] });
+      // The cedar cone, from that edge to the graphite (straight lines towards the apex).
+      const q0 = [(p0.x * rg) / Math.hypot(p0.x, p0.z), yLead, (p0.z * rg) / Math.hypot(p0.x, p0.z)];
+      const q1 = [(p1.x * rg) / Math.hypot(p1.x, p1.z), yLead, (p1.z * rg) / Math.hypot(p1.x, p1.z)];
+      const n0 = coneN(p0.x, p0.z);
+      const n1 = coneN(p1.x, p1.z);
+      wood.push({ p: [p0.x, p0.y, p0.z, p1.x, p1.y, p1.z, q1[0], q1[1], q1[2]], n: [...n0, ...n1, ...n1] });
+      wood.push({ p: [p0.x, p0.y, p0.z, q1[0], q1[1], q1[2], q0[0], q0[1], q0[2]], n: [...n0, ...n1, ...n0] });
+      // The graphite: the rest of the cone, to a point worn a little round.
+      const tip = Y0 + L * 0.985;
+      const t = 0.012 / rg;
+      lead.push({ p: [q0[0], q0[1], q0[2], q1[0], q1[1], q1[2], q1[0] * t, tip, q1[2] * t], n: [...n0, ...n1, ...n1] });
+      lead.push({ p: [q0[0], q0[1], q0[2], q1[0] * t, tip, q1[2] * t, q0[0] * t, tip, q0[2] * t], n: [...n0, ...n1, ...n0] });
+      lead.push({ p: [q0[0] * t, tip, q0[2] * t, q1[0] * t, tip, q1[2] * t, 0, tip + 0.004, 0], n: [0, 1, 0, 0, 1, 0, 0, 1, 0] });
+    }
+  }
+  // Wound so the faces look outwards (three.js culls back faces).
+  const out = (list: Tri[]) => list.map((t) => ({ p: [...t.p.slice(0, 3), ...t.p.slice(6, 9), ...t.p.slice(3, 6)], n: [...t.n.slice(0, 3), ...t.n.slice(6, 9), ...t.n.slice(3, 6)] }));
+  return { paint: triangles(out(paint)), wood: triangles(out(wood)), lead: triangles(out(lead)) };
+}
+
 function pencil(k: Kit, lot: Lot, accent: Color) {
   const s = landmarkSpot(lot);
-  const u = 1.5; // scale of the whole pencil
-  k.rbox(s.x, 0, s.z, 2.5, 0.45, 2.5, 0.1, COL.graniteDark);
-  k.at(s.x, 0.45, s.z, 0.6, () => {
-    const lean = 0.12;
-    const up = (y: number) => [Math.sin(lean) * y * u, Math.cos(lean) * y * u] as const;
-    const [o1, y1] = up(0.5);
-    k.cyl(0, 0, 0, 0.42 * u, 0.42 * u, 0.5 * u, ACCENT.lilac, 8, { rx: lean }); // eraser
-    k.cyl(0, y1, o1, 0.44 * u, 0.44 * u, 0.45 * u, COL.aluminium, 8, { rx: lean }); // ferrule
-    const [o2, y2] = up(0.95);
-    k.cyl(0, y2, o2, 0.42 * u, 0.42 * u, 4.6 * u, accent, 6, { rx: lean }); // body
-    const [o3, y3] = up(5.55);
-    k.cyl(0, y3, o3, 0.06 * u, 0.42 * u, 1.2 * u, WOOD, 6, { rx: lean }); // sharpened wood
-    const [o4, y4] = up(6.45);
-    k.cyl(0, y4, o4, 0.0, 0.15 * u, 0.32 * u, GRAPHITE, 6, { rx: lean }); // lead
+  const { R, eraser, ferrule, plinth } = PENCIL;
+  // A two-step plinth: a dark granite slab, a lighter block, a plaque in the accent on its front.
+  k.rbox(s.x, 0, s.z, 2.5, 0.28, 2.5, 0.06, COL.graniteDark);
+  k.rbox(s.x, 0.28, s.z, 1.6, plinth - 0.28, 1.6, 0.05, COL.granite);
+  k.box(s.x, 0.42, s.z + 0.8, 0.9, 0.26, 0.03, COL.dark);
+  k.box(s.x, 0.44, s.z + 0.816, 0.7, 0.03, 0.01, accent);
+  k.at(s.x, plinth, s.z, 0.35, () => {
+    // The eraser, a little narrower than the ferrule, its top edge softened.
+    k.cyl(0, 0, 0, R * 0.86, R * 0.86, eraser - 0.04, ERASER, 24);
+    k.cyl(0, eraser - 0.04, 0, R * 0.82, R * 0.86, 0.04, ERASER, 24);
+    // The ferrule: a brass sleeve round the body's corners, with two bands of crimped rings and a
+    // plain middle.
+    const f0 = eraser;
+    k.cyl(0, f0, 0, R * 1.03, R * 1.03, ferrule, BRASS, 24);
+    for (const band of [f0 + 0.08, f0 + ferrule - 0.26])
+      for (let i = 0; i < 3; i++) k.cyl(0, band + i * 0.07, 0, R * 1.07, R * 1.07, 0.03, BRASS_DARK, 24, { open: true });
+    // The painted body and its sharpened end, rising out of the ferrule.
+    const parts = pencilParts();
+    const base = f0 + ferrule - 0.06;
+    k.shape(parts.paint, 0, base, 0, accent);
+    k.shape(parts.wood, 0, base, 0, CEDAR);
+    k.shape(parts.lead, 0, base, 0, GRAPHITE);
   });
 }
 

@@ -50,10 +50,11 @@ describe("tablet keys", () => {
   it("numbers switch tabs, but not while typing; Option+number always does", () => {
     expect(key("Digit1", { open: true }).action).toEqual({ kind: "tab", tab: "home" });
     expect(key("Digit3", { open: true }).action).toEqual({ kind: "tab", tab: "needs" });
-    expect(key("Digit7", { open: true }).action).toEqual({ kind: "tab", tab: "settings" });
+    expect(key("Digit7", { open: true }).action).toEqual({ kind: "tab", tab: "market" });
+    expect(key("Digit8", { open: true }).action).toEqual({ kind: "tab", tab: "settings" });
     expect(key("Digit2", { open: true, editable: true }).handled).toBe(false);
     expect(key("Digit4", { open: true, editable: true, alt: true }).action).toEqual({ kind: "tab", tab: "chief" });
-    expect(key("Digit8", { open: true }).handled).toBe(false);
+    expect(key("Digit9", { open: true }).handled).toBe(false);
   });
 
   it("Needs you is answerable with the keyboard alone", () => {

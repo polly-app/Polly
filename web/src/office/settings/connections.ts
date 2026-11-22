@@ -75,7 +75,8 @@ export const APP_NAMES: readonly [string, string][] = [
 /**
  * Brand marks in `public/logos/`. Gmail, Notion, Slack, Drive and Composio come from slice-ai's
  * Mac app; Linear (recoloured to its brand #5E6AD2), Gemini and Daytona from logos.composio.dev;
- * Google Cloud from Google's product icons (gstatic). A missing mark shows a glyph or a letter.
+ * Google Cloud from Google's product icons (gstatic). The marketplace's other apps (Outlook to Exa)
+ * from logos.composio.dev, by toolkit slug. A missing mark shows a glyph or a letter.
  */
 export const LOGOS: Readonly<Record<string, string>> = {
   gmail: "./logos/gmail.png",
@@ -87,15 +88,55 @@ export const LOGOS: Readonly<Record<string, string>> = {
   gemini: "./logos/gemini.svg",
   googlecloud: "./logos/googlecloud.png",
   daytona: "./logos/daytona.svg",
+  outlook: "./logos/outlook.svg",
+  googlecalendar: "./logos/googlecalendar.svg",
+  calendly: "./logos/calendly.svg",
+  googlemeet: "./logos/googlemeet.svg",
+  zoom: "./logos/zoom.svg",
+  googledocs: "./logos/googledocs.svg",
+  googlesheets: "./logos/googlesheets.svg",
+  airtable: "./logos/airtable.svg",
+  googletasks: "./logos/googletasks.svg",
+  todoist: "./logos/todoist.svg",
+  trello: "./logos/trello.svg",
+  asana: "./logos/asana.svg",
+  jira: "./logos/jira.svg",
+  github: "./logos/github.svg",
+  sentry: "./logos/sentry.svg",
+  supabase: "./logos/supabase.svg",
+  figma: "./logos/figma.svg",
+  canva: "./logos/canva.svg",
+  youtube: "./logos/youtube.svg",
+  spotify: "./logos/spotify.svg",
+  twitter: "./logos/twitter.svg",
+  linkedin: "./logos/linkedin.svg",
+  reddit: "./logos/reddit.svg",
+  discord: "./logos/discord.svg",
+  hubspot: "./logos/hubspot.svg",
+  ynab: "./logos/ynab.svg",
+  yelp: "./logos/yelp.svg",
+  accu_weather: "./logos/accu_weather.svg",
+  composio_search: "./logos/composio_search.svg",
+  exa: "./logos/exa.svg",
 };
 
-export type ServiceId = "harnesses" | "voice" | "computers" | "signins";
+export type ServiceId = "harnesses" | "answers" | "voice" | "computers" | "signins";
 
-export const SERVICES: readonly { id: ServiceId; name: string; blurb: string }[] = [
-  { id: "harnesses", name: "Agent harnesses", blurb: "The coding agents your staff run on: Claude Code, Codex, Kiro and others" },
+type Service = { id: ServiceId; name: string; blurb: string };
+
+/** How every agent runs and answers: the office's one harness, and the answer style. */
+export const AGENT_SETTINGS: readonly Service[] = [
+  { id: "harnesses", name: "Agent harness", blurb: "The coding agent every agent runs on, how it signs in, and its model and effort" },
+  { id: "answers", name: "How agents answer", blurb: "Simple or technical words, short or detailed replies, and what the chat shows" },
+];
+
+export const SERVICES: readonly Service[] = [
   { id: "voice", name: "Voice", blurb: "Talk with your agents out loud, in real time" },
   { id: "computers", name: "Computers", blurb: "A private computer for each agent, with a browser you can watch and take over" },
   { id: "signins", name: "App sign-ins", blurb: "Links your apps, so Polly never sees a password or token" },
 ];
+
+/** Every setting with a side panel of its own. */
+export const ALL_SERVICES: readonly Service[] = [...AGENT_SETTINGS, ...SERVICES];
 
 export const ABILITY_LABEL: Record<ActionClass, string> = { read: "Reads", write: "Once you allow it", ask: "Asks every time" };

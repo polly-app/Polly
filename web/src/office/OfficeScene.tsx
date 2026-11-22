@@ -27,6 +27,7 @@ import { TeamsPanel } from "./teams/TeamsPanel";
 import { DepartmentHint } from "./departments/DepartmentHint";
 import { DepartmentsWorld } from "./departments/world/DepartmentsWorld";
 import { useAdaptiveDpr } from "./perf/dprStore";
+import { WorldScreenLayer } from "./worldScreen/layer";
 import { PerfProbe } from "./perf/PerfProbe";
 import { PerfRoot } from "./perf/PerfRoot";
 import { EXPOSURE, TONE_MAPPING } from "./world/grade";
@@ -205,6 +206,8 @@ export function OfficeScene() {
   }, []);
   return (
     <div style={{ position: "relative", width: "100%", height: "100%" }}>
+      {/* Live screen HTML, under the canvas: seen through the holes the screens cut in it. */}
+      <WorldScreenLayer />
       <Canvas
         onCreated={({ gl }) => {
           // The HQ's materials clip against the Dollhouse cut plane.
