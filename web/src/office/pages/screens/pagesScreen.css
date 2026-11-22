@@ -1,0 +1,99 @@
+/* A Pages screen as live HTML (PagesScreenHtml.tsx). Sizes and places are the picture's
+   (pagesPicture.ts) on its 1600 x 900 grid, set inline from the same numbers; colours come in as
+   --pgs-* variables. */
+
+.pgs {
+  position: relative;
+  overflow: hidden;
+  box-sizing: border-box;
+  background: var(--pgs-bg);
+  color: var(--pgs-text);
+  font: 500 32px/1 "Urbanist", -apple-system, system-ui, sans-serif;
+}
+.pgs *,
+.pgs *::before {
+  box-sizing: border-box;
+}
+.pgs p,
+.pgs h2 {
+  margin: 0;
+}
+
+.pgs-head {
+  position: absolute;
+  display: flex;
+  align-items: flex-start;
+  gap: 22px;
+}
+.pgs-head h2 {
+  font-weight: 700;
+  line-height: 60px;
+}
+.pgs-mark {
+  position: relative;
+  flex: none;
+  background: var(--pgs-accent);
+}
+.pgs-mark i {
+  position: absolute;
+  left: 9px;
+  height: 4px;
+  background: var(--pgs-bg);
+}
+.pgs-note {
+  margin-left: auto;
+  padding-top: 20px;
+  color: var(--pgs-muted);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.pgs-card {
+  position: absolute;
+  background: var(--pgs-panel);
+}
+.pgs-card i,
+.pgs-chart {
+  position: absolute;
+  display: block;
+}
+.pgs-bar {
+  border-radius: 9px;
+  background: var(--pgs-line);
+}
+.pgs-col {
+  border-radius: 6px;
+  background: var(--pgs-line);
+}
+.pgs-dot {
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  background: var(--pgs-line);
+}
+.pgs-chart svg {
+  display: block;
+  overflow: visible;
+}
+.pgs-chart polyline {
+  fill: none;
+  stroke: var(--pgs-line);
+  stroke-width: 6;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
+.pgs-empty,
+.pgs-line {
+  position: absolute;
+  white-space: nowrap;
+}
+.pgs-empty {
+  font-weight: 700;
+  line-height: 1;
+}
+.pgs-line {
+  color: var(--pgs-muted);
+  font-weight: 500;
+  line-height: 1;
+}
