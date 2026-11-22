@@ -23,6 +23,7 @@ from .marketplace import wiring as marketplace
 from .memory import wiring as memory
 from .sandboxes import wiring as computers
 from .schedules import wiring as schedules
+from .spaces import wiring as spaces
 from .teams import wiring as teams
 
 log = logging.getLogger(__name__)
@@ -91,6 +92,8 @@ department_service = departments.install(app, require_token, agents, token=setti
 schedule_service = schedules.install(app, require_token, agents, token=settings.token)
 # Memory: each agent's own and the office's, read at the start of every session.
 memory.install(app, require_token, agents, token=settings.token)
+# Spaces: an interactive page per agent and per team or department, kept by the agents.
+spaces.install(app, require_token, agents, token=settings.token)
 # The marketplace: ready-made agents, hired with their apps, schedules and studio seat.
 marketplace.install(app, require_token, agents)
 

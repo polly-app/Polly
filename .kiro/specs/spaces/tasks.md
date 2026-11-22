@@ -9,16 +9,16 @@ Spaces: an interactive page per agent and per team or department, kept by the ag
 - [x] 1. Rename the Pages screens to space screens
   - [x] 1.1 `spaceScreens`, ids `L{level}-S{n}`, `office/spaces/screens/`, the `space-screens` spec, steering
     - _Requirements: 1.1, 1.2_
-- [ ] 2. Backend
-  - [ ] 2.1 `spaces/` models, extraction, store, service, events
+- [x] 2. Backend
+  - [x] 2.1 `spaces/` models, extraction, store, service, events
     - _Requirements: 2.1, 2.5, 2.6, 2.7, 2.9_
-  - [ ] 2.2 Tools, tool server, routes, wiring (auto-approve, preamble, removal)
+  - [x] 2.2 Tools, tool server, routes, wiring (auto-approve, preamble, removal)
     - _Requirements: 2.2, 2.3, 2.4, 2.8_
-  - [ ] 2.3 Screen choices
+  - [x] 2.3 Screen choices
     - _Requirements: 5.6_
-  - [ ] 2.4 Practice agent makes and changes its space
+  - [x] 2.4 Practice agent makes and changes its space
     - _Requirements: 2.10_
-  - [ ] 2.5 `tests/test_spaces.py`, `ruff check`
+  - [x] 2.5 `tests/test_spaces.py`, `ruff check`
     - _Requirements: 6.2, 6.3_
 - [ ] 3. Web core
   - [ ] 3.1 Types, store, events, demo routes and demo spaces
