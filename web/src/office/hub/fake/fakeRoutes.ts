@@ -6,6 +6,7 @@ import type { App, Grant, Level } from "../../apps/types";
 import rawCatalog from "../../marketplace/catalog.json";
 import type { Catalog, Hire, Hired } from "../../marketplace/types";
 import type { Entry, Memory, Source } from "../../memory/types";
+import type { FakeSpaces } from "../../spaces/fake/fakeSpaces";
 import type { Agent, AgentPatch } from "../contract";
 
 const CATALOG = rawCatalog as unknown as Catalog;
@@ -33,6 +34,8 @@ type Deps = {
   remove(id: string): void;
   emit(e: { type: "agent.created"; agent: Agent } | { type: "memory.updated"; scope: string }): void;
   uid(prefix: string): string;
+  /** The demo's spaces (office/spaces/fake). */
+  spaces: FakeSpaces;
 };
 
 export function createFakeRoutes(d: Deps) {
@@ -102,6 +105,11 @@ export function createFakeRoutes(d: Deps) {
     const parts = route.split("/").filter(Boolean).map(decodeURIComponent);
     const answer = (value: unknown) => value as T;
 
+    if (parts[0] === "spaces" || parts[0] === "space-screens") {
+      const out = d.spaces.request(method, parts, body);
+      if (out !== undefined) return answer(out);
+    }
+
     if (parts[0] === "marketplace") {
       if (method === "GET" && parts.length === 1) return answer({ templates: CATALOG.templates, categories: CATALOG.categories });
       if (method === "GET" && parts[1] === "hired") {
@@ -123,6 +131,8 @@ export function createFakeRoutes(d: Deps) {
         if (agent.role === "chief") throw new FakeError("The Chief of Staff stays.");
         d.remove(agent.id);
         memory.delete(agent.id);
+        // Its space goes with it, as in the backend.
+        if (d.spaces.get(agent.id)) d.spaces.request("DELETE", ["spaces", agent.id], undefined);
         logOffice(`${agent.name} left the office.`);
         return answer(null);
       }

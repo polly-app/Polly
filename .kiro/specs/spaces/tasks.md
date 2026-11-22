@@ -20,12 +20,12 @@ Spaces: an interactive page per agent and per team or department, kept by the ag
     - _Requirements: 2.10_
   - [x] 2.5 `tests/test_spaces.py`, `ruff check`
     - _Requirements: 6.2, 6.3_
-- [ ] 3. Web core
-  - [ ] 3.1 Types, store, events, demo routes and demo spaces
+- [x] 3. Web core
+  - [x] 3.1 Types, store, events, demo routes and demo spaces
     - _Requirements: 6.1_
-  - [ ] 3.2 Space document, kit (styles, charts, state), frame and its messages
+  - [x] 3.2 Space document, kit (styles, charts, state), frame and its messages
     - _Requirements: 3.1, 3.2, 3.3, 3.4, 3.5, 4.7_
-  - [ ] 3.3 Tests for the document, messages
+  - [x] 3.3 Tests for the document, messages
     - _Requirements: 6.2_
 - [ ] 4. Tablet
   - [ ] 4.1 Space page (owner, ask line, empty state, Esc)

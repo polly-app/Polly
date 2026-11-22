@@ -5,6 +5,8 @@
 import type { Agent, Approval, ChatMessage, HubEvent, HubSource, VoiceSettings } from "../contract";
 import rawCatalog from "../../marketplace/catalog.json";
 import type { Catalog, Hired } from "../../marketplace/types";
+import { demoBoard } from "../../spaces/fake/demoPages";
+import { createFakeSpaces } from "../../spaces/fake/fakeSpaces";
 import { createFakeRoutes } from "./fakeRoutes";
 
 const CATALOG = rawCatalog as unknown as Catalog;
@@ -21,6 +23,22 @@ export function createFakeSource(speed = 1): HubSource {
   const approvals = new Map<string, { approval: Approval; done(decision: string, text?: string): void }>();
   let emit: (e: HubEvent) => void = () => undefined;
   let voice: VoiceSettings = { hasKey: false, source: null, model: "gemini-3.1-flash-live-preview", voiceName: "Aoede" };
+  const spaces = createFakeSpaces((e) => emit(e));
+  /** Asked for a space, a dashboard, a tracker or a report: the demo's agents make or change theirs. */
+  const spaceTurn = async (agent: Agent, text: string) => {
+    const mine = spaces.get(agent.id);
+    if (!mine) {
+      spaces.write(agent.id, "agent", demoBoard(agent.role === "chief" ? "Chief" : agent.name, text, 1), agent.id, { note: "Made my board." });
+      await say(agent.id, "I made my space: a board with two numbers and a chart. Open it with the Space button above, and ask me for changes here.");
+      return;
+    }
+    const count = Number(/data-stat="Requests">(\d+)</.exec(mine.html)?.[1] ?? "0") + 1;
+    const safe = text.replace(/[<>&"]/g, (c) => ({ "<": "&lt;", ">": "&gt;", "&": "&amp;", '"': "&quot;" })[c] ?? c);
+    let html = mine.html.replace(/data-stat="Requests">\d+</, `data-stat="Requests">${count}<`).replace(/<p class="muted" id="last">[^<]*<\/p>/, `<p class="muted" id="last">Last asked: ${safe}</p>`);
+    if (html === mine.html) html = mine.html.replace(/<\/h1>/, `</h1>\n<p class="muted" id="last">Last asked: ${safe}</p>`);
+    spaces.write(agent.id, "agent", html, agent.id, { note: `Took in request ${count}.` });
+    await say(agent.id, "Done. I changed my space with what you asked; it is in the card below.");
+  };
 
   const add = (a: Partial<Agent> & { id: string; name: string }): Agent => {
     const agent: Agent = { appearance: "", harness: "", instructions: "", role: "member", teamId: null, desk: { level: 1, index: agents.size }, state: "idle", currentTask: "", ...a };
@@ -65,7 +83,9 @@ export function createFakeSource(speed = 1): HubSource {
   const turn = async (agent: Agent, text: string) => {
     patch(agent.id, { state: "working", currentTask: text.slice(0, 120) });
     await wait(400 * speed);
-    if (agent.role === "chief") {
+    if (/\b(space|dashboard|tracker|report|board)\b/i.test(text) && !/\bhire\b/i.test(text)) {
+      await spaceTurn(agent, text);
+    } else if (agent.role === "chief") {
       const hire = /\bhire\b(?: me)?(?: an?| the)?\s+([a-z][a-z -]{2,40})/i.exec(text);
       if (hire) {
         // A marketplace agent when one fits ("hire me a trip planner"), else someone new.
@@ -107,6 +127,7 @@ export function createFakeSource(speed = 1): HubSource {
     },
     emit: (e) => emit(e),
     uid,
+    spaces,
   });
 
   return {

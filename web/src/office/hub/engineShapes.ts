@@ -1,5 +1,6 @@
 // Pure: no React, no network, no bridge.
 
+import { readScreens, readSpaceMeta } from "../spaces/wire";
 import type { Approval, ApprovalOption, ChatMessage, HubEvent } from "./contract";
 
 // The agent engine's wire shapes, read into the tablet's own. Each reader accepts both, so the
@@ -71,6 +72,15 @@ export function readEvent(e: Wire): HubEvent | null {
       return { type: "approval.requested", approval: readApproval((e.approval ?? {}) as Wire) };
     case "memory.updated":
       return { type: "memory.updated", scope: str(e.scope) };
+    case "space.updated": {
+      const space = readSpaceMeta(e.space);
+      return space ? { type: "space.updated", space } : null;
+    }
+    case "space.state":
+    case "space.removed":
+      return typeof e.id === "string" ? { type: e.type, id: e.id } : null;
+    case "space.screens":
+      return { type: "space.screens", screens: readScreens(e.screens) };
     case "approval.resolved":
       return { type: "approval.resolved", approvalId: str(e.approvalId, str(e.id)), decision: str(e.decision) };
     default:
