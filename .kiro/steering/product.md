@@ -2,7 +2,7 @@
 
 Polly is a macOS app. It shows a 3D island with an HQ tower where the user's own AI coding agents work as staff. The user walks around as an avatar and runs the company from a tablet.
 
-## What is built (as of 2026-11-18)
+## What is built (as of 2026-11-23)
 
 | Area | What works |
 | --- | --- |
@@ -10,13 +10,14 @@ Polly is a macOS app. It shows a 3D island with an HQ tower where the user's own
 | Harnesses | Kiro CLI, Claude Code, Codex CLI, Gemini CLI, OpenCode, Goose, Hermes Agent (`harnesses.py`). A "Practice agent" (`POLLY_PRACTICE_HARNESS=1`) acts out turns with no account. OpenClaw is left out on purpose: its ACP bridge cannot take the tools Polly gives each agent |
 | Chief of Staff | An agent that runs the staff for the user, with its own tools. Chat in the tablet, or talk to it by voice (Gemini Live, or Vertex AI) |
 | Teams and floors | The Chief drafts teams as proposals; the user approves or rejects. Each team gets a floor in the HQ, with goals and desks |
-| Tablet (Tab) | A 3D iPad with tabs People, Needs you, Chief, Map, Teams, Settings. Needs you collects approvals, asks and reviews |
+| Tablet (Tab) | A 3D iPad with sections Home, People, Needs you, Chief, Map, Teams, Spaces, Marketplace and Settings (keys 1 to 9). Needs you collects approvals, asks and reviews |
+| Spaces | An interactive page per agent and a shared one per team or department: writing, tables, charts, filters, sliders, calculators. Agents build and keep them with the `polly-spaces` tools (rewrite, exact edits, versions); asked for a change, they edit the same page. Opened from the chat (header button, cards), Teams and the Spaces section; shown on the floors' space screens, chosen per screen. Sandboxed, no network (`.kiro/specs/spaces/`) |
 | Map and teleport | Illustrated island map in the Map tab, agent dots, click to teleport, G goes to whoever needs you |
 | Agent computers | One Daytona sandbox per agent. Watch it live, take over, hand back. The agent can ask the user to log in |
 | Connected apps | Composio app links. Agents ask for access, the user grants it, one Access screen removes it |
 | Departments | Department towers on the island, walk in with E. Two kinds, both built in (every office has them from the start, the Media Studio west of the HQ and the UI Studio east of it; they cannot be moved out): the Media Studio (posters, videos, clips, audio and small games on HyperFrames, with editors and notes) and the UI Studio (screens for web and mobile apps on a shared 2D design canvas: layers, inspector, comments, references, import and export; agents edit designs through tools, other agents read them to build) |
 | 3D world | Island, plaza, HQ with lobby, lift and floors, department towers, Rocketbox characters, adaptive quality |
-| Space screens | Big screens for spaces: two on every HQ office floor (one by each desk pod), one more on every studio floor facing the studio's own wall (`.kiro/specs/space-screens/`) |
+| Space screens | Big screens that show spaces: two on every HQ office floor (one by each desk pod), one more on every studio floor facing the studio's own wall. Each shows the user's choice, else the team's, studio's or a nearby agent's space; a picture from afar, the live page up close, F to open or choose (`.kiro/specs/space-screens/`, `.kiro/specs/spaces/`) |
 | Multiplayer | Shared offices by invite link on a Cloudflare Worker. People see each other walk. Presence only, agent data never leaves the Mac |
 | Office voice | LiveKit proximity voice, cameras, boardroom screen share on HQ level 27 |
 | Game floor | Table tennis on level 26. A phone can be the paddle |

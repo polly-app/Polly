@@ -43,9 +43,11 @@ web/                     TypeScript surfaces (one Vite HTML entry each)
       computers/         agent computer pane: live view, take over, hand back, Daytona key field
       apps/              connected apps: Settings section, Access screen, app asks
       map/               Map tab: illustrated island, floor stack, dots, teleport, next need (G)
-      spaces/            spaces: screens/ (the space screens' pictures, live pages and walk-up; where
-                         they stand is layout data, `spaceScreens` in interior/layout.ts and
-                         deptLayouts.ts)
+      spaces/            spaces: spacesStore, wire, the sandboxed frame and its document (SpaceFrame,
+                         spaceDoc, frameMessages, kit/), the space page, Spaces tab, chat card,
+                         owners, fake/ (demo spaces); screens/ (what each space screen shows,
+                         its picture, live page, walk-up and F; where they stand is layout data,
+                         `spaceScreens` in interior/layout.ts and deptLayouts.ts)
       voice/             office voice on LiveKit: hearing.ts, mix.ts, lkSession.ts, Boardroom
       multiplayer/       shared office: session.ts, interp.ts, RemotePeople.tsx, InvitePane.tsx,
                          config.ts (server address)
@@ -85,6 +87,9 @@ backend/                 Python sidecar
     departments/         department kit: kinds/ (media_studio.py, ui_studio.py), jobs, tray, images
                          (gemini_images.py, fake_images.py), engine/ (HyperFrames), design/ (design
                          files, ops, renders, comments, design tools), its tool server
+    spaces/              spaces: store.py (pages, versions, history, saved state, screen choices),
+                         extract.py (title, summary, highlights read from the page), service,
+                         tools.py and mcp_server.py (the polly-spaces tools), routes, wiring
   tests/                 pytest suite (`cd backend && uv run pytest`)
 design-lab/              stand-alone UI style lab (not in the app build); DIRECTION.md
 .kiro/specs/             one folder per feature (requirements.md, design.md, tasks.md,
