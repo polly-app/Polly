@@ -39,10 +39,10 @@ Spaces: an interactive page per agent and per team or department, kept by the ag
     - _Requirements: 5.1_
   - [x] 5.2 Pictures, live page up close, walk-up, F and the hint, the choice on the page
     - _Requirements: 5.2, 5.3, 5.4, 5.7, 6.4_
-- [ ] 6. Checks
-  - [ ] 6.1 Screenshots: the space page, a chat card, Spaces, Teams; an HQ floor and a studio floor from afar and up close; Halloween
-  - [ ] 6.2 Draw calls and programs on a floor
+- [x] 6. Checks
+  - [x] 6.1 Screenshots: the space page, a chat card, Spaces, Teams; an HQ floor and a studio floor from afar and up close; Halloween
+  - [x] 6.2 Draw calls and programs on a floor
     - _Requirements: 6.4_
-  - [ ] 6.3 `pnpm test`, `pnpm typecheck`, `vite build`, `uv run pytest`, `ruff check`
+  - [x] 6.3 `pnpm test`, `pnpm typecheck`, `vite build`, `uv run pytest`, `ruff check`
     - _Requirements: 6.3_
-  - [ ] 6.4 Steering (`product.md`, `structure.md`, `design.md`, `tech.md`) and the specs index
+  - [x] 6.4 Steering (`product.md`, `structure.md`, `design.md`, `tech.md`) and the specs index
