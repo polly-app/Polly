@@ -10,19 +10,15 @@ export type BoardPlace = { x: number; z: number; yaw: number; width: number; hei
 
 const centre = (f: Feature) => ({ x: (f.rect.x0 + f.rect.x1) / 2, z: (f.rect.z0 + f.rect.z1) / 2 });
 
-/** The board's place on a floor, or null when the floor has no wall display. */
-export function boardPlace(layout: FloorLayout): BoardPlace | null {
-  const features = layout.features ?? [];
-  const display = features.find((f) => f.finish === "display");
-  if (!display) return null;
+/** The nearest feature wall behind a display (within 0.5 m), or null. */
+function wallBehind(display: Feature, features: readonly Feature[]): Feature | null {
   const d = centre(display);
   // A display is thin along the axis it faces.
   const facesX = display.rect.x1 - display.rect.x0 < display.rect.z1 - display.rect.z0;
-  // The wall it hangs on: the nearest feature wall behind it.
-  const walls = features.filter((f) => f.finish !== "display");
   let wall: Feature | null = null;
   let best = Infinity;
-  for (const w of walls) {
+  for (const w of features) {
+    if (w.finish === "display") continue;
     const c = centre(w);
     const along = facesX ? d.z >= w.rect.z0 && d.z <= w.rect.z1 : d.x >= w.rect.x0 && d.x <= w.rect.x1;
     const gap = Math.abs(facesX ? d.x - c.x : d.z - c.z);
@@ -31,7 +27,23 @@ export function boardPlace(layout: FloorLayout): BoardPlace | null {
       wall = w;
     }
   }
-  if (!wall || best > 0.5) return null;
+  return wall && best <= 0.5 ? wall : null;
+}
+
+/**
+ * The board's place on a floor, or null when the floor has no wall display. The meeting room's
+ * display (on its `accentMeeting` end wall) comes first: an office floor's Pages screens have
+ * displays too, and the board never goes on them.
+ */
+export function boardPlace(layout: FloorLayout): BoardPlace | null {
+  const features = layout.features ?? [];
+  const hung = features.filter((f) => f.finish === "display").map((display) => ({ display, wall: wallBehind(display, features) }));
+  const pick = hung.find((h) => h.wall?.finish === "accentMeeting") ?? hung[0];
+  if (!pick) return null;
+  const { display, wall } = pick;
+  if (!wall) return null;
+  const d = centre(display);
+  const facesX = display.rect.x1 - display.rect.x0 < display.rect.z1 - display.rect.z0;
   const w = centre(wall);
   const sign = Math.sign(facesX ? d.x - w.x : d.z - w.z) || 1;
   const wallLength = facesX ? wall.rect.z1 - wall.rect.z0 : wall.rect.x1 - wall.rect.x0;

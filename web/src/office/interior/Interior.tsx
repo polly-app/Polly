@@ -60,6 +60,7 @@ import { useTheme } from "./themeStore";
 import { WallScreen } from "./WallScreen";
 import { Boardroom } from "../voice/Boardroom";
 import { TeamFloorExtras } from "../teams/TeamFloorExtras";
+import { PagesScreens } from "../pages/screens/PagesScreens";
 
 /** Name of the group that holds the interior (the dev panel counts its draw calls). */
 export const INTERIOR_ROOT = "hq-interior";
@@ -212,6 +213,8 @@ function FloorInterior({ level, seed, theme, dollhouse, shown, seenFromOutside =
       {hq && level >= 1 && !isSpecialLevel(level) && <TeamFloorExtras layout={layout} theme={theme} />}
       {hq && level === 0 && visible && <Directory layout={layout} theme={theme} />}
       <Lift level={level} theme={theme} shown={shown} dollhouse={dollhouse} />
+      {/* The Pages screens: two by the desk pods of an office floor, one on a studio floor. */}
+      <PagesScreens layout={layout} theme={theme} shown={shown} />
       <Suspense fallback={null}>
         {hq && level === 0 && <LobbyDecor theme={theme} />}
         {hq && (level === 0 || !isSpecialLevel(level)) && <InteriorAgents layout={layout} shown={shown} onFail={() => interiorStore.markReady(level)} />}

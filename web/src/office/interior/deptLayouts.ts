@@ -4,8 +4,9 @@
 //
 // Every floor has the lift in its Core against the back face, as in the HQ. Out of the lift on a
 // studio floor: the review corner on the left, a lounge facing the media wall (four screens,
-// placed by `studioScreen`); the residents' workplaces on the right; a shared table toward the
-// front glass with storage either side of it, plants in the corners. The lobby: a doormat inside
+// placed by `studioScreen`); the residents' workplaces on the right, and past them the Pages
+// wall, the review wall's twin facing it across the floor (`studioPagesScreen`); a shared table
+// toward the front glass with storage either side of it, plants in the corners. The lobby: a doormat inside
 // the front doors, planters along the walk to the lift, a reception desk on the left before the
 // department's accent wall, a lounge on the right.
 //
@@ -22,8 +23,9 @@ import { furnitureBlockers, place, type Rot } from "./furniture";
 import { isWalkableIn } from "./interiorWalkable";
 import { APPROACH_CLEARANCE, approachFor } from "./layout";
 import { liftFrame } from "./liftFrame";
+import { hangScreen, pageScreenId } from "./pageScreens";
 import { clearHeight, columnBlockers, coreBlockers } from "./shell";
-import type { CellId, Desk, DeskId, Feature, FloorLayout, FurnitureType, Placement, Rect, Spot, TalkNook } from "./types";
+import type { CellId, Desk, DeskId, Feature, FloorLayout, FurnitureType, PageScreen, Placement, Rect, Spot, TalkNook } from "./types";
 
 /** The look's furniture when a department names none. */
 export const DEFAULT_STUDIO_FURNITURE: StudioFurniture = {
@@ -93,7 +95,7 @@ function workplace(o: Builder, kind: StudioFurniture["workplace"], x: number, z:
   o.desks.push({ cell, x, z, rot, seat: [cx, cz], approach: [cx - fx * 0.9, cz - fz * 0.9], facing: (rot * Math.PI) / 2 });
 }
 
-function studioFurniture(b: Building, level: number): { items: Placement[]; desks: Desk[]; features: Feature[]; seats: Seat[] } {
+function studioFurniture(b: Building, level: number): { items: Placement[]; desks: Desk[]; features: Feature[]; seats: Seat[]; pageScreens: PageScreen[] } {
   const f = furnitureOf(b);
   const lift = liftFrame(level);
   const h = halfOf(b);
@@ -111,8 +113,9 @@ function studioFurniture(b: Building, level: number): { items: Placement[]; desk
   put(o, "coffeeTable", wallX + 3.0, 0, 1, "review");
   for (const sz of [-1, 1]) put(o, "sideTable", loungeX, sz * 1.4, 0, "review");
 
-  // The residents' workplaces: a pod of four, two face to face across their screens.
-  const podX = 6.2 + s * 0.6;
+  // The residents' workplaces: a pod of four, two face to face across their screens, toward the
+  // middle so the Pages wall behind them has room to stand in front of it.
+  const podX = 4.6 + s * 0.6;
   for (const dz of [-0.8, 0.8]) {
     workplace(o, f.workplace, podX - 0.45, dz, 1, "studio");
     workplace(o, f.workplace, podX + 0.45, dz, 3, "studio");
@@ -152,10 +155,10 @@ function studioFurniture(b: Building, level: number): { items: Placement[]; desk
   put(o, "fridge", kx + 0.1, -5.95, 1, "common");
   for (const z of [-3.5, -4.6]) put(o, "stool", kx + 1.0, z, 3, "common");
 
-  // Back right, behind the pod: reference shelves on the side glass, a plant by the pod.
+  // Back right, past the Pages wall's end: reference shelves on the side glass, a plant by them.
   const bx = h - 0.85;
-  for (const z of [-3.6, -4.9]) put(o, "bookcase", bx, z, 3, "studio");
-  put(o, "plant", podX + 2.6, -2.4, 0, "studio");
+  for (const z of [-4.1, -5.4]) put(o, "bookcase", bx, z, 3, "studio");
+  put(o, "plant", h - 2.2, -3.9, 0, "studio");
 
   // Toward the front glass, either side of the shared table: a reading chair and a side table.
   for (const sx of [-1, 1]) {
@@ -168,8 +171,22 @@ function studioFurniture(b: Building, level: number): { items: Placement[]; desk
   const wall = featureWall(wallX, -3.0, wallX, 3.0, clearHeight(level), "accentLobby");
   const scr = studioScreen(b, level);
   const bezel: Feature = { rect: rect(wallX + REVIEW_WALL_T / 2, -scr.w / 2 - 0.06, wallX + REVIEW_WALL_T / 2 + 0.035, scr.w / 2 + 0.06), y0: scr.y - scr.h / 2 - 0.06, y1: scr.y + scr.h / 2 + 0.06, finish: "display" };
+  // The Pages wall: the review wall's twin on the other side, facing it across the floor (and the
+  // pod's back), the same size, its screen as large as the wall screen's spot.
+  const pages = studioPagesScreen(b, level);
+  const pagesWall = featureWall(-wallX, -3.0, -wallX, 3.0, clearHeight(level), "accentLobby");
+  const hung = hangScreen({ x: -wallX - REVIEW_WALL_T / 2, z: 0 }, [-1, 0], pages.w, pages.h, pages.y);
   const desks = o.desks.slice(0, STUDIO_DESKS).map((d, i) => ({ ...d, ordinal: i + 1, id: `L${level}-DS${String(i + 1).padStart(2, "0")}` as DeskId }));
-  return { items: o.items, desks, features: [wall, bezel], seats: o.seats };
+  return { items: o.items, desks, features: [wall, bezel, pagesWall, hung.bezel], seats: o.seats, pageScreens: [{ ...hung.screen, id: pageScreenId(level, 1) }] };
+}
+
+/**
+ * Where a studio floor's Pages screen hangs: on the wall opposite the review wall, facing it (-x),
+ * the same size and height as the wall screen's spot (`studioScreen`).
+ */
+export function studioPagesScreen(b: Building, level: number): StudioScreenSpot {
+  const s = studioScreen(b, level);
+  return { ...s, x: -s.x, yaw: -Math.PI / 2 };
 }
 
 function lobbyFurniture(b: Building): { items: Placement[]; features: Feature[] } {
@@ -215,7 +232,7 @@ export function deptLayout(b: Building, level: number): FloorLayout {
   const lift = liftFrame(level);
   const height = clearHeight(level);
   const lobby = level === 0;
-  const { items, features, desks, seats } = lobby ? { ...lobbyFurniture(b), desks: [] as Desk[], seats: [] as Seat[] } : studioFurniture(b, level);
+  const { items, features, desks, seats, pageScreens } = lobby ? { ...lobbyFurniture(b), desks: [] as Desk[], seats: [] as Seat[], pageScreens: [] as PageScreen[] } : studioFurniture(b, level);
   const h = halfOf(b);
   const zones: FloorLayout["zones"] = lobby
     ? [
@@ -242,6 +259,7 @@ export function deptLayout(b: Building, level: number): FloorLayout {
     },
     liftLobby: { ...lift.liftLobby },
     features,
+    pageScreens,
   };
   // The nook's seats, each with a walkable point beside it (where the walk there ends).
   const ok = (x: number, z: number) => isWalkableIn(base, x, z, APPROACH_CLEARANCE);

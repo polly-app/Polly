@@ -13,7 +13,9 @@
 //  - The centre square (c11) is the Commons: a lounge, a communal table or a coffee island.
 //  - Two of the three outer edge cells are the work areas: a pod of four desks each, so a floor
 //    seats exactly eight (DESKS_PER_FLOOR), and by the window beyond each pod the talk nook: two
-//    armchairs face to face across a low table, where the user sits down with an agent.
+//    armchairs face to face across a low table, where the user sits down with an agent. Beside
+//    each pod stands its Pages wall (pageScreens.ts): a free-standing accent wall with a big
+//    screen facing the pod, a credenza under it.
 //  - The other 5 cells get the kitchen, a glass meeting room, and three of lounge, focus pods, a
 //    library corner or a second meeting room, shuffled.
 //  - Each module picks its own variant: which rug, which seating.
@@ -30,15 +32,16 @@
 import { mulberry32 } from "../world/noise";
 import { BODY_RADIUS } from "./dimensions";
 import { isOfficeLevel } from "./officeLevels";
-import { furnitureBlockers, place, POD, type Rot } from "./furniture";
+import { FURNITURE_SIZE, furnitureBlockers, place, POD, type Rot } from "./furniture";
 import { insideOctagon, rectInsideOctagon, rectsOverlap } from "./geom";
 import { boundsOf } from "./footprint";
 import { isWalkableIn } from "./interiorWalkable";
 import { centreOf, liftFrame } from "./liftFrame";
-import { displayOn, featureBlockers, featureWall } from "./featureWalls";
+import { displayOn, FEATURE_T, featureBlockers, featureWall } from "./featureWalls";
+import { hangScreen, OFFICE_PAGES, pageScreenId } from "./pageScreens";
 import { CELL_IDS, CELL_RECTS, clearHeight, columnBlockers, coreBlockers } from "./shell";
 import { PLATES } from "./specialFloors";
-import type { Blocker, Desk, DeskId, Feature, FeatureFinish, FloorLayout, FurnitureType, GridCellId, Placement, Rect, Spot, TalkNook, ZoneType } from "./types";
+import type { Blocker, Desk, DeskId, Feature, FeatureFinish, FloorLayout, FurnitureType, GridCellId, PageScreen, Placement, Rect, Spot, TalkNook, ZoneType } from "./types";
 
 type Q = 0 | 1 | 2 | 3;
 type Box = { u0: number; u1: number; v0: number; v1: number };
@@ -95,6 +98,8 @@ class CellBuilder {
   /** Two seats face to face (indices into `spots`): the cell's talk nook. */
   readonly nooks: [number, number][] = [];
   readonly features: Feature[] = [];
+  /** Pages screens, numbered once the floor is built (`pageScreens` of the layout). */
+  readonly screens: Omit<PageScreen, "id">[] = [];
   type: ZoneType = "open";
   constructor(
     readonly cell: GridCellId,
@@ -158,6 +163,20 @@ class CellBuilder {
     const [x, z] = this.at(u, v);
     const [dx, dz] = this.at(fu, fv);
     this.features.push(displayOn(x, z, dx, dz));
+  }
+
+  /**
+   * A Pages screen on the face of a feature wall: the face is at frame point (u, v), the screen
+   * faces the frame direction `rot`, `w` x `h` with its centre `y` above the floor; its bezel goes
+   * in `features`.
+   */
+  pageScreen(u: number, v: number, rot: number, w: number, h: number, y: number): void {
+    const [x, z] = this.at(u, v);
+    const [fu, fv] = FWD[r4(rot)];
+    const [dx, dz] = this.at(fu, fv);
+    const { screen, bezel } = hangScreen({ x, z }, [Math.round(dx), Math.round(dz)], w, h, y);
+    this.screens.push(screen);
+    this.features.push(bezel);
   }
 
   /** A glass wall from (u0, v0) to (u1, v1), axis-aligned in the frame. */
@@ -260,12 +279,29 @@ function talkNook(b: CellBuilder): void {
 }
 
 /**
- * A work area (edge cells only): one straight pod of four desks parallel to the glass, centred on
- * the cell, and the talk nook by the window beyond it.
+ * The work area's Pages wall: a free-standing wall in the building's accent along the cell's +u
+ * side, the screen on it facing the pod across the open floor, centred on the pod's line `v`; a
+ * low credenza under the screen, and two standing places in front of it for agents reading it.
+ */
+function pagesWall(b: CellBuilder, v: number): void {
+  const { wallU, wallLength, wallH, w, h, cy, standU, standDv } = OFFICE_PAGES;
+  b.feature(wallU, v - wallLength / 2, wallU, v + wallLength / 2, "accentLobby", wallH);
+  const face = wallU - FEATURE_T / 2;
+  b.pageScreen(face, v, 3, w, h, cy);
+  b.put("credenza", face - FURNITURE_SIZE.credenza.d / 2 - 0.02, v, 3);
+  for (const dv of [-standDv, standDv]) b.stand(standU, v + dv, 1);
+}
+
+/**
+ * A work area (edge cells only): one straight pod of four desks parallel to the glass, the talk
+ * nook by the window beyond it, and the Pages wall beside the pod (the pod sits off the cell's
+ * centre line, away from the wall, so the screen has room in front of it).
  */
 function desks(b: CellBuilder, box: Box): void {
   b.type = "deskPod";
-  deskPod(b, 0, box.v0 + 2.6, 2, "u");
+  const v = box.v0 + 2.6;
+  deskPod(b, OFFICE_PAGES.podShift, v, 2, "u");
+  pagesWall(b, v);
   talkNook(b);
   edgePlant(b);
 }
@@ -556,15 +592,18 @@ export function layoutFloor(seed: number, level: number): FloorLayout {
     features,
   };
 
-  // Desks, numbered through the pods nearest the lift first.
+  // Desks, numbered through the pods nearest the lift first; each pod's Pages screen in the same
+  // order (P1 beside desks 1 to 4, P2 beside 5 to 8).
   let ordinal = 0;
   const deskList: Desk[] = [];
+  const pageScreens: PageScreen[] = [];
   for (const cell of DESK_ORDER) {
     const b = builders.find((x) => x.cell === cell)!;
     for (const d of b.desks) {
       ordinal += 1;
       deskList.push({ ...d, ordinal, id: `L${level}-D${String(ordinal).padStart(2, "0")}` as DeskId });
     }
+    for (const s of b.screens) pageScreens.push({ ...s, id: pageScreenId(level, pageScreens.length + 1) });
   }
   // Spots, each with an approach point; a spot nobody can reach is dropped. Agents walk on a coarser
   // grid than the player, so their approach points keep a wider clearance than the body radius.
@@ -587,7 +626,7 @@ export function layoutFloor(seed: number, level: number): FloorLayout {
       if (a && c) nooks.push({ cell: b.cell, seats: [a, c] });
     }
   }
-  return { ...base, desks: deskList, spots, nooks };
+  return { ...base, desks: deskList, spots, nooks, pageScreens };
 }
 
 // --- Checks -----------------------------------------------------------------------------------
