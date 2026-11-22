@@ -16,7 +16,7 @@ Polly is a macOS app. It shows a 3D island with an HQ tower where the user's own
 | Connected apps | Composio app links. Agents ask for access, the user grants it, one Access screen removes it |
 | Departments | Department towers on the island, walk in with E. Two kinds, both built in (every office has them from the start, the Media Studio west of the HQ and the UI Studio east of it; they cannot be moved out): the Media Studio (posters, videos, clips, audio and small games on HyperFrames, with editors and notes) and the UI Studio (screens for web and mobile apps on a shared 2D design canvas: layers, inspector, comments, references, import and export; agents edit designs through tools, other agents read them to build) |
 | 3D world | Island, plaza, HQ with lobby, lift and floors, department towers, Rocketbox characters, adaptive quality |
-| Pages screens | Big screens for the coming Pages feature (live pages agents build and keep up to date): two on every HQ office floor (one by each desk pod), one more on every studio floor facing the studio's own wall. They show an empty state until Pages is built (`.kiro/specs/pages-screens/`) |
+| Space screens | Big screens for spaces: two on every HQ office floor (one by each desk pod), one more on every studio floor facing the studio's own wall (`.kiro/specs/space-screens/`) |
 | Multiplayer | Shared offices by invite link on a Cloudflare Worker. People see each other walk. Presence only, agent data never leaves the Mac |
 | Office voice | LiveKit proximity voice, cameras, boardroom screen share on HQ level 27 |
 | Game floor | Table tennis on level 26. A phone can be the paddle |

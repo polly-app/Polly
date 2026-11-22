@@ -166,11 +166,11 @@ export type WalkableData = {
 };
 
 /**
- * A Pages screen (the big screens the Pages feature fills): its id on the floor, the centre of its
+ * A space screen (the big screens that show spaces): its id on the floor, the centre of its
  * picture (building-local, `y` above the floor), its size and the way it faces (a plane facing +z
  * at yaw 0). It hangs on a free-standing wall in `features`, with its bezel.
  */
-export type PageScreen = { id: `L${number}-P${number}`; x: number; y: number; z: number; w: number; h: number; yaw: number };
+export type SpaceScreen = { id: `L${number}-S${number}`; x: number; y: number; z: number; w: number; h: number; yaw: number };
 
 /** The Layout_Result of one floor. */
 export type FloorLayout = {
@@ -188,6 +188,6 @@ export type FloorLayout = {
   features?: Feature[];
   /** Office floors: the talk nook beside each desk pod. */
   nooks?: TalkNook[];
-  /** Office and studio floors: the Pages screens (two by the desk pods; one facing a studio's wall). */
-  pageScreens?: PageScreen[];
+  /** Office and studio floors: the space screens (two by the desk pods; one facing a studio's wall). */
+  spaceScreens?: SpaceScreen[];
 };

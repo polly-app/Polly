@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { boardPlace } from "../../teams/boardPlace";
 import { LOTS } from "../../world/city";
 import { departmentBuilding, type Building, towerHasInterior } from "../building";
-import { DEFAULT_STUDIO_FURNITURE, studioPagesScreen, studioScreen } from "../deptLayouts";
+import { DEFAULT_STUDIO_FURNITURE, studioSpaceScreen, studioScreen } from "../deptLayouts";
 import { FURNITURE_SIZE } from "../furniture";
 import { insideOctagon, rectContains } from "../geom";
 import { interiorStore } from "../interiorStore";
@@ -10,28 +10,28 @@ import { isWalkableIn } from "../interiorWalkable";
 import { layoutFor } from "../layouts";
 import { centreOf, liftFrame } from "../liftFrame";
 import { findPath } from "../nav";
-import { OFFICE_PAGE_SCREENS, OFFICE_PAGES, PAGES_BEZEL, STUDIO_PAGE_SCREENS } from "../pageScreens";
+import { OFFICE_SPACE_SCREENS, OFFICE_SCREENS, SCREEN_BEZEL, STUDIO_SPACE_SCREENS } from "../spaceScreens";
 import { cellAt, clearHeight } from "../shell";
-import type { Feature, FloorLayout, PageScreen } from "../types";
+import type { Feature, FloorLayout, SpaceScreen } from "../types";
 
 afterEach(() => interiorStore.reset());
 
 /** The screen's way out (its normal) and along (to its right, seen from the front). */
-const axes = (s: PageScreen) => ({ n: [Math.sin(s.yaw), Math.cos(s.yaw)] as const, a: [Math.cos(s.yaw), -Math.sin(s.yaw)] as const });
+const axes = (s: SpaceScreen) => ({ n: [Math.sin(s.yaw), Math.cos(s.yaw)] as const, a: [Math.cos(s.yaw), -Math.sin(s.yaw)] as const });
 
 /** The bezel behind a screen and the painted wall behind that, or nulls. */
-function mounting(layout: FloorLayout, s: PageScreen): { bezel: Feature | null; wall: Feature | null } {
+function mounting(layout: FloorLayout, s: SpaceScreen): { bezel: Feature | null; wall: Feature | null } {
   const { n } = axes(s);
   const behind = (d: number) => [s.x - n[0] * d, s.z - n[1] * d] as const;
   const features = layout.features ?? [];
-  const [bx, bz] = behind(PAGES_BEZEL.standOff + PAGES_BEZEL.depth / 2);
+  const [bx, bz] = behind(SCREEN_BEZEL.standOff + SCREEN_BEZEL.depth / 2);
   const bezel = features.find((f) => f.finish === "display" && rectContains(f.rect, bx, bz)) ?? null;
-  const [wx, wz] = behind(PAGES_BEZEL.standOff + PAGES_BEZEL.depth + 0.05);
+  const [wx, wz] = behind(SCREEN_BEZEL.standOff + SCREEN_BEZEL.depth + 0.05);
   const wall = features.find((f) => f.finish !== "display" && rectContains(f.rect, wx, wz)) ?? null;
   return { bezel, wall };
 }
 
-function expectHung(layout: FloorLayout, s: PageScreen, where: string, plate = undefined as Parameters<typeof insideOctagon>[3]) {
+function expectHung(layout: FloorLayout, s: SpaceScreen, where: string, plate = undefined as Parameters<typeof insideOctagon>[3]) {
   const { a } = axes(s);
   for (const side of [-1, 1]) expect(insideOctagon(s.x + a[0] * side * (s.w / 2), s.z + a[1] * side * (s.w / 2), 0.2, plate), `${where}: ${s.id} inside the plate`).toBe(true);
   expect(s.w / s.h, `${where}: ${s.id} is 16:9`).toBeCloseTo(16 / 9, 6);
@@ -44,24 +44,24 @@ function expectHung(layout: FloorLayout, s: PageScreen, where: string, plate = u
   expect(bezel!.y1, `${where}: ${s.id} under its wall's top`).toBeLessThan(wall!.y1);
 }
 
-describe("Pages screens on the HQ office floors", () => {
+describe("space screens on the HQ office floors", () => {
   it("are two a floor, one by each desk pod, on its own accent wall, numbered with the desks", () => {
     for (const seed of [1000, 0, 7, 4242, 9999])
       for (let level = 1; level <= 25; level++) {
         const layout = layoutFor(level, seed);
         const where = `seed ${seed} level ${level}`;
-        const screens = layout.pageScreens ?? [];
-        expect(screens.map((s) => s.id), where).toEqual([`L${level}-P1`, `L${level}-P2`]);
-        expect(screens.length).toBe(OFFICE_PAGE_SCREENS);
+        const screens = layout.spaceScreens ?? [];
+        expect(screens.map((s) => s.id), where).toEqual([`L${level}-S1`, `L${level}-S2`]);
+        expect(screens.length).toBe(OFFICE_SPACE_SCREENS);
         // P1 is beside desks 1 to 4, P2 beside desks 5 to 8.
         expect(cellAt(screens[0].x, screens[0].z)).toBe(layout.desks[0].cell);
         expect(cellAt(screens[1].x, screens[1].z)).toBe(layout.desks[4].cell);
         const from = centreOf(liftFrame(level).liftLobby);
         for (const s of screens) {
           expectHung(layout, s, where);
-          expect(s.y + s.h / 2 + PAGES_BEZEL.margin).toBeLessThanOrEqual(OFFICE_PAGES.wallH - 0.15);
+          expect(s.y + s.h / 2 + SCREEN_BEZEL.margin).toBeLessThanOrEqual(OFFICE_SCREENS.wallH - 0.15);
           // Clear of the credenza under it.
-          expect(s.y - s.h / 2 - PAGES_BEZEL.margin).toBeGreaterThan(FURNITURE_SIZE.credenza.h + 0.1);
+          expect(s.y - s.h / 2 - SCREEN_BEZEL.margin).toBeGreaterThan(FURNITURE_SIZE.credenza.h + 0.1);
           const { n, a } = axes(s);
           // Its pod: the nearest desk edge at least 3 m in front of it, and every desk in front.
           for (const d of layout.desks.filter((d) => d.cell === cellAt(s.x, s.z))) {
@@ -87,16 +87,16 @@ describe("Pages screens on the HQ office floors", () => {
       for (let level = 1; level <= 25; level++) {
         const layout = layoutFor(level, seed);
         const place = boardPlace(layout)!;
-        for (const s of layout.pageScreens ?? []) expect(Math.hypot(place.x - s.x, place.z - s.z), `seed ${seed} level ${level}`).toBeGreaterThan(2);
+        for (const s of layout.spaceScreens ?? []) expect(Math.hypot(place.x - s.x, place.z - s.z), `seed ${seed} level ${level}`).toBeGreaterThan(2);
       }
   });
 
   it("are not on the lobby, the Amenity floor or the CEO office", () => {
-    for (const level of [0, 26, 27]) expect(layoutFor(level, 1000).pageScreens ?? []).toEqual([]);
+    for (const level of [0, 26, 27]) expect(layoutFor(level, 1000).spaceScreens ?? []).toEqual([]);
   });
 });
 
-describe("Pages screens on the studio floors", () => {
+describe("space screens on the studio floors", () => {
   const buildings: Building[] = LOTS.slice(1)
     .map((lot, i) => (towerHasInterior(lot) ? departmentBuilding(`plot-tower-${i + 1}`, lot, { id: `d${i}`, name: "Studio" }, null) : null))
     .filter((b): b is Building => b !== null);
@@ -110,20 +110,20 @@ describe("Pages screens on the studio floors", () => {
         interiorStore.reset();
         interiorStore.setBuilding(b);
         const plate = b.plates[0];
-        expect(layoutFor(0, 1000).pageScreens ?? []).toEqual([]);
+        expect(layoutFor(0, 1000).spaceScreens ?? []).toEqual([]);
         for (let level = 1; level <= b.maxLevel; level++) {
           const layout = layoutFor(level, 1000);
           const where = `${b.id} level ${level}`;
-          const screens = layout.pageScreens ?? [];
-          expect(screens.length, where).toBe(STUDIO_PAGE_SCREENS);
+          const screens = layout.spaceScreens ?? [];
+          expect(screens.length, where).toBe(STUDIO_SPACE_SCREENS);
           const s = screens[0];
-          expect(s.id).toBe(`L${level}-P1`);
+          expect(s.id).toBe(`L${level}-S1`);
           // The wall screen's spot is where it always was: in front of the review wall, facing +x.
           const wall = studioScreen(b, level);
           expect(wall.x).toBeCloseTo(-(plate.half - 1.0) + 0.08 + 0.04, 9);
           expect(wall.yaw).toBeCloseTo(Math.PI / 2, 9);
-          // The Pages screen mirrors it.
-          const spot = studioPagesScreen(b, level);
+          // The space screen mirrors it.
+          const spot = studioSpaceScreen(b, level);
           expect([s.x, s.y, s.z, s.w, s.h]).toEqual([spot.x, spot.y, spot.z, spot.w, spot.h].map((v) => expect.closeTo(v, 9)));
           expect(s.x).toBeCloseTo(-wall.x, 9);
           expect(Math.cos(s.yaw - spot.yaw)).toBeCloseTo(1, 9);
@@ -131,7 +131,7 @@ describe("Pages screens on the studio floors", () => {
           expectHung(layout, s, where, plate);
           // Room in front of it, reached from the lift.
           const from = centreOf(liftFrame(level).liftLobby);
-          for (const dz of [-1, 0, 1]) expect(findPath(layout, from, [s.x - 2.0, s.z + dz]), `${where}: in front of the Pages screen`).not.toBeNull();
+          for (const dz of [-1, 0, 1]) expect(findPath(layout, from, [s.x - 2.0, s.z + dz]), `${where}: in front of the space screen`).not.toBeNull();
           // The pod's far chairs keep 2 m clear in front of it.
           for (const d of layout.desks) expect(s.x - d.seat[0], `${where}: ${d.id}`).toBeGreaterThan(2.0 + FURNITURE_SIZE.chair.d / 2);
         }

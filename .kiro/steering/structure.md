@@ -43,8 +43,9 @@ web/                     TypeScript surfaces (one Vite HTML entry each)
       computers/         agent computer pane: live view, take over, hand back, Daytona key field
       apps/              connected apps: Settings section, Access screen, app asks
       map/               Map tab: illustrated island, floor stack, dots, teleport, next need (G)
-      pages/             Pages: screens/ (the Pages screens' faces, picture and live HTML; where they
-                         stand is layout data, `pageScreens` in interior/layout.ts and deptLayouts.ts)
+      spaces/            spaces: screens/ (the space screens' pictures, live pages and walk-up; where
+                         they stand is layout data, `spaceScreens` in interior/layout.ts and
+                         deptLayouts.ts)
       voice/             office voice on LiveKit: hearing.ts, mix.ts, lkSession.ts, Boardroom
       multiplayer/       shared office: session.ts, interp.ts, RemotePeople.tsx, InvitePane.tsx,
                          config.ts (server address)

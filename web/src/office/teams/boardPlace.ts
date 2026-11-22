@@ -32,7 +32,7 @@ function wallBehind(display: Feature, features: readonly Feature[]): Feature | n
 
 /**
  * The board's place on a floor, or null when the floor has no wall display. The meeting room's
- * display (on its `accentMeeting` end wall) comes first: an office floor's Pages screens have
+ * display (on its `accentMeeting` end wall) comes first: an office floor's space screens have
  * displays too, and the board never goes on them.
  */
 export function boardPlace(layout: FloorLayout): BoardPlace | null {

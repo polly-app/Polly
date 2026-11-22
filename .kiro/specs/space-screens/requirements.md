@@ -1,5 +1,7 @@
 # Requirements Document
 
+> Renamed (2026-11-23): the feature is called Spaces, so these are now space screens: `FloorLayout.spaceScreens`, ids `L{level}-S{n}`, code in `web/src/office/spaces/screens/` and `interior/spaceScreens.ts`. What they show is the `spaces` spec. The text below keeps the words it was written with.
+
 ## Introduction
 
 Big wall screens for the coming Pages feature (live pages that agents build and keep up to date). This spec builds only the screens and the floor changes around them; what they show comes with the Pages spec. Until then each screen shows a calm "No pages yet" state.

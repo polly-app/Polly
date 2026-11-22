@@ -1,33 +1,33 @@
-// What a Pages screen shows until the Pages feature fills it: a header ("Pages", "Kept up to date by
-// your agents"), three faint page outlines (a chart, bars, a list) and "No pages yet" with one
-// line under it. Drawn once per theme on a 1600 x 900 canvas and shared by every Pages screen on
+// What a space screen shows until the Spaces feature fills it: a header ("Spaces", "Kept up to date by
+// your agents"), three faint page outlines (a chart, bars, a list) and "No space here yet" with one
+// line under it. Drawn once per theme on a 1600 x 900 canvas and shared by every space screen on
 // every floor and tower (one texture, never redrawn); near enough to read, the same layout shows
-// as live HTML (PagesScreenHtml.tsx), from the same numbers below.
+// as live HTML (EmptyScreenHtml.tsx), from the same numbers below.
 
 import { CanvasTexture, MeshBasicMaterial, SRGBColorSpace } from "three";
 import { brand } from "../../../shared/brand";
 import type { Theme } from "../../interior/themes";
 
-export const PAGES_W = 1600;
-export const PAGES_H = 900;
+export const EMPTY_W = 1600;
+export const EMPTY_H = 900;
 
-export type PagesColours = { background: string; panel: string; line: string; text: string; muted: string; accent: string };
+export type EmptyColours = { background: string; panel: string; line: string; text: string; muted: string; accent: string };
 
 /** The studio screens' colours (StudioWallScreen.tsx), so the walls of a floor match. */
-export const PAGES_COLOURS: Record<Theme, PagesColours> = {
+export const EMPTY_COLOURS: Record<Theme, EmptyColours> = {
   default: { background: "#151518", panel: "#202026", line: "#3a3a44", text: brand.white, muted: "#9a9aa8", accent: brand.purple },
   halloween: { background: "#120f26", panel: "#1d1840", line: "#3a3266", text: "#f6f2ff", muted: "#a49cc8", accent: "#ff8a1f" },
 };
 
-export const PAGES_TEXT = {
-  title: "Pages",
+export const EMPTY_TEXT = {
+  title: "Spaces",
   note: "Kept up to date by your agents",
-  empty: "No pages yet",
-  line: "Pages your agents build and keep up to date will show here.",
+  empty: "No space here yet",
+  line: "Spaces your agents build and keep up to date will show here.",
 } as const;
 
 /** The layout on the 1600 x 900 grid: margins, header, the three cards, the empty state. */
-export const PAGES_LAYOUT = {
+export const EMPTY_LAYOUT = {
   pad: 72,
   headY: 72,
   titleSize: 60,
@@ -48,19 +48,19 @@ export const BAR_HEIGHTS: readonly number[] = [0.42, 0.64, 0.5, 0.82, 0.58, 0.72
 export const LIST_ROWS = 4;
 
 export const cardWidth = (): number => {
-  const { pad } = PAGES_LAYOUT;
-  const { gap } = PAGES_LAYOUT.cards;
-  return (PAGES_W - pad * 2 - gap * 2) / 3;
+  const { pad } = EMPTY_LAYOUT;
+  const { gap } = EMPTY_LAYOUT.cards;
+  return (EMPTY_W - pad * 2 - gap * 2) / 3;
 };
 
 const FONT = '"Urbanist", -apple-system, system-ui, sans-serif';
 
 /** Draws the empty state on a 1600 x 900 canvas. Pure apart from the canvas it is given. */
-export function drawPages(ctx: CanvasRenderingContext2D, c: PagesColours): void {
-  const L = PAGES_LAYOUT;
-  ctx.clearRect(0, 0, PAGES_W, PAGES_H);
+export function drawEmpty(ctx: CanvasRenderingContext2D, c: EmptyColours): void {
+  const L = EMPTY_LAYOUT;
+  ctx.clearRect(0, 0, EMPTY_W, EMPTY_H);
   ctx.fillStyle = c.background;
-  ctx.fillRect(0, 0, PAGES_W, PAGES_H);
+  ctx.fillRect(0, 0, EMPTY_W, EMPTY_H);
 
   // Header: a small page mark in the accent, the title, the note on the right.
   const { mark } = L;
@@ -73,11 +73,11 @@ export function drawPages(ctx: CanvasRenderingContext2D, c: PagesColours): void 
   ctx.textBaseline = "alphabetic";
   ctx.fillStyle = c.text;
   ctx.font = `700 ${L.titleSize}px ${FONT}`;
-  ctx.fillText(PAGES_TEXT.title, L.pad + mark.w + 22, L.headY + 50);
+  ctx.fillText(EMPTY_TEXT.title, L.pad + mark.w + 22, L.headY + 50);
   ctx.fillStyle = c.muted;
   ctx.font = `600 ${L.noteSize}px ${FONT}`;
   ctx.textAlign = "right";
-  ctx.fillText(PAGES_TEXT.note, PAGES_W - L.pad, L.headY + 44);
+  ctx.fillText(EMPTY_TEXT.note, EMPTY_W - L.pad, L.headY + 44);
   ctx.textAlign = "left";
 
   // The three outlines.
@@ -131,10 +131,10 @@ export function drawPages(ctx: CanvasRenderingContext2D, c: PagesColours): void 
   // The empty state.
   ctx.fillStyle = c.text;
   ctx.font = `700 ${L.emptySize}px ${FONT}`;
-  ctx.fillText(PAGES_TEXT.empty, L.pad, L.emptyY + L.emptySize * 0.8);
+  ctx.fillText(EMPTY_TEXT.empty, L.pad, L.emptyY + L.emptySize * 0.8);
   ctx.fillStyle = c.muted;
   ctx.font = `500 ${L.lineSize}px ${FONT}`;
-  ctx.fillText(PAGES_TEXT.line, L.pad, L.lineY + L.lineSize * 0.8);
+  ctx.fillText(EMPTY_TEXT.line, L.pad, L.lineY + L.lineSize * 0.8);
 }
 
 const materials = new Map<Theme, { material: MeshBasicMaterial; redraw(): void }>();
@@ -143,12 +143,12 @@ const materials = new Map<Theme, { material: MeshBasicMaterial; redraw(): void }
  * The faces' material in a theme: unlit and not tone mapped, as every screen; one per theme, kept
  * for the session (the texture is drawn once, again only when the bundled font arrives).
  */
-export function pagesMaterial(theme: Theme): MeshBasicMaterial {
+export function emptyMaterial(theme: Theme): MeshBasicMaterial {
   const hit = materials.get(theme);
   if (hit) return hit.material;
   const canvas = document.createElement("canvas");
-  canvas.width = PAGES_W;
-  canvas.height = PAGES_H;
+  canvas.width = EMPTY_W;
+  canvas.height = EMPTY_H;
   const texture = new CanvasTexture(canvas);
   texture.colorSpace = SRGBColorSpace;
   texture.anisotropy = 8;
@@ -156,7 +156,7 @@ export function pagesMaterial(theme: Theme): MeshBasicMaterial {
   const redraw = () => {
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
-    drawPages(ctx, PAGES_COLOURS[theme]);
+    drawEmpty(ctx, EMPTY_COLOURS[theme]);
     texture.needsUpdate = true;
   };
   redraw();
