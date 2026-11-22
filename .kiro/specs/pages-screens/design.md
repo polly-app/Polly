@@ -54,7 +54,20 @@ The two walls face each other across the floor, the same length and height, so t
 
 ## Cost
 
-Per office floor: one face mesh, the `accentLobby` mesh (office floors had only `accentMeeting`, `accentKitchen` and `display`), one or two credenza instance groups. No new programs: plaster, display glass, the screen material and the credenza's are all compiled for the lobby, the studios or the desk monitors already. Texture: one 1600 x 900 canvas per theme (about 7.7 MB with mips), shared by every floor and tower.
+Per office floor: one face mesh, the `accentLobby` mesh (office floors had only `accentMeeting`, `accentKitchen` and `display`), the credenza's instance groups and its decor (books, a plant pot). No new programs: plaster, display glass, the screen material and the credenza's are all compiled for the lobby, the studios or the desk monitors already. Texture: one 1600 x 900 canvas per theme (about 7.7 MB with mips), shared by every floor and tower.
+
+### Measured (headless Chrome on Windows, 1440 x 900, DPR 1, seed 1000, floor 1)
+
+| View | Draw calls before | After | Triangles before | After |
+| --- | --- | --- | --- | --- |
+| HQ, toward the +x pod | 127 | 134 | 2.23M | 2.32M |
+| HQ, across the +x pod | 160 | 167 | 2.30M | 2.39M |
+| HQ, out of the lift | 151 | 157 | 2.31M | 2.39M |
+| Media Studio, toward the media wall (the residents now sit nearer this camera, at full detail) | 130 | 137 | 1.12M | 1.29M |
+| Media Studio, toward the Pages wall | 141 | 144 | 1.39M | 1.39M |
+| UI Studio, toward the Pages wall | 159 | 163 | 1.42M | 1.42M |
+
+The HQ floor's own meshes went from 98 to 105 (the face mesh, the accent paint, the credenza's parts, its books and plant), its triangles from 1.45M to 1.55M (mostly the two credenzas). Programs after load did not grow (123 to 124 in the studio runs: the live HTML's hole material, compiled the first time any screen's HTML comes up, as for the studio walls). Not measured on a Mac or in the app's WKWebView.
 
 ## Tests
 

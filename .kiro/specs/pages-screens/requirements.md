@@ -51,6 +51,6 @@ Big wall screens for the coming Pages feature (live pages that agents build and 
 
 ### 4. Cost and checks
 
-1. An office floor SHALL add at most 4 draw calls (one merged face mesh for both screens, the accent paint mesh, the credenzas through the furniture kit) and no new shader program: the walls reuse the painted plaster, the bezels the display glass, the faces the screens' unlit material, the credenzas the lobby's.
+1. An office floor SHALL stay inside the indoor budget (about 100 to 200 draw calls, up to about 2.8M triangles, every pass counted) and add no new shader program: the walls reuse the painted plaster, the bezels the display glass, the faces the screens' unlit material (one merged mesh for all of a floor's screens), the credenzas and their decor the lobby's.
 2. Pure tests SHALL cover: two screens per office floor across seeds, ids, inside the plate and under the wall top, nothing overlapping, the standing room in front reachable; one Pages screen per studio floor in every tower, the existing spot unchanged; the task board still on the meeting room.
 3. `pnpm test`, `pnpm typecheck` and `vite build` SHALL pass.

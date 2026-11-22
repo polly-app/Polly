@@ -24,13 +24,13 @@ Two Pages screens on every HQ office floor and one more screen on every studio f
     - _Requirements: 3.3, 4.1_
   - [x] 2.3 Decor on the HQ credenzas
     - _Requirements: 1.3_
-- [ ] 3. Checks
-  - [ ] 3.1 Before and after screenshots: an HQ office floor (both screens, eye level and from the lift), the Media Studio and the UI Studio floors
+- [x] 3. Checks
+  - [x] 3.1 Before and after screenshots: an HQ office floor (both screens, eye level and from the lift), the Media Studio and the UI Studio floors
     - _Requirements: 1.2, 2.2, 3.1_
-  - [ ] 3.2 Halloween renders without errors
+  - [x] 3.2 Halloween renders without errors
     - _Requirements: 3.4_
-  - [ ] 3.3 Draw calls and programs on an office floor before and after
+  - [x] 3.3 Draw calls and programs on an office floor before and after
     - _Requirements: 4.1_
-  - [ ] 3.4 `pnpm test`, `pnpm typecheck`, `vite build`
+  - [x] 3.4 `pnpm test`, `pnpm typecheck`, `vite build` (the asset pipeline test needs `toktx`, not installed on the Windows machine used; it fails the same way without this change)
     - _Requirements: 4.3_
-  - [ ] 3.5 Steering (`design.md`, `product.md`, `structure.md`) and the specs index
+  - [x] 3.5 Steering (`design.md`, `product.md`, `structure.md`) and the specs index
