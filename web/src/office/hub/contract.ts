@@ -1,6 +1,8 @@
 // The shared agent contract, as Stage 2 reads it (see the stage2-command-center spec). Stage 1
 // owns the real types under `office/agents/`; when it merges, re-export them from here.
 
+import type { ScreenChoices, SpaceMeta } from "../spaces/types";
+
 export type AgentRole = "chief" | "lead" | "member";
 export type AgentState = "idle" | "working" | "needs_you" | "stuck" | "offline";
 
@@ -79,7 +81,14 @@ export type HubEvent =
   | { type: "approval.requested"; approval: Approval }
   | { type: "approval.resolved"; approvalId: string; decision: string }
   /** An agent's memory (`scope` is its id) or the office memory (`office`) changed. */
-  | { type: "memory.updated"; scope: string };
+  | { type: "memory.updated"; scope: string }
+  /** A space was made or changed (office/spaces). */
+  | { type: "space.updated"; space: SpaceMeta }
+  /** What the user saved in a space changed. */
+  | { type: "space.state"; id: string }
+  | { type: "space.removed"; id: string }
+  /** What the space screens were set to show. */
+  | { type: "space.screens"; screens: ScreenChoices };
 
 export type VoiceProvider = "gemini" | "vertex";
 export type VoiceSettings = {
