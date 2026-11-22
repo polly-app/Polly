@@ -56,7 +56,8 @@ Run A first. B and C can then run in parallel. Both edit `officeRoom.ts` and `we
 | Spec | What | Builds on |
 | --- | --- | --- |
 | ceo-office-pass | faster walk and run, real laptops facing their user, landscape talk view, live agents wall with F full screen, called-in people appear by the chair | work-floors-and-talk |
-## Pages
+## Spaces
 | Spec | What | Builds on |
 | --- | --- | --- |
-| pages-screens | two Pages screens on every HQ office floor (one by each desk pod) and a second screen on every studio floor, facing the studio's wall; empty state until Pages is built | work-floors-and-talk, media-studio |
+| space-screens | two space screens on every HQ office floor (one by each desk pod) and a second screen on every studio floor, facing the studio's wall (built as "Pages screens") | work-floors-and-talk, media-studio |
+| spaces | an interactive page per agent and per team or department, kept by the agents with the `polly-spaces` tools; opened from the chat, Teams and a Spaces section; shown on the floors' space screens, chosen per screen | space-screens, teams-and-floors, departments-design-studio |
