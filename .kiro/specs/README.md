@@ -56,3 +56,7 @@ Run A first. B and C can then run in parallel. Both edit `officeRoom.ts` and `we
 | Spec | What | Builds on |
 | --- | --- | --- |
 | ceo-office-pass | faster walk and run, real laptops facing their user, landscape talk view, live agents wall with F full screen, called-in people appear by the chair | work-floors-and-talk |
+## Pages
+| Spec | What | Builds on |
+| --- | --- | --- |
+| pages-screens | two Pages screens on every HQ office floor (one by each desk pod) and a second screen on every studio floor, facing the studio's wall; empty state until Pages is built | work-floors-and-talk, media-studio |
