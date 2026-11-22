@@ -315,6 +315,18 @@ label {
   margin-right: 6px;
   vertical-align: -1px;
 }
+.polly-chart[data-type="donut"] {
+  display: flex;
+  align-items: center;
+  gap: 28px;
+}
+.polly-chart[data-type="donut"] .polly-legend {
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  font-size: 13px;
+  color: var(--ink);
+}
 .polly-chart-error {
   color: var(--muted);
   font-size: 12px;

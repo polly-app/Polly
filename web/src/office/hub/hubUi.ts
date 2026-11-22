@@ -2,8 +2,8 @@
 
 import { useSyncExternalStore } from "react";
 
-export type HubTab = "home" | "people" | "needs" | "chief" | "map" | "teams" | "market" | "settings";
-export const HUB_TABS: readonly HubTab[] = ["home", "people", "needs", "chief", "map", "teams", "market", "settings"];
+export type HubTab = "home" | "people" | "needs" | "chief" | "map" | "teams" | "spaces" | "market" | "settings";
+export const HUB_TABS: readonly HubTab[] = ["home", "people", "needs", "chief", "map", "teams", "spaces", "market", "settings"];
 export const TAB_LABEL: Record<HubTab, string> = {
   home: "Home",
   people: "People",
@@ -11,6 +11,7 @@ export const TAB_LABEL: Record<HubTab, string> = {
   chief: "Chief",
   map: "Map",
   teams: "Teams",
+  spaces: "Spaces",
   market: "Marketplace",
   settings: "Settings",
 };

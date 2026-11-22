@@ -33,6 +33,8 @@ export function ScreenTitle() {
     sub = "The island and every floor of the HQ";
   } else if (ui.tab === "teams") {
     sub = "Who works with whom, and where";
+  } else if (ui.tab === "spaces") {
+    sub = "Pages your agents keep for you, and what the office's screens show";
   } else if (ui.tab === "market") {
     sub = "Ready-made agents set up by Polly. Hire one, change anything later";
   } else if (ui.tab === "settings") {
@@ -88,6 +90,13 @@ const TAB_ICON: Record<HubTab, ReactNode> = {
       <rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5" />
       <rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5" />
       <rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.5" />
+    </>
+  ),
+  spaces: (
+    <>
+      <rect x="3.5" y="4" width="17" height="16" rx="2.5" />
+      <path d="M3.5 9h17M9 9v11" />
+      <path d="M12.5 13h5M12.5 16.5h3.5" />
     </>
   ),
   market: (

@@ -4,6 +4,7 @@
 // it as its Teams tab. Everything a team needs from the user can be done here.
 
 import { type FormEvent, useEffect, useState } from "react";
+import { spaceUi } from "../spaces/spaceUi";
 import { connectTeams, teamsApi } from "./connect";
 import { boardColumns } from "./boardRows";
 import { teamPlaces, useStudioChoices } from "./studioChoices";
@@ -178,6 +179,9 @@ function TeamCard({ team, state }: { team: Team; state: TeamsState }) {
         </span>
         <h3>{team.name}</h3>
         <span className="teams-floor">{teamPlaces(team, studios)}</span>
+        <button type="button" className="teams-btn teams-btn-quiet teams-space-btn" onClick={() => spaceUi.open(team.id)} title="The page the team keeps together">
+          Space
+        </button>
       </header>
       <p className="teams-goal-text">{team.goal}</p>
 

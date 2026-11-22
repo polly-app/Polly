@@ -1,0 +1,559 @@
+/* Spaces in the tablet: the space page over the screen, cards, the Spaces section and its list of
+   the office's screens. Professional look (design steering): neutral surfaces, soft shadows, no
+   hairlines on the tablet, one accent. */
+
+/* --- The space page ------------------------------------------------------------------------- */
+.sp-wrap {
+  position: absolute;
+  inset: 0;
+  z-index: 36;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  background: var(--hub-screen-bg, var(--pf-sky));
+  animation: sp-in 0.2s var(--pf-ease);
+}
+@keyframes sp-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+.sp {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  min-width: 0;
+  min-height: 0;
+  /* The space's own page colour, so the ask line sits on the page rather than on a band. */
+  background: #f7f7f9;
+  color: var(--pf-ink);
+  font-family: var(--pf-font);
+}
+.sp-head {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 68px;
+  padding: 12px 16px 12px 12px;
+  background: var(--pf-card);
+  box-shadow: 0 1px 0 var(--hub-edge, rgb(23 21 31 / 0.1)), 0 6px 16px -12px rgb(16 14 30 / 0.2);
+}
+.sp-icon-btn {
+  display: inline-grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border: 0;
+  border-radius: var(--pf-r-sm);
+  background: transparent;
+  color: var(--pf-muted);
+  cursor: pointer;
+}
+.sp-icon-btn:hover {
+  background: var(--pf-card-2);
+  color: var(--pf-ink);
+}
+.sp-who {
+  min-width: 0;
+}
+.sp-who h2 {
+  margin: 0;
+  overflow: hidden;
+  font: 600 17px/1.25 var(--pf-display);
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.sp-who p {
+  margin: 2px 0 0;
+  overflow: hidden;
+  color: var(--pf-muted);
+  font-size: 12.5px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.sp-tools {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 10px;
+  margin-left: auto;
+}
+.sp-on-screen {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--pf-muted);
+  font-size: 12.5px;
+  font-weight: 600;
+}
+.sp-body {
+  position: relative;
+  min-height: 0;
+  overflow: auto;
+}
+.sp-frame {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  background: #f7f7f9;
+}
+.sp-quiet {
+  color: var(--pf-muted);
+  font-size: 13px;
+}
+.sp-body > .sp-quiet {
+  padding: 28px 32px;
+}
+
+/* A team's or a department's mark, and a screen's. */
+.sp-tile {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--pf-accent) 12%, #fff);
+  color: var(--pf-accent);
+  font: 700 14px/1 var(--pf-display);
+  letter-spacing: 0.02em;
+}
+.sp-tile[data-kind="screen"],
+.sp-tile[data-kind="gone"] {
+  background: var(--pf-card-2);
+  color: var(--pf-muted);
+}
+.sp-tile[data-size="sm"] {
+  width: 26px;
+  height: 26px;
+  border-radius: 8px;
+  font-size: 10.5px;
+}
+.sp-tile[data-size="xl"] {
+  width: 72px;
+  height: 72px;
+  border-radius: 20px;
+  font-size: 22px;
+}
+
+/* --- Not made yet: three ideas ---------------------------------------------------------------- */
+.sp-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  max-width: 44rem;
+  margin: 0 auto;
+  padding: 56px 24px 32px;
+  text-align: center;
+}
+.sp-empty h3 {
+  margin: 16px 0 6px;
+  font: 600 20px/1.25 var(--pf-display);
+  letter-spacing: -0.01em;
+}
+.sp-empty > p {
+  margin: 0 0 22px;
+  max-width: 36rem;
+  color: var(--pf-muted);
+  font-size: 14px;
+  line-height: 1.5;
+}
+.sp-ideas {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  width: 100%;
+}
+.sp-idea {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 14px;
+  min-height: 112px;
+  padding: 14px 16px;
+  border: 0;
+  border-radius: var(--pf-r);
+  background: var(--pf-card);
+  box-shadow: var(--pf-card-shadow);
+  color: var(--pf-ink);
+  font: 500 13.5px/1.4 var(--pf-font);
+  text-align: left;
+  cursor: pointer;
+}
+.sp-idea small {
+  color: var(--pf-accent);
+  font-size: 12px;
+  font-weight: 600;
+}
+.sp-idea:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--pf-accent) 4%, #fff);
+}
+.sp-idea:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.sp-sent {
+  margin: 16px 0 0;
+  color: var(--pf-muted);
+  font-size: 13px;
+}
+
+/* --- Asking for a change ---------------------------------------------------------------------- */
+.sp-ask {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px 10px;
+  width: min(46rem, calc(100% - 32px));
+  margin: 0 auto;
+  padding: 12px 0 14px;
+}
+.sp-ask input {
+  height: 44px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--pf-card);
+  box-shadow: var(--pf-card-shadow);
+  color: var(--pf-ink);
+  font: 400 14px/1 var(--pf-font);
+  outline: none;
+}
+.sp-ask input:focus {
+  box-shadow: var(--pf-card-shadow), 0 0 0 3px color-mix(in srgb, var(--pf-accent) 18%, transparent);
+}
+.sp-send {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--pf-ink);
+  color: #fff;
+  cursor: pointer;
+}
+.sp-send:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+.sp-ask-note {
+  grid-column: 1 / -1;
+  min-height: 0;
+  color: var(--pf-muted);
+  font-size: 12.5px;
+}
+.sp-ask-note:empty {
+  display: none;
+}
+.sp-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--pf-accent);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.sp-problem,
+.sp-choice-problem {
+  color: var(--pf-bad);
+  font-size: 12.5px;
+}
+
+/* --- What a screen shows ---------------------------------------------------------------------- */
+.sp-choice {
+  display: inline-flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+.sp-choice select {
+  max-width: 280px;
+  height: 32px;
+  padding: 0 28px 0 10px;
+  border: 0;
+  border-radius: var(--pf-r-sm);
+  background: var(--pf-card-2);
+  color: var(--pf-ink);
+  font: 500 12.5px/1 var(--pf-font);
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+.sp-picker {
+  max-width: 64rem;
+  margin: 0 auto;
+  padding: 32px 28px;
+}
+.sp-picker h3 {
+  margin: 0 0 4px;
+  font: 600 18px/1.3 var(--pf-display);
+}
+.sp-picker > .sp-quiet {
+  margin: 0 0 20px;
+}
+
+/* --- Cards ------------------------------------------------------------------------------------ */
+.sp-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+  gap: 14px;
+}
+.sp-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  padding: 14px 16px 12px;
+  border: 0;
+  border-radius: var(--pf-r);
+  background: var(--pf-card);
+  box-shadow: var(--pf-card-shadow);
+  color: var(--pf-ink);
+  font-family: var(--pf-font);
+  text-align: left;
+  cursor: pointer;
+}
+.sp-card:hover {
+  background: color-mix(in srgb, var(--pf-accent) 3%, #fff);
+}
+.sp-card-who {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  color: var(--pf-muted);
+  font-size: 12.5px;
+  font-weight: 600;
+}
+.sp-card-owner {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.sp-card-word {
+  margin-left: auto;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--pf-card-2);
+  color: var(--pf-muted);
+  font-size: 11px;
+  font-weight: 600;
+}
+.sp-card-title {
+  font: 600 15px/1.3 var(--pf-display);
+  letter-spacing: -0.005em;
+}
+.sp-card-summary {
+  display: -webkit-box;
+  overflow: hidden;
+  color: var(--pf-muted);
+  font-size: 13px;
+  line-height: 1.45;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+.sp-card-stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 2px;
+}
+.sp-card-stat {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: 7px 9px;
+  border-radius: var(--pf-r-sm);
+  background: var(--pf-card-2);
+}
+.sp-card-stat b {
+  overflow: hidden;
+  font: 700 15px/1.2 var(--pf-display);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-variant-numeric: tabular-nums;
+}
+.sp-card-stat small {
+  overflow: hidden;
+  color: var(--pf-muted);
+  font-size: 11px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.sp-card-foot {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 2px;
+  color: var(--pf-faint);
+  font-size: 12px;
+}
+.sp-card-action {
+  color: var(--pf-accent);
+  font-weight: 600;
+  opacity: 0;
+  transition: opacity 0.15s var(--pf-ease);
+}
+.sp-card:hover .sp-card-action,
+.sp-card:focus-visible .sp-card-action {
+  opacity: 1;
+}
+
+/* --- The Spaces section ----------------------------------------------------------------------- */
+.sp-tab {
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+  padding-bottom: 24px;
+}
+.sp-section-title {
+  margin: 0 0 12px;
+  font: 600 15px/1.3 var(--pf-display);
+}
+.sp-section-sub {
+  margin: -6px 0 14px;
+  color: var(--pf-muted);
+  font-size: 13px;
+}
+.sp-tab-empty {
+  max-width: 40rem;
+  padding: 24px 26px;
+  border-radius: var(--pf-r);
+  background: var(--pf-card);
+  box-shadow: var(--pf-card-shadow);
+}
+.sp-tab-empty h3 {
+  margin: 0 0 6px;
+  font: 600 16px/1.3 var(--pf-display);
+}
+.sp-tab-empty p {
+  margin: 0;
+  color: var(--pf-muted);
+  font-size: 13.5px;
+  line-height: 1.5;
+}
+.sp-screens {
+  margin-bottom: 14px;
+  padding: 6px 8px;
+  border-radius: var(--pf-r);
+  background: var(--pf-card);
+  box-shadow: var(--pf-card-shadow);
+}
+.sp-screens h3 {
+  margin: 8px 10px 4px;
+  color: var(--pf-muted);
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.sp-screen-row {
+  display: grid;
+  grid-template-columns: 150px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 10px;
+  border-radius: var(--pf-r-sm);
+}
+.sp-screen-row:hover {
+  background: var(--pf-card-2);
+}
+.sp-screen-name {
+  font-size: 13px;
+  font-weight: 600;
+}
+.sp-screen-shows {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+  overflow: hidden;
+  font-size: 13px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.sp-screen-shows small {
+  color: var(--pf-faint);
+  font-size: 12px;
+}
+
+/* --- In the chat: a space changed ------------------------------------------------------------- */
+.sp-chat-card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: min(100%, 30rem);
+  margin: 4px 0;
+  padding: 12px 14px;
+  border: 0;
+  border-radius: var(--pf-r);
+  background: var(--pf-card);
+  box-shadow: var(--pf-card-shadow);
+  color: var(--pf-ink);
+  font-family: var(--pf-font);
+  text-align: left;
+  cursor: pointer;
+}
+.sp-chat-card:hover {
+  background: color-mix(in srgb, var(--pf-accent) 3%, #fff);
+}
+.sp-chat-icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--pf-accent) 12%, #fff);
+  color: var(--pf-accent);
+}
+.sp-chat-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.sp-chat-text small {
+  color: var(--pf-muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+.sp-chat-text b {
+  overflow: hidden;
+  font: 600 14px/1.35 var(--pf-display);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.sp-chat-text span {
+  overflow: hidden;
+  color: var(--pf-muted);
+  font-size: 12.5px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.sp-chat-open {
+  margin-left: auto;
+  padding: 6px 12px;
+  border-radius: var(--pf-r-sm);
+  box-shadow: var(--pf-btn-shadow);
+  color: var(--pf-ink);
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+@media (max-width: 760px) {
+  .sp-ideas {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .sp-on-screen > span {
+    display: none;
+  }
+  .sp-screen-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .sp-screen-shows {
+    display: none;
+  }
+}
