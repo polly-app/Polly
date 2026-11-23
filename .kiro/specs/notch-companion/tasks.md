@@ -53,7 +53,7 @@ Order rule: a milestone starts when the ones in its "Needs" are committed. Indep
     8. **Locate accuracy.** Run the 10 fixture screenshots (from M9's set, taken by hand) through a Gemini vision call: Pass: 8 of 10 boxes contain the named element.
   - Output: filled `NOTES.md`. Any Fail is fed back into the design before M2 (steps 1 to 3), M3 (4), M5 (6), M9 (7, 8).
   - _Requirements: 1.2, 1.5, 2.2, 4.3_
-- [ ] 1. M1 Backend core and the off switch
+- [x] 1. M1 Backend core and the off switch
   - Needs: nothing.
   - Owns: `companion/__init__.py`, `models.py`, `store.py`, `routes.py`, `service.py`, `deps.py` (`require_companion_on`), `registry.py`, `wiring.py`; the `install(...)` call in `main.py`; every `POLLY_COMPANION_*` name in `config.py` and `.env.example`; the conftest guard (no real socket, no `GEMINI_API_KEY` in `test_companion_*`); `tests/test_companion_settings.py`, `test_companion_registry.py`.
   - Does: settings (including the second hotkey, warm brain, browsers, deny list), consent, delete-my-data (the `kind: "companion"` agents are deleted through a hook M6 fills; until then it removes the folder), the 403 rule on HTTP, handshake 403 on WS and 1008 on an open socket, the registry, `POLLY_COMPANION_FAKE` read.
