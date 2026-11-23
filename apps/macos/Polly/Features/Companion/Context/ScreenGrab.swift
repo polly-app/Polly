@@ -1,0 +1,49 @@
+import AppKit
+import ScreenCaptureKit
+
+/// One still of the focused window or display, for `look`, `locate` and a thin tree. Held in memory
+/// and returned as bytes: it is never written to disk (requirement 3.4). Polly's own windows are
+/// left out by process id: a window capture shows only the chosen window, and a display capture
+/// excludes every window Polly owns.
+enum ScreenGrab {
+    struct Shot {
+        let jpeg: Data
+        /// x, y, w, h in global points.
+        let frame: CGRect
+    }
+
+    enum Failure: Error { case noWindow, noDisplay, encode }
+
+    static let longSide: CGFloat = 1568
+
+    /// `scope`: "window" (the app's focused window) or "screen" (the display it is on).
+    static func capture(pid: pid_t, windowTitle: String, scope: String) async throws -> Shot {
+        let content = try await SCShareableContent.excludingDesktopWindows(true, onScreenWindowsOnly: true)
+        let own = ProcessInfo.processInfo.processIdentifier
+        let filter: SCContentFilter
+        let frame: CGRect
+        let windows = content.windows.filter { $0.owningApplication?.processID == pid && $0.windowLayer == 0 }
+        let window = windows.first { !windowTitle.isEmpty && $0.title == windowTitle }
+            ?? windows.max { $0.frame.width * $0.frame.height < $1.frame.width * $1.frame.height }
+        if scope == "window", let window {
+            filter = SCContentFilter(desktopIndependentWindow: window)
+            frame = window.frame
+        } else {
+            let center = window.map { CGPoint(x: $0.frame.midX, y: $0.frame.midY) }
+            guard let display = content.displays.first(where: { center.map($0.frame.contains) ?? false })
+                ?? content.displays.first else { throw Failure.noDisplay }
+            let ours = content.windows.filter { $0.owningApplication?.processID == own }
+            filter = SCContentFilter(display: display, excludingWindows: ours)
+            frame = display.frame
+        }
+        let scale = min(1, longSide / max(frame.width, frame.height, 1))
+        let config = SCStreamConfiguration()
+        config.width = max(1, Int(frame.width * scale))
+        config.height = max(1, Int(frame.height * scale))
+        config.showsCursor = false
+        let image = try await SCScreenshotManager.captureImage(contentFilter: filter, configuration: config)
+        let rep = NSBitmapImageRep(cgImage: image)
+        guard let jpeg = rep.representation(using: .jpeg, properties: [.compressionFactor: 0.7]) else { throw Failure.encode }
+        return Shot(jpeg: jpeg, frame: frame)
+    }
+}

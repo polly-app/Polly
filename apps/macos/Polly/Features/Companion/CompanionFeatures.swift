@@ -29,7 +29,12 @@ enum CompanionFeatures {
     /// Guide (M9), Act (M10), Proactive (M12). Later milestones add their feature here only if they
     /// are new; these three are created empty by M2.
     @MainActor static func all() -> [any CompanionFeature] {
-        [HotkeyFeature(), NativeBridge(), GuideFeature(), ActFeature(), ProactiveFeature()]
+        // M8: the bridge runs `snapshot` through the context reader, which is a feature itself so
+        // its idle timer stops with the overlay.
+        let reader = ContextReader()
+        let bridge = NativeBridge()
+        bridge.executor = { op, args in await reader.run(op: op, args: args) }
+        return [HotkeyFeature(), bridge, reader, GuideFeature(), ActFeature(), ProactiveFeature()]
     }
 }
 
