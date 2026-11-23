@@ -1,4 +1,4 @@
-import Foundation
+﻿import Foundation
 
 /// What a companion feature gets from the controller.
 @MainActor
@@ -29,6 +29,7 @@ enum CompanionFeatures {
     /// Guide (M9), Act (M10), Proactive (M12). Later milestones add their feature here only if they
     /// are new; these three are created empty by M2.
     @MainActor static func all() -> [any CompanionFeature] {
-        [GuideFeature(), ActFeature(), ProactiveFeature()]
+        [HotkeyFeature(), GuideFeature(), ActFeature(), ProactiveFeature()]
     }
 }
+
