@@ -220,20 +220,20 @@ def test_after_the_idle_close_the_next_key_down_connects_again(tmp_path: Path) -
 # --- tools -------------------------------------------------------------------------------------
 
 
-def test_ask_brain_and_act_are_non_blocking_and_the_rest_are_not() -> None:
+def test_ask_brain_and_explain_are_non_blocking_and_the_rest_are_not() -> None:
     async def noop(args: dict) -> dict:
         return {}
 
     tools = live.live_tools(
-        [spec(n, noop) for n in ("ask_brain", "act", "look", "guide")]
+        [spec(n, noop) for n in ("ask_brain", "explain", "look", "guide", "locate")]
         + [spec("hidden", noop, "brain")]
     )
-    assert set(tools) == {"ask_brain", "act", "look", "guide"}
+    assert set(tools) == {"ask_brain", "explain", "look", "guide", "locate"}
     r = Rig(Path("."), tools=tools)
     declared = {d["name"]: d for d in r.live.interpreter.declarations()}
     assert declared["ask_brain"]["behavior"] == "NON_BLOCKING"
-    assert declared["act"]["behavior"] == "NON_BLOCKING"
-    assert "behavior" not in declared["look"] and "behavior" not in declared["guide"]
+    assert declared["explain"]["behavior"] == "NON_BLOCKING"
+    assert all("behavior" not in declared[n] for n in ("look", "guide", "locate"))
     assert declared["look"]["parameters"]["type"] == "OBJECT"
 
 

@@ -8,6 +8,29 @@ final class GrantStoreTests: XCTestCase {
         let ttlMs: Double
         let cases: [Case]
         let digests: [Digest]
+        let targets: [Target]
+    }
+
+    private struct Target: Decodable {
+        let op: String
+        let args: [String: JSONValue]
+        let label: String
+        let target: String
+    }
+
+    /// Just enough JSON for the `args` of a target case.
+    private enum JSONValue: Decodable {
+        case string(String), number(Double)
+        init(from decoder: Decoder) throws {
+            let c = try decoder.singleValueContainer()
+            if let n = try? c.decode(Double.self) { self = .number(n) } else { self = .string(try c.decode(String.self)) }
+        }
+        var any: Any {
+            switch self {
+            case .string(let s): s
+            case .number(let n): NSNumber(value: n)
+            }
+        }
     }
 
     private struct Case: Decodable {
@@ -58,6 +81,13 @@ final class GrantStoreTests: XCTestCase {
     func testDigestMatchesTheBackend() throws {
         for d in try load().digests {
             XCTAssertEqual(GrantStore.digest(op: d.op, app: d.app, target: d.target), d.sha256)
+        }
+    }
+
+    func testTargetsMatchTheBackend() throws {
+        for t in try load().targets {
+            let args = t.args.mapValues { $0.any }
+            XCTAssertEqual(GrantTarget.of(op: t.op, args: args, label: t.label), t.target, t.op)
         }
     }
 

@@ -12,19 +12,23 @@ side with a `grant` (or `deny`) frame on the native socket. This side then sends
 `/approvals` routes included) can resolve an ask: `AskLedger.resolve` is called from the native
 socket's frames only.
 
-shortcut: the native socket is authenticated by the same token as every route, so a process that
-holds the token could open it and send a `grant` frame. That only unblocks the waiting tool call;
-the op still goes to the real app, whose `GrantStore` refuses it without a real press. Upgrade
-when a second client of the socket exists (one connection, a per-launch secret from the app)."""
+The native socket takes one connection at a time (a second is closed with 1008), and when the app
+launched the backend with `POLLY_COMPANION_NATIVE_SECRET` it also needs `?secret=`. The backend
+reads that variable once and removes it from its environment, so the hidden brain and its tool
+server, which hold the token, can neither take the bridge nor send a `grant` frame.
+shortcut: with no secret set (a browser run, tests) the token alone opens it; the app always sets it."""
 
 import asyncio
 import hashlib
 import itertools
 import logging
+import math
 import time
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
 from typing import Any, Literal
+
+from .risk import Action, Context, risk
 
 log = logging.getLogger("polly.companion.native")
 
@@ -33,23 +37,37 @@ GRANT_TTL_MS = 60_000
 
 RiskClass = Literal["allow", "ask", "deny"]
 
-# The class lookup only. shortcut: a skeleton, so every op that does something is `ask`; M10 puts
-# the real table (labels, apps, secure fields) in `risk.py` and `RiskGuard`.
-OP_CLASSES: dict[str, RiskClass] = {
-    "snapshot": "allow",
-    "click": "ask",
-    "type": "ask",
-    "press": "ask",
-    "scroll": "ask",
-    "select": "ask",
-    "open_app": "ask",
-}
-
 
 def risk_class(op: str) -> RiskClass:
-    """An op the table does not know is asked about."""
-    return OP_CLASSES.get(op, "ask")
+    """The class of an op with nothing else known, from the one table (`risk.py`): `snapshot` is
+    `allow`, every other op asks (an unseen app is a new app). The real check, with the app, the
+    element and the deny list, is `risk.risk` in `Computer.act` and in the app."""
+    return risk(Action(op, ""), Context()).cls
 
+
+def target_of(op: str, args: dict[str, Any], label: str = "") -> str:
+    """The target string of an action, from the op's args and the real element's label. The app
+    builds the same string from what it sees (`GrantTarget.of`), so a grant is tied to the action
+    that runs, not to what the backend said. Both run `targets` in `companion_grants.json`."""
+    el = args.get("el")
+    if op == "open_app":
+        return str(args.get("name", ""))
+    if op == "press":
+        return str(args.get("keys", ""))
+    if op == "click" and el is None:
+        return f"point {_floor(args.get('x'))},{_floor(args.get('y'))}"
+    if op == "type":
+        text = str(args.get("text", ""))
+        where = label or (str(el) if el is not None else "the focused field")
+        return f"{where} ({len(text)} characters) #{hashlib.sha256(text.encode()).hexdigest()[:12]}"
+    return label or (str(el) if el is not None else "")
+
+
+def _floor(value: Any) -> int:
+    try:
+        return max(-10**9, min(10**9, math.floor(float(value))))
+    except (TypeError, ValueError, OverflowError):
+        return 0
 
 def action_digest(op: str, app: str, target: str) -> str:
     """The same string Swift computes from the op it receives (SHA-256, lower-case hex)."""
@@ -129,6 +147,9 @@ class AskLedger:
         self._pending: dict[str, Ask] = {}
         # Called with each new ask (the native socket sends it to the app).
         self.publish: Callable[[Ask], Awaitable[None] | None] | None = None
+        # Called with an ask's id when it is over (answered, timed out, cancelled): the app drops
+        # its card and its pending entry, so a late press makes no grant nobody uses.
+        self.publish_end: Callable[[str], Awaitable[None] | None] | None = None
 
     def pending(self) -> list[Ask]:
         return list(self._pending.values())
@@ -154,6 +175,13 @@ class AskLedger:
             return ask, False
         finally:
             self._pending.pop(ask.id, None)
+            if self.publish_end is not None:
+                try:
+                    ended = self.publish_end(ask.id)
+                    if asyncio.iscoroutine(ended):
+                        await ended
+                except Exception:  # noqa: BLE001
+                    log.warning("an ask-ended frame could not be sent")
 
     def resolve(self, ask_id: str, granted: bool) -> bool:
         """Only the native socket's `grant` and `deny` frames call this."""

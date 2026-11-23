@@ -13,6 +13,7 @@ switched off while open. There is no HTTP route that resolves an ask."""
 import contextlib
 import json
 import logging
+import os
 import secrets
 from collections.abc import Callable
 
@@ -25,9 +26,16 @@ from .service import CompanionService
 
 log = logging.getLogger("polly.companion.native")
 
+# The app sets this per launch and passes it as `?secret=`. It is read once and removed from the
+# environment, so no process the backend starts later (a harness, a tool server) inherits it.
+SECRET_ENV = "POLLY_COMPANION_NATIVE_SECRET"
+
 
 def make_router(svc: CompanionService, require_token: Callable) -> APIRouter:
     settings = load_settings()
+    secret = os.environ.pop(SECRET_ENV, "")
+    # One native connection at a time: the one that holds the bridge.
+    open_sockets: set[int] = set()
     router = APIRouter(dependencies=[Depends(require_companion_on)], tags=["companion"])
 
     @router.websocket("/companion/native")
@@ -35,14 +43,24 @@ def make_router(svc: CompanionService, require_token: Callable) -> APIRouter:
         if not secrets.compare_digest(ws.query_params.get("token", ""), settings.token):
             await ws.close(code=status.WS_1008_POLICY_VIOLATION)
             return
+        if secret and not secrets.compare_digest(ws.query_params.get("secret", ""), secret):
+            await ws.close(code=status.WS_1008_POLICY_VIOLATION)
+            return
+        # A second connection never takes the bridge from the first (review-2, finding 5).
+        if open_sockets:
+            await ws.close(code=status.WS_1008_POLICY_VIOLATION)
+            return
         await ws.accept()
+        open_sockets.add(id(ws))
         async with svc.attach(ws):
             if not svc.is_on:
+                open_sockets.discard(id(ws))
                 await ws.close(code=status.WS_1008_POLICY_VIOLATION)
                 return
             bridge = native.SocketBridge(ws.send_json)
             native.bridge = bridge
             native.ledger.publish = lambda ask: ws.send_json(ask.wire())
+            native.ledger.publish_end = lambda ask_id: ws.send_json({"type": "ask-ended", "askId": ask_id})
             try:
                 while True:
                     message = await ws.receive()
@@ -56,11 +74,13 @@ def make_router(svc: CompanionService, require_token: Callable) -> APIRouter:
             except WebSocketDisconnect:
                 pass
             finally:
+                open_sockets.discard(id(ws))
                 bridge.close()
                 native.ledger.cancel_all()
                 if native.bridge is bridge:
                     native.bridge = None
                     native.ledger.publish = None
+                    native.ledger.publish_end = None
                 with contextlib.suppress(Exception):
                     await ws.close()
 

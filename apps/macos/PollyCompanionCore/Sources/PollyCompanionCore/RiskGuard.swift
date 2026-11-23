@@ -94,6 +94,14 @@ public enum RiskGuard {
         return " " + out.joined(separator: " ") + " "
     }
 
+    /// A key press that puts something into the focused field: one character, Cmd + V, or Return.
+    /// Refused in a secure field like typing. Mirrors `types_into_field` in `risk.py`.
+    public static func typesIntoField(_ keys: String) -> Bool {
+        let parts = normalKeys(keys)
+        return keys.trimmingCharacters(in: .whitespacesAndNewlines).count == 1 || parts == ["return"]
+            || (parts.contains("cmd") && parts.contains("v"))
+    }
+
     public static func hasDanger(_ label: String) -> Bool {
         let padded = words(label)
         return danger.contains { padded.contains(" \($0) ") }
@@ -130,7 +138,8 @@ public enum RiskGuard {
         }
         if settingsApps.contains(bundle) { return RiskResult(cls: .ask, why: "settings") }
         if (a.op == "click" || a.op == "select") && hasDanger(a.label) { return RiskResult(cls: .ask, why: "consequence") }
-        if a.op == "click" && a.point && a.label.isEmpty { return RiskResult(cls: .ask, why: "unseen-target") }
+        // A click on something with no label (a point, or an unnamed element) is a guess.
+        if a.op == "click" && a.label.isEmpty { return RiskResult(cls: .ask, why: "unseen-target") }
         if a.op == "type", let last = a.text.unicodeScalars.last, last == "\n" || last == "\r", sendsOnReturn.contains(bundle) {
             return RiskResult(cls: .ask, why: "sends")
         }

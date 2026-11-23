@@ -18,7 +18,14 @@ final class HotkeyFeature: CompanionFeature {
     private var secureSaid = false
     /// M10: Control + Fn held for 2 s stops a computer-use run (requirement 5.7).
     var onLongHold: (() -> Void)?
+    /// The keys went down (before the mic starts): `ContextReader` switches the front app's
+    /// accessibility on, so the first `look` of a Chromium or Electron app is not empty (3.1).
+    var onKeyDown: (() -> Void)?
     private var holdTimer: Task<Void, Never>?
+    /// Speech was heard since this hold began. A hold of 2 s that was spent talking is a normal
+    /// turn and stops nothing; only a hold with no speech stops a run (requirement 5.7).
+    private var spoke = false
+    private static let speechLevel: Float = 0.15
 
     /// The settings the hotkey reads (hands-free, the second hotkey). M4's settings call this.
     func apply(config: HotkeyConfig) {
@@ -29,6 +36,7 @@ final class HotkeyFeature: CompanionFeature {
         self.context = context
         mic.onChunk = { [weak self] pcm, level in
             guard let self, let context = self.context else { return }
+            if level > Self.speechLevel { self.spoke = true }
             context.send(["type": "companion.mic", "pcm": pcm])
             context.send(["type": "companion.level", "level": Double(level)])
         }
@@ -54,6 +62,7 @@ final class HotkeyFeature: CompanionFeature {
         guard let context else { return }
         switch output {
         case .micStart:
+            onKeyDown?()
             micReady = false
             switch Permissions.microphone {
             case .authorized:
@@ -72,10 +81,11 @@ final class HotkeyFeature: CompanionFeature {
                 return
             }
             turnOpen = true
+            spoke = false
             holdTimer?.cancel()
             holdTimer = Task { [weak self] in
                 try? await Task.sleep(for: .seconds(2))
-                if !Task.isCancelled { self?.onLongHold?() }
+                if !Task.isCancelled, let self, !self.spoke { self.onLongHold?() }
             }
             context.send(["type": "companion.ptt", "action": "down"])
         case .pttUp, .pttCancel:

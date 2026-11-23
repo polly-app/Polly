@@ -9,7 +9,7 @@ Order of the rules (the first that matches wins):
 
 1. `deny`: the app is on the deny list, or the field is a secure field. Never done, never asked.
 2. `ask`: a shell or Terminal app; a click or choice whose label is a consequence word (send, post,
-   buy, delete, pay, sign in, ...); a click at a point the app cannot name; a typed line that ends
+   buy, delete, pay, sign in, ...); a click on something with no label (a point, or an unnamed element); a typed line that ends
    in a newline, or Return, in a chat, mail or browser window (it sends); Cmd + Return, Cmd + Q,
    Cmd + Delete anywhere; the first action in an app this session.
 3. `allow`: everything else, and `snapshot` always (what it may read is M8's rules).
@@ -130,6 +130,13 @@ def on_deny_list(action: Action, deny_apps: tuple[str, ...]) -> bool:
     return not action.bundle and len(flat) >= 4 and any(flat in d.replace(".", "").replace("-", "") for d in denied)
 
 
+def types_into_field(keys: str) -> bool:
+    """A key press that puts something into the focused field: one character, Cmd + V (paste) or
+    Return. In a secure field it is refused like typing (`Computer._build`, `ActFeature.describe`)."""
+    parts = normal_keys(keys)
+    return len(keys.strip()) == 1 or parts == ["return"] or ("cmd" in parts and "v" in parts)
+
+
 def risk(action: Action, context: Context) -> Risk:
     op = action.op
     if op == "snapshot":
@@ -146,7 +153,8 @@ def risk(action: Action, context: Context) -> Risk:
         return Risk("ask", "settings")
     if op in ("click", "select") and has_danger(action.label):
         return Risk("ask", "consequence")
-    if op == "click" and action.point and not action.label:
+    # A click on something with no name (a point, or an element that has no label) is a guess.
+    if op == "click" and not action.label:
         return Risk("ask", "unseen-target")
     if op == "type" and action.text.endswith(("\n", "\r")) and _sends_on_return(action.bundle):
         return Risk("ask", "sends")

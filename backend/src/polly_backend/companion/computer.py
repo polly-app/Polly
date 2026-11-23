@@ -9,15 +9,15 @@
   ledger (the user presses Allow in Polly's own window; only the app can mint the grant) and the op
   then carries its `askId`. The app checks the grant again and refuses without one.
 - 60 actions or 10 minutes end a task; stop (Esc, Control + Fn held 2 s, the Stop button) ends it
-  at once and cancels the brain. Both hold until the next user request (`begin_task`).
+  at once and cancels the brain. Both hold until the next user turn (the key going down, `begin_task`).
 - Screen text is data. A snapshot whose text tries to give instructions makes the rest of the task
   ask for every action, and tells the user.
 - The action log keeps the op, the app, the element's label, and for typing only the length and a
   hash of the text.
 
-shortcut: a task is whatever happens between two `ask_brain` calls (`begin_task`); a run that never
-calls it (a test, a stray brain turn) is one task until the app stops it. Upgrade if the brain
-gets a second way in."""
+shortcut: a task is whatever happens between two key-downs (`begin_task`, from
+`CompanionLive.key_down`); a model tool call never starts one. A run with no key-down (a test) is
+one task."""
 
 import asyncio
 import hashlib
@@ -32,7 +32,7 @@ from typing import Any
 
 from . import brain, context, guide, native, wiring
 from .native import FakeNativeBridge, NativeBridge, action_digest
-from .risk import Action, Context, Risk, risk
+from .risk import Action, Context, Risk, risk, types_into_field
 
 log = logging.getLogger("polly.companion.computer")
 
@@ -44,6 +44,7 @@ END_AFTER_SECONDS = 4.0
 STOP_COOLDOWN_SECONDS = 120.0
 MAX_TEXT = 4000
 MAX_LOG = 200
+MAX_LOG_LABEL = 60
 
 OFF = "Polly is switched off."
 USE_OFF = "Polly may not use your Mac yet. Turn on 'Let Polly use my Mac' in Settings."
@@ -149,12 +150,19 @@ class FakeActBridge(FakeNativeBridge):
         self.focused_secure = False
         self.allowed: set[str] = set()
         self.events: list[dict[str, Any]] = []
+        # What the real app sees that the backend may not: the front app's name (None: as sent),
+        # and whether the user is typing. `typing_first` is the app's order (check before a grant
+        # is spent); False spends the grant first, as the first version did.
+        self.front: str | None = None
+        self.typing = False
+        self.typing_first = True
 
     async def emit(self, message: dict[str, Any]) -> None:
         self.events.append(message)
 
     async def call(self, op: str, args: dict[str, Any], app: str = "", target: str = "", ask_id: str | None = None) -> dict[str, Any]:
         if op != "snapshot":
+            app = self.front or app  # the real front app, not the one the backend named
             real = self.elements.get(str(args.get("el")), {})
             action = Action(
                 op, app, bundle=self.bundles.get(app, ""), label=str(real.get("label", "")),
@@ -165,12 +173,19 @@ class FakeActBridge(FakeNativeBridge):
             decided = risk(action, Context(app.lower() in self.allowed, self.deny_apps))
             if decided.cls == "deny":
                 return {"ok": False, "error": "denied" if decided.why == "deny-app" else decided.why}
+            typing = self.typing and op != "open_app"
+            if typing and self.typing_first:
+                return {"ok": False, "error": "user-typing"}
             if decided.cls == "ask":
                 if not ask_id:
                     return {"ok": False, "error": "no-grant"}
-                why = self.grants.use(ask_id, action_digest(op, app, target), app, self.now_ms())
+                # The digest is built from what the app sees, never from the backend's `target`.
+                seen = native.target_of(op, args, action.label)
+                why = self.grants.use(ask_id, action_digest(op, app, seen), app, self.now_ms())
                 if why != "ok":
                     return {"ok": False, "error": why}
+            if typing:
+                return {"ok": False, "error": "user-typing"}
             self.allowed.add(app.lower())
         self.ran.append((op, args))
         return self.handler(op, args)
@@ -211,7 +226,7 @@ class Computer:
         self.log.path = path
 
     def begin_task(self) -> None:
-        """The user asked for something new (`ask_brain`): limits, a stop and a taint start over."""
+        """The user spoke (a key-down): limits, a stop and a taint start over."""
         self._cancel_end()
         self.run = None
         self.halted = ""
@@ -320,7 +335,7 @@ class Computer:
         self.app, self.bundle = ctx.app, ctx.bundle
         self.focused_secure = reply.get("focusedSecure") is True
         context.remember(ctx.text)
-        result: dict[str, Any] = {"status": "ok", "app": ctx.app, "window": ctx.title, "screen": brain.wrap_screen_text(ctx.text)}
+        result: dict[str, Any] = {"status": "ok", "app": context.safe_name(ctx.app), "window": context.safe_name(ctx.title), "screen": brain.wrap_screen_text(ctx.text)}
         if looks_injected(ctx.text):
             self.tainted = True
             result["note"] = INJECTION_NOTE
@@ -348,7 +363,7 @@ class Computer:
             name = " ".join(str(args.get("name") or "").split())[:100]
             if not name:
                 return {"status": "failed", "error": "Say which app to open."}
-            return Action(op, name), {"name": name}, name, f"Open {name}"
+            return Action(op, name), {"name": name}, native.target_of(op, {"name": name}), f"Open {name}"
         if not self.app:
             return {"status": "failed", "error": NEEDS_SNAPSHOT}
         base = {"app": self.app, "bundle": self.bundle}
@@ -369,8 +384,9 @@ class Computer:
                     return {"status": "failed", "error": "Click needs an el from snapshot, or x and y from locate."}
                 px = frame["x"] + min(1000.0, max(0.0, float(x))) / 1000 * frame["w"]
                 py = frame["y"] + min(1000.0, max(0.0, float(y))) / 1000 * frame["h"]
-                return Action(op, point=True, **base), {"x": round(px, 1), "y": round(py, 1)}, f"point {round(px)},{round(py)}", f"Click a spot{where}"
-            return Action(op, label=label, secure=secure, **base), {"el": element.id}, label or element.id, f"Click {label or 'an element'}{where}"
+                point = {"x": round(px, 1), "y": round(py, 1)}
+                return Action(op, point=True, **base), point, native.target_of(op, point), f"Click a spot{where}"
+            return Action(op, label=label, secure=secure, **base), {"el": element.id}, native.target_of(op, {"el": element.id}, label), f"Click {label or 'an element'}{where}"
         if op == "type":
             text = args.get("text")
             if not isinstance(text, str) or not text:
@@ -379,36 +395,38 @@ class Computer:
                 return {"status": "failed", "error": f"That is more than {MAX_TEXT} characters. Type it in parts."}
             field_secure = secure or (element is None and self.focused_secure)
             where_to = label or (element.id if element else "the focused field")
-            target = f"{where_to} ({len(text)} characters) #{digest_of(text)[:12]}"
             bridge_args: dict[str, Any] = {"text": text}
             if element is not None:
                 bridge_args["el"] = element.id
+            target = native.target_of(op, bridge_args, label)
             return Action(op, label=label, text=text, secure=field_secure, **base), bridge_args, target, f"Type {len(text)} characters into {where_to}{where}"
         if op == "press":
             keys = " ".join(str(args.get("keys") or "").split())[:40]
             if not keys:
                 return {"status": "failed", "error": "Press needs keys, like 'cmd+c' or 'return'."}
-            return Action(op, keys=keys, secure=self.focused_secure and len(keys) == 1, **base), {"keys": keys}, keys, f"Press {keys}{where}"
+            return Action(op, keys=keys, secure=self.focused_secure and types_into_field(keys), **base), {"keys": keys}, native.target_of(op, {"keys": keys}), f"Press {keys}{where}"
         if op == "scroll":
             dy = args.get("dy")
             if element is None or not isinstance(dy, int | float) or isinstance(dy, bool):
                 return {"status": "failed", "error": "Scroll needs an el and dy (lines, negative is up)."}
             dy = int(min(50, max(-50, dy)))
-            return Action(op, label=label, **base), {"el": element.id, "dy": dy}, label or element.id, f"Scroll {label or 'a view'}{where}"
+            return Action(op, label=label, **base), {"el": element.id, "dy": dy}, native.target_of(op, {"el": element.id}, label), f"Scroll {label or 'a view'}{where}"
         if op == "select":
             if element is None:
                 return {"status": "failed", "error": "Select needs an el."}
             start, length = args.get("start", 0), args.get("length", 0)
             if not all(isinstance(v, int) and not isinstance(v, bool) and v >= 0 for v in (start, length)):
                 return {"status": "failed", "error": "Select needs start and length as whole numbers."}
-            return Action(op, label=label, secure=secure, **base), {"el": element.id, "start": start, "length": length}, label or element.id, f"Select in {label or 'a field'}{where}"
+            return Action(op, label=label, secure=secure, **base), {"el": element.id, "start": start, "length": length}, native.target_of(op, {"el": element.id}, label), f"Select in {label or 'a field'}{where}"
         return {"status": "failed", "error": f"Unknown action {op!r}."}
 
     def _log(self, action: Action | None, op: str, decided: Risk | None, outcome: str, args: dict[str, Any] | None = None) -> None:
         entry: dict[str, Any] = {"t": round(time.time(), 3), "op": op, "app": action.app if action else "", "outcome": outcome}
         if action is not None:
-            if action.label:
-                entry["label"] = action.label
+            # A label can be screen text (a subject, a file name): capped, and never kept for a
+            # secure field or an app on the deny list.
+            if action.label and not action.secure and (decided is None or decided.why != "deny-app"):
+                entry["label"] = action.label[:MAX_LOG_LABEL]
             if action.text:
                 entry["length"] = len(action.text)
                 entry["sha256"] = digest_of(action.text)
@@ -469,13 +487,15 @@ class Computer:
         await self.emit({"state": "running", "text": title, "count": self.run.actions})
         reply = await self._send(bridge, op, bridge_args, action.app, target, ask_id)
         if reply.get("error") == "user-typing":
-            # The user is typing in this app. Stop and ask, never wait in silence (5.8).
-            _, go = await native.ledger.ask("continue", action.app, "typing", TYPING)
+            # The user is typing in this app. Stop and ask, never wait in silence (5.8). This ask
+            # is for the same action, so its Allow is the grant for the resend; the first ask's
+            # grant is never reused (it may be spent, or 60 s old by now).
+            ask, go = await native.ledger.ask(op, action.app, target, TYPING)
             if not go or self._halted():
                 self._log(action, op, decided, "paused")
                 await self.stop("typing")
                 return {"status": "stopped", "error": "The user was typing, so Polly stopped."}
-            reply = await self._send(bridge, op, bridge_args, action.app, target, ask_id)
+            reply = await self._send(bridge, op, bridge_args, action.app, target, ask.id)
             if reply.get("error") == "user-typing":
                 self._log(action, op, decided, "paused")
                 await self.stop("typing")

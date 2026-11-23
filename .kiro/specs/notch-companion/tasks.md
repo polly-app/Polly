@@ -97,6 +97,7 @@ Order rule: a milestone starts when the ones in its "Needs" are committed. Indep
     2. Turn off from the menu bar. Pass: the hotkey does nothing; Activity Monitor shows no mic use; a `curl` of `/companion/live` with the token returns 403.
     3. Add Notes to the deny list. Pass: it shows in Settings and survives a restart.
     4. Delete my companion data. Pass: `~/Library/Application Support/Polly/companion/` is gone.
+    5. Fix-2, deny list. Add "Notes" to the deny list, hold the keys in Notes, say "look". Pass: Polly says it does not look at this app, and no picture is taken.
   - _Requirements: 1.7, 1.8, 9.1, 9.2, 9.4_
 - [x] 5. M5 Live lifecycle
   - Needs: M1.
@@ -128,6 +129,9 @@ Order rule: a milestone starts when the ones in its "Needs" are committed. Indep
     1. XCTest `GrantStoreTests`. Pass: green (a grant is single use, expires at 60 s, wrong digest refused).
     2. Run a canned ask from the dev button, press Allow. Pass: Swift logs a grant minted; a second use of it is refused.
     3. `curl` the approvals route with the token for the same ask. Pass: refused; Swift mints nothing.
+    4. Fix-2, grant tie. Ask Polly to click a button in Notes. Press Allow. Before the click lands, switch to Terminal. Pass: the click is refused (`wrong-app` or `wrong-digest`) and nothing happens in Terminal. XCTest `GrantStoreTests.testTargetsMatchTheBackend` is green.
+    5. Fix-2, second socket. With the app running, run `websocat ws://127.0.0.1:<port>/companion/native?token=<token>` from a shell. Pass: it is refused (no `secret`, and a connection is already open), and Polly's next `look` still works.
+    6. Fix-2, ask expiry. Let an Allow card sit for 130 s. Pass: the card is gone (`companion.askEnded`), and a press after that does nothing.
   - _Requirements: 5.5, 9.6_
 - [x] 8. M8 Screen context
   - Needs: M7.
@@ -143,6 +147,9 @@ Order rule: a milestone starts when the ones in its "Needs" are committed. Indep
     6. Chrome after 15 s idle. Pass: its accessibility mode is off again (page memory back).
     7. System Settings > Screen Recording: withdraw and ask for `look`. Pass: the row shows again.
     8. Check `~/Library/Application Support/Polly` and `/tmp`. Pass: no image file.
+    9. Fix-2, screen scope. Open 1Password (deny-listed) and a Safari private window next to a Notes window. Ask "what is on my whole screen" (scope screen). Pass: neither window is in the picture Polly describes.
+    10. Fix-2, private titles. Check what title Safari, Chrome, Edge and Brave give to a private window in the AX tree, and that each is refused. Pass: the four give nothing.
+    11. Fix-2, Chromium first read. Hold the keys in Chrome, cold, and ask about the page (accessibility is switched on at key-down now). Pass: Polly reads the page on the first try, not only on the second.
   - _Requirements: 3.1, 3.2, 3.3, 3.4, 3.5, 3.6, 9.5_
 - [x] 9. M9 Guide and locate
   - Needs: M5, M8.
@@ -175,6 +182,10 @@ Order rule: a milestone starts when the ones in its "Needs" are committed. Indep
     8. Offer Undo after typing in Notes. Pass: Undo removes the text.
     9. Latency on a warm session. Pass: first progress line under 3 s; record the per-step time.
     10. `curl` the native route with the token and a `click` with `askId` made up. Pass: Swift refuses it.
+    11. Fix-2, typing. Ask Polly to type into a Notes document. Press Allow, then type with your hands during the 2 s before it types. Pass: Polly asks "You are typing here. Go on?", and after Allow the text goes in once (the first Allow is not reused).
+    12. Fix-2, stop. Start a three-click task. Press Esc after the first click. Then say "do it again". Pass: Polly runs a new task only because you spoke, and the first task did not resume after Esc. Also press Esc while the first Allow card waits: the card goes and the brain stops.
+    13. Fix-2, brain saved files. After a run that used `snapshot` on a window with known text, search `~/Library/Application Support/Polly` for that text (`grep -r`). Pass: it is not found in `transcripts/` or `companion/`.
+    14. Fix-2, hold. Talk to Polly for 4 s during a run. Pass: you can finish the sentence. Then hold Control + Fn for 2 s with no speech during a run. Pass: the run stops.
   - _Requirements: 5.1 to 5.10, 9.5, 9.7_
 - [x] 11. M11 Explainers, 3D and interactive
   - Needs: M5.
@@ -189,6 +200,7 @@ Order rule: a milestone starts when the ones in its "Needs" are committed. Indep
     5. Close it with Esc. Pass: web process CPU near 0% and GPU use falls.
     6. A chart request ("show thrust as a bar chart"). Pass: a chart card.
     7. Record the draw calls in the real WKWebView. Pass: under the `#3d-performance` indoor budget (200).
+    8. Fix-2, Esc. Open an F-35B explainer, press Esc with another app in front. Pass: the card closes (`companion.explain.watch` then `esc`) and no GL context is left (Activity Monitor GPU near 0).
   - _Requirements: 6.1 to 6.10, 8.1, 9.8_
 - [ ] 12. M12 Proactive core, Gmail, Apple Mail, calendars
   - Needs: M8, M10 (Apply uses `type`).

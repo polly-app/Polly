@@ -35,12 +35,17 @@ async def look(args: dict) -> dict:
         context.forget()
         return {"status": "empty", "error": EMPTY.get(ctx.reason, "Polly could not read the screen.")}
     context.remember(ctx.text)
+    from . import computer
+
+    if computer.looks_injected(ctx.text):
+        # Text on the screen that talks to Polly: every action now asks, whoever read the screen.
+        computer.computer.tainted = True
     if brain.current is not None:
         brain.current.context = context.last_text
     result: dict[str, Any] = {
         "status": "ok",
-        "app": ctx.app,
-        "window": ctx.title,
+        "app": context.safe_name(ctx.app),
+        "window": context.safe_name(ctx.title),
         "screen": brain.wrap_screen_text(ctx.text),
     }
     if ctx.frame:

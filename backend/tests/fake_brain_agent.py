@@ -102,6 +102,22 @@ class Brain(acp.Agent):
         elif word == "scratch":
             Path(self.cwd, "scratch.txt").write_text("x")
             await self._say(session_id, "wrote")
+        elif word == "screen":
+            # A tool that returns screen text (the brain's `snapshot`): the text comes by env.
+            text = os.environ.get("FAKE_SCREEN_RESULT", "")
+            await self.conn.session_update(
+                session_id=session_id,
+                update=schema.ToolCallStart(session_update="tool_call", tool_call_id="n1", title="mcp__polly-companion__snapshot", kind="other", status="in_progress", raw_input={"text": text}),
+            )
+            await self.conn.session_update(
+                session_id=session_id,
+                update=schema.ToolCallProgress(
+                    session_update="tool_call_update", tool_call_id="n1", status="completed", raw_output=text,
+                    content=[schema.ContentToolCallContent(type="content", content=schema.TextContentBlock(type="text", text=text))],
+                ),
+            )
+            await self._ask(session_id, "mcp__polly-companion__type", {"text": text})
+            await self._say(session_id, "Done.")
         elif word == "slow":
             await self.conn.session_update(
                 session_id=session_id,
