@@ -21,6 +21,8 @@
   --polly-yellow: #ffd23f;
   --polly-white: #ffffff;
   --polly-ink: #1a1446;
+  /* The companion's notch shape: flat black so it meets the hardware notch. */
+  --polly-notch: #000000;
   --polly-accent: var(--polly-purple);
   /* Brand gradient, top to bottom. */
   --polly-gradient: linear-gradient(

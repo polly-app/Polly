@@ -12,6 +12,8 @@ export const brand = {
   yellow: "#ffd23f",
   white: "#ffffff",
   ink: "#1a1446",
+  // The companion's notch shape: flat black so it meets the hardware notch.
+  notch: "#000000",
 } as const;
 
 // Wordmarks live in web/public/brand and are copied to the bundle root.

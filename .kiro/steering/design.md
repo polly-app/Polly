@@ -115,3 +115,13 @@ Polly is a serious work app that happens to be a 3D world. The 2D UI (tablet, pa
 - Try bigger new styles on a stand-alone page in `design-lab/` with several variants side by side before changing the app, unless the owner asks for the change directly.
 - The owner shares numbered inspiration images and expects variants built from them.
 - Avoid "AI slop": no gradients on text, sparkles, decorative glows, or toy-like shapes.
+
+## Companion
+
+The notch companion's own surfaces (`web/src/overlay/`, the notch shape and the cards it shows) are an exception to the professional look above. They follow a sticker-and-dither look: the owner asked for it on 2026-11-24, for this feature only (spec `.kiro/specs/notch-companion/`, decision D14). The app's own screens do not change.
+
+- The notch shape is flat `--polly-notch` (`#000000`, the `notch` token in `Brand.swift`, `base.css` and `brand.ts`), so it meets the hardware notch. Panels are flat Ink (`--polly-ink`). Text is white, in the system font, 13 to 14 px, 600 for titles. Radii 14 to 16 px. One accent, purple. No gradients, no glows, no pink, no status dots: state is one word (Listening, Thinking, Speaking, Looking).
+- Dither is used on the parrot sprite, the voice-level bar, the grow and fold of the shape (a 4x4 Bayer dissolve of the edge) and empty-state art. Never on text or on guide strokes. One helper, `overlay/notch/dither.ts`, and the sprite is made by `web/scripts/companion/parrot.mjs`.
+- The shape grows out of the notch with a spring and folds back. `prefers-reduced-motion` gets a fade. Idle, the page draws only the flat notch shape and runs no frame loop.
+- CSS uses `--cp-*` aliases of the `--polly-*` and `--pf-*` tokens. No hex outside the three token files.
+- Owner confirmation of D14: asked for on 2026-11-24 (spec). The owner should confirm this paragraph when M2's Mac check is done.
