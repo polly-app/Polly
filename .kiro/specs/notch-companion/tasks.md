@@ -202,7 +202,7 @@ Order rule: a milestone starts when the ones in its "Needs" are committed. Indep
     7. Record the draw calls in the real WKWebView. Pass: under the `#3d-performance` indoor budget (200).
     8. Fix-2, Esc. Open an F-35B explainer, press Esc with another app in front. Pass: the card closes (`companion.explain.watch` then `esc`) and no GL context is left (Activity Monitor GPU near 0).
   - _Requirements: 6.1 to 6.10, 8.1, 9.8_
-- [ ] 12. M12 Proactive core, Gmail, Apple Mail, calendars
+- [x] 12. M12 Proactive core, Gmail, Apple Mail, calendars
   - Needs: M8, M10 (Apply uses `type`).
   - Owns: `companion/suggest.py` (gate, rate limits, proxies for sharing, model call with no tools, to-dos), `suggest_routes.py`, `companion/adapters/` config format plus `gmail.py`, `apple_mail.py`, `google_calendar.py`, `apple_calendar.py`; `Proactive/ProactiveMonitor.swift`, `Adapters/GenericReader.swift`, `ProactiveFeature.swift`; `web/src/overlay/suggest/` (toast, inline card, mute actions, `register.ts`); `tests/test_companion_suggest.py`.
   - Does: per-app switches and plain lines, observers through `AXWatch`, facts, gate, cards (To-do, Draft reply, Summarise), Apply with the focus check and full text first, Copy, Ignore, "Don't show these", rate limits, the to-do list in the notch panel, a site config example.

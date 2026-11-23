@@ -17,8 +17,10 @@ import {
   HOTKEY2_CHOICES,
   isDefaultDeny,
   needsConsent,
+  PROACTIVE_APPS,
   removeDeny,
   setEnabled,
+  toggleProactive,
 } from "./companion";
 import "./settings.css";
 
@@ -182,6 +184,15 @@ export function CompanionGroup() {
           <Row label="Read browser windows" hint="Also read browsers other than Safari, Chrome, Edge and Brave. Private windows are not detected in them.">
             <Switch on={s.browsers} label="Read browser windows" disabled={busy} onChange={(on) => patch({ browsers: on })} />
           </Row>
+
+          <header>
+            <h4>Suggestions</h4>
+          </header>
+          {PROACTIVE_APPS.map((a) => (
+            <Row key={a.id} label={a.name} hint={`Off until you turn it on. Polly reads: ${a.plain}`}>
+              <Switch on={s.proactiveApps.includes(a.id)} label={`Suggestions in ${a.name}`} disabled={busy} onChange={(on) => patch({ proactiveApps: toggleProactive(s.proactiveApps, a.id, on) })} />
+            </Row>
+          ))}
 
           <header>
             <h4>Never read these apps</h4>

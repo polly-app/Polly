@@ -140,6 +140,9 @@ final class NativeBridge: CompanionFeature {
             guard let askId = message["askId"] as? String else { return }
             pending.removeValue(forKey: askId)
             context?.send(["type": "companion.askEnded", "askId": askId])
+        } else if message["type"] as? String == "companion.suggest" {
+            // M12: a proactive card, a note or the to-do list, for the page.
+            context?.send(message)
         } else if message["type"] as? String == "act" {
             var event = decorateAct(message)
             event["type"] = "companion.act"

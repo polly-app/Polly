@@ -47,7 +47,11 @@ enum CompanionFeatures {
         act.sendToBackend = { [weak bridge] in bridge?.sendFrame($0) }
         hotkey.onLongHold = { act.longHold() }
         hotkey.onKeyDown = { [weak bridge] in reader.prepare(deny: bridge?.denyApps() ?? []) }
-        return [hotkey, bridge, reader, GuideFeature(), act, ProactiveFeature()]
+        // M12: facts go to the backend and card presses follow, on the same native socket.
+        let proactive = ProactiveFeature()
+        proactive.sendToBackend = { [weak bridge] in bridge?.sendFrame($0) }
+        proactive.denyApps = { [weak bridge] in bridge?.denyApps() ?? [] }
+        return [hotkey, bridge, reader, GuideFeature(), act, proactive]
     }
 }
 
