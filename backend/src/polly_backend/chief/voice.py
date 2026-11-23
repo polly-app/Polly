@@ -17,6 +17,7 @@ import logging
 import secrets
 from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import AbstractAsyncContextManager
+from dataclasses import dataclass
 from typing import Any, Protocol
 
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect, status
@@ -127,11 +128,17 @@ async def tell_agent(
 
 
 class LiveSession(Protocol):
-    """What the interpreter needs from a live voice session (Gemini, or a stand-in in tests)."""
+    """What the interpreter needs from a live voice session (Gemini, or a stand-in in tests).
+
+    A session may also have `send_image(data, mime)` and `send_activity(start)`; the interpreter
+    calls them only for a tool result that carries an image and for the companion's manual
+    activity, so a stand-in without them still serves the Chief."""
 
     async def send_audio(self, pcm: bytes) -> None: ...
 
-    async def send_tool_response(self, call_id: str, name: str, response: dict) -> None: ...
+    async def send_tool_response(self, call_id: str, name: str, response: dict) -> None:
+        """A non-blocking tool's response is sent with `scheduling="WHEN_IDLE"` as well."""
+        ...
 
     def events(self) -> AsyncIterator[dict]:
         """Dicts with any of: `audio` (bytes), `interrupted`, `turn_complete`, `input_text`,
@@ -140,10 +147,147 @@ class LiveSession(Protocol):
 
 
 LiveConnect = Callable[[Agent], AbstractAsyncContextManager[LiveSession]]
+# What `LiveInterpreter` opens: given the system instruction and the tool declarations.
+LiveOpen = Callable[[str, list[dict]], AbstractAsyncContextManager[LiveSession]]
+ToolHandler = Callable[[dict], Awaitable[dict]]
+
+
+@dataclass(frozen=True)
+class LiveTool:
+    """One tool the model may call. A handler returns the response dict. If the dict holds
+    `image` (bytes, with optional `image_mime`) the image goes into the session as realtime input
+    first, then the rest is the tool result, so the model has seen the picture when it reads it."""
+
+    declaration: dict
+    handler: ToolHandler
+    # Declared NON_BLOCKING: the model keeps talking while the handler runs, and the result is
+    # scheduled for when it is idle.
+    non_blocking: bool = False
+
+
+class LiveInterpreter:
+    """One live voice conversation: session events out to the page, tool calls to handlers.
+
+    The Chief runs it for one page connection (`run`). The companion keeps one session across
+    many key presses and drives `pump` itself (`companion/live.py`). `prefix` names the JSON
+    frames (`voice.state`, `companion.live.state`)."""
+
+    def __init__(
+        self,
+        tools: dict[str, LiveTool],
+        system: str,
+        connect: LiveOpen,
+        send_json: Callable[[dict], Awaitable[None]],
+        send_bytes: Callable[[bytes], Awaitable[None]],
+        prefix: str = "voice",
+        on_event: Callable[[dict], None] | None = None,
+        on_tool: Callable[[str, bool], None] | None = None,
+    ) -> None:
+        self.tools = tools
+        self.system = system
+        self.connect = connect
+        self.send_json = send_json
+        self.send_bytes = send_bytes
+        self.prefix = prefix
+        # Told of every session event before it is handled, and of each tool call starting
+        # (`True`) and ending (`False`).
+        self.on_event = on_event
+        self.on_tool = on_tool
+        self._state = ""
+
+    def declarations(self) -> list[dict]:
+        return [
+            {**t.declaration, "behavior": "NON_BLOCKING"} if t.non_blocking else t.declaration
+            for t in self.tools.values()
+        ]
+
+    def open(self) -> AbstractAsyncContextManager[LiveSession]:
+        return self.connect(self.system, self.declarations())
+
+    async def emit(self, kind: str, **fields: Any) -> None:
+        await self.send_json({"type": f"{self.prefix}.{kind}", **fields})
+
+    async def set_state(self, state: str) -> None:
+        if state != self._state:
+            self._state = state
+            await self.emit("state", state=state)
+
+    async def _handle_tool(self, live: LiveSession, call: dict) -> None:
+        name = call.get("name", "")
+        tool = self.tools.get(name)
+        if tool is None:
+            await live.send_tool_response(call["id"], name, {"error": "unknown tool"})
+            return
+        if self.on_tool:
+            self.on_tool(name, True)
+        try:
+            result = dict(await tool.handler(dict(call.get("args") or {})))
+        except Exception as error:  # noqa: BLE001
+            result = {"error": f"{name} failed: {str(error)[:200]}"}
+        finally:
+            if self.on_tool:
+                self.on_tool(name, False)
+        if image := result.pop("image", None):
+            await live.send_image(image, result.pop("image_mime", "image/jpeg"))  # type: ignore[attr-defined]
+        if tool.non_blocking:
+            await live.send_tool_response(call["id"], name, result, scheduling="WHEN_IDLE")  # type: ignore[call-arg]
+        else:
+            await live.send_tool_response(call["id"], name, result)
+
+    async def pump(self, live: LiveSession) -> None:
+        """Reads the session's events until it ends."""
+        tools: set[asyncio.Task[None]] = set()
+        try:
+            async for event in live.events():
+                if self.on_event:
+                    self.on_event(event)
+                if audio := event.get("audio"):
+                    await self.set_state("speaking")
+                    await self.send_bytes(audio)
+                if event.get("interrupted"):
+                    await self.emit("interrupted")
+                    await self.set_state("listening")
+                if text := event.get("input_text"):
+                    await self.emit("transcript", role="user", text=text)
+                if text := event.get("output_text"):
+                    await self.emit("transcript", role="voice", text=text)
+                if call := event.get("tool_call"):
+                    # Off the receive loop, so the user can still interrupt while it works.
+                    task = asyncio.create_task(self._handle_tool(live, call))
+                    tools.add(task)
+                    task.add_done_callback(tools.discard)
+                if event.get("turn_complete"):
+                    await self.set_state("listening")
+        finally:
+            for task in tools:
+                task.cancel()
+
+    async def run(self, incoming: AsyncIterator[bytes], ready: dict | None = None) -> None:
+        """Until the page hangs up (`incoming` ends) or the live session ends."""
+        async with self.open() as live:
+            if ready is not None:
+                await self.emit("ready", **ready)
+            await self.set_state("listening")
+
+            async def to_live() -> None:
+                async for pcm in incoming:
+                    await live.send_audio(pcm)
+
+            up = asyncio.create_task(to_live())
+            down = asyncio.create_task(self.pump(live))
+            try:
+                done, _ = await asyncio.wait({up, down}, return_when=asyncio.FIRST_COMPLETED)
+                for task in done:
+                    task.result()
+            finally:
+                for task in (up, down):
+                    task.cancel()
+                    with contextlib.suppress(BaseException):
+                        await task
 
 
 class Interpreter:
-    """Runs one voice conversation: page audio in, speech out, instructions to the agent."""
+    """The Chief's voice conversation: a `LiveInterpreter` with the one tool, `tell_agent`."""
 
     def __init__(
         self,
@@ -158,87 +302,36 @@ class Interpreter:
         self.connect = connect
         self.send_json = send_json
         self.send_bytes = send_bytes
-        self._state = ""
 
-    async def _set_state(self, state: str) -> None:
-        if state != self._state:
-            self._state = state
-            await self.send_json({"type": "voice.state", "state": state})
+        async def tell(args: dict) -> dict:
+            instruction = str(args.get("instruction", "")).strip()
+            if not instruction:
+                return {"error": "empty instruction"}
+            await self._live.set_state("thinking")
+            await self._live.emit("instruction", text=instruction)
+            try:
+                return await tell_agent(self.service, self.agent.id, instruction)
+            except Exception as error:  # noqa: BLE001
+                return {"error": f"could not reach the agent: {error}"}
 
-    async def _handle_tool(self, live: LiveSession, call: dict) -> None:
-        if call.get("name") != TOOL_NAME:
-            await live.send_tool_response(
-                call["id"], call.get("name", ""), {"error": "unknown tool"}
-            )
-            return
-        instruction = str((call.get("args") or {}).get("instruction", "")).strip()
-        if not instruction:
-            await live.send_tool_response(call["id"], TOOL_NAME, {"error": "empty instruction"})
-            return
-        await self._set_state("thinking")
-        await self.send_json({"type": "voice.instruction", "text": instruction})
-        try:
-            result = await tell_agent(self.service, self.agent.id, instruction)
-        except Exception as error:  # noqa: BLE001
-            result = {"error": f"could not reach the agent: {error}"}
-        await live.send_tool_response(call["id"], TOOL_NAME, result)
-
-    async def _from_live(self, live: LiveSession) -> None:
-        tools: set[asyncio.Task[None]] = set()
-        try:
-            async for event in live.events():
-                if audio := event.get("audio"):
-                    await self._set_state("speaking")
-                    await self.send_bytes(audio)
-                if event.get("interrupted"):
-                    await self.send_json({"type": "voice.interrupted"})
-                    await self._set_state("listening")
-                if text := event.get("input_text"):
-                    await self.send_json({"type": "voice.transcript", "role": "user", "text": text})
-                if text := event.get("output_text"):
-                    await self.send_json(
-                        {"type": "voice.transcript", "role": "voice", "text": text}
-                    )
-                if call := event.get("tool_call"):
-                    # Off the receive loop, so the user can still interrupt while the agent works.
-                    task = asyncio.create_task(self._handle_tool(live, call))
-                    tools.add(task)
-                    task.add_done_callback(tools.discard)
-                if event.get("turn_complete"):
-                    await self._set_state("listening")
-        finally:
-            for task in tools:
-                task.cancel()
+        self._live = LiveInterpreter(
+            {TOOL_NAME: LiveTool(tool_declaration(), tell)},
+            system_instruction(agent),
+            lambda _system, _declarations: connect(agent),
+            send_json,
+            send_bytes,
+        )
 
     async def run(self, incoming: AsyncIterator[bytes]) -> None:
-        """Until the page hangs up (`incoming` ends) or the live session ends."""
-        async with self.connect(self.agent) as live:
-            await self.send_json(
-                {
-                    "type": "voice.ready",
-                    "agentId": self.agent.id,
-                    "agentName": self.agent.name,
-                    "inputRate": INPUT_RATE,
-                    "outputRate": OUTPUT_RATE,
-                }
-            )
-            await self._set_state("listening")
-
-            async def to_live() -> None:
-                async for pcm in incoming:
-                    await live.send_audio(pcm)
-
-            up = asyncio.create_task(to_live())
-            down = asyncio.create_task(self._from_live(live))
-            try:
-                done, _ = await asyncio.wait({up, down}, return_when=asyncio.FIRST_COMPLETED)
-                for task in done:
-                    task.result()
-            finally:
-                for task in (up, down):
-                    task.cancel()
-                    with contextlib.suppress(BaseException):
-                        await task
+        await self._live.run(
+            incoming,
+            ready={
+                "agentId": self.agent.id,
+                "agentName": self.agent.name,
+                "inputRate": INPUT_RATE,
+                "outputRate": OUTPUT_RATE,
+            },
+        )
 
 
 # --- Gemini Live ------------------------------------------------------------------------------
@@ -248,6 +341,20 @@ class _GeminiSession:
     def __init__(self, session: Any) -> None:
         self._session = session
 
+    async def send_image(self, data: bytes, mime: str) -> None:
+        from google.genai import types
+
+        await self._session.send_realtime_input(video=types.Blob(data=data, mime_type=mime))
+
+    async def send_activity(self, start: bool) -> None:
+        """Manual activity (the companion): the key-down starts it, the key-up ends it."""
+        from google.genai import types
+
+        if start:
+            await self._session.send_realtime_input(activity_start=types.ActivityStart())
+        else:
+            await self._session.send_realtime_input(activity_end=types.ActivityEnd())
+
     async def send_audio(self, pcm: bytes) -> None:
         from google.genai import types
 
@@ -255,11 +362,16 @@ class _GeminiSession:
             audio=types.Blob(data=pcm, mime_type=f"audio/pcm;rate={INPUT_RATE}")
         )
 
-    async def send_tool_response(self, call_id: str, name: str, response: dict) -> None:
+    async def send_tool_response(
+        self, call_id: str, name: str, response: dict, scheduling: str | None = None
+    ) -> None:
         from google.genai import types
 
+        extra = {"scheduling": scheduling} if scheduling else {}
         await self._session.send_tool_response(
-            function_responses=[types.FunctionResponse(id=call_id, name=name, response=response)]
+            function_responses=[
+                types.FunctionResponse(id=call_id, name=name, response=response, **extra)
+            ]
         )
 
     async def events(self) -> AsyncIterator[dict]:
@@ -303,7 +415,11 @@ class _GeminiSession:
 
 
 @contextlib.asynccontextmanager
-async def gemini_connect(agent: Agent) -> AsyncIterator[LiveSession]:
+async def gemini_session(
+    system: str, declarations: list[dict], manual_activity: bool = False
+) -> AsyncIterator[LiveSession]:
+    """One Gemini Live session. `manual_activity` turns automatic voice detection off: the caller
+    sends activity start and end itself (the companion's key-down and key-up)."""
     from google import genai
     from google.genai import types
 
@@ -318,8 +434,8 @@ async def gemini_connect(agent: Agent) -> AsyncIterator[LiveSession]:
         client = genai.Client(api_key=key)
     config = types.LiveConnectConfig(
         response_modalities=["AUDIO"],
-        system_instruction=system_instruction(agent),
-        tools=[{"function_declarations": [tool_declaration()]}],
+        system_instruction=system,
+        tools=[{"function_declarations": declarations}],
         speech_config=types.SpeechConfig(
             voice_config=types.VoiceConfig(
                 prebuilt_voice_config=types.PrebuiltVoiceConfig(voice_name=settings.voiceName)
@@ -327,9 +443,20 @@ async def gemini_connect(agent: Agent) -> AsyncIterator[LiveSession]:
         ),
         input_audio_transcription=types.AudioTranscriptionConfig(),
         output_audio_transcription=types.AudioTranscriptionConfig(),
+        realtime_input_config=types.RealtimeInputConfig(
+            automatic_activity_detection=types.AutomaticActivityDetection(disabled=True)
+        )
+        if manual_activity
+        else None,
     )
     async with client.aio.live.connect(model=settings.model, config=config) as session:
         yield _GeminiSession(session)
+
+
+@contextlib.asynccontextmanager
+async def gemini_connect(agent: Agent) -> AsyncIterator[LiveSession]:
+    async with gemini_session(system_instruction(agent), [tool_declaration()]) as live:
+        yield live
 
 
 # --- the socket -------------------------------------------------------------------------------

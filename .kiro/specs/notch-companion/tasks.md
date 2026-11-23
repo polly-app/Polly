@@ -98,7 +98,7 @@ Order rule: a milestone starts when the ones in its "Needs" are committed. Indep
     3. Add Notes to the deny list. Pass: it shows in Settings and survives a restart.
     4. Delete my companion data. Pass: `~/Library/Application Support/Polly/companion/` is gone.
   - _Requirements: 1.7, 1.8, 9.1, 9.2, 9.4_
-- [ ] 5. M5 Live lifecycle
+- [x] 5. M5 Live lifecycle
   - Needs: M1.
   - Owns: in `chief/voice.py` the lifted `LiveInterpreter(tools, system, connect)` (the Chief becomes one user of it; **the Chief's tests stay unchanged and green**); `companion/live.py` (lifecycle machine, system prompt, tool wiring from the registry, non-blocking declarations, image-then-result order), `companion/fake.py` (a scripted session that emits tool calls and replies), the `/companion/live` route in `live_routes.py`, `web/src/overlay/live/` (client, audio out, captions), `tests/test_companion_live.py`.
   - Does: connect on first key-down, manual activity, linger 20 s, close, non-blocking `ask_brain` and `act` declarations, transcript save, error lines (no key, no network), the fake path.
