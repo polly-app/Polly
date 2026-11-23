@@ -1,0 +1,312 @@
+/* The explainer card: a white sticker card on the page, Ink text, yellow chips for labels. Tokens
+   only (no hex); no glow, no gradient. Nothing here animates in a loop. */
+:root {
+  --cp-ex-paper: var(--polly-white);
+  --cp-ex-ink: var(--polly-ink);
+  --cp-ex-line: color-mix(in srgb, var(--polly-ink) 14%, transparent);
+  --cp-ex-soft: color-mix(in srgb, var(--polly-ink) 6%, transparent);
+  --cp-ex-chip: var(--polly-yellow);
+}
+
+.cp-ex-card {
+  position: fixed;
+  right: 32px;
+  top: 72px;
+  z-index: 20;
+  box-sizing: border-box;
+  width: min(440px, calc(100vw - 64px));
+  max-height: calc(100vh - 104px);
+  display: flex;
+  flex-direction: column;
+  padding: 0 14px 12px;
+  overflow: hidden;
+  border-radius: 16px;
+  background: var(--cp-ex-paper);
+  color: var(--cp-ex-ink);
+  font: 13px/1.4 var(--pf-font, system-ui, sans-serif);
+  box-shadow: 0 0 0 1px var(--cp-ex-line), 0 18px 36px -18px color-mix(in srgb, var(--polly-ink) 55%, transparent);
+  pointer-events: auto;
+}
+.cp-ex-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 0 8px;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+.cp-ex-head:active {
+  cursor: grabbing;
+}
+.cp-ex-head h2 {
+  flex: 1;
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+}
+.cp-ex-step {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--cp-ex-chip);
+  font-size: 11px;
+  font-weight: 600;
+}
+.cp-ex-close {
+  width: 24px;
+  height: 24px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
+}
+.cp-ex-close:hover {
+  background: var(--cp-ex-soft);
+}
+.cp-ex-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 0;
+  overflow: auto;
+}
+.cp-ex-stage {
+  position: relative;
+  height: 240px;
+  flex: none;
+  border-radius: 12px;
+  background: var(--cp-ex-soft);
+  overflow: hidden;
+}
+.cp-ex-stage canvas {
+  display: block;
+}
+.cp-ex-pins {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.cp-ex-pin {
+  position: absolute;
+  left: 0;
+  top: 0;
+  visibility: hidden;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--cp-ex-chip);
+  color: var(--cp-ex-ink);
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.cp-ex-pin b {
+  display: inline-grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--cp-ex-ink);
+  color: var(--cp-ex-paper);
+  font-size: 10px;
+}
+.cp-ex-chip {
+  align-self: flex-start;
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: var(--cp-ex-chip);
+  font-size: 12px;
+  font-weight: 600;
+}
+.cp-ex-say {
+  margin: 0;
+  font-size: 13px;
+}
+.cp-ex-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.cp-ex-control {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.cp-ex-control > span:first-child {
+  min-width: 70px;
+  font-size: 12px;
+  font-weight: 600;
+}
+.cp-ex-control input[type="range"] {
+  flex: 1;
+  accent-color: var(--polly-purple);
+}
+.cp-ex-choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.cp-ex-card [aria-pressed="true"] {
+  background: var(--polly-purple);
+  color: var(--polly-white);
+}
+.cp-ex-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 26px;
+  padding-top: 8px;
+}
+.cp-ex-status {
+  color: color-mix(in srgb, var(--polly-ink) 62%, transparent);
+  font-size: 12px;
+}
+.cp-ex-nav {
+  display: flex;
+  gap: 6px;
+}
+
+/* 2D */
+.cp-ex-2d {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.cp-ex-board {
+  position: relative;
+  aspect-ratio: 16 / 10;
+  border-radius: 12px;
+  background: var(--cp-ex-soft);
+}
+.cp-ex-board > svg,
+.cp-ex-panel .cp-ex-flow > svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.cp-ex-edge {
+  stroke: var(--cp-ex-ink);
+  stroke-width: 1.6;
+  fill: none;
+}
+.cp-ex-box,
+.cp-ex-text,
+.cp-ex-icon,
+.cp-ex-node {
+  position: absolute;
+  box-sizing: border-box;
+}
+.cp-ex-box {
+  display: grid;
+  place-items: center;
+  padding: 4px 8px;
+  border-radius: 8px;
+  background: var(--polly-lilac);
+  text-align: center;
+  font-weight: 600;
+}
+.cp-ex-text {
+  font-weight: 600;
+}
+.cp-ex-icon {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 600;
+}
+.cp-ex-panel {
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--cp-ex-soft);
+}
+.cp-ex-panel h3 {
+  margin: 0 0 6px;
+  font-size: 12px;
+  font-weight: 600;
+}
+.cp-ex-panel svg {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+.cp-ex-num,
+.cp-ex-axis {
+  fill: var(--cp-ex-ink);
+  font-size: 10px;
+}
+.cp-ex-num {
+  font-weight: 600;
+}
+.cp-ex-rule {
+  stroke: var(--cp-ex-line);
+}
+.cp-ex-pie {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.cp-ex-pie svg {
+  width: 120px;
+  flex: none;
+}
+.cp-ex-pie ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.cp-ex-pie li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.cp-ex-pie i {
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+}
+.cp-ex-panel table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.cp-ex-panel th,
+.cp-ex-panel td {
+  padding: 3px 6px;
+  text-align: left;
+  border-bottom: 1px solid var(--cp-ex-line);
+}
+.cp-ex-timeline {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.cp-ex-timeline li {
+  display: flex;
+  gap: 10px;
+  padding: 3px 0;
+}
+.cp-ex-timeline b {
+  min-width: 52px;
+}
+.cp-ex-flow {
+  position: relative;
+  height: 150px;
+}
+.cp-ex-node {
+  transform: translate(-50%, -50%);
+  max-width: 28%;
+  padding: 4px 8px;
+  border-radius: 8px;
+  background: var(--cp-ex-paper);
+  box-shadow: 0 0 0 1px var(--cp-ex-line);
+  text-align: center;
+  font-size: 11px;
+  font-weight: 600;
+}

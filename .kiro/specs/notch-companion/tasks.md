@@ -176,7 +176,7 @@ Order rule: a milestone starts when the ones in its "Needs" are committed. Indep
     9. Latency on a warm session. Pass: first progress line under 3 s; record the per-step time.
     10. `curl` the native route with the token and a `click` with `askId` made up. Pass: Swift refuses it.
   - _Requirements: 5.1 to 5.10, 9.5, 9.7_
-- [ ] 11. M11 Explainers, 3D and interactive
+- [x] 11. M11 Explainers, 3D and interactive
   - Needs: M5.
   - Owns: `companion/explain.py`, `tools_explain.py`, `tests/test_companion_explain.py`; `web/src/overlay/explain/` (line guards, `builder.ts`, scene, materials, controls, animations, 2D infographic kinds, card, drag, `register.ts`, canned scenes F-35 and Pi, tests).
   - Does: the `explain` tool, JSON lines with `anim` and the 2D kinds, the streaming builder, labels and arrows, steps with voice, controls, a new direction on retry, limits, mount-only-when-open, `frameloop` demand unless active.
