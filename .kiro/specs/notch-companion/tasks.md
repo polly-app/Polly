@@ -144,7 +144,7 @@ Order rule: a milestone starts when the ones in its "Needs" are committed. Indep
     7. System Settings > Screen Recording: withdraw and ask for `look`. Pass: the row shows again.
     8. Check `~/Library/Application Support/Polly` and `/tmp`. Pass: no image file.
   - _Requirements: 3.1, 3.2, 3.3, 3.4, 3.5, 3.6, 9.5_
-- [ ] 9. M9 Guide and locate
+- [x] 9. M9 Guide and locate
   - Needs: M5, M8.
   - Owns: `companion/guide.py`, `locate.py`, `tools_guide.py`, `tools_locate.py`; fixtures `backend/tests/fixtures/locate/` (10 screenshots and expected boxes); `GuideFeature.swift`, `Guide/GuideAnchors.swift` (uses `AXWatch` and `CoordinateMap`); `web/src/overlay/guide/` (guards, anchors, sequencer, layer, pointer, shapes, progress bar, `register.ts`, tests); `tests/test_companion_guide.py`, `test_companion_locate.py`.
   - Does: the `guide` and `locate` tools, shapes, AX targets, image targets with the frame, the sequencer with the voice, walk mode, Esc, app-switch and idle clear, following a moved window, the ring drawn on once.

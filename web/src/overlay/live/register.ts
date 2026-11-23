@@ -7,6 +7,7 @@
 import type { BridgeMessage } from "../../shared/bridge";
 import type { Feature, FeatureContext } from "../features";
 import type { AudioLike } from "./audioOut";
+import { emitGuideMessage } from "../guide/bus";
 import { createLiveClient, type SocketLike } from "./client";
 
 export type BackendConfig = { url: string; token: string };
@@ -69,7 +70,7 @@ export function createLiveFeature(deps: LiveDeps = {}): Feature {
           audio,
           connect: deps.connect,
           onCaptions: () => undefined,
-          onEvent: (e) => ctx.dispatch(e),
+          onEvent: (e) => emitGuideMessage(e) || ctx.dispatch(e), // M9: guide messages go to the guide
         });
         return client;
       };

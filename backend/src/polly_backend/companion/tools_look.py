@@ -7,7 +7,7 @@ the same text through `brain.current.context`, wrapped by `brain.ask`. Nothing i
 
 from typing import Any
 
-from . import brain, context, native, wiring
+from . import brain, context, guide, native, wiring
 from .registry import ToolSpec
 
 NO_COMPANION = "Polly is switched off."
@@ -45,6 +45,8 @@ async def look(args: dict) -> dict:
     }
     if ctx.frame:
         result["frame"] = ctx.frame
+    # M9: a guide's {x, y} is relative to this picture.
+    guide.remember_frame(ctx.frame if ctx.image else None, "look")
     if ctx.image:
         result["image"] = ctx.image
         result["image_mime"] = ctx.image_mime

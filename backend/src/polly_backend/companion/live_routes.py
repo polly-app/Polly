@@ -19,7 +19,7 @@ from collections.abc import Callable
 from fastapi import APIRouter, Depends, WebSocket, WebSocketDisconnect, status
 
 from ..config import load_settings
-from . import brain, fake, native, registry
+from . import brain, fake, guide, native, registry
 from .deps import require_companion_on
 from .live import PREFIX, CompanionLive, gemini_open, live_tools
 from .service import CompanionService
@@ -55,6 +55,7 @@ def make_router(svc: CompanionService, require_token: Callable) -> APIRouter:
             )
             brain.bind(live)
             native.mic_sinks.add(live.audio)
+            guide.sinks.add(ws.send_json)  # M9: `guide` sends its shapes to this page
             try:
                 while True:
                     message = await ws.receive()
@@ -69,6 +70,7 @@ def make_router(svc: CompanionService, require_token: Callable) -> APIRouter:
             finally:
                 brain.unbind(live)
                 native.mic_sinks.discard(live.audio)
+                guide.sinks.discard(ws.send_json)
                 await live.close("page")
 
     return router
