@@ -119,7 +119,7 @@ Order rule: a milestone starts when the ones in its "Needs" are committed. Indep
     3. Open question from review 1: `Brain.warm()` and `warm_brain` are not wired (M4's settings panel or M10 does it); record each harness's real ACP mode ids against `PERMISSION_MODES` (the table is a guess until then).
     3. Ask the brain to run `ls` by voice. Pass: it is refused or asks; it does not run silently.
   - _Requirements: 2.4, 2.5, 2.6, 9.4, 9.6, 9.7, 11.3_
-- [ ] 7. M7 Native bridge and grants
+- [x] 7. M7 Native bridge and grants
   - Needs: M1, M2.
   - Owns: `companion/native.py`, `native_routes.py` (`/companion/native`: id matching, 5 s timeout, mic frames in, the fake bridge that enforces grants, the ask ledger that publishes pending asks and blocks like the Composio gate); `Context/NativeBridge.swift`; `PollyCompanionCore` `GrantStore` (one use, 60 s, action digest, app) and `RiskGuard` skeleton (class lookup only; the table comes with M10); `PollyTests/GrantStoreTests.swift`; the page's `companion.approve` post in `web/src/overlay/act/register.ts` with the Allow and Deny card (owned by M10 for the table content; M7 ships the card for a canned ask); `tests/test_companion_native.py`.
   - Does: the bridge both ways, mic frames to the Live session, ops with `askId`, grants minted only from `messageHandlers.polly`, the HTTP approvals route refusing a companion ask.

@@ -218,3 +218,31 @@
     }
   }
 }
+
+/* The Allow / Deny card (act/register.ts). Flat ink panel, white text, one accent button. */
+.cp-ask {
+  position: fixed;
+  left: 50%;
+  top: 120px;
+  translate: -50% 0;
+  width: 320px;
+  padding: 14px 16px;
+  border-radius: 14px;
+  background: var(--cp-panel);
+  color: var(--cp-text);
+  font: 13px/1.4 var(--pf-font);
+}
+.cp-ask-title {
+  font-weight: 600;
+}
+.cp-ask-body {
+  margin-top: 4px;
+  color: var(--cp-muted);
+  overflow-wrap: anywhere;
+}
+.cp-ask-buttons {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 12px;
+}
