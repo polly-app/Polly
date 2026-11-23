@@ -1,0 +1,83 @@
+"""`WS /companion/live?token=`: the page's side of the companion's Live conversation.
+
+Page to backend: binary frames are microphone PCM (16 kHz mono, PCM16, only used while the key is
+held); JSON frames are `companion.live.keydown`, `companion.live.keyup`, `companion.live.cancel`
+(Esc) and `companion.live.stop`.
+Backend to page: binary frames are speech (24 kHz mono PCM16); JSON frames are
+`companion.live.state`, `.transcript`, `.interrupted`, `.step`, `.closed` and `.error`
+(`{code, message}`, codes `no_key`, `no_network`, `failed`).
+
+Refused with HTTP 403 at the handshake while the companion is off (`require_companion_on`), and
+closed with 1008 when it is switched off while open (`service.attach`)."""
+
+import json
+import logging
+import os
+import secrets
+from collections.abc import Callable
+
+from fastapi import APIRouter, Depends, WebSocket, WebSocketDisconnect, status
+
+from ..config import load_settings
+from . import fake, registry
+from .deps import require_companion_on
+from .live import PREFIX, CompanionLive, gemini_open, live_tools
+from .service import CompanionService
+
+log = logging.getLogger("polly.companion.live")
+
+
+def make_router(svc: CompanionService, require_token: Callable) -> APIRouter:
+    settings = load_settings()
+    router = APIRouter(dependencies=[Depends(require_companion_on)], tags=["companion"])
+
+    @router.websocket("/companion/live")
+    async def live_socket(ws: WebSocket) -> None:
+        # A socket carries its token in the query: browsers cannot set headers on one.
+        if not secrets.compare_digest(ws.query_params.get("token", ""), settings.token):
+            await ws.close(code=status.WS_1008_POLICY_VIOLATION)
+            return
+        await ws.accept()
+        use_fake = svc.fake or os.environ.get("POLLY_VOICE_FAKE") == "1"
+        open_session = fake.opener() if use_fake else gemini_open
+        async with svc.attach(ws):
+            live = CompanionLive(
+                ws.send_json,
+                ws.send_bytes,
+                open_session,
+                live_tools(registry.tools("live")),
+                idle_seconds=settings.companion_idle_seconds,
+                transcripts=svc.store.root / "transcripts",
+            )
+            try:
+                while True:
+                    message = await ws.receive()
+                    if message["type"] == "websocket.disconnect":
+                        break
+                    if data := message.get("bytes"):
+                        await live.audio(data)
+                    elif (text := message.get("text")) and await _control(live, text):
+                        break
+            except WebSocketDisconnect:
+                pass
+            finally:
+                await live.close("page")
+
+    return router
+
+
+async def _control(live: CompanionLive, text: str) -> bool:
+    """Handles one JSON frame. True when the page asked to stop."""
+    try:
+        kind = json.loads(text).get("type")
+    except (ValueError, AttributeError):
+        return False
+    if kind == f"{PREFIX}.keydown":
+        await live.key_down()
+    elif kind == f"{PREFIX}.keyup":
+        await live.key_up()
+    elif kind == f"{PREFIX}.cancel":
+        await live.cancel()
+    elif kind == f"{PREFIX}.stop":
+        return True
+    return False
