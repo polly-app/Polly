@@ -41,6 +41,10 @@ def make_router(svc: CompanionService, require_token: Callable) -> APIRouter:
         use_fake = svc.fake or os.environ.get("POLLY_VOICE_FAKE") == "1"
         open_session = fake.opener() if use_fake else gemini_open
         async with svc.attach(ws):
+            # Switched off between the route's check and now: `close_sockets` missed this socket.
+            if not svc.is_on:
+                await ws.close(code=status.WS_1008_POLICY_VIOLATION)
+                return
             live = CompanionLive(
                 ws.send_json,
                 ws.send_bytes,

@@ -265,6 +265,11 @@ class AgentManager:
             raise NotFound(f"no agent {agent_id!r}")
         return rt
 
+    def require_staff(self, agent_id: str) -> None:
+        """For the routes: a hidden agent (`kind: "companion"`) is not there for staff clients."""
+        if self._get(agent_id).record.kind != "staff":
+            raise NotFound(f"no agent {agent_id!r}")
+
     # --- Hire, change, fire --------------------------------------------------------------------
 
     def create(self, body: CreateAgent) -> AgentRecord:
@@ -433,11 +438,12 @@ class AgentManager:
         task.add_done_callback(lambda t: t.exception() if not t.cancelled() else None)
         return task
 
-    def prompt(self, agent_id: str, text: str) -> Awaitable[None]:
+    def prompt(self, agent_id: str, text: str, saved: str | None = None) -> Awaitable[None]:
         """For other stages (a Lead handing work to a member): sends `text` as a message and
-        returns an awaitable that finishes when the agent's turn ends."""
+        returns an awaitable that finishes when the agent's turn ends. `saved` is what the
+        transcript keeps in its place (the companion keeps the task, never the screen text)."""
         rt = self._get(agent_id)
-        rt.message(Message(id=new_id("msg"), role="user", text=text))
+        rt.message(Message(id=new_id("msg"), role="user", text=text if saved is None else saved))
         return self._start_turn(rt, text)
 
     async def _turn(self, rt: _Runtime, text: str, generation: int) -> None:
@@ -869,6 +875,8 @@ class AgentManager:
     ) -> None:
         record = rt.record
         new_task = record.current_task if task is None else task
+        if record.kind != "staff":
+            new_task = ""  # a hidden agent's prompt may hold screen text: never saved
         if (record.state, record.current_task, record.state_detail) == (state, new_task, detail):
             return
         record.state, record.current_task, record.state_detail = state, new_task, detail

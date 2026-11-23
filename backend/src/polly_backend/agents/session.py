@@ -122,6 +122,19 @@ def _raw_text(raw: Any) -> str:
     return ""
 
 
+def _tool_name_of(tool_call: Any) -> str:
+    """The tool's own name when the harness puts it in the call's `_meta` (Claude Code does, as
+    `claudeCode.toolName`), else empty."""
+    meta = getattr(tool_call, "field_meta", None)
+    if not isinstance(meta, dict):
+        return ""
+    for holder in (meta.get("claudeCode"), meta):
+        name = holder.get("toolName") if isinstance(holder, dict) else None
+        if isinstance(name, str):
+            return name
+    return ""
+
+
 def _command_of(raw: Any) -> str:
     """The command a shell step ran, from its raw input, when the harness says."""
     if not isinstance(raw, dict):
@@ -559,6 +572,8 @@ class AcpSession:
             title=tool_call.title or "The agent asks for permission",
             detail=_clip(detail),
             options=[ApprovalOption(id=o.option_id, label=o.name, kind=o.kind) for o in options],
+            tool_kind=getattr(tool_call, "kind", None),
+            tool_name=_tool_name_of(tool_call),
         )
         chosen = await self.sink.approve(approval)
         if chosen is None:

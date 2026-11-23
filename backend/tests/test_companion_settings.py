@@ -215,6 +215,21 @@ def test_delete_my_data_removes_the_folder_and_runs_the_hooks(tmp_path: Path) ->
         assert c.get("/companion/later", headers=AUTH).status_code == 403
 
 
+def test_a_failing_delete_hook_does_not_keep_the_folder(tmp_path: Path) -> None:
+    app, svc = build(tmp_path)
+
+    async def broken() -> None:
+        raise RuntimeError("halted session")
+
+    svc.delete_hooks.append(broken)
+    with TestClient(app) as c:
+        turn_on(c)
+        folder = CompanionStore(tmp_path).root
+        body = c.delete("/companion/data", headers=AUTH).json()
+        assert not folder.exists()
+        assert body["deleteFailed"] == [broken.__qualname__]
+
+
 def test_a_broken_settings_file_reads_as_defaults(tmp_path: Path) -> None:
     folder = tmp_path / "companion"
     folder.mkdir()

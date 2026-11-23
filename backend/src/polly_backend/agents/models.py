@@ -260,6 +260,11 @@ class Approval(Wire):
     detail: str = ""
     options: list[ApprovalOption] = Field(default_factory=list)
     ts: float = Field(default_factory=now)
+    # What the harness said the tool call is, as structured fields (ACP `kind`, and the tool's
+    # own name from `_meta` when it gives one). Only the hidden agents' approver reads them; they
+    # are never sent or saved.
+    tool_kind: str | None = Field(default=None, exclude=True)
+    tool_name: str = Field(default="", exclude=True)
 
 
 class Decide(Wire):

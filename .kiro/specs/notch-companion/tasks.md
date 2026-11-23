@@ -116,6 +116,7 @@ Order rule: a milestone starts when the ones in its "Needs" are committed. Indep
   - Mac check:
     1. With a real harness (Kiro or Claude Code): ask for "summarise my last note" by voice. Pass: a step row appears in under 3 s on a warm session; no new person appears on the tablet or in the office.
     2. `ls ~/Library/Application Support/Polly/companion/work`. Pass: empty after the run.
+    3. Open question from review 1: `Brain.warm()` and `warm_brain` are not wired (M4's settings panel or M10 does it); record each harness's real ACP mode ids against `PERMISSION_MODES` (the table is a guess until then).
     3. Ask the brain to run `ls` by voice. Pass: it is refused or asks; it does not run silently.
   - _Requirements: 2.4, 2.5, 2.6, 9.4, 9.6, 9.7, 11.3_
 - [ ] 7. M7 Native bridge and grants

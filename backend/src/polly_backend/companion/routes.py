@@ -34,7 +34,7 @@ def make_router(svc: CompanionService, require_token: Callable) -> APIRouter:
 
     @router.delete("/companion/data")
     async def delete_data() -> dict:
-        await svc.delete_data()
-        return svc.wire()
+        failed = await svc.delete_data()
+        return {**svc.wire(), "deleteFailed": failed} if failed else svc.wire()
 
     return router
