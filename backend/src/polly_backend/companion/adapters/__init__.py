@@ -214,8 +214,7 @@ def all_adapters() -> list[Adapter]:
     return list(ADAPTERS.values())
 
 
-BUILTIN = ("gmail", "apple_mail", "google_calendar", "apple_calendar")
-# M13 adds google_sheets, excel, numbers, slack to this tuple's modules by listing them here.
+BUILTIN = ("gmail", "apple_mail", "google_calendar", "apple_calendar", "google_sheets", "excel", "numbers", "slack")
 _loaded = False
 
 

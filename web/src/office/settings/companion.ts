@@ -111,6 +111,10 @@ export const PROACTIVE_APPS: readonly { id: string; name: string; plain: string 
   { id: "apple_mail", name: "Apple Mail", plain: "The subject, sender and text of the message you have open, and text you select." },
   { id: "google_calendar", name: "Google Calendar", plain: "The page title, the event you open (its title and notes), and text you select, on calendar.google.com." },
   { id: "apple_calendar", name: "Apple Calendar", plain: "The window title, the event you open (its title and notes), and text you select." },
+  { id: "google_sheets", name: "Google Sheets", plain: "The title of the sheet, the cell you select with the numbers just above it, and text you select, on docs.google.com." },
+  { id: "excel", name: "Excel", plain: "The title of the workbook, the cell you select with the numbers just above it, and text you select." },
+  { id: "numbers", name: "Numbers", plain: "The title of the document, the cell you select with the numbers just above it, and text you select." },
+  { id: "slack", name: "Slack", plain: "The channel name and the messages on screen, or the text you select." },
 ];
 
 /** Turns suggestions for one app on or off, keeping the order of the list. */

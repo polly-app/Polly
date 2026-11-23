@@ -215,7 +215,7 @@ Order rule: a milestone starts when the ones in its "Needs" are committed. Indep
     5. Ignore twice. Pass: the kind is muted for a day.
     6. Apple Calendar and Google Calendar event pages. Pass: a card only when the gate says so; a quiet busy day.
   - _Requirements: 7.1 to 7.8, 8.1, 9.1_
-- [ ] 13. M13 Proactive: Sheets, Excel, Numbers, Slack
+- [x] 13. M13 Proactive: Sheets, Excel, Numbers, Slack
   - Needs: M12.
   - Owns: `companion/adapters/google_sheets.py`, `excel.py`, `numbers.py`, `slack.py`; `Adapters/SheetsReader.swift` or config only if the generic reader suffices; `tests/test_companion_adapters_sheets_slack.py`.
   - Does: "Formula for this cell" and "Summarise" kinds, selected cell trigger, Slack channel text and to-do detection.

@@ -45,6 +45,7 @@ from typing import Any
 from . import adapters, brain, context, native, wiring
 from . import computer as computer_mod
 from .adapters import KINDS, Adapter, Item, KindConfig
+from .adapters.google_sheets import numbers_above
 from .models import SettingsPatch
 
 log = logging.getLogger("polly.companion.suggest")
@@ -161,6 +162,9 @@ async def fake_source(req: Request) -> str:
         return json.dumps({"kind": "draft_reply", "title": "Reply", "line": "A short reply is ready.", "text": ask[:200], "body": "Thanks for your message. I will look into it and get back to you soon."})
     if req.kind == "summarise" and parts:
         return json.dumps({"kind": "summarise", "title": "Summary", "line": "The short version.", "text": parts[0][:200], "body": " ".join(parts[:2])[:300]})
+    if req.kind == "formula" and (found := numbers_above(req.text)):
+        cell = re.search(r"^Cell: (\S+)$", req.text, re.MULTILINE)
+        return json.dumps({"kind": "formula", "title": "Formula", "line": "Adds up the numbers above.", "text": f"Cell: {cell.group(1)}" if cell else "", "body": f"=SUM({found[0]})"})
     return '{"kind":"none"}'
 
 
@@ -185,7 +189,7 @@ def parse_answer(kind: str, raw: str, item: Item) -> dict[str, str] | None:
 
     body = data.get(info.body_key)
     body = body.strip()[: info.body_cap] if isinstance(body, str) else ""
-    if not body:
+    if not body or (kind == "formula" and not body.startswith("=")):
         return None
     about = line("text", 200)
     if about and _flat(about) not in _flat(item.text):
@@ -291,6 +295,8 @@ def local_check(kc: KindConfig, fact: Fact, item: Item) -> bool:
         return TASK.search(body) is not None
     if kc.wants == "reply":
         return REPLY.search(body) is not None
+    if kc.wants == "numbers":
+        return numbers_above(body) is not None
     return True
 
 
