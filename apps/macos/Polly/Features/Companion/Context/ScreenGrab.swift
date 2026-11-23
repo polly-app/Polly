@@ -17,7 +17,10 @@ enum ScreenGrab {
     static let longSide: CGFloat = 1568
 
     /// `scope`: "window" (the app's focused window) or "screen" (the display it is on).
-    static func capture(pid: pid_t, windowTitle: String, scope: String) async throws -> Shot {
+    /// `rules` is the snapshot op's own args (`deny`, `knownBrowsers`): a screen capture leaves out every
+    /// window of a deny-listed app and every private browser window on the display, not only the
+    /// front app's (review-2, finding 4).
+    static func capture(pid: pid_t, windowTitle: String, scope: String, rules: [String: Any] = [:]) async throws -> Shot {
         let content = try await SCShareableContent.excludingDesktopWindows(true, onScreenWindowsOnly: true)
         let own = ProcessInfo.processInfo.processIdentifier
         let filter: SCContentFilter
@@ -32,8 +35,14 @@ enum ScreenGrab {
             let center = window.map { CGPoint(x: $0.frame.midX, y: $0.frame.midY) }
             guard let display = content.displays.first(where: { center.map($0.frame.contains) ?? false })
                 ?? content.displays.first else { throw Failure.noDisplay }
-            let ours = content.windows.filter { $0.owningApplication?.processID == own }
-            filter = SCContentFilter(display: display, excludingWindows: ours)
+            let hidden = content.windows.filter { w in
+                if w.owningApplication?.processID == own { return true }
+                let why = ContextReader.blockedReason(
+                    args: rules, name: w.owningApplication?.applicationName ?? "",
+                    bundle: w.owningApplication?.bundleIdentifier ?? "", title: w.title ?? "")
+                return why == "deny" || why == "private"
+            }
+            filter = SCContentFilter(display: display, excludingWindows: hidden)
             frame = display.frame
         }
         let scale = min(1, longSide / max(frame.width, frame.height, 1))

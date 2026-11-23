@@ -650,6 +650,20 @@
                                   },
                       "expect":  "allow",
                       "why":  "ok"
+                  },
+                  {
+                      "name":  "a click on an element with no label is a guess, like a click at a point",
+                      "action":  {
+                                     "op":  "click",
+                                     "app":  "Notes",
+                                     "bundle":  "com.apple.Notes",
+                                     "label":  ""
+                                 },
+                      "context":  {
+                                      "appAllowed":  true
+                                  },
+                      "expect":  "ask",
+                      "why":  "unseen-target"
                   }
               ]
 }

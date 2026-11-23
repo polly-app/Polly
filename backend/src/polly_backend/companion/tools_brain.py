@@ -1,7 +1,7 @@
 """`ask_brain`: the talk layer's way to the hidden brain (registry module, see `registry.py`).
 Non-blocking in the Live session (`live.NON_BLOCKING`): the model keeps talking while it runs."""
 
-from . import brain, computer
+from . import brain
 from .registry import ToolSpec
 
 
@@ -12,7 +12,6 @@ async def ask_brain(args: dict) -> dict:
     task = args.get("task")
     if not isinstance(task, str):
         return {"status": "failed", "error": "ask_brain needs a task."}
-    computer.computer.begin_task()  # M10: a new request starts a new task (limits, stop, taint)
     return await current.ask(task)
 
 

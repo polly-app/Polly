@@ -44,7 +44,11 @@ def test_words_are_whole_words() -> None:
     assert normal_keys("Command+Shift+Q") == ["cmd", "shift", "q"]
 
 
-def test_every_op_is_in_the_table_the_native_bridge_knows() -> None:
-    from polly_backend.companion.native import OP_CLASSES
+def test_the_native_bridge_asks_the_one_table_not_a_second_one() -> None:
+    from polly_backend.companion import native
 
-    assert set(risk_mod.OPS) == set(OP_CLASSES)
+    assert not hasattr(native, "OP_CLASSES")
+    assert {op: native.risk_class(op) for op in risk_mod.OPS} == {
+        op: ("allow" if op == "snapshot" else "ask") for op in risk_mod.OPS
+    }
+    assert native.risk_class("something_new") == "ask"

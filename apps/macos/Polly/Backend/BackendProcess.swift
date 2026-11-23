@@ -19,6 +19,9 @@ final class BackendProcess {
     private(set) var logTail: [String] = []
 
     let token = UUID().uuidString
+    /// Per launch, for `/companion/native` only. The backend removes it from its environment after
+    /// reading it, so the agents it starts never see it (review-2, finding 5).
+    let nativeSecret = UUID().uuidString
     private var process: Process?
 
     var baseURL: URL? {
@@ -40,6 +43,7 @@ final class BackendProcess {
 
         var env = ProcessInfo.processInfo.environment
         env["POLLY_TOKEN"] = token
+        env["POLLY_COMPANION_NATIVE_SECRET"] = nativeSecret
         env["POLLY_PORT"] = "0"
         env["PATH"] = Self.searchPath
         env["PYTHONUNBUFFERED"] = "1"

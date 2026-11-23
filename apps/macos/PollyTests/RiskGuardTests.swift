@@ -50,6 +50,11 @@ final class RiskGuardTests: XCTestCase {
         }
     }
 
+    func testWhichKeysTypeIntoAField() {
+        for keys in ["a", "cmd+v", "Command+V", "return", "enter"] { XCTAssertTrue(RiskGuard.typesIntoField(keys), keys) }
+        for keys in ["cmd+c", "tab", "cmd+a", "escape"] { XCTAssertFalse(RiskGuard.typesIntoField(keys), keys) }
+    }
+
     func testWholeWordsOnly() {
         XCTAssertTrue(RiskGuard.hasDanger("  SEND-now "))
         XCTAssertFalse(RiskGuard.hasDanger("Sender"))

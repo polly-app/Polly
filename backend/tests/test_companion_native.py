@@ -207,6 +207,8 @@ def test_an_ask_is_published_and_only_the_socket_resolves_it(tmp_path: Path) -> 
         # The app's frame does resolve it, and the op goes out with the askId.
         ws.send_json({"type": "grant", "askId": ask["askId"]})
         op = ws.receive_json()
+        assert op == {"type": "ask-ended", "askId": ask["askId"]}
+        op = ws.receive_json()
         assert op["op"] == "click" and op["askId"] == ask["askId"]
         ws.send_json({"id": op["id"], "ok": True})
         t.join(5)
@@ -251,3 +253,65 @@ def test_a_wrong_token_is_closed(tmp_path: Path) -> None:
     _app, client = build(tmp_path)
     with client, pytest.raises(WebSocketDisconnect), client.websocket_connect("/companion/native?token=nope") as ws:
         ws.receive_json()
+
+
+@pytest.mark.parametrize("case", TABLE["targets"], ids=lambda c: f"{c['op']}:{c['target'][:24]}")
+def test_the_target_string_is_the_fixture_one(case: dict) -> None:
+    assert native.target_of(case["op"], case["args"], case["label"]) == case["target"]
+
+
+def test_a_second_native_connection_cannot_take_the_bridge(tmp_path: Path) -> None:
+    _app, client = build(tmp_path)
+    with client, client.websocket_connect(URL) as first:
+        mine = native.bridge
+        assert mine is not None
+        with pytest.raises(WebSocketDisconnect) as refused, client.websocket_connect(URL):
+            pass
+        assert refused.value.code == 1008
+        assert native.bridge is mine  # still the first one
+        # And a grant frame from the refused client could not have reached the ledger; the first still works.
+        first.send_json({"type": "fact"})
+    assert native.bridge is None
+    with client.websocket_connect(URL):  # once it is gone, the app can connect again
+        assert native.bridge is not None
+
+
+def test_the_per_launch_secret_is_needed_and_is_not_left_in_the_environment(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    import os
+
+    monkeypatch.setenv("POLLY_COMPANION_NATIVE_SECRET", "s3cret-per-launch")
+    _app, client = build(tmp_path)
+    assert "POLLY_COMPANION_NATIVE_SECRET" not in os.environ  # no harness it starts can read it
+    with client:
+        for url in (URL, URL + "&secret=wrong"):
+            with pytest.raises(WebSocketDisconnect) as refused, client.websocket_connect(url):
+                pass
+            assert refused.value.code == 1008
+        assert native.bridge is None
+        with client.websocket_connect(URL + "&secret=s3cret-per-launch"):
+            assert native.bridge is not None
+
+
+def test_an_ask_that_ends_sends_ask_ended_so_the_app_can_drop_the_card(tmp_path: Path) -> None:
+    import threading
+
+    _app, client = build(tmp_path)
+    with client, client.websocket_connect(URL) as ws:
+        out: dict = {}
+
+        def call() -> None:
+            async def go() -> None:
+                while native.bridge is None:
+                    await asyncio.sleep(0.01)
+                out["r"] = await native.ledger.ask("click", "Mail", "Send", "Click Send", wait_seconds=0.3)
+
+            client.portal.call(go)
+
+        t = threading.Thread(target=call)
+        t.start()
+        ask = ws.receive_json()
+        assert ask["type"] == "ask"
+        ended = ws.receive_json()  # nobody answered: the wait ran out
+        assert ended == {"type": "ask-ended", "askId": ask["askId"]}
+        t.join(5)
+        assert out["r"][1] is False

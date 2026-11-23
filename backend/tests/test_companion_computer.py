@@ -446,3 +446,125 @@ def test_the_settings_route_warms_the_brain_when_both_are_on(tmp_path, monkeypat
         assert warmed == [1]
         c.put("/companion/settings", json={"warmBrain": False}, headers=AUTH)
         assert warmed == [1]
+
+
+# --- review-2 fixes ---------------------------------------------------------------------------------
+
+
+@arun
+async def test_a_stop_holds_until_the_user_speaks_not_until_the_model_calls_ask_brain(rig, monkeypatch, tmp_path) -> None:
+    import test_companion_live as tl
+
+    from polly_backend.companion import tools_brain
+
+    class Brain:
+        async def ask(self, task: str) -> dict:
+            return {"status": "done", "answer": "ok"}
+
+        async def cancel(self) -> None:
+            rig.cancelled += 1
+
+    monkeypatch.setattr(brain, "current", Brain())
+    rig.allow("notes")
+    await rig.computer.snapshot()
+    rig.computer.tainted = True
+    await rig.computer.stop("stop")  # the user pressed Esc
+    # The model (or text on the screen) calls ask_brain again: nothing starts over.
+    await tools_brain.ask_brain({"task": "carry on"})
+    assert (await rig.computer.act("type", {"el": "e1", "text": "a"}))["status"] == "stopped"
+    assert rig.computer.tainted is True
+    # A real user turn (the key going down) does.
+    lr = tl.Rig(tmp_path)
+    await lr.live.key_down()
+    await tl.settle()
+    assert (await rig.computer.act("type", {"el": "e1", "text": "a"}))["status"] == "ok"
+    assert rig.computer.tainted is False
+    await lr.live.close()
+
+
+@arun
+async def test_a_grant_is_tied_to_the_front_app_the_app_sees(rig) -> None:
+    await rig.computer.snapshot()  # Notes
+    rig.fake.front = "Terminal"  # the user switched before the click landed
+    got = await rig.computer.act("click", {"el": "e2"})
+    assert got["status"] == "failed" and "different" in got["error"]
+    assert rig.ran() == [] and len(rig.asked) == 1
+
+
+@arun
+async def test_a_grant_is_tied_to_the_label_of_the_element_the_app_finds(rig) -> None:
+    await rig.computer.snapshot()
+    rig.fake.elements["e2"]["label"] = "Delete Account"  # what is really at e2 now
+    got = await rig.computer.act("click", {"el": "e2"})
+    assert got["status"] == "failed" and "different" in got["error"]
+    assert rig.ran() == []
+
+
+@arun
+async def test_the_ask_digest_is_the_one_the_app_builds_for_every_op(rig) -> None:
+    from polly_backend.companion.native import action_digest, target_of
+
+    await rig.computer.act("open_app", {"name": "Notes"})
+    await rig.computer.snapshot()
+    for op, args in [("click", {"el": "e2"}), ("type", {"el": "e1", "text": "hello"}), ("press", {"keys": "cmd+c"}), ("scroll", {"el": "e1", "dy": 3}), ("select", {"el": "e1", "start": 1, "length": 2})]:
+        rig.fake.allowed.clear()  # every op asks, and the app must accept the grant
+        rig.computer.allowed_apps.clear()
+        before = len(rig.asked)
+        assert (await rig.computer.act(op, args))["status"] == "ok", op
+        ask = rig.asked[before]
+        seen = target_of(op, {k: v for k, v in args.items()}, rig.fake.elements.get(args.get("el"), {}).get("label", ""))
+        assert ask.digest == action_digest(op, "Notes", seen), op
+
+
+@pytest.mark.parametrize("typing_first", [True, False])
+@arun
+async def test_the_typing_resend_never_reuses_a_spent_grant(rig, typing_first) -> None:
+    await rig.computer.snapshot()
+    rig.fake.typing, rig.fake.typing_first = True, typing_first
+    first = rig.on_ask
+
+    def on_ask(ask) -> None:
+        if len(rig.asked) == 1:  # the "Go on?" ask: the user stopped typing by now
+            rig.fake.typing = False
+        first(ask)
+
+    native.ledger.publish = on_ask
+    got = await rig.computer.act("click", {"el": "e2"})
+    assert got["status"] == "ok", got
+    assert [a.title for a in rig.asked] == ["Click New Note in Notes", "You are typing here. Go on?"]
+    assert rig.ran() == ["click"]
+    assert rig.asked[0].id != rig.asked[1].id and rig.asked[0].digest == rig.asked[1].digest
+
+
+@arun
+async def test_the_log_caps_a_label_and_keeps_none_for_a_secure_field(tmp_path, monkeypatch) -> None:
+    screen = Screen("Notes", "com.apple.Notes", [
+        {"role": "AXButton", "label": "Q" * 100, "value": "", "depth": 1},
+        {"role": "AXSecureTextField", "label": "Password for bank", "value": "", "depth": 1},
+    ])  # fmt: skip
+    r = Rig(tmp_path, screen)
+    r.install(monkeypatch)
+    r.allow("notes")
+    await r.computer.snapshot()
+    assert (await r.computer.act("click", {"el": "e1"}))["status"] == "ok"
+    assert (await r.computer.act("click", {"el": "e2"}))["status"] == "refused"
+    ok, refused = r.computer.log.entries[-2:]
+    assert ok["label"] == "Q" * 60
+    assert "label" not in refused and refused["outcome"] == "refused"
+
+
+@arun
+async def test_paste_and_return_into_a_secure_field_are_refused_and_an_unlabeled_click_asks(tmp_path, monkeypatch) -> None:
+    screen = Screen("Notes", "com.apple.Notes", [{"role": "AXButton", "label": "", "value": "", "depth": 1}], focused_secure=True)
+    r = Rig(tmp_path, screen)
+    r.install(monkeypatch)
+    r.allow("notes")
+    await r.computer.snapshot()
+    for keys in ("cmd+v", "return", "x"):
+        assert (await r.computer.act("press", {"keys": keys}))["status"] == "refused", keys
+    assert r.asked == [] and r.ran() == []
+    # A shortcut that does not put anything into the field still runs.
+    assert (await r.computer.act("press", {"keys": "cmd+c"}))["status"] == "ok"
+    # An element with no label is a guess: it asks even in an app that was allowed.
+    assert (await r.computer.act("click", {"el": "e1"}))["status"] == "ok"
+    assert [a.title for a in r.asked] == ["Click an element in Notes"]

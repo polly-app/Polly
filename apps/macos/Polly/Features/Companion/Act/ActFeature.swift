@@ -34,8 +34,13 @@ final class ActFeature: CompanionFeature {
     private var lastAction: ContinuousClock.Instant?
     private var cache: (id: String, pid: pid_t, found: AXActions.Found)?
 
-    /// A run is on: an action ran in the last 20 s.
+    /// Set by `CompanionFeatures.all()`: an Allow card is waiting for the user.
+    var askPending: () -> Bool = { false }
+
+    /// A run is on: an Allow card waits, or an action ran in the last 20 s. Esc and a long hold stop
+    /// a run from its first ask on, not only after its first action (review-2, finding 16).
     var active: Bool {
+        if askPending() { return true }
         guard let last = lastAction else { return false }
         return last.duration(to: clock.now) < Self.activeSeconds
     }
@@ -149,13 +154,23 @@ final class ActFeature: CompanionFeature {
             }
         } else if op == "click" {
             action.point = true
-        } else if op == "type" || (op == "press" && action.keys.count == 1) {
+        } else if op == "type" || (op == "press" && RiskGuard.typesIntoField(action.keys)) {
             action.secure = AXActions.focused(pid: pid)?.secure ?? false
         }
         return action
     }
 
     // MARK: - Run
+
+    /// Refuses before a grant is spent: the user is typing in the app, so the backend stops and asks
+    /// "You are typing here. Go on?" and opens a fresh ask. `open_app` is not typing into an app.
+    func precheck(op: String) -> String? {
+        guard op != "open_app" else { return nil }
+        if CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: .keyDown) < Self.typingSeconds {
+            return "user-typing"
+        }
+        return nil
+    }
 
     /// `NativeBridge.executor` for every op but `snapshot`. The risk check and the grant are done.
     func run(op: String, args: [String: Any]) async -> [String: Any] {
@@ -169,10 +184,7 @@ final class ActFeature: CompanionFeature {
               front.bundleIdentifier != Bundle.main.bundleIdentifier else {
             return ["ok": false, "error": "self"]
         }
-        // The user is typing in this app: stop and ask, never act under their hands.
-        if CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: .keyDown) < Self.typingSeconds {
-            return ["ok": false, "error": "user-typing"]
-        }
+        // The typing check is `precheck`, done by `NativeBridge` before the grant is spent.
         let pid = front.processIdentifier
         let app = front.localizedName ?? ""
         var label = ""

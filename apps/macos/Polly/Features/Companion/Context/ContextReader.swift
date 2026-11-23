@@ -17,7 +17,7 @@ import PollyCompanionCore
 final class ContextReader: CompanionFeature {
     let id = "context"
     private static let idleSeconds: Duration = .seconds(10)
-    private static let privateMarker = try! Regex("private|incognito|inprivate").ignoresCase()
+    nonisolated(unsafe) private static let privateMarker = try! Regex("private|incognito|inprivate").ignoresCase()
 
     /// Apps whose `AXManualAccessibility` this reader switched on.
     private var switchedOn: Set<pid_t> = []
@@ -27,6 +27,17 @@ final class ContextReader: CompanionFeature {
     func run(op: String, args: [String: Any]) async -> [String: Any] {
         guard op == "snapshot" else { return ["ok": false, "error": "unsupported"] }
         return await snapshot(args: args)
+    }
+
+    /// At key-down: switch the front app's accessibility tree on ahead of the first `look`. Skips
+    /// Polly itself and any app on the deny list, which is not touched at all.
+    func prepare(deny: [String]) {
+        guard let app = NSWorkspace.shared.frontmostApplication,
+              app.bundleIdentifier != Bundle.main.bundleIdentifier,
+              Self.blockedReason(args: ["deny": deny], name: app.localizedName ?? "", bundle: app.bundleIdentifier ?? "", title: "") == nil
+        else { return }
+        setManual(app.processIdentifier, element: AXUIElementCreateApplication(app.processIdentifier))
+        scheduleReset()
     }
 
     func stop() {
@@ -64,13 +75,13 @@ final class ContextReader: CompanionFeature {
 
         let mode = args["image"] as? String ?? "auto"
         if mode == "always" || (mode == "auto" && AXSnapshotCaps.isThin(tree.elements)) {
-            await attachImage(to: &reply, pid: app.processIdentifier, title: title, scope: args["scope"] as? String ?? "window")
+            await attachImage(to: &reply, pid: app.processIdentifier, title: title, scope: args["scope"] as? String ?? "window", rules: args)
         }
         scheduleReset()
         return reply
     }
 
-    private func attachImage(to reply: inout [String: Any], pid: pid_t, title: String, scope: String) async {
+    private func attachImage(to reply: inout [String: Any], pid: pid_t, title: String, scope: String, rules: [String: Any]) async {
         guard Permissions.screenRecording else {
             // The row shows again in System Settings; the answer says why there is no picture.
             Permissions.requestScreenRecording()
@@ -78,7 +89,7 @@ final class ContextReader: CompanionFeature {
             return
         }
         do {
-            let shot = try await ScreenGrab.capture(pid: pid, windowTitle: title, scope: scope)
+            let shot = try await ScreenGrab.capture(pid: pid, windowTitle: title, scope: scope, rules: rules)
             reply["image"] = shot.jpeg.base64EncodedString()
             reply["imageMime"] = "image/jpeg"
             reply["imageFrame"] = ["x": shot.frame.minX, "y": shot.frame.minY, "w": shot.frame.width, "h": shot.frame.height]
@@ -91,7 +102,7 @@ final class ContextReader: CompanionFeature {
     // MARK: - Privacy
 
     /// "deny", "private", "browser", or nil. The same rules as `blocked_reason` in `context.py`.
-    static func blockedReason(args: [String: Any], name: String, bundle: String, title: String) -> String? {
+    nonisolated static func blockedReason(args: [String: Any], name: String, bundle: String, title: String) -> String? {
         let deny = Set((args["deny"] as? [String] ?? []).map { $0.trimmingCharacters(in: .whitespaces).lowercased() })
         let ids = Set([name, bundle].map { $0.trimmingCharacters(in: .whitespaces).lowercased() }.filter { !$0.isEmpty })
         if !deny.isDisjoint(with: ids) { return "deny" }

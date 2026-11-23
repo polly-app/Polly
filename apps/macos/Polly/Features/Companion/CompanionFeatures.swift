@@ -41,9 +41,12 @@ enum CompanionFeatures {
             op == "snapshot" ? await reader.run(op: op, args: args) : await act.run(op: op, args: args)
         }
         bridge.describe = { op, args, app in act.describe(op: op, args: args, app: app) }
+        bridge.precheck = { act.precheck(op: $0) }
         bridge.decorateAct = { act.decorate($0) }
+        act.askPending = { [weak bridge] in bridge?.hasPendingAsk ?? false }
         act.sendToBackend = { [weak bridge] in bridge?.sendFrame($0) }
         hotkey.onLongHold = { act.longHold() }
+        hotkey.onKeyDown = { [weak bridge] in reader.prepare(deny: bridge?.denyApps() ?? []) }
         return [hotkey, bridge, reader, GuideFeature(), act, ProactiveFeature()]
     }
 }

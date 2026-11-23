@@ -27,6 +27,8 @@ final class NativeBridge: CompanionFeature {
     /// M10: the user's deny list and "Let Polly use my Mac", read from the settings at each op.
     var denyApps: () -> [String] = { [] }
     var computerUse: () -> Bool = { false }
+    /// M10: an early refusal that must not spend a grant (the user is typing). `nil` when fine.
+    var precheck: (_ op: String) -> String? = { _ in nil }
     /// M10: the backend's `act` events (step, done, notice) on their way to the page.
     var decorateAct: ([String: Any]) -> [String: Any] = { $0 }
     /// Apps an action already ran in this session: the first action in an app asks (`RiskGuard`).
@@ -36,6 +38,9 @@ final class NativeBridge: CompanionFeature {
         let digest: String
         let app: String
     }
+
+    /// An Allow card is waiting for the user (`ActFeature` counts that as a run being on).
+    var hasPendingAsk: Bool { !pending.isEmpty }
 
     private var grants = GrantStore()
     private var pending: [String: PendingAsk] = [:]
@@ -102,7 +107,8 @@ final class NativeBridge: CompanionFeature {
               var parts = URLComponents(url: base, resolvingAgainstBaseURL: false) else { return }
         parts.scheme = "ws"
         parts.path = "/companion/native"
-        parts.queryItems = [URLQueryItem(name: "token", value: backend.token)]
+        parts.queryItems = [URLQueryItem(name: "token", value: backend.token),
+                            URLQueryItem(name: "secret", value: backend.nativeSecret)]
         guard let url = parts.url else { return }
         let socket = URLSession.shared.webSocketTask(with: url)
         task = socket
@@ -129,6 +135,11 @@ final class NativeBridge: CompanionFeature {
             pending[askId] = PendingAsk(digest: digest, app: message["app"] as? String ?? "")
             context?.send(["type": "companion.ask", "askId": askId,
                            "title": message["title"] as? String ?? "", "body": message["body"] as? String ?? ""])
+        } else if message["type"] as? String == "ask-ended" {
+            // The ask is over (answered, timed out, stopped): drop it, so a late press mints nothing.
+            guard let askId = message["askId"] as? String else { return }
+            pending.removeValue(forKey: askId)
+            context?.send(["type": "companion.askEnded", "askId": askId])
         } else if message["type"] as? String == "act" {
             var event = decorateAct(message)
             event["type"] = "companion.act"
@@ -155,14 +166,21 @@ final class NativeBridge: CompanionFeature {
                 return ["ok": false, "error": decided.why == "deny-app" ? "denied" : decided.why]
             case .ask:
                 guard let askId = message["askId"] as? String else { return ["ok": false, "error": "no-grant"] }
-                let digest = GrantStore.digest(op: op, app: app, target: target)
-                let result = grants.use(askId: askId, digest: digest, app: app, nowMs: nowMs)
+                // Conditions that make the app refuse (the user is typing) come before the grant is
+                // spent, so the backend can ask "Go on?" and open a fresh ask (review-2, finding 2).
+                if let early = precheck(op) { return ["ok": false, "error": early] }
+                // The digest is built from what the app itself sees (the real front app, the real
+                // element's label, the text it was handed), not from the backend's `app` and
+                // `target`, so an Allow for "Notes: Save" cannot be spent on anything else.
+                let seen = GrantTarget.of(op: op, args: args, label: action.label)
+                let digest = GrantStore.digest(op: op, app: action.app, target: seen)
+                let result = grants.use(askId: askId, digest: digest, app: action.app, nowMs: nowMs)
                 guard result == .ok else {
                     NSLog("companion: op %@ refused: %@", op, result.rawValue)
                     return ["ok": false, "error": result.rawValue]
                 }
             case .allow:
-                break
+                if let early = precheck(op) { return ["ok": false, "error": early] }
             }
             grants.prune(nowMs: nowMs)
             let answer = await executor(op, args)

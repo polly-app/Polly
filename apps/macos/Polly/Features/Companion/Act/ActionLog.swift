@@ -22,7 +22,7 @@ enum ActionLog {
     /// they are a shortcut or a named key, a single character is typing and is hashed.
     static func entry(op: String, app: String, label: String, text: String?, keys: String?, outcome: String) -> [String: Any] {
         var out: [String: Any] = ["t": Date().timeIntervalSince1970, "op": op, "app": app, "outcome": outcome]
-        if !label.isEmpty { out["label"] = label }
+        if !label.isEmpty { out["label"] = String(label.prefix(60)) }  // a label can be screen text: capped
         if let text, !text.isEmpty {
             out["length"] = text.count
             out["sha256"] = sha256(text)

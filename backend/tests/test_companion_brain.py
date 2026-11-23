@@ -402,3 +402,33 @@ async def test_screen_text_is_never_saved_in_the_agent_store_or_transcript(rig: 
     # The saved conversation holds the task, not the wrapped prompt.
     transcript = rig.manager.transcript(record.id)
     assert [m.text for m in transcript.messages if m.role == "user"] == ["steps"]
+
+
+@with_rig
+async def test_screen_text_from_the_brains_tools_is_never_saved(rig: Rig, monkeypatch: pytest.MonkeyPatch) -> None:
+    """A real `Computer.snapshot` result (screen text, wrapped) goes through a brain tool call, an
+    ask, and the saved transcript. The text is on no file and in no activity or approval."""
+    from polly_backend.companion import computer as computer_mod
+    from polly_backend.companion import native
+
+    secret = "Quarterly layoffs list: Marsha Hollingworth-Blake"
+    reply = {
+        "ok": True, "app": {"name": "Notes", "bundle": "com.apple.Notes"}, "title": "Window",
+        "elements": [{"role": "AXTextArea", "label": secret, "value": secret, "depth": 1}],
+        "selection": secret, "focusedSecure": False,
+    }  # fmt: skip
+    await rig.svc.update(SettingsPatch(computer_use=True))
+    monkeypatch.setattr(native, "bridge", native.FakeNativeBridge(lambda op, args: reply))
+    snap = await computer_mod.Computer(auto_end=False).snapshot()
+    assert snap["status"] == "ok" and "Hollingworth" in snap["screen"]
+    monkeypatch.setenv("FAKE_SCREEN_RESULT", json.dumps(snap))
+    assert (await rig.ask("screen"))["status"] == "done"
+    await rig.manager.shutdown()
+    brain_id = rig.manager.hidden()[0].id
+    transcript = rig.manager.transcript(brain_id)
+    assert any(a.title.endswith("snapshot") for a in transcript.activities)
+    assert all(a.detail == "" for a in transcript.activities)
+    assert transcript.approvals == []
+    for path in rig.tmp.rglob("*"):
+        if path.is_file():
+            assert "Hollingworth" not in path.read_text(errors="ignore"), path

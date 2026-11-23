@@ -52,5 +52,16 @@
   ],
   "digests": [
     { "op": "click", "app": "Mail", "target": "Send", "sha256": "926a46a603a152c62969ba9d2d97c1019e019df5b6f67e56270b731a55178f67" }
+  ],
+  "targets": [
+    { "op": "click", "args": { "el": "e2" }, "label": "Send", "target": "Send" },
+    { "op": "click", "args": { "el": "e3" }, "label": "", "target": "e3" },
+    { "op": "click", "args": { "x": 10.7, "y": -0.5 }, "label": "", "target": "point 10,-1" },
+    { "op": "type", "args": { "el": "e1", "text": "hello" }, "label": "Body", "target": "Body (5 characters) #2cf24dba5fb0" },
+    { "op": "type", "args": { "el": "e2", "text": "hello" }, "label": "", "target": "e2 (5 characters) #2cf24dba5fb0" },
+    { "op": "type", "args": { "text": "hello" }, "label": "", "target": "the focused field (5 characters) #2cf24dba5fb0" },
+    { "op": "press", "args": { "keys": "cmd+c" }, "label": "", "target": "cmd+c" },
+    { "op": "open_app", "args": { "name": "Notes" }, "label": "", "target": "Notes" },
+    { "op": "scroll", "args": { "el": "e4", "dy": 3 }, "label": "List", "target": "List" }
   ]
 }

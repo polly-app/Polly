@@ -206,6 +206,14 @@ def request_args(settings: Any, image: str, scope: str = "window") -> dict[str, 
 # --- Text -------------------------------------------------------------------------------------
 
 
+def safe_name(text: str) -> str:
+    """An app or window name as a tool result field. A page title is text a stranger wrote, so it
+    gets no control characters or line breaks, no angle brackets (it cannot forge the wrapper), and
+    at most 100 characters."""
+    flat = "".join(ch if ch.isprintable() else " " for ch in str(text))
+    return " ".join(flat.split()).replace("<", "(").replace(">", ")")[:100]
+
+
 def _one_line(text: str) -> str:
     return " ".join(text.replace('"', "'").split())
 

@@ -118,6 +118,10 @@ class _Runtime:
         )
 
     def activity(self, activity: Activity) -> None:
+        if self.record.kind != "staff" and activity.detail:
+            # The hidden brain's tool results and thoughts can hold screen text, which is never
+            # saved or sent (companion requirement 3.4). Title and status stay.
+            activity = activity.model_copy(update={"detail": ""})
         _upsert(self.transcript.activities, activity)
         # A file counts once the step that names it is done (a denied write made nothing).
         if activity.status == "done":

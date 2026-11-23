@@ -265,6 +265,22 @@ describe("the card's store", () => {
     vi.unstubAllGlobals();
   });
 
+  it("asks the app to listen for Esc only while a card is open", () => {
+    vi.stubGlobal("addEventListener", () => undefined);
+    vi.stubGlobal("removeEventListener", () => undefined);
+    const s = createExplainStore();
+    const sent: string[] = [];
+    const stop = createExplainFeature(s).start!({ dispatch: () => undefined, send: (m) => void sent.push(m.type), subscribe: () => () => undefined });
+    expect(sent).toEqual([]);
+    build(s, "b1", [part()]);
+    s.close();
+    expect(sent).toEqual(["companion.explain.watch", "companion.explain.unwatch"]);
+    build(s, "b2", [part()]);
+    (stop as () => void)(); // the overlay closes with a card open: the app stops listening
+    expect(sent.slice(2)).toEqual(["companion.explain.watch", "companion.explain.unwatch"]);
+    vi.unstubAllGlobals();
+  });
+
   it("mounts nothing while closed and a card while open", () => {
     const s = createExplainStore();
     expect(renderToString(createElement(ExplainLayer, { store: s }))).toBe("");
