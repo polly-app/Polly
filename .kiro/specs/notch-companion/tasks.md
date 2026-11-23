@@ -225,7 +225,7 @@ Order rule: a milestone starts when the ones in its "Needs" are committed. Indep
     2. Excel and Numbers: the same.
     3. Slack: a message with an ask. Pass: a To-do card.
   - _Requirements: 7.2, 7.5, 7.6_
-- [ ] 14. M14 Docs and the final Mac check
+- [x] 14. M14 Docs and the final Mac check (docs done; the owner's Mac check is open, see `reports/M14.md`)
   - Needs: all.
   - Owns: `.kiro/steering/product.md`, `structure.md`, `tech.md` (what is built, the companion rules, new env names), `.kiro/specs/README.md` ticks.
   - Mac check (the owner):
