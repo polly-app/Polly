@@ -66,6 +66,6 @@ Run A first. B and C can then run in parallel. Both edit `officeRoom.ts` and `we
 
 | Spec | Builds on |
 | --- | --- |
-| notch-companion (Polly in the notch: Control+Fn voice, harness brain, on-screen guides, computer use, 3D explainers, proactive suggestions; six milestones M1 to M6) | agents-one-real-agent, spaces, the Chief's voice |
+| notch-companion (Polly in the notch: Control+Fn voice, harness brain, on-screen guides, computer use, 3D explainers, proactive suggestions; fifteen small milestones M0 to M14, reviewed in review.md and review-answers.md) | agents-one-real-agent, spaces, the Chief's voice |
 
-Milestones share a few registration files, named in the spec's tasks.md. M3, M4 and M5 can run in parallel after M2.
+Each shared file of notch-companion has one owning milestone, named in the spec's tasks.md. Milestones with no "Needs" link between them can run in parallel.
