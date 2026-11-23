@@ -37,7 +37,8 @@ def pkg(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
 
 
 def test_the_real_registry_is_empty_in_m1() -> None:
-    assert registry.tools() == []
+    # M6 adds `ask_brain` (tools_brain); each later milestone adds its own tools module.
+    assert {t.name for t in registry.tools()} >= {"ask_brain"}
     assert registry.MODULES == (
         "tools_look",
         "tools_locate",
