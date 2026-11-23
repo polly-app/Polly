@@ -1,0 +1,14 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`consent copy > is pinned word for word 1`] = `
+"Before Polly turns on
+Polly can read the app you are using, the text in its window, and a screenshot when it needs one.
+It looks only while you hold the keys or a conversation is open, and in the apps you pick for suggestions.
+Some of that leaves your Mac. It goes to three kinds of model call:
+1. Gemini Live: your voice, the text on your screen and screenshots.
+2. The Gemini API, for explainers, finding things on screen and suggestions: screen text, and a screenshot when finding something.
+3. Your agent's own provider, on the harness you pick: the task text and some screen text.
+The terms depend on your Google key and plan. Check them with Google.
+Polly never reads password managers or Keychain Access. You can add more apps to that list.
+You can turn Polly off at any time, in Settings or in the menu bar."
+`;

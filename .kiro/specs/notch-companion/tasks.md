@@ -1,4 +1,4 @@
-﻿# Implementation Plan: notch-companion
+# Implementation Plan: notch-companion
 
 ## Overview
 
@@ -87,7 +87,7 @@ Order rule: a milestone starts when the ones in its "Needs" are committed. Indep
     6. Revoke Input Monitoring, hold. Pass: the first-run screen row for it is shown with its button.
     7. Mic indicator. Pass: orange dot only while the hold or the reply is on.
   - _Requirements: 1.2, 1.3, 1.4, 1.7, 1.9, 2.2_
-- [ ] 4. M4 Settings, consent, menu bar
+- [x] 4. M4 Settings, consent, menu bar
   - Needs: M1, M3.
   - Owns: `CompanionSettings.swift`, `CompanionView.swift` (first-run, consent, deny list editor, menu bar item), the tablet's Settings "Companion" group (a new file in `web/src/office/settings/`; the worker reads how the Settings sections are registered and, if that needs an edit to a shared settings file, makes the smallest one-line edit and names it in the commit), vitest tests for it.
   - Does: the on and off switches, consent screen text naming the three model calls and the Google terms note, the hotkey rows, harness choice, Keep the brain ready, Read browser windows, the deny list add and remove, Delete my companion data.
