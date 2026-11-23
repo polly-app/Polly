@@ -4,6 +4,7 @@ import tempfile
 import threading
 import time
 from pathlib import Path
+from typing import Self
 
 import pytest
 
@@ -76,3 +77,63 @@ def server() -> str:
         time.sleep(0.02)
     yield url
     srv.should_exit = True
+
+
+class CompanionGuard:
+    """No `test_companion_*` may reach a network or hold a Gemini key (tests never need either).
+
+    While it is active, `socket.connect` fails for every address (the only exception is the
+    loopback pair the event loop makes for itself) and each attempt is recorded in `violations`.
+    The real-port `server` fixture is refused too. `env_problems()` names any Gemini key in the
+    environment."""
+
+    KEYS = ("POLLY_GEMINI_API_KEY", "GEMINI_API_KEY")
+
+    def __init__(self) -> None:
+        self.violations: list[str] = []
+        self._saved: list[tuple[str, object]] = []
+
+    def env_problems(self) -> list[str]:
+        return [name for name in self.KEYS if os.environ.get(name)]
+
+    def __enter__(self) -> Self:
+        import socket
+
+        guard = self
+
+        def refuse(real):
+            def wrapper(sock, address, *args, **kwargs):
+                if sys._getframe(1).f_code.co_name in ("socketpair", "_fallback_socketpair"):
+                    return real(sock, address, *args, **kwargs)
+                guard.violations.append(f"connect to {address!r}")
+                raise OSError(f"a companion test opened a real socket: {address!r}")
+
+            return wrapper
+
+        for name in ("connect", "connect_ex"):
+            real = getattr(socket.socket, name)
+            self._saved.append((name, real))
+            setattr(socket.socket, name, refuse(real))
+        return self
+
+    def __exit__(self, *exc) -> None:
+        import socket
+
+        for name, real in self._saved:
+            setattr(socket.socket, name, real)
+        self._saved.clear()
+
+
+@pytest.fixture(autouse=True)
+def _companion_guard(request):
+    if not Path(str(request.node.fspath)).name.startswith("test_companion_"):
+        yield
+        return
+    guard = CompanionGuard()
+    if "server" in request.fixturenames:
+        pytest.fail("a companion test must not start the real server (a real socket)")
+    with guard:
+        assert not guard.env_problems(), f"a Gemini key is set: {guard.env_problems()}"
+        yield
+    assert not guard.violations, f"real socket use: {guard.violations}"
+    assert not guard.env_problems(), f"a Gemini key was set: {guard.env_problems()}"
