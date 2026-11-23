@@ -61,3 +61,11 @@ Run A first. B and C can then run in parallel. Both edit `officeRoom.ts` and `we
 | --- | --- | --- |
 | space-screens | two space screens on every HQ office floor (one by each desk pod) and a second screen on every studio floor, facing the studio's wall (built as "Pages screens") | work-floors-and-talk, media-studio |
 | spaces | an interactive page per agent and per team or department, kept by the agents with the `polly-spaces` tools; opened from the chat, Teams and a Spaces section; shown on the floors' space screens, chosen per screen | space-screens, teams-and-floors, departments-design-studio |
+
+## Notch companion
+
+| Spec | Builds on |
+| --- | --- |
+| notch-companion (Polly in the notch: Control+Fn voice, harness brain, on-screen guides, computer use, 3D explainers, proactive suggestions; six milestones M1 to M6) | agents-one-real-agent, spaces, the Chief's voice |
+
+Milestones share a few registration files, named in the spec's tasks.md. M3, M4 and M5 can run in parallel after M2.
