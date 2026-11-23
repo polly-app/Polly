@@ -27,6 +27,8 @@ export type LiveClientOptions = {
   url: string;
   audio: AudioLike;
   onCaptions(c: Captions): void;
+  /** Every event from the socket, and a synthetic error when the socket is lost. */
+  onEvent?(e: LiveEvent): void;
   /** For tests; defaults to `WebSocket`. */
   connect?: (url: string) => SocketLike;
 };
@@ -60,13 +62,17 @@ export function createLiveClient(opts: LiveClientOptions) {
       }
       if (event.type === "companion.live.interrupted") out.flush();
       set(reduceCaptions(captions, event));
+      opts.onEvent?.(event);
     };
     const lost = () => {
       if (ws !== socket) return;
       ws = null;
       out.flush();
       // A refused socket (the companion is off) or a lost backend is one plain line.
-      if (!captions.error) set({ lines: [], error: "Polly lost the connection.", open: false });
+      if (!captions.error) {
+        set({ lines: [], error: "Polly lost the connection.", open: false });
+        opts.onEvent?.({ type: "companion.live.error", code: "lost", message: "Polly lost the connection." });
+      }
     };
     socket.onclose = lost;
     socket.onerror = lost;
@@ -82,7 +88,11 @@ export function createLiveClient(opts: LiveClientOptions) {
   const control = (kind: string) => send(JSON.stringify({ type: `companion.live.${kind}` }));
 
   return {
-    keyDown: () => control("keydown"),
+    keyDown: () => {
+      // A new turn: an error line of the last one is not carried over.
+      if (captions.error) captions = emptyCaptions;
+      control("keydown");
+    },
     keyUp: () => control("keyup"),
     /** Esc: stop speaking and cancel what is running. */
     cancel: () => {

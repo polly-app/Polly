@@ -6,6 +6,7 @@ socket with 1008."""
 
 import contextlib
 import inspect
+import logging
 from collections.abc import AsyncIterator, Awaitable, Callable
 from typing import Any
 
@@ -13,6 +14,8 @@ from fastapi import WebSocket, status
 
 from .models import CONSENT_VERSION, NAME_LIMIT, CompanionSettings, SettingsPatch
 from .store import CompanionStore
+
+log = logging.getLogger("polly.companion")
 
 
 class CompanionError(Exception):
@@ -73,15 +76,23 @@ class CompanionService:
         self._settings = new
         return new
 
-    async def delete_data(self) -> None:
+    async def delete_data(self) -> list[str]:
+        """Deletes everything. A hook that fails is logged and does not keep the folder from going.
+        Returns the names of the hooks that failed (none when all went well)."""
         self._settings = self._settings.model_copy(update={"enabled": False})
         await self.close_sockets()
+        failed: list[str] = []
         for hook in self.delete_hooks:
-            result = hook()
-            if inspect.isawaitable(result):
-                await result
+            try:
+                result = hook()
+                if inspect.isawaitable(result):
+                    await result
+            except Exception:
+                log.exception("a companion delete hook failed")
+                failed.append(getattr(hook, "__qualname__", repr(hook)))
         self.store.delete_all()
         self._settings = CompanionSettings()
+        return failed
 
     # --- Open sockets --------------------------------------------------------------------------
 

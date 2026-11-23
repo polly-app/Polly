@@ -210,12 +210,15 @@ class CompanionLive:
         open_session: LiveOpen,
         tools: dict[str, LiveTool],
         idle_seconds: float = 20.0,
+        reply_seconds: float = 45.0,
         transcripts: Path | None = None,
         sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
         system: str = SYSTEM_PROMPT,
     ) -> None:
         self.lifecycle = Lifecycle()
         self.idle_seconds = idle_seconds
+        # How long Polly may stay silent after a key-up (no audio, no text, no tool running).
+        self.reply_seconds = reply_seconds
         self.transcript = Transcript(transcripts) if transcripts is not None else None
         self._sleep = sleep
         self._send_json = send_json
@@ -223,6 +226,7 @@ class CompanionLive:
         self._live: LiveSession | None = None
         self._session_task: asyncio.Task[None] | None = None
         self._timer: asyncio.Task[None] | None = None
+        self._watchdog: asyncio.Task[None] | None = None
         self._lock = asyncio.Lock()
         # After Esc, Polly's speech is dropped until the next key-down.
         self._muted = False
@@ -267,6 +271,10 @@ class CompanionLive:
     # --- session events -----------------------------------------------------------------------
 
     def _on_event(self, event: dict) -> None:
+        # Any sign of life from the model starts the silence count again.
+        if self._watchdog is not None:
+            self._watchdog.cancel()
+            self._watchdog = None
         if event.get("audio") and not self._muted:
             self.lifecycle.speaking()
         if event.get("turn_complete"):
@@ -289,6 +297,20 @@ class CompanionLive:
         elif not lingering and self._timer is not None:
             self._timer.cancel()
             self._timer = None
+        life = self.lifecycle
+        waiting = life.connected and life.replying and not life.holding and not life.running
+        if waiting and self._watchdog is None:
+            self._watchdog = asyncio.create_task(self._silence())
+        elif not waiting and self._watchdog is not None:
+            self._watchdog.cancel()
+            self._watchdog = None
+
+    async def _silence(self) -> None:
+        """The model never answered: say so and close, so the session does not stay open."""
+        await self._sleep(self.reply_seconds)
+        self._watchdog = None
+        await self.error("no_answer", "Polly did not answer. Try again.")
+        await self.close("no_answer")
 
     async def _linger(self) -> None:
         await self._sleep(self.idle_seconds)
@@ -343,6 +365,9 @@ class CompanionLive:
         if self._timer is not None and self._timer is not asyncio.current_task():
             self._timer.cancel()
         self._timer = None
+        if self._watchdog is not None and self._watchdog is not asyncio.current_task():
+            self._watchdog.cancel()
+        self._watchdog = None
         task, self._session_task = self._session_task, None
         if task is not None and task is not asyncio.current_task():
             task.cancel()

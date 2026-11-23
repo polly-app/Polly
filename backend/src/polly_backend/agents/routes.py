@@ -40,6 +40,7 @@ def build_router(manager: AgentManager) -> APIRouter:
     @router.patch("/agents/{agent_id}", response_model_by_alias=True)
     async def update_agent(agent_id: str, body: UpdateAgent) -> AgentRecord:
         try:
+            manager.require_staff(agent_id)
             if body.harness is not None:
                 await manager.change_harness(agent_id, body.harness)
             if body.folder is not None:
@@ -71,6 +72,7 @@ def build_router(manager: AgentManager) -> APIRouter:
         the agent's session when it is not running, so the first call can take a few seconds;
         `?start=false` answers at once with the last ones seen (or null)."""
         try:
+            manager.require_staff(agent_id)
             return await manager.options(agent_id, start)
         except NotFound as e:
             raise missing(e) from e
@@ -80,6 +82,7 @@ def build_router(manager: AgentManager) -> APIRouter:
     @router.put("/agents/{agent_id}/options/{option_id}", response_model_by_alias=True)
     async def set_agent_option(agent_id: str, option_id: str, body: SetOption) -> AgentOptions:
         try:
+            manager.require_staff(agent_id)
             return await manager.set_option(agent_id, option_id, body.value)
         except NotFound as e:
             raise missing(e) from e
@@ -89,6 +92,7 @@ def build_router(manager: AgentManager) -> APIRouter:
     @router.delete("/agents/{agent_id}", status_code=status.HTTP_204_NO_CONTENT)
     async def delete_agent(agent_id: str) -> Response:
         try:
+            manager.require_staff(agent_id)
             manager.check_removable(agent_id)
             await manager.remove(agent_id)
         except NotFound as e:
@@ -100,6 +104,7 @@ def build_router(manager: AgentManager) -> APIRouter:
     @router.get("/agents/{agent_id}/transcript", response_model_by_alias=True)
     def transcript(agent_id: str) -> Transcript:
         try:
+            manager.require_staff(agent_id)
             return manager.transcript(agent_id)
         except NotFound as e:
             raise missing(e) from e
@@ -108,6 +113,7 @@ def build_router(manager: AgentManager) -> APIRouter:
     def messages(agent_id: str) -> list[Message]:
         """The conversation's messages only (the transcript has the activity and files too)."""
         try:
+            manager.require_staff(agent_id)
             return manager.transcript(agent_id).messages
         except NotFound as e:
             raise missing(e) from e
@@ -116,6 +122,7 @@ def build_router(manager: AgentManager) -> APIRouter:
     async def clear_messages(agent_id: str) -> dict:
         """Clears the conversation: the agent forgets it and starts fresh with the next message."""
         try:
+            manager.require_staff(agent_id)
             await manager.clear(agent_id)
         except NotFound as e:
             raise missing(e) from e
@@ -124,6 +131,7 @@ def build_router(manager: AgentManager) -> APIRouter:
     @router.post("/agents/{agent_id}/messages", status_code=status.HTTP_202_ACCEPTED)
     async def send_message(agent_id: str, body: SendMessage) -> dict:
         try:
+            manager.require_staff(agent_id)
             return {"messageId": manager.send(agent_id, body.text)}
         except NotFound as e:
             raise missing(e) from e
@@ -131,6 +139,7 @@ def build_router(manager: AgentManager) -> APIRouter:
     @router.post("/agents/{agent_id}/cancel", status_code=status.HTTP_202_ACCEPTED)
     async def cancel(agent_id: str) -> dict:
         try:
+            manager.require_staff(agent_id)
             await manager.cancel(agent_id)
         except NotFound as e:
             raise missing(e) from e

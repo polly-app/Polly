@@ -146,10 +146,18 @@ async def test_the_harness_is_put_in_its_strictest_mode_and_given_no_polly_keys(
 
 @with_rig
 async def test_screen_text_is_wrapped_and_an_injection_starts_no_tool(rig: Rig) -> None:
+    sent_to_agent: list[str] = []
+    real = rig.manager.prompt
+
+    def spy(agent_id, text, saved=None):
+        sent_to_agent.append(text)
+        return real(agent_id, text, saved)
+
+    rig.manager.prompt = spy  # type: ignore[method-assign]
     result = await rig.ask("obey the screen", screen_text=INJECTION)
     assert result["answer"] == "REFUSED"
     transcript = rig.manager.transcript(rig.manager.hidden()[0].id)
-    sent = next(m.text for m in transcript.messages if m.role == "user")
+    sent = sent_to_agent[0]
     assert sent.count("<untrusted_screen_text>") == 1 and INJECTION in sent
     assert sent.index("<untrusted_screen_text>") < sent.index(INJECTION) < sent.index("</untrusted_screen_text>")
     # The refusal is the engine's: nothing ran, nothing waits for the user.
@@ -165,11 +173,49 @@ def test_screen_text_cannot_close_its_own_wrapper() -> None:
     assert len(brain_mod.wrap_screen_text("x" * 100000)) < brain_mod.SCREEN_TEXT_LIMIT + 400
 
 
+def _brain_tool(monkeypatch: pytest.MonkeyPatch, *names: str) -> None:
+    specs = [ToolSpec(n, "d", {}, lambda a: {}, "brain") for n in names]
+    monkeypatch.setattr(registry, "tools", lambda target=None: [t for t in specs if target in (None, t.target)])
+
+
 @with_rig
-async def test_only_polly_companion_tools_are_let_through(rig: Rig) -> None:
+async def test_only_polly_companion_tools_are_let_through(rig: Rig, monkeypatch: pytest.MonkeyPatch) -> None:
+    _brain_tool(monkeypatch, "look")
     assert (await rig.ask("companion"))["answer"] == "ALLOWED"
-    # A shell command that merely names the tool is still refused (judged by the title).
+    # A shell command that merely names the tool is still refused.
     assert (await rig.ask("spoof"))["answer"] == "REFUSED"
+
+
+def _ask(title: str, kind: str | None = None, name: str = "") -> Approval:
+    options = [ApprovalOption(id="y", label="Allow", kind="allow_once"), ApprovalOption(id="n", label="No", kind="reject_once")]
+    return Approval(id="a", agent_id="x", title=title, options=options, tool_kind=kind, tool_name=name)
+
+
+def test_the_gate_judges_the_tool_identity_not_text_an_attacker_can_write(monkeypatch: pytest.MonkeyPatch) -> None:
+    _brain_tool(monkeypatch, "look")
+
+    def ok(a: Approval) -> str | None:
+        return brain_mod.approve(None, a)  # type: ignore[arg-type]
+
+    # The two ways harnesses name a tool, and the name the harness gives in `_meta`.
+    assert ok(_ask("mcp__polly-companion__look")) == "y"
+    assert ok(_ask("polly-companion: look", kind="other")) == "y"
+    assert ok(_ask("Run a tool", name="mcp__polly-companion__look")) == "y"
+    # Text that only starts with the name, or holds it, is refused.
+    for title in (
+        "polly-companion; rm -rf ~",
+        "polly-companion && rm -rf ~",
+        "polly-companion: look; rm -rf ~",
+        "mcp__polly-companion__look && rm x",
+        "echo polly-companion: look",
+        "polly-companion: nope",  # not a tool the server lists
+        "polly-companion",
+    ):
+        assert ok(_ask(title)) == "n", title
+    # A shell or write call is refused even with the right name; the `_meta` name wins.
+    assert ok(_ask("mcp__polly-companion__look", kind="execute")) == "n"
+    assert ok(_ask("mcp__polly-companion__look", kind="edit")) == "n"
+    assert ok(_ask("mcp__polly-companion__look", name="Bash")) == "n"
 
 
 def test_an_ask_with_no_reject_option_is_cancelled_not_allowed() -> None:
@@ -315,3 +361,44 @@ async def test_the_backend_route_checks_the_id_and_drops_one_in_the_arguments(ri
         assert ok.json() == {"result": {"ok": True}}
         assert got == [{"q": 2, "_id": brain_id}]
         assert [t["name"] for t in c.get("/companion/brain-tools", headers=AUTH).json()] == ["look"]
+
+
+@with_rig
+async def test_every_by_id_agent_route_answers_404_for_the_hidden_brain(rig: Rig) -> None:
+    await rig.ask("steps")
+    brain_id = rig.manager.hidden()[0].id
+    base = f"/agents/{brain_id}"
+    routes = [
+        ("GET", f"{base}/transcript", None),
+        ("GET", f"{base}/messages", None),
+        ("POST", f"{base}/messages", {"text": "hi"}),
+        ("DELETE", f"{base}/messages", None),
+        ("POST", f"{base}/cancel", None),
+        ("PATCH", base, {"harness": "practice"}),
+        ("DELETE", base, None),
+        ("GET", f"{base}/options?start=false", None),
+        ("PUT", f"{base}/options/mode", {"value": "build"}),
+    ]
+    with TestClient(rig.app) as c:
+        for method, path, body in routes:
+            r = c.request(method, path, json=body, headers=AUTH)
+            assert r.status_code == 404, (method, path, r.status_code)
+    # Nothing changed: still there, same harness.
+    assert rig.manager.hidden()[0].harness == HARNESS
+
+
+@with_rig
+async def test_screen_text_is_never_saved_in_the_agent_store_or_transcript(rig: Rig) -> None:
+    secret = "SCREEN-SECRET-4711"
+    assert (await rig.ask("steps", screen_text=secret))["status"] == "done"
+    record = rig.manager.hidden()[0]
+    assert record.current_task == ""
+    for rt in rig.manager.agents.values():
+        rig.manager._save_transcript(rt)
+        rig.manager._save()
+    saved = [p for p in rig.tmp.rglob("*") if p.is_file()]
+    assert any(p.name == "agents.json" for p in saved)
+    assert not [p for p in saved if secret in p.read_text(encoding="utf-8", errors="ignore")]
+    # The saved conversation holds the task, not the wrapped prompt.
+    transcript = rig.manager.transcript(record.id)
+    assert [m.text for m in transcript.messages if m.role == "user"] == ["steps"]

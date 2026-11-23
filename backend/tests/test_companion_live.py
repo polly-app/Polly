@@ -3,6 +3,7 @@ non-blocking brain and act, image before result, a clean transcript, the off swi
 All on the scripted fake session and a fake clock: no key, no network, no real waiting."""
 
 import asyncio
+import contextlib
 import json
 import logging
 from pathlib import Path
@@ -525,3 +526,26 @@ def test_a_fake_conversation_over_the_socket_and_switching_off_closes_it(tmp_pat
             assert closing["type"] == "websocket.close" and closing["code"] == 1008
         files = list((tmp_path / "companion" / "transcripts").glob("*.jsonl"))
         assert files and b"what time is it" in files[0].read_bytes()
+
+
+def test_a_model_that_never_answers_is_given_up_on(tmp_path: Path) -> None:
+    class Silent(fake.ScriptedLive):
+        async def send_activity(self, start: bool) -> None:  # the model hears the key-up and says nothing
+            return None
+
+    @contextlib.asynccontextmanager
+    async def silent(_system, declarations):
+        yield Silent(None, declarations)
+
+    async def go() -> None:
+        r = Rig(tmp_path, open_session=silent)
+        await r.live.key_down()
+        await r.live.key_up()
+        await settle()
+        await r.clock.advance(30)
+        assert not r.types("error")
+        await r.clock.advance(20)
+        assert [e["code"] for e in r.types("error")] == ["no_answer"]
+        assert r.live.state == "closed"
+
+    run(go())
