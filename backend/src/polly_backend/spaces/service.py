@@ -3,6 +3,8 @@
 Every change publishes an event on the agents' hub, so the tablet and the screens follow at once:
 `space.updated` (the new meta), `space.state`, `space.removed` and `space.screens`."""
 
+from __future__ import annotations
+
 import json
 import re
 from collections.abc import Callable

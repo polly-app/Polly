@@ -12,8 +12,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { CanvasTexture, type Group, MeshBasicMaterial, SRGBColorSpace, Vector3 } from "three";
 import { portraitUrl } from "../../characters/catalog";
-import { residentPlaces } from "../../departments/interior/DeptFloor";
-import { useDepartments } from "../../departments/departmentStore";
+import { useTowerPlan } from "../../departments/towerFloors";
 import { playerPose } from "../../explore/Explorer";
 import { useAgentAvatars } from "../../hub/avatars";
 import { currentBuilding } from "../../interior/building";
@@ -46,10 +45,9 @@ export function SpaceScreens({ layout, theme, shown }: Props) {
   const b = currentBuilding();
   const desks = useDeskState();
   const { teams } = useTeams();
-  const depts = useDepartments();
   const { spaces, screens: choices } = useSpaces();
-  const dept = b.deptId ? depts.data.departments[b.deptId] : undefined;
-  const places = useMemo(() => residentPlaces(dept?.residentIds ?? [], b.maxLevel), [dept?.residentIds, b.maxLevel]);
+  const plan = useTowerPlan(b.deptId);
+  const places = useMemo(() => plan?.seats ?? new Map<string, { level: number; desk: number }>(), [plan]);
   const team = b.deptId ? null : teamOnFloor(teams, layout.level);
   const contexts = useMemo(
     () =>
