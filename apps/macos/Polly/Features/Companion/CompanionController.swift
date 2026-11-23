@@ -50,6 +50,11 @@ final class CompanionController {
         followFocus()
         let context = featureContext()
         features.forEach { $0.start(context: context) }
+        // M10: the bridge reads the deny list and "Let Polly use my Mac" from the settings itself.
+        for case let bridge as NativeBridge in features {
+            bridge.denyApps = { [weak self] in self?.settings.wire.denyApps ?? [] }
+            bridge.computerUse = { [weak self] in self?.settings.wire.computerUse ?? false }
+        }
         applyHotkey(settings.hotkeyConfig)
     }
 

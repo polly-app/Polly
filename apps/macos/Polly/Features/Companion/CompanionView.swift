@@ -190,6 +190,7 @@ struct CompanionView: View {
                     .frame(width: 220)
                 }
                 switchRow("Keep the brain ready", "Starts the brain ahead of your first ask. Faster, and it uses your harness's quota sooner.", settings.wire.warmBrain, "warmBrain")
+                switchRow("Let Polly use my Mac", "Lets Polly open apps, click, type and press keys for you, in the app you are using. It asks before it sends, posts, buys, deletes or signs in, and never types into password fields. Esc stops it.", settings.wire.computerUse, "computerUse")
                 switchRow("Read browser windows", "Also read browsers other than Safari, Chrome, Edge and Brave. Private windows are not detected in them.", settings.wire.browsers, "browsers")
             }
         }

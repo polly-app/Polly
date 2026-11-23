@@ -45,12 +45,14 @@ export type CompanionWire = {
   /** The brain's harness. Empty: the office's. */
   harness: string;
   warmBrain: boolean;
+  /// "Let Polly use my Mac": computer use (M10). Off until the user turns it on.
+  computerUse: boolean;
   browsers: boolean;
   denyApps: string[];
   fake?: boolean;
 };
 
-export type CompanionPatch = Partial<Pick<CompanionWire, "enabled" | "handsFree" | "hotkey2" | "harness" | "warmBrain" | "browsers" | "denyApps">>;
+export type CompanionPatch = Partial<Pick<CompanionWire, "enabled" | "handsFree" | "hotkey2" | "harness" | "warmBrain" | "computerUse" | "browsers" | "denyApps">>;
 
 type Request = <T>(method: string, path: string, body?: unknown) => Promise<T>;
 

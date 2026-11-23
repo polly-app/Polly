@@ -1,4 +1,4 @@
-﻿import Foundation
+import Foundation
 import PollyCompanionCore
 
 /// Hold Control + Fn (or the second hotkey) to talk. Turns the key tap's outputs into the page's
@@ -16,6 +16,9 @@ final class HotkeyFeature: CompanionFeature {
     /// The turn the page was told about; a later release or cancel is sent only for it.
     private var turnOpen = false
     private var secureSaid = false
+    /// M10: Control + Fn held for 2 s stops a computer-use run (requirement 5.7).
+    var onLongHold: (() -> Void)?
+    private var holdTimer: Task<Void, Never>?
 
     /// The settings the hotkey reads (hands-free, the second hotkey). M4's settings call this.
     func apply(config: HotkeyConfig) {
@@ -41,6 +44,7 @@ final class HotkeyFeature: CompanionFeature {
         mic.stop()
         micReady = false
         turnOpen = false
+        holdTimer?.cancel()
         context = nil
     }
 
@@ -68,11 +72,17 @@ final class HotkeyFeature: CompanionFeature {
                 return
             }
             turnOpen = true
+            holdTimer?.cancel()
+            holdTimer = Task { [weak self] in
+                try? await Task.sleep(for: .seconds(2))
+                if !Task.isCancelled { self?.onLongHold?() }
+            }
             context.send(["type": "companion.ptt", "action": "down"])
         case .pttUp, .pttCancel:
             // The mic stops first so no audio follows the release.
             mic.stop()
             micReady = false
+            holdTimer?.cancel()
             guard turnOpen else { return }
             turnOpen = false
             context.send(["type": "companion.ptt", "action": output == .pttUp ? "up" : "cancel"])
