@@ -13,8 +13,22 @@ apps/macos/              Swift app
       Agents/ Canvas/
       Office/            OfficeView, OfficeMode, MouseRecenter
       MiniApps/          MiniApp.swift (protocol + registry), DiskSpace/, Snowfall/
-      Companion/         CompanionController, CompanionView, OverlayPanel, Permissions
+      Companion/         the notch companion's Mac side: CompanionController (answers
+                         office.backendRequest), CompanionView, OverlayPanel (also Snowfall's),
+                         CompanionFeatures (the registry of feature handlers), CompanionSettings,
+                         Permissions, GuideFeature, ProactiveFeature; Hotkey/ (HotkeyMonitor event
+                         tap, HotkeyFeature), Audio/ (MicCapture), Notch/ (display following),
+                         Context/ (ContextReader, AXSnapshot, AXWatch, ScreenGrab, NativeBridge: the
+                         one socket to the backend, mints grants), Guide/ (GuideAnchors), Act/
+                         (ActFeature, AXActions, EventSynth, ActionLog), Proactive/ (ProactiveMonitor),
+                         Adapters/ (GenericReader, SheetsReader). Thin by rule: logic lives in the core
     Resources/           Info.plist, Polly.entitlements, Assets.xcassets, AppIcon.icon
+  PollyCompanionCore/    Swift package, no UI, testable alone: HotkeyState, NotchGeometry,
+                         CoordinateMap, AXSnapshotCaps, GrantStore (single-use grants, GrantTarget),
+                         RiskGuard (the Swift copy of the backend's risk table)
+  PollyTests/            XCTest for the core. Fixtures/ are JSON cases read by both XCTest and pytest or
+                         vitest, so Swift and Python cannot drift: hotkey_cases, companion_risk (46
+                         cases), companion_grants (digests, targets), ax_caps_cases
 server/                  Cloudflare Worker for multiplayer (own pnpm project, wrangler.jsonc)
   src/                   index.ts (routes), officeRoom.ts (one office, PartyServer DO),
                          createLimit.ts (offices per IP), limits.ts (per-socket), origin.ts,
@@ -59,7 +73,12 @@ web/                     TypeScript surfaces (one Vite HTML entry each)
                          desk tablet on the top floor), fake/ (demo data when no backend answers)
       ui/                puffy.css: Sticker + Puffy tokens (--pf-*) and classes (.pf-*)
       perf/              adaptive DPR, perf overlay, benchmark runner
-    overlay/ canvas/     main.tsx per surface
+    overlay/ canvas/     main.tsx per surface. overlay/ is also the notch companion's page:
+                         features.ts finds each feature's register.ts; overlay.css; notch/ (shape,
+                         reducer, hit rects, dither.ts, StepRows), hotkey/ (the same cases as Swift),
+                         live/ (Live client, captions, audio out), guide/ (shapes, sequencer, anchors),
+                         explain/ (3D and 2D cards), act/ (Allow card, run line), suggest/ (cards,
+                         toasts, to-do list), demo/ (a browser demo, ?demo)
     paddle/              phone paddle page: main.tsx, orientation.ts (sensors, calibration)
     shared/              bridge.ts, brand.ts, base.css (fonts, --polly-* tokens)
       design/            the design document: types, ops (apply, inverse), node to CSS, presets,
@@ -87,6 +106,15 @@ backend/                 Python sidecar
     departments/         department kit: kinds/ (media_studio.py, ui_studio.py), jobs, tray, images
                          (gemini_images.py, fake_images.py), engine/ (HyperFrames), design/ (design
                          files, ops, renders, comments, design tools), its tool server
+    companion/           the notch companion (Polly in the notch): service, store and routes (settings,
+                         consent, delete data), deps.py (`require_companion_on`, the off switch),
+                         registry.py (finds each `tools_*.py`), live.py (Live session lifecycle),
+                         brain.py (the hidden agent on the user's harness), context.py, guide.py,
+                         locate.py, explain.py, computer.py and risk.py (computer use and the one
+                         risk table), native.py (the bridge and grants), suggest.py, `adapters/` (one
+                         file per app: gmail, apple_mail, google_calendar, apple_calendar,
+                         google_sheets, excel, numbers, slack; `site.example.json`), fake.py,
+                         `mcp_server.py` (the polly-companion tool server, brain only)
     spaces/              spaces: store.py (pages, versions, history, saved state, screen choices),
                          extract.py (title, summary, highlights read from the page), service,
                          tools.py and mcp_server.py (the polly-spaces tools), routes, wiring

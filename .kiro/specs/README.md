@@ -68,4 +68,6 @@ Run A first. B and C can then run in parallel. Both edit `officeRoom.ts` and `we
 | --- | --- |
 | notch-companion (Polly in the notch: Control+Fn voice, harness brain, on-screen guides, computer use, 3D explainers, proactive suggestions; fifteen small milestones M0 to M14, reviewed in review.md and review-answers.md) | agents-one-real-agent, spaces, the Chief's voice |
 
+Progress (2026-11-24): M1 to M13 and the docs part of M14 are built and ticked in `tasks.md`, with reports in `notch-companion/reports/`, all on Windows. M0 (the Mac spike) and the owner's Mac check are open: the Swift has never been compiled or run. The one Mac check list is `notch-companion/reports/M14.md`. Fixes after review: `fix-1`, `fix-2`; `fix-3` is planned.
+
 Each shared file of notch-companion has one owning milestone, named in the spec's tasks.md. Milestones with no "Needs" link between them can run in parallel.

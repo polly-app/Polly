@@ -21,9 +21,10 @@ Polly is a macOS app. It shows a 3D island with an HQ tower where the user's own
 | Multiplayer | Shared offices by invite link on a Cloudflare Worker. People see each other walk. Presence only, agent data never leaves the Mac |
 | Office voice | LiveKit proximity voice, cameras, boardroom screen share on HQ level 27 |
 | Game floor | Table tennis on level 26. A phone can be the paddle |
-| Other surfaces | Companion overlay (needs Screen Recording and Accessibility), video canvas, mini apps (Disk Space, Snowfall) |
+| Companion | Polly in the notch (`.kiro/specs/notch-companion/`). Hold Control + Fn (or Control + Option + Space) and talk: a Gemini Live voice answers, and a hidden brain on the user's own harness does the work (it never shows as staff). Polly reads the front window (accessibility tree, a picture only when asked), draws on-screen guides (arrows, rings, chips; `locate` for apps with no tree, like FL Studio and Blender), uses the Mac with approvals (every first action in an app asks; only the app can mint a grant), builds 3D and 2D explainers on a card, and gives proactive tips in Gmail, Apple Mail, Google and Apple Calendar, Google Sheets, Excel, Numbers and Slack. Off until the user accepts a consent screen; one switch turns every part off. Details in tech.md |
+| Other surfaces | Companion overlay (the notch's full-screen click-through panel; needs Input Monitoring, Microphone, and Screen Recording or Accessibility only when a feature uses them), video canvas, mini apps (Disk Space, Snowfall) |
 
-Every outside service has a stand-in for testing with no key: `POLLY_VOICE_FAKE`, `POLLY_SANDBOX_FAKE`, `POLLY_APPS_FAKE`, `POLLY_IMAGES_FAKE`. With no backend, the web office runs on demo data.
+Every outside service has a stand-in for testing with no key: `POLLY_VOICE_FAKE`, `POLLY_SANDBOX_FAKE`, `POLLY_APPS_FAKE`, `POLLY_IMAGES_FAKE`, `POLLY_COMPANION_FAKE` (the companion's Live voice, locate, explainer and suggestion models). With no backend, the web office runs on demo data.
 
 ## Look
 
@@ -40,3 +41,5 @@ Every outside service has a stand-in for testing with no key: `POLLY_VOICE_FAKE`
 ## Status
 
 Early (v0.1.0). Debug builds only: Release builds do not bundle a Python runtime, so the backend only launches from a Debug build run out of the repo. The app is not sandboxed and will ship outside the Mac App Store (Developer ID plus notarization). The Worker is public at `https://polly.pollyos.workers.dev`.
+
+The companion is built and tested on Windows only (backend and web). Its Swift (hotkey, panel, screen reading, grants, computer use, adapters) has never been compiled or run on a Mac, no real model or harness has run, and the owner's Mac check list is open: `.kiro/specs/notch-companion/reports/M14.md`. Treat the companion as unproven until that list passes.
