@@ -13,6 +13,13 @@ import WebKit
 final class CompanionController {
     private(set) var isOverlayVisible = false
 
+    /// The companion's settings: the one place that turns it on and off (`CompanionSettings`).
+    @ObservationIgnored let settings = CompanionSettings()
+
+    init() {
+        settings.controller = self
+    }
+
     /// Set by `AppState`. The overlay page asks where the backend is (`office.backendRequest`).
     @ObservationIgnored var backend: BackendProcess?
 
@@ -43,6 +50,12 @@ final class CompanionController {
         followFocus()
         let context = featureContext()
         features.forEach { $0.start(context: context) }
+        applyHotkey(settings.hotkeyConfig)
+    }
+
+    /// M4: the hands-free choice and the second hotkey, from the settings.
+    func applyHotkey(_ config: HotkeyConfig) {
+        for case let feature as HotkeyFeature in features { feature.apply(config: config) }
     }
 
     func hideOverlay() {
