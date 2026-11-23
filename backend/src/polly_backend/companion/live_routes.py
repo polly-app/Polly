@@ -19,7 +19,7 @@ from collections.abc import Callable
 from fastapi import APIRouter, Depends, WebSocket, WebSocketDisconnect, status
 
 from ..config import load_settings
-from . import brain, fake, registry
+from . import brain, fake, native, registry
 from .deps import require_companion_on
 from .live import PREFIX, CompanionLive, gemini_open, live_tools
 from .service import CompanionService
@@ -54,6 +54,7 @@ def make_router(svc: CompanionService, require_token: Callable) -> APIRouter:
                 transcripts=svc.store.root / "transcripts",
             )
             brain.bind(live)
+            native.mic_sinks.add(live.audio)
             try:
                 while True:
                     message = await ws.receive()
@@ -67,6 +68,7 @@ def make_router(svc: CompanionService, require_token: Callable) -> APIRouter:
                 pass
             finally:
                 brain.unbind(live)
+                native.mic_sinks.discard(live.audio)
                 await live.close("page")
 
     return router
