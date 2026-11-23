@@ -10,7 +10,7 @@ from pathlib import Path
 from fastapi import FastAPI
 
 from ..agents.manager import AgentManager
-from . import routes
+from . import brain, routes
 from .service import CompanionService
 from .store import CompanionStore
 
@@ -29,6 +29,8 @@ def install(
     svc = service = CompanionService(CompanionStore(Path(manager.store.root)), fake=fake)
     app.state.companion = svc
     app.include_router(routes.make_router(svc, require_token))
+    # M6: the hidden brain (its delete hook, tool server routes and plan on the manager).
+    brain.attach(app, svc, manager, require_token)
     # Later milestones' routes: each module has `make_router(svc, require_token)`. A module that
     # does not exist yet is skipped; any other import error is raised.
     for name in ROUTE_MODULES:

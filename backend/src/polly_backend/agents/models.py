@@ -8,6 +8,9 @@ from pydantic import BaseModel, ConfigDict, Field
 from pydantic.alias_generators import to_camel
 
 Role = Literal["chief", "lead", "member"]
+# "companion": the notch companion's hidden brain (`companion/brain.py`). A normal agent in the
+# engine that never shows in the staff list, the snapshot or the office's events.
+Kind = Literal["staff", "companion"]
 AgentState = Literal["idle", "working", "needs_you", "stuck", "offline"]
 ActivityKind = Literal["tool", "plan", "thought", "file"]
 ActivityStatus = Literal["pending", "running", "done", "failed"]
@@ -101,6 +104,8 @@ class AgentRecord(Wire):
     harness: str
     instructions: str = ""
     role: Role = "member"
+    # Additive: "companion" for the notch companion's hidden brain. Never set through the API.
+    kind: Kind = "staff"
     team_id: str | None = None
     # Additive: the department a resident works in (its `teamId` is the same id).
     department_id: str | None = None

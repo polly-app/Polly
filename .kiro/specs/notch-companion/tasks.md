@@ -108,7 +108,7 @@ Order rule: a milestone starts when the ones in its "Needs" are committed. Indep
     2. Ask a second question 10 s later. Pass: no new connect delay (same session).
     3. Ask for something that calls a 10 s tool. Pass: Polly keeps talking while it runs.
   - _Requirements: 2.1, 2.3, 2.7, 2.8, 10.1_
-- [ ] 6. M6 Hidden brain
+- [x] 6. M6 Hidden brain
   - Needs: M1.
   - Owns: `agents/contract.py`, `store.py`, `manager.py` (a `kind` field, the filter in `snapshot()`, events, `/agents` and the staff list; a delete hook), `companion/brain.py` (start and continue on the chosen harness, the folder `companion/work/`, the permission-mode table per harness, the `<untrusted_screen_text>` wrapper, optional pre-start), `companion/mcp_server.py` (`polly-companion`, reads the registry, id from the environment), `tests/test_companion_brain.py`; the delete-data hook in M1's service is called here.
   - Does: `ask_brain` through the engine, progress events, cancel, a fixed empty working folder, hidden from every staff view, saved and re-parentable record, deletion with the data.
