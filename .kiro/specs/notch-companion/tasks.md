@@ -1,4 +1,4 @@
-# Implementation Plan: notch-companion
+﻿# Implementation Plan: notch-companion
 
 ## Overview
 
@@ -73,7 +73,7 @@ Order rule: a milestone starts when the ones in its "Needs" are committed. Indep
     5. Full-screen Safari, a second Space, a second display. Pass: the shape shows on the display of the focused window.
     6. Activity Monitor, idle for a minute. Pass: Polly's overlay web process CPU near 0%.
   - _Requirements: 1.1, 1.3, 1.5, 1.6, 1.10, 8.1, 8.2, 8.3, 8.4, 8.5, 8.6, 8.7, 10.3, 10.4_
-- [ ] 3. M3 Hotkey and permissions
+- [x] 3. M3 Hotkey and permissions
   - Needs: M2.
   - Owns: `PollyCompanionCore` `HotkeyState` (250 ms hold, exactly Control + Fn, cancel on key-down, second hotkey, hands-free mode), `Hotkey/HotkeyMonitor.swift` (event tap, re-enable, secure-input check), `Permissions.swift` (Input Monitoring, Microphone, Screen Recording per use), `PollyTests/HotkeyStateTests.swift`, `Audio/MicCapture.swift`.
   - Does: the hold, release and cancel events into the notch states, Esc, the second hotkey, the secure-input line, mic buffer that drops under 250 ms, sending `companion.ptt` to the page.
