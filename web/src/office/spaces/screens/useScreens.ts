@@ -3,8 +3,9 @@
 // list and the space page's "Shown on" line.
 
 import { useMemo } from "react";
-import { residentPlaces } from "../../departments/interior/DeptFloor";
 import { useDepartments } from "../../departments/departmentStore";
+import { kindOf } from "../../departments/departmentState";
+import { towerPlan } from "../../departments/teamPlaces";
 import { useDeskState } from "../../interior/deskStore";
 import { teamOnFloor } from "../../teams/teamFloors";
 import { useTeams } from "../../teams/teamsStore";
@@ -12,9 +13,6 @@ import { useSpaces } from "../spacesStore";
 import { hqScreen, peopledLevels, type ScreenContext, screenLabel, type ScreenPick, screenSpace, studioScreen } from "./screenChoice";
 
 export type ScreenRow = { ctx: ScreenContext; pick: ScreenPick; place: string; label: string };
-
-/** Floors above the lobby in a department's tower, at most. */
-const STUDIO_FLOORS = 4;
 
 export function useScreens(): ScreenRow[] {
   const desks = useDeskState();
@@ -32,13 +30,14 @@ export function useScreens(): ScreenRow[] {
       }
     }
     for (const dept of Object.values(depts.data.departments)) {
-      const places = residentPlaces(dept.residentIds, STUDIO_FLOORS);
-      const levels = new Set([1, ...[...places.values()].map((p) => p.level)]);
+      const plan = towerPlan(dept, kindOf(depts.data, dept), teams);
+      const places = plan.seats;
+      const levels = new Set([1, ...plan.floors.map((f) => f.level)]);
       for (const level of [...levels].sort((a, b) => a - b)) {
         const ctx = studioScreen(dept.id, level, places);
         rows.push({ ctx, pick: screenSpace(ctx, spaces.screens, spaces.spaces), place: dept.name, label: screenLabel(level, `L${level}-S1`, true) });
       }
     }
     return rows;
-  }, [desks.assignment, teams, depts.data.departments, spaces.screens, spaces.spaces]);
+  }, [desks.assignment, teams, depts.data, spaces.screens, spaces.spaces]);
 }

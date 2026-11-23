@@ -6,6 +6,7 @@
 // id is the layout's (`L3-S1`). On an HQ office floor `S1` stands by desks 1 to 4, `S2` by 5 to 8;
 // a studio floor's one screen takes all of the floor's residents.
 
+import { isOfficeLevel } from "../../interior/officeLevels";
 import type { DeskId } from "../../interior/types";
 import type { ScreenChoices, SpaceMeta } from "../types";
 
@@ -82,7 +83,7 @@ export function peopledLevels(assignment: Readonly<Record<string, DeskId>>, extr
   const levels = new Set<number>(extra);
   for (const desk of Object.values(assignment)) {
     const l = levelOf(desk);
-    if (l >= 1 && l <= 25) levels.add(l);
+    if (isOfficeLevel(l)) levels.add(l);
   }
-  return [...levels].filter((l) => l >= 1 && l <= 25).sort((a, b) => a - b);
+  return [...levels].filter(isOfficeLevel).sort((a, b) => a - b);
 }
