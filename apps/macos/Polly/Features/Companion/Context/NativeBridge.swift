@@ -21,6 +21,17 @@ final class NativeBridge: CompanionFeature {
         ["ok": false, "error": "unsupported"]
     }
 
+    /// M10: the action as it really is (real front app, element label, secure flag) for `RiskGuard`.
+    /// shortcut: the default knows only what the backend sent; `CompanionFeatures.all()` sets it.
+    var describe: (_ op: String, _ args: [String: Any], _ app: String) -> RiskAction = { op, _, app in RiskAction(op: op, app: app) }
+    /// M10: the user's deny list and "Let Polly use my Mac", read from the settings at each op.
+    var denyApps: () -> [String] = { [] }
+    var computerUse: () -> Bool = { false }
+    /// M10: the backend's `act` events (step, done, notice) on their way to the page.
+    var decorateAct: ([String: Any]) -> [String: Any] = { $0 }
+    /// Apps an action already ran in this session: the first action in an app asks (`RiskGuard`).
+    private var sessionApps: Set<String> = []
+
     private struct PendingAsk {
         let digest: String
         let app: String
@@ -58,6 +69,7 @@ final class NativeBridge: CompanionFeature {
         task = nil
         pending = [:]
         grants = GrantStore()
+        sessionApps = []
         context = nil
     }
 
@@ -117,6 +129,10 @@ final class NativeBridge: CompanionFeature {
             pending[askId] = PendingAsk(digest: digest, app: message["app"] as? String ?? "")
             context?.send(["type": "companion.ask", "askId": askId,
                            "title": message["title"] as? String ?? "", "body": message["body"] as? String ?? ""])
+        } else if message["type"] as? String == "act" {
+            var event = decorateAct(message)
+            event["type"] = "companion.act"
+            context?.send(event)
         } else if let callId = message["id"] as? Int, let op = message["op"] as? String {
             var answer = await run(op: op, message: message)
             answer["id"] = callId
@@ -124,28 +140,41 @@ final class NativeBridge: CompanionFeature {
         }
     }
 
-    /// The grant check, then the executor. A refusal never reaches the executor.
+    /// `RiskGuard` on the action as it really is, then the grant, then the executor. A refusal never
+    /// reaches the executor, whatever the backend sent.
     private func run(op: String, message: [String: Any]) async -> [String: Any] {
         let app = message["app"] as? String ?? ""
         let target = message["target"] as? String ?? ""
-        switch RiskGuard.classOf(op: op) {
-        case .deny:
-            return ["ok": false, "error": "denied"]
-        case .ask:
-            guard let askId = message["askId"] as? String else { return ["ok": false, "error": "no-grant"] }
-            let digest = GrantStore.digest(op: op, app: app, target: target)
-            let result = grants.use(askId: askId, digest: digest, app: app, nowMs: nowMs)
-            guard result == .ok else {
-                NSLog("companion: op %@ refused: %@", op, result.rawValue)
-                return ["ok": false, "error": result.rawValue]
+        let args = message["args"] as? [String: Any] ?? [:]
+        guard op == "snapshot" else {
+            guard computerUse() else { return ["ok": false, "error": "computer-use-off"] }
+            let action = describe(op, args, app)
+            let decided = RiskGuard.risk(action, RiskContext(appAllowed: sessionApps.contains(action.app.lowercased()), denyApps: denyApps()))
+            switch decided.cls {
+            case .deny:
+                return ["ok": false, "error": decided.why == "deny-app" ? "denied" : decided.why]
+            case .ask:
+                guard let askId = message["askId"] as? String else { return ["ok": false, "error": "no-grant"] }
+                let digest = GrantStore.digest(op: op, app: app, target: target)
+                let result = grants.use(askId: askId, digest: digest, app: app, nowMs: nowMs)
+                guard result == .ok else {
+                    NSLog("companion: op %@ refused: %@", op, result.rawValue)
+                    return ["ok": false, "error": result.rawValue]
+                }
+            case .allow:
+                break
             }
-        case .allow:
-            break
+            grants.prune(nowMs: nowMs)
+            let answer = await executor(op, args)
+            if answer["ok"] as? Bool == true { sessionApps.insert(action.app.lowercased()) }
+            return answer
         }
         grants.prune(nowMs: nowMs)
-        return await executor(op, message["args"] as? [String: Any] ?? [:])
+        return await executor(op, args)
     }
 
+    /// A frame to the backend on the native socket (M10: `stop`).
+    func sendFrame(_ object: [String: Any]) { sendJSON(object) }
     private func sendJSON(_ object: [String: Any]) {
         guard let task, let data = try? JSONSerialization.data(withJSONObject: object),
               let text = String(data: data, encoding: .utf8) else { return }

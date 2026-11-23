@@ -5,6 +5,7 @@ from collections.abc import Callable
 
 from fastapi import APIRouter, Depends, HTTPException, status
 
+from . import computer
 from .models import ConsentBody, SettingsPatch
 from .service import CompanionError, CompanionService
 
@@ -22,6 +23,7 @@ def make_router(svc: CompanionService, require_token: Callable) -> APIRouter:
             await svc.update(patch)
         except CompanionError as e:
             raise HTTPException(status.HTTP_409_CONFLICT, str(e)) from e
+        await computer.warm_if_ready(svc)  # M10: "Keep the brain ready"
         return svc.wire()
 
     @router.post("/companion/consent")

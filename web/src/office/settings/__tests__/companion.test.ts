@@ -26,6 +26,7 @@ function fakeBackend() {
     hotkey2: "",
     harness: "",
     warmBrain: false,
+    computerUse: false,
     browsers: false,
     denyApps: [...DEFAULT_DENY],
   });

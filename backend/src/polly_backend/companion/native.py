@@ -210,6 +210,10 @@ class SocketBridge(NativeBridge):
         finally:
             self._waiting.pop(call_id, None)
 
+    async def emit(self, message: dict[str, Any]) -> None:
+        """An event for the app and its page (M10: `{type: "act", ...}`), not an op."""
+        await self._send(message)
+
     def answer(self, message: dict[str, Any]) -> bool:
         """An answer from the app. False when no call waits for that id (late or unknown)."""
         future = self._waiting.get(message.get("id"))  # type: ignore[arg-type]
@@ -258,6 +262,8 @@ class FakeNativeBridge(NativeBridge):
 
 ledger = AskLedger()
 bridge: NativeBridge | None = None
+# Frames from the app that are not answers, grants or denials, by `type` (M10 adds `stop`).
+frame_handlers: dict[str, Callable[[dict[str, Any]], None]] = {}
 # Each open Live session's `audio`, so mic frames from the app reach the session (set by live_routes).
 mic_sinks: set[Callable[[bytes], Awaitable[None]]] = set()
 

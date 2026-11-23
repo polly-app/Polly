@@ -159,7 +159,7 @@ Order rule: a milestone starts when the ones in its "Needs" are committed. Indep
     7. Retina plus an external display, light and dark apps. Pass: the arrows land and read on both.
     8. Walk mode on a Notes button: Pass: the next step shows only after the click.
   - _Requirements: 4.1 to 4.10, 8.1, 9.8_
-- [ ] 10. M10 Computer use
+- [x] 10. M10 Computer use
   - Needs: M6, M7, M8.
   - Owns: `companion/risk.py`, `computer.py`, `tools_act.py`; `PollyTests/Fixtures/companion_risk.json`; `PollyCompanionCore` `RiskGuard` table; `Act/AXActions.swift`, `EventSynth.swift`, `ActionLog.swift`, `ActFeature.swift`; `web/src/overlay/act/` (the Allow card content, stop control, undo offer); `PollyTests/RiskGuardTests.swift`; `tests/test_companion_risk.py`, `test_companion_computer.py`.
   - Does: the seven tools, `risk()`, asks that block in the backend, grants (M7), limits, stop, the stop-and-ask when the user types, injection rule, action log with hashes, "Let Polly use my Mac", Undo offer.

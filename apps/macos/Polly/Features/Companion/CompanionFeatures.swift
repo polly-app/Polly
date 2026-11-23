@@ -33,8 +33,18 @@ enum CompanionFeatures {
         // its idle timer stops with the overlay.
         let reader = ContextReader()
         let bridge = NativeBridge()
-        bridge.executor = { op, args in await reader.run(op: op, args: args) }
-        return [HotkeyFeature(), bridge, reader, GuideFeature(), ActFeature(), ProactiveFeature()]
+        // M10: the actions run in ActFeature after the bridge's risk and grant check; a hold of
+        // Control + Fn past 2 s stops a run; the backend's act events pick up an Undo offer.
+        let act = ActFeature()
+        let hotkey = HotkeyFeature()
+        bridge.executor = { op, args in
+            op == "snapshot" ? await reader.run(op: op, args: args) : await act.run(op: op, args: args)
+        }
+        bridge.describe = { op, args, app in act.describe(op: op, args: args, app: app) }
+        bridge.decorateAct = { act.decorate($0) }
+        act.sendToBackend = { [weak bridge] in bridge?.sendFrame($0) }
+        hotkey.onLongHold = { act.longHold() }
+        return [hotkey, bridge, reader, GuideFeature(), act, ProactiveFeature()]
     }
 }
 

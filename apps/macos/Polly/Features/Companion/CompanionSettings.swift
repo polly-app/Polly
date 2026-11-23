@@ -33,6 +33,8 @@ struct CompanionWire: Codable, Equatable, Sendable {
     var hotkey2 = ""
     var harness = ""
     var warmBrain = false
+    /// "Let Polly use my Mac" (M10).
+    var computerUse = false
     var browsers = false
     var denyApps: [String] = []
 

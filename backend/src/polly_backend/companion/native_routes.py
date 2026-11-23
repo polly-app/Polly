@@ -78,5 +78,7 @@ def _frame(bridge: native.SocketBridge, text: str) -> None:
     ask_id = message.get("askId")
     if kind in ("grant", "deny") and isinstance(ask_id, str):
         native.ledger.resolve(ask_id, kind == "grant")
+    elif kind in native.frame_handlers:
+        native.frame_handlers[kind](message)
     elif "id" in message and kind is None:
         bridge.answer(message)
