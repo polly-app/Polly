@@ -11,7 +11,16 @@ export type ComputerAction = {
   tool: string;
   text: string;
   status: "running" | "done" | "failed" | "waiting";
+  /** Where on the screen it happened (screen pixels), for the agent's cursor. */
+  x?: number | null;
+  y?: number | null;
 };
+
+/** The page open in the computer's browser, for the address bar. */
+export type ComputerPage = { url: string; title: string; canGoBack: boolean };
+
+/** How the user ends a turn at the computer. */
+export type HandbackOutcome = "done" | "couldnt" | "handed_back";
 
 export type Computer = {
   agentId: string;
@@ -29,7 +38,10 @@ export type Computer = {
   /** Seconds without input before control returns to the agent. */
   idleSeconds: number;
   controlSince: number | null;
-  loginAsk: { id: string; site: string; why: string } | null;
+  /** What the agent asked the user to do on its computer, while that is open. */
+  loginAsk: { id: string; site: string; why: string; task?: string } | null;
+  /** The browser's page, while the computer runs and the browser is open. */
+  page?: ComputerPage | null;
 };
 
 export type DaytonaKeyStatus = { hasKey: boolean; source: "env" | "file" | "fake" | null };

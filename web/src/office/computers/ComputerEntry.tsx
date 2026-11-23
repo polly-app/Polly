@@ -46,32 +46,36 @@ export function ComputerButton({ agentId }: { agentId: string }) {
   const { computers } = useComputerStore();
   const computer = computers[agentId];
   const word = stateWord(computer);
+  // Said only when it needs the user: the button is quiet otherwise.
+  const asking = computer?.state === "running" && computer.loginAsk !== null && computer.control === "agent";
   return (
     <button type="button" className="hub-mic cmp-open" tabIndex={-1} aria-label={`Open computer (${word})`} onClick={() => computerUi.open(agentId, isChief(agentId))}>
       <ComputerGlyph />
       Computer
-      {computer && computer.state !== "none" && <i className="cmp-dot" data-state={computer.state} data-control={computer.control} aria-hidden />}
+      {asking && <span className="cmp-open-note">· Needs you</span>}
     </button>
   );
 }
 
+/** On an agent's card in People, only when its computer needs the user or has a problem. */
 export function ComputerChip({ agent }: { agent: Agent }) {
   const { computers } = useComputerStore();
   const computer = computers[agent.id];
-  if (!computer || computer.state === "none") return null;
-  const asking = computer.loginAsk !== null && computer.control === "agent";
-  const word = asking ? "Needs a login" : stateWord(computer);
+  if (!computer) return null;
+  const asking = computer.state === "running" && computer.loginAsk !== null && computer.control === "agent";
+  const broken = computer.state === "error";
+  if (!asking && !broken) return null;
+  const word = asking ? `Needs you · ${computer.loginAsk?.task || `Sign in to ${computer.loginAsk?.site}`}` : "Computer has a problem";
   return (
     <button
       type="button"
       className="cmp-chip"
       tabIndex={-1}
-      data-asking={asking || undefined}
+      data-kind={asking ? "ask" : "error"}
       aria-label={`${agent.name}'s computer: ${word}. Open it.`}
       onClick={() => computerUi.open(agent.id, agent.role === "chief")}
     >
       <ComputerGlyph size={14} />
-      <i className="cmp-dot" data-state={computer.state} data-control={computer.control} aria-hidden />
       {word}
     </button>
   );

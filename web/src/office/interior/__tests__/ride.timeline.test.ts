@@ -3,6 +3,10 @@ import { describe, expect, it } from "vitest";
 import { RIDE, ridePath, rideSample, tickTimes } from "../ride";
 import { entryLevels } from "../tabletEntries";
 
+/** Office floors 1 to `n`, as the desk store reports them. */
+const upTo = (n: number): number[] => Array.from({ length: n }, (_, i) => i + 1);
+
+
 // Feature: hq-ceo-office-dollhouse-amenity, Property 9: The ride counter steps once per entry
 
 const trip = fc
@@ -15,9 +19,9 @@ const trip = fc
   })
   .map((s) => {
     // The list as the tablet shows it when the player is on `from`.
-    const all = entryLevels(s.top, true, 0);
+    const all = entryLevels(upTo(s.top), true, 0);
     const from = all[s.a % all.length];
-    const entries = entryLevels(s.top, s.amenity, from);
+    const entries = entryLevels(upTo(s.top), s.amenity, from);
     const candidates = entries.filter((l) => l !== from);
     const to = candidates[s.b % candidates.length];
     return { ...s, entries, from, to };
@@ -59,11 +63,11 @@ describe("ridePath", () => {
   });
 
   it("skips the vacant levels between the office floors and the special floors", () => {
-    const list = entryLevels(3, true, 0); // [27, 26, 3, 2, 1, 0]
+    const list = entryLevels(upTo(3), true, 0); // [27, 26, 3, 2, 1, 0]
     expect(list).toEqual([27, 26, 3, 2, 1, 0]);
     expect(ridePath(list, 0, 27)).toEqual([1, 2, 3, 26, 27]);
     expect(ridePath(list, 27, 2)).toEqual([26, 3, 2]);
-    expect(ridePath(entryLevels(3, false, 0), 0, 27)).toEqual([1, 2, 3, 27]);
+    expect(ridePath(entryLevels(upTo(3), false, 0), 0, 27)).toEqual([1, 2, 3, 27]);
   });
 });
 

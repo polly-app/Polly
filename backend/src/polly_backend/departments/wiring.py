@@ -109,7 +109,9 @@ class ConnectedAppGrants:
             except Exception:  # noqa: BLE001 - an unreachable Composio means "not linked"
                 linked = False
             if linked:
-                grant = apps.gate.add_grant(Subject(kind="team", id=department_id), app, level, "project")
+                grant = apps.gate.add_grant(
+                    Subject(kind="team", id=department_id), app, level, "project"
+                )
                 ids.append(grant.id)
         return ids
 
@@ -121,7 +123,9 @@ class ConnectedAppGrants:
             apps.gate.remove_grant(grant_id)
 
 
-def install(app: FastAPI, require_token: Callable, manager: AgentManager, token: str = "") -> DepartmentService:
+def install(
+    app: FastAPI, require_token: Callable, manager: AgentManager, token: str = ""
+) -> DepartmentService:
     global service
     _state["token"] = token
     store = DepartmentStore(Path(manager.store.root))
@@ -143,6 +147,9 @@ def install(app: FastAPI, require_token: Callable, manager: AgentManager, token:
     manager.approval_resolvers.append(lambda approval_id, body: _resolve(svc, approval_id, body))
     manager.removal_guards.append(lambda record: _keep_resident(svc, record))
     manager.removal_listeners.append(svc.drop_resident)
+    # Teams do not survive a restart (teams/wiring.py drops their agents first): their studio
+    # members' places go too.
+    svc.keep_residents({r.id for r in manager.all()})
 
     apps = ConnectedAppGrants._apps()
     if apps is not None:

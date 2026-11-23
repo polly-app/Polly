@@ -24,10 +24,9 @@ describe("plateFor", () => {
     expect(PLATES[0].diag).toBe(GLASS_DIAG);
   });
 
-  it("throws RangeError for anything but an integer in 0..27", () => {
+  it("throws RangeError for anything but a whole number from 0 up", () => {
     const bad = fc.oneof(
       fc.integer({ max: -1 }),
-      fc.integer({ min: 28 }),
       fc.double().filter((d) => !Number.isInteger(d)),
       fc.constantFrom(Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY),
     );

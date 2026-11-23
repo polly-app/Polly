@@ -6,6 +6,7 @@
 import { type FormEvent, useEffect, useState } from "react";
 import { connectTeams, teamsApi } from "./connect";
 import { boardColumns } from "./boardRows";
+import { teamPlaces, useStudioChoices } from "./studioChoices";
 import { boardTasks, nameOf, type TeamsState, useTeams } from "./teamsStore";
 import { ALLOW, DENY, MAX_MEMBERS, type Proposal, type ProposedMember, type Team, type TeamStatus } from "./types";
 import "../ui/puffy.css";
@@ -60,6 +61,7 @@ function ProposalCard({ proposal }: { proposal: Proposal }) {
   const [draft, setDraft] = useState(proposal);
   const [dirty, setDirty] = useState(false);
   const { error, busy, run } = useAction();
+  const studios = useStudioChoices();
   // A proposal changed elsewhere (the Chief edited it) replaces the form, unless the user is mid-edit.
   useEffect(() => {
     if (!dirty) setDraft(proposal);
@@ -93,9 +95,26 @@ function ProposalCard({ proposal }: { proposal: Proposal }) {
           <li key={i}>
             <input className="teams-input" aria-label="Name" value={m.name} onChange={(e) => changeMember(i, { name: e.target.value })} />
             <input className="teams-input" aria-label="What they do" value={m.title} placeholder="What they do" onChange={(e) => changeMember(i, { title: e.target.value })} />
-            <select className="teams-input" aria-label="Role" value={m.role} onChange={(e) => changeMember(i, { role: e.target.value === "lead" ? "lead" : "member" })}>
+            <select className="teams-input" aria-label="Role" value={m.role} onChange={(e) => changeMember(i, e.target.value === "lead" ? { role: "lead", studio: "" } : { role: "member" })}>
               <option value="lead">Lead</option>
               <option value="member">Member</option>
+            </select>
+            {/* Where they work: the Lead runs the team from the HQ; a member whose work needs a studio's tools sits there. */}
+            <select
+              className="teams-input"
+              aria-label={`Where ${m.name || "they"} works`}
+              value={m.role === "lead" ? "" : (m.studio ?? "")}
+              disabled={m.role === "lead"}
+              title={m.role === "lead" ? "The Lead works in the HQ" : undefined}
+              onChange={(e) => changeMember(i, { studio: e.target.value })}
+            >
+              <option value="">HQ</option>
+              {studios.map((st) => (
+                <option key={st.kindId} value={st.kindId}>
+                  {st.name}
+                </option>
+              ))}
+              {m.studio && !studios.some((st) => st.kindId === m.studio) && <option value={m.studio}>A studio not in the office</option>}
             </select>
             <button type="button" className="teams-btn teams-btn-quiet" aria-label={`Remove ${m.name}`} onClick={() => change({ members: draft.members.filter((_, k) => k !== i) })}>
               Remove
@@ -148,6 +167,8 @@ function TeamCard({ team, state }: { team: Team; state: TeamsState }) {
   const signoffs = state.signoffs.filter((s) => s.teamId === team.id);
   const activity = state.messages.filter((m) => m.teamId === team.id).slice(-6).reverse();
   const done = team.status === "delivered" || team.status === "kept";
+  const studios = useStudioChoices();
+  const studioName = (kindId: string | undefined) => studios.find((st) => st.kindId === kindId)?.name ?? "";
 
   return (
     <article className="teams-card" aria-label={`Team: ${team.name}`}>
@@ -156,7 +177,7 @@ function TeamCard({ team, state }: { team: Team; state: TeamsState }) {
           {STATUS_LABEL[team.status]}
         </span>
         <h3>{team.name}</h3>
-        <span className="teams-floor">Floor {team.floor}</span>
+        <span className="teams-floor">{teamPlaces(team, studios)}</span>
       </header>
       <p className="teams-goal-text">{team.goal}</p>
 
@@ -192,7 +213,11 @@ function TeamCard({ team, state }: { team: Team; state: TeamsState }) {
               <span className="teams-dot" aria-hidden />
               <span className="teams-person">
                 {p.name}
-                <span className="teams-dim"> · {p.role === "lead" ? "Lead" : p.title || "Member"}</span>
+                <span className="teams-dim">
+                  {" "}
+                  · {p.role === "lead" ? "Lead" : p.title || "Member"}
+                  {p.role !== "lead" && studioName(p.studio) ? ` · ${studioName(p.studio)}` : ""}
+                </span>
               </span>
               <span className="teams-dim teams-doing">{agent?.state === "working" ? agent.currentTask || "Working" : agent?.state === "needs_you" ? "Waiting for you" : agent?.state === "stuck" ? "Stuck" : agent?.state === "offline" ? "Offline" : ""}</span>
               <button type="button" className="teams-btn teams-btn-quiet" onClick={() => setTalkTo(talkTo === p.id ? null : p.id)}>

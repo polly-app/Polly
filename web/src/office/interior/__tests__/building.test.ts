@@ -94,7 +94,10 @@ describe("the current building", () => {
     expect(Math.hypot(lx, lz)).toBeLessThan(1e-9);
     // One plate for every level, its own lift frame, its own grid.
     expect(plateFor(b.maxLevel)).toBe(b.plates[0]);
-    expect(() => plateFor(b.maxLevel + 1)).toThrow(RangeError);
+    // No top: a floor past the tower's storeys is drawn in one of them, round again from the first.
+    expect(plateFor(b.maxLevel + 1)).toBe(b.plates[0]);
+    expect(floorY(b.maxLevel + 1, 0)).toBeCloseTo(floorY(1, 0), 9);
+    expect(() => plateFor(-1)).toThrow(RangeError);
     expect(liftFrame(0)).not.toBe(hqLift);
     expect(floorY(1, 0)).toBeCloseTo(b.grid.lobbyH + b.grid.slab, 9);
     expect(ceilingY(1, 0) - floorY(1, 0)).toBeCloseTo(b.grid.floorH - b.grid.slab, 9);

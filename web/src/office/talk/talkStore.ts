@@ -25,6 +25,8 @@ export type TalkState = {
   agentId: string | null;
   /** The Chief of Staff (drawn by the top-floor office, not by a floor's agents). */
   chief: boolean;
+  /** The building the conversation happens in: the HQ, or a department's tower (building.ts ids). */
+  building: string;
   /** The level the conversation happens on. */
   level: number;
   /** The user's seat, and the agent's. */
@@ -40,7 +42,7 @@ export type TalkState = {
   seq: number;
 };
 
-const OFF: TalkState = { phase: "off", agentId: null, chief: false, level: 0, user: null, agent: null, arrival: "cut", arrived: false, desk: false, seq: 0 };
+const OFF: TalkState = { phase: "off", agentId: null, chief: false, building: "", level: 0, user: null, agent: null, arrival: "cut", arrived: false, desk: false, seq: 0 };
 
 let state: TalkState = OFF;
 const listeners = new Set<() => void>();
@@ -53,6 +55,7 @@ function set(patch: Partial<TalkState>, bump = true) {
 export type TalkRequest = {
   agentId: string;
   chief: boolean;
+  building: string;
   level: number;
   user: UserSeat | null;
   agent: Spot;
@@ -71,14 +74,14 @@ export const talkStore = {
   /** Sits down with an agent where both are now (E at an agent): dips to black first. */
   start(r: TalkRequest): boolean {
     if (state.phase !== "off") return false;
-    set({ phase: "in", agentId: r.agentId, chief: r.chief, level: r.level, user: r.user, agent: r.agent, arrival: "cut", arrived: false });
+    set({ phase: "in", agentId: r.agentId, chief: r.chief, building: r.building, level: r.level, user: r.user, agent: r.agent, arrival: "cut", arrived: false });
     return true;
   },
 
   /** From the desk: calls someone in. They appear beside the guest chair and sit; the user stays seated. */
   call(r: Omit<TalkRequest, "user">): boolean {
     if (state.phase !== "off" || !state.desk) return false;
-    set({ phase: "on", agentId: r.agentId, chief: r.chief, level: r.level, user: null, agent: r.agent, arrival: "call", arrived: false });
+    set({ phase: "on", agentId: r.agentId, chief: r.chief, building: r.building, level: r.level, user: null, agent: r.agent, arrival: "call", arrived: false });
     return true;
   },
 

@@ -1,0 +1,164 @@
+"""Floors with no top and teams split between the HQ and the studios: single agents fill Open
+office floors and open the lowest free level; teams take the lowest free level from 2, past the
+HQ's named floors; a member whose work needs a studio sits on the team's floor in that studio's
+tower, gets its tools there, and leaves with the team."""
+
+import asyncio
+import os
+from pathlib import Path
+
+import pytest
+
+os.environ["POLLY_IMAGES_FAKE"] = "1"
+
+from fake_team_agents import FakeAgentGateway
+from test_departments import make as make_departments
+
+from polly_backend import floors
+from polly_backend.agents.events import EventHub as EngineHub
+from polly_backend.agents.manager import AgentManager
+from polly_backend.agents.models import CreateAgent, Desk
+from polly_backend.agents.store import StaffStore
+from polly_backend.departments import tools as dept_tools
+from polly_backend.teams import tools
+from polly_backend.teams.hub import EventHub
+from polly_backend.teams.models import AgentRecord, ProposalDraft, ProposedMember
+from polly_backend.teams.models import Desk as TeamDesk
+from polly_backend.teams.service import TeamError, TeamService
+
+
+def test_office_levels_skip_the_named_floors_and_have_no_top() -> None:
+    levels = floors.office_levels()
+    first = [next(levels) for _ in range(30)]
+    assert first[:25] == list(range(1, 26))
+    assert first[25:] == [28, 29, 30, 31, 32]
+    assert floors.lowest_free(range(1, 26)) == 28
+    assert not floors.is_office_level(26) and not floors.is_office_level(27)
+
+
+def test_single_agents_fill_open_office_floors_and_skip_team_floors(tmp_path: Path) -> None:
+    manager = AgentManager(EngineHub(), StaffStore(tmp_path))
+    # A team on level 2 and a studio resident with an HQ desk record: neither is an Open office.
+    manager.create(
+        CreateAgent(name="Lead", harness="x", team_id="team-1", desk=Desk(level=2, index=0))
+    )
+    manager.create(
+        CreateAgent(
+            name="Res", harness="x", team_id="d", department_id="d", desk=Desk(level=3, index=0)
+        )
+    )
+    desks = [manager.create(CreateAgent(name=f"A{i}", harness="x")).desk for i in range(10)]
+    assert [(d.level, d.index) for d in desks[:8]] == [(1, i) for i in range(8)]
+    # Level 1 is full; level 2 belongs to the team; level 3 only has a resident (who sits in
+    # its studio), so it is free and becomes the second Open office.
+    assert [(d.level, d.index) for d in desks[8:]] == [(3, 0), (3, 1)]
+
+
+def test_a_desk_past_the_hqs_named_floors_is_valid() -> None:
+    assert Desk(level=40, index=3).level == 40
+    with pytest.raises(ValueError):
+        Desk(level=0, index=0)
+
+
+class Studios:
+    """The office's studios as the team service sees them, over a real department service."""
+
+    def __init__(self, svc) -> None:
+        self.svc = svc
+
+    def studio_name(self, kind_id: str):
+        return self.svc.studio_name(kind_id)
+
+    def know_how(self, kind_id: str) -> str:
+        return self.svc.know_how(kind_id)
+
+    def seat(self, kind_id: str, agent_id: str, name: str, title: str, team_id: str) -> None:
+        self.svc.seat_team_member(kind_id, agent_id, name, title, team_id)
+
+
+def team_with(studios) -> tuple[TeamService, FakeAgentGateway]:
+    hub = EventHub()
+    gateway = FakeAgentGateway(hub)
+    service = TeamService(gateway, hub, studios=studios)
+    gateway.tools = lambda agent_id, name, args: tools.call_tool(service, agent_id, name, args)
+    return service, gateway
+
+
+MEMBERS = [
+    ProposedMember(name="Ann", role="lead", title="Team Lead"),
+    ProposedMember(name="Bo", title="Researcher"),
+    ProposedMember(name="Cy", title="Video maker", studio="media-studio"),
+]
+
+
+def test_teams_take_the_lowest_free_level_past_open_offices() -> None:
+    service, gateway = team_with(None)
+    gateway.agents["solo"] = AgentRecord(id="solo", name="Solo", desk=TeamDesk(level=2, index=0))
+    team = asyncio.run(service.approve(service.propose(ProposalDraft(goal="Write a page")).id))
+    assert team.floor == 3
+
+
+def test_a_studio_member_sits_in_the_studio_with_its_tools(tmp_path: Path) -> None:
+    depts, events = make_departments(tmp_path)
+    studio = asyncio.run(depts.place("media-studio", "plot-west"))
+    service, gateway = team_with(Studios(depts))
+
+    async def go():
+        proposal = service.propose(
+            ProposalDraft(goal="Make a launch video", name="Launch", members=MEMBERS)
+        )
+        return await service.approve(proposal.id)
+
+    team = asyncio.run(go())
+    cy = next(p for p in team.people if p.name == "Cy")
+    assert cy.studio == "media-studio"
+    assert next(p for p in team.people if p.role == "lead").studio == ""
+    extra = next(e for e in depts.store.departments[studio.id].extraResidents if e.agentId == cy.id)
+    assert (extra.teamId, extra.spec.title) == (team.id, "Video maker")
+    # The studio's tools, as one of its residents.
+    assert dept_tools.role_of(depts, cy.id) == "resident"
+    record = gateway.agents[cy.id]
+    assert "You work in the Media Studio" in record.instructions
+    assert "in the Media Studio, with its tools" in gateway.agents[team.leadId].instructions
+    assert any(e["type"] == "department.state" for e in events)
+
+    # The team goes: so does its place in the studio.
+    asyncio.run(service.dismiss(team.id))
+    depts.drop_resident(cy.id)  # the engine's removal listener, in the app
+    assert not depts.store.departments[studio.id].extraResidents
+
+
+def test_a_studio_the_office_does_not_have() -> None:
+    service, _ = team_with(None)
+    proposal = service.propose(ProposalDraft(goal="Make a video", name="V", members=MEMBERS))
+    # Drafted or sent, a studio the office lacks is not kept on the proposal.
+    assert [m.studio for m in proposal.members] == ["", "", ""]
+    drafted = service.propose(ProposalDraft(goal="Make a launch video"))
+    assert all(m.studio == "" for m in drafted.members)
+
+
+def test_approving_a_member_in_a_missing_studio_is_refused(tmp_path: Path) -> None:
+    depts, _ = make_departments(tmp_path)
+    service, _ = team_with(Studios(depts))
+    proposal = service.propose(ProposalDraft(goal="Make a video", name="V", members=MEMBERS[:2]))
+    proposal.members.append(ProposedMember(name="Cy", title="Video maker", studio="media-studio"))
+    with pytest.raises(TeamError, match="studio this office does not have"):
+        asyncio.run(service.approve(proposal.id))
+
+
+def test_the_lead_never_works_in_a_studio(tmp_path: Path) -> None:
+    depts, _ = make_departments(tmp_path)
+    asyncio.run(depts.place("media-studio", "plot-west"))
+    service, _ = team_with(Studios(depts))
+    lead = ProposedMember(name="Ann", role="lead", studio="media-studio")
+    proposal = service.propose(ProposalDraft(goal="g", name="V", members=[lead, MEMBERS[1]]))
+    with pytest.raises(TeamError, match="Lead works in the HQ"):
+        asyncio.run(service.approve(proposal.id))
+
+
+def test_studio_places_of_gone_agents_are_forgotten(tmp_path: Path) -> None:
+    depts, _ = make_departments(tmp_path)
+    studio = asyncio.run(depts.place("media-studio", "plot-west"))
+    depts.seat_team_member("media-studio", "agent-x", "Cy", "Video maker", "team-1")
+    depts.keep_residents(set(studio.residentIds))
+    assert depts.store.departments[studio.id].extraResidents == []

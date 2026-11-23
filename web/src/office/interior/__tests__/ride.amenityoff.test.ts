@@ -21,7 +21,7 @@ describe("a ride to the Amenity floor when the setting turns off", () => {
   beforeEach(() => {
     amenityStore.set(true);
     interiorStore.reset();
-    interiorStore.setFloors(5, []); // five office floors, as the desk store would report
+    interiorStore.setFloors([1, 2, 3, 4, 5], []); // five office floors, as the desk store would report
     interiorStore.enter();
     interiorStore.setLevel(3);
   });
@@ -66,7 +66,7 @@ describe("a ride to the Amenity floor when the setting turns off", () => {
   });
 
   it("holds the clock until the destination is ready, and shows no New badge on special floors", () => {
-    interiorStore.setFloors(5, [2, 26, 27]);
+    interiorStore.setFloors([1, 2, 3, 4, 5], [2, 26, 27]);
     expect(interiorStore.startRide(27)).toBe(true);
     const ride = interiorStore.get().ride!;
     interiorStore.setLevel(ride.to);

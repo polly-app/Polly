@@ -4,6 +4,7 @@
 //
 // It moves with the player every frame through plain style writes, so it never re-renders.
 
+import { towerFloorName } from "../departments/towerFloors";
 import { levelPlace } from "../interior/specialFloors";
 import { useEffect, useRef } from "react";
 import { playerPose } from "../explore/Explorer";
@@ -38,7 +39,9 @@ export function Minimap() {
       if (arrow.current) arrow.current.style.transform = `rotate(${(180 - (playerPose.yaw * 180) / Math.PI).toFixed(1)}deg)`;
       const current = currentBuilding();
       const building = isHq(current) ? "HQ" : current.name;
-      const place = interiorSession.active ? `${building} · ${levelPlace(interiorSession.level)}` : "";
+      // In a tower, its floors carry names: the studio's own, or a team's.
+      const floorName = isHq(current) || interiorSession.level === 0 ? null : towerFloorName(current.id, interiorSession.level);
+      const place = interiorSession.active ? `${building} · ${floorName ?? levelPlace(interiorSession.level)}` : "";
       if (place !== lastPlace && where.current) {
         lastPlace = place;
         where.current.textContent = place;

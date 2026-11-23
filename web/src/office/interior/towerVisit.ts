@@ -104,6 +104,46 @@ export const towerVisit = {
     }
   },
 
+  /**
+   * Takes the player straight to `level` of `b` (a department's tower), behind the fade: the
+   * tower's lobby and then that floor are mounted and warmed, and the player is put at `spot()`
+   * (tower-local metres and yaw, read once the tower is the building, so its layouts can be
+   * used). The map's teleport to an agent who sits in a studio. Refused (false) indoors, in the
+   * world view, or while another visit is under way; false too when the floor never got ready.
+   */
+  async enterAt(b: Building, level: number, spot: () => { x: number; z: number; yaw: number; cam?: number } | null): Promise<boolean> {
+    if (state.busy || interiorSession.active || isHq(b) || modeStore.get() !== "explore" || modeStore.flying()) return false;
+    set({ busy: true });
+    const wasLocked = playerControl.locked;
+    playerControl.locked = true;
+    try {
+      await fade(true);
+      if (!interiorStore.setBuilding(b)) return false;
+      await until(lobbyReady, READY_TIMEOUT_MS);
+      interiorStore.prepare(level);
+      const ready = await until(() => interiorStore.get().ready[level] === true, READY_TIMEOUT_MS);
+      const at = ready ? spot() : null;
+      if (!at || !interiorStore.arrive(level)) {
+        // The floor did not come: in at the front doors instead, as a walk-in would.
+        interiorStore.prepare(null);
+        const door = lobbyDoor(b);
+        const [x, z] = lotPoint(b.lot, door.arrive.x, door.arrive.z);
+        interiorStore.enter();
+        playerControl.place = { x, z, yaw: b.lot.ry + door.arrive.yaw };
+        await frames(2);
+        return false;
+      }
+      const [x, z] = lotPoint(b.lot, at.x, at.z);
+      playerControl.place = { x, z, yaw: b.lot.ry + at.yaw, ...(at.cam === undefined ? {} : { cam: b.lot.ry + at.cam }) };
+      await frames(2);
+      return true;
+    } finally {
+      playerControl.locked = wasLocked;
+      await fade(false);
+      set({ busy: false });
+    }
+  },
+
   /** Takes the player out of the department's tower onto its doorstep. False when not in one. */
   async leave(): Promise<boolean> {
     const b = currentBuilding();

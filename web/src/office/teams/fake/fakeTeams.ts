@@ -5,6 +5,7 @@
 //
 // The real rules live in backend/src/polly_backend/teams; this is a short imitation of them.
 
+import { lowestFreeOffice } from "../../interior/officeLevels";
 import type { TeamsApi } from "../api";
 import { ALLOW, MAX_MEMBERS, type MessageKind, type Proposal, type ProposalEdit, type Signoff, type Snapshot, type Task, type Team, type TeamEvent, type TeamMessage, USER } from "../types";
 import { createFakeAgents } from "./fakeAgents";
@@ -31,14 +32,14 @@ export type FakeOptions = {
   /** Milliseconds of one fake step. */
   step?: number;
   setTimer?: (fn: () => void, ms: number) => unknown;
-  /** The first team level, and the last. */
-  levels?: [number, number];
+  /** The lowest level a team may take (level 1 is the Open office). There is no last one. */
+  firstLevel?: number;
 };
 
 export function createFakeTeams(options: FakeOptions = {}): TeamsApi {
   const step = options.step ?? 1400;
   const later = options.setTimer ?? ((fn: () => void, ms: number) => setTimeout(fn, ms));
-  const [firstLevel, lastLevel] = options.levels ?? [2, 25];
+  const firstLevel = options.firstLevel ?? 2;
   const listeners = new Set<(event: TeamEvent) => void>();
   const emit = (event: TeamEvent) => listeners.forEach((l) => l(event));
   const agents = createFakeAgents((e) => emit(e as TeamEvent));
@@ -104,6 +105,7 @@ export function createFakeTeams(options: FakeOptions = {}): TeamsApi {
     if (others < 1) out.push("A team needs at least one member besides the Lead.");
     if (others > MAX_MEMBERS) out.push(`A team has at most ${MAX_MEMBERS} members besides the Lead.`);
     if (p.members.some((m) => !m.name.trim())) out.push("Everyone on the team needs a name.");
+    if (p.members.some((m) => m.role === "lead" && m.studio)) out.push("The Lead works in the HQ, not in a studio.");
     return out;
   }
 
@@ -199,15 +201,12 @@ export function createFakeTeams(options: FakeOptions = {}): TeamsApi {
       const p = proposals.find((x) => x.id === proposalId) ?? fail("There is no such proposal.");
       const issues = problems(p);
       if (issues.length) fail(issues.join(" "));
-      const used = new Set(teams.map((t) => t.floor));
-      let floor = firstLevel;
-      while (used.has(floor)) floor += 1;
-      if (floor > lastLevel) fail("Every floor already has a team. Dismiss a team first.");
+      const floor = lowestFreeOffice(new Set(teams.map((t) => t.floor)), firstLevel);
       const teamId = id("team");
       const ordered = [...p.members].sort((a, b) => Number(a.role !== "lead") - Number(b.role !== "lead"));
       const people = ordered.map((m, index) => {
         const agent = agents.create({ name: m.name.trim(), harness: m.harness, role: m.role, teamId, desk: { level: floor, index } });
-        return { id: agent.id, name: agent.name, role: m.role, title: m.title };
+        return { id: agent.id, name: agent.name, role: m.role, title: m.title, studio: m.role === "lead" ? "" : (m.studio ?? "") };
       });
       const created: Team = {
         id: teamId,

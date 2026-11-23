@@ -85,9 +85,11 @@ class DrafterTest(unittest.TestCase):
         self.assertIn("at most 6", text)
 
     def test_floors(self) -> None:
-        self.assertEqual(pick_floor([]), 3)
-        self.assertEqual(pick_floor([3, 5]), 4)
-        self.assertIsNone(pick_floor(range(3, 26)))
+        # Level 1 is the Open office; teams take the lowest free level from 2, past 26 and 27.
+        self.assertEqual(pick_floor([]), 2)
+        self.assertEqual(pick_floor([1, 2, 4]), 3)
+        self.assertEqual(pick_floor(range(1, 26)), 28)
+        self.assertEqual(pick_floor([*range(1, 26), 28]), 29)
 
 
 class TeamRunTest(unittest.IsolatedAsyncioTestCase):
@@ -95,10 +97,10 @@ class TeamRunTest(unittest.IsolatedAsyncioTestCase):
         service, gateway, events = make()
         proposal = service.propose(ProposalDraft(goal=GOAL))
         team = await service.approve(proposal.id)
-        self.assertEqual(team.floor, 3)
+        self.assertEqual(team.floor, 2)
         self.assertEqual(len(gateway.agents), len(proposal.members))
         lead = gateway.agents[team.leadId]
-        self.assertEqual((lead.role, lead.desk.level, lead.desk.index), ("lead", 3, 0))
+        self.assertEqual((lead.role, lead.desk.level, lead.desk.index), ("lead", 2, 0))
         self.assertEqual(
             sorted(a.desk.index for a in gateway.agents.values()),
             list(range(len(proposal.members))),
@@ -172,7 +174,7 @@ class TeamRunTest(unittest.IsolatedAsyncioTestCase):
         b = await service.approve(
             service.propose(ProposalDraft(goal="Design a logo and build a site")).id
         )
-        self.assertEqual((a.floor, b.floor), (3, 4))
+        self.assertEqual((a.floor, b.floor), (2, 3))
         names = [x.name for x in gateway.agents.values()]
         self.assertEqual(len(names), len(set(names)))
         await settle(service)
@@ -184,7 +186,7 @@ class TeamRunTest(unittest.IsolatedAsyncioTestCase):
         c = await service.approve(
             service.propose(ProposalDraft(goal="Audit the docs and fix them")).id
         )
-        self.assertEqual(c.floor, 3)
+        self.assertEqual(c.floor, 2)
 
     async def test_dismissing_a_working_team_cancels_it(self) -> None:
         service, gateway, _ = make(delay=0.2)

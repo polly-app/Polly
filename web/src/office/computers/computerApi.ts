@@ -2,7 +2,7 @@
 // Polly's own backend with its token; nothing here knows about Daytona.
 
 import { api, BackendError, type BackendInfo } from "../agents/backend";
-import type { Computer, DaytonaKeyStatus } from "./types";
+import type { Computer, DaytonaKeyStatus, HandbackOutcome } from "./types";
 
 const enc = encodeURIComponent;
 
@@ -16,7 +16,7 @@ export function computerApi(info: BackendInfo) {
     start: (agentId: string) => api<Computer>(info, "POST", at(agentId, "/start")),
     stop: (agentId: string) => api<Computer>(info, "POST", at(agentId, "/stop")),
     takeover: (agentId: string) => api<Computer>(info, "POST", at(agentId, "/takeover")),
-    handback: (agentId: string) => api<Computer>(info, "POST", at(agentId, "/handback")),
+    handback: (agentId: string, outcome: HandbackOutcome = "handed_back", note = "") => api<Computer>(info, "POST", at(agentId, "/handback"), { outcome, note }),
     remove: (agentId: string) => api<Computer>(info, "DELETE", at(agentId)),
     keyStatus: () => api<DaytonaKeyStatus>(info, "GET", "/settings/daytona"),
     /** An empty key forgets the stored one. The key is never sent back. */

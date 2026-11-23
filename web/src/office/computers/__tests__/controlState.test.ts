@@ -7,9 +7,13 @@ import {
   keyOutcome,
   type KeyLike,
   latestActions,
+  agentCursor,
   networkLine,
   paneModel,
+  shortUrl,
+  statusLine,
   stateWord,
+  stepKind,
   toScreen,
   upsertAction,
   wheelSteps,
@@ -61,8 +65,9 @@ describe("what the pane shows", () => {
     expect(driverLabel("agent", "Mika")).toBe("Mika is driving");
     expect(driverLabel("user", "Mika")).toBe("You are driving");
     expect(stateWord(undefined)).toBe("No computer");
-    expect(stateWord(computer({ state: "running" }))).toBe("Running");
-    expect(stateWord(computer({ state: "running", control: "user" }))).toBe("You are driving");
+    expect(stateWord(computer({ state: "running" }))).toBe("On");
+    expect(stateWord(computer({ state: "running", control: "user" }))).toBe("You're in control");
+    expect(stateWord(computer({ state: "running", loginAsk: { id: "x", site: "github.com", why: "" } }))).toBe("Needs you");
     expect(stateWord(computer({ state: "stopped" }))).toBe("Asleep");
   });
 
@@ -148,5 +153,34 @@ describe("input for the computer", () => {
   it("ignores modifier keys on their own and keys mid-composition", () => {
     for (const k of ["Shift", "Meta", "Control", "Alt", "CapsLock", "Dead"]) expect(keyOutcome(key(k, k))).toEqual({ do: "ignore" });
     expect(keyOutcome(key("a", "KeyA", { isComposing: true }))).toEqual({ do: "ignore" });
+  });
+});
+
+describe("status line, steps and the agent's cursor", () => {
+  const page = { url: "https://github.com/acme/site/", title: "acme/site", canGoBack: true };
+  it("says who has the computer and where it is", () => {
+    expect(shortUrl(page.url)).toBe("github.com/acme/site");
+    expect(statusLine(computer({ state: "running", page }), "Ada")).toBe("Ada is in the browser · github.com");
+    expect(statusLine(computer({ state: "running" }), "Ada")).toBe("Ada's computer is on");
+    const ask = { id: "x", site: "github.com", why: "", task: "Sign in to GitHub" };
+    expect(statusLine(computer({ state: "running", loginAsk: ask }), "Ada")).toBe("Ada is waiting for you");
+    expect(statusLine(computer({ state: "running", loginAsk: ask, control: "user" }), "Ada")).toBe("You're in control · Ada waits");
+    expect(statusLine(computer({ state: "stopped" }), "Ada")).toBe("");
+  });
+  it("gives each step a kind for its icon", () => {
+    const step = (tool: string, by: "agent" | "user" = "agent") => ({ ...action("s"), tool, by });
+    expect(stepKind(step("browser_open"))).toBe("open");
+    expect(stepKind(step("vault_fill"))).toBe("vault");
+    expect(stepKind(step("ask_user_on_computer"))).toBe("ask");
+    expect(stepKind(step("control", "user"))).toBe("you");
+  });
+  it("puts the cursor on the agent's latest point, never while the user drives", () => {
+    const clicked = { ...action("c"), tool: "browser_click", x: 300, y: 200 };
+    const typed = { ...action("t"), tool: "browser_type", x: 310, y: 260 };
+    const running = (lastActions: ComputerAction[], control: "agent" | "user" = "agent") => computer({ state: "running", control, lastActions });
+    expect(agentCursor(running([clicked]))).toEqual({ x: 300, y: 200, id: "c", clicking: true });
+    expect(agentCursor(running([clicked, typed, action("look")]))).toEqual({ x: 310, y: 260, id: "t", clicking: false });
+    expect(agentCursor(running([clicked], "user"))).toBeNull();
+    expect(agentCursor(running([clicked, { ...action("h"), by: "user", tool: "control" }]))).toBeNull();
   });
 });

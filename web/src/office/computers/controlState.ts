@@ -59,7 +59,7 @@ export const driverLabel = (control: Computer["control"], agentName: string): st
 /** One word for a computer's state, for chips and the status line. */
 export function stateWord(computer: Computer | undefined): string {
   if (!computer || computer.state === "none") return "No computer";
-  if (computer.state === "running") return computer.control === "user" ? "You are driving" : "Running";
+  if (computer.state === "running") return computer.control === "user" ? "You're in control" : computer.loginAsk ? "Needs you" : "On";
   return { starting: "Starting", stopped: "Asleep", error: "Problem" }[computer.state];
 }
 
@@ -190,3 +190,53 @@ export function keyOutcome(e: KeyLike): KeyOutcome {
   // One character (Option on a Mac may have turned it into another: send what was typed).
   return [...e.key].length === 1 ? { do: "send", input: { kind: "text", text: e.key } } : { do: "ignore" };
 }
+
+// --- Status, steps and the agent's cursor --------------------------------------------------------
+
+/** An address as the bar shows it: no scheme, no trailing slash. */
+export function shortUrl(url: string): string {
+  return url.replace(/^https?:\/\//, "").replace(/\/$/, "");
+}
+
+/** The one line under the pane's title: who has the computer and where it is. */
+export function statusLine(computer: Computer | undefined, name: string): string {
+  if (!computer || computer.state !== "running") return "";
+  const site = computer.page?.url ? shortUrl(computer.page.url).split("/")[0] : "";
+  if (computer.control === "user") return computer.loginAsk ? `You're in control · ${name} waits` : "You're in control";
+  if (computer.loginAsk) return `${name} is waiting for you`;
+  return site ? `${name} is in the browser · ${site}` : `${name}'s computer is on`;
+}
+
+/** What a step was, for its icon. */
+export type StepKind = "open" | "click" | "type" | "key" | "vault" | "shell" | "file" | "look" | "ask" | "you" | "screen";
+
+export function stepKind(a: ComputerAction): StepKind {
+  if (a.by === "user") return "you";
+  const t = a.tool;
+  if (t === "browser_open" || t === "browser_back" || t === "browser_tabs") return "open";
+  if (t === "browser_click" || t === "desktop_click" || t === "browser_scroll" || t === "desktop_scroll") return "click";
+  if (t === "browser_type" || t === "desktop_type") return "type";
+  if (t === "browser_press" || t === "desktop_key") return "key";
+  if (t === "vault_fill") return "vault";
+  if (t === "computer_run") return "shell";
+  if (t === "computer_read_file" || t === "computer_write_file") return "file";
+  if (t === "ask_user_on_computer" || t === "request_login") return "ask";
+  if (t.endsWith("screenshot")) return "screen";
+  return "look";
+}
+
+/** Where the agent's cursor is: the latest point it acted on, while it holds the computer. */
+export function agentCursor(computer: Computer | undefined): { x: number; y: number; id: string; clicking: boolean } | null {
+  if (!computer || computer.state !== "running" || computer.control === "user") return null;
+  for (let i = computer.lastActions.length - 1; i >= 0; i--) {
+    const a = computer.lastActions[i];
+    if (a.by === "user" && a.tool === "control") return null;
+    if (a.by === "agent" && typeof a.x === "number" && typeof a.y === "number") {
+      return { x: a.x, y: a.y, id: a.id, clicking: a.tool.endsWith("_click") && a.status !== "failed" };
+    }
+  }
+  return null;
+}
+
+/** The reasons offered under "Couldn't do it". The user can also write their own. */
+export const COULDNT_REASONS = ["It asked for a code on someone else's phone", "I don't have the password", "The site blocked access"] as const;

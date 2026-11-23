@@ -323,7 +323,7 @@ def test_login_ask_open_computer_then_hand_back(tmp_path: Path) -> None:
         )
         await asyncio.sleep(0.02)
         (ask,) = w.service.pending_asks()
-        assert ask["title"] == "A needs you to log in to github.com"
+        assert ask["title"] == "A needs you · Sign in to github.com"
         assert [o["label"] for o in ask["options"]] == ["Open computer", "Not now"]
         assert w.of("approval.requested")[0]["approval"]["id"] == ask["id"] and w.needs == [
             ("a", True)
@@ -334,8 +334,9 @@ def test_login_ask_open_computer_then_hand_back(tmp_path: Path) -> None:
         assert w.service.view("a")["control"] == "user" and w.service.pending_asks() == []
         assert w.of("approval.resolved")[0]["decision"] == "open_computer"
         assert not call.done()
-        w.service.handback("a")
-        assert await call == "done"
+        w.service.handback("a", "user", "done", "  Used the   work account. ")
+        ended = await call
+        assert ended.outcome == "done" and ended.note == "Used the work account."
         assert w.needs[-1] == ("a", False) and w.notes == []
         assert w.service.view("a")["loginAsk"] is None
 
@@ -460,23 +461,19 @@ def test_the_browser_tools_and_the_password_rule(tmp_path: Path) -> None:
             w.service, "a", "browser_open", {"url": "https://shop.example/login"}
         )
         assert page["title"] == "Sign in to shop.example"
-        refs = {e["name"]: e for e in page["elements"]}
-        assert refs["Password"]["password"] is True and "value" not in refs["Password"]
+        assert page["url"] == "https://shop.example/login" and page["tabs"][0]["active"]
+        assert '"Email" [ref=e1]' in page["page"] and '"Password" [ref=e2]' in page["page"]
         await tools.call_tool(
-            w.service, "a", "browser_type", {"ref": refs["Email"]["ref"], "text": "me@shop.example"}
+            w.service, "a", "browser_type", {"ref": "@e1", "text": "me@shop.example"}
         )
-        # A password field is refused, whatever the text.
+        # A password field is refused, whatever the text (read from the field, not its label).
         with pytest.raises(ComputerError, match="never type a password"):
-            await tools.call_tool(
-                w.service, "a", "browser_type", {"ref": refs["Password"]["ref"], "text": "hunter2"}
-            )
+            await tools.call_tool(w.service, "a", "browser_type", {"ref": "e2", "text": "hunter2"})
         assert next(n for n in w.fake.boxes["fake-1"].nodes if n.password).value == ""
         # A ref that is not in the latest snapshot is refused too (nothing is typed blind).
         with pytest.raises(ComputerError, match="latest snapshot"):
             await tools.call_tool(w.service, "a", "browser_type", {"ref": "e99", "text": "x"})
-        clicked = await tools.call_tool(
-            w.service, "a", "browser_click", {"ref": refs["Sign in"]["ref"]}
-        )
+        clicked = await tools.call_tool(w.service, "a", "browser_click", {"ref": "e3"})
         assert clicked == {"clicked": "Sign in"}
         shot = await tools.call_tool(w.service, "a", "browser_screenshot", {})
         assert shot["image"]["mime"] == "image/svg+xml" and shot["width"] == 1024
@@ -523,9 +520,10 @@ def test_request_login_tool(tmp_path: Path) -> None:
         await asyncio.sleep(0.02)
         w.service.resolve_login(w.service.pending_asks()[0]["id"], "open_computer")
         await asyncio.sleep(0.02)
-        w.service.handback("a")
+        w.service.handback("a", "user", "done")
         reply = await call
         assert reply["outcome"] == "done" and "handed your computer back" in reply["message"]
+        assert reply["pageAfter"] == {"url": "", "title": "New tab"} and "userNote" not in reply
         late = await tools.call_tool(w.service, "a", "request_login", {"site": "github.com"})
         assert late["waiting"] is True and late["outcome"] == "waiting"
 
@@ -548,10 +546,9 @@ def test_the_stdio_tool_server_speaks_mcp() -> None:
     assert hello["result"]["serverInfo"]["name"] == "polly-computer"
     listed = mcp_server.handle(Stub(), {"jsonrpc": "2.0", "id": 2, "method": "tools/list"})
     names = [t["name"] for t in listed["result"]["tools"]]
-    assert names == [
-        "computer_run", "computer_read_file", "computer_write_file", "browser_open",
-        "browser_snapshot", "browser_click", "browser_type", "browser_screenshot", "request_login",
-    ]  # fmt: skip
+    assert names == list(tools.TOOLS)
+    assert {"ask_user_on_computer", "vault_list", "vault_fill", "request_secret"} <= set(names)
+    assert {"desktop_click", "browser_back", "browser_tabs"} <= set(names)
     called = mcp_server.handle(
         Stub(),
         {"jsonrpc": "2.0", "id": 3, "method": "tools/call", "params": {"name": "browser_snapshot"}},

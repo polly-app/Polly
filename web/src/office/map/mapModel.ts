@@ -83,6 +83,8 @@ export type MapInput = {
   live?: Readonly<Record<string, Seat>>;
   /** Where the plaza place is, in world metres. */
   plaza?: { x: number; z: number };
+  /** Agents who sit in a studio's tower, not in the HQ: they have no HQ seat but can be gone to. */
+  away?: ReadonlySet<string>;
 };
 
 // --- Outputs ---------------------------------------------------------------------------------
@@ -212,8 +214,8 @@ export function spread(
 const KIND_ORDER: Record<FloorKind, number> = { chief: 0, amenity: 1, office: 2, lobby: 3 };
 
 /** Why a dot cannot be walked to, or null when it can. */
-export function unreachable(agent: Pick<MapAgent, "name" | "state" | "task">, seat: Seat | undefined): string | null {
-  if (!seat) return `${agent.name} has no desk in the office yet, so there is nowhere to go.`;
+export function unreachable(agent: Pick<MapAgent, "name" | "state" | "task">, seat: Seat | undefined, away = false): string | null {
+  if (!seat && !away) return `${agent.name} has no desk in the office yet, so there is nowhere to go.`;
   if (agent.state === "offline") return `${agent.name} is offline${agent.task ? `: ${agent.task}` : "."} There is nobody to walk up to.`;
   return null;
 }
@@ -233,7 +235,7 @@ export function buildMap(input: MapInput): MapModel {
   const onFloor = new Map<number, { agent: MapAgent; seat: Seat; at: MapPoint }[]>();
   const unplaced: Dot[] = [];
   const dotOf = (agent: MapAgent, seat: Seat | undefined, at: MapPoint, cell: { col: number; row: number } | null, cols: number, rows: number): Dot => {
-    const reason = unreachable(agent, seat);
+    const reason = unreachable(agent, seat, input.away?.has(agent.id) ?? false);
     const ask = oldest.get(agent.id);
     return {
       agentId: agent.id,

@@ -677,14 +677,6 @@ button.pr-fact:hover {
   color: var(--pf-muted);
   font: 400 12.5px/1.45 var(--pf-font);
 }
-.pr-soon {
-  height: 18px;
-  padding: 0 6px;
-  border-radius: 5px;
-  background: var(--pf-card-2);
-  color: var(--pf-muted);
-  font: 600 10.5px/18px var(--pf-font);
-}
 .pr-switch {
   position: relative;
   flex: none;
@@ -817,4 +809,60 @@ button.pr-fact:hover {
   .pr-apps li {
     flex-wrap: wrap;
   }
+}
+
+/* The Vault items an agent may use, under its computer. */
+.pr-vault > div {
+  display: grid;
+  gap: 8px;
+  width: 100%;
+}
+.pr-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--pf-ink);
+  font: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+.pr-quiet {
+  font-size: 12.5px;
+  color: var(--pf-muted);
+}
+.pr-vault-list {
+  display: grid;
+  gap: 4px;
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.pr-vault-list li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 10px;
+  border-radius: 10px;
+  background: var(--pf-card-2);
+  font-size: 13px;
+  font-weight: 600;
+}
+.pr-vault-list .is-mono {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-family: ui-monospace, "SF Mono", Menlo, monospace;
+  font-size: 12px;
+}
+.pr-vault-list em {
+  font-style: normal;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--pf-muted);
+}
+.pr-switch.is-small {
+  transform: scale(0.82);
+  transform-origin: right center;
 }

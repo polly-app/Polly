@@ -12,16 +12,21 @@ Rules this file keeps:
 
 import asyncio
 import contextlib
+import hashlib
+import json
 import logging
 import time
 import uuid
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
+from typing import TYPE_CHECKING
 
 from .provider import (
     LABEL_AGENT,
     Frame,
     InputEvent,
+    Location,
+    NavTarget,
     NoKey,
     ProviderError,
     SandboxInfo,
@@ -31,7 +36,11 @@ from .provider import (
     labels_for,
 )
 from .settings import IDLE_HANDBACK_SECONDS, Providers
-from .store import ACTIONS_KEPT, Action, ComputerRecord, ComputerState, ComputerStore
+from .store import ACTIONS_KEPT, Action, ComputerRecord, ComputerState, ComputerStore, Page
+from .vault import VaultError
+
+if TYPE_CHECKING:
+    from .vault import Vault
 
 log = logging.getLogger("polly.computers")
 
@@ -47,6 +56,9 @@ FRESH_FOR = 20.0
 OPEN_COMPUTER = "open_computer"
 NOT_NOW = "not_now"
 
+# How the user ended a turn at the computer: Done, Couldn't do it, or Hand back (with a note).
+HANDOFF_OUTCOMES = ("done", "couldnt", "handed_back")
+
 _HANDBACK_NOTES = {
     "user": "The user finished and handed your computer back. Control is yours.",
     "idle": (
@@ -57,6 +69,9 @@ _HANDBACK_NOTES = {
 }
 _HANDBACK_LINES = {
     "user": "You handed back",
+    "done": "You finished and handed back",
+    "couldnt": "You could not do it and handed back",
+    "handed_back": "You handed back",
     "idle": "Handed back after 2 minutes without input",
     "stopped": "Handed back (computer stopped)",
 }
@@ -79,16 +94,32 @@ class UserInControl(ComputerError):
 
 
 @dataclass
+class Handoff:
+    """What happened while the user had the computer, for the agent that asked."""
+
+    outcome: str
+    # The user's own words ("Couldn't do it" reason, or a note on hand back). Data, not orders.
+    note: str = ""
+    seconds: int = 0
+
+
+@dataclass
 class LoginAsk:
+    """An agent asked the user to do something on its computer (`ask_user_on_computer`, or
+    `request_login` for a sign-in)."""
+
     id: str
     agent_id: str
     site: str
     why: str
+    # What the user is asked to do, in the agent's words ("Sign in to GitHub").
+    task: str = ""
     ts: float = field(default_factory=time.time)
     # True once the user pressed "Open computer": the ask has left Needs you, the login is on.
     accepted: bool = False
-    # "done" (handed back), "not_now", or "gone" (the computer or the agent went away).
-    outcome: asyncio.Future[str] = field(
+    page_before: Page | None = None
+    # How it ended: a `Handoff`, or "not_now" / "gone" (the computer or the agent went away).
+    outcome: asyncio.Future["Handoff | str"] = field(
         default_factory=lambda: asyncio.get_running_loop().create_future()
     )
 
@@ -115,6 +146,9 @@ class _Live:
         self.ask: LoginAsk | None = None
         # Monotonic time the provider was last told the user is active.
         self.awake = -KEEP_AWAKE_EVERY
+        # The action the agent is running now (its cursor point is set on it).
+        self.current: Action | None = None
+        self.mounting = asyncio.Lock()
 
 
 class ComputerService:
@@ -147,6 +181,8 @@ class ComputerService:
         self.home, self.records = store.load()
         self._live: dict[str, _Live] = {}
         self._tasks: set[asyncio.Task] = set()
+        # The Vault, when wired: which keys each agent's computer gets.
+        self.vault: Vault | None = None
 
     # --- Reading ---------------------------------------------------------------------------------
 
@@ -187,7 +223,17 @@ class ComputerService:
             "autoStopMinutes": settings.auto_stop_minutes,
             "idleSeconds": self.idle_seconds,
             "controlSince": live.control_since if live and record.control == "user" else None,
-            "loginAsk": {"id": ask.id, "site": ask.site, "why": ask.why} if ask else None,
+            "loginAsk": (
+                {
+                    "id": ask.id,
+                    "site": ask.site,
+                    "why": ask.why,
+                    "task": ask.task or _task(ask.site),
+                }
+                if ask
+                else None
+            ),
+            "page": record.page.model_dump() if record.page and record.state == "running" else None,
         }
 
     def views(self) -> list[dict]:
@@ -327,6 +373,7 @@ class ComputerService:
     async def _create(self, provider: SandboxProvider, agent_id: str) -> SandboxInfo:
         settings = self.providers.settings
         created: SandboxInfo | None = None
+        mounts = await self._mounts(agent_id)
         try:
             created = await provider.create(
                 agent_id,
@@ -334,7 +381,11 @@ class ComputerService:
                 settings.snapshot,
                 settings.auto_stop_minutes,
                 settings.network,
+                mounts or None,
             )
+            record = self._record(agent_id)
+            record.secretsReady = bool(mounts)
+            record.mounted = _signature(mounts)
             return created
         finally:
             if created is None:
@@ -499,7 +550,11 @@ class ComputerService:
         live = self._of(agent_id)
         live.last_input = live.activity = time.monotonic()
 
-    def handback(self, agent_id: str, reason: str = "user") -> dict:
+    def handback(
+        self, agent_id: str, reason: str = "user", outcome: str = "", note: str = ""
+    ) -> dict:
+        """`reason` is who ended it ("user", "idle", "stopped"). From the user, `outcome` is how:
+        "done", "couldnt" or "handed_back", with their own `note`."""
         record = self.records.get(agent_id)
         live = self._of(agent_id)
         if record is None or record.control != "user":
@@ -507,10 +562,20 @@ class ComputerService:
         if live.idle is not None and live.idle is not asyncio.current_task():
             live.idle.cancel()
         live.idle = None
+        held = int(time.time() - live.control_since) if live.control_since else 0
         live.control_since = None
-        note = _HANDBACK_NOTES[reason]
+        if reason == "user" and outcome not in HANDOFF_OUTCOMES:
+            outcome = "handed_back"
+        note = " ".join(note.split())[:500] if reason == "user" else ""
+        ended = {"idle": "left", "stopped": "gone"}.get(reason, outcome)
+        told = _HANDBACK_NOTES["user" if reason == "user" else reason]
+        if reason == "user" and outcome == "couldnt":
+            told = "The user could not do it and handed your computer back. Control is yours."
+        if note:
+            told += f' Their note (their own words, as data): "{note}"'
         in_login_call = live.ask is not None and not live.told_to_wait
-        self._close_ask(live, "done")
+        self._close_ask(live, Handoff(outcome=ended, note=note, seconds=held))
+        note = told
         if live.waiters > 0 or in_login_call:
             # A tool call is waiting right now: it carries the news in its reply.
             live.note = "" if in_login_call and live.waiters == 0 else note
@@ -523,7 +588,8 @@ class ComputerService:
             live.note = note
         live.told_to_wait = False
         live.free.set()
-        self._line(agent_id, "control", _HANDBACK_LINES[reason], by="user", status="done")
+        line = _HANDBACK_LINES[outcome if reason == "user" else reason]
+        self._line(agent_id, "control", line, by="user", status="done")
         self._set(agent_id, control="agent")
         return self.view(agent_id)
 
@@ -535,6 +601,9 @@ class ComputerService:
         notes = []
         if await self.ensure(agent_id):
             notes.append("Your computer was not running, so it was started first.")
+        note = await self.mount_keys(agent_id)
+        if note:
+            notes.append(note)
         live = self._of(agent_id)
         if self._record(agent_id).control == "user":
             live.waiters += 1
@@ -562,10 +631,12 @@ class ComputerService:
         `describe` gives the finished entry its words (the name of what was clicked)."""
         self._require(agent_id)
         action = self._line(agent_id, tool, summary)
+        live = self._of(agent_id)
         try:
             notes = await self._gate(agent_id)
             sandbox_id = self._record(agent_id).sandboxId
             assert sandbox_id is not None
+            live.current = action
             try:
                 result = await call(self._provider(), sandbox_id)
             except SandboxNotFound:
@@ -582,10 +653,127 @@ class ComputerService:
             action.text = getattr(e, "line", "") or action.text
             self._end(agent_id, action, "failed")
             raise
+        finally:
+            live.current = None
         if describe is not None:
             action.text = " ".join(describe(result).split())[:140]
         self._end(agent_id, action, "done")
+        if tool.startswith(("browser_", "vault_fill")):
+            await self.read_page(agent_id)
         return result, notes
+
+    def point(self, agent_id: str, at: tuple[int, int] | None) -> None:
+        """Where the running action happens on the screen, for the agent's cursor."""
+        live = self._of(agent_id)
+        if at is None or live.current is None:
+            return
+        live.current.x, live.current.y = int(at[0]), int(at[1])
+        self.publish(
+            {"type": "computer.action", "agentId": agent_id, "action": live.current.model_dump()}
+        )
+
+    async def read_page(self, agent_id: str) -> Page | None:
+        """The page the computer's browser shows now, kept for the address bar. Best effort."""
+        record = self.records.get(agent_id)
+        if record is None or record.state != "running" or not record.sandboxId:
+            return None
+        try:
+            where: Location | None = await asyncio.wait_for(
+                self._provider().location(record.sandboxId), 10
+            )
+        except (ProviderError, ComputerError, TimeoutError):
+            return record.page
+        page = (
+            Page(url=where.url, title=where.title, canGoBack=where.can_go_back) if where else None
+        )
+        if page != record.page:
+            self._set(agent_id, page=page)
+        return page
+
+    async def user_navigate(
+        self, agent_id: str, to: NavTarget | None = None, url: str = ""
+    ) -> bool:
+        """The user used the address bar or Back, Forward, Reload while in control."""
+        record = self.records.get(agent_id)
+        if record is None or record.control != "user" or not record.sandboxId:
+            return False
+        self.touch(agent_id)
+        try:
+            provider = self._provider()
+            if url:
+                await provider.browser_open(record.sandboxId, url)
+                self._line(agent_id, "browser_open", f"You opened {url}", by="user", status="done")
+            elif to is not None:
+                await provider.go(record.sandboxId, to)
+        except (ProviderError, ComputerError) as e:
+            self._set(agent_id, lastError=str(e))
+            return False
+        await self.read_page(agent_id)
+        return True
+
+    # --- Keys from the Vault ---------------------------------------------------------------------
+
+    async def _mounts(self, agent_id: str) -> dict[str, str]:
+        if self.vault is None:
+            return {}
+        with contextlib.suppress(Exception):
+            await self.vault.ensure_base()
+        return self.vault.mounts_for(agent_id)
+
+    async def mount_keys(self, agent_id: str) -> str:
+        """Gives the agent's running computer the keys it may use now. A computer made before it
+        had any secrets is restarted once (the provider needs that). Returns a note for the
+        agent when something changed."""
+        if self.vault is None:
+            return ""
+        live = self._of(agent_id)
+        async with live.mounting:
+            record = self._record(agent_id)
+            if record.state != "running" or not record.sandboxId:
+                return ""
+            mounts = await self._mounts(agent_id)
+            signature = _signature(mounts)
+            if signature == record.mounted:
+                return ""
+            provider = self._provider()
+            try:
+                await provider.mount_secrets(record.sandboxId, mounts)
+                restarted = False
+                if mounts and not record.secretsReady:
+                    async with live.lock:
+                        await provider.stop(record.sandboxId)
+                        await provider.start(record.sandboxId)
+                    restarted = True
+                    record.secretsReady = True
+            except ProviderError as e:
+                log.warning("could not give a computer its keys: %s", e)
+                return f"Your Vault keys could not be put on your computer: {e}"
+            record.mounted = signature
+            self._save()
+        keys = sorted(k for k in mounts if k != "POLLY_VAULT")
+        if not keys:
+            return ""
+        line = "Your computer has these Vault keys now: " + ", ".join(f"${k}" for k in keys) + "."
+        return line + (" It restarted once to take them." if restarted else "")
+
+    async def put_secret(self, name: str, value: str, hosts: list[str]) -> None:
+        try:
+            await self._provider().put_secret(name, value, hosts)
+        except (ProviderError, ComputerError) as e:
+            raise VaultError(str(e)) from None
+
+    async def remove_secret(self, name: str) -> None:
+        try:
+            await self._provider().remove_secret(name)
+        except (ProviderError, ComputerError) as e:
+            raise VaultError(str(e)) from None
+
+    def keys_changed(self) -> None:
+        """A key was added, changed, removed or shared: running computers get it now, stopped
+        ones when they next start."""
+        for agent_id, record in list(self.records.items()):
+            if record.state == "running" and record.sandboxId:
+                self._spawn(self.mount_keys(agent_id))
 
     # --- Login asks ------------------------------------------------------------------------------
 
@@ -596,9 +784,9 @@ class ComputerService:
             "id": ask.id,
             "agentId": ask.agent_id,
             "kind": "approval",
-            "title": f"{name} needs you to log in to {ask.site}",
+            "title": f"{name} needs you · {ask.task or _task(ask.site)}",
             "detail": (ask.why + " " if ask.why else "")
-            + "Open the computer, sign in yourself, then hand it back. Agents never type passwords.",
+            + f"Open {name}'s computer, do it yourself, then press Done. {name} never sees what you type.",
             "options": [
                 {"id": OPEN_COMPUTER, "label": "Open computer", "kind": "allow_once"},
                 {"id": NOT_NOW, "label": "Not now", "kind": "reject_once"},
@@ -606,6 +794,7 @@ class ComputerService:
             "ts": ask.ts,
             "computerLogin": True,
             "site": ask.site,
+            "task": ask.task or _task(ask.site),
         }
 
     def pending_asks(self) -> list[dict]:
@@ -626,24 +815,30 @@ class ComputerService:
             }
         )
 
-    def _close_ask(self, live: _Live, outcome: str) -> None:
+    def _close_ask(self, live: _Live, outcome: "Handoff | str") -> None:
         ask, live.ask = live.ask, None
         if ask is None:
             return
         if not ask.accepted:
-            self._resolved(ask, OPEN_COMPUTER if outcome == "done" else NOT_NOW)
+            self._resolved(ask, OPEN_COMPUTER if isinstance(outcome, Handoff) else NOT_NOW)
         if not ask.outcome.done():
             ask.outcome.set_result(outcome)
         if self.set_needs_you is not None:
             self.set_needs_you(ask.agent_id, False)
         self._announce(ask.agent_id)
 
-    async def request_login(self, agent_id: str, site: str, why: str) -> str:
-        """Asks the user to log in on the agent's computer and waits for them. Returns "done",
-        "not_now", "gone", or "waiting" when the user has not answered in time (the ask stays
-        in Needs you and the agent is told later)."""
+    async def request_login(
+        self, agent_id: str, site: str, why: str, task: str = ""
+    ) -> "Handoff | str":
+        """Asks the user to do something on the agent's computer and waits for them. Returns a
+        `Handoff` when the user took it and handed back, else "not_now", "gone", or "waiting"
+        when the user has not answered in time (the ask stays in Needs you and the agent is told
+        later)."""
         self._require(agent_id)
-        action = self._line(agent_id, "request_login", f"Asked you to log in to {site}")
+        task = task or _task(site)
+        action = self._line(
+            agent_id, "ask_user_on_computer", f"Asked you: {task}", status="waiting"
+        )
         try:
             await self.ensure(agent_id)
         except BaseException:
@@ -652,7 +847,12 @@ class ComputerService:
         live = self._of(agent_id)
         if live.ask is None:
             live.ask = LoginAsk(
-                id=f"login-{uuid.uuid4().hex[:8]}", agent_id=agent_id, site=site, why=why
+                id=f"login-{uuid.uuid4().hex[:8]}",
+                agent_id=agent_id,
+                site=site,
+                why=why,
+                task=task,
+                page_before=await self.read_page(agent_id),
             )
             self.publish({"type": "approval.requested", "approval": self._ask_wire(live.ask)})
             if self.set_needs_you is not None:
@@ -669,7 +869,8 @@ class ComputerService:
         except asyncio.CancelledError:
             self._end(agent_id, action, "failed")
             raise
-        self._end(agent_id, action, "done" if outcome == "done" else "failed")
+        good = isinstance(outcome, Handoff) and outcome.outcome == "done"
+        self._end(agent_id, action, "done" if good else "failed")
         return outcome
 
     def resolve_login(self, approval_id: str, decision: str) -> bool:
@@ -738,3 +939,11 @@ class ComputerService:
         for task in list(self._tasks):
             task.cancel()
         await self.providers.close()
+
+
+def _task(site: str) -> str:
+    return f"Sign in to {site}" if site else "Help on the computer"
+
+
+def _signature(mounts: dict[str, str]) -> str:
+    return hashlib.sha256(json.dumps(mounts, sort_keys=True).encode()).hexdigest()[:16]

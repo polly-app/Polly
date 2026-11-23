@@ -1,13 +1,13 @@
 // One entry point for "the layout of level L at seed S", with a small memo. Pure.
 // Level 0 is the hand-authored lobby and levels 26 and 27 are the hand-authored special floors
-// (the Amenity floor and the CEO office): all three ignore the seed. Levels 1 to 25 are the
-// office floors, each `layoutFloor(seed + level, level)`, so one seed gives the whole building.
+// (the Amenity floor and the CEO office): all three ignore the seed. Every other level is an
+// office floor, `layoutFloor(seed + level, level)`, so one seed gives the whole building.
 
 import { buildingKey, currentBuilding, isHq } from "./building";
 import { deptLayout } from "./deptLayouts";
 import { layoutFloor, validateOfficeLayout } from "./layout";
 import { lobbyLayout } from "./lobby";
-import { CEO_LEVEL, isSpecialLevel } from "./specialFloors";
+import { isSpecialLevel } from "./specialFloors";
 import { specialLayout, validateSpecialLayout } from "./specialLayout";
 import type { FloorLayout } from "./types";
 
@@ -32,7 +32,7 @@ const specials = new Map<number, FloorLayout>();
 
 /**
  * The layout of a level. Equal arguments give equal results; the memo is not observable. Throws
- * `RangeError` unless `level` is an integer in 0 to 27.
+ * `RangeError` unless `level` is a whole number from 0 up.
  */
 export function layoutFor(level: number, seed: number): FloorLayout {
   const b = currentBuilding();
@@ -46,8 +46,8 @@ export function layoutFor(level: number, seed: number): FloorLayout {
     memo.set(key, layout);
     return layout;
   }
-  if (!Number.isInteger(level) || level < 0 || level > CEO_LEVEL) {
-    throw new RangeError(`layoutFor: level ${level} is not an integer in 0..${CEO_LEVEL}`);
+  if (!Number.isInteger(level) || level < 0) {
+    throw new RangeError(`layoutFor: level ${level} is not a whole number from 0 up`);
   }
   if (isSpecialLevel(level)) {
     // Keyed by level alone and kept for the session: there are two, and they ignore the seed.

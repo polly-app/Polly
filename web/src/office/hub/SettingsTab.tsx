@@ -23,6 +23,8 @@ import { ABILITY_LABEL, AGENT_SETTINGS, ALL_SERVICES, APP_INFO, APP_NAMES, type 
 import { useVoiceSettings, VoiceForm, voiceStatus } from "../settings/VoiceForm";
 import { AnswerForm, useAnswerStyle } from "../harness/AnswerForm";
 import { HarnessChoices, ModelEffort, SignIn, setupLine, useOfficeHarness } from "../harness/HarnessForm";
+import { useVault, vaultStore } from "../vault/vaultStore";
+import { VaultPanel } from "../vault/VaultPanel";
 import { useHub } from "./hubStore";
 import "../apps/apps.css";
 import "../settings/settings.css";
@@ -154,6 +156,8 @@ export function SettingsTab() {
   const agentsLive = useAgentStore();
   const office = useOfficeHarness();
   const answers = useAnswerStyle();
+  const vault = useVault();
+  useEffect(() => vaultStore.start(), []);
 
   // The panel belongs to this page: it goes when the page does.
   useEffect(() => () => appsUi.closePanel(), []);
@@ -194,6 +198,11 @@ export function SettingsTab() {
       if (office.setup.ready) return { word: "Ready", tone: "good", ready: true };
       return { word: office.setup.installed ? "Needs a key" : "Not installed", tone: "warn", ready: false };
     }
+    if (id === "vault") {
+      if (demo || vault.link === "demo") return { word: "Demo", tone: "muted", ready: false };
+      const n = vault.items.length;
+      return { word: n === 0 ? "Empty" : n === 1 ? "1 item" : `${n} items`, tone: "muted", ready: n > 0 };
+    }
     if (id === "answers") {
       return { word: `${answers.words === "simple" ? "Simple" : "Technical"} words · ${answers.length[0].toUpperCase()}${answers.length.slice(1)} replies`, tone: "muted", ready: false };
     }
@@ -214,9 +223,9 @@ export function SettingsTab() {
     return apps.settings.hasKey ? { word: "Ready", tone: "good", ready: true } : { word: "Needs a key", tone: "warn", ready: false };
   };
   const provider = (id: ServiceId) =>
-    id === "harnesses" ? (office.harness?.name ?? "Agent Client Protocol") : id === "answers" ? "Every agent" : id === "voice" ? (voice.voice?.provider === "vertex" ? "Google Cloud" : "Gemini Live") : id === "computers" ? "Daytona" : "Composio";
+    id === "harnesses" ? (office.harness?.name ?? "Agent Client Protocol") : id === "answers" ? "Every agent" : id === "vault" ? "Keychain on this Mac" : id === "voice" ? (voice.voice?.provider === "vertex" ? "Google Cloud" : "Gemini Live") : id === "computers" ? "Daytona" : "Composio";
   const markOf = (id: ServiceId) =>
-    id === "harnesses" || id === "answers" ? id : id === "voice" ? (voice.voice?.provider === "vertex" ? "googlecloud" : "gemini") : id === "computers" ? "daytona" : "composio";
+    id === "harnesses" || id === "answers" || id === "vault" ? id : id === "voice" ? (voice.voice?.provider === "vertex" ? "googlecloud" : "gemini") : id === "computers" ? "daytona" : "composio";
 
   // --- What shows --------------------------------------------------------------------------
   const q = query.trim().toLowerCase();
@@ -316,7 +325,7 @@ export function SettingsTab() {
                   foot={
                     <span className="set-card-care">
                       <Icon d={isHarness ? ICON.lock : ICON.read} />
-                      {isHarness ? "Keys kept on this Mac, never shown again" : answers.steps ? "Steps shown under replies" : "Steps hidden once done"}
+                      {isHarness ? "Keys kept on this Mac, never shown again" : s.id === "vault" ? "Agents never see the values" : answers.steps ? "Steps shown under replies" : "Steps hidden once done"}
                     </span>
                   }
                   action={
@@ -504,6 +513,10 @@ function ConnectionPanel({ id, anchor, app, appsOffline, canLink, busy, people, 
       ) : service.id === "answers" ? (
         <Panel title="How agents answer">
           <AnswerForm />
+        </Panel>
+      ) : service.id === "vault" ? (
+        <Panel title="In the Vault">
+          <VaultPanel demo={demo} />
         </Panel>
       ) : (
       <Panel title="Setup" trailing={status && <Pill status={status} />}>

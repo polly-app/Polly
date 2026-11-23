@@ -17,7 +17,16 @@ export type LiveViewHandle = {
   stay(): void;
   /** Puts the keyboard on the computer. */
   focus(): void;
+  /** Back, Forward, Reload from the address bar (only while the user drives). */
+  nav(to: "back" | "forward" | "reload"): void;
+  /** Opens what the user typed in the address bar. */
+  open(url: string): void;
+  /** Sends text from the typing box, then optionally a key such as "enter". */
+  typeText(text: string, then?: string): void;
 };
+
+/** The agent's cursor: the point of its latest action, in screen pixels. */
+export type AgentCursor = { x: number; y: number; id: string; clicking: boolean };
 
 type Props = {
   streamUrl: string;
@@ -27,6 +36,12 @@ type Props = {
   /** Called whenever the user sends input (the idle countdown starts over). */
   onInput(): void;
   onHandBack(): void;
+  /** The agent's cursor while it drives, with its name and colour. */
+  cursor?: AgentCursor | null;
+  cursorName?: string;
+  cursorColor?: string;
+  /** The user clicked the picture while watching. */
+  onRequestControl?(): void;
 };
 
 type Phase = "connecting" | "live" | "reconnecting" | "paused";
@@ -37,7 +52,7 @@ const MOVE_EVERY_MS = 50;
 const WHEEL_EVERY_MS = 90;
 const TEXT_BATCH_MS = 40;
 
-export const LiveView = forwardRef<LiveViewHandle, Props>(function LiveView({ streamUrl, driving, label, onInput, onHandBack }, ref) {
+export const LiveView = forwardRef<LiveViewHandle, Props>(function LiveView({ streamUrl, driving, label, onInput, onHandBack, cursor, cursorName, cursorColor, onRequestControl }, ref) {
   const wrap = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const keys = useRef<HTMLTextAreaElement>(null);
@@ -49,6 +64,7 @@ export const LiveView = forwardRef<LiveViewHandle, Props>(function LiveView({ st
   const [phase, setPhase] = useState<Phase>("connecting");
   const [problem, setProblem] = useState("");
   const [typing, setTyping] = useState(false);
+  const [size, setSize] = useState({ width: 1024, height: 640 });
 
   // --- The stream: connect, draw, reconnect -----------------------------------------------------
   useEffect(() => {
@@ -110,6 +126,7 @@ export const LiveView = forwardRef<LiveViewHandle, Props>(function LiveView({ st
         if (msg.type === "screen" && typeof msg.width === "number" && typeof msg.height === "number" && msg.width > 0 && msg.height > 0) {
           screen.current = { width: msg.width, height: msg.height, mime: typeof msg.mime === "string" ? msg.mime : "" };
           wrap.current?.style.setProperty("--cmp-ratio", String(msg.width / msg.height));
+          setSize({ width: msg.width, height: msg.height });
         } else if (msg.type === "paused") setPhase("paused");
         else if (msg.type === "error") setProblem(typeof msg.message === "string" ? msg.message : "Could not read the screen. Trying again.");
         else if (msg.type === "ok") setProblem("");
@@ -164,6 +181,22 @@ export const LiveView = forwardRef<LiveViewHandle, Props>(function LiveView({ st
   useImperativeHandle(ref, () => ({
     stay: () => post({ type: "stay" }),
     focus: () => keys.current?.focus({ preventScroll: true }),
+    nav: (to) => {
+      if (!live.current.driving) return;
+      live.current.onInput();
+      post({ type: "nav", to });
+    },
+    open: (url) => {
+      if (!live.current.driving || !url.trim()) return;
+      live.current.onInput();
+      post({ type: "open", url: url.trim() });
+    },
+    typeText: (value, then) => {
+      if (!live.current.driving) return;
+      live.current.onInput();
+      if (value) post({ type: "input", kind: "text", text: value.slice(0, 2000) });
+      if (then) post({ type: "input", kind: "key", key: then, modifiers: [] });
+    },
   }));
 
   // The keyboard goes to the computer when the user takes over, and comes back when they stop.
@@ -219,7 +252,10 @@ export const LiveView = forwardRef<LiveViewHandle, Props>(function LiveView({ st
         role="img"
         aria-label={label}
         onPointerDown={(e) => {
-          if (!driving) return;
+          if (!driving) {
+            if (e.button === 0) onRequestControl?.();
+            return;
+          }
           e.preventDefault();
           keys.current?.focus({ preventScroll: true });
           e.currentTarget.setPointerCapture(e.pointerId);
@@ -262,6 +298,19 @@ export const LiveView = forwardRef<LiveViewHandle, Props>(function LiveView({ st
           e.currentTarget.value = "";
         }}
       />
+      {cursor && phase === "live" && !driving && (
+        <span
+          className="cmp-cursor"
+          style={{ left: `${(cursor.x / size.width) * 100}%`, top: `${(cursor.y / size.height) * 100}%`, ["--cmp-cursor" as string]: cursorColor ?? "var(--pf-accent)" }}
+          aria-hidden
+        >
+          {cursor.clicking && <i key={cursor.id} className="cmp-cursor-ring" />}
+          <svg viewBox="0 0 14 20" width="16" height="22">
+            <path d="M1 1v15l4-4 3 7 3-1-3-7h5z" />
+          </svg>
+          {cursorName && <b>{cursorName}</b>}
+        </span>
+      )}
       {phase === "connecting" && (
         <div className="cmp-veil" role="status">
           <span className="cmp-spin" aria-hidden />
@@ -293,7 +342,7 @@ export const LiveView = forwardRef<LiveViewHandle, Props>(function LiveView({ st
           {problem}
         </p>
       )}
-      {phase === "live" && !problem && driving && !typing && <p className="cmp-view-note">Click the screen to type</p>}
+      {phase === "live" && !problem && driving && !typing && <p className="cmp-view-note">Click the screen to type on it</p>}
     </div>
   );
 });

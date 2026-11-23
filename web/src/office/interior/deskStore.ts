@@ -4,14 +4,14 @@
 // office floors exist, which are new) is pushed into the interior store for the tablet and the
 // lift.
 //
-// A floor exists while someone sits on it (or the player stands on it). When the last desk is
-// taken, the next agent opens a new floor above the others, with a New badge until the player
-// first rides there; when the top floor empties it is gone again.
+// A floor exists while someone sits on it (or the player stands on it); floor 1 always does. When
+// the last desk is taken, the next agent opens the lowest free level, with a New badge until the
+// player first rides there; when a floor empties it is gone again. There is no top floor.
 
 import { useSyncExternalStore } from "react";
 import { activeFloors, assignDesks, clearBadge as clearBadgeOf, type DeskState, EMPTY_DESK_STATE, pinLevelFor } from "./assignment";
-import { MAX_LEVEL } from "./dimensions";
-import { inHq, isHq } from "./building";
+import { HQ_BUILDING_ID, inHq, isHq, setFloorList } from "./building";
+import { isOfficeLevel } from "./officeLevels";
 import { interiorStore } from "./interiorStore";
 import { layoutFor } from "./layouts";
 import { rosterStore } from "./roster";
@@ -41,7 +41,7 @@ export function parseDeskState(raw: unknown): DeskState {
     }
   }
   const newFloors = Array.isArray(v.newFloors)
-    ? [...new Set(v.newFloors.filter((l): l is number => Number.isInteger(l) && l >= 1 && l <= MAX_LEVEL))].sort((a, b) => a - b)
+    ? [...new Set(v.newFloors.filter((l): l is number => typeof l === "number" && isOfficeLevel(l)))].sort((a, b) => a - b)
     : [];
   return { assignment, newFloors };
 }
@@ -65,7 +65,8 @@ export function createDeskStore(storage: KeyValueStorage | null = browserStorage
   const publish = () => {
     const s = interiorStore.get();
     const floors = activeFloors(state, s.active && isHq() ? s.level : 0);
-    interiorStore.setFloors(floors[floors.length - 1], state.newFloors);
+    setFloorList(HQ_BUILDING_ID, floors);
+    interiorStore.setFloors(floors, state.newFloors);
   };
 
   const commit = (next: DeskState) => {

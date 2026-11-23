@@ -18,6 +18,8 @@ import { paletteFor } from "./palette";
 import { useRoster } from "./roster";
 import { useTeamFloorNames } from "../teams/floorNames";
 import { tabletEntries } from "./tabletEntries";
+import { floorNumber, inHq } from "./building";
+import { isOfficeLevel } from "./officeLevels";
 import type { Theme } from "./themes";
 import type { FloorLayout } from "./types";
 
@@ -114,7 +116,7 @@ export function Directory({ layout, theme }: { layout: FloorLayout; theme: Theme
   const teamNames = useTeamFloorNames();
   const { assignment } = useDeskState();
   const amenity = useAmenity();
-  const { top, newFloors } = useInterior();
+  const { floors, newFloors } = useInterior();
   const fontsReady = useBrandFonts();
 
   const gfx = useMemo(() => {
@@ -139,15 +141,16 @@ export function Directory({ layout, theme }: { layout: FloorLayout; theme: Theme
 
   useEffect(() => {
     // The whole building, as the tablet lists it, seen from the lobby.
-    const rows: Row[] = tabletEntries(top, newFloors, 0, (l) => floorLabel(l, roster, assignment, teamNames), amenity).map((e) => ({
-      key: e.level === 0 ? "G" : (e.key ?? String(e.level)),
+    // In the HQ, whatever building the interior is in (the kiosk stands in the HQ lobby).
+    const rows: Row[] = inHq(() => tabletEntries(floors, newFloors, 0, (l) => floorLabel(l, roster, assignment, teamNames, floors), amenity)).map((e) => ({
+      key: e.level === 0 ? "G" : (e.key ?? String(inHq(() => floorNumber(e.level)))),
       label: e.label,
-      detail: e.level === 0 ? "Reception · you are here" : e.level <= 25 ? floorDetail(floorSummary(e.level, roster, assignment)) : "",
+      detail: e.level === 0 ? "Reception · you are here" : isOfficeLevel(e.level) ? floorDetail(floorSummary(e.level, roster, assignment)) : "",
       isNew: e.isNew,
     }));
     draw(gfx.canvas, rows, theme);
     gfx.texture.needsUpdate = true;
-  }, [gfx, top, newFloors, roster, assignment, amenity, theme, teamNames, fontsReady]);
+  }, [gfx, floors, newFloors, roster, assignment, amenity, theme, teamNames, fontsReady]);
 
   if (!kiosk) return null;
   const yaw = (kiosk.rot * Math.PI) / 2;

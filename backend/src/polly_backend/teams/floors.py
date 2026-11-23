@@ -1,16 +1,13 @@
-"""Which office level a new team gets. Levels 1 and 2 are the general floors; teams use 3 to 25 and
-never share one."""
+"""Which office level a new team gets: the lowest level from 2 up that no team and no Open office
+uses. There is no top (see `polly_backend/floors.py`)."""
 
 from collections.abc import Iterable
 
-FIRST_TEAM_LEVEL = 3
-LAST_TEAM_LEVEL = 25
+from ..floors import FIRST_TEAM_LEVEL, lowest_free
+
+__all__ = ["FIRST_TEAM_LEVEL", "pick_floor"]
 
 
-def pick_floor(used: Iterable[int]) -> int | None:
-    """The lowest free team level, or None when every level has a team."""
-    taken = set(used)
-    for level in range(FIRST_TEAM_LEVEL, LAST_TEAM_LEVEL + 1):
-        if level not in taken:
-            return level
-    return None
+def pick_floor(used: Iterable[int]) -> int:
+    """The lowest free team level."""
+    return lowest_free(used, FIRST_TEAM_LEVEL)

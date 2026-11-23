@@ -4,9 +4,12 @@
 import { useEffect, useMemo, useState } from "react";
 import { AppIcon } from "../../apps/appIcons";
 import "../../apps/apps.css";
+import { appsUi } from "../../apps/appsUi";
+import type { VaultItem } from "../../vault/types";
+import { useVault, vaultStore } from "../../vault/vaultStore";
 import type { Grant, Level } from "../../apps/types";
 import { INSTALLED_AVATARS } from "../../characters/catalog";
-import type { Access, Agent, Helper } from "../../hub/contract";
+import type { Agent, Helper } from "../../hub/contract";
 import { Face } from "../../hub/Face";
 import { hubStore, useHub } from "../../hub/hubStore";
 import { hubUi } from "../../hub/hubUi";
@@ -363,11 +366,6 @@ export function AppsSection({ agent, template, onCount }: { agent: Agent; templa
 
 // --- Computer --------------------------------------------------------------------------------------
 
-const ACCESS: { id: Access; label: string }[] = [
-  { id: "off", label: "Off" },
-  { id: "ask", label: "Ask me each time" },
-];
-
 export function ComputerSection({ agent, draft, setDraft }: DraftProps) {
   const a = draft.access;
   return (
@@ -382,37 +380,60 @@ export function ComputerSection({ agent, draft, setDraft }: DraftProps) {
           <span aria-hidden />
         </label>
       </section>
-      <section className="pr-option">
-        <div>
-          <h4>
-            Your browser <span className="pr-soon">Soon</span>
-          </h4>
-          <p>Use the browser on this Mac, with your sign-ins. Each time, {agent.name} asks in Needs you and says what for; Esc stops it.</p>
-        </div>
-        <Segmented value={a.browser} onChange={(browser) => setDraft({ ...draft, access: { ...a, browser } })} />
-      </section>
-      <section className="pr-option">
-        <div>
-          <h4>
-            Your desktop <span className="pr-soon">Soon</span>
-          </h4>
-          <p>Click and type in apps on this Mac. Never passwords, payments or system settings: those always go back to you.</p>
-        </div>
-        <Segmented value={a.desktop} onChange={(desktop) => setDraft({ ...draft, access: { ...a, desktop } })} />
-      </section>
+      {a.cloud && <VaultAccess agent={agent} />}
     </div>
   );
 }
 
-function Segmented({ value, onChange }: { value: Access; onChange(v: Access): void }) {
+/** Which Vault items this agent may use. Changes save at once (they are the Vault's, not the
+ * profile draft's). */
+function VaultAccess({ agent }: { agent: Agent }) {
+  const vault = useVault();
+  const [problem, setProblem] = useState("");
+  useEffect(() => vaultStore.start(), []);
+  if (vault.link !== "backend") return null;
+  const may = (item: VaultItem) => item.agents === "all" || item.agents.includes(agent.id);
+  const toggle = async (item: VaultItem, on: boolean) => {
+    const others = item.agents === "all" ? hubStore.get().data.agents.map((x) => x.id) : item.agents;
+    const next = on ? [...new Set([...others, agent.id])] : others.filter((id) => id !== agent.id);
+    setProblem(await vaultStore.update(item.id, { agents: next }));
+  };
   return (
-    <div className="pr-levels" role="radiogroup">
-      {ACCESS.map((o) => (
-        <button key={o.id} type="button" role="radio" tabIndex={-1} aria-checked={value === o.id} onClick={() => onChange(o.id)}>
-          {o.label}
-        </button>
-      ))}
-    </div>
+    <section className="pr-option pr-vault">
+      <div>
+        <h4>From the Vault</h4>
+        <p>
+          Keys, logins and details {agent.name} may use on its computer without seeing them.{" "}
+          <button
+            type="button"
+            className="pr-link"
+            onClick={() => {
+              hubUi.setTab("settings");
+              appsUi.openPanel("vault");
+            }}
+          >
+            Open the Vault
+          </button>
+        </p>
+        {vault.items.length === 0 ? (
+          <p className="pr-quiet">The Vault is empty. When {agent.name} needs a key, it asks you for one.</p>
+        ) : (
+          <ul className="pr-vault-list">
+            {vault.items.map((item) => (
+              <li key={item.id}>
+                <span className={item.kind === "key" ? "is-mono" : undefined}>{item.name}</span>
+                <em>{item.kind === "key" ? "Key" : item.kind === "login" ? item.site : "Details"}</em>
+                <label className="pr-switch is-small">
+                  <input type="checkbox" checked={may(item)} onChange={(e) => void toggle(item, e.target.checked)} aria-label={`${agent.name} may use ${item.name}`} />
+                  <span aria-hidden />
+                </label>
+              </li>
+            ))}
+          </ul>
+        )}
+        {problem && <p className="pr-problem">{problem}</p>}
+      </div>
+    </section>
   );
 }
 

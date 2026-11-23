@@ -156,6 +156,47 @@ class DepartmentService:
         self._dept_changed(dept)
         return agent_id
 
+    def _of_kind(self, kind_id: str) -> Department | None:
+        return next(
+            (
+                d
+                for d in self.store.departments.values()
+                if d.kindId == kind_id and d.status != "removing"
+            ),
+            None,
+        )
+
+    def studio_name(self, kind_id: str) -> str | None:
+        """The name of the building of this kind in the office, or None."""
+        dept = self._of_kind(kind_id)
+        return dept.name if dept else None
+
+    def know_how(self, kind_id: str) -> str:
+        dept = self._of_kind(kind_id)
+        kind = self.kind_of(dept) if dept else None
+        return kind.knowHow.strip() if kind else ""
+
+    def seat_team_member(
+        self, kind_id: str, agent_id: str, name: str, title: str, team_id: str
+    ) -> None:
+        """Takes an agent a team made into the building of this kind: it gets the studio's tools
+        and sits on the team's floor in the tower until the team is dismissed."""
+        dept = self._of_kind(kind_id)
+        if dept is None:
+            raise NotFound("That building is not in this office.")
+        spec = ResidentSpec(name=name, title=title or "Team member")
+        dept.extraResidents.append(ExtraResident(agentId=agent_id, spec=spec, teamId=team_id))
+        self._dept_changed(dept)
+
+    def keep_residents(self, alive: set[str]) -> None:
+        """Forgets hired residents whose agent is gone (a team's members do not outlive a
+        restart)."""
+        for dept in self.store.departments.values():
+            kept = [e for e in dept.extraResidents if e.agentId in alive]
+            if len(kept) != len(dept.extraResidents):
+                dept.extraResidents = kept
+                self._dept_changed(dept)
+
     def is_extra(self, agent_id: str) -> bool:
         return any(
             e.agentId == agent_id for d in self.store.departments.values() for e in d.extraResidents

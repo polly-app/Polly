@@ -1,19 +1,25 @@
-// Where teams sit: each team has one office level to itself, the Lead at the first desk and the
-// members at the next ones. Pure: no React, Three.js or DOM imports.
+// Where teams sit: each team has one office level to itself in the HQ, the Lead at the first desk
+// and the members who work in the HQ at the next ones. Members whose work needs a studio sit on the
+// team's floor in that studio's tower instead (departments/teamPlaces.ts), under the same name.
+// Pure: no React, Three.js or DOM imports.
 
 import type { AgentSpec, OfficeDepartment } from "../interior/roster";
 import type { DeskId } from "../interior/types";
+import { isOfficeLevel } from "../interior/officeLevels";
 import type { AgentLite, Team } from "./types";
 
-/** Office levels a team may have (levels 1 and 2 are the general floors). */
-export const TEAM_LEVELS = { first: 3, last: 25 } as const;
+/** The lowest level a team may have: level 1 is always the first Open office. There is no top. */
+export const FIRST_TEAM_LEVEL = 2;
 
-const isTeamLevel = (level: number) => Number.isInteger(level) && level >= TEAM_LEVELS.first && level <= TEAM_LEVELS.last;
+const isTeamLevel = (level: number) => isOfficeLevel(level) && level >= FIRST_TEAM_LEVEL;
+
+/** The people of a team who sit in the HQ (the Lead first), in order. */
+export const hqPeople = (team: Team): Team["people"] => team.people.filter((p) => p.role === "lead" || !p.studio);
 
 /** The desk of the person at `index` on `level`: desk ordinals start at 1, nearest the lift. */
 export const teamDesk = (level: number, index: number): DeskId => `L${level}-D${String(index + 1).padStart(2, "0")}` as DeskId;
 
-/** Agent id to desk for every team: a person's place in `team.people` is their desk index. */
+/** Agent id to desk for every team's HQ people: their place among them is their desk index. */
 export function teamSeats(teams: readonly Team[]): Record<string, DeskId> {
   const seats: Record<string, DeskId> = {};
   const used = new Set<number>();
@@ -21,7 +27,7 @@ export function teamSeats(teams: readonly Team[]): Record<string, DeskId> {
     // Two teams never share a floor: a second claim on a level is ignored.
     if (!isTeamLevel(team.floor) || used.has(team.floor)) continue;
     used.add(team.floor);
-    team.people.forEach((p, i) => {
+    hqPeople(team).forEach((p, i) => {
       seats[p.id] = teamDesk(team.floor, i);
     });
   }
@@ -44,9 +50,9 @@ export const teamOnFloor = (teams: readonly Team[], level: number): Team | null 
  */
 const TEAM_DEPARTMENT: OfficeDepartment = "research";
 
-/** The roster entries of a team's people. Working shows as busy; every other state as idle. */
+/** The roster entries of a team's HQ people. Working shows as busy; every other state as idle. */
 export function teamRoster(team: Team, agents: Readonly<Record<string, AgentLite>>): AgentSpec[] {
-  return team.people.map((p) => ({
+  return hqPeople(team).map((p) => ({
     id: p.id,
     name: p.name,
     department: TEAM_DEPARTMENT,

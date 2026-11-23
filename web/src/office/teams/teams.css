@@ -329,8 +329,12 @@
 }
 .teams-people-edit li {
   display: grid;
-  grid-template-columns: 1fr 1.2fr 104px auto;
+  grid-template-columns: 1fr 1.2fr 104px 132px auto;
   gap: 8px;
+}
+.teams-people-edit select:disabled {
+  opacity: 0.6;
+  cursor: default;
 }
 .teams-two {
   display: grid;

@@ -10,9 +10,10 @@ import { inHq } from "../interior/building";
 import { floorLabel } from "../interior/floorLabel";
 import { layoutFor } from "../interior/layouts";
 import type { AgentSpec } from "../interior/roster";
+import { officeOrdinal } from "../interior/officeLevels";
 import { AMENITY_LEVEL, CEO_LEVEL, plateFor } from "../interior/specialFloors";
 import type { Desk } from "../interior/types";
-import { teamFloorNames } from "../teams/teamFloors";
+import { hqPeople, teamFloorNames } from "../teams/teamFloors";
 import type { TeamsState } from "../teams/teamsStore";
 import type { Pose } from "./landingSpot";
 import type { Ask, FloorInput, MapAgent, MapState, Seat, TeamInput } from "./mapModel";
@@ -55,6 +56,14 @@ export function collectAgents(hub: HubData, roster: readonly AgentSpec[], teams:
     const state: MapState = spec.state ?? lite?.state ?? (spec.status === "busy" ? "working" : "idle");
     out.push({ id: spec.id, name: spec.name, role: roleOf(spec.id, null), state, task: spec.currentTask ?? lite?.currentTask ?? "", teamId: spec.teamId ?? null });
   }
+  // A team's people who sit in a studio's tower are in no HQ roster (in the demo, not on the tablet either).
+  for (const team of teams.teams)
+    for (const p of team.people) {
+      if (seen.has(p.id)) continue;
+      seen.add(p.id);
+      const lite = teams.agents[p.id];
+      out.push({ id: p.id, name: p.name, role: roleOf(p.id, null), state: lite?.state ?? "idle", task: lite?.currentTask ?? "", teamId: team.id });
+    }
   return out;
 }
 
@@ -108,9 +117,9 @@ export function sameLive(a: Readonly<Record<string, Seat>>, b: Readonly<Record<s
   return ka.every((k) => b[k] && a[k].level === b[k].level && a[k].x === b[k].x && a[k].z === b[k].z);
 }
 
-/** The floors the building lists: the lobby, the office floors up to `top`, and the special floors. */
+/** The floors the building lists: the lobby, the office floors that exist, and the special floors. */
 export function collectFloors(
-  top: number,
+  officeFloors: readonly number[],
   amenityListed: boolean,
   roster: readonly AgentSpec[],
   assignment: Readonly<Record<string, string>>,
@@ -118,15 +127,16 @@ export function collectFloors(
 ): FloorInput[] {
   const names = teamFloorNames(teams.teams);
   // The same words as the lift's floor picker, so a floor has one name everywhere.
-  const floor = (level: number, kind: FloorInput["kind"]): FloorInput => ({ level, label: floorLabel(level, roster, assignment, names), kind, half: inHq(() => plateFor(level)).half });
+  const floor = (level: number, kind: FloorInput["kind"]): FloorInput => ({ level, label: floorLabel(level, roster, assignment, names, officeFloors), kind, half: inHq(() => plateFor(level)).half });
   const floors: FloorInput[] = [floor(0, "lobby")];
-  for (let level = 1; level <= top; level++) floors.push(floor(level, "office"));
+  for (const level of [...officeFloors].sort((a, b) => officeOrdinal(a) - officeOrdinal(b))) floors.push(floor(level, "office"));
   if (amenityListed) floors.push(floor(AMENITY_LEVEL, "amenity"));
   floors.push(floor(CEO_LEVEL, "chief"));
   return floors;
 }
 
-export const collectTeams = (teams: TeamsState): TeamInput[] => teams.teams.map((t) => ({ id: t.id, name: t.name, floor: t.floor, memberIds: t.people.map((p) => p.id) }));
+/** The teams on their HQ floors: the people who sit there (those in a studio are in its tower). */
+export const collectTeams = (teams: TeamsState): TeamInput[] => teams.teams.map((t) => ({ id: t.id, name: t.name, floor: t.floor, memberIds: hqPeople(t).map((p) => p.id) }));
 
 export const collectAsks = (hub: HubData): Ask[] => hub.approvals.map((a) => ({ agentId: a.agentId, title: a.title, createdAt: a.createdAt }));
 

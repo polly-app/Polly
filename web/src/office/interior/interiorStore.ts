@@ -10,11 +10,12 @@
 import { useSyncExternalStore } from "react";
 import { amenityStore } from "./amenityStore";
 import { amenityListed } from "./amenity";
-import { type Building, currentBuilding, HQ_BUILDING, isHq, setCurrentBuilding } from "./building";
+import { type Building, currentBuilding, floorList, hasLevel, HQ_BUILDING, isHq, setCurrentBuilding } from "./building";
 import { HQ_SEED_DEFAULT } from "./dimensions";
 import { ridePath } from "./ride";
 import { clampSeed } from "./seed";
-import { AMENITY_LEVEL } from "./specialFloors";
+import { isOfficeLevel } from "./officeLevels";
+import { AMENITY_LEVEL, levelRank } from "./specialFloors";
 import { entryLevels } from "./tabletEntries";
 import { INITIAL_TABLET, tabletReduce, type TabletEvent, type TabletState } from "./tabletState";
 
@@ -25,7 +26,7 @@ export type RideInfo = { from: number; to: number; path: number[] };
 
 export type InteriorState = {
   active: boolean;
-  /** 0 is the lobby; office floors are 1 to 25, then the Amenity floor (26) and the CEO office (27). */
+  /** 0 is the lobby; office floors are 1 and up without end, past the Amenity floor (26) and the CEO office (27). */
   level: number;
   seed: number;
   ride: RideInfo | null;
@@ -44,8 +45,8 @@ export type InteriorState = {
   ready: Record<number, boolean>;
   /** The destination of the ride in progress, mounted (hidden) and warmed from the moment it starts. */
   pending: number | null;
-  /** The highest office floor listed in the tablet. */
-  top: number;
+  /** The office floors that exist (the tablet lists them), lowest first. */
+  floors: readonly number[];
   /** Office floors that show a New badge. */
   newFloors: number[];
   /** The id of the building the interior is in (`currentBuilding()`): "hq" unless in a department's tower. */
@@ -54,12 +55,15 @@ export type InteriorState = {
 
 /**
  * The floors the lift serves in the current building, highest first: the tablet's list in the HQ,
- * every level of a department's tower.
+ * the floors of a department's tower that exist (its residents' and its teams'), with the
+ * player's own floor.
  */
-export function liftLevels(top: number, amenitySetting: boolean, current: number): number[] {
+export function liftLevels(floors: readonly number[], amenitySetting: boolean, current: number): number[] {
   const b = currentBuilding();
-  if (isHq(b)) return entryLevels(top, amenitySetting, current);
-  return Array.from({ length: b.maxLevel + 1 }, (_, i) => b.maxLevel - i);
+  if (isHq(b)) return entryLevels(floors, amenitySetting, current);
+  const levels = new Set(floorList(b));
+  if (current > 0) levels.add(current);
+  return [...[...levels].sort((x, y) => y - x), 0];
 }
 
 
@@ -95,7 +99,7 @@ const initial = (seed: number): InteriorState => ({
   tablet: INITIAL_TABLET,
   ready: {},
   pending: null,
-  top: 1,
+  floors: [1],
   newFloors: [],
   building: currentBuilding().id,
 });
@@ -168,27 +172,31 @@ export const interiorStore = {
   tabletEvent(event: TabletEvent) {
     commit({ ...state, tablet: tabletReduce(state.tablet, event) });
   },
-  /** The floors the tablet lists: office floors 1 to `top`, and which of them are new. Set by the desk store. */
-  setFloors(top: number, newFloors: readonly number[]) {
-    if (top === state.top && newFloors.length === state.newFloors.length && newFloors.every((l, i) => l === state.newFloors[i])) return;
-    commit({ ...state, top, newFloors: [...newFloors] });
+  /** The office floors the tablet lists, and which of them are new. Set by the desk store. */
+  setFloors(floors: readonly number[], newFloors: readonly number[]) {
+    const same = (a: readonly number[], b: readonly number[]) => a.length === b.length && a.every((l, i) => l === b[i]);
+    if (same(floors, state.floors) && same(newFloors, state.newFloors)) return;
+    commit({ ...state, floors: [...floors], newFloors: [...newFloors] });
   },
   /**
    * Starts a ride to `to`. Refused (returns false) when not inside, while a ride runs, while the
    * Dollhouse is active, for the
-   * current level, for a level outside 0 to 27, and for the Amenity floor when it is not listed
+   * current level, for a level the lift does not list (no such floor now), and for the Amenity floor when it is not listed
    * (setting off and the player is elsewhere). The path is fixed here from the tablet list at this
    * moment, so a setting that changes during the ride cannot change it.
    */
   startRide(to: number): boolean {
     const s = state;
-    if (!s.active || s.ride !== null || s.dollhouse || !Number.isInteger(to) || to < 0 || to > currentBuilding().maxLevel || to === s.level) return false;
+    if (!s.active || s.ride !== null || s.dollhouse || !hasLevel(to) || to === s.level) return false;
     const setting = amenityStore.get();
     if (isHq() && to === AMENITY_LEVEL && !amenityListed(setting, s.level)) return false;
-    const path = ridePath(liftLevels(s.top, setting, s.level), s.level, to);
+    // Only to a floor the lift lists: one that exists (floors have no top, but empty ones are not there).
+    const listed = liftLevels(s.floors, setting, s.level);
+    if (!listed.includes(to)) return false;
+    const path = ridePath(listed, s.level, to, levelRank);
     interiorSession.counter = s.level;
     interiorSession.ticks = 0;
-    interiorSession.direction = to > s.level ? 1 : -1;
+    interiorSession.direction = levelRank(to) > levelRank(s.level) ? 1 : -1;
     // The destination is mounted hidden and starts warming in this same call (Floor_Cache).
     commit({ ...s, ride: { from: s.level, to, path }, pending: to, tablet: tabletReduce(s.tablet, "rideStart") });
     return true;
@@ -198,7 +206,7 @@ export const interiorStore = {
     const s = state;
     if (s.ride === null) return;
     // Special floors never carry a badge, so there is nothing to clear for them.
-    const newFloors = isHq() && s.level >= 1 && s.level <= 25 ? s.newFloors.filter((l) => l !== s.level) : s.newFloors;
+    const newFloors = isHq() && isOfficeLevel(s.level) ? s.newFloors.filter((l) => l !== s.level) : s.newFloors;
     commit({ ...s, ride: null, pending: null, tablet: tabletReduce(s.tablet, "rideDone"), newFloors: newFloors.length === s.newFloors.length ? s.newFloors : newFloors });
   },
   /**
@@ -211,11 +219,11 @@ export const interiorStore = {
   },
   /**
    * Puts the player on `level` without a ride (the map's teleport): inside, on that floor, nothing
-   * pending. The caller places the player. Refused (false) during a ride and for a level outside 0 to 27.
+   * pending. The caller places the player. Refused (false) during a ride and for a level that is not a floor.
    */
   arrive(level: number): boolean {
     const s = state;
-    if (s.ride !== null || !Number.isInteger(level) || level < 0 || level > currentBuilding().maxLevel) return false;
+    if (s.ride !== null || !hasLevel(level)) return false;
     const ready = s.ready[level] ? s.ready : { ...s.ready, [level]: false };
     commit({ ...s, active: true, level, dollhouse: false, tablet: INITIAL_TABLET, pending: null, ready });
     return true;

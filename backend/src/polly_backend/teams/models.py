@@ -58,6 +58,10 @@ class ProposedMember(BaseModel):
     title: str = ""
     harness: str = "claude-code"
     instructions: str = ""
+    # Where the person works: "" for the HQ, or the id of a studio kind ("media-studio",
+    # "ui-studio") whose tools the work needs. They sit on the team's floor in that studio's
+    # tower. The Lead always works in the HQ.
+    studio: str = ""
 
 
 class ProposalDraft(BaseModel):
@@ -95,6 +99,8 @@ class TeamPerson(BaseModel):
     name: str
     role: Literal["lead", "member"]
     title: str = ""
+    # "" for the HQ, else the studio kind whose tower the person sits in (see ProposedMember).
+    studio: str = ""
 
 
 class Team(BaseModel):

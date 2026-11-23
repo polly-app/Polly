@@ -87,7 +87,10 @@ export type Building = {
   /** The plates bottom to top. A department tower has one, for every level. */
   plates: readonly Plate[];
   grid: FacadeGrid;
-  /** The highest level the lift serves. */
+  /**
+   * The storeys above the lobby: 25 office storeys in the HQ (with its two named floors over them),
+   * 1 to 4 in a tower. Floors past them are drawn in one of these storeys (see officeLevels.ts).
+   */
   maxLevel: number;
   /** The department's look over the theme, or null (the theme's own palette). */
   look: InteriorLook | null;
@@ -108,7 +111,7 @@ export const HQ_BUILDING: Building = {
   lot: LOTS[0],
   plates: PLATES,
   grid: HQ_GRID,
-  maxLevel: 27,
+  maxLevel: 25,
   look: null,
   special: true,
   deptId: null,
@@ -293,3 +296,42 @@ export function inHq<T>(fn: () => T): T {
     current = prev;
   }
 }
+
+// --- The floors that exist -------------------------------------------------------------------
+
+/**
+ * The floors above the lobby that exist in each building now, lowest first: in the HQ the office
+ * floors (the desk store sets them), in a tower its residents' floors and the floors of the teams
+ * with members there (the department layer sets them). Floors have no top: see officeLevels.ts.
+ */
+const floorLists = new Map<string, readonly number[]>();
+
+export function setFloorList(buildingId: string, levels: readonly number[]): void {
+  floorLists.set(buildingId, [...new Set(levels)].filter((l) => Number.isInteger(l) && l >= 1).sort((a, b) => a - b));
+}
+
+/** The floors of `b` above the lobby, lowest first: what was set, else floor 1 of the HQ or every storey of a tower. */
+export function floorList(b: Building = current): readonly number[] {
+  const set = floorLists.get(b.id);
+  if (set && set.length > 0) return set;
+  return isHq(b) ? [1] : Array.from({ length: b.maxLevel }, (_, i) => i + 1);
+}
+
+/**
+ * The number a floor shows (the lift's counter and buttons, the directory): its place among the
+ * floors that exist, counted from 1, so the numbers have no gaps however the levels are spread.
+ */
+export function floorNumber(level: number, b: Building = current): number {
+  const list = floorList(b);
+  const i = list.indexOf(level);
+  if (i >= 0) return i + 1;
+  // A floor that is not listed (yet): after the listed ones below it.
+  return list.filter((l) => l < level).length + 1;
+}
+
+/**
+ * Whether `level` can be a floor at all: the lobby (0) and any level above it. In the HQ that
+ * takes in the two named floors (26 and 27) and office levels without end; in a tower, studio
+ * and team floors without end. Floors have no top (officeLevels.ts).
+ */
+export const hasLevel = (level: number): boolean => Number.isInteger(level) && level >= 0;

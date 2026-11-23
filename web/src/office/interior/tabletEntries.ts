@@ -1,14 +1,16 @@
 // The floors the tablet lists, highest first: the CEO office (27), the Amenity floor (26) when it
-// is listed, the office floors `top .. 1` and the lobby (0). Pure: no React, Three.js or DOM.
+// is listed, the office floors that exist (highest first, past 25 too) and the lobby (0). Pure: no
+// React, Three.js or DOM.
 
 import { amenityListed } from "./amenity";
-import { MAX_LEVEL } from "./dimensions";
+import { currentBuilding, isHq } from "./building";
+import { isOfficeLevel, officeOrdinal } from "./officeLevels";
 import { AMENITY_LEVEL, CEO_LEVEL } from "./specialFloors";
 
 export type TabletEntry = {
   level: number;
   label: string;
-  /** The Floor_Key as shown on the button: "P" (27), "F" (26), the digit for levels 0 to 9, else null. */
+  /** The Floor_Key as shown on the button: "P" (27), "F" (26), the digit for floors numbered 0 to 9, else null. */
   key: string | null;
   /** The New badge. Never set on the special floors. */
   isNew: boolean;
@@ -17,31 +19,39 @@ export type TabletEntry = {
   name: string;
 };
 
-const isOfficeLevel = (level: number) => Number.isInteger(level) && level >= 1 && level <= MAX_LEVEL;
-
 /**
- * The levels of the list, highest first. The Amenity floor is listed while the setting is on, or
- * while the player is on it (so the player can always see where they are). The list always
- * reaches `current` when it is an office floor, even if `top` is below it.
+ * The levels of the list, highest first. `floors` are the office floors that exist (any order).
+ * The Amenity floor is listed while the setting is on, or while the player is on it (so the
+ * player can always see where they are). The list always holds `current` when it is an office
+ * floor, even if nobody sits there.
  */
-export function entryLevels(top: number, amenitySetting: boolean, current: number): number[] {
-  const topLevel = Number.isInteger(top) ? Math.min(Math.max(top, 0), MAX_LEVEL) : 0;
-  const highest = Math.max(topLevel, isOfficeLevel(current) ? current : 0);
+export function entryLevels(floors: readonly number[], amenitySetting: boolean, current: number): number[] {
+  const office = new Set(floors.filter(isOfficeLevel));
+  if (isOfficeLevel(current)) office.add(current);
   const levels: number[] = [CEO_LEVEL];
   if (amenityListed(amenitySetting, current)) levels.push(AMENITY_LEVEL);
-  for (let l = highest; l >= 0; l--) levels.push(l);
+  levels.push(...[...office].sort((a, b) => officeOrdinal(b) - officeOrdinal(a)));
+  levels.push(0);
   return levels;
 }
 
-function keyOf(level: number): string | null {
-  if (level === CEO_LEVEL) return "P";
-  if (level === AMENITY_LEVEL) return "F";
-  return level >= 0 && level <= 9 ? String(level) : null;
+/** The HQ's two named floors; a tower's levels 26 and 27 are ordinary floors. */
+const isNamed = (level: number) => isHq(currentBuilding()) && (level === CEO_LEVEL || level === AMENITY_LEVEL);
+
+/** The number a floor shows: its place among the list's floors above the lobby, counted from 1. */
+function numberer(levels: readonly number[]): (level: number) => number {
+  const up = levels.filter((l) => l > 0 && !isNamed(l)).sort((a, b) => officeOrdinal(a) - officeOrdinal(b));
+  return (level) => (level === 0 ? 0 : up.indexOf(level) + 1);
+}
+
+function keyOf(level: number, n: number): string | null {
+  if (isNamed(level)) return level === CEO_LEVEL ? "P" : "F";
+  return n <= 9 ? String(n) : null;
 }
 
 /** The tablet entries, highest first. `newFloors` is the set of levels with a New badge. */
 export function tabletEntries(
-  top: number,
+  floors: readonly number[],
   newFloors: readonly number[],
   current: number,
   labelOf: (level: number) => string,
@@ -50,13 +60,15 @@ export function tabletEntries(
   levels?: readonly number[],
 ): TabletEntry[] {
   const badges = new Set(newFloors);
-  return (levels ?? entryLevels(top, amenitySetting, current)).map((level) => {
+  const list = levels ?? entryLevels(floors, amenitySetting, current);
+  const numberOf = numberer(list);
+  return list.map((level) => {
     const label = labelOf(level);
-    const key = keyOf(level);
+    const key = keyOf(level, numberOf(level));
     const isNew = !levels && isOfficeLevel(level) && badges.has(level);
     const isCurrent = level === current;
-    const special = level === CEO_LEVEL || level === AMENITY_LEVEL;
-    const name = `${special ? label : `Floor ${level}, ${label}`}${special ? `, key ${key}` : ""}${isNew ? ", new" : ""}${isCurrent ? ", current floor" : ""}`;
+    const special = isNamed(level);
+    const name = `${special ? label : `Floor ${numberOf(level)}, ${label}`}${special ? `, key ${key}` : ""}${isNew ? ", new" : ""}${isCurrent ? ", current floor" : ""}`;
     return { level, label, key, isNew, current: isCurrent, name };
   });
 }

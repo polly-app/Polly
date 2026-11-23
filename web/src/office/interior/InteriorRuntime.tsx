@@ -259,9 +259,11 @@ export function InteriorRuntime() {
       glass.value = step.open;
       approachStore.set(step.show);
       // Once this lobby is shut and hidden, the interior may move to the building now near (or
-      // back to the HQ): the old lobby unmounts, the new one mounts hidden and warms.
+      // back to the HQ): the old lobby unmounts, the new one mounts hidden and warms. Not while a
+      // floor of this building is being got ready (the map's teleport, which may start right at
+      // another tower's door).
       const gone = !isHq(building) && !towers.includes(building);
-      if (gone || (!near.current && !step.show && step.open === 0 && !towerVisit.get().busy)) {
+      if (gone || (!near.current && !step.show && step.open === 0 && !towerVisit.get().busy && state.pending === null)) {
         const next = gone ? HQ_BUILDING : outdoorBuilding(towers, x, y, z);
         if (next !== building && interiorStore.setBuilding(next)) {
           near.current = false;

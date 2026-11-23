@@ -1,6 +1,7 @@
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
-import { activeFloors, assignDesks, deskLevel, EMPTY_DESK_STATE, pinLevelFor, topFloor, type DeskState } from "../assignment";
+import { activeFloors, assignDesks, deskLevel, EMPTY_DESK_STATE, pinLevelFor, type DeskState } from "../assignment";
+import { isOfficeLevel } from "../officeLevels";
 import type { AgentSpec, OfficeDepartment } from "../roster";
 import { specialLayout } from "../specialLayout";
 import type { Desk, DeskId, FloorLayout } from "../types";
@@ -26,9 +27,9 @@ function officeLayout(level: number, count: number): FloorLayout {
   return { level, seed: 0, zones: [], furniture: [], desks, walkable: { blockers: [], extensions: [] }, liftLobby: { x0: 0, z0: 0, x1: 1, z1: 1 } };
 }
 
-/** Layouts that vary with the seed on levels 1 to 25 and are the real special layouts above that. */
+/** Layouts that vary with the seed on the office levels and are the real special layouts on 26 and 27. */
 const layoutOfSeed = (seed: number) => (level: number) =>
-  level >= 26 ? specialLayout(level as 26 | 27) : officeLayout(level, 8 + ((seed + level) % 5));
+  level === 26 || level === 27 ? specialLayout(level) : officeLayout(level, 8 + ((seed + level) % 5));
 
 const agent = (i: number, department: OfficeDepartment): AgentSpec => ({
   id: `a${i}`,
@@ -46,7 +47,7 @@ const op: fc.Arbitrary<Op> = fc.oneof(
 );
 
 describe("special floors and desks", () => {
-  it("never assigns a desk, a badge or a floor above level 25, whatever the roster does", () => {
+  it("never assigns a desk, a badge or a floor on the named floors, whatever the roster does", () => {
     fc.assert(
       fc.property(fc.array(op, { maxLength: 80 }), fc.integer({ min: -2, max: 30 }), (ops, pinRaw) => {
         let roster: AgentSpec[] = [];
@@ -62,26 +63,26 @@ describe("special floors and desks", () => {
           for (const id of Object.values(state.assignment)) {
             const level = deskLevel(id);
             expect(level).not.toBeNull();
-            expect(level!).toBeGreaterThanOrEqual(1);
-            expect(level!).toBeLessThanOrEqual(25);
+            expect(isOfficeLevel(level!)).toBe(true);
           }
           expect(new Set(Object.values(state.assignment)).size).toBe(Object.keys(state.assignment).length);
-          for (const l of state.newFloors) expect(l >= 1 && l <= 25).toBe(true);
+          for (const l of state.newFloors) expect(isOfficeLevel(l)).toBe(true);
           const floors = activeFloors(state, pinRaw);
           expect(floors).not.toContain(26);
           expect(floors).not.toContain(27);
-          expect(floors).toEqual(Array.from({ length: floors.length }, (_, i) => i + 1));
-          expect(topFloor(state.assignment)).toBeLessThanOrEqual(25);
+          // Floor 1, the floors someone sits on, and the player's floor: nothing else.
+          const seated = new Set(Object.values(state.assignment).map((id) => deskLevel(id)!));
+          for (const l of floors) expect(l === 1 || seated.has(l) || l === pinLevelFor(pinRaw)).toBe(true);
         }
       }),
       { numRuns: 100 },
     );
   });
 
-  it("maps levels to pins: the level itself for 1 to 25, else 0", () => {
+  it("maps levels to pins: the level itself for an office level, else 0", () => {
     fc.assert(
       fc.property(fc.integer({ min: -5, max: 40 }), (level) => {
-        expect(pinLevelFor(level)).toBe(level >= 1 && level <= 25 ? level : 0);
+        expect(pinLevelFor(level)).toBe(level >= 1 && level !== 26 && level !== 27 ? level : 0);
       }),
       { numRuns: 100 },
     );
@@ -94,21 +95,32 @@ describe("special floors and desks", () => {
     const hostile = (level: number) => officeLayout(level, 8); // gives desks to 26 and 27 too
     const prev: DeskState = { assignment: { a0: "L26-D00" as DeskId, a1: "L27-D01" as DeskId }, newFloors: [26, 27, 3] };
     const next = assignDesks(prev, [agent(0, "support"), agent(1, "inbox")], hostile, 27);
-    for (const id of Object.values(next.assignment)) expect(deskLevel(id)).toBeLessThanOrEqual(25);
+    for (const id of Object.values(next.assignment)) expect(isOfficeLevel(deskLevel(id)!)).toBe(true);
     expect(next.newFloors).not.toContain(26);
     expect(next.newFloors).not.toContain(27);
-    expect(activeFloors(next, 27)).toEqual([1, 2]);
+    // Both fit on floor 1; floor 3's badge goes with the floor (nobody sits there).
+    expect(activeFloors(next, 27)).toEqual([1]);
+    expect(next.newFloors).toEqual([]);
   });
 
-  it("fills floors 1 and 2, then opens the next one and marks it new", () => {
-    const nine = Array.from({ length: 9 }, (_, i) => agent(i, DEPARTMENTS[i % 5]));
-    const some = assignDesks(EMPTY_DESK_STATE, nine, (l) => officeLayout(l, 8), 0);
-    // Floor 2 is there from the start: the ninth agent sits there and nothing is new.
-    expect(topFloor(some.assignment)).toBe(2);
+  it("fills floor 1, then opens the lowest free level and marks it new", () => {
+    const eight = Array.from({ length: 8 }, (_, i) => agent(i, DEPARTMENTS[i % 5]));
+    const some = assignDesks(EMPTY_DESK_STATE, eight, (l) => officeLayout(l, 8), 0);
+    expect(activeFloors(some, 0)).toEqual([1]);
     expect(some.newFloors).toEqual([]);
     const roster = Array.from({ length: 17 }, (_, i) => agent(i, DEPARTMENTS[i % 5]));
     const state = assignDesks(EMPTY_DESK_STATE, roster, (l) => officeLayout(l, 8), 0);
-    expect(topFloor(state.assignment)).toBe(3);
-    expect(state.newFloors).toEqual([3]);
+    expect(activeFloors(state, 0)).toEqual([1, 2, 3]);
+    expect(state.newFloors).toEqual([2, 3]);
+  });
+
+  it("has no top floor: past 25 the next office floor is 28, and team floors are skipped", () => {
+    const roster = Array.from({ length: 8 * 25 + 1 }, (_, i) => agent(i, "support"));
+    const state = assignDesks(EMPTY_DESK_STATE, roster, (l) => officeLayout(l, 8), 0);
+    expect(activeFloors(state, 0).at(-1)).toBe(28);
+    // A team's floor is nobody else's: the next agent skips it.
+    const team = { t0: "L2-D00" as DeskId };
+    const withTeam = assignDesks(EMPTY_DESK_STATE, [{ ...agent(900, "support"), id: "t0" }, ...roster.slice(0, 9)], (l) => officeLayout(l, 8), 0, team);
+    expect(new Set(Object.entries(withTeam.assignment).filter(([id]) => id !== "t0").map(([, d]) => deskLevel(d)))).toEqual(new Set([1, 3]));
   });
 });

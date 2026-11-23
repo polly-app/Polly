@@ -9,6 +9,7 @@ import { onBackendConfig } from "../hub/connection";
 import { type ComputerApi, computerApi, sayWhy } from "./computerApi";
 import { type ComputersState, EMPTY_COMPUTERS, loginToOpen, mergeComputer, reduce, without } from "./computerState";
 import type { PaneButton } from "./controlState";
+import type { HandbackOutcome } from "./types";
 
 let state: ComputersState = EMPTY_COMPUTERS;
 const listeners = new Set<() => void>();
@@ -85,12 +86,19 @@ export const computerStore = {
       if (api === using && state.link === "backend") set({ ...state, failed: { ...state.failed, [agentId]: sayWhy(error) } });
     }
   },
-  /** Runs one of the pane's buttons against the backend. */
-  async press(agentId: string, button: Exclude<PaneButton, "settings">): Promise<void> {
+  /** Runs one of the pane's buttons against the backend. Hand back carries how it ended. */
+  async press(agentId: string, button: Exclude<PaneButton, "settings">, ending?: { outcome: HandbackOutcome; note?: string }): Promise<void> {
     const using = api;
     if (!using || state.busy[agentId]) return;
     set({ ...state, busy: { ...state.busy, [agentId]: button }, failed: without(state.failed, agentId) });
-    const call = { start: using.start, retry: using.start, stop: using.stop, takeover: using.takeover, handback: using.handback, delete: using.remove }[button];
+    const call = {
+      start: using.start,
+      retry: using.start,
+      stop: using.stop,
+      takeover: using.takeover,
+      handback: (id: string) => using.handback(id, ending?.outcome, ending?.note),
+      delete: using.remove,
+    }[button];
     try {
       const computer = await call(agentId);
       if (api === using) set({ ...state, computers: { ...state.computers, [agentId]: mergeComputer(state.computers[agentId], computer) } });

@@ -7,6 +7,8 @@ import { AppAskBody } from "../apps/AppAsk";
 import { isAppAskId } from "../apps/types";
 import { DeptAskBody } from "../departments/DeptAskBody";
 import { isDeptAskId } from "../departments/types";
+import { isVaultAskId } from "../vault/types";
+import { VaultAskBody } from "../vault/VaultAsk";
 import { selectedNeed } from "./actions";
 import { useAgentAvatars } from "./avatars";
 import type { Approval } from "./contract";
@@ -40,6 +42,8 @@ function Question({ need, selected }: { need: Approval; selected: boolean }) {
   );
 }
 
+const isComputerAsk = (need: Approval): boolean => need.computerLogin === true;
+
 export function NeedsYouTab() {
   const { data } = useHub();
   const ui = useHubUi();
@@ -66,11 +70,13 @@ export function NeedsYouTab() {
               <header>
                 {agent && <Face avatar={avatarOf(agent)} size="sm" />}
                 <span className="hub-need-who">{agent?.name ?? "An agent"}</span>
-                <span className="hub-need-kind">{need.kind === "question" ? "asks" : "wants approval"}</span>
+                <span className="hub-need-kind">{need.kind === "question" ? "asks" : isVaultAskId(need.id) ? "asks for a key" : isComputerAsk(need) ? "needs you on its computer" : "wants approval"}</span>
               </header>
               <h3>{need.title}</h3>
-              {need.detail && !isAppAskId(need.id) && !isDeptAskId(need.id) && <p>{need.detail}</p>}
-              {isDeptAskId(need.id) ? (
+              {need.detail && !isAppAskId(need.id) && !isDeptAskId(need.id) && !isVaultAskId(need.id) && <p>{need.detail}</p>}
+              {isVaultAskId(need.id) ? (
+                <VaultAskBody need={need} selected={selected} />
+              ) : isDeptAskId(need.id) ? (
                 <DeptAskBody need={need} selected={selected} optionIndex={ui.optionIndex} />
               ) : isAppAskId(need.id) ? (
                 <AppAskBody need={need} selected={selected} optionIndex={ui.optionIndex} />

@@ -252,10 +252,13 @@ class DepartmentSettings(BaseModel):
 
 
 class ExtraResident(BaseModel):
-    """A resident hired into a building on top of its kind's own, with the spec it works by."""
+    """A resident hired into a building on top of its kind's own, with the spec it works by.
+    With a `teamId`, a team member whose work needs the studio: it sits on the team's floor in
+    the tower and leaves with the team."""
 
     agentId: str
     spec: ResidentSpec
+    teamId: str = ""
 
 
 class Department(BaseModel):

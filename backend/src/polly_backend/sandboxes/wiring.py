@@ -22,11 +22,12 @@ from ..agents.manager import AgentManager
 from ..agents.models import AgentRecord, Approval, Decide
 from ..agents.store import default_data_dir
 from ..config import Settings
-from . import mcp_server, routes, stream
+from . import mcp_server, preamble, routes, stream
 from . import settings as computer_settings
 from .service import ComputerService
 from .settings import Providers, SandboxSettings
 from .store import ComputerStore
+from .vault import KeychainValues, MemoryValues, Vault
 
 log = logging.getLogger("polly.computers")
 
@@ -73,6 +74,9 @@ def mcp_config(agent_id: str, token: str, base_url: str | None = None) -> dict:
 
 
 def _tool_servers(record: AgentRecord, token: str) -> list[Any]:
+    # "Its own computer" off in the agent's profile: no computer tools at all.
+    if not record.access.cloud:
+        return []
     config = mcp_config(record.id, token)
     return [
         schema.McpServerStdio(
@@ -93,6 +97,11 @@ def _auto_approve(record: AgentRecord, approval: Approval) -> str | None:
 
 
 def _resolve(svc: ComputerService, approval_id: str, body: Decide) -> bool:
+    if svc.vault is not None and approval_id in svc.vault.asks:
+        # "Add key" is answered in the page's key sheet (the value never goes through here).
+        if (body.option_id or body.decision) in ("decline", "reject", "reject_once"):
+            svc.vault.decline(approval_id)
+        return True
     return svc.resolve_login(approval_id, body.option_id or body.decision)
 
 
@@ -104,6 +113,8 @@ async def _follow_removals(manager: AgentManager, svc: ComputerService) -> None:
             if event.get("type") == "agent.removed":
                 agent_id = event.get("agentId") or event.get("id")
                 if isinstance(agent_id, str):
+                    if svc.vault is not None:
+                        svc.vault.forget_agent(agent_id)
                     try:
                         await svc.forget(agent_id)
                     except Exception:
@@ -139,12 +150,26 @@ def install(
         set_needs_you=lambda agent_id, on: _needs_you(manager, agent_id, on),
     )
 
-    app.include_router(routes.make_router(svc, require_token))
+    # The pretend computers keep their Vault in memory: nothing pretend goes into the Keychain.
+    vault = Vault(
+        root,
+        MemoryValues() if providers.settings.fake else KeychainValues(),
+        manager.hub.publish,
+        home=lambda: svc.home,
+        agent_name=lambda agent_id: _name(manager, agent_id),
+        set_needs_you=lambda agent_id, on: _needs_you(manager, agent_id, on),
+    )
+    vault.secrets = svc
+    svc.vault = vault
+
+    app.include_router(routes.make_router(svc, require_token, vault))
     app.include_router(computer_settings.build_router(providers, require_token, svc.key_changed))
     stream.mount(app, svc, token)
     manager.mcp_providers.append(lambda record: _tool_servers(record, token))
+    manager.preamble_parts.append(preamble.part)
     manager.auto_approvers.append(_auto_approve)
     manager.approval_sources.append(svc.pending_asks)
+    manager.approval_sources.append(vault.pending_asks)
     manager.approval_resolvers.append(lambda approval_id, body: _resolve(svc, approval_id, body))
 
     # Run alongside the app's own lifespan, without `main.py` having to know.

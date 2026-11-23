@@ -8,3 +8,10 @@ export type LiveAgent = { level: number; brain: { readonly pose: Pose } };
 
 /** Agent id to its floor and brain, for agents on mounted floors only. */
 export const liveAgents = new Map<string, LiveAgent>();
+
+/**
+ * The same for the residents of the department tower the player is in (departments/interior/
+ * DeptFloor.tsx), in the tower's frame. Kept apart from `liveAgents`, whose levels and poses the
+ * HQ map reads as the HQ's.
+ */
+export const towerAgents = new Map<string, LiveAgent>();

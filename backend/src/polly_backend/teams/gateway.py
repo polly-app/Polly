@@ -8,6 +8,23 @@ from typing import Protocol
 from .models import AgentRecord, AgentState
 
 
+class StudioSeats(Protocol):
+    """The office's studios, as a team uses them: a member whose work needs a studio's tools
+    sits on the team's floor in that studio's tower and works with its tools there."""
+
+    def studio_name(self, kind_id: str) -> str | None:
+        """The studio's name ("Media Studio") when one of this kind is in the office, else None."""
+        ...
+
+    def know_how(self, kind_id: str) -> str:
+        """How the studio works, for the instructions of the member who joins it."""
+        ...
+
+    def seat(self, kind_id: str, agent_id: str, name: str, title: str, team_id: str) -> None:
+        """Gives the agent the studio's tools and a place on the team's floor in its tower."""
+        ...
+
+
 class AgentGateway(Protocol):
     async def create_agent(self, record: AgentRecord) -> AgentRecord:
         """Adds an agent (and announces `agent.created`). The record's id may be empty."""

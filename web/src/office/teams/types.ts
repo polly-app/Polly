@@ -12,7 +12,14 @@ export const USER = "user";
 /** A team has one Lead and at most this many members. */
 export const MAX_MEMBERS = 6;
 
-export type ProposedMember = { name: string; role: MemberRole; title: string; harness: string; instructions: string };
+/**
+ * Where a person works: "" for the HQ, or the kind of a studio ("media-studio", "ui-studio")
+ * whose tools the work needs. They sit on the team's floor in that studio's tower. The Lead
+ * always works in the HQ.
+ */
+export type StudioPlace = string;
+
+export type ProposedMember = { name: string; role: MemberRole; title: string; harness: string; instructions: string; studio?: StudioPlace };
 
 export type Proposal = {
   id: string;
@@ -28,7 +35,7 @@ export type Proposal = {
 
 export type ProposalEdit = Partial<Pick<Proposal, "goal" | "name" | "members" | "deliverables" | "signoffs">>;
 
-export type TeamPerson = { id: string; name: string; role: MemberRole; title: string };
+export type TeamPerson = { id: string; name: string; role: MemberRole; title: string; studio?: StudioPlace };
 
 export type Team = {
   id: string;
@@ -38,7 +45,7 @@ export type Team = {
   floor: number;
   leadId: string;
   memberIds: string[];
-  /** The Lead first: a person's position here is their desk index on the floor. */
+  /** The Lead first. Those in the HQ sit at its desks in this order; studio people in their tower. */
   people: TeamPerson[];
   deliverables: string[];
   signoffs: string[];

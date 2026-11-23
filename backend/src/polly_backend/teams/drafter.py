@@ -10,6 +10,7 @@ from .models import MAX_MEMBERS, Proposal, ProposalDraft, ProposedMember
 ROLES: list[tuple[str, tuple[str, ...]]] = [
     ("Researcher", ("research", "find", "compare", "investigate", "analy", "study", "survey")),
     ("Designer", ("design", "landing", "brand", "logo", "mockup", "layout", "visual")),
+    ("Video maker", ("video", "clip", "trailer", "animation", "poster", "podcast", "audio")),
     ("Engineer", ("build", "code", "implement", "app", "api", "fix", "site", "page", "script")),
     ("Writer", ("write", "copy", "blog", "docs", "content", "email", "draft", "article")),
     ("Marketer", ("market", "launch", "campaign", "social", "announce", "promot")),
@@ -17,6 +18,8 @@ ROLES: list[tuple[str, tuple[str, ...]]] = [
     ("Reviewer", ("test", "qa", "verify", "review", "check", "audit")),
 ]
 FALLBACK_TITLES = ("Researcher", "Builder", "Reviewer")
+# The studio whose tools a drafted title needs. Cleared when the office has no such studio.
+STUDIO_OF = {"Designer": "ui-studio", "Video maker": "media-studio"}
 
 # Words that mean something leaves the building or cannot be undone: the user signs off first.
 SIGNOFFS: list[tuple[tuple[str, ...], str]] = [
@@ -95,7 +98,14 @@ def draft(
         pool = _free(MEMBER_NAMES, taken)
         members = [ProposedMember(name=lead, role="lead", title="Team Lead", harness=harness)]
         for i, title in enumerate(titles_for(goal)):
-            members.append(ProposedMember(name=pool[i % len(pool)], title=title, harness=harness))
+            members.append(
+                ProposedMember(
+                    name=pool[i % len(pool)],
+                    title=title,
+                    harness=harness,
+                    studio=STUDIO_OF.get(title, ""),
+                )
+            )
     return Proposal(
         goal=goal,
         name=(body.name or "").strip() or team_name(goal),
@@ -120,6 +130,8 @@ def problems(p: Proposal) -> list[str]:
         out.append("A team needs at least one member besides the Lead.")
     if len(others) > MAX_MEMBERS:
         out.append(f"A team has at most {MAX_MEMBERS} members besides the Lead.")
+    if any(m.studio for m in leads):
+        out.append("The Lead works in the HQ, not in a studio.")
     names = [m.name.strip().lower() for m in p.members]
     if any(not n for n in names):
         out.append("Everyone on the team needs a name.")

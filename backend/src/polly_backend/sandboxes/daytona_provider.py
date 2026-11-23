@@ -4,11 +4,12 @@ Names checked against SDK 0.232 (see the design's "Confirmed in implementation")
 handed to `DaytonaConfig` and stays inside the client: it is never logged, never put in an
 error message and never sent into a sandbox."""
 
-import asyncio
 import base64
 import contextlib
+import json
+import re
+import secrets as random_names
 import shlex
-import time
 from collections.abc import Awaitable, Callable
 from functools import wraps
 from pathlib import Path
@@ -28,11 +29,15 @@ from daytona import (
     ListSandboxesQuery,
     ScreenshotOptions,
 )
+from daytona.common.secret import CreateSecretParams, UpdateSecretParams
 
 from .provider import (
     ExecResult,
+    FieldKind,
     Frame,
     InputEvent,
+    Location,
+    NavTarget,
     Network,
     PageNode,
     PageSnapshot,
@@ -40,6 +45,7 @@ from .provider import (
     SandboxInfo,
     SandboxNotFound,
     SandboxState,
+    Tab,
 )
 
 # Seconds allowed for the slow calls.
@@ -50,20 +56,71 @@ STOP_TIMEOUT = 60
 LIVE_QUALITY, SHOT_QUALITY = 55, 80
 MAX_FRAME_WIDTH = 1280
 MAX_NODES = 250
-# Seconds `browser_open` waits for the page to load.
-PAGE_WAIT = 15
-BROWSERS = ("chromium", "chromium-browser", "google-chrome", "google-chrome-stable", "firefox")
-# Roles worth showing the agent. Everything else in the tree is layout.
-_ROLES = {
-    "link", "push button", "button", "toggle button", "entry", "text", "password text",
-    "check box", "radio button", "combo box", "menu item", "heading", "list item", "page tab",
-    "document web", "paragraph", "label", "static",
-}  # fmt: skip
-_FIELD_ROLES = {"entry", "text", "password text", "combo box"}
-# How the browser names itself on the accessibility bus.
-_BROWSER_APPS = ("chromium", "chrome", "firefox")
-# The window's own title-bar buttons, not part of the page.
-_WINDOW_BUTTONS = {"Minimize", "Maximize", "Restore", "Close"}
+# Polly's browser helper (Chromium with a debugging port, driven by agent-browser).
+_HELPER = (Path(__file__).parent / "browser_helper.sh").read_bytes()
+HELPER_PATH = "/home/daytona/.polly/bin/pb"
+_FIELD_ROLES = {"textbox", "searchbox", "combobox", "spinbutton"}
+# A field whose label says it holds a secret is marked for the agent; the real check reads the
+# field's own type before anything is typed.
+_SECRET_NAME = re.compile(
+    r"pass(word|code|phrase)|\bpin\b|one.?time|verification code|cvc|cvv", re.IGNORECASE
+)
+_REF = re.compile(r"\[(?:[^\]]*?, )?ref=(e\d+)[^\]]*\](?::\s*(.*))?$")
+# Where the page sits on the screen: window position, outer and inner size, pixel ratio.
+_WINDOW_JS = (
+    "JSON.stringify([screenX,screenY,outerWidth,outerHeight,innerWidth,innerHeight,"
+    "devicePixelRatio])"
+)
+
+
+def _json_line(out: str) -> dict | None:
+    """agent-browser's JSON reply: the last line that parses (warnings may come first)."""
+    for line in reversed(out.splitlines()):
+        line = line.strip()
+        if line.startswith("{"):
+            try:
+                value = json.loads(line)
+            except ValueError:
+                continue
+            if isinstance(value, dict):
+                return value
+    return None
+
+
+def _helper_error(out: str) -> str:
+    said = next((ln.split("polly:", 1)[1].strip() for ln in out.splitlines() if "polly:" in ln), "")
+    return f"The browser could not start: {said}." if said else "The browser could not start."
+
+
+def _browser_error(text: str) -> str:
+    text = " ".join(text.split())[:240]
+    if text.lower().startswith("unknown ref"):
+        return "That ref is not on the page any more. Take a new browser_snapshot and use a ref from it."
+    return f"The browser said: {text}" if text else "The browser could not do that."
+
+
+def _ordered_refs(text: str, refs: dict) -> list[str]:
+    """Refs in the order the page shows them (the outline), then any the outline left out."""
+    seen: list[str] = []
+    for line in text.splitlines():
+        match = _REF.search(line)
+        if match and match.group(1) in refs and match.group(1) not in seen:
+            seen.append(match.group(1))
+    rest = sorted(
+        (r for r in refs if r not in seen), key=lambda r: int(r[1:]) if r[1:].isdigit() else 0
+    )
+    return (seen + rest)[:MAX_NODES]
+
+
+def _values(text: str) -> dict[str, str]:
+    """What is typed in each field, from the outline ("textbox "Email" [ref=e4]: ada@...")."""
+    found = {}
+    for line in text.splitlines():
+        match = _REF.search(line)
+        if match and match.group(2):
+            found[match.group(1)] = match.group(2).strip()[:200]
+    return found
+
 
 _STATES: dict[str, SandboxState] = {
     "started": "started",
@@ -132,7 +189,8 @@ class DaytonaProvider:
         self._desktop: set[str] = set()
         self._size: dict[str, tuple[int, int]] = {}
         self._nodes: dict[str, dict[str, PageNode]] = {}
-        self._bounds: dict[str, dict[str, tuple[int, int]]] = {}
+        # Sandboxes where this process has put the browser helper and started the browser.
+        self._helper: set[str] = set()
         self._browser = browser
 
     def _daytona(self) -> AsyncDaytona:
@@ -150,9 +208,10 @@ class DaytonaProvider:
         return sb
 
     def _forget(self, sandbox_id: str) -> None:
-        for cache in (self._boxes, self._size, self._nodes, self._bounds):
+        for cache in (self._boxes, self._size, self._nodes):
             cache.pop(sandbox_id, None)
         self._desktop.discard(sandbox_id)
+        self._helper.discard(sandbox_id)
 
     @staticmethod
     def _info(sb: Any) -> SandboxInfo:
@@ -174,6 +233,7 @@ class DaytonaProvider:
         snapshot: str,
         auto_stop_minutes: int,
         network: Network,
+        secrets: dict[str, str] | None = None,
     ) -> SandboxInfo:
         params = CreateSandboxFromSnapshotParams(
             snapshot=snapshot or None,
@@ -182,6 +242,7 @@ class DaytonaProvider:
             auto_stop_interval=max(1, auto_stop_minutes),
             public=False,
             domain_allow_list=",".join(network.allow_domains) or None,
+            secrets=dict(secrets) if secrets else None,
         )
         sb = await self._daytona().create(params, timeout=CREATE_TIMEOUT)
         self._boxes[sb.id] = sb
@@ -206,8 +267,9 @@ class DaytonaProvider:
     @_guard
     async def start(self, sandbox_id: str) -> SandboxInfo:
         sb = await self._sb(sandbox_id, fresh=True)
-        # The desktop does not survive a stop: it is started again on the next screen call.
+        # The desktop and the browser do not survive a stop: both start again when needed.
         self._desktop.discard(sandbox_id)
+        self._helper.discard(sandbox_id)
         state = self._info(sb).state
         if state == "error" and getattr(sb, "recoverable", False):
             await sb.recover(timeout=START_TIMEOUT)
@@ -220,6 +282,7 @@ class DaytonaProvider:
     async def stop(self, sandbox_id: str) -> None:
         sb = await self._sb(sandbox_id)
         self._desktop.discard(sandbox_id)
+        self._helper.discard(sandbox_id)
         await sb.stop(timeout=STOP_TIMEOUT)
 
     @_guard
@@ -264,136 +327,226 @@ class DaytonaProvider:
             self._desktop.add(sandbox_id)
         return sb
 
-    @_guard
-    async def browser_open(self, sandbox_id: str, url: str) -> None:
+    async def _with_browser(self, sandbox_id: str) -> Any:
+        """The sandbox with its desktop and Polly's browser helper in place. The helper starts
+        Chromium (with its debugging port on the sandbox's own 127.0.0.1) when it is not running,
+        so a browser that was closed comes back on the next call."""
         sb = await self._ready(sandbox_id)
-        names = " ".join(shlex.quote(b) for b in ((self._browser,) if self._browser else BROWSERS))
-        found = await sb.process.exec(f"command -v {names} | head -n 1", timeout=20)
-        binary = str(found.result or "").strip().splitlines()[0:1]
-        if not binary:
-            raise ProviderError(
-                "There is no browser on this computer. Use a snapshot that has Chromium "
-                "(POLLY_SANDBOX_SNAPSHOT), or name the browser command in POLLY_SANDBOX_BROWSER."
-            )
-        # The same profile folder every time, so sign-ins stay on the sandbox disk. A second
-        # launch hands the address to the browser that is already open.
-        # --no-sandbox: Chromium's own sandbox cannot start inside the container (the container is
-        # the boundary); --test-type hides the warning bar that flag brings. --disable-quic: the
-        # sandbox firewall drops QUIC, so pages would fail to load. Accessibility is forced on so
-        # `browser_snapshot` can read the page.
-        launch = (
-            'd=$(ls /tmp/.X11-unix 2>/dev/null | head -n 1); export DISPLAY=":${d#X}"; '
-            "export ACCESSIBILITY_ENABLED=1; "
-            f"nohup {shlex.quote(binary[0])} --no-first-run --no-default-browser-check "
-            "--force-renderer-accessibility --password-store=basic --no-sandbox --test-type "
-            "--disable-quic --start-maximized "
-            '--user-data-dir="$HOME/.polly-browser" '
-            f"{shlex.quote(url)} >/dev/null 2>&1 &"
-        )
-        await sb.process.exec(launch, timeout=30)
-        await self._wait_for_page(sb)
+        if sandbox_id not in self._helper:
+            await sb.fs.upload_file(_HELPER, HELPER_PATH)
+            env = f"POLLY_BROWSER={shlex.quote(self._browser)} " if self._browser else ""
+            done = await sb.process.exec(f"{env}sh {HELPER_PATH} up 2>&1", timeout=180)
+            if int(done.exit_code) != 0:
+                raise ProviderError(_helper_error(str(done.result or "")))
+            self._helper.add(sandbox_id)
+        return sb
 
-    async def _wait_for_page(self, sb: Any) -> None:
-        """Returns once the browser shows a page that has finished loading, or after
-        `PAGE_WAIT` seconds (a slow page is then read as far as it got)."""
-        end = time.monotonic() + PAGE_WAIT
-        while time.monotonic() < end:
-            await asyncio.sleep(0.8)
-            try:
-                found = await sb.computer_use.accessibility.find_nodes(
-                    scope="all", role="document web", limit=20
-                )
-            except DaytonaError:
-                continue
-            for node in found.matches or []:
-                states = {str(s).lower() for s in node.states or []}
-                box = node.bounds
-                if (
-                    node.name
-                    and "showing" in states
-                    and "busy" not in states
-                    and box is not None
-                    and (box.width or 0) > 0
-                ):
-                    return
+    async def _ab(
+        self,
+        sandbox_id: str,
+        *args: str,
+        timeout: int = 40,
+        fill_file: str = "",
+    ) -> Any:
+        """One agent-browser command through the helper; its `data`. Raises `ProviderError`
+        with agent-browser's own words when the command failed."""
+        sb = await self._with_browser(sandbox_id)
+        env = f"POLLY_FILL_FILE={shlex.quote(fill_file)} " if fill_file else ""
+        if self._browser:
+            env += f"POLLY_BROWSER={shlex.quote(self._browser)} "
+        # `--json` goes before a `--`: whatever follows `--` is typed literally.
+        parts = list(args)
+        cut = parts.index("--") if "--" in parts else len(parts)
+        line = shlex.join([*parts[:cut], "--json", *parts[cut:]])
+        done = await sb.process.exec(f"{env}sh {HELPER_PATH} {line} 2>&1", timeout=timeout)
+        out = str(done.result or "").strip()
+        reply = _json_line(out)
+        if reply is None:
+            if "polly:" in out:
+                # The helper's own failure (no browser, download blocked): start over next time.
+                self._helper.discard(sandbox_id)
+                raise ProviderError(_helper_error(out))
+            raise ProviderError("The browser did not answer. Try again.")
+        if not reply.get("success"):
+            raise ProviderError(_browser_error(str(reply.get("error") or "")))
+        return reply.get("data")
+
+    @_guard
+    async def browser_open(self, sandbox_id: str, url: str, new_tab: bool = False) -> None:
+        if new_tab:
+            await self._ab(sandbox_id, "tab", "new", url, timeout=60)
+        else:
+            await self._ab(sandbox_id, "open", url, timeout=60)
+        self._nodes.pop(sandbox_id, None)
 
     @_guard
     async def browser_snapshot(self, sandbox_id: str) -> PageSnapshot:
-        sb = await self._ready(sandbox_id)
-        # "focused" is whatever window has the focus, often the window manager: read the whole
-        # desktop and keep the browser's own part.
-        tree = await sb.computer_use.accessibility.get_tree(scope="all", max_depth=80)
-        wanted = (Path(self._browser).name.lower(),) if self._browser else _BROWSER_APPS
-        apps = [
-            child
-            for child in (tree.root.children if tree.root is not None else None) or []
-            if str(child.role or "").lower() == "application"
-            and any(w in str(child.name or "").lower() for w in wanted)
-        ]
+        data = await self._ab(sandbox_id, "snapshot", "-i")
+        data = data if isinstance(data, dict) else {}
+        text = str(data.get("snapshot") or "")
+        refs = data.get("refs") if isinstance(data.get("refs"), dict) else {}
+        values = _values(text)
         nodes: dict[str, PageNode] = {}
-        bounds: dict[str, tuple[int, int]] = {}
-        title = ""
-
-        def walk(node: Any) -> None:
-            nonlocal title
-            if node is None or len(nodes) >= MAX_NODES:
-                return
-            role = str(node.role or "").lower()
-            name = " ".join(str(node.name or "").split())[:160]
-            states = {str(s).lower() for s in node.states or []}
-            box = node.bounds
-            seen = box is not None and (box.width or 0) > 0 and (box.height or 0) > 0
-            if role == "frame" and name and not title:
-                title = name
-            # A text leaf that repeats its link's or heading's name adds nothing.
-            repeat = role == "static" and nodes and name == next(reversed(nodes.values())).name
-            if (
-                node.id
-                and seen
-                and "showing" in states
-                and role in _ROLES
-                and (name or role in _FIELD_ROLES)
-                and not repeat
-                and name not in _WINDOW_BUTTONS
-            ):
-                password = role == "password text" or "protected" in states
-                nodes[node.id] = PageNode(ref=node.id, role=role, name=name, password=password)
-                bounds[node.id] = (int(box.x + box.width / 2), int(box.y + box.height / 2))
-            for child in node.children or []:
-                walk(child)
-
-        for app in apps:
-            walk(app)
-        self._nodes[sandbox_id], self._bounds[sandbox_id] = nodes, bounds
-        if not apps:
-            title = "No browser window is open. Call browser_open first."
-        truncated = bool(tree.truncated) or len(nodes) >= MAX_NODES
+        for ref in _ordered_refs(text, refs):
+            item = refs.get(ref) or {}
+            role = str(item.get("role") or "")
+            name = " ".join(str(item.get("name") or "").split())[:160]
+            nodes[ref] = PageNode(
+                ref=ref,
+                role=role,
+                name=name,
+                value=values.get(ref, ""),
+                password=role in _FIELD_ROLES and bool(_SECRET_NAME.search(name)),
+            )
+        self._nodes[sandbox_id] = nodes
+        where = await self.location(sandbox_id)
+        tabs = await self.tabs(sandbox_id)
         return PageSnapshot(
-            title=title[:200], url="", nodes=list(nodes.values()), truncated=truncated
+            title=where.title if where else "",
+            url=where.url if where else str(data.get("origin") or ""),
+            nodes=list(nodes.values()),
+            truncated=len(nodes) >= MAX_NODES,
+            text=text,
+            tabs=tabs,
         )
 
     async def node(self, sandbox_id: str, ref: str) -> PageNode | None:
-        return self._nodes.get(sandbox_id, {}).get(ref)
+        return self._nodes.get(sandbox_id, {}).get(ref.lstrip("@"))
 
     @_guard
     async def click(self, sandbox_id: str, ref: str) -> None:
-        sb = await self._ready(sandbox_id)
-        try:
-            await sb.computer_use.accessibility.invoke_node(ref)
-        except DaytonaError:
-            # Not every node has an action of its own: click the middle of it instead.
-            at = self._bounds.get(sandbox_id, {}).get(ref)
-            if at is None:
-                raise
-            await sb.computer_use.mouse.click(at[0], at[1])
+        await self._ab(sandbox_id, "click", "@" + ref.lstrip("@"))
 
     @_guard
     async def type(self, sandbox_id: str, ref: str, text: str, enter: bool = False) -> None:
-        sb = await self._ready(sandbox_id)
-        await sb.computer_use.accessibility.focus_node(ref)
-        await sb.computer_use.keyboard.type(text)
+        await self._ab(sandbox_id, "fill", "@" + ref.lstrip("@"), "--", text)
         if enter:
-            await sb.computer_use.keyboard.press("enter")
+            await self._ab(sandbox_id, "press", "Enter")
+
+    @_guard
+    async def field_kind(self, sandbox_id: str, ref: str) -> FieldKind:
+        target = "@" + ref.lstrip("@")
+        node = await self.node(sandbox_id, ref)
+        if node is not None and node.role not in _FIELD_ROLES:
+            return "none"
+        kind = str(await self._attr(sandbox_id, target, "type") or "").lower()
+        auto = str(await self._attr(sandbox_id, target, "autocomplete") or "").lower()
+        if kind == "password" or "password" in auto:
+            return "password"
+        if "one-time-code" in auto:
+            return "code"
+        if auto.startswith("cc-") or " cc-" in auto:
+            return "card"
+        return "text"
+
+    async def _attr(self, sandbox_id: str, target: str, name: str) -> str | None:
+        data = await self._ab(sandbox_id, "get", "attr", target, name)
+        value = data.get("value") if isinstance(data, dict) else None
+        return value if isinstance(value, str) else None
+
+    @_guard
+    async def fill(self, sandbox_id: str, ref: str, value: str) -> None:
+        # The value goes into a file only this command reads (and deletes before it runs), not
+        # onto a command line.
+        path = f"/tmp/.polly-fill-{random_names.token_hex(8)}"
+        sb = await self._with_browser(sandbox_id)
+        await sb.fs.upload_file(value.encode(), path)
+        try:
+            await self._ab(sandbox_id, "fill", "@" + ref.lstrip("@"), fill_file=path)
+        finally:
+            with contextlib.suppress(Exception):
+                await sb.process.exec(f"rm -f {shlex.quote(path)}", timeout=10)
+
+    @_guard
+    async def go(self, sandbox_id: str, to: NavTarget) -> None:
+        try:
+            await self._ab(sandbox_id, to, timeout=45)
+        except ProviderError as e:
+            # The page moved on while agent-browser was still reading it: that is the point.
+            if "navigated" not in str(e).lower():
+                raise
+        self._nodes.pop(sandbox_id, None)
+
+    @_guard
+    async def press(self, sandbox_id: str, key: str) -> None:
+        await self._ab(sandbox_id, "press", key)
+
+    @_guard
+    async def scroll(self, sandbox_id: str, direction: str, amount: int) -> None:
+        await self._ab(sandbox_id, "scroll", direction, str(amount))
+
+    @_guard
+    async def tabs(self, sandbox_id: str) -> list[Tab]:
+        data = await self._ab(sandbox_id, "tab")
+        rows = data.get("tabs") if isinstance(data, dict) else None
+        return [
+            Tab(
+                id=str(t.get("tabId") or ""),
+                title=str(t.get("title") or "")[:200],
+                url=str(t.get("url") or "")[:500],
+                active=t.get("active") is True,
+            )
+            for t in rows or []
+            if isinstance(t, dict) and t.get("type", "page") == "page"
+        ]
+
+    @_guard
+    async def switch_tab(self, sandbox_id: str, tab_id: str) -> None:
+        await self._ab(sandbox_id, "tab", tab_id)
+        self._nodes.pop(sandbox_id, None)
+
+    @_guard
+    async def location(self, sandbox_id: str) -> Location | None:
+        if sandbox_id not in self._helper:
+            return None
+        url = await self._ab(sandbox_id, "get", "url")
+        title = await self._ab(sandbox_id, "get", "title")
+        return Location(
+            url=str((url or {}).get("url") or "")[:500],
+            title=str((title or {}).get("title") or "")[:200],
+        )
+
+    @_guard
+    async def point_of(self, sandbox_id: str, ref: str) -> tuple[int, int] | None:
+        try:
+            box = await self._ab(sandbox_id, "get", "box", "@" + ref.lstrip("@"))
+            frame = await self._ab(sandbox_id, "eval", _WINDOW_JS)
+        except ProviderError:
+            return None
+        try:
+            sx, sy, ow, oh, iw, ih, dpr = json.loads(str((frame or {}).get("result") or "[]"))
+            x = sx + (ow - iw) / 2 + (box["x"] + box["width"] / 2) * dpr
+            y = sy + (oh - ih) + (box["y"] + box["height"] / 2) * dpr
+        except (ValueError, TypeError, KeyError):
+            return None
+        return int(x), int(y)
+
+    # --- Secrets ---------------------------------------------------------------------------------
+
+    @_guard
+    async def put_secret(self, name: str, value: str, hosts: list[str]) -> None:
+        service = self._daytona().secret
+        found = await self._secret_id(name)
+        if found:
+            await service.update(found, UpdateSecretParams(value=value, hosts=hosts))
+        else:
+            await service.create(CreateSecretParams(name=name, value=value, hosts=hosts))
+
+    async def _secret_id(self, name: str) -> str | None:
+        page = await self._daytona().secret.list(name=name, limit=50)
+        return next((x.id for x in page.items if x.name == name), None)
+
+    @_guard
+    async def remove_secret(self, name: str) -> None:
+        found = await self._secret_id(name)
+        if found:
+            with contextlib.suppress(DaytonaNotFoundError):
+                await self._daytona().secret.delete(found)
+
+    @_guard
+    async def mount_secrets(self, sandbox_id: str, secrets_map: dict[str, str]) -> None:
+        sb = await self._sb(sandbox_id)
+        await sb.update_secrets(dict(secrets_map))
 
     # --- Screen and input ------------------------------------------------------------------------
 

@@ -7,7 +7,8 @@ binary message, so the page never holds a Daytona link or token. Before the firs
 whenever the size changes, a `{"type": "screen", width, height, mime}` message says what follows.
 
 The page sends `{"type": "input", ...}` (pointer, key, text, scroll), `{"type": "stay"}` (the
-user pressed Keep control) and `{"type": "resume"}`. Input is passed on only while the user
+user pressed Keep control), `{"type": "resume"}`, and from the address bar `{"type": "nav",
+"to": "back"|"forward"|"reload"}` and `{"type": "open", "url": ...}`. Input is passed on only while the user
 holds control; otherwise it is dropped here. Rates are capped: about 4 pictures a second while
 the user drives, fewer while watching, and none after a few quiet minutes (`paused`) so an open
 pane cannot keep a sandbox awake.
@@ -22,14 +23,17 @@ import time
 import zlib
 from collections import deque
 from collections.abc import AsyncIterator, Awaitable, Callable
+from urllib.parse import urlparse
 
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect, status
 
 from .provider import InputEvent
 from .service import ComputerError, ComputerService
 
-DRIVE_INTERVAL = 0.25
-WATCH_INTERVAL = 0.7
+DRIVE_INTERVAL = 0.15
+WATCH_INTERVAL = 0.5
+# While the user drives, the address bar is read again this often (seconds).
+PAGE_EVERY = 2.5
 # Seconds with no change on the screen, no input and no agent action before polling pauses.
 PAUSE_AFTER = 300.0
 MAX_FRAME_BYTES = 3_000_000
@@ -45,6 +49,17 @@ def _int(value: object, low: int, high: int) -> int:
         if isinstance(value, int | float) and not isinstance(value, bool)
         else low
     )
+
+
+def _web_address(text: str) -> str:
+    """What the user typed in the address bar as a full web address, or "" when it is not one."""
+    text = text.strip()[:2000]
+    if not text or any(c.isspace() for c in text):
+        return ""
+    if "://" not in text:
+        text = "https://" + text
+    parsed = urlparse(text)
+    return text if parsed.scheme in ("http", "https") and parsed.hostname else ""
 
 
 def parse_input(msg: dict) -> InputEvent | None:
@@ -85,6 +100,13 @@ async def bridge(
     """Runs until the page goes away or the computer stops running."""
     queue: deque[InputEvent] = deque()
     queued = asyncio.Event()
+    jobs: set[asyncio.Task] = set()
+
+    def later(coro: Awaitable[object]) -> None:
+        task = asyncio.ensure_future(coro)
+        jobs.add(task)
+        task.add_done_callback(jobs.discard)
+
     resume = asyncio.Event()
     resume.set()
     seen = {"at": time.monotonic()}
@@ -98,6 +120,15 @@ async def bridge(
             elif kind == "stay":
                 if service.control_of(agent_id) == "user":
                     service.touch(agent_id)
+            elif kind in ("nav", "open"):
+                if service.control_of(agent_id) != "user":
+                    continue
+                to = msg.get("to")
+                url = msg.get("url") if isinstance(msg.get("url"), str) else ""
+                if kind == "nav" and to in ("back", "forward", "reload"):
+                    later(service.user_navigate(agent_id, to=to))
+                elif kind == "open" and _web_address(url):
+                    later(service.user_navigate(agent_id, url=_web_address(url)))
             elif kind == "input":
                 event = parse_input(msg)
                 # Dropped unless the user holds control (the service checks again when it sends).
@@ -120,6 +151,7 @@ async def bridge(
         last: int | None = None
         shape: tuple[int, int, str] | None = None
         failures = 0
+        page_at = 0.0
         while True:
             if service.state_of(agent_id) != "running":
                 await send_json({"type": "ended", "state": service.state_of(agent_id)})
@@ -156,6 +188,10 @@ async def bridge(
                 await send_bytes(frame.data)
                 last, seen["at"] = mark, time.monotonic()
             driving = service.control_of(agent_id) == "user"
+            if driving and time.monotonic() - page_at > PAGE_EVERY:
+                # The user may have moved to another page: keep the address bar right.
+                page_at = time.monotonic()
+                later(service.read_page(agent_id))
             quiet = time.monotonic() - max(seen["at"], service.last_activity(agent_id))
             if quiet > pause_after and not driving:
                 resume.clear()
@@ -175,7 +211,7 @@ async def bridge(
         # The page leaving ends `read`; the computer stopping ends `frames`.
         await asyncio.wait({tasks[0], tasks[2]}, return_when=asyncio.FIRST_COMPLETED)
     finally:
-        for task in tasks:
+        for task in [*tasks, *jobs]:
             task.cancel()
         for task in tasks:
             with contextlib.suppress(asyncio.CancelledError, WebSocketDisconnect, RuntimeError):

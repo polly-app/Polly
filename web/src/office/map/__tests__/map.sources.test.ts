@@ -11,6 +11,10 @@ import { buildMap, dotOfAgent } from "../mapModel";
 import { moveFocus, parseNav } from "../mapNav";
 import { agentSpot, chiefIdOf, collectAgents, collectAsks, collectFloors, collectLive, collectSeats, collectTeams, sameLive } from "../mapSources";
 
+/** Office floors 1 to `n`, as the desk store reports them. */
+const upTo = (n: number): number[] => Array.from({ length: n }, (_, i) => i + 1);
+
+
 const agent = (id: string, patch: Partial<Agent> = {}): Agent => ({
   id,
   name: id,
@@ -80,7 +84,7 @@ describe("reading the stores", () => {
     const data = hub({ agents: [agent("chief", { role: "chief" }), agent("ava"), agent("nodesk")] });
     const all = collectAgents(data, [], EMPTY_TEAMS);
     const desk = layoutFor(1, 1000).desks[2];
-    const seats = collectSeats(all, { ava: desk.id, nodesk: "L99-D01" }, 1000, chiefIdOf(data));
+    const seats = collectSeats(all, { ava: desk.id, nodesk: "L1-D99" }, 1000, chiefIdOf(data));
     expect(seats.chief).toEqual({ level: 27, x: CHIEF_SEAT.x, z: CHIEF_SEAT.z });
     expect(seats.ava).toEqual({ level: 1, x: desk.seat[0], z: desk.seat[1] });
     expect(seats.nodesk).toBeUndefined();
@@ -119,7 +123,7 @@ describe("reading the stores", () => {
   it("lists the lobby, the office floors, the special floors, with a team's name on its floor", () => {
     const roster = DEMO_ROSTER;
     const assignment = Object.fromEntries(DEMO_ROSTER.map((a, i) => [a.id, `L1-D${String(i + 1).padStart(2, "0")}`]));
-    const floors = collectFloors(3, true, roster, assignment, teams({ teams: [team] }));
+    const floors = collectFloors(upTo(3), true, roster, assignment, teams({ teams: [team] }));
     expect(floors.map((f) => [f.level, f.kind])).toEqual([
       [0, "lobby"],
       [1, "office"],
@@ -134,7 +138,7 @@ describe("reading the stores", () => {
     // The plates narrow toward the top of the tower.
     expect(floors[5].half).toBeLessThan(floors[4].half);
     expect(floors[4].half).toBeLessThan(floors[1].half);
-    expect(collectFloors(1, false, roster, assignment, EMPTY_TEAMS).map((f) => f.level)).toEqual([0, 1, 27]);
+    expect(collectFloors(upTo(1), false, roster, assignment, EMPTY_TEAMS).map((f) => f.level)).toEqual([0, 1, 27]);
   });
 
   it("builds the whole map from store snapshots", () => {
@@ -149,7 +153,7 @@ describe("reading the stores", () => {
       agents,
       teams: collectTeams(state),
       asks: collectAsks(data),
-      floors: collectFloors(1, true, DEMO_ROSTER, assignment, state),
+      floors: collectFloors(upTo(1), true, DEMO_ROSTER, assignment, state),
       seats: collectSeats(agents, assignment, 1000, chiefIdOf(data)),
     });
     expect(model.count).toBe(9);

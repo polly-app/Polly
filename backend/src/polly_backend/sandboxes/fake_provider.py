@@ -13,14 +13,18 @@ from urllib.parse import urlparse
 
 from .provider import (
     ExecResult,
+    FieldKind,
     Frame,
     InputEvent,
+    Location,
+    NavTarget,
     Network,
     PageNode,
     PageSnapshot,
     ProviderError,
     SandboxInfo,
     SandboxNotFound,
+    Tab,
 )
 
 WIDTH, HEIGHT = 1024, 640
@@ -44,6 +48,12 @@ class _Box:
     nodes: list[PageNode] = field(default_factory=list)
     focus: str = ""
     cursor: tuple[int, int] = (WIDTH // 2, HEIGHT // 2)
+    history: list[str] = field(default_factory=list)
+    ahead: list[str] = field(default_factory=list)
+    # Environment variable -> secret name, as `mount_secrets` left it.
+    secrets: dict[str, str] = field(default_factory=dict)
+    # Values put into fields by `fill`, by ref (the page shows dots for a password).
+    filled: dict[str, str] = field(default_factory=dict)
 
 
 def _host(url: str) -> str:
@@ -63,6 +73,8 @@ class FakeProvider:
         # Tests: `fail["start"] = ["message"]` makes the next start raise with that message.
         self.fail: dict[str, list[str]] = {}
         self.calls: list[tuple[str, str]] = []
+        # Stored secrets: name -> (value, hosts). A sandbox only ever sees a placeholder.
+        self.secrets: dict[str, tuple[str, list[str]]] = {}
 
     # --- Test helpers ----------------------------------------------------------------------------
 
@@ -99,13 +111,18 @@ class FakeProvider:
         snapshot: str,
         auto_stop_minutes: int,
         network: Network,
+        secrets: dict[str, str] | None = None,
     ) -> SandboxInfo:
         await asyncio.sleep(self.delay)
         self._trip("create")
         self.created += 1
         info = SandboxInfo(id=f"fake-{self.created}", state="started", labels=dict(labels))
         box = _Box(
-            info=info, snapshot=snapshot, auto_stop_minutes=auto_stop_minutes, network=network
+            info=info,
+            snapshot=snapshot,
+            auto_stop_minutes=auto_stop_minutes,
+            network=network,
+            secrets=dict(secrets or {}),
         )
         self.boxes[info.id] = box
         self._show_start_page(box)
@@ -147,7 +164,11 @@ class FakeProvider:
         self._trip("exec", sandbox_id)
         box.commands.append(command)
         if command.startswith("echo "):
-            return ExecResult(0, command[5:] + "\n")
+            text = command[5:]
+            # A mounted secret reads as its placeholder, never its value (like Daytona).
+            for env in box.secrets:
+                text = text.replace(f"${env}", placeholder(box.secrets[env]))
+            return ExecResult(0, text + "\n")
         if command == "pwd":
             return ExecResult(0, (cwd or "/home/daytona") + "\n")
         if command.startswith("exit "):
@@ -172,9 +193,13 @@ class FakeProvider:
         box.url, box.title, box.note, box.focus = "", "New tab", "", ""
         box.nodes = [PageNode("e1", "textbox", "Search or type a web address")]
 
-    def _show(self, box: _Box, url: str) -> None:
+    def _show(self, box: _Box, url: str, *, remember: bool = True) -> None:
         host = _host(url)
+        if remember and box.url and box.url != url:
+            box.history.append(box.url)
+            box.ahead.clear()
         box.url, box.note, box.focus = url, "", ""
+        box.filled.clear()
         if host in box.signed_in:
             box.title = f"Welcome to {host}"
             box.note = "You are signed in."
@@ -222,7 +247,7 @@ class FakeProvider:
             raise ProviderError(f"There is nothing called {ref} on the page. Take a new snapshot.")
         return node
 
-    async def browser_open(self, sandbox_id: str, url: str) -> None:
+    async def browser_open(self, sandbox_id: str, url: str, new_tab: bool = False) -> None:
         box = self._running(sandbox_id)
         self._trip("browser_open", sandbox_id)
         self._show(box, url)
@@ -234,7 +259,18 @@ class FakeProvider:
             PageNode(n.ref, n.role, n.name, "" if n.password else n.value, n.password)
             for n in box.nodes
         ]
-        return PageSnapshot(title=box.title, url=box.url, nodes=nodes)
+        lines = [f'- heading "{box.title}" [level=1]']
+        for n in nodes:
+            role = "textbox" if n.role in _FIELDS else n.role
+            shown = f": {n.value}" if n.value else ""
+            lines.append(f'- {role} "{n.name}" [ref={n.ref}]{shown}')
+        return PageSnapshot(
+            title=box.title,
+            url=box.url,
+            nodes=nodes,
+            text="\n".join(lines),
+            tabs=[Tab(id="t1", title=box.title, url=box.url, active=True)],
+        )
 
     async def node(self, sandbox_id: str, ref: str) -> PageNode | None:
         return next((n for n in self._box(sandbox_id).nodes if n.ref == ref), None)
@@ -254,6 +290,85 @@ class FakeProvider:
         box.focus = ref
         if enter:
             self._enter(box)
+
+    async def field_kind(self, sandbox_id: str, ref: str) -> FieldKind:
+        node = next((n for n in self._running(sandbox_id).nodes if n.ref == ref), None)
+        if node is None or node.role not in _FIELDS:
+            return "none"
+        return "password" if node.role == "password" else "text"
+
+    async def fill(self, sandbox_id: str, ref: str, value: str) -> None:
+        box = self._running(sandbox_id)
+        self._trip("fill", sandbox_id)
+        node = self._find(box, ref)
+        if node.role not in _FIELDS:
+            raise ProviderError(f"{ref} is not a text field.")
+        node.value = value
+        box.filled[ref] = value
+        box.focus = ref
+
+    async def go(self, sandbox_id: str, to: NavTarget) -> None:
+        box = self._running(sandbox_id)
+        self._trip("go", sandbox_id)
+        if to == "back" and box.history:
+            box.ahead.append(box.url)
+            self._show(box, box.history.pop(), remember=False)
+        elif to == "forward" and box.ahead:
+            box.history.append(box.url)
+            self._show(box, box.ahead.pop(), remember=False)
+        elif to == "reload" and box.url:
+            self._show(box, box.url, remember=False)
+
+    async def press(self, sandbox_id: str, key: str) -> None:
+        box = self._running(sandbox_id)
+        self._trip("press", sandbox_id)
+        if key.lower() == "enter":
+            self._enter(box)
+
+    async def scroll(self, sandbox_id: str, direction: str, amount: int) -> None:
+        self._running(sandbox_id)
+        self._trip("scroll", sandbox_id)
+
+    async def tabs(self, sandbox_id: str) -> list[Tab]:
+        box = self._running(sandbox_id)
+        return [Tab(id="t1", title=box.title, url=box.url, active=True)]
+
+    async def switch_tab(self, sandbox_id: str, tab_id: str) -> None:
+        self._running(sandbox_id)
+        if tab_id != "t1":
+            raise ProviderError("There is no such tab.")
+
+    async def location(self, sandbox_id: str) -> Location | None:
+        box = self._box(sandbox_id)
+        if box.info.state != "started":
+            return None
+        return Location(url=box.url, title=box.title, can_go_back=bool(box.history))
+
+    async def point_of(self, sandbox_id: str, ref: str) -> tuple[int, int] | None:
+        box = self._running(sandbox_id)
+        for index, node in enumerate(box.nodes):
+            if node.ref == ref:
+                x, y, w, h = self._bounds(index)
+                return x + w // 2, y + h // 2
+        return None
+
+    # --- Secrets ---------------------------------------------------------------------------------
+
+    async def put_secret(self, name: str, value: str, hosts: list[str]) -> None:
+        self._trip("put_secret")
+        self.secrets[name] = (value, list(hosts))
+
+    async def remove_secret(self, name: str) -> None:
+        self._trip("remove_secret")
+        self.secrets.pop(name, None)
+
+    async def mount_secrets(self, sandbox_id: str, secrets: dict[str, str]) -> None:
+        box = self._box(sandbox_id)
+        self._trip("mount_secrets", sandbox_id)
+        missing = [name for name in secrets.values() if name not in self.secrets]
+        if missing:
+            raise ProviderError(f"There is no stored secret called {missing[0]}.")
+        box.secrets = dict(secrets)
 
     def _enter(self, box: _Box) -> None:
         button = next((n for n in box.nodes if n.role == "button"), None)
@@ -311,6 +426,11 @@ class FakeProvider:
 
     async def close(self) -> None:
         return None
+
+
+def placeholder(secret_name: str) -> str:
+    """What a sandbox sees instead of a secret's value."""
+    return f"fake_secret_{abs(hash(secret_name)) % 10**10:010d}"
 
 
 def _copy(info: SandboxInfo) -> SandboxInfo:

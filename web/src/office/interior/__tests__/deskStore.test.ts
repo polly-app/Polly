@@ -37,32 +37,32 @@ describe("desk state storage", () => {
 });
 
 describe("floors follow the head count", () => {
-  it("seats the demo roster on floor 1, one agent per desk, with floor 2 open and empty", () => {
+  it("seats the demo roster on floor 1, one agent per desk, and no empty floor is listed", () => {
     expect(capacity).toBe(8);
     const s = assignDesks(EMPTY_DESK_STATE, DEMO_ROSTER, layoutOf, 0);
     expect(Object.keys(s.assignment)).toHaveLength(DEMO_ROSTER.length);
     expect(new Set(Object.values(s.assignment)).size).toBe(DEMO_ROSTER.length);
     for (const desk of Object.values(s.assignment)) expect(desk.startsWith("L1-")).toBe(true);
-    expect(activeFloors(s, 0)).toEqual([1, 2]);
+    expect(activeFloors(s, 0)).toEqual([1]);
     expect(s.newFloors).toEqual([]);
   });
 
-  it("opens floor 3 (marked new) once floors 1 and 2 are full, and closes it when it empties", () => {
-    const full = assignDesks(EMPTY_DESK_STATE, agents(capacity * 2), layoutOf, 0);
-    expect(activeFloors(full, 0)).toEqual([1, 2]);
-    const more = assignDesks(full, agents(capacity * 2 + 1), layoutOf, 0);
-    expect(activeFloors(more, 0)).toEqual([1, 2, 3]);
-    expect(more.newFloors).toEqual([3]);
+  it("opens floor 2 (marked new) once floor 1 is full, and closes it when it empties", () => {
+    const full = assignDesks(EMPTY_DESK_STATE, agents(capacity), layoutOf, 0);
+    expect(activeFloors(full, 0)).toEqual([1]);
+    const more = assignDesks(full, agents(capacity + 1), layoutOf, 0);
+    expect(activeFloors(more, 0)).toEqual([1, 2]);
+    expect(more.newFloors).toEqual([2]);
     // Nobody already seated moved.
     for (const [id, desk] of Object.entries(full.assignment)) expect(more.assignment[id]).toBe(desk);
-    const fewer = assignDesks(more, agents(capacity * 2), layoutOf, 0);
-    expect(activeFloors(fewer, 0)).toEqual([1, 2]);
+    const fewer = assignDesks(more, agents(capacity), layoutOf, 0);
+    expect(activeFloors(fewer, 0)).toEqual([1]);
     expect(fewer.newFloors).toEqual([]);
   });
 
-  it("keeps a floor while the player stands on it", () => {
+  it("keeps a floor while the player stands on it, and only that one", () => {
     const s = assignDesks(EMPTY_DESK_STATE, agents(3), layoutOf, 4);
-    expect(activeFloors(s, 4)).toEqual([1, 2, 3, 4]);
+    expect(activeFloors(s, 4)).toEqual([1, 4]);
   });
 
   it("summarises a floor for the tablet", () => {
@@ -93,12 +93,12 @@ describe("the desk store", () => {
     const off = store.connect();
     expect(Object.keys(store.get().assignment)).toHaveLength(rosterStore.get().length);
     expect(JSON.parse(storage.data.get(DESK_KEY)!).assignment).toEqual(store.get().assignment);
-    expect(interiorStore.get().top).toBe(2);
-    // Fill floors 1 and 2 and one more: floor 3 appears with a New badge.
-    while (rosterStore.get().length <= 2 * layoutFor(1, interiorStore.get().seed).desks.length) rosterStore.add();
-    expect(interiorStore.get().top).toBe(3);
-    expect(interiorStore.get().newFloors).toEqual([3]);
-    store.clearBadge(3);
+    expect(interiorStore.get().floors).toEqual([1]);
+    // Fill floor 1 and one more: floor 2 appears with a New badge.
+    while (rosterStore.get().length <= layoutFor(1, interiorStore.get().seed).desks.length) rosterStore.add();
+    expect(interiorStore.get().floors).toEqual([1, 2]);
+    expect(interiorStore.get().newFloors).toEqual([2]);
+    store.clearBadge(2);
     expect(interiorStore.get().newFloors).toEqual([]);
     off();
   });

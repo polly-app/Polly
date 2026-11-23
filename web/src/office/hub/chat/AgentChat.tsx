@@ -25,6 +25,10 @@ import { STATE_LABEL } from "../hubState";
 import { hubStore, useHub } from "../hubStore";
 import { hubUi } from "../hubUi";
 import { MicButton } from "../voice/VoicePill";
+import { findSecret, type SecretHit, withoutSecret } from "../../vault/keyGuard";
+import { isVaultAskId } from "../../vault/types";
+import { vaultStore } from "../../vault/vaultStore";
+import { KeyGuard, VaultAskBody } from "../../vault/VaultAsk";
 import { useAnswerStyle } from "../../harness/AnswerForm";
 import { type Block, blocks as toBlocks, type ChatItem, clock, elapsed, latestPlan, type Plan, stepsLabel, unanswered } from "./chatModel";
 import { AgentSettings } from "./AgentSettings";
@@ -313,6 +317,21 @@ function StepRow({ step }: { step: Activity }) {
 // --- Asks --------------------------------------------------------------------------------------
 
 function Ask({ approval }: { approval: Approval }) {
+  if (isVaultAskId(approval.id))
+    return (
+      <div className="ac-ask" role="group" aria-label="Key request">
+        <div className="ac-ask-head">
+          <Glyph d="M15 3a6 6 0 1 1-5.5 8.4L3 17.9V21h3v-2.3h2.3v-2.3h2.1l1.4-1.4A6 6 0 0 1 15 3zm1.5 4.5h.01" />
+          <span>Asks for a key</span>
+        </div>
+        <p className="ac-ask-title">{approval.title}</p>
+        <VaultAskBody need={approval} selected={false} />
+      </div>
+    );
+  return <PlainAsk approval={approval} />;
+}
+
+function PlainAsk({ approval }: { approval: Approval }) {
   const [busy, setBusy] = useState<string | null>(null);
   const [text, setText] = useState("");
   const pick = (optionId: string, answer?: string) => {
@@ -324,7 +343,7 @@ function Ask({ approval }: { approval: Approval }) {
     <div className="ac-ask" role="group" aria-label={question ? "Question for you" : "Permission request"}>
       <div className="ac-ask-head">
         <Glyph d={question ? "M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3M12 17h.01M12 22a10 10 0 1 1 0-20 10 10 0 0 1 0 20z" : "M12 3 4 6v6c0 5 3.4 8.3 8 9 4.6-.7 8-4 8-9V6l-8-3z"} />
-        <span>{question ? "Asks you" : "Needs your permission"}</span>
+        <span>{question ? "Asks you" : approval.computerLogin ? "Needs you on its computer" : "Needs your permission"}</span>
       </div>
       <p className="ac-ask-title">{approval.title}</p>
       {approval.detail && <pre className="ac-ask-detail">{approval.detail}</pre>}
@@ -405,9 +424,19 @@ function Composer({ agentId, name, busy }: { agentId: string; name: string; busy
     el.style.height = "0px";
     el.style.height = `${Math.min(el.scrollHeight, 168)}px`;
   }, [draft]);
-  const send = () => {
+  const [guard, setGuard] = useState<SecretHit | null>(null);
+  // The Vault is ready before a pasted key needs it.
+  useEffect(() => vaultStore.start(), []);
+  const send = (anyway = false) => {
     const text = draft.trim();
     if (!text) return;
+    // A key or a password does not go into the chat unless the user says so.
+    const hit = anyway ? null : findSecret(text);
+    if (hit) {
+      setGuard(hit);
+      return;
+    }
+    setGuard(null);
     setDraft("");
     setError("");
     hubStore.send(agentId, text).catch(() => {
@@ -424,6 +453,24 @@ function Composer({ agentId, name, busy }: { agentId: string; name: string; busy
       }}
     >
       {error && <p className="ac-composer-error">{error}</p>}
+      {guard && (
+        <KeyGuard
+          hit={guard}
+          agentId={agentId}
+          agentName={name}
+          onSaved={(env) => {
+            setDraft(withoutSecret(draft, guard, `$${env}`));
+            setGuard(null);
+            box.current?.focus();
+          }}
+          onRemove={() => {
+            setDraft(withoutSecret(draft, guard));
+            setGuard(null);
+            box.current?.focus();
+          }}
+          onSendAnyway={() => send(true)}
+        />
+      )}
       <textarea
         ref={box}
         rows={1}
@@ -434,7 +481,10 @@ function Composer({ agentId, name, busy }: { agentId: string; name: string; busy
         autoCapitalize="sentences"
         // No system writing suggestions over the composer (WebKit's `writingsuggestions`).
         {...{ writingsuggestions: "false" }}
-        onChange={(e) => setDraft(e.target.value)}
+        onChange={(e) => {
+          setDraft(e.target.value);
+          if (guard && !e.target.value.includes(guard.match)) setGuard(null);
+        }}
         onKeyDown={(e) => {
           if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
             e.preventDefault();

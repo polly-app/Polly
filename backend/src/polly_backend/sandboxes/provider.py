@@ -76,11 +76,38 @@ class PageNode:
 
 
 @dataclass
+class Tab:
+    id: str
+    title: str
+    url: str
+    active: bool = False
+
+
+@dataclass
 class PageSnapshot:
     title: str
     url: str
     nodes: list[PageNode]
     truncated: bool = False
+    # The page as an indented outline with a ref on each thing the agent can use.
+    text: str = ""
+    tabs: list[Tab] = field(default_factory=list)
+
+
+@dataclass
+class Location:
+    """Where the browser is, for the address bar over the live view."""
+
+    url: str
+    title: str
+    can_go_back: bool = True
+
+
+# What a field on the page is, for the rules about typing into it.
+# "password", "code" (a one-time code) and "card" are never typed by the agent; "none" is not a
+# field at all (typing would land wherever the focus happens to be).
+FieldKind = Literal["text", "password", "code", "card", "none"]
+NavTarget = Literal["back", "forward", "reload"]
 
 
 @dataclass
@@ -122,8 +149,10 @@ class SandboxProvider(Protocol):
         snapshot: str,
         auto_stop_minutes: int,
         network: Network,
+        secrets: dict[str, str] | None = None,
     ) -> SandboxInfo:
-        """A new, started sandbox. `snapshot` empty means the provider's default image."""
+        """A new, started sandbox. `snapshot` empty means the provider's default image.
+        `secrets` maps an environment variable to a stored secret's name (see `put_secret`)."""
         ...
 
     async def get(self, sandbox_id: str) -> SandboxInfo:
@@ -150,7 +179,9 @@ class SandboxProvider(Protocol):
 
     async def write_file(self, sandbox_id: str, path: str, data: bytes) -> None: ...
 
-    async def browser_open(self, sandbox_id: str, url: str) -> None: ...
+    # --- Browser: the sandbox's own Chromium, one profile that keeps its sign-ins ------------
+
+    async def browser_open(self, sandbox_id: str, url: str, new_tab: bool = False) -> None: ...
 
     async def browser_snapshot(self, sandbox_id: str) -> PageSnapshot: ...
 
@@ -161,6 +192,49 @@ class SandboxProvider(Protocol):
     async def click(self, sandbox_id: str, ref: str) -> None: ...
 
     async def type(self, sandbox_id: str, ref: str, text: str, enter: bool = False) -> None: ...
+
+    async def field_kind(self, sandbox_id: str, ref: str) -> FieldKind:
+        """What the thing `ref` names is, read from the page itself (not from its label)."""
+        ...
+
+    async def fill(self, sandbox_id: str, ref: str, value: str) -> None:
+        """Puts a saved value into a field. The value never appears in a command line the
+        sandbox logs, and is not returned."""
+        ...
+
+    async def go(self, sandbox_id: str, to: NavTarget) -> None: ...
+
+    async def press(self, sandbox_id: str, key: str) -> None:
+        """A key in the browser page ("Enter", "Tab", "Escape", "Control+a")."""
+        ...
+
+    async def scroll(self, sandbox_id: str, direction: str, amount: int) -> None: ...
+
+    async def tabs(self, sandbox_id: str) -> list[Tab]: ...
+
+    async def switch_tab(self, sandbox_id: str, tab_id: str) -> None: ...
+
+    async def location(self, sandbox_id: str) -> Location | None:
+        """The open page, or None when the browser is not running."""
+        ...
+
+    async def point_of(self, sandbox_id: str, ref: str) -> tuple[int, int] | None:
+        """The middle of `ref` in screen pixels, for the agent's cursor in the live view."""
+        ...
+
+    # --- Secrets: stored by the provider, only placeholders inside a sandbox ---------------
+
+    async def put_secret(self, name: str, value: str, hosts: list[str]) -> None:
+        """Creates or replaces a stored secret that may only be sent to `hosts`."""
+        ...
+
+    async def remove_secret(self, name: str) -> None:
+        """Removing one that is already gone is not an error."""
+        ...
+
+    async def mount_secrets(self, sandbox_id: str, secrets: dict[str, str]) -> None:
+        """Replaces the secrets the sandbox has, as environment variable -> secret name."""
+        ...
 
     async def screen(self, sandbox_id: str, live: bool = True) -> Frame:
         """The screen now. `live` asks for a small, fast picture (the live view polls this);

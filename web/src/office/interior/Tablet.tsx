@@ -15,6 +15,8 @@ import { floorDetail, floorLabel, floorSummary } from "./floorLabel";
 import { interiorStore, useInterior, liftLevels } from "./interiorStore";
 import { useRoster } from "./roster";
 import { useTeamFloorNames } from "../teams/floorNames";
+import { useTowerPlan } from "../departments/towerFloors";
+import { isOfficeLevel } from "./officeLevels";
 import { tabletEntries } from "./tabletEntries";
 import { currentBuilding, isHq } from "./building";
 import { tabletKey } from "./tabletKeys";
@@ -34,29 +36,34 @@ function focusedEntryLevel(): number | null {
 }
 
 export function Tablet() {
-  const { active, level, tablet, top, newFloors, dollhouse, building } = useInterior();
+  const { active, level, tablet, floors, newFloors, dollhouse, building } = useInterior();
   const amenity = useAmenity();
   const roster = useRoster();
   const teamNames = useTeamFloorNames();
   const { assignment } = useDeskState();
   const theme = useTheme();
+  const towerPlan = useTowerPlan(currentBuilding().deptId);
   // The Dollhouse looks down on the floor from outside the lift: no tablet there.
   const shown = active && tablet.shown && !dollhouse;
 
   const entries = useMemo(() => {
     const b = currentBuilding();
-    // A department's tower: its own floors, named after it.
-    if (!isHq(b))
-      return tabletEntries(0, [], level, (l) => (l === 0 ? "Lobby" : b.name), false, liftLevels(0, false, level)).map((e) => ({
-        ...e,
-        detail: e.level === 0 ? "Front doors" : `Studio floor ${e.level}`,
-      }));
-    return tabletEntries(top, newFloors, level, (l) => floorLabel(l, roster, assignment, teamNames), amenity).map((e) => ({
+    // A department's tower: its own floors under its name, then its teams' floors under theirs.
+    if (!isHq(b)) {
+      const floorOf = (l: number) => towerPlan?.floors.find((f) => f.level === l);
+      const seated = (l: number) => [...(towerPlan?.seats.values() ?? [])].filter((s) => s.level === l).length;
+      return tabletEntries([], [], level, (l) => (l === 0 ? "Lobby" : (floorOf(l)?.name ?? b.name)), false, liftLevels([], false, level)).map((e) => {
+        const n = seated(e.level);
+        const people = n === 0 ? "" : `${n} ${n === 1 ? "agent" : "agents"}`;
+        return { ...e, detail: e.level === 0 ? "Front doors" : floorOf(e.level)?.teamId ? ["Team floor", people].filter(Boolean).join(" · ") : people || "Studio floor" };
+      });
+    }
+    return tabletEntries(floors, newFloors, level, (l) => floorLabel(l, roster, assignment, teamNames, floors), amenity).map((e) => ({
       ...e,
-      detail: e.level >= 1 && e.level <= 25 ? floorDetail(floorSummary(e.level, roster, assignment)) : e.level === 0 ? "Reception" : "",
+      detail: isOfficeLevel(e.level) ? floorDetail(floorSummary(e.level, roster, assignment)) : e.level === 0 ? "Reception" : "",
     }));
     // `building`: the list is the current building's.
-  }, [top, newFloors, level, roster, assignment, amenity, teamNames, building]);
+  }, [floors, newFloors, level, roster, assignment, amenity, teamNames, building, towerPlan]);
   const entriesRef = useRef(entries);
   entriesRef.current = entries;
   const list = useRef<HTMLUListElement>(null);

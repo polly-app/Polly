@@ -53,12 +53,11 @@ export const ENTRANCE_CORRIDOR: Rect = { x0: -2.4, z0: 16.0, x1: 2.4, z1: 20.3 }
 export const FLOOR_H = HQ_GRID.floorH;
 /** Height of the double-height lobby. Office level 1 starts here. */
 export const LOBBY_H = HQ_GRID.lobbyH;
-export const MAX_LEVEL = 25;
 
 /**
- * Floor surface height of a level. The lobby skin sits 0.02 m over the forecourt paving. Levels
- * 1 to 27 sit on their facade row (`rowStart`), so the Amenity floor (26) and the CEO office (27)
- * land in their own tiers. In a department's tower, on its own grid (see building.ts).
+ * Floor surface height of a level. The lobby skin sits 0.02 m over the forecourt paving. Office
+ * levels sit on their storey's facade row (`rowStart`), and the Amenity floor (26) and the CEO
+ * office (27) land in their own tiers. In a department's tower, on its own grid (see building.ts).
  */
 export function floorY(level: number, baseY: number): number {
   const b = currentBuilding();

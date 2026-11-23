@@ -18,9 +18,11 @@ describe("team floors", () => {
   it("never lets two teams share a floor, and ignores a level a team cannot have", () => {
     const second = team({ id: "team-2", people: [{ id: "b0", name: "Jo", role: "lead", title: "" }] });
     expect(Object.keys(teamSeats([team(), second]))).toEqual(["a0", "a1", "a2"]);
+    // Floor 1 is the Open office and 26, 27 are named floors; from 2 up there is no top.
     expect(teamSeats([team({ floor: 1 })])).toEqual({});
-    expect(teamSeats([team({ floor: 2 })])).toEqual({});
     expect(teamSeats([team({ floor: 26 })])).toEqual({});
+    expect(teamSeats([team({ floor: 2 })])).toEqual({ a0: "L2-D01", a1: "L2-D02", a2: "L2-D03" });
+    expect(teamSeats([team({ floor: 40 })]).a0).toBe("L40-D01");
     expect(teamOnFloor([team()], 3)?.id).toBe("team-1");
     expect(teamOnFloor([team()], 4)).toBeNull();
   });
@@ -36,9 +38,21 @@ describe("team floors", () => {
     const names = teamFloorNames([team()]);
     expect(names).toEqual({ 3: "Blue Team" });
     expect(floorLabel(3, [], {}, names)).toBe("Blue Team");
-    expect(floorLabel(4, [], {}, names)).toBe("Vacant");
+    expect(floorLabel(4, [], {}, names)).toBe("Open office 2");
     expect(floorLabel(0, [], {}, names)).toBe("Lobby");
     expect(floorLabel(27, [], {}, { 27: "nope" })).not.toBe("nope");
+  });
+
+  it("seats in the HQ only the people who work there: studio members sit in their tower", () => {
+    const split = team({
+      people: [
+        { id: "a0", name: "Ann", role: "lead", title: "Lead" },
+        { id: "a1", name: "Bo", role: "member", title: "Video maker", studio: "media-studio" },
+        { id: "a2", name: "Cy", role: "member", title: "Writer" },
+      ],
+    });
+    expect(teamSeats([split])).toEqual({ a0: "L3-D01", a2: "L3-D02" });
+    expect(teamRoster(split, {}).map((a) => a.id)).toEqual(["a0", "a2"]);
   });
 
   it("shows a working agent as busy and marks team agents", () => {

@@ -51,6 +51,17 @@ export const computerKeys = {
   handle(e: KeyboardEvent): boolean {
     if (state.agentId === null || !hubUi.get().open) return false;
     if (live?.(e)) return true;
+    // The pane's own fields (address bar, typing box, notes) keep their keys: nothing else on
+    // the tablet acts on them. Esc leaves the field.
+    const field = e.target instanceof HTMLElement ? e.target.closest(".cmp-layer input, .cmp-layer textarea") : null;
+    if (field && !field.classList.contains("cmp-keys")) {
+      if (e.code === "Escape") {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        (field as HTMLElement).blur();
+      }
+      return true;
+    }
     if (e.metaKey || e.ctrlKey || e.altKey) return false;
     const take = () => {
       e.preventDefault();

@@ -10,7 +10,7 @@ import logging
 
 from . import drafter
 from .floors import pick_floor
-from .gateway import AgentGateway
+from .gateway import AgentGateway, StudioSeats
 from .hub import EventHub
 from .models import (
     USER,
@@ -52,9 +52,17 @@ class NotFound(TeamError):
     pass
 
 
-def lead_instructions(team: Team, me: TeamPerson) -> str:
+def lead_instructions(
+    team: Team, me: TeamPerson, studio_names: dict[str, str] | None = None
+) -> str:
+    names = studio_names or {}
+
+    def where(p: TeamPerson) -> str:
+        studio = names.get(p.studio)
+        return f" (in the {studio}, with its tools)" if studio else ""
+
     people = "\n".join(
-        f"- {p.name}: {p.title or 'member'}" for p in team.people if p.role == "member"
+        f"- {p.name}: {p.title or 'member'}{where(p)}" for p in team.people if p.role == "member"
     )
     signoffs = "\n".join(f"- {s}" for s in team.signoffs) or "- nothing; do not ask the user"
     deliverables = "\n".join(f"- {d}" for d in team.deliverables)
@@ -88,11 +96,32 @@ def member_instructions(team: Team, me: TeamPerson) -> str:
     )
 
 
+def studio_instructions(team: Team, studio: str, know_how: str) -> str:
+    """For a member who works in a studio: where they sit and how the studio works."""
+    return "\n\n".join(
+        part
+        for part in (
+            (
+                f'You work in the {studio}, on the "{team.name}" floor of its tower, and you '
+                "have the studio's tools. Your Lead and the rest of the team are in the HQ; reach "
+                "them with the team tools as usual."
+            ),
+            know_how.strip(),
+        )
+        if part
+    )
+
+
 class TeamService:
     def __init__(
-        self, gateway: AgentGateway, hub: EventHub, default_harness: str = "claude-code"
+        self,
+        gateway: AgentGateway,
+        hub: EventHub,
+        default_harness: str = "claude-code",
+        studios: StudioSeats | None = None,
     ) -> None:
         self.gateway = gateway
+        self.studios = studios
         self.hub = hub
         self.default_harness = default_harness
         self.proposals: dict[str, Proposal] = {}
@@ -159,6 +188,10 @@ class TeamService:
             if pending.status == "pending":
                 taken += [m.name for m in pending.members]
         proposal = drafter.draft(body, taken, self.default_harness)
+        # A drafted studio this office does not have: the member works in the HQ.
+        for member in proposal.members:
+            if member.studio and self._studio_name(member.studio) is None:
+                member.studio = ""
         self.proposals[proposal.id] = proposal
         self._emit("team.proposed", proposal=proposal)
         return proposal
@@ -187,6 +220,18 @@ class TeamService:
         del self.proposals[proposal_id]
         return proposal
 
+    def _studio_name(self, kind_id: str) -> str | None:
+        return self.studios.studio_name(kind_id) if self.studios and kind_id else None
+
+    def _used_levels(self) -> set[int]:
+        """The levels teams and Open office agents sit on. A department's residents carry its id
+        as `teamId` and sit in its tower; the Chief of Staff sits in the top office."""
+        used = {t.floor for t in self.teams.values()}
+        for agent in self.gateway.list_agents():
+            if agent.teamId is None and agent.role != "chief" and agent.desk is not None:
+                used.add(agent.desk.level)
+        return used
+
     async def approve(self, proposal_id: str) -> Team:
         """Creates the team, its floor and its agents, and gives the Lead the goal."""
         proposal = self.proposals.get(proposal_id)
@@ -196,11 +241,18 @@ class TeamService:
             return self.teams[proposal.teamId]  # approving twice changes nothing
         proposal = self._pending(proposal_id)
         issues = drafter.problems(proposal)
+        for member in proposal.members:
+            if member.studio and self._studio_name(member.studio) is None:
+                issues.append(
+                    f"{member.name.strip()} is set to work in a studio this office does not "
+                    "have. Choose the HQ for them."
+                )
         if issues:
             raise TeamError(" ".join(issues))
-        floor = pick_floor(t.floor for t in self.teams.values())
-        if floor is None:
-            raise TeamError("Every floor already has a team. Dismiss a team first.")
+        studio_names = {
+            m.studio: name for m in proposal.members if (name := self._studio_name(m.studio))
+        }
+        floor = pick_floor(self._used_levels())
         # Claimed before the first await, so two approvals at once cannot take one floor.
         proposal.status = "approved"
         ordered = sorted(proposal.members, key=lambda m: m.role != "lead")
@@ -212,7 +264,14 @@ class TeamService:
             memberIds=[],
             # Ids are filled in as the agents are created.
             people=[
-                TeamPerson(id="", name=m.name.strip(), role=m.role, title=m.title) for m in ordered
+                TeamPerson(
+                    id="",
+                    name=m.name.strip(),
+                    role=m.role,
+                    title=m.title,
+                    studio="" if m.role == "lead" else m.studio,
+                )
+                for m in ordered
             ],
             deliverables=proposal.deliverables,
             signoffs=proposal.signoffs,
@@ -223,10 +282,14 @@ class TeamService:
         try:
             for index, (member, person) in enumerate(zip(ordered, team.people, strict=True)):
                 role_text = (
-                    lead_instructions(team, person)
+                    lead_instructions(team, person, studio_names)
                     if member.role == "lead"
                     else member_instructions(team, person)
                 )
+                if person.studio and self.studios:
+                    role_text += "\n\n" + studio_instructions(
+                        team, studio_names[person.studio], self.studios.know_how(person.studio)
+                    )
                 record = await self.gateway.create_agent(
                     AgentRecord(
                         id="",
@@ -242,6 +305,8 @@ class TeamService:
                 )
                 created.append(record.id)
                 person.id = record.id
+                if person.studio and self.studios:
+                    self.studios.seat(person.studio, record.id, person.name, person.title, team.id)
                 if member.role == "lead":
                     team.leadId = record.id
                 else:

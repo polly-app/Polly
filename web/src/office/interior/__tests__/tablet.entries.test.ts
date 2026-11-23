@@ -2,6 +2,10 @@ import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { tabletEntries } from "../tabletEntries";
 
+/** Office floors 1 to `n`, as the desk store reports them. */
+const upTo = (n: number): number[] => Array.from({ length: n }, (_, i) => i + 1);
+
+
 // Feature: hq-ceo-office-dollhouse-amenity, Property 7: The tablet lists the floors in order, with the Amenity rule and no badge on special floors
 
 const labels = fc.array(fc.string({ minLength: 1, maxLength: 12 }), { minLength: 28, maxLength: 28 });
@@ -23,7 +27,7 @@ describe("tabletEntries", () => {
   it("lists [27, 26 when listed, top .. 1, 0] with one current entry and no badge on special floors", () => {
     fc.assert(
       fc.property(scenario, ({ top, badges, amenity, labels: names, current }) => {
-        const entries = tabletEntries(top, badges, current, (l) => names[l], amenity);
+        const entries = tabletEntries(upTo(top), badges, current, (l) => names[l], amenity);
         const listed26 = amenity || current === 26;
         const expected = [27, ...(listed26 ? [26] : []), ...Array.from({ length: top + 1 }, (_, i) => top - i)];
         expect(entries.map((e) => e.level)).toEqual(expected);
@@ -54,18 +58,18 @@ describe("tabletEntries", () => {
   it("does not list the Amenity floor when the setting is off and the player is elsewhere", () => {
     fc.assert(
       fc.property(fc.integer({ min: 1, max: 25 }), (top) => {
-        const levels = tabletEntries(top, [], 0, String, false).map((e) => e.level);
+        const levels = tabletEntries(upTo(top), [], 0, String, false).map((e) => e.level);
         expect(levels).not.toContain(26);
         expect(levels[0]).toBe(27);
         // Still listed while the player is on it.
-        expect(tabletEntries(top, [], 26, String, false).map((e) => e.level)).toContain(26);
+        expect(tabletEntries(upTo(top), [], 26, String, false).map((e) => e.level)).toContain(26);
       }),
       { numRuns: 100 },
     );
   });
 
   it("names the special floors as the spec words them", () => {
-    const entries = tabletEntries(3, [], 2, (l) => (l === 27 ? "CEO Office" : l === 26 ? "Amenity" : `L${l}`), true);
+    const entries = tabletEntries(upTo(3), [], 2, (l) => (l === 27 ? "CEO Office" : l === 26 ? "Amenity" : `L${l}`), true);
     expect(entries[0].name).toBe("CEO Office, key P");
     expect(entries[1].name).toBe("Amenity, key F");
     expect(entries.find((e) => e.level === 2)?.name).toBe("Floor 2, L2, current floor");

@@ -30,6 +30,17 @@ class Action(BaseModel):
     tool: str
     text: str
     status: ActionStatus = "running"
+    # Where on the screen it happened (screen pixels), for the agent's cursor in the live view.
+    x: int | None = None
+    y: int | None = None
+
+
+class Page(BaseModel):
+    """The page open in the computer's browser, for the address bar over the live view."""
+
+    url: str = ""
+    title: str = ""
+    canGoBack: bool = True
 
 
 class ComputerRecord(BaseModel):
@@ -39,6 +50,11 @@ class ComputerRecord(BaseModel):
     control: Control = "agent"
     lastActions: list[Action] = Field(default_factory=list)
     lastError: str = ""
+    page: Page | None = None
+    # The sandbox was made with secrets mounted, so new keys work without a restart.
+    secretsReady: bool = False
+    # The keys mounted now (a signature of the mapping), so they are mounted again only on change.
+    mounted: str = ""
 
 
 class ComputerStore:

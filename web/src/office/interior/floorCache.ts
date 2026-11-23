@@ -3,6 +3,7 @@
 // the Current_Floor and the Lobby are pinned. No React, Three.js or DOM imports.
 
 import { floorKey } from "./floorKey";
+import { isOfficeLevel } from "./officeLevels";
 import type { Theme } from "./themes";
 
 export type FloorKey = string;
@@ -57,7 +58,7 @@ export function floorBytes(level: number): number {
   const mip = 4 / 3;
   const shade = 1024 * 1024 * 4 * mip;
   const screen = level === 27 ? 2048 * 1024 * 4 * mip : 0;
-  const agents = level >= 1 && level <= 25 ? 48 * 1024 * 1024 : level === 0 ? 8 * 1024 * 1024 : 0;
+  const agents = isOfficeLevel(level) ? 48 * 1024 * 1024 : level === 0 ? 8 * 1024 * 1024 : 0;
   return Math.round(shade + screen + agents);
 }
 

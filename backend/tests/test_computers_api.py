@@ -120,7 +120,7 @@ def test_a_login_ask_is_listed_and_answered_like_any_approval(server: str) -> No
     )
     call.start()
     ask = wait_for(pending)[0]
-    assert ask["title"] == "Wren needs you to log in to github.com"
+    assert ask["title"] == "Wren needs you · Sign in to github.com"
     assert [(o["label"], o["kind"]) for o in ask["options"]] == [
         ("Open computer", "allow_once"),
         ("Not now", "reject_once"),
@@ -135,11 +135,16 @@ def test_a_login_ask_is_listed_and_answered_like_any_approval(server: str) -> No
     assert answered.status_code == 200 and pending() == []
     wait_for(lambda: computer(server, agent)["control"] == "user")
     assert (
-        httpx.post(f"{server}/agents/{agent}/computer/handback", headers=AUTH).json()["control"]
+        httpx.post(
+            f"{server}/agents/{agent}/computer/handback",
+            headers=AUTH,
+            json={"outcome": "done", "note": "Signed in with the work account."},
+        ).json()["control"]
         == "agent"
     )
     call.join(10)
-    assert replies[0]["result"]["outcome"] == "done"
+    result = replies[0]["result"]
+    assert result["outcome"] == "done" and result["userNote"] == "Signed in with the work account."
     assert staff()["state"] != "needs_you"
 
 

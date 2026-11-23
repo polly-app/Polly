@@ -1,12 +1,15 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 import { Vector3 } from "three";
 import { AgentBrain, createClaims } from "../../interior/agentBehavior";
+import { type Building, departmentBuilding, towerHasInterior } from "../../interior/building";
 import { BODY_RADIUS } from "../../interior/dimensions";
 import { isWalkableIn } from "../../interior/interiorWalkable";
 import { layoutFloor } from "../../interior/layout";
 import { layoutFor } from "../../interior/layouts";
+import { interiorStore } from "../../interior/interiorStore";
 import { findPath } from "../../interior/nav";
 import { CEO_LEVEL } from "../../interior/specialFloors";
+import { LOTS } from "../../world/city";
 import { mulberry32 } from "../../world/noise";
 import { talkShot } from "../talkCamera";
 import { CEO_CHAIR, CEO_GUEST, CEO_LOUNGE, ceoLiftSpots, loungeSeats, nearCeoDesk, nookSeats, pickNear, TALK_REACH } from "../talkPlaces";
@@ -16,6 +19,13 @@ const lobbyOf = (l: { liftLobby: { x0: number; z0: number; x1: number; z1: numbe
   (l.liftLobby.x0 + l.liftLobby.x1) / 2,
   (l.liftLobby.z0 + l.liftLobby.z1) / 2,
 ];
+
+/** Every department tower with an interior, as the layout tests build them. */
+const towers: Building[] = LOTS.slice(1)
+  .map((lot, i) => (towerHasInterior(lot) ? departmentBuilding(`plot-tower-${i + 1}`, lot, { id: `d${i}`, name: "Studio" }, null) : null))
+  .filter((b): b is Building => b !== null);
+
+afterEach(() => interiorStore.reset());
 
 /** Runs a brain for `seconds` in steps of 1/30 s, stopping early once `done` holds. */
 function run(brain: AgentBrain, seconds: number, done: () => boolean = () => false): number {
@@ -46,6 +56,30 @@ describe("where the user and an agent sit", () => {
         // Once up, the user is handed back on a walkable point.
         expect(isWalkableIn(layout, seats.user.out[0], seats.user.out[1])).toBe(true);
       }
+    }
+  });
+
+  it("uses the review corner's armchairs on a studio floor, both reached from the lift and from every workplace", () => {
+    expect(towers.length).toBeGreaterThan(0);
+    for (const b of towers) {
+      interiorStore.setBuilding(b);
+      for (const level of [1, 2]) {
+        const layout = layoutFor(level, 0);
+        const where = `${b.id} level ${level}`;
+        expect(layout.nooks, where).toHaveLength(1);
+        const lobby = lobbyOf(layout);
+        for (const seat of layout.nooks![0].seats) {
+          expect(isWalkableIn(layout, seat.approach[0], seat.approach[1]), `${where}: approach`).toBe(true);
+          expect(findPath(layout, lobby, seat.approach), `${where}: lift to the nook`).not.toBeNull();
+        }
+        for (const desk of layout.desks) {
+          const seats = nookSeats(layout, desk, desk.approach)!;
+          expect(seats, where).not.toBeNull();
+          expect(findPath(layout, seats.agent.approach, desk.approach), `${where}: nook to ${desk.id}`).not.toBeNull();
+          expect(isWalkableIn(layout, seats.user.out[0], seats.user.out[1]), `${where}: the user's way out`).toBe(true);
+        }
+      }
+      interiorStore.reset();
     }
   });
 
@@ -94,7 +128,7 @@ describe("who E talks to", () => {
 });
 
 describe("the conversation's phases", () => {
-  const request = { agentId: "a", chief: false, level: 1, user: null, agent: CEO_LOUNGE[1] };
+  const request = { agentId: "a", chief: false, building: "hq", level: 1, user: null, agent: CEO_LOUNGE[1] };
 
   it("dips in, seats both, ends, and is over once the user is up", () => {
     talkStore.reset();
@@ -153,6 +187,25 @@ describe("an agent in a meeting", () => {
     expect(took).toBeLessThan(60);
     expect(brain.pose.x).toBeCloseTo(desk.seat[0]);
     expect(brain.pose.z).toBeCloseTo(desk.seat[1]);
+  });
+
+  it("in a studio, gets up from its workplace for the nook and goes back to it after", () => {
+    interiorStore.setBuilding(towers[0]);
+    const layout = layoutFor(1, 0);
+    for (const desk of layout.desks) {
+      const brain = new AgentBrain("r", { layout, ...createClaims() }, desk, true, mulberry32(7));
+      expect(brain.atDesk).toBe(true);
+      const seats = nookSeats(layout, desk, desk.approach)!;
+      brain.meetAt(seats.agent, true);
+      expect(brain.settled).toBe(true);
+      expect(brain.pose.sit).toBe(1);
+      brain.letGo();
+      run(brain, 90, () => brain.atDesk);
+      expect(brain.atDesk, desk.id).toBe(true);
+      expect(brain.pose.x).toBeCloseTo(desk.seat[0]);
+      expect(brain.pose.z).toBeCloseTo(desk.seat[1]);
+      brain.dispose();
+    }
   });
 
   it("called to the desk, appears beside the guest chair and sits within a couple of seconds", () => {

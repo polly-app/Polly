@@ -17,7 +17,7 @@ import { deskStore } from "../interior/deskStore";
 import { floorY, INTERIOR_CAM } from "../interior/dimensions";
 import { frameLot, localToWorld, localYawToWorld } from "../interior/hqFrame";
 import { interiorStore } from "../interior/interiorStore";
-import { inHq, isHq } from "../interior/building";
+import { floorNumber, hasLevel, inHq, isHq } from "../interior/building";
 import { towerVisit } from "../interior/towerVisit";
 import { isWalkableIn, nearestWalkable } from "../interior/interiorWalkable";
 import { layoutFor } from "../interior/layouts";
@@ -30,6 +30,7 @@ import { placeLevel, unreachable } from "./mapModel";
 import { agentSpot, chiefIdOf, collectAgents } from "./mapSources";
 import { mapUi } from "./mapUi";
 import { plotById } from "../departments/plots";
+import { type TowerSpot, towerSpotOf } from "../departments/towerFloors";
 
 export type TeleportTarget = { kind: "agent"; agentId: string } | { kind: "place"; placeId: string };
 
@@ -93,7 +94,7 @@ function floorName(level: number): string {
   if (level === 0) return "the lobby";
   if (level === CEO_LEVEL) return "the top floor";
   if (level === AMENITY_LEVEL) return "the Amenity floor";
-  return `floor ${level}`;
+  return `floor ${inHq(() => floorNumber(level))}`;
 }
 
 /** Where a place puts the player, in HQ-local coordinates (or world coordinates outdoors). */
@@ -111,7 +112,7 @@ function placeLanding(placeId: string): Landing | string {
   }
   const level = placeLevel(placeId);
   const s = interiorStore.get();
-  if (level === null || level < 0 || level > CEO_LEVEL) return "That place is not on the map any more.";
+  if (level === null || !hasLevel(level)) return "That place is not on the map any more.";
   if (level === AMENITY_LEVEL && !amenityListed(amenityStore.get(), s.active ? s.level : 0)) return "The Amenity floor is switched off.";
   // The lobby: just inside the front doors, looking in. Any other floor: in front of the lift, looking out.
   const lift = liftFrame(level).liftLobby;
@@ -211,6 +212,40 @@ async function floorReady(level: number, mine: () => boolean): Promise<boolean> 
 }
 
 /**
+ * Takes the player to an agent who sits in a studio's tower: out of wherever they are, into the
+ * tower behind its fade, straight onto the agent's floor, next to its workplace and facing it.
+ */
+async function goToTower(spot: TowerSpot, mine: () => boolean, stop: (text: string, status: "unreachable" | "blocked") => TeleportResult, options: TeleportOptions): Promise<TeleportResult> {
+  const blocked = await clearTheWay();
+  if (!mine()) return { status: "cancelled" };
+  if (blocked) return stop(blocked, "blocked");
+  if (towerVisit.get().busy) return stop("Wait for the doors, then try again.", "blocked");
+  const seed = interiorStore.get().seed;
+  // Beside the agent at its workplace, facing it, the camera past the player's shoulder: as in the HQ.
+  const at = () => {
+    const layout = layoutFor(spot.level, seed);
+    const desk = layout.desks[spot.desk];
+    if (!desk) return null;
+    const world = { free: (x: number, z: number) => isWalkableIn(layout, x, z), open: (x: number, z: number) => isWalkableIn(layout, x, z, 0.05) };
+    const near = landNear({ x: desk.seat[0], z: desk.seat[1], yaw: desk.facing }, world, { fallback: { x: desk.approach[0], z: desk.approach[1] } });
+    if (near) return { ...near, cam: shoulderYaw(near, (x, z) => isWalkableIn(layout, x, z, 0.2)) };
+    const [x, z] = desk.approach;
+    return { x, z, yaw: yawToward(x, z, desk.seat[0], desk.seat[1]) };
+  };
+  mapUi.setGoing(spot.floorName === spot.studio ? `the ${spot.studio}` : `${spot.floorName} in the ${spot.studio}`);
+  // Out of wherever the player is: another tower, or the HQ's interior.
+  if (!isHq()) towerVisit.leaveNow();
+  if (interiorStore.get().active) interiorStore.exit();
+  const ok = await towerVisit.enterAt(spot.building, spot.level, at);
+  mapUi.setGoing(null);
+  if (!mine()) return { status: "cancelled" };
+  if (!ok) return stop(`Could not get that floor of the ${spot.studio} ready, so you are at its front doors. Try again in a moment.`, "blocked");
+  if (!options.keepTablet) hubUi.close();
+  const place = playerControl.place;
+  return { status: "arrived", level: spot.level, x: place?.x ?? playerPose.x, z: place?.z ?? playerPose.z };
+}
+
+/**
  * Takes the player to an agent (landing next to it, facing it) or to a place. Resolves when the
  * player is there, or with the reason nothing moved. A second call while one waits replaces it.
  */
@@ -226,6 +261,14 @@ export async function teleportTo(target: TeleportTarget, options: TeleportOption
   // 1. Is there anywhere to go? (Before anything closes: a dimmed dot changes nothing.)
   let level: number | null;
   if (target.kind === "agent") {
+    // An agent in a studio's tower: its residents, the agents hired into it, team members there.
+    const tower = towerSpotOf(target.agentId);
+    if (tower) {
+      const agent = collectAgents(hubStore.get().data, rosterStore.get(), teamsStore.get()).find((a) => a.id === target.agentId);
+      const reason = agent ? unreachable(agent, undefined, true) : null;
+      if (reason) return stop(reason, "unreachable");
+      return goToTower(tower, mine, stop, options);
+    }
     const found = inHq(() => agentLevel(target.agentId));
     if (typeof found === "string") return stop(found, "unreachable");
     level = found;

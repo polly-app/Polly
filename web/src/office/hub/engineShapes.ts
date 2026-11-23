@@ -19,7 +19,16 @@ export function readApproval(a: Wire): Approval {
     detail: str(a.detail),
     options: options.map((o) => ({ id: str(o.id), label: str(o.label), kind: optionKind(str(o.kind)) })),
     createdAt: typeof a.createdAt === "number" ? a.createdAt : typeof a.ts === "number" ? a.ts : 0,
+    ...(a.computerLogin === true ? { computerLogin: true } : {}),
+    ...(readVaultRequest(a.vaultRequest) ? { vaultRequest: readVaultRequest(a.vaultRequest)! } : {}),
   };
+}
+
+function readVaultRequest(v: unknown): Approval["vaultRequest"] | null {
+  if (!v || typeof v !== "object") return null;
+  const r = v as Wire;
+  if (typeof r.name !== "string") return null;
+  return { name: r.name, why: str(r.why), hosts: Array.isArray(r.hosts) ? r.hosts.filter((h): h is string => typeof h === "string") : [] };
 }
 
 export function readMessage(agentId: string, m: Wire): ChatMessage {

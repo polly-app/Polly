@@ -3,6 +3,7 @@
 // Clicking a dot or a place goes there. Mounted only while the tab shows; it follows the stores,
 // and reads the player's and the agents' live positions ten times a second while it is open.
 
+import { towerPlaceText } from "../departments/towerFloors";
 import { levelBadge, levelPlace } from "../interior/specialFloors";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { playerPose } from "../explore/Explorer";
@@ -95,8 +96,8 @@ export function MapTab() {
   const agents = useMemo(() => collectAgents(data, roster, teams), [data, roster, teams]);
   const seats = useMemo(() => collectSeats(agents, desks.assignment, interior.seed, chiefId), [agents, desks.assignment, interior.seed, chiefId]);
   const floors = useMemo(
-    () => collectFloors(interior.top, amenityListed(amenity, interior.active ? interior.level : 0), roster, desks.assignment, teams),
-    [interior.top, interior.active, interior.level, amenity, roster, desks.assignment, teams],
+    () => collectFloors(interior.floors, amenityListed(amenity, interior.active ? interior.level : 0), roster, desks.assignment, teams),
+    [interior.floors, interior.active, interior.level, amenity, roster, desks.assignment, teams],
   );
   // The plaza as a place: the pin sits where going there puts the player.
   const plaza = useMemo(plazaPlace, []);
@@ -126,7 +127,7 @@ export function MapTab() {
   }, [agents, chiefId]);
 
   const model = useMemo(
-    () => buildMap({ agents, teams: collectTeams(teams), asks: collectAsks(data), floors, seats, live, plaza }),
+    () => buildMap({ agents, teams: collectTeams(teams), asks: collectAsks(data), floors, seats, live, plaza, away: new Set(agents.filter((a) => towerPlaceText(a.id) !== null).map((a) => a.id)) }),
     [agents, teams, data, floors, seats, live, plaza],
   );
 
@@ -292,7 +293,7 @@ export function MapTab() {
     // A filter whose last person left: back to everyone.
     if (filter !== "all" && tally[filter] === 0) setFilter("all");
   }, [filter, tally]);
-  const placeOf = (d: Dot) => (d.level === null ? "No desk yet" : d.level === 0 ? "Lobby" : (floorOf(d.level)?.label ?? levelPlace(d.level)));
+  const placeOf = (d: Dot) => (d.level === null ? (towerPlaceText(d.agentId) ?? "No desk yet") : d.level === 0 ? "Lobby" : (floorOf(d.level)?.label ?? levelPlace(d.level)));
   const navFloors = model.floors.length;
   const hqFaces = useMemo(() => model.floors.flatMap((f) => f.dots).slice(0, 3).map((d) => faces(d.agentId)), [model, faces]);
 

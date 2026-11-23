@@ -28,7 +28,8 @@
 // share one design and the four corner cells another.
 
 import { mulberry32 } from "../world/noise";
-import { BODY_RADIUS, MAX_LEVEL } from "./dimensions";
+import { BODY_RADIUS } from "./dimensions";
+import { isOfficeLevel } from "./officeLevels";
 import { furnitureBlockers, place, POD, type Rot } from "./furniture";
 import { insideOctagon, rectInsideOctagon, rectsOverlap } from "./geom";
 import { boundsOf } from "./footprint";
@@ -52,7 +53,7 @@ export const DESKS_PER_FLOOR = 8;
 export const GLASS_WALL_H = 2.6;
 const GLASS_T = 0.08;
 /** Clearance round an agent's approach point (wider than the body radius: agents path on a 0.25 m grid). */
-const APPROACH_CLEARANCE = 0.4;
+export const APPROACH_CLEARANCE = 0.4;
 /** The ring corridor round the centre square: the outer modules start this far from the tower centre. */
 const RING = 6.3;
 /** The centre square (the Commons) is |x|, |z| <= 4.5; its pieces keep 0.6 m from its edge. */
@@ -495,7 +496,7 @@ export function moduleAssignment(rng: Rng): Record<ModuleCell, Exclude<ModuleKin
  * The first point next to a spot that can be walked to from the lift: in front of it, then to
  * either side, then behind. Null when there is none.
  */
-function approachFor(ok: (x: number, z: number) => boolean, s: Omit<Spot, "approach">): [number, number] | null {
+export function approachFor(ok: (x: number, z: number) => boolean, s: Omit<Spot, "approach">): [number, number] | null {
   if (s.pose === "stand") return ok(s.x, s.z) ? [s.x, s.z] : null;
   const f: [number, number] = [Math.sin(s.yaw), Math.cos(s.yaw)];
   const side: [number, number] = [f[1], -f[0]];
@@ -511,12 +512,13 @@ function approachFor(ok: (x: number, z: number) => boolean, s: Omit<Spot, "appro
 }
 
 /**
- * The layout of office floor `level` (1 to 25) at `seed`. Equal arguments give equal results.
- * Throws `RangeError` for a level outside 1 to 25 or a seed that is not an integer.
+ * The layout of office floor `level` (1 and up, past the named floors) at `seed`. Equal arguments
+ * give equal results. Throws `RangeError` for a level that is not an office level or a seed that
+ * is not an integer.
  */
 export function layoutFloor(seed: number, level: number): FloorLayout {
   if (!Number.isInteger(seed)) throw new RangeError(`layoutFloor: seed ${seed} is not an integer`);
-  if (!Number.isInteger(level) || level < 1 || level > MAX_LEVEL) throw new RangeError(`layoutFloor: level ${level} is not an integer in 1..${MAX_LEVEL}`);
+  if (!isOfficeLevel(level)) throw new RangeError(`layoutFloor: level ${level} is not an office level`);
   const rng = floorRng(seed, level);
   const assignment = moduleAssignment(rng);
   const builders: CellBuilder[] = [];

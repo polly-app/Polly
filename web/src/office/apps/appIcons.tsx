@@ -43,6 +43,14 @@ const GLYPHS: Record<string, ReactNode> = {
       <path d="M8 10h8M8 13h5" />
     </>
   ),
+  // A safe with a dial: the Vault.
+  vault: (
+    <>
+      <rect x="3.5" y="4.5" width="17" height="15" rx="2.5" />
+      <circle cx="12" cy="12" r="3.2" />
+      <path d="M12 8.8v1.2M12 14v1.2M8.8 12h1.2M14 12h1.2M6.5 19.5v1M17.5 19.5v1" />
+    </>
+  ),
   // A folder.
   googledrive: <path d="M4 8.5A2.5 2.5 0 016.5 6h3l2 2.5h6A2.5 2.5 0 0120 11v5.5a2.5 2.5 0 01-2.5 2.5h-11A2.5 2.5 0 014 16.5z" />,
 };

@@ -4,6 +4,7 @@
 // With the real backend the agent store feeds the roster (agents/rosterSync.ts), so only the
 // seats are set here; the in-page demo has no agent store, so it adds its people itself.
 
+import { startTowerFloorSync } from "../departments/towerFloors";
 import { deskStore } from "../interior/deskStore";
 import { rosterStore } from "../interior/roster";
 import { teamRoster, teamSeats } from "./teamFloors";
@@ -31,8 +32,11 @@ export function startFloorSync(): () => void {
   };
   sync();
   const off = teamsStore.subscribe(sync);
+  // The teams' floors in the studios' towers, under the same names.
+  const offTowers = startTowerFloorSync();
   return () => {
     off();
+    offTowers();
     for (const agent of rosterStore.get()) if (agent.teamId !== undefined) rosterStore.remove(agent.id);
     deskStore.setTeamSeats({});
   };

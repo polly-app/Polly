@@ -1,0 +1,369 @@
+/* The Vault: its Settings panel, an agent's key request (Needs you and chat), and the paste guard
+   over the chat composer. Colours from the --pf-* tokens; amber only where something waits on
+   the user. No status dots. */
+
+.vlt {
+  display: grid;
+  gap: 14px;
+}
+.vlt .is-mono,
+.vlt-ask .is-mono,
+.vlt-guard .is-mono {
+  font-family: ui-monospace, "SF Mono", Menlo, monospace;
+  font-size: 0.94em;
+  letter-spacing: 0;
+}
+
+/* Add: three quiet buttons, the open one pressed in. */
+.vlt-add {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.vlt-add .apps-btn {
+  height: 34px;
+  padding: 0 13px 0 11px;
+}
+.vlt-add .apps-btn[data-on] {
+  background: color-mix(in srgb, var(--pf-accent) 14%, var(--pf-card));
+  color: color-mix(in srgb, var(--pf-accent) 85%, var(--pf-ink));
+}
+
+.vlt-empty {
+  display: grid;
+  gap: 4px;
+  padding: 18px;
+  border-radius: 14px;
+  background: var(--pf-card-2);
+  text-align: center;
+}
+.vlt-empty strong {
+  font-size: 14px;
+  font-weight: 650;
+}
+.vlt-empty span {
+  font-size: 13px;
+  color: var(--pf-muted);
+}
+
+/* --- The list ---------------------------------------------------------------------------- */
+.vlt-group {
+  display: grid;
+  gap: 6px;
+}
+.vlt-group h4 {
+  margin: 0;
+  font: 600 11.5px/1 var(--pf-font);
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--pf-muted);
+}
+.vlt-group ul {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.vlt-row {
+  display: grid;
+  grid-template-columns: 32px minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: var(--pf-card-2);
+}
+.vlt-ico {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
+  background: var(--pf-card);
+  box-shadow: var(--pf-well-shadow);
+  color: var(--pf-accent);
+}
+.vlt-text {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.vlt-text strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 13.5px;
+  font-weight: 650;
+}
+.vlt-text > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12.5px;
+  color: var(--pf-muted);
+}
+.vlt-text .vlt-meta {
+  white-space: normal;
+  font-size: 12px;
+}
+.vlt-warn {
+  margin: 0;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: color-mix(in srgb, var(--pf-warn) 80%, var(--pf-ink));
+}
+.vlt-text .vlt-warn {
+  white-space: normal;
+}
+.vlt-actions,
+.vlt-confirm {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding-top: 6px;
+}
+.vlt-confirm .apps-btn {
+  height: 30px;
+  padding: 0 12px;
+}
+.vlt-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--pf-ink);
+  font: 600 12.5px/1 var(--pf-font);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+.vlt-link.is-deny {
+  color: color-mix(in srgb, var(--pf-bad) 85%, var(--pf-ink));
+}
+
+/* --- Forms --------------------------------------------------------------------------------- */
+.vlt-form {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+  padding: 14px;
+  border-radius: 16px;
+  background: var(--pf-card);
+  box-shadow:
+    0 0 0 1px var(--pf-line),
+    var(--pf-card-shadow);
+}
+.vlt-form-title {
+  font-size: 14px;
+  font-weight: 650;
+}
+.vlt-field {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+}
+.vlt-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--pf-ink);
+}
+.vlt-hint,
+.vlt-note {
+  margin: 0;
+  font-size: 11.5px;
+  color: var(--pf-muted);
+}
+.vlt-field input,
+.vlt-guard-form input {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  height: 36px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--pf-card-2);
+  box-shadow: inset 0 0 0 1px var(--pf-line);
+  color: var(--pf-ink);
+  font: 500 13.5px/1 var(--pf-font);
+  outline: none;
+}
+.vlt-field input:focus,
+.vlt-guard-form input:focus {
+  background: var(--pf-card);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--pf-accent) 50%, transparent);
+}
+.vlt-field input.is-mono,
+.vlt-guard-form input.is-mono {
+  font-family: ui-monospace, "SF Mono", Menlo, monospace;
+  font-size: 12.5px;
+}
+.vlt-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.vlt-seg {
+  display: inline-flex;
+  justify-self: start;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 11px;
+  background: var(--pf-card-2);
+}
+.vlt-seg button {
+  height: 28px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--pf-muted);
+  font: 600 12.5px/1 var(--pf-font);
+  cursor: pointer;
+}
+.vlt-seg button[aria-checked="true"] {
+  background: var(--pf-card);
+  box-shadow: var(--pf-btn-shadow);
+  color: var(--pf-ink);
+}
+.vlt-who {
+  display: grid;
+  gap: 6px;
+}
+.vlt-agents {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.vlt-agents label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 30px;
+  padding: 0 11px 0 9px;
+  border-radius: 999px;
+  background: var(--pf-card-2);
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.vlt-agents input,
+.vlt-guard input[type="checkbox"] {
+  flex: none;
+  width: auto;
+  margin: 0;
+  accent-color: var(--pf-accent);
+}
+.vlt-form-foot {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+/* --- An agent asks for a key ----------------------------------------------------------------- */
+.vlt-ask {
+  display: grid;
+  gap: 10px;
+  margin: 4px 0 0;
+  max-width: 520px;
+}
+.vlt-ask-what {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+}
+.vlt-ask-what > span:last-child {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.vlt-ask-what strong {
+  font-size: 13.5px;
+}
+.vlt-ask-what > span:last-child > span {
+  font-size: 13px;
+  color: var(--pf-ink);
+}
+.vlt-ask-what > span:last-child > span + span {
+  font-size: 12px;
+  color: var(--pf-muted);
+}
+.vlt-ask .vlt-ico {
+  color: color-mix(in srgb, var(--pf-warn) 85%, var(--pf-ink));
+}
+.vlt-privacy {
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--pf-muted);
+}
+.vlt-lock {
+  flex: none;
+  margin-top: 1px;
+}
+
+/* --- The paste guard over the composer ------------------------------------------------------- */
+.vlt-guard {
+  display: grid;
+  gap: 10px;
+  margin-bottom: 8px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--pf-warn) 9%, var(--pf-card));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--pf-warn) 35%, transparent);
+  animation: vlt-in 0.18s var(--pf-ease) both;
+}
+@keyframes vlt-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+.vlt-guard-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  color: color-mix(in srgb, var(--pf-warn) 85%, var(--pf-ink));
+}
+.vlt-guard-head > span {
+  display: grid;
+  gap: 2px;
+  color: var(--pf-ink);
+}
+.vlt-guard-head strong {
+  font-size: 13.5px;
+  font-weight: 650;
+}
+.vlt-guard-head > span > span {
+  font-size: 12.5px;
+  line-height: 1.4;
+  color: var(--pf-muted);
+}
+.vlt-guard-form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+  gap: 8px;
+  margin: 0;
+}
+.vlt-guard-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.vlt-guard-actions .apps-btn,
+.vlt-guard-form .apps-btn {
+  height: 32px;
+  padding: 0 13px;
+}
+.vlt-guard-actions .vlt-link {
+  margin-left: auto;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .vlt-guard {
+    animation: none;
+  }
+}

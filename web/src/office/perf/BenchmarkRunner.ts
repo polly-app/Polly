@@ -25,7 +25,7 @@ const surface = (): "release" | "dev" | "browser" => {
 
 /** The floors the lift serves, the lobby excluded, as the tablet lists them now. */
 export function activeFloors(): number[] {
-  return entryLevels(interiorStore.get().top, amenityStore.get(), 0).filter((l) => l !== 0);
+  return entryLevels(interiorStore.get().floors, amenityStore.get(), 0).filter((l) => l !== 0);
 }
 
 /** Starts a run, or explains why it can't (returns false). */

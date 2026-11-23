@@ -19,7 +19,7 @@ from ..agents.models import AgentRecord, Approval, Decide
 from . import router
 from .engine import EngineGateway
 from .gateway import AgentGateway
-from .service import NotFound, TeamService
+from .service import NotFound, TeamError, TeamService
 
 service: TeamService | None = None
 _state: dict = {"token": ""}
@@ -46,7 +46,9 @@ def install(
             if record.team_id is not None and record.department_id is None:
                 manager.discard(record.id)
     assert gateway is not None and hub is not None
-    service = TeamService(gateway, hub, default_harness=harnesses.default_id())
+    service = TeamService(
+        gateway, hub, default_harness=harnesses.default_id(), studios=EngineStudios()
+    )
     svc = service
     app.include_router(router.make_router(service, require_token))
     if manager is not None:
@@ -59,6 +61,34 @@ def install(
         manager.removal_guards.append(lambda record: _keep_on_team(svc, record))
         manager.approval_sources.append(svc.pending_signoffs)
     return service
+
+
+class EngineStudios:
+    """The office's studios (the departments feature), found when a team needs one: the
+    departments install after the teams."""
+
+    @staticmethod
+    def _service() -> Any:
+        from ..departments import wiring as departments
+
+        return departments.service
+
+    def studio_name(self, kind_id: str) -> str | None:
+        svc = self._service()
+        return svc.studio_name(kind_id) if svc else None
+
+    def know_how(self, kind_id: str) -> str:
+        svc = self._service()
+        return svc.know_how(kind_id) if svc else ""
+
+    def seat(self, kind_id: str, agent_id: str, name: str, title: str, team_id: str) -> None:
+        svc = self._service()
+        if svc is None:
+            raise TeamError("The studios are not running.")
+        try:
+            svc.seat_team_member(kind_id, agent_id, name, title, team_id)
+        except Exception as e:
+            raise TeamError(f"{name} could not join the studio: {e}") from e
 
 
 def _tool_servers(svc: TeamService, record: AgentRecord) -> list[Any]:

@@ -18,14 +18,15 @@ export const RIDE = { duration: 3.0, close: 0.5, travelEnd: 2.5 } as const;
 /**
  * The levels the counter shows after `from`, ending at `to`: the entries strictly between them in
  * the direction of travel, then `to`. `entryLevels` is the list as it was when the ride started.
- * An empty list when `from === to`.
+ * An empty list when `from === to`. `rank` orders levels bottom to top (the HQ's floors past 27
+ * are below its named floors: see `levelRank`); by default the level itself.
  */
-export function ridePath(entryLevels: readonly number[], from: number, to: number): number[] {
+export function ridePath(entryLevels: readonly number[], from: number, to: number, rank: (level: number) => number = (l) => l): number[] {
   if (from === to) return [];
-  const lo = Math.min(from, to);
-  const hi = Math.max(from, to);
-  const between = [...new Set(entryLevels)].filter((l) => l > lo && l < hi).sort((a, b) => a - b);
-  if (to < from) between.reverse();
+  const lo = Math.min(rank(from), rank(to));
+  const hi = Math.max(rank(from), rank(to));
+  const between = [...new Set(entryLevels)].filter((l) => rank(l) > lo && rank(l) < hi).sort((a, b) => rank(a) - rank(b));
+  if (rank(to) < rank(from)) between.reverse();
   return [...between, to];
 }
 

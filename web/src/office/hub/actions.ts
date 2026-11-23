@@ -2,6 +2,7 @@
 
 import { MathUtils } from "three";
 import type { Approval } from "./contract";
+import { isVaultAskId } from "../vault/types";
 import type { HubKeyAction } from "./hubKeys";
 import { hubStore } from "./hubStore";
 import { chiefOf } from "./hubState";
@@ -49,6 +50,8 @@ export function perform(action: HubKeyAction): void {
       const need = selectedNeed(approvals, ui.needsIndex);
       if (!need || need.kind === "question") return;
       const option = action.which === "focused" ? need.options[ui.optionIndex] : need.options.find((o) => o.kind === action.which);
+      // A key request is answered in its own field: "Add key" without the key does nothing.
+      if (isVaultAskId(need.id) && option?.kind !== "deny") return;
       if (option) void hubStore.resolve(need.id, option.id);
       hubUi.selectNeed(ui.needsIndex, 0);
       return;

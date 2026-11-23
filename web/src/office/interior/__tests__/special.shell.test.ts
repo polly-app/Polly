@@ -46,12 +46,11 @@ describe("the shell on every level", () => {
     );
   });
 
-  it("throws RangeError for a level outside 0 to 27", () => {
+  it("throws RangeError for anything but a whole number from 0 up", () => {
     fc.assert(
       fc.property(
         fc.oneof(
           fc.integer({ min: -1000, max: -1 }),
-          fc.integer({ min: 28, max: 1000 }),
           fc.double({ min: 0, max: 27, noNaN: true }).filter((v) => !Number.isInteger(v)),
           fc.constantFrom(NaN, Infinity, -Infinity),
         ),

@@ -12,13 +12,18 @@
 // Sizes follow the plate: a wider tower gets the same plan with more room round it. Which pieces
 // stand where comes from the department's look (`StudioFurniture`). Coordinates are building-local
 // metres, +z toward the tower's front.
+//
+// The two armchairs of the review corner face each other across its low table: the floor's talk
+// nook, where the user sits down with one of the residents (office/talk), as by a pod in the HQ.
 
 import { type Building, type StudioFurniture, towerEntrance } from "./building";
 import { featureBlockers, featureWall } from "./featureWalls";
 import { furnitureBlockers, place, type Rot } from "./furniture";
+import { isWalkableIn } from "./interiorWalkable";
+import { APPROACH_CLEARANCE, approachFor } from "./layout";
 import { liftFrame } from "./liftFrame";
 import { clearHeight, columnBlockers, coreBlockers } from "./shell";
-import type { CellId, Desk, DeskId, Feature, FloorLayout, FurnitureType, Placement, Rect } from "./types";
+import type { CellId, Desk, DeskId, Feature, FloorLayout, FurnitureType, Placement, Rect, Spot, TalkNook } from "./types";
 
 /** The look's furniture when a department names none. */
 export const DEFAULT_STUDIO_FURNITURE: StudioFurniture = {
@@ -59,9 +64,20 @@ export function studioScreen(b: Building, level: number): StudioScreenSpot {
 /** Thickness of the review wall. */
 const REVIEW_WALL_T = 0.16;
 
-type Builder = { items: Placement[]; desks: Omit<Desk, "id" | "ordinal">[] };
+type Seat = Omit<Spot, "approach">;
+type Builder = { items: Placement[]; desks: Omit<Desk, "id" | "ordinal">[]; seats: Seat[] };
 
 const put = (o: Builder, type: FurnitureType, x: number, z: number, rot: Rot, cell: CellId, yaw?: number) => o.items.push(place(type, x, z, rot, cell, yaw));
+
+/** Seat height of an armchair, and how far its seat sits forward of the piece's centre (as in the HQ). */
+const ARMCHAIR_SEAT_Y = 0.44;
+const SEAT_FORWARD = 0.08;
+
+/** An armchair turned to `yaw`, with its seat. */
+function armchair(o: Builder, x: number, z: number, rot: Rot, cell: CellId, yaw: number): void {
+  put(o, "armchair", x, z, rot, cell, yaw);
+  o.seats.push({ x: x + Math.sin(yaw) * SEAT_FORWARD, z: z + Math.cos(yaw) * SEAT_FORWARD, yaw, pose: "sit", cell, seatY: ARMCHAIR_SEAT_Y });
+}
 
 /** Forward direction of a quarter turn: 0 is +z, 1 is +x. */
 const FWD: Record<Rot, [number, number]> = { 0: [0, 1], 1: [1, 0], 2: [0, -1], 3: [-1, 0] };
@@ -77,20 +93,21 @@ function workplace(o: Builder, kind: StudioFurniture["workplace"], x: number, z:
   o.desks.push({ cell, x, z, rot, seat: [cx, cz], approach: [cx - fx * 0.9, cz - fz * 0.9], facing: (rot * Math.PI) / 2 });
 }
 
-function studioFurniture(b: Building, level: number): { items: Placement[]; desks: Desk[]; features: Feature[] } {
+function studioFurniture(b: Building, level: number): { items: Placement[]; desks: Desk[]; features: Feature[]; seats: Seat[] } {
   const f = furnitureOf(b);
   const lift = liftFrame(level);
   const h = halfOf(b);
   const s = h - 10.25; // extra room over the smallest plate
-  const o: Builder = { items: [], desks: [] };
+  const o: Builder = { items: [], desks: [], seats: [] };
 
   // The review corner: the screen wall, a rug, the lounge facing it, two armchairs, a low table.
   const wallX = -(h - 1.0);
   const loungeX = wallX + 5.0;
   put(o, f.rug, wallX + 3.1, 0, 1, "review");
   put(o, f.lounge, loungeX, 0, 3, "review");
-  put(o, "armchair", wallX + 3.0, -2.0, 0, "review", 0.35);
-  put(o, "armchair", wallX + 3.0, 2.0, 2, "review", Math.PI - 0.35);
+  // The talk nook: the two armchairs, face to face across the low table.
+  armchair(o, wallX + 3.0, -2.0, 0, "review", 0.35);
+  armchair(o, wallX + 3.0, 2.0, 2, "review", Math.PI - 0.35);
   put(o, "coffeeTable", wallX + 3.0, 0, 1, "review");
   for (const sz of [-1, 1]) put(o, "sideTable", loungeX, sz * 1.4, 0, "review");
 
@@ -152,14 +169,14 @@ function studioFurniture(b: Building, level: number): { items: Placement[]; desk
   const scr = studioScreen(b, level);
   const bezel: Feature = { rect: rect(wallX + REVIEW_WALL_T / 2, -scr.w / 2 - 0.06, wallX + REVIEW_WALL_T / 2 + 0.035, scr.w / 2 + 0.06), y0: scr.y - scr.h / 2 - 0.06, y1: scr.y + scr.h / 2 + 0.06, finish: "display" };
   const desks = o.desks.slice(0, STUDIO_DESKS).map((d, i) => ({ ...d, ordinal: i + 1, id: `L${level}-DS${String(i + 1).padStart(2, "0")}` as DeskId }));
-  return { items: o.items, desks, features: [wall, bezel] };
+  return { items: o.items, desks, features: [wall, bezel], seats: o.seats };
 }
 
 function lobbyFurniture(b: Building): { items: Placement[]; features: Feature[] } {
   const f = furnitureOf(b);
   const h = halfOf(b);
   const s = h - 10.25;
-  const o: Builder = { items: [], desks: [] };
+  const o: Builder = { items: [], desks: [], seats: [] };
   const door = lobbyDoor(b);
   // At the doors: a mat, planters along the walk to the lift.
   put(o, "rugAlt", 0, door.exit.z0 - 0.6, 0, "common");
@@ -194,11 +211,11 @@ function corridorOf(b: Building): Rect {
 
 /** The layout of a department tower's level: 0 is the lobby, 1 and up the studio floors. */
 export function deptLayout(b: Building, level: number): FloorLayout {
-  if (!Number.isInteger(level) || level < 0 || level > b.maxLevel) throw new RangeError(`deptLayout: level ${level} is not an integer in 0..${b.maxLevel}`);
+  if (!Number.isInteger(level) || level < 0) throw new RangeError(`deptLayout: level ${level} is not a whole number from 0 up`);
   const lift = liftFrame(level);
   const height = clearHeight(level);
   const lobby = level === 0;
-  const { items, features, desks } = lobby ? { ...lobbyFurniture(b), desks: [] as Desk[] } : studioFurniture(b, level);
+  const { items, features, desks, seats } = lobby ? { ...lobbyFurniture(b), desks: [] as Desk[], seats: [] as Seat[] } : studioFurniture(b, level);
   const h = halfOf(b);
   const zones: FloorLayout["zones"] = lobby
     ? [
@@ -212,7 +229,7 @@ export function deptLayout(b: Building, level: number): FloorLayout {
         { cell: "worktable", type: "meeting", rect: rect(-4.0, 3.5, 4.0, h - 0.4) },
         { cell: "common", type: "open", rect: rect(-(h - 0.5), -(h - 0.5), h - 0.5, h - 0.5) },
       ];
-  return {
+  const base: FloorLayout = {
     level,
     seed: 0,
     zones,
@@ -226,4 +243,13 @@ export function deptLayout(b: Building, level: number): FloorLayout {
     liftLobby: { ...lift.liftLobby },
     features,
   };
+  // The nook's seats, each with a walkable point beside it (where the walk there ends).
+  const ok = (x: number, z: number) => isWalkableIn(base, x, z, APPROACH_CLEARANCE);
+  const spots: Spot[] = [];
+  for (const seat of seats) {
+    const approach = approachFor(ok, seat);
+    if (approach) spots.push({ ...seat, approach });
+  }
+  const nooks: TalkNook[] = spots.length === 2 ? [{ cell: "review", seats: [spots[0], spots[1]] }] : [];
+  return { ...base, spots, nooks };
 }

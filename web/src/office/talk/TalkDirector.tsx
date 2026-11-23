@@ -1,8 +1,9 @@
 // The talk scene's clock, inside the world canvas. It runs before the Explorer's frame (priority
 // -1), so a placement made at a cut lands in the same frame as the camera's snap.
 //
-//  - The probe: who E would talk to (an agent within reach that the user faces, or the Chief on
-//    the top floor), or the desk when the user stands by the executive chair.
+//  - The probe: who E would talk to (an agent within reach that the user faces, on an HQ office
+//    floor or a floor of a department's tower, or the Chief on the top floor), or the desk when
+//    the user stands by the executive chair.
 //  - The dip: the world fades to black (0.3 s); at its darkest the user is seated (and, through
 //    the store, the agent across), the camera cuts to its shot, and the tablet comes up beside
 //    the agent's face as the world fades back in.
@@ -21,8 +22,8 @@ import { hubStore } from "../hub/hubStore";
 import { hubUi } from "../hub/hubUi";
 import { CHIEF_SEAT } from "../hub/office/chiefSeat";
 import { type Pose, SEAT_TIME, seatBlend } from "../interior/agentBehavior";
-import { liveAgents } from "../interior/agentPoses";
-import { isHq } from "../interior/building";
+import { liveAgents, towerAgents } from "../interior/agentPoses";
+import { currentBuilding, isHq } from "../interior/building";
 import { floorY } from "../interior/dimensions";
 import { frameLot, localToWorld, localYawToWorld } from "../interior/hqFrame";
 import { interiorSession } from "../interior/interiorStore";
@@ -119,7 +120,10 @@ export function TalkDirector() {
     const level = s.phase !== "off" ? s.level : b.mode !== "free" ? b.level : s.desk ? CEO_LEVEL : interiorSession.level;
     // A placement from elsewhere (the map's teleport) also ends it: the user is being moved.
     const moved = playerControl.place !== null || playerControl.glide !== null;
-    if (staged && (moved || !interiorSession.active || !isHq() || interiorSession.ride || interiorSession.level !== level)) {
+    // The desk is on the HQ's top floor; a conversation is in the building it started in.
+    const building = s.phase !== "off" ? s.building : null;
+    const elsewhere = building !== null ? currentBuilding().id !== building : !isHq();
+    if (staged && (moved || !interiorSession.active || elsewhere || interiorSession.ride || interiorSession.level !== level)) {
       talkStore.reset();
       dip.current = null;
       body.current = { mode: "free" };
@@ -256,9 +260,9 @@ export function TalkDirector() {
     probeIn.current = 0.15;
     const ui = hubUi.get();
     const lvl = interiorSession.level;
-    const can =
-      !hold && !ui.open && modeStore.get() === "explore" && !modeStore.flying() && interiorSession.active && isHq() && !interiorSession.ride && !interiorSession.dollhouse && lvl >= 1;
-    if (!can || (isSpecialLevel(lvl) && lvl !== CEO_LEVEL)) {
+    const hq = isHq();
+    const can = !hold && !ui.open && modeStore.get() === "explore" && !modeStore.flying() && interiorSession.active && !interiorSession.ride && !interiorSession.dollhouse && lvl >= 1;
+    if (!can || (hq && isSpecialLevel(lvl) && lvl !== CEO_LEVEL)) {
       talkHint.set(null);
       return;
     }
@@ -267,18 +271,19 @@ export function TalkDirector() {
     const byId = new Map(agents.map((a) => [a.id, a]));
     const away = awayStore.get();
     const around: { id: string; x: number; z: number }[] = [];
-    if (lvl === CEO_LEVEL) {
+    if (hq && lvl === CEO_LEVEL) {
       const chief = chiefOf(agents);
       const live = chief ? liveAgents.get(chief.id) : undefined;
       if (chief) around.push({ id: chief.id, x: live?.brain.pose.x ?? CHIEF_SEAT.x, z: live?.brain.pose.z ?? CHIEF_SEAT.z });
     } else {
-      for (const [id, live] of liveAgents) if (live.level === lvl && byId.has(id) && !away.has(id)) around.push({ id, x: live.brain.pose.x, z: live.brain.pose.z });
+      // In a department's tower, its residents; in the HQ, the agents of the floor.
+      for (const [id, live] of hq ? liveAgents : towerAgents) if (live.level === lvl && byId.has(id) && !away.has(id)) around.push({ id, x: live.brain.pose.x, z: live.brain.pose.z });
     }
     const pick = pickNear(me, around);
     if (pick) {
       const a = byId.get(pick)!;
       talkHint.set({ kind: "agent", agentId: a.id, name: a.name, role: a.role === "chief" ? (a.name === "Chief of Staff" ? "" : "Chief of Staff") : STATE_LABEL[a.state] });
-    } else if (lvl === CEO_LEVEL && nearCeoDesk(me.x, me.z)) talkHint.set({ kind: "desk" });
+    } else if (hq && lvl === CEO_LEVEL && nearCeoDesk(me.x, me.z)) talkHint.set({ kind: "desk" });
     else talkHint.set(null);
   }, -1);
 

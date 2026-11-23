@@ -60,6 +60,10 @@ export type Approval = {
   detail: string;
   options: ApprovalOption[];
   createdAt: number;
+  /** The agent asked the user to do something on its computer (a sign-in, a code). */
+  computerLogin?: boolean;
+  /** The agent asked for a key for the Vault: its name, why, and where it may go. */
+  vaultRequest?: { name: string; why: string; hosts: string[] };
 };
 
 export type ChatMessage = { id: string; agentId: string; role: "user" | "agent"; text: string; done: boolean };

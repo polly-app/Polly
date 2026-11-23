@@ -4,6 +4,10 @@ import { tabletEntries } from "../tabletEntries";
 import { tabletKey, type KeyEventLike } from "../tabletKeys";
 import { decideSelection } from "../tabletState";
 
+/** Office floors 1 to `n`, as the desk store reports them. */
+const upTo = (n: number): number[] => Array.from({ length: n }, (_, i) => i + 1);
+
+
 // Feature: hq-ceo-office-dollhouse-amenity, Property 8: Floor keys select the right entry and are handled correctly
 
 const codes = fc.constantFrom(
@@ -38,7 +42,7 @@ describe("tabletKey", () => {
       fc.property(scenario, (s) => {
         const choices = [...Array.from({ length: s.top + 1 }, (_, i) => i), 26, 27];
         const current = choices[s.pick % choices.length];
-        const entries = tabletEntries(s.top, [], current, String, s.amenity);
+        const entries = tabletEntries(upTo(s.top), [], current, String, s.amenity);
         const has = (l: number) => entries.some((e) => e.level === l);
         const ev: KeyEventLike = { code: s.code, metaKey: s.meta, ctrlKey: s.ctrl, altKey: s.alt, shiftKey: s.shift, focusedLevel: s.focused };
         const modifier = s.meta || s.ctrl || s.alt || s.shift;
@@ -64,13 +68,13 @@ describe("tabletKey", () => {
   });
 
   it("leaves an unlisted KeyF alone, so the key keeps its other meaning", () => {
-    const entries = tabletEntries(4, [], 1, String, false);
+    const entries = tabletEntries(upTo(4), [], 1, String, false);
     expect(tabletKey({ code: "KeyF" }, entries, false)).toEqual({ action: null, handled: false });
     expect(tabletKey({ code: "KeyP" }, entries, false)).toEqual({ action: { kind: "select", level: 27 }, handled: true });
   });
 
   it("ignores every key while an editable element has focus", () => {
-    const entries = tabletEntries(4, [], 1, String, true);
+    const entries = tabletEntries(upTo(4), [], 1, String, true);
     for (const code of ["KeyP", "KeyF", "Digit1", "Escape", "Enter"]) {
       expect(tabletKey({ code, focusedLevel: 1 }, entries, true)).toEqual({ action: null, handled: false });
     }

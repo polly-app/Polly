@@ -12,7 +12,7 @@ from collections.abc import Awaitable, Callable
 from pathlib import Path
 from typing import Any
 
-from .. import answers, harness_setup, harnesses
+from .. import answers, floors, harness_setup, harnesses
 from .events import EventHub
 from .models import (
     Activity,
@@ -40,9 +40,8 @@ log = logging.getLogger("polly.agents")
 
 # Desks handed out per floor before the next floor is used: the office seats eight a floor (two
 # pods of four). The office lays a floor out itself: a desk index it does not have falls back to
-# its own placement.
-DESKS_PER_FLOOR = 8
-MAX_LEVEL = 25
+# its own placement. Floors have no top (see `floors.py`).
+DESKS_PER_FLOOR = floors.DESKS_PER_FLOOR
 # How long a cancelled turn may take to wind down before the process is stopped.
 CANCEL_GRACE = 8.0
 TASK_LINE = 90
@@ -326,12 +325,23 @@ class AgentManager:
             self._save()
 
     def _free_desk(self) -> Desk:
-        taken = {(rt.record.desk.level, rt.record.desk.index) for rt in self.agents.values()}
-        for level in range(1, MAX_LEVEL + 1):
+        """A desk on an Open office floor: the lowest free one, else the first desk of the lowest
+        level nobody uses. Studio residents sit in their studio and the Chief of Staff in the top
+        office, so neither holds an office desk."""
+        seated = [
+            rt.record
+            for rt in self.agents.values()
+            if rt.record.department_id is None and rt.record.role != "chief"
+        ]
+        open_office = {
+            (r.desk.level, r.desk.index) for r in seated if r.team_id is None
+        }
+        for level in sorted({level for level, _ in open_office} | {1}):
             for index in range(DESKS_PER_FLOOR):
-                if (level, index) not in taken:
+                if (level, index) not in open_office:
                     return Desk(level=level, index=index)
-        return Desk(level=MAX_LEVEL, index=len(taken))
+        level = floors.lowest_free(r.desk.level for r in seated)
+        return Desk(level=level, index=0)
 
     def _resting_state(self, harness_id: str = "") -> tuple[AgentState, str]:
         """Idle, or offline and why: the office's harness is missing or has no key yet."""
@@ -459,9 +469,9 @@ class AgentManager:
         )
 
     async def _session(self, rt: _Runtime, workspace: Path) -> AcpSession:
-        # A session started before the office's setup changed (harness, sign-in, model, effort)
-        # is replaced by one on the new setup.
-        stamp = harness_setup.run().stamp
+        # A session started before the office's setup changed (harness, sign-in, model, effort),
+        # or before its computer was turned on or off, is replaced by one on the new setup.
+        stamp = _session_stamp(harness_setup.run().stamp, rt.record)
         if rt.session is not None and rt.session.alive and rt.session.stamp == stamp:
             return rt.session
         async with rt.starting:
@@ -487,7 +497,7 @@ class AgentManager:
             wanted=rt.record.options,
             env=plan.env,
             choices=plan.choices,
-            stamp=plan.stamp,
+            stamp=_session_stamp(plan.stamp, rt.record),
         )
         await session.start()
         rt.session = session
@@ -837,6 +847,12 @@ def _scan(root: Path) -> dict[str, float]:
             except OSError:
                 continue
     return out
+
+
+def _session_stamp(setup: str, record: AgentRecord) -> str:
+    """What a session's tools depend on: the office setup, and whether the agent has its own
+    computer (its tool server comes and goes with it)."""
+    return setup if record.access.cloud else f"{setup}:no-computer"
 
 
 def preamble_of(record: AgentRecord) -> str:

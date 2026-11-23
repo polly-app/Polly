@@ -57,9 +57,11 @@ describe("liftFrame", () => {
     }
   });
 
-  it("is cached per plate and throws for a level outside 0 to 27", () => {
+  it("is cached per plate and throws for a level that is not one", () => {
     expect(liftFrame(3)).toBe(liftFrame(17));
     expect(liftFrame(26)).not.toBe(liftFrame(27));
-    expect(() => liftFrame(28)).toThrow(RangeError);
+    // Office floors past the named ones are on the office plate.
+    expect(liftFrame(28)).toBe(liftFrame(3));
+    expect(() => liftFrame(-1)).toThrow(RangeError);
   });
 });

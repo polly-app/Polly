@@ -1,5 +1,5 @@
 // Keyboard shortcuts of the tablet, matched by `KeyboardEvent.code`: the digits 0 to 9 select the
-// floor with that number, `KeyP` the CEO office, `KeyF` the Amenity floor (when it is listed),
+// floor whose button shows that number, `KeyP` the CEO office, `KeyF` the Amenity floor (when it is listed),
 // `Enter` the focused entry and `Escape` closes. Pure: no React, Three.js or DOM imports.
 
 import { AMENITY_LEVEL, CEO_LEVEL, SPECIAL_KEY } from "./specialFloors";
@@ -48,8 +48,8 @@ export function tabletKey(ev: KeyEventLike, entries: readonly TabletEntry[], edi
 
   const digit = DIGIT.exec(ev.code);
   if (digit) {
-    const level = Number(digit[1]);
-    return has(level) ? select(level) : NONE;
+    const entry = entries.find((e) => e.key === digit[1]);
+    return entry ? select(entry.level) : NONE;
   }
   return NONE;
 }

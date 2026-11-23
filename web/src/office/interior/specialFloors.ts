@@ -2,7 +2,8 @@
 // floor (level 26, Plate_1) and the CEO office (level 27, Plate_2). Also the per-level row lookup
 // that `floorY` and `ceilingY` use (in the current building, see building.ts). Pure.
 
-import { currentBuilding, isHq, type Plate, PLATES } from "./building";
+import { currentBuilding, floorNumber, isHq, type Plate, PLATES } from "./building";
+import { HQ_STOREYS, isOfficeLevel, officeOrdinal, storeyOf } from "./officeLevels";
 import type { Rect } from "./types";
 
 export const AMENITY_LEVEL = 26;
@@ -10,41 +11,41 @@ export const CEO_LEVEL = 27;
 export type SpecialLevel = typeof AMENITY_LEVEL | typeof CEO_LEVEL;
 export const isSpecialLevel = (l: number): l is SpecialLevel => l === AMENITY_LEVEL || l === CEO_LEVEL;
 
-/** The highest level this module knows. Levels 0 to 25 are the lobby and the office floors. */
-const TOP_LEVEL = CEO_LEVEL;
-
 export type { Plate } from "./building";
 export { PLATES };
 
-const isLevel = (level: number): boolean => Number.isInteger(level) && level >= 0 && level <= TOP_LEVEL;
+/** The lobby, an office level (1 and up, without end) or one of the two named floors. */
+const isLevel = (level: number): boolean => level === 0 || isOfficeLevel(level) || isSpecialLevel(level);
 
 /**
- * The plate shell of a level: Plate_0 for 0 to 25, Plate_1 for 26, Plate_2 for 27. In a department's
- * tower (see building.ts), its one compact plate for every level up to its top.
+ * The plate shell of a level: Plate_0 for the lobby and every office level, Plate_1 for 26, Plate_2
+ * for 27. In a department's tower (see building.ts), its one compact plate for every level.
  */
 export function plateFor(level: number): Plate {
   const b = currentBuilding();
   if (!isHq(b)) {
-    if (!Number.isInteger(level) || level < 0 || level > b.maxLevel) throw new RangeError(`plateFor: level ${level} is not an integer in 0..${b.maxLevel}`);
+    if (!Number.isInteger(level) || level < 0) throw new RangeError(`plateFor: level ${level} is not a level of the tower`);
     return b.plates[0];
   }
-  if (!isLevel(level)) throw new RangeError(`plateFor: level ${level} is not an integer in 0..${TOP_LEVEL}`);
+  if (!isLevel(level)) throw new RangeError(`plateFor: level ${level} is not a level of the HQ`);
   return level === AMENITY_LEVEL ? PLATES[1] : level === CEO_LEVEL ? PLATES[2] : PLATES[0];
 }
 
 /**
  * The facade grid row (counted from the top of the lobby band) whose slab is the floor of a
- * level. Levels 1 to 25 are rows `level - 1`. Levels 26 and 27 are labels on rows 26 and 38,
- * the lowest rows that start at or above their plate's lower tier boundary.
+ * level. Office levels are drawn in storeys 1 to 25, rows 0 to 24: levels 1 to 25 in their own,
+ * the ones past the named floors round again (officeLevels.ts). Levels 26 and 27 are labels on
+ * rows 26 and 38, the lowest rows that start at or above their plate's lower tier boundary. A
+ * tower's floors go round its own storeys the same way.
  */
 export function slabRow(level: number): number {
   const b = currentBuilding();
   if (!isHq(b)) {
-    if (!Number.isInteger(level) || level < 1 || level > b.maxLevel) throw new RangeError(`slabRow: level ${level} is not an integer in 1..${b.maxLevel}`);
-    return level - 1;
+    if (!Number.isInteger(level) || level < 1) throw new RangeError(`slabRow: level ${level} is not a floor of the tower`);
+    return storeyOf(level, b.maxLevel) - 1;
   }
-  if (!isLevel(level) || level < 1) throw new RangeError(`slabRow: level ${level} is not an integer in 1..${TOP_LEVEL}`);
-  return level === AMENITY_LEVEL ? 26 : level === CEO_LEVEL ? 38 : level - 1;
+  if (!isLevel(level) || level < 1) throw new RangeError(`slabRow: level ${level} is not a floor of the HQ`);
+  return level === AMENITY_LEVEL ? 26 : level === CEO_LEVEL ? 38 : storeyOf(officeOrdinal(level), HQ_STOREYS) - 1;
 }
 
 /** Height above `baseY` where the facade row of a level starts. */
@@ -52,6 +53,18 @@ export const rowStart = (level: number): number => {
   const g = currentBuilding().grid;
   return g.lobbyH + slabRow(level) * g.floorH;
 };
+
+/**
+ * Where a level is in the current building, bottom to top: the lobby, the office floors in order
+ * (in the HQ, levels past 27 come after 25), then the HQ's Amenity floor and CEO office at its
+ * crown. For ordering lists and lift rides; never a height.
+ */
+export function levelRank(level: number): number {
+  if (!isHq(currentBuilding())) return level;
+  if (level === AMENITY_LEVEL) return 1e6;
+  if (level === CEO_LEVEL) return 1e6 + 1;
+  return level <= 0 ? 0 : officeOrdinal(level);
+}
 
 /** The word the tablet shows for a special floor, else null. */
 export function specialLabel(level: number): string | null {
@@ -68,7 +81,7 @@ export function levelMark(level: number): string {
     if (level === CEO_LEVEL) return "CEO";
     if (level === AMENITY_LEVEL) return "Amenity";
   }
-  return level === 0 ? "L" : String(level);
+  return level === 0 ? "L" : String(floorNumber(level));
 }
 
 /** The mark in a small floor badge (a round button, a map row): "L", "3", "CEO", "AM". */
@@ -83,7 +96,7 @@ export function levelPlace(level: number): string {
     if (level === CEO_LEVEL) return "CEO Office";
     if (level === AMENITY_LEVEL) return "Amenity";
   }
-  return level === 0 ? "Lobby" : `Floor ${level}`;
+  return level === 0 ? "Lobby" : `Floor ${floorNumber(level)}`;
 }
 
 /** The Floor_Key of each special level, matched by `KeyboardEvent.code`. */

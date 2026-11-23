@@ -17,6 +17,8 @@ export type AgentRecord = {
   instructions: string;
   role: AgentRole;
   teamId: string | null;
+  /** The department (studio) a resident works in: it sits in that studio's tower, not in the HQ. */
+  departmentId?: string | null;
   desk: AgentDesk;
   state: AgentState;
   /** One line; empty when there is none. */

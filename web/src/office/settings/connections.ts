@@ -120,7 +120,7 @@ export const LOGOS: Readonly<Record<string, string>> = {
   exa: "./logos/exa.svg",
 };
 
-export type ServiceId = "harnesses" | "answers" | "voice" | "computers" | "signins";
+export type ServiceId = "harnesses" | "answers" | "vault" | "voice" | "computers" | "signins";
 
 type Service = { id: ServiceId; name: string; blurb: string };
 
@@ -128,6 +128,7 @@ type Service = { id: ServiceId; name: string; blurb: string };
 export const AGENT_SETTINGS: readonly Service[] = [
   { id: "harnesses", name: "Agent harness", blurb: "The coding agent every agent runs on, how it signs in, and its model and effort" },
   { id: "answers", name: "How agents answer", blurb: "Simple or technical words, short or detailed replies, and what the chat shows" },
+  { id: "vault", name: "Vault", blurb: "Keys, website logins and details agents use without seeing them" },
 ];
 
 export const SERVICES: readonly Service[] = [

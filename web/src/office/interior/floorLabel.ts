@@ -1,6 +1,7 @@
 // The word the tablet shows for a floor. Pure: no React, Three.js or DOM imports.
 
 import type { AgentSpec, OfficeDepartment } from "./roster";
+import { isOfficeLevel, officeOrdinal } from "./officeLevels";
 import { specialLabel } from "./specialFloors";
 
 /** Ties between departments are broken in this order. */
@@ -14,31 +15,26 @@ function levelOfDesk(id: string): number | null {
 
 /**
  * The label of a level. The special floors keep their names (they have no desks). Otherwise:
- * "Lobby" for 0, the department with the most occupants on that level (ties by `DEPARTMENT_ORDER`),
- * or "Vacant" when nobody sits there. `names` (level to name) comes first for an office floor: a
- * team's floor carries the team's name.
+ * "Lobby" for 0, the team's name for a team's floor (`names`, level to name), and for every other
+ * office floor "Open office", then "Open office 2" and on, counted among the Open office floors
+ * that exist (`floors`, else the floors someone sits on, with floor 1).
  */
 export function floorLabel(
   level: number,
-  roster: readonly AgentSpec[],
+  _roster: readonly AgentSpec[],
   assignment: Readonly<Record<string, string>>,
   names: Readonly<Record<number, string>> = {},
+  floors?: readonly number[],
 ): string {
   const special = specialLabel(level);
   if (special !== null) return special;
   if (level === 0) return "Lobby";
   if (names[level]) return names[level];
-  const counts = new Map<OfficeDepartment, number>();
-  for (const agent of roster) {
-    const desk = assignment[agent.id];
-    if (desk !== undefined && levelOfDesk(desk) === level) counts.set(agent.department, (counts.get(agent.department) ?? 0) + 1);
-  }
-  let best: OfficeDepartment | null = null;
-  for (const dep of DEPARTMENT_ORDER) {
-    const n = counts.get(dep) ?? 0;
-    if (n > 0 && (best === null || n > (counts.get(best) ?? 0))) best = dep;
-  }
-  return best === null ? "Vacant" : best.charAt(0).toUpperCase() + best.slice(1);
+  const exist = new Set<number>(floors ?? [1, ...Object.values(assignment).map(levelOfDesk).filter((l): l is number => l !== null)]);
+  exist.add(level);
+  const open = [...exist].filter((l) => isOfficeLevel(l) && !names[l]).sort((a, b) => officeOrdinal(a) - officeOrdinal(b));
+  const n = open.indexOf(level) + 1;
+  return n <= 1 ? "Open office" : `Open office ${n}`;
 }
 
 export type FloorSummary = {

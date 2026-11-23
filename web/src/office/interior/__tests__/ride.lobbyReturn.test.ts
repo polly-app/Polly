@@ -9,7 +9,7 @@ import { interiorStore } from "../interiorStore";
 describe("a ride back to the pre-warmed lobby", () => {
   beforeEach(() => {
     interiorStore.reset();
-    interiorStore.setFloors(5, []);
+    interiorStore.setFloors([1, 2, 3, 4, 5], []);
     interiorStore.markReady(0); // the hidden lobby finished warming outdoors
   });
 

@@ -10,6 +10,7 @@ dependencies = [
     "fastapi>=0.162.5",
     "google-genai>=3.2.0",
     "httpx>=0.28",
+    "keyring>=25,<26",
     "pydantic-settings>=2.16.2",
     "python-dotenv>=1",
     "uvicorn[standard]>=0.54.0",
