@@ -129,7 +129,7 @@ Order rule: a milestone starts when the ones in its "Needs" are committed. Indep
     2. Run a canned ask from the dev button, press Allow. Pass: Swift logs a grant minted; a second use of it is refused.
     3. `curl` the approvals route with the token for the same ask. Pass: refused; Swift mints nothing.
   - _Requirements: 5.5, 9.6_
-- [ ] 8. M8 Screen context
+- [x] 8. M8 Screen context
   - Needs: M7.
   - Owns: `Context/ContextReader.swift`, `AXSnapshot.swift`, `ScreenGrab.swift`, `AXWatch.swift`; `PollyCompanionCore` `AXSnapshotCaps` (300 elements, depth 12, 200 chars, 20 KB, 400 ms) ; `PollyTests/AXSnapshotCapsTests.swift`; `companion/context.py` (text format, caps again, deny and secure-field redaction), `tools_look.py`; `tests/test_companion_context.py`.
   - Does: frontmost app, window title, selection, tree with ids and frames, `AXManualAccessibility` on key-down and reset after 10 s idle, one screenshot on `look` or a thin tree (under 8 labelled elements), Polly's window excluded, browser private-window rule, deny list, no disk write.
