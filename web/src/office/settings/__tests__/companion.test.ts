@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 import swift from "../../../../../apps/macos/Polly/Features/Companion/CompanionSettings.swift?raw";
 import appleCalendar from "../../../../../backend/src/polly_backend/companion/adapters/apple_calendar.py?raw";
+import googleSheets from "../../../../../backend/src/polly_backend/companion/adapters/google_sheets.py?raw";
+import excel from "../../../../../backend/src/polly_backend/companion/adapters/excel.py?raw";
+import numbers from "../../../../../backend/src/polly_backend/companion/adapters/numbers.py?raw";
+import slack from "../../../../../backend/src/polly_backend/companion/adapters/slack.py?raw";
 import appleMail from "../../../../../backend/src/polly_backend/companion/adapters/apple_mail.py?raw";
 import gmail from "../../../../../backend/src/polly_backend/companion/adapters/gmail.py?raw";
 import googleCalendar from "../../../../../backend/src/polly_backend/companion/adapters/google_calendar.py?raw";
@@ -174,7 +178,7 @@ describe("Delete my companion data", () => {
 
 
 describe("suggestions switches (M12)", () => {
-  const sources: Record<string, string> = { gmail, apple_mail: appleMail, google_calendar: googleCalendar, apple_calendar: appleCalendar };
+  const sources: Record<string, string> = { gmail, apple_mail: appleMail, google_calendar: googleCalendar, apple_calendar: appleCalendar, google_sheets: googleSheets, excel, numbers, slack };
 
   it("lists the same apps, with the same plain lines, as the backend adapters", () => {
     expect(PROACTIVE_APPS.map((a) => a.id).sort()).toEqual(Object.keys(sources).sort());

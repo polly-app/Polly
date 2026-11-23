@@ -73,7 +73,8 @@ enum GenericReader {
                 out[name] = join(elements.filter { $0.role == "AXButton" || $0.role == "AXStaticText" }.map(\.label).filter { !$0.isEmpty }.prefix(20).map { $0 })
             case "notes":
                 out[name] = elements.first { $0.label.lowercased().contains("notes") }.map(\.value) ?? ""
-            default: break  // `cell`, `field`: M13 and `focusedField`
+            case "cell": out[name] = SheetsReader.cell(app: appElement, elements: elements)
+            default: break  // `field` is sent as `focusedField`
             }
         }
         return out.filter { !$0.value.isEmpty }.mapValues { String($0.prefix(valueCap)) }
