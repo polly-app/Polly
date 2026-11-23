@@ -48,11 +48,13 @@ export type CompanionWire = {
   /// "Let Polly use my Mac": computer use (M10). Off until the user turns it on.
   computerUse: boolean;
   browsers: boolean;
+  /** The apps the user turned suggestions on for (adapter ids, M12). Off for all by default. */
+  proactiveApps: string[];
   denyApps: string[];
   fake?: boolean;
 };
 
-export type CompanionPatch = Partial<Pick<CompanionWire, "enabled" | "handsFree" | "hotkey2" | "harness" | "warmBrain" | "computerUse" | "browsers" | "denyApps">>;
+export type CompanionPatch = Partial<Pick<CompanionWire, "enabled" | "handsFree" | "hotkey2" | "harness" | "warmBrain" | "computerUse" | "browsers" | "proactiveApps" | "denyApps">>;
 
 type Request = <T>(method: string, path: string, body?: unknown) => Promise<T>;
 
@@ -99,6 +101,23 @@ export function addDeny(list: readonly string[], text: string): string[] {
 }
 
 export const removeDeny = (list: readonly string[], name: string): string[] => list.filter((a) => a !== name);
+
+/**
+ * The apps suggestions can be turned on for (M12), each with the plain line on what Polly reads. The
+ * same ids and lines as the adapters in `backend/.../companion/adapters/` (a test checks them).
+ */
+export const PROACTIVE_APPS: readonly { id: string; name: string; plain: string }[] = [
+  { id: "gmail", name: "Gmail", plain: "The title of the open mail and any text you select, in a browser tab on mail.google.com." },
+  { id: "apple_mail", name: "Apple Mail", plain: "The subject, sender and text of the message you have open, and text you select." },
+  { id: "google_calendar", name: "Google Calendar", plain: "The page title, the event you open (its title and notes), and text you select, on calendar.google.com." },
+  { id: "apple_calendar", name: "Apple Calendar", plain: "The window title, the event you open (its title and notes), and text you select." },
+];
+
+/** Turns suggestions for one app on or off, keeping the order of the list. */
+export function toggleProactive(list: readonly string[], id: string, on: boolean): string[] {
+  const rest = list.filter((a) => a !== id);
+  return on ? [...rest, id] : rest;
+}
 
 /** Password managers and Keychain Access come with the list; the same ids as the backend's. */
 export const isDefaultDeny = (name: string): boolean => DEFAULT_DENY.includes(name);

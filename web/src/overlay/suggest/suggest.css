@@ -1,0 +1,134 @@
+/* Proactive suggestion cards (suggest/Cards.tsx): flat Ink panels like the Allow card
+   (notch.css .cp-ask). Tokens only, flat fills, no status dots. */
+.cp-sg {
+  position: fixed;
+  right: 24px;
+  top: 64px;
+  width: 340px;
+  box-sizing: border-box;
+  padding: 14px 16px;
+  border-radius: 14px;
+  background: var(--cp-panel);
+  color: var(--cp-text);
+  font: 13px/1.4 var(--pf-font);
+}
+.cp-sg-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+.cp-sg-title {
+  font-weight: 600;
+  font-size: 14px;
+}
+.cp-sg-app {
+  color: var(--cp-muted);
+  font-size: 12px;
+}
+.cp-sg-line {
+  margin-top: 2px;
+  color: var(--cp-muted);
+}
+/* The exact words the card is about: Yellow behind Ink, like the guide's chips. */
+.cp-sg-about {
+  margin: 8px 0 0;
+  padding: 2px 6px;
+  border-radius: 6px;
+  background: var(--polly-yellow);
+  color: var(--polly-ink);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.cp-sg-todo {
+  margin-top: 8px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.cp-sg-body {
+  margin-top: 8px;
+  padding: 8px 10px;
+  max-height: 180px;
+  overflow: auto;
+  border-radius: 8px;
+  background: var(--cp-faint);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.cp-sg-once {
+  margin-top: 8px;
+  color: var(--cp-muted);
+  font-size: 12px;
+}
+.cp-sg-buttons {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 10px;
+}
+.cp-sg-never {
+  display: block;
+  margin: 8px 0 0 auto;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--cp-muted);
+  font: inherit;
+  font-size: 12px;
+  text-decoration: underline;
+  cursor: pointer;
+}
+.cp-sg-never:disabled {
+  opacity: 0.5;
+}
+.cp-sg-note {
+  font-weight: 600;
+}
+
+/* The to-do chip and its list, bottom left. */
+.cp-td {
+  position: fixed;
+  left: 24px;
+  bottom: 24px;
+  width: 320px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  font: 13px/1.4 var(--pf-font);
+}
+.cp-td-chip {
+  padding: 6px 12px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--cp-panel);
+  color: var(--cp-text);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.cp-td-chip b {
+  margin-left: 4px;
+  color: var(--cp-accent);
+}
+.cp-td-list {
+  align-self: stretch;
+  margin: 0;
+  padding: 8px;
+  max-height: 260px;
+  overflow: auto;
+  list-style: none;
+  border-radius: 14px;
+  background: var(--cp-panel);
+  color: var(--cp-text);
+}
+.cp-td-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 8px;
+}
+.cp-td-list span {
+  overflow-wrap: anywhere;
+}

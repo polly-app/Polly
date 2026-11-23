@@ -72,6 +72,8 @@ final class ContextReader: CompanionFeature {
         let selection = AXSnapshot.selection(app: appElement)
         reply["selection"] = selection.text
         reply["focusedSecure"] = selection.focusedSecure
+        // M12: the focused field as a signature (never its text), so Apply can tell it changed.
+        if let focused = GenericReader.focusedField(app: appElement) { reply["focused"] = focused }
 
         let mode = args["image"] as? String ?? "auto"
         if mode == "always" || (mode == "auto" && AXSnapshotCaps.isThin(tree.elements)) {

@@ -1,5 +1,9 @@
-﻿import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import swift from "../../../../../apps/macos/Polly/Features/Companion/CompanionSettings.swift?raw";
+import appleCalendar from "../../../../../backend/src/polly_backend/companion/adapters/apple_calendar.py?raw";
+import appleMail from "../../../../../backend/src/polly_backend/companion/adapters/apple_mail.py?raw";
+import gmail from "../../../../../backend/src/polly_backend/companion/adapters/gmail.py?raw";
+import googleCalendar from "../../../../../backend/src/polly_backend/companion/adapters/google_calendar.py?raw";
 import models from "../../../../../backend/src/polly_backend/companion/models.py?raw";
 import {
   acceptAndEnable,
@@ -12,8 +16,10 @@ import {
   DEFAULT_DENY,
   HOTKEY2_CHOICES,
   needsConsent,
+  PROACTIVE_APPS,
   removeDeny,
   setEnabled,
+  toggleProactive,
 } from "../companion";
 
 /** A stand-in for the backend's three companion routes, with the same rules (M1's service.py). */
@@ -28,6 +34,7 @@ function fakeBackend() {
     warmBrain: false,
     computerUse: false,
     browsers: false,
+    proactiveApps: [],
     denyApps: [...DEFAULT_DENY],
   });
   const log: string[] = [];
@@ -165,3 +172,23 @@ describe("Delete my companion data", () => {
 });
 
 
+
+describe("suggestions switches (M12)", () => {
+  const sources: Record<string, string> = { gmail, apple_mail: appleMail, google_calendar: googleCalendar, apple_calendar: appleCalendar };
+
+  it("lists the same apps, with the same plain lines, as the backend adapters", () => {
+    expect(PROACTIVE_APPS.map((a) => a.id).sort()).toEqual(Object.keys(sources).sort());
+    for (const a of PROACTIVE_APPS) {
+      expect(sources[a.id]).toContain(`id="${a.id}"`);
+      expect(sources[a.id]).toContain(`name="${a.name}"`);
+      expect(sources[a.id]).toContain(a.plain);
+    }
+  });
+
+  it("turns an app on and off, off by default, with no repeats", () => {
+    expect(toggleProactive([], "gmail", true)).toEqual(["gmail"]);
+    expect(toggleProactive(["gmail"], "gmail", true)).toEqual(["gmail"]);
+    expect(toggleProactive(["gmail", "apple_mail"], "gmail", false)).toEqual(["apple_mail"]);
+    expect(toggleProactive([], "gmail", false)).toEqual([]);
+  });
+});
