@@ -60,7 +60,7 @@ Order rule: a milestone starts when the ones in its "Needs" are committed. Indep
   - Windows, no key, no network: all of it (pytest, ruff). Tests: settings round trip, `403 companion-off` on an HTTP route and a WS route added by the test, close 1008 of an open socket when switched off, registry skips a missing tool module and raises on a broken one, the guard trips on a socket.
   - Mac check: none.
   - _Requirements: 1.8, 9.1, 9.2, 9.4, 10.1, 10.6_
-- [ ] 2. M2 Notch shell (panel, hit rects, web states)
+- [x] 2. M2 Notch shell (panel, hit rects, web states)
   - Needs: M1 for nothing technical; M0 steps 1 to 3 must have passed.
   - Owns: `OverlayPanel.swift` (extended: hit-rect mode default off, grow and shrink, follows the focused display), `Notch/NotchGeometry+Screen.swift`, `CompanionController.swift` (answers `office.backendRequest`; keeps `showCard`), `CompanionFeatures.swift` and the three empty handler stubs, the `PollyCompanionCore` package with `NotchGeometry` and `CoordinateMap`, `project.yml` (package, `PollyTests`, resources), `PollyTests/NotchGeometryTests.swift`, `CoordinateMapTests.swift`, the `notch` token in `Brand.swift`, `base.css`, `brand.ts`, the steering `design.md` "Companion" paragraph (with the owner's D14 confirmation), `web/src/overlay/` (`main.tsx`, `overlay.css`, `features.ts`, `notch/` with shape, states, reducer, hit rects, `StepRows.tsx`, `dither.ts`), `web/scripts/companion/parrot.mjs`, `web/public/companion/parrot.png`, `demo/`.
   - Does: the idle notch shape, the four state words, grow and fold, dither helper, parrot sprite, hit-rect reporting and the panel's pass-through, the dev "Send a test card" kept (Debug), Snowfall untouched, the demo turn in a browser.

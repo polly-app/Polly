@@ -1,39 +1,135 @@
 import AppKit
 import Observation
+import PollyCompanionCore
 import WebKit
 
 /// Owns the on-screen companion overlay (`web/src/overlay`).
-/// Screen understanding (ScreenCaptureKit) and Gemini Live voice will plug in here.
+///
+/// The panel is the size of the notch while idle and grows to the whole display while the page has
+/// something to show (`companion.setOpen`). It is click-through except inside the rectangles the
+/// page reports (`overlay.hitRects`). It follows the display of the focused window.
 @MainActor
 @Observable
 final class CompanionController {
     private(set) var isOverlayVisible = false
 
+    /// Set by `AppState`. The overlay page asks where the backend is (`office.backendRequest`).
+    @ObservationIgnored var backend: BackendProcess?
+
     @ObservationIgnored private var panel: OverlayPanel?
     @ObservationIgnored private var webView: WKWebView?
+    @ObservationIgnored private var screen: NSScreen?
+    @ObservationIgnored private var open = false
+    @ObservationIgnored private var observers: [any NSObjectProtocol] = []
+    @ObservationIgnored private let features = CompanionFeatures.all()
 
     func showOverlay() {
-        guard panel == nil, let screen = NSScreen.main else { return }
+        guard panel == nil, let screen = NSScreen.focused ?? NSScreen.main else { return }
         let panel = OverlayPanel(screen: screen)
-        let webView = WebSurfaces.makeWebView(page: "overlay", transparent: true) { _ in }
+        panel.hitRectMode = true
+        let webView = WebSurfaces.makeWebView(page: "overlay", transparent: true) { [weak self] message in
+            self?.handle(message)
+        }
         webView.frame = CGRect(origin: .zero, size: screen.frame.size)
         webView.autoresizingMask = [.width, .height]
         panel.contentView = webView
-        panel.orderFrontRegardless()
         self.panel = panel
         self.webView = webView
+        self.screen = screen
+        open = false
+        layout()
+        panel.orderFrontRegardless()
         isOverlayVisible = true
+        followFocus()
+        let context = featureContext()
+        features.forEach { $0.start(context: context) }
     }
 
     func hideOverlay() {
+        features.forEach { $0.stop() }
+        observers.forEach { NotificationCenter.default.removeObserver($0); NSWorkspace.shared.notificationCenter.removeObserver($0) }
+        observers = []
+        panel?.hitRectMode = false
         panel?.close()
         panel = nil
         webView = nil
+        screen = nil
         isOverlayVisible = false
     }
 
+    /// The Debug "Send a test card" button.
     func showCard(title: String, body: String) {
         guard let webView else { return }
         WebSurfaces.send(["type": "overlay.showCard", "title": title, "body": body], to: webView)
+    }
+
+    // MARK: - Messages from the page
+
+    private func handle(_ message: BridgeMessage) {
+        switch message.type {
+        case "office.backendRequest":
+            // No answer while the backend is starting: the page asks again.
+            if let webView, let url = backend?.baseURL, let token = backend?.token {
+                WebSurfaces.send(["type": "office.backend", "url": url.absoluteString, "token": token], to: webView)
+            }
+        case "overlay.hitRects":
+            let rects = (message.body["rects"] as? [[String: Any]] ?? []).compactMap(Self.rect)
+            panel?.setHitRects(rects)
+        case "companion.setOpen":
+            open = message.body["open"] as? Bool ?? false
+            layout()
+        default:
+            let context = featureContext()
+            for feature in features where feature.handle(message, context: context) { break }
+        }
+    }
+
+    private static func rect(_ d: [String: Any]) -> CGRect? {
+        guard let x = (d["x"] as? NSNumber)?.doubleValue, let y = (d["y"] as? NSNumber)?.doubleValue,
+              let w = (d["w"] as? NSNumber)?.doubleValue, let h = (d["h"] as? NSNumber)?.doubleValue else { return nil }
+        return CGRect(x: x, y: y, width: w, height: h)
+    }
+
+    private func featureContext() -> CompanionContext {
+        CompanionContext(send: { [weak self] in
+            if let webView = self?.webView { WebSurfaces.send($0, to: webView) }
+        }, backend: backend)
+    }
+
+    // MARK: - Placement
+
+    /// Sizes the panel (the notch while idle, the display while open) and tells the page the notch.
+    private func layout() {
+        guard let panel, let screen else { return }
+        let notch = NotchGeometry(screen: screen)
+        panel.place(notch.panelFrame(screenFrame: screen.frame, open: open))
+        guard let webView else { return }
+        WebSurfaces.send([
+            "type": "companion.display",
+            "frame": ["x": screen.frame.minX, "y": screen.frame.minY, "w": screen.frame.width, "h": screen.frame.height],
+            "notch": ["w": notch.size.width, "h": notch.size.height],
+            "hasNotch": notch.hasNotch,
+        ], to: webView)
+    }
+
+    /// Moves to the display of the focused window when the focused app, the Space or the displays
+    /// change. shortcut: moving focus between two displays inside one app sends no notification, so
+    /// the shape follows at the next app, Space or key-press change; add a light poll if that bites.
+    private func followFocus() {
+        let refresh: @Sendable (Notification) -> Void = { [weak self] _ in
+            MainActor.assumeIsolated { self?.moveToFocusedScreen() }
+        }
+        let workspace = NSWorkspace.shared.notificationCenter
+        observers = [
+            workspace.addObserver(forName: NSWorkspace.didActivateApplicationNotification, object: nil, queue: .main, using: refresh),
+            workspace.addObserver(forName: NSWorkspace.activeSpaceDidChangeNotification, object: nil, queue: .main, using: refresh),
+            NotificationCenter.default.addObserver(forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main, using: refresh),
+        ]
+    }
+
+    private func moveToFocusedScreen() {
+        guard panel != nil, let target = NSScreen.focused else { return }
+        screen = target
+        layout()
     }
 }
