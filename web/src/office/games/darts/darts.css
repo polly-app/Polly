@@ -1,0 +1,99 @@
+/* Darts' HUD (spec game-room-play, C2): the score card on the left and the mouse throw's capture
+   layer. Tokens only (--pf-*), state in words, no dots. */
+
+.dt-capture {
+  position: absolute;
+  inset: 0;
+  cursor: crosshair;
+  pointer-events: auto;
+  touch-action: none;
+}
+.dt-tip {
+  position: absolute;
+  left: 50%;
+  bottom: 118px;
+  padding: 10px 16px;
+  border-radius: 999px;
+  background: var(--pf-card);
+  box-shadow: var(--pf-btn-shadow), var(--pf-card-shadow);
+  color: var(--pf-ink);
+  font-weight: 600;
+  white-space: nowrap;
+  translate: -50% 0;
+  pointer-events: none;
+}
+
+.dt-card {
+  position: absolute;
+  top: calc(var(--hud-top, 14px) + 56px);
+  left: 16px;
+  width: 248px;
+}
+.dt-scores {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-radius: var(--pf-r);
+  box-shadow: var(--pf-well-shadow);
+  overflow: hidden;
+}
+.dt-scores li {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 7px 10px;
+  font-size: 13px;
+}
+.dt-scores li + li {
+  border-top: 1px solid var(--pf-line);
+}
+.dt-scores li[data-now] {
+  background: var(--pf-accent-soft);
+  font-weight: 600;
+}
+.dt-scores li[data-won] {
+  font-weight: 700;
+}
+.dt-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.dt-left {
+  font: 700 16px/1 var(--pf-display);
+  font-variant-numeric: tabular-nums;
+}
+.dt-turn {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 10px;
+  font-size: 12px;
+}
+.dt-turn-label {
+  flex: 1;
+  color: var(--pf-muted);
+}
+.dt-dart {
+  min-width: 34px;
+  padding: 4px 6px;
+  border-radius: 7px;
+  background: var(--pf-card-2);
+  font-weight: 600;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.dt-dart[data-empty] {
+  color: var(--pf-faint);
+}
+.dt-bust {
+  color: var(--pf-warn);
+  font-weight: 600;
+}
+.dt-hint {
+  margin: 10px 0 0;
+  color: var(--pf-muted);
+  font-size: 12px;
+}

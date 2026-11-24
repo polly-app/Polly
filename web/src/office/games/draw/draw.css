@@ -1,0 +1,280 @@
+/* Draw & guess's panel (spec game-room-play, C1): a centred card over the dock with the drawing,
+   the blanks, the time and a small leaderboard. Tokens only (--pf-*), the gm-* card and buttons;
+   state in words, no dots. */
+
+.dg-panel {
+  position: absolute;
+  left: 50%;
+  bottom: 96px;
+  width: min(620px, calc(100vw - 340px));
+  min-width: 420px;
+  translate: -50% 0;
+}
+.dg-head {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+}
+.dg-head .gm-kicker {
+  margin: 0;
+}
+.dg-who {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font: 600 14px/1.3 var(--pf-display);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.dg-time {
+  color: var(--pf-muted);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.dg-bar {
+  height: 3px;
+  margin: 8px 0 12px;
+  border-radius: 2px;
+  background: var(--pf-card-2);
+  overflow: hidden;
+}
+.dg-bar span {
+  display: block;
+  height: 100%;
+  background: var(--pf-accent);
+  transition: width 0.25s linear;
+}
+
+.dg-body {
+  display: flex;
+  gap: 12px;
+}
+.dg-left {
+  flex: 0 0 auto;
+  width: min(360px, 40vh);
+}
+.dg-side {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+
+.dg-paper {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+  border-radius: var(--pf-r);
+  background: #fff;
+  box-shadow: var(--pf-well-shadow);
+  pointer-events: auto;
+}
+.dg-paper[data-drawing] {
+  cursor: crosshair;
+}
+
+.dg-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 10px;
+}
+.dg-swatches {
+  display: flex;
+  gap: 6px;
+}
+.dg-swatch {
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 7px;
+  box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.12);
+  cursor: pointer;
+}
+.dg-swatch[aria-checked="true"] {
+  box-shadow: 0 0 0 2px var(--pf-card), 0 0 0 4px var(--pf-accent);
+}
+.dg-seg {
+  margin: 0;
+}
+.dg-seg button {
+  padding: 0 8px;
+}
+
+.dg-choose {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 12px;
+  aspect-ratio: 1;
+  padding: 16px;
+  box-sizing: border-box;
+  border-radius: var(--pf-r);
+  background: var(--pf-card-2);
+  text-align: center;
+}
+.dg-words {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.dg-words .gm-btn {
+  min-height: 40px;
+  font-size: 14px;
+}
+
+.dg-board {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-radius: var(--pf-r);
+  box-shadow: var(--pf-well-shadow);
+  overflow: hidden;
+}
+.dg-board li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 32px;
+  padding: 4px 10px;
+  font-size: 13px;
+}
+.dg-board li + li {
+  border-top: 1px solid var(--pf-line);
+}
+.dg-board li[data-me] {
+  background: var(--pf-accent-soft);
+}
+.dg-rank {
+  width: 16px;
+  color: var(--pf-muted);
+  font-variant-numeric: tabular-nums;
+}
+.dg-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.dg-mark {
+  color: var(--pf-muted);
+  font-size: 11px;
+}
+.dg-mark.is-got {
+  color: var(--pf-good);
+  font-weight: 600;
+}
+.dg-pts {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.dg-feed {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 12px;
+}
+.dg-feed li {
+  overflow: hidden;
+  color: var(--pf-muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.dg-feed li[data-kind="got"] {
+  color: var(--pf-good);
+  font-weight: 600;
+}
+.dg-feed li[data-kind="close"] {
+  color: var(--pf-warn);
+  font-weight: 600;
+}
+.dg-feed li[data-kind="me"] {
+  color: var(--pf-ink);
+}
+
+.dg-blanks,
+.dg-reveal {
+  margin: 12px 0 0;
+  font: 600 20px/1.2 ui-monospace, "SF Mono", Menlo, monospace;
+  letter-spacing: 0.08em;
+  text-align: center;
+  white-space: pre;
+}
+.dg-reveal {
+  font: 500 15px/1.3 var(--pf-font);
+  letter-spacing: 0;
+}
+.dg-reveal strong {
+  color: var(--pf-accent);
+  font-size: 18px;
+}
+.dg-note {
+  text-align: center;
+}
+
+.dg-guess {
+  display: flex;
+  gap: 8px;
+  margin-top: 12px;
+}
+.dg-guess-input {
+  flex: 1;
+  min-width: 0;
+  height: 38px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--pf-card-2);
+  box-shadow: var(--pf-well-shadow);
+  color: var(--pf-ink);
+  font: 500 14px/1 var(--pf-font);
+  outline: none;
+  pointer-events: auto;
+}
+.dg-guess-input:focus {
+  box-shadow: inset 0 0 0 2px var(--pf-accent);
+}
+
+.dg-end {
+  width: 420px;
+  min-width: 0;
+}
+.dg-podium {
+  display: flex;
+  gap: 8px;
+  margin: 0 0 12px;
+  padding: 0;
+  list-style: none;
+}
+.dg-podium li {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  padding: 10px;
+  border-radius: var(--pf-r);
+  background: var(--pf-card-2);
+  font-size: 12px;
+  text-align: center;
+}
+.dg-podium li[data-first] {
+  background: var(--pf-accent-soft);
+}
+.dg-podium strong {
+  overflow: hidden;
+  font-size: 14px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.dg-place {
+  color: var(--pf-muted);
+}

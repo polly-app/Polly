@@ -1,0 +1,93 @@
+/* The bowling HUD (spec game-room-play, C2): its card at the top left, and on my turn the swipe
+   layer with the ball along the bottom and a faint trail. Tokens only (--pf-*). */
+
+.bw-card {
+  position: absolute;
+  top: calc(var(--hud-top, 14px) + 56px);
+  left: 16px;
+  width: 260px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.bw-card .gm-kicker {
+  margin-bottom: 2px;
+}
+.bw-line {
+  font: 600 15px/1.3 var(--pf-display);
+}
+.bw-score {
+  color: var(--pf-muted);
+  font-size: 13px;
+}
+
+.bw-final {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.bw-final li {
+  display: flex;
+  justify-content: space-between;
+  padding: 6px 0;
+  font-size: 13px;
+}
+.bw-final li + li {
+  border-top: 1px solid var(--pf-line);
+}
+.bw-final li[data-me] {
+  font-weight: 600;
+}
+.bw-final strong {
+  font-variant-numeric: tabular-nums;
+}
+
+/* The swipe layer: the whole screen takes the drag, the cards stay on top of it. */
+.bw-swipe {
+  position: absolute;
+  inset: 0;
+  pointer-events: auto;
+  touch-action: none;
+  cursor: grab;
+  user-select: none;
+}
+.bw-swipe:active {
+  cursor: grabbing;
+}
+.bw-ball {
+  position: absolute;
+  bottom: 44px;
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, color-mix(in srgb, var(--pf-accent) 55%, #fff), var(--pf-accent) 60%, color-mix(in srgb, var(--pf-accent) 70%, #000));
+  box-shadow: 0 6px 16px -6px rgb(16 14 30 / 0.45);
+  translate: -50% 0;
+  pointer-events: none;
+}
+.bw-trail {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  animation: bw-fade 0.7s var(--pf-ease) both;
+}
+.bw-trail path {
+  fill: none;
+  stroke: color-mix(in srgb, var(--pf-accent) 55%, transparent);
+  stroke-width: 6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+@keyframes bw-fade {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .bw-trail {
+    animation: none;
+  }
+}
