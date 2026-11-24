@@ -8,7 +8,7 @@
 // dev build and paste its output into MEASURED; in development each model's measured bounds are
 // compared with this table when it loads, and a mismatch over 2 cm is logged.
 
-import { FURNITURE_SIZE } from "./furniture";
+import { BOWLING, FURNITURE_SIZE } from "./furniture";
 import type { LocalBounds } from "./footprint";
 import type { FurnitureType } from "./types";
 
@@ -36,6 +36,15 @@ export const MEASURED: Partial<Record<FurnitureType, VisualBounds>> = {
   bookcase: { minX: -0.62, maxX: 0.62, minZ: -0.21, maxZ: 0.21, h: 1.8 },
 };
 
+/**
+ * Kit pieces that block less than their box: the bowling lane is walked on in front of its foul
+ * line (the approach, where the bowler stands), so it blocks only from the foul line back.
+ */
+const kitBounds = (type: FurnitureType): VisualBounds | undefined =>
+  type === "bowlingLane"
+    ? { minX: -BOWLING.width / 2, maxX: BOWLING.width / 2, minZ: -BOWLING.depth / 2, maxZ: BOWLING.foulZ, h: FURNITURE_SIZE.bowlingLane.h }
+    : undefined;
+
 const cache = new Map<FurnitureType, VisualBounds>();
 
 /** The Visual_Bounds of a type. */
@@ -43,7 +52,7 @@ export function visualBoundsOf(type: FurnitureType): VisualBounds {
   let v = cache.get(type);
   if (!v) {
     const { w, d, h } = FURNITURE_SIZE[type];
-    v = MEASURED[type] ?? { minX: -w / 2, maxX: w / 2, minZ: -d / 2, maxZ: d / 2, h };
+    v = MEASURED[type] ?? kitBounds(type) ?? { minX: -w / 2, maxX: w / 2, minZ: -d / 2, maxZ: d / 2, h };
     cache.set(type, v);
   }
   return v;

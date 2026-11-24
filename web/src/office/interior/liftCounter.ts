@@ -65,7 +65,7 @@ function draw(ctx: CanvasRenderingContext2D, theme: Theme, counter: number, arro
   ctx.shadowColor = lit;
   ctx.shadowBlur = 14;
   // The floor, centred; pushed right when the arrow is shown. The special floors show a word
-  // ("CEO", "Amenity"), shrunk to fit the glass.
+  // ("CEO", "Games"), shrunk to fit the glass.
   const text = levelMark(counter);
   const room = (arrow !== 0 ? 0.62 : 0.86) * w;
   let size = Math.round(h * 0.72);

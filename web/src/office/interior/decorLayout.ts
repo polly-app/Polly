@@ -11,7 +11,7 @@ import type { DecorName } from "./modelKit";
 import { clearHeight, CORE_CLADDING } from "./shell";
 import { FEATURE_T } from "./featureWalls";
 import { HALL_SIDE_X, TABLE } from "./meetingFloor";
-import { CEO_LEVEL, isSpecialLevel, MEETING_LEVEL } from "./specialFloors";
+import { AMENITY_LEVEL, CEO_LEVEL, isSpecialLevel, MEETING_LEVEL } from "./specialFloors";
 import type { FloorLayout, FurnitureType } from "./types";
 
 export type DecorProp = { name: DecorName; x: number; y: number; z: number; yaw: number };
@@ -66,7 +66,8 @@ export function selectDecor(layout: FloorLayout): { props: DecorProp[]; cords: C
       const [lx, lz] = [0.95, 0.5];
       props.push({ name: "laptop", x: p.x + COS[p.rot] * lx + SIN[p.rot] * lz, y: p.height, z: p.z - SIN[p.rot] * lx + COS[p.rot] * lz, yaw: (p.rot * Math.PI) / 2 + Math.PI });
     }
-    if (p.type === "sofa") {
+    // The Game Room has its own floor lamps (kit pieces) by its seats.
+    if (p.type === "sofa" && layout.level !== AMENITY_LEVEL) {
       // A floor lamp just past one end of every sofa.
       const a = 1.28;
       props.push({ name: "floor_lamp", x: p.x + COS[p.rot] * a, y: 0, z: p.z - SIN[p.rot] * a, yaw: 0 });
@@ -95,6 +96,7 @@ export function selectDecor(layout: FloorLayout): { props: DecorProp[]; cords: C
 
   if (layout.level === CEO_LEVEL) ceoDecor(layout, props, cords, ceiling);
   if (layout.level === MEETING_LEVEL) meetingDecor(layout, props);
+  if (layout.level === AMENITY_LEVEL) gameRoomDecor(layout, props);
   const { core } = liftFrame(layout.level);
   const sideZ = (core.z0 + core.z1) / 2;
   if (layout.level === 0) {
@@ -227,6 +229,32 @@ function meetingDecor(layout: FloorLayout, props: DecorProp[]): void {
   props.push({ name: "art_1", x: out + WALL_GAP, y: 0.95, z: TABLE.z, yaw: Math.PI / 2 });
   props.push({ name: "art_1", x: -out - WALL_GAP, y: 0.95, z: TABLE.z, yaw: -Math.PI / 2 });
   // Art on both side faces of the Core, as on the office floors.
+  const { core } = liftFrame(layout.level);
+  const sideZ = (core.z0 + core.z1) / 2;
+  props.push({ name: "art_2", x: core.x1 + WALL_GAP, y: 1.5, z: sideZ, yaw: Math.PI / 2 });
+  props.push({ name: "art_2", x: core.x0 - WALL_GAP, y: 1.5, z: sideZ, yaw: -Math.PI / 2 });
+}
+
+/**
+ * The Game Room's styling, kept low and clear of the games: a plant or a vase on the side tables,
+ * books on the drawing corner's coffee table, objects on the darts room's credenza, and art on
+ * both side faces of the Core. Nothing on the chess tables, the high tables or the lane.
+ */
+function gameRoomDecor(layout: FloorLayout, props: DecorProp[]): void {
+  for (const p of layout.furniture) {
+    switch (p.type) {
+      case "sideTable":
+        props.push(on(p, p.cell === "chess" ? "vase_2" : "plant_pot", 0, 0, p.height));
+        break;
+      case "coffeeTable":
+        props.push(on(p, "books", 0, 0, p.height, 0.3));
+        break;
+      case "credenza":
+        props.push(on(p, "books", -0.62, 0, p.height, 0.15));
+        props.push(on(p, "plant_pot", 0.66, 0, p.height, 0.9));
+        break;
+    }
+  }
   const { core } = liftFrame(layout.level);
   const sideZ = (core.z0 + core.z1) / 2;
   props.push({ name: "art_2", x: core.x1 + WALL_GAP, y: 1.5, z: sideZ, yaw: Math.PI / 2 });

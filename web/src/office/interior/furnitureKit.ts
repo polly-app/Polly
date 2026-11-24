@@ -8,11 +8,12 @@
 // sofa's seat, a screen, a focus pod's opening; a desk's modesty panel and a chair's open side). Sizes come from `FURNITURE_SIZE` and triangle limits from `FURNITURE_TRIANGLES`.
 
 import { lookKey } from "./building";
-import { BoxGeometry, BufferGeometry, Color, CylinderGeometry, Float32BufferAttribute, IcosahedronGeometry } from "three";
-import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
+import { BoxGeometry, BufferGeometry, Color, CylinderGeometry, IcosahedronGeometry } from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { turn } from "./footprint";
 import { FURNITURE_SIZE, POD, yawOfPlacement } from "./furniture";
+import { GAME_ROOM_BUILDERS } from "./gameRoomKit";
+import { cube, legs, paint, type Span } from "./kitParts";
 import { paletteFor, type Palette } from "./palette";
 import { triangleCount } from "./shellGeometry";
 import { boxUV, type Surface, surfaceOfRole, TINTED } from "./surfaces";
@@ -57,54 +58,25 @@ export const FURNITURE_TYPES: readonly FurnitureType[] = [
   "roundTable",
   "roundCoffeeTable",
   "meetingChair",
+  "chessTable",
+  "floorLamp",
+  "barStool",
+  "highTable",
+  "oche",
+  "dartboard",
+  "bowlingLane",
+  "ballReturn",
+  "ballRack",
+  "screenStand",
+  "gameScreen",
+  "scoreScreen",
+  "overheadScreen",
 ];
 
 /** A monitor stands on a desk: its geometry starts at this height (the desk top). */
 export const MONITOR_BASE_Y = 0.75;
 /** The reception desk's working top behind its counter, at desk height (a monitor stands on it). */
 export const RECEPTION_TOP_Y = MONITOR_BASE_Y;
-
-type Span = readonly [number, number];
-
-/** Gives every vertex of a geometry one colour. */
-function paint(g: BufferGeometry, c: Color): BufferGeometry {
-  const n = g.getAttribute("position").count;
-  const colors = new Float32Array(n * 3);
-  for (let i = 0; i < n; i++) {
-    colors[i * 3] = c.r;
-    colors[i * 3 + 1] = c.g;
-    colors[i * 3 + 2] = c.b;
-  }
-  g.setAttribute("color", new Float32BufferAttribute(colors, 3));
-  g.userData.color = c;
-  return g;
-}
-
-/**
- * A box given by its three extents (x, y, z ranges). Boxes at least 3 cm in every direction get
- * rounded edges (a radius of up to 1.5 cm); thinner ones stay sharp (12 triangles).
- */
-function cube(c: Color, [x0, x1]: Span, [y0, y1]: Span, [z0, z1]: Span): BufferGeometry {
-  const w = x1 - x0;
-  const h = y1 - y0;
-  const d = z1 - z0;
-  const min = Math.min(w, h, d);
-  const g = min >= 0.03 ? new RoundedBoxGeometry(w, h, d, 2, Math.min(0.015, min * 0.3)) : new BoxGeometry(w, h, d);
-  return paint(g.translate((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2), c);
-}
-
-/** Four square legs at the corners of a w x d top, `inset` from the edge, `leg` wide, up to `top`. */
-function legs(c: Color, w: number, d: number, top: number, leg: number, inset: number): BufferGeometry[] {
-  const out: BufferGeometry[] = [];
-  for (const sx of [-1, 1]) {
-    for (const sz of [-1, 1]) {
-      const cx = sx * (w / 2 - inset - leg / 2);
-      const cz = sz * (d / 2 - inset - leg / 2);
-      out.push(cube(c, [cx - leg / 2, cx + leg / 2], [0, top], [cz - leg / 2, cz + leg / 2]));
-    }
-  }
-  return out;
-}
 
 /** A castor under a leg at (x, z): a small dark wheel, 7 cm tall. */
 const castor = (c: Color, x: number, z: number): BufferGeometry =>
@@ -229,7 +201,7 @@ function planningBoard(p: Palette, w: number, d: number): BufferGeometry[] {
   return out;
 }
 
-type Builder = (p: Palette, w: number, d: number, h: number) => BufferGeometry[];
+export type Builder = (p: Palette, w: number, d: number, h: number) => BufferGeometry[];
 
 const BUILDERS: Record<FurnitureType, Builder> = {
   desk: (p, w, d, h) => [
@@ -456,6 +428,7 @@ const BUILDERS: Record<FurnitureType, Builder> = {
     paint(new CylinderGeometry(0.025, 0.025, h - 0.03, 6, 1).translate(0, (h - 0.03) / 2, 0), p.deskLeg),
     paint(new CylinderGeometry(w / 2 - 0.08, w / 2 - 0.06, 0.02, 16, 1).translate(0, 0.01, 0), p.deskLeg),
   ],
+  ...GAME_ROOM_BUILDERS,
 };
 
 /** One surface of a furniture type: a merged geometry drawn with that surface's material. */
@@ -483,7 +456,7 @@ function buildKit(theme: Theme): Kit {
     const built = BUILDERS[type](palette, w, d, h);
     const bySurface = new Map<Surface, BufferGeometry[]>();
     for (const g of built) {
-      const surface = surfaceOf.get(g.userData.color as Color) ?? "painted";
+      const surface: Surface = (g.userData.surface as Surface | undefined) ?? surfaceOf.get(g.userData.color as Color) ?? "painted";
       // Textured surfaces take their colour from the map: their vertices go white.
       if (!TINTED.has(surface)) paint(g, WHITE);
       // Merge as triangle soup: boxes and cylinders are indexed, icosahedrons are not.

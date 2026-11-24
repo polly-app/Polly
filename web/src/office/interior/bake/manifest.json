@@ -38,8 +38,8 @@
       }
     },
     "amenity": {
-      "layoutKey": "5fdadaa3",
-      "texel": 0.0478,
+      "layoutKey": "e12e9d17",
+      "texel": 0.0479,
       "size": [
         1536,
         768
@@ -47,11 +47,11 @@
       "themes": {
         "default": {
           "file": "amenity-default.webp",
-          "scale": 7.8599
+          "scale": 7.8463
         },
         "halloween": {
           "file": "amenity-halloween.webp",
-          "scale": 1.6135
+          "scale": 2.3228
         }
       }
     },

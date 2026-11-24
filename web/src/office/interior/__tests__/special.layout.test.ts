@@ -93,6 +93,60 @@ const FAULTS: Fault[] = [
     apply: (l) => addFurniture(l, "plant", 1.9, 3.9),
     message: /not reachable/,
   },
+  // The Game Room's rules, one per game area.
+  {
+    name: "a chess table taken away",
+    levels: [26],
+    apply: (l) => {
+      l.furniture.splice(l.furniture.findIndex((p) => p.type === "chessTable"), 1);
+    },
+    message: /2 chess tables/,
+  },
+  {
+    name: "the oche moved off the throw line",
+    levels: [26],
+    apply: (l) => {
+      l.furniture.find((p) => p.type === "oche")!.z += 0.1;
+    },
+    message: /from the board face, not 2\.37 m/,
+  },
+  {
+    name: "the dartboard's bar stools taken away",
+    levels: [26],
+    apply: (l) => {
+      l.furniture = l.furniture.filter((p) => !(p.type === "barStool" && p.cell === "darts"));
+    },
+    message: /2 bar stools/,
+  },
+  {
+    name: "the ball rack taken away",
+    levels: [26],
+    apply: (l) => {
+      l.furniture = l.furniture.filter((p) => p.type !== "ballRack");
+    },
+    message: /ball rack/,
+  },
+  {
+    name: "the drawing screen moved out of the corner",
+    levels: [26],
+    apply: (l) => {
+      const s = l.furniture.find((p) => p.type === "screenStand")!;
+      s.footprint = { ...s.footprint!, x0: s.footprint!.x0 - 1, x1: s.footprint!.x1 - 1 };
+    },
+    message: /outside DRAW_CORNER_RECT/,
+  },
+  {
+    name: "a bowling station walled in",
+    levels: [26],
+    apply: (l) => {
+      for (const x of [9.6, 10.4, 11.2, 12.0, 12.8]) addFurniture(l, "plant", x, 9.4);
+      addFurniture(l, "plant", 9.9, 5.5);
+      addFurniture(l, "plant", 9.9, 6.3);
+      addFurniture(l, "plant", 12.3, 5.5);
+      addFurniture(l, "plant", 12.3, 6.3);
+    },
+    message: /bowling station .* not reachable/,
+  },
   {
     name: "a desk added",
     levels: [26, 27],

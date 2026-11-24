@@ -9,12 +9,17 @@ export type Rect = { x0: number; z0: number; x1: number; z1: number };
  * front). `c10` holds the Core and the lift lobby; `c11` is the centre square.
  */
 export type GridCellId = "c00" | "c10" | "c20" | "c01" | "c11" | "c21" | "c02" | "c12" | "c22";
-/** The named zones of the special floors (the Amenity floor, the CEO office and the Meeting floor). */
+/** The named zones of the special floors (the Game Room, the CEO office and the Meeting floor). */
 export type SpecialZoneId =
   | "cafeteria"
   | "meetingA"
   | "meetingB"
   | "gameRoom"
+  // The Game Room (level 26, specialLayout.ts and gameRoom.ts).
+  | "chess"
+  | "darts"
+  | "bowling"
+  | "drawing"
   | "executive"
   | "lounge"
   | "boardroom"
@@ -47,7 +52,12 @@ export type ZoneType =
   | "library"
   | "arrival"
   | "commons"
-  | "bar";
+  | "bar"
+  // The Game Room's four game areas.
+  | "chessRoom"
+  | "dartsRoom"
+  | "bowling"
+  | "drawingCorner";
 export type FurnitureType =
   | "desk"
   | "chair"
@@ -84,7 +94,21 @@ export type FurnitureType =
   | "roundTable"
   | "roundCoffeeTable"
   // Its chairs: the guest chair's model upholstered in light fabric.
-  | "meetingChair";
+  | "meetingChair"
+  // The Game Room (level 26): its game pieces and fixed screens, all code-built (furnitureKit.ts).
+  | "chessTable"
+  | "floorLamp"
+  | "barStool"
+  | "highTable"
+  | "oche"
+  | "dartboard"
+  | "bowlingLane"
+  | "ballReturn"
+  | "ballRack"
+  | "screenStand"
+  | "gameScreen"
+  | "scoreScreen"
+  | "overheadScreen";
 
 /** `L{level}-D{ordinal padded to two digits}`, for example "L3-D07". */
 export type DeskId = `L${number}-D${string}`;

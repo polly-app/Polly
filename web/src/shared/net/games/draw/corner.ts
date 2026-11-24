@@ -8,7 +8,7 @@ import type { PeerState } from "../../protocol";
 /** The Game Room: HQ level 26. */
 export const GAME_ROOM_SPACE = { id: "hq", level: 26 } as const;
 
-export const DRAW_CORNER_RECT = { x0: -5.2, z0: -3.0, x1: 5.2, z1: 4.4 } as const;
+export const DRAW_CORNER_RECT = { x0: -5.3, z0: -2.8, x1: -0.9, z1: 4.4 } as const;
 
 /** HQ-local (x, z) inside the corner. */
 export function inDrawCornerRect(x: number, z: number): boolean {

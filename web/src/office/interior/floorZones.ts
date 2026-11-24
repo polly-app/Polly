@@ -80,7 +80,8 @@ export function floorPatches(layout: FloorLayout): Patch[] {
     return out;
   }
   if (layout.level === AMENITY_LEVEL) {
-    for (const z of layout.zones) if (z.type === "cafeteria" || z.cell === "common") add("oak", z.rect);
+    // The Game Room: light oak under the snack bar, the chess room and the drawing corner.
+    for (const z of layout.zones) if (z.type === "cafeteria" || z.cell === "chess" || z.cell === "drawing") add("oak", z.rect);
     return out;
   }
   if (layout.level === CEO_LEVEL) return out;
