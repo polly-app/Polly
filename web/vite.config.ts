@@ -17,6 +17,8 @@ export default defineConfig({
         office: "office.html",
         overlay: "overlay.html",
         canvas: "canvas.html",
+        // The phone pad (game-room-server): opened in a phone browser from the Worker, never in the app.
+        pad: "pad.html",
       },
     },
   },

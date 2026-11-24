@@ -10,7 +10,7 @@
     "directory": "../web/dist",
     "binding": "ASSETS",
     "html_handling": "none",
-    "run_worker_first": ["/api/*", "/join/*", "/parties/*", "/livekit/*"]
+    "run_worker_first": ["/api/*", "/join/*", "/parties/*", "/livekit/*", "/pad/*"]
   },
   "durable_objects": {
     "bindings": [

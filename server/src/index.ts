@@ -5,10 +5,11 @@
 // | GET  /join/<code>        | 302 to /office.html?join=<code> (the page is built with base ./) |
 // | /parties/office/<code>   | WebSocket into that office's OfficeRoom                          |
 // | POST /livekit/token      | A LiveKit token for someone in the office (voice.ts)              |
+// | GET  /pad/<code>         | 302 to /pad.html?p=<code>: a phone pad's QR link (game-room-server) |
 // | anything else            | The built web office (web/dist) from static assets               |
 
 import { getServerByName, routePartykitRequest } from "partyserver";
-import { formatCode, makeCode, parseCode } from "@polly/net";
+import { formatCode, makeCode, PAD_CODE, parseCode } from "@polly/net";
 import { corsHeaders, originAllowed } from "./origin";
 import { handleLiveKitToken } from "./voice";
 
@@ -38,6 +39,15 @@ export default {
     }
 
     if (url.pathname === "/livekit/token") return handleLiveKitToken(request, env, cors);
+
+    // game-room-server: the phone pad's link, `<officeCode>.<secret>`, both parts checked for shape.
+    const pad = /^\/pad\/([^/]+)\/?$/.exec(url.pathname);
+    if (pad) {
+      const code = decodeURIComponent(pad[1]);
+      const m = PAD_CODE.exec(code);
+      if (!m || parseCode(m[1]) !== m[1]) return new Response("That pad link doesn't look right.", { status: 404 });
+      return Response.redirect(`${url.origin}/pad.html?p=${code}`, 302);
+    }
 
     const join = /^\/join\/([^/]+)\/?$/.exec(url.pathname);
     if (join) {

@@ -38,16 +38,22 @@ import { type Redeemed, Tickets } from "./voice";
 // meetings: the one meeting an office holds (meeting.ts)
 import { type MeetingServerMessage, parseMeetingClientMessage } from "@polly/net";
 import { OfficeMeeting } from "./meeting";
+// game-room-server: the Game Room's stations and the phone pads (games.ts)
+import { type GameServerMessage, type PadClientMessage, type PadServerMessage, parseGameClientMessage, parsePadClientMessage } from "@polly/net";
+import { OfficeGames } from "./games";
 
 /** What each socket carries across hibernation (must stay well under PartyServer's 2 KB). */
 type ConnState =
-  | { joined: false; at: number }
-  | { joined: true; id: string; name: string; look: Look; s: PeerState | null; resume: string; last: number; quiet?: boolean };
+  | { joined: false; at: number; pad?: undefined }
+  // game-room-server: a phone pad, acting only for its owner; never a person, never in presence.
+  | { joined: false; at: number; pad: true; owner: string; token: string; last: number; closed?: true }
+  | { joined: true; id: string; name: string; look: Look; s: PeerState | null; resume: string; last: number; quiet?: boolean; pad?: undefined };
 
 type Conn = Connection<ConnState>;
 /** The connection's state, typed: PartyServer hands it back as a deep-readonly copy. */
 const stateOf = (c: Connection<ConnState>): ConnState | null => c.state as ConnState | null;
 type Joined = Extract<ConnState, { joined: true }>;
+type PadConn = Extract<ConnState, { pad: true }>;
 /** The state of a joined person still counted as here (not replaced or gone), else null. */
 const present = (c: Connection<ConnState>): Joined | null => {
   const st = stateOf(c);
@@ -55,6 +61,8 @@ const present = (c: Connection<ConnState>): Joined | null => {
 };
 
 const ALARM_MS = 5000;
+/** game-room-server: the close code after a `pad-bye`. */
+const PAD_CLOSE = 4010;
 
 const randomId = (bytes: number): string => {
   const b = crypto.getRandomValues(new Uint8Array(bytes));
@@ -71,8 +79,8 @@ export class OfficeRoom extends Server<Env> {
   private dirty = new Map<string, PeerState>();
   private flushTimer: ReturnType<typeof setTimeout> | null = null;
   private limiters = new Map<string, Limiter>();
-  /** A feature's message (the meeting's) to one person, or to everyone. */
-  private sendFeature(msg: MeetingServerMessage, to?: string) {
+  /** A feature's message (the meeting's, the games') to one person, or to everyone. */
+  private sendFeature(msg: MeetingServerMessage | GameServerMessage, to?: string) {
     const raw = JSON.stringify(msg);
     for (const c of this.getConnections<ConnState>()) {
       const p = present(c);
@@ -98,6 +106,21 @@ export class OfficeRoom extends Server<Env> {
   }
   // -----------------------------------------------------------------------------------------------
 
+  // game-room-server ------------------------------------------------------------------------------
+  private gamesKeeper: OfficeGames | null = null;
+  private games(): OfficeGames {
+    this.gamesKeeper ??= new OfficeGames({
+      storage: this.ctx.storage,
+      people: () => this.people().map((p) => ({ id: p.id, name: p.name, s: p.s })),
+      sendTo: (id, msg) => this.sendFeature(msg, id),
+      broadcast: (msg) => this.sendFeature(msg),
+      padSend: (owner, msg) => this.padSend(owner, msg),
+      code: () => this.name,
+    });
+    return this.gamesKeeper;
+  }
+  // -----------------------------------------------------------------------------------------------
+
   // --- voice and boardroom (spec voice-and-boardroom) ---
   /** LiveKit tickets, single use, 60 s. */
   private tickets = new Tickets();
@@ -109,6 +132,7 @@ export class OfficeRoom extends Server<Env> {
     this.created = (await this.ctx.storage.get<boolean>("created")) === true;
     this.screenHolder = (await this.ctx.storage.get<string>("screen")) ?? null;
     await this.meeting().load(Date.now()); // meetings
+    await this.games().load(Date.now()); // game-room-server
   }
 
   async onRequest(request: Request): Promise<Response> {
@@ -143,6 +167,16 @@ export class OfficeRoom extends Server<Env> {
     if (verdict === "drop" || typeof message !== "string") return;
 
     if (!st) return;
+    // game-room-server: a phone pad's socket, and pairing before any hello.
+    if (st.pad) return this.onPad(conn, st, message, now);
+    if (!st.joined) {
+      const pm = parsePadClientMessage(message);
+      if (pm && (pm.t === "pad-hello" || pm.t === "pad-resume")) return void this.padJoin(conn, pm, now);
+    }
+    if (st.joined && !st.quiet) {
+      const gm = parseGameClientMessage(message);
+      if (gm) return this.games().onMessage(st.id, st.name, st.s, gm, now);
+    }
     // meetings: meeting messages from a joined person.
     if (st.joined && !st.quiet) {
       const mm = parseMeetingClientMessage(message);
@@ -162,6 +196,7 @@ export class OfficeRoom extends Server<Env> {
   }
 
   onClose(conn: Conn) {
+    this.padGone(conn); // game-room-server
     this.limiters.delete(conn.id);
     this.meetingKeeper?.dropSocket(conn.id);
     this.tickets.drop(conn.id);
@@ -169,6 +204,7 @@ export class OfficeRoom extends Server<Env> {
   }
 
   onError(conn: Conn) {
+    this.padGone(conn); // game-room-server
     this.limiters.delete(conn.id);
     this.meetingKeeper?.dropSocket(conn.id);
     this.tickets.drop(conn.id);
@@ -181,6 +217,13 @@ export class OfficeRoom extends Server<Env> {
     for (const conn of this.getConnections<ConnState>()) {
       const st = stateOf(conn);
       if (!st) continue;
+      // game-room-server: pads ping like people; silent ones close.
+      if (st.pad) {
+        const pinged = this.ctx.getWebSocketAutoResponseTimestamp(conn)?.getTime() ?? 0;
+        if (now - Math.max(st.last, pinged) > SILENT_MS) this.close(conn, CLOSE.silent, "silent");
+        else open++;
+        continue;
+      }
       if (!st.joined) {
         if (now - st.at > HELLO_TIMEOUT_MS) this.close(conn, CLOSE.helloTimeout, "hello timeout");
         else open++;
@@ -193,6 +236,7 @@ export class OfficeRoom extends Server<Env> {
       } else open++;
     }
     await this.meeting().checkGrace(now); // meetings: ends 60 s after the hall empties
+    this.gamesKeeper?.tick(now); // game-room-server: a backstop for the game timer
     if (open > 0) await this.ctx.storage.setAlarm(now + ALARM_MS);
   }
 
@@ -222,6 +266,7 @@ export class OfficeRoom extends Server<Env> {
     this.sendAll({ t: "joined", peer: { id, name: hello.name, look: hello.look, s: null } }, conn.id);
     if (this.screenHolder) this.send(conn, { t: "screen", holder: this.screenHolder });
     this.meeting().welcome(id); // meetings
+    this.games().welcome(id); // game-room-server
     console.log(`[office ${codeHint(this.name)}] join, ${peers.length + 1} in`);
   }
 
@@ -231,6 +276,7 @@ export class OfficeRoom extends Server<Env> {
     this.dirty.set(st.id, s);
     if (this.screenHolder === st.id && !inBoardroomSpace(s)) this.setScreen(null);
     this.meeting().moved(now); // meetings: who is in the hall
+    this.games().moved(now); // game-room-server: the drawing corner, lobbies off the floor
     this.flushTimer ??= setTimeout(() => this.flush(), TICK_MS);
   }
 
@@ -254,6 +300,8 @@ export class OfficeRoom extends Server<Env> {
       this.sendAll({ t: "left", id: st.id }, conn.id);
       if (this.screenHolder === st.id) this.setScreen(null);
       this.meeting().gone(st.id, Date.now()); // meetings
+      this.games().gone(st.id, Date.now()); // game-room-server
+      this.padsOwnerLeft(st.id);
     }
   }
 
@@ -299,6 +347,92 @@ export class OfficeRoom extends Server<Env> {
     } catch {
       // Already closed.
     }
+  }
+
+  // --- phone pads (spec game-room-server) --------------------------------------------------------
+
+  private sendJson(conn: Conn, msg: PadServerMessage) {
+    try {
+      conn.send(JSON.stringify(msg));
+    } catch {
+      // Closing.
+    }
+  }
+
+  private padBye(conn: Conn, why: Extract<PadServerMessage, { t: "pad-bye" }>["why"]) {
+    this.sendJson(conn, { t: "pad-bye", why });
+    this.close(conn, PAD_CLOSE, why);
+  }
+
+  /** Pairing: a pad code's secret (once), or a pad token after a reconnect. */
+  private async padJoin(conn: Conn, pm: Extract<PadClientMessage, { t: "pad-hello" | "pad-resume" }>, now: number) {
+    let owner: string;
+    let token: string;
+    if (pm.t === "pad-hello") {
+      const r = await this.games().redeemPad(pm.secret, now);
+      if (typeof r === "string") return this.padBye(conn, r);
+      owner = r.owner;
+      token = randomId(16);
+    } else {
+      const known = await this.ctx.storage.get<string>(`pad:${pm.token}`);
+      if (!known) return this.padBye(conn, "expired");
+      owner = known;
+      token = pm.token;
+    }
+    const person = this.people().find((p) => p.id === owner);
+    if (!person) return this.padBye(conn, "owner-left");
+    if (pm.t === "pad-hello") {
+      const list = (await this.ctx.storage.get<string[]>(`padtokens:${owner}`)) ?? [];
+      await this.ctx.storage.put({ [`pad:${token}`]: owner, [`padtokens:${owner}`]: [...list, token].slice(-8) });
+    } else {
+      // The same pad reconnecting: its old socket goes quietly.
+      for (const other of this.getConnections<ConnState>()) {
+        const os = stateOf(other);
+        if (other.id !== conn.id && os?.pad && os.token === token) this.close(other, CLOSE.replaced, "replaced");
+      }
+    }
+    conn.setState({ joined: false, at: now, pad: true, owner, token, last: now });
+    this.sendJson(conn, { t: "pad-ok", token, name: person.name });
+    this.games().padState(owner, true);
+  }
+
+  /** A pad's message: its owner's throws, aim and strokes. */
+  private onPad(conn: Conn, st: PadConn, message: string, now: number) {
+    if (now - st.last > 1000) conn.setState({ ...st, last: now });
+    const pm = parsePadClientMessage(message);
+    if (!pm || (pm.t !== "g-act" && pm.t !== "g-aim")) return;
+    const owner = this.people().find((p) => p.id === st.owner);
+    if (owner) this.games().onMessage(owner.id, owner.name, owner.s, pm, now);
+  }
+
+  private padSend(owner: string, msg: PadServerMessage) {
+    for (const c of this.getConnections<ConnState>()) {
+      const st = stateOf(c);
+      if (st?.pad && !st.closed && st.owner === owner) this.sendJson(c, msg);
+    }
+  }
+
+  /** A pad socket closed: its owner's page is told (once). */
+  private padGone(conn: Conn) {
+    const st = stateOf(conn);
+    if (!st?.pad || st.closed) return;
+    conn.setState({ ...st, closed: true });
+    this.games().padState(st.owner, false);
+  }
+
+  /** The owner left the office: their pads are told and closed, their tokens forgotten. */
+  private padsOwnerLeft(owner: string) {
+    for (const c of this.getConnections<ConnState>()) {
+      const st = stateOf(c);
+      if (st?.pad && st.owner === owner) {
+        c.setState({ ...st, closed: true });
+        this.padBye(c, "owner-left");
+      }
+    }
+    void (async () => {
+      const list = (await this.ctx.storage.get<string[]>(`padtokens:${owner}`)) ?? [];
+      await this.ctx.storage.delete([`padtokens:${owner}`, ...list.map((t) => `pad:${t}`)]);
+    })();
   }
 
   // --- voice and boardroom (spec voice-and-boardroom) -------------------------------------------
