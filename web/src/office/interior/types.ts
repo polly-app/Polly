@@ -61,7 +61,6 @@ export type FurnitureType =
   | "wallScreen"
   | "coffeeTable"
   | "diningTable"
-  | "gameTable"
   | "rug"
   | "rugAlt"
   | "armchair"

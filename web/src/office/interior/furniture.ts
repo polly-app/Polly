@@ -25,8 +25,6 @@ export const FURNITURE_SIZE: Record<FurnitureType, { w: number; d: number; h: nu
   wallScreen: { w: 3.8, d: 0.12, h: 3.0 },
   coffeeTable: { w: 1.2, d: 0.6, h: 0.45 },
   diningTable: { w: 1.6, d: 0.9, h: 0.75 },
-  // A regulation table-tennis table (2.74 x 1.525 m, its top at 0.76 m); `h` is the top of the net.
-  gameTable: { w: 2.74, d: 1.525, h: 0.9125 },
   rug: { w: 3.2, d: 2.2, h: 0.012 },
   rugAlt: { w: 3.2, d: 2.2, h: 0.012 },
   armchair: { w: 0.85, d: 0.85, h: 0.8 },
@@ -73,7 +71,6 @@ export const FURNITURE_TRIANGLES: Record<FurnitureType, number> = {
   diningTable: 1150,
   executiveDesk: 1550,
   fridge: 450,
-  gameTable: 5800,
   kiosk: 1150,
   executiveChair: 1950,
   kitchenCounter: 1200,

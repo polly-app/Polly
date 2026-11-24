@@ -35,9 +35,6 @@ import { admit, createLimiter, type Limiter } from "./limits";
 // Voice and boardroom (spec voice-and-boardroom).
 import { BOARDROOM_SPACE, type VoiceClientMessage } from "@polly/net";
 import { type Redeemed, Tickets } from "./voice";
-// game-floor: the table-tennis table (table.ts)
-import { parseTableClientMessage, type TableServerMessage } from "@polly/net";
-import { OfficeTable } from "./table";
 // meetings: the one meeting an office holds (meeting.ts)
 import { type MeetingServerMessage, parseMeetingClientMessage } from "@polly/net";
 import { OfficeMeeting } from "./meeting";
@@ -74,21 +71,8 @@ export class OfficeRoom extends Server<Env> {
   private dirty = new Map<string, PeerState>();
   private flushTimer: ReturnType<typeof setTimeout> | null = null;
   private limiters = new Map<string, Limiter>();
-  // game-floor ------------------------------------------------------------------------------------
-  private tableKeeper: OfficeTable | null = null;
-  private table(): OfficeTable {
-    this.tableKeeper ??= new OfficeTable({
-      storage: this.ctx.storage,
-      env: this.env,
-      office: this.name,
-      people: () => [...this.getConnections<ConnState>()].map(present).filter((p): p is Joined => p !== null).map((p) => ({ id: p.id, name: p.name, s: p.s })),
-      sendTo: (id, msg) => this.sendTable(msg, id),
-      broadcast: (msg) => this.sendTable(msg),
-    });
-    return this.tableKeeper;
-  }
-  /** A feature's message (the table's, the meeting's) to one person, or to everyone. */
-  private sendTable(msg: TableServerMessage | MeetingServerMessage, to?: string) {
+  /** A feature's message (the meeting's) to one person, or to everyone. */
+  private sendFeature(msg: MeetingServerMessage, to?: string) {
     const raw = JSON.stringify(msg);
     for (const c of this.getConnections<ConnState>()) {
       const p = present(c);
@@ -100,7 +84,6 @@ export class OfficeRoom extends Server<Env> {
       }
     }
   }
-  // -----------------------------------------------------------------------------------------------
 
   // meetings --------------------------------------------------------------------------------------
   private meetingKeeper: OfficeMeeting | null = null;
@@ -108,8 +91,8 @@ export class OfficeRoom extends Server<Env> {
     this.meetingKeeper ??= new OfficeMeeting({
       storage: this.ctx.storage,
       people: () => this.people().map((p) => ({ id: p.id, name: p.name, s: p.s })),
-      sendTo: (id, msg) => this.sendTable(msg, id),
-      broadcast: (msg) => this.sendTable(msg),
+      sendTo: (id, msg) => this.sendFeature(msg, id),
+      broadcast: (msg) => this.sendFeature(msg),
     });
     return this.meetingKeeper;
   }
@@ -133,12 +116,6 @@ export class OfficeRoom extends Server<Env> {
     if (request.method === "POST" && url.pathname.endsWith("/create")) {
       await this.ctx.storage.put("created", true);
       this.created = true;
-      return Response.json({ ok: true });
-    }
-    // game-floor: a GameRoom reports that its match has ended and the room shut down.
-    if (request.method === "POST" && url.pathname.endsWith("/internal/ended")) {
-      const body = (await request.json().catch(() => null)) as { name?: unknown } | null;
-      if (typeof body?.name === "string") await this.table().ended(body.name);
       return Response.json({ ok: true });
     }
     return new Response("Not found", { status: 404 });
@@ -166,11 +143,8 @@ export class OfficeRoom extends Server<Env> {
     if (verdict === "drop" || typeof message !== "string") return;
 
     if (!st) return;
-    // game-floor: table messages from a joined person.
+    // meetings: meeting messages from a joined person.
     if (st.joined && !st.quiet) {
-      const tm = parseTableClientMessage(message);
-      if (tm) return this.table().onMessage(st.id, tm);
-      // meetings
       const mm = parseMeetingClientMessage(message);
       if (mm) return this.meeting().onMessage(conn.id, st.id, st.name, st.s, mm, now);
     }
@@ -247,7 +221,6 @@ export class OfficeRoom extends Server<Env> {
     this.send(conn, { t: "welcome", selfId: id, resume, peers, serverTime: now });
     this.sendAll({ t: "joined", peer: { id, name: hello.name, look: hello.look, s: null } }, conn.id);
     if (this.screenHolder) this.send(conn, { t: "screen", holder: this.screenHolder });
-    void this.table().welcome(id); // game-floor
     this.meeting().welcome(id); // meetings
     console.log(`[office ${codeHint(this.name)}] join, ${peers.length + 1} in`);
   }
@@ -280,7 +253,6 @@ export class OfficeRoom extends Server<Env> {
     if (!stillHere) {
       this.sendAll({ t: "left", id: st.id }, conn.id);
       if (this.screenHolder === st.id) this.setScreen(null);
-      void this.table().gone(st.id); // game-floor
       this.meeting().gone(st.id, Date.now()); // meetings
     }
   }

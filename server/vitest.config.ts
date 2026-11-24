@@ -14,7 +14,6 @@ export default defineConfig({
   resolve: {
     alias: {
       "@polly/net": fileURLToPath(new URL("../web/src/shared/net/index.ts", import.meta.url)),
-      "@polly/games": fileURLToPath(new URL("../web/src/shared/net/games/index.ts", import.meta.url)),
     },
   },
   test: { include: ["test/**/*.test.ts"] },

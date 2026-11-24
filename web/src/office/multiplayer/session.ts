@@ -186,7 +186,7 @@ export function join(code: string, name: string, look: Look): void {
     if (socket !== s || e.data === "pong") return;
     const msg = parseServerMessage(e.data);
     if (msg) onMessage(msg);
-    else for (const h of extraHandlers) h(e.data); // game-floor: table messages
+    else for (const h of extraHandlers) h(e.data); // other features' messages (the meeting's)
   });
   s.addEventListener("close", (e: CloseEvent) => {
     if (socket !== s) return;
@@ -245,7 +245,7 @@ export function sendState(s: Omit<PeerState, "seq">): boolean {
   return true;
 }
 
-// game-floor: other features' messages on the office socket (the table) --------------------------
+// Other features' messages on the office socket (the meeting's) ---------------------------------
 /** Called with each server message the presence protocol does not know (raw JSON text). */
 export const extraHandlers = new Set<(raw: unknown) => void>();
 /** Sends a feature's message on the office socket. False when not connected. */

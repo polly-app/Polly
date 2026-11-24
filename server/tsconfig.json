@@ -12,8 +12,8 @@
     "noEmit": true,
     "types": ["@cloudflare/workers-types", "@cloudflare/vitest-plugin/types"],
     "baseUrl": ".",
-    "paths": { "@polly/net": ["../web/src/shared/net/index.ts"], "@polly/games": ["../web/src/shared/net/games/index.ts"] }
+    "paths": { "@polly/net": ["../web/src/shared/net/index.ts"] }
   },
   "include": ["src", "test", "../web/src/shared/net"],
-  "exclude": ["../web/src/shared/net/__tests__", "../web/src/shared/net/games/__tests__"]
+  "exclude": ["../web/src/shared/net/__tests__"]
 }

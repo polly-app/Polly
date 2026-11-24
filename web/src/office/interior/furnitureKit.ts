@@ -35,7 +35,6 @@ export const FURNITURE_TYPES: readonly FurnitureType[] = [
   "wallScreen",
   "coffeeTable",
   "diningTable",
-  "gameTable",
   "rug",
   "rugAlt",
   "armchair",
@@ -320,45 +319,6 @@ const BUILDERS: Record<FurnitureType, Builder> = {
     cube(p.deskLeg, [-0.06, 0.06], [0.03, h - 0.04], [-0.06, 0.06]),
     cube(p.deskLeg, [-0.4, 0.4], [0, 0.03], [-0.3, 0.3]),
   ],
-  // A table-tennis table: a blue top in two halves with white lines, a net on two clamp posts
-  // across the middle, and a black steel undercarriage on castors under each half. `h` is the top
-  // of the net; the playing surface is at the regulation 76 cm.
-  gameTable: (p, w, d, h) => {
-    const top = 0.76;
-    const th = 0.025;
-    const line = 0.02;
-    const mark = (x0: number, x1: number, z0: number, z1: number) => cube(p.frost, [x0, x1], [top, top + 0.001], [z0, z1]);
-    const out = [
-      cube(p.gameTop, [-w / 2, -0.004], [top - th, top], [-d / 2, d / 2]),
-      cube(p.gameTop, [0.004, w / 2], [top - th, top], [-d / 2, d / 2]),
-      // The lines: both sides, both ends, and the centre line for doubles.
-      mark(-w / 2, w / 2, -d / 2, -d / 2 + line),
-      mark(-w / 2, w / 2, d / 2 - line, d / 2),
-      mark(-w / 2, -w / 2 + line, -d / 2 + line, d / 2 - line),
-      mark(w / 2 - line, w / 2, -d / 2 + line, d / 2 - line),
-      mark(-w / 2 + line, w / 2 - line, -0.0015, 0.0015),
-      // The net: a dark mesh with a white tape along its top, clamped to a post at each side.
-      cube(p.panelDark, [-0.002, 0.002], [top, h - 0.0125], [-d / 2 + 0.03, d / 2 - 0.03]),
-      cube(p.frost, [-0.003, 0.003], [h - 0.0125, h], [-d / 2 + 0.03, d / 2 - 0.03]),
-      ...[-1, 1].map((s) => cube(p.metal, [-0.015, 0.015], [top - th - 0.02, h], s < 0 ? [-d / 2, -d / 2 + 0.03] : [d / 2 - 0.03, d / 2])),
-    ];
-    // Under each half: two leg frames (a pair of legs and a stretcher) and a rail between them.
-    const leg = 0.04;
-    const lz = d / 2 - 0.18;
-    for (const s of [-1, 1]) {
-      for (const x of [s * 0.32, s * (w / 2 - 0.22)]) {
-        for (const z of [-lz, lz]) {
-          out.push(cube(p.metal, [x - leg / 2, x + leg / 2], [0.07, top - th], [z - leg / 2, z + leg / 2]));
-          out.push(castor(p.monitor, x, z));
-        }
-        out.push(cube(p.metal, [x - leg / 2, x + leg / 2], [0.28, 0.32], [-lz, lz]));
-      }
-      out.push(cube(p.metal, [Math.min(s * 0.32, s * (w / 2 - 0.22)), Math.max(s * 0.32, s * (w / 2 - 0.22))], [0.28, 0.32], [-0.02, 0.02]));
-      // The apron under the edge of the top.
-      out.push(cube(p.metal, s < 0 ? [-w / 2 + 0.05, -0.05] : [0.05, w / 2 - 0.05], [top - th - 0.05, top - th], [-d / 2 + 0.05, d / 2 - 0.05]));
-    }
-    return out;
-  },
   // The Meeting floor's round table (its model, round_table.glb, is drawn instead: see
   // modelKit.ts): an oak top on a wide drum base.
   roundTable: (p, w, _d, h) => [

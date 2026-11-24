@@ -61,7 +61,6 @@ const SHADE: Partial<Record<FurnitureType, { a: number; blur: number; grow: numb
   planter: { a: 0.5, blur: 0.18, grow: 0 },
   shelf: { a: 0.5, blur: 0.2, grow: 0.02 },
   booth: { a: 0.55, blur: 0.25, grow: 0.04 },
-  gameTable: { a: 0.4, blur: 0.25, grow: -0.05 },
   wallScreen: { a: 0.35, blur: 0.2, grow: 0.05 },
   fridge: { a: 0.5, blur: 0.16, grow: 0.02 },
   whiteboard: { a: 0.25, blur: 0.15, grow: 0 },

@@ -48,8 +48,6 @@ import { Water } from "./world/Water";
 import { JoinPrompt, PresenceChip } from "./multiplayer/InvitePane";
 import { PresenceSender, RemotePeople } from "./multiplayer/RemotePeople";
 import { MicControls, VoiceRuntime } from "./voice/MicControls";
-import { GameHud } from "./games/GameHud";
-import { GameLayer } from "./games/GameLayer";
 import { Cinematic } from "./intro/Cinematic";
 import { IntroOverlay } from "./intro/IntroOverlay";
 import { IntroWarmup } from "./intro/IntroWarmup";
@@ -157,7 +155,6 @@ function IslandWorld() {
       </Suspense>
       <PresenceSender />
       <MeetingDirector />
-      <GameLayer />
       <OrbitControls
             ref={controls}
             makeDefault
@@ -244,7 +241,6 @@ export function OfficeScene() {
         <MicControls />
         <MeetingHud />
         <JoinPrompt />
-        <GameHud />
         {DevPanel && (
           <Suspense fallback={null}>
             <DevPanel />

@@ -217,11 +217,9 @@ function amenityFurniture(): Placement[] {
     add("chair", AMENITY_ROOM_X, zc + s * 1.6, s < 0 ? 0 : 2, cell);
   }
 
-  // Game room: a table-tennis table on the room's centre line, 1.7 m of run-off at each end, and
-  // somewhere to watch from on either long side: a sofa (its floor lamp at the east end) to the
-  // north, two lounge chairs round a side table to the south, each group on a rug. A tall plant in
-  // each glass corner.
-  add("gameTable", GAME_X, 0, 0, "gameRoom");
+  // Game room: kept clear in the middle for the games to come, with a seating group on either
+  // side: a sofa to the north, two armchairs round a side table to the south, each group on a rug.
+  // A tall plant in each glass corner.
   add("rugAlt", GAME_X, -3.75, 0, "gameRoom");
   add("rugAlt", GAME_X, 3.75, 0, "gameRoom");
   add("sofa", GAME_X, -3.6, 0, "gameRoom");
@@ -243,7 +241,7 @@ function amenityFurniture(): Placement[] {
   return out;
 }
 
-/** The game room's centre line (x): its table-tennis table and the seats either side. */
+/** The game room's centre line (x): the seats either side of its clear middle. */
 const GAME_X = 10.1;
 
 /** The meeting rooms' centre line (x) and the distance of their tables' centres from the cross wall. */
@@ -465,8 +463,7 @@ export function validateSpecialLayout(layout: FloorLayout): string[] {
   } else {
     need(count("diningTable", "cafeteria") >= 3, "the cafeteria needs at least 3 dining tables");
     need(count("chair", "cafeteria") >= 12, "the cafeteria needs at least 12 chairs");
-    need(count("gameTable", "gameRoom") >= 1, "the game room needs a game table");
-    need(count("sofa", "gameRoom") + count("armchair", "gameRoom") >= 2, "the game room needs seats to watch from");
+    need(count("sofa", "gameRoom") + count("armchair", "gameRoom") >= 2, "the game room needs seats");
     need(count("sofa") >= 1, "the Amenity floor needs a sofa");
     const rooms = layout.zones.filter((z) => z.type === "meetingRoom");
     need(rooms.length >= 2, "the Amenity floor needs 2 meeting rooms");
