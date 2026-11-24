@@ -34,6 +34,7 @@ import { prepareAvatar, updateCharacterLight } from "./materials";
 import { interiorSession } from "../interior/interiorStore";
 import { themeStore } from "../interior/themeStore";
 import { applyPose, findBones, type Motion } from "./pose";
+import { applyRider } from "./riderIk";
 import { registerBlob, unregisterBlob } from "../world/shadows/BlobShadows";
 
 function useClips(gender: Gender): Record<ClipName, AnimationClip> {
@@ -226,6 +227,7 @@ export function Character({ appearance, action, position, rotationY = 0, phase =
       rig.mixer.update(apply);
       // The pose layer adds to the clip's pose, so it runs only after a mixer update.
       if (m) applyPose(rig.root, rig.bones, m);
+      if (m?.rider && outer.current) applyRider(rig.root, outer.current, m.rider);
     }
   });
 

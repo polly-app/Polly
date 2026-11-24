@@ -10,7 +10,9 @@ import { useDepartments } from "../departments/departmentStore";
 import { PLOTS } from "../departments/plots";
 import { Face } from "../hub/Face";
 import { ART_SIZE, islandArt } from "./islandArt";
-import { ISLAND_HALF, type MapPoint } from "./mapModel";
+import { ISLAND_HALF, type MapPoint, projectWorld } from "./mapModel";
+import { isRiding, scooterAway } from "../explore/ride/rideController";
+import { mine } from "../explore/ride/scooterState";
 import { MapViewport } from "./MapViewport";
 
 /** Lot index (in `islandArt().lots`) to a department's accent. */
@@ -214,6 +216,17 @@ export function IslandMap({ you, others = [], plaza, hq, summary, onPlace, onMov
               </span>
             </div>
 
+            {scooterAway() && !isRiding() && (
+              // Where the player left their scooter (away from the dock).
+              <span className="map-place map-scooter" style={place(projectWorld(mine.pose.x, mine.pose.z))} role="img" aria-label="Your scooter">
+                <svg viewBox="0 0 16 16" width="13" height="13" aria-hidden>
+                  <circle cx="3.5" cy="12" r="2" />
+                  <circle cx="12.5" cy="12" r="2" />
+                  <path d="M3.5 12h7.5L10 3h-2.5" />
+                </svg>
+                Scooter
+              </span>
+            )}
             {others.map((o) => (
               <OtherMarker key={o.id} other={o} style={place(o.at)} />
             ))}

@@ -751,6 +751,11 @@
 .map-place:hover {
   background: var(--pf-card);
 }
+.map-scooter {
+  pointer-events: none;
+  height: 22px;
+  font-size: 11px;
+}
 .map-tip {
   position: absolute;
   left: 0;

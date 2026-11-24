@@ -4,6 +4,7 @@
 // converted to each bone's parent frame, so it works whatever the bones' local axes are.
 
 import { type Object3D, Quaternion, Vector3 } from "three";
+import type { RiderPose } from "./riderIk";
 
 /** Live motion state an owner (the explore controller) writes and the character reads. */
 export type Motion = {
@@ -13,9 +14,11 @@ export type Motion = {
   air: number;
   /** 0..1, a knees-bent squat: on take-off and on landing. */
   crouch: number;
+  /** Riding the scooter (or getting on or off it): limbs pinned by IK (riderIk.ts). */
+  rider: RiderPose | null;
 };
 
-export const createMotion = (): Motion => ({ speed: 0, air: 0, crouch: 0 });
+export const createMotion = (): Motion => ({ speed: 0, air: 0, crouch: 0, rider: null });
 
 type Bones = {
   hips: Object3D | null;

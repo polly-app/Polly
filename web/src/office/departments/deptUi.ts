@@ -8,6 +8,7 @@
 //   Esc          leave a view (close an open picture first)
 // The canvas and the catalog register their own keys while mounted (`setViewKeys`).
 
+import { isRiding } from "../explore/ride/rideController";
 import { useSyncExternalStore } from "react";
 import { hubStore } from "../hub/hubStore";
 import { hubUi } from "../hub/hubUi";
@@ -205,7 +206,7 @@ export function departmentKey(e: KeyboardEvent, editable: boolean): boolean {
     deptUi.openFullScreen(state.nearScreen, state.nearGroup ?? undefined);
     return true;
   }
-  if (e.code === "KeyE" && !hub.open && state.nearPlot && !e.repeat) {
+  if (e.code === "KeyE" && !hub.open && state.nearPlot && !e.repeat && !isRiding()) {
     take(e);
     // A taken tower opens its department (a walk-in one is walked into through its doorway).
     deptUi.open(plotView(state.nearPlot));

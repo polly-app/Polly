@@ -11,6 +11,7 @@ import { StudioFullScreen } from "./StudioFullScreen";
 import { DesignEditorHost } from "./designs/DesignEditorHost";
 import { useTowerVisit } from "../interior/towerVisit";
 import { GROUP_WORD } from "./work";
+import { useRideHint } from "../explore/ride/rideController";
 import "./departments.css";
 
 /** The kit's DOM over the world: the E prompt at a tower, the F prompt at a wall screen, and a
@@ -40,7 +41,8 @@ function ScreenHint() {
   const { nearScreen, nearGroup, fullScreen } = useDeptUi();
   const hub = useHubUi();
   const theme = useTheme();
-  if (!nearScreen || fullScreen || hub.open) return null;
+  const riding = useRideHint() === "off";
+  if (!nearScreen || fullScreen || hub.open || riding) return null;
   return (
     <div className="pf dpt-hint" data-theme={theme} aria-live="polite">
       <kbd className="dpt-kbd">F</kbd> {nearGroup ? `Open ${GROUP_WORD[nearGroup].title}` : "View the studio full screen"}
@@ -53,7 +55,8 @@ function PlotHint() {
   const hub = useHubUi();
   const { data, status } = useDepartments();
   const theme = useTheme();
-  if (!nearPlot || hub.open || status === "connecting") return null;
+  const riding = useRideHint() === "off";
+  if (!nearPlot || hub.open || status === "connecting" || riding) return null;
   const dept = Object.values(data.departments).find((d) => d.plotId === nearPlot);
   const text = dept ? `Open the ${dept.name}` : status === "offline" ? "Free tower (Polly's backend is not running)" : "Move a department into this tower";
   return (

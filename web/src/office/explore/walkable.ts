@@ -45,6 +45,17 @@ export function surfaceHeight(x: number, z: number): number {
   return h;
 }
 
+/** What the ground at (x, z) is made of, for how fast wheels roll on it: paving (plaza, roads,
+ * sidewalks, forecourts), grass and bare ground, or the sand by the shore. */
+export function surfaceKind(x: number, z: number): "paved" | "grass" | "sand" {
+  const g = groundHeight(x, z);
+  if (surfaceHeight(x, z) > g + 0.05) return "paved";
+  return g < SAND_BELOW ? "sand" : "grass";
+}
+
+/** Ground lower than this is drawn as sand (world/island.ts blends sand to grass from 2.15 to 2.6). */
+const SAND_BELOW = 2.4;
+
 /** Tower-local coordinates of a world point. */
 function toLocal(lot: Lot, x: number, z: number): [number, number] {
   const c = Math.cos(lot.ry);

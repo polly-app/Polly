@@ -11,6 +11,7 @@
 // steps along the ride's path (0.5 to 2.5 s) and the clock holds at 2.5 s until the destination is
 // ready; the doors open (2.5 to 3.0 s) and the player is released.
 
+import { isRiding } from "../explore/ride/rideController";
 import { useFrame, useThree } from "@react-three/fiber";
 import { useEffect, useRef } from "react";
 import { prepareDing } from "./ding";
@@ -236,7 +237,8 @@ export function InteriorRuntime() {
       const crossing = entranceCrossing(last, cur, state.active, state.level, door);
       // Standing in the doorway outdoors also goes in: the crossing was missed while the interior
       // was still in another building, and the facade would otherwise hold the player in the porch.
-      if (crossing === "enter" || inDoorway(cur, state.active, door)) {
+      // Not on a scooter: it's parked at the door and walked in.
+      if ((crossing === "enter" || inDoorway(cur, state.active, door)) && !isRiding()) {
         interiorStore.enter();
       } else if (crossing === "exit") {
         interiorStore.exit();

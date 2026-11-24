@@ -26,6 +26,8 @@ import { ModelPrewarm } from "./interior/ModelPrewarm";
 import { Tablet } from "./interior/Tablet";
 import { TeamsPanel } from "./teams/TeamsPanel";
 import { DepartmentHint } from "./departments/DepartmentHint";
+import { RideHint } from "./explore/ride/RideHint";
+import { Scooters } from "./explore/ride/Scooters";
 import { SpaceScreenHint } from "./spaces/screens/SpaceScreenHint";
 import { DepartmentsWorld } from "./departments/world/DepartmentsWorld";
 import { useAdaptiveDpr } from "./perf/dprStore";
@@ -153,6 +155,9 @@ function IslandWorld() {
       <Suspense fallback={null}>
         <RemotePeople />
       </Suspense>
+      <Suspense fallback={null}>
+        <Scooters />
+      </Suspense>
       <PresenceSender />
       <MeetingDirector />
       <OrbitControls
@@ -233,6 +238,7 @@ export function OfficeScene() {
         <TeamsPanel />
         <MapOverlay />
         <DepartmentHint />
+        <RideHint />
         <OfficeHint />
         <SpaceScreenHint />
         <AgentsFullScreen />

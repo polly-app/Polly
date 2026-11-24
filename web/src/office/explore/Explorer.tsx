@@ -5,7 +5,7 @@
 // (shortest way round in yaw, logarithmic in distance), so they read as one continuous dolly.
 import { useFrame, useThree } from "@react-three/fiber";
 import { Component, type ReactNode, type RefObject, Suspense, useEffect, useMemo, useRef, useState } from "react";
-import { type Group, MathUtils, Vector3 } from "three";
+import { type Group, MathUtils, type PerspectiveCamera, Vector3 } from "three";
 import { Character } from "../characters/Character";
 import { type ClipName } from "../characters/catalog";
 import { createMotion, type Motion } from "../characters/pose";
@@ -46,6 +46,8 @@ import { type CameraTarget, interiorSession, interiorStore } from "../interior/i
 import { LOTS, lotPoint } from "../world/city";
 import { raycastBuildings } from "../world/colliders";
 import { playerBody, SEATED_BODY_HEIGHT, STANDING_BODY_HEIGHT } from "../characters/labelOcclusion";
+import { RIDE, RIDE_CAMERA } from "./ride/rideConstants";
+import { pressRideKey, RIDE_VIEW, rideControl, rideDebug } from "./ride/rideController";
 
 /** Where the player stands and the way it faces, shared with the world-view orbit target and the map. */
 export const playerPose = { x: 0, y: 0, z: 0, yaw: 0 };
@@ -150,6 +152,7 @@ export function Explorer() {
   const { user: appearance } = useCharacterState();
   const camera = useThree((s) => s.camera);
   const gl = useThree((s) => s.gl);
+  const scene = useThree((s) => s.scene);
   const controls = useThree((s) => s.controls) as unknown as OrbitLike | null;
 
   const v = useMemo(
@@ -169,6 +172,8 @@ export function Explorer() {
   const camTurn = useRef<{ from: number; to: number; t: number; duration: number } | null>(null);
   const rayWorld = useRef<{ key: string; world: ReturnType<typeof interiorCameraWorld> } | null>(null);
   const flight = useRef<Flight | null>(null);
+  /** The camera's own field of view, before the riding widening. */
+  const baseFov = useRef<number | null>(null);
   /** Who has the camera when no flight is running. It starts on the world-view overview. */
   const settled = useRef<"follow" | "orbit">("orbit");
 
@@ -236,8 +241,8 @@ export function Explorer() {
   // Dev only: lets the console move the player and the camera (testing walls, edges).
   useEffect(() => {
     if (!import.meta.env.DEV) return;
-    (window as unknown as { __explore?: unknown }).__explore = { player: player.current, rig, camera, raycastBuildings, LOTS, lotPoint, surfaceHeight };
-  }, [camera]);
+    (window as unknown as { __explore?: unknown }).__explore = { player: player.current, rig, camera, raycastBuildings, LOTS, lotPoint, surfaceHeight, ride: rideDebug, group, gl, scene };
+  }, [camera, gl, scene]);
 
   // "Focus characters" from the native app or the avatar panel: back to explore, behind the player.
   useEffect(() => {
@@ -251,6 +256,21 @@ export function Explorer() {
     };
     window.addEventListener(FOCUS_EVENT, onFocus);
     return () => window.removeEventListener(FOCUS_EVENT, onFocus);
+  }, []);
+
+  // F at a scooter (or on one): ahead of the other F prompts, which can't be used from a scooter.
+  useEffect(() => {
+    const down = (e: KeyboardEvent) => {
+      if (e.code !== "KeyF" || e.repeat || e.metaKey || e.ctrlKey || e.altKey) return;
+      const t = e.target as HTMLElement | null;
+      if (t && (t.isContentEditable || t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.tagName === "SELECT")) return;
+      if (modeStore.get() !== "explore" || modeStore.flying() || playerControl.locked) return;
+      if (!pressRideKey()) return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+    };
+    window.addEventListener("keydown", down, true);
+    return () => window.removeEventListener("keydown", down, true);
   }, []);
 
   // Mouse look and zoom, in explore mode once the camera has landed.
@@ -316,9 +336,33 @@ export function Explorer() {
       camTurn.current = asked.turn ? { from: rig.current.yaw, to: asked.yaw, t: 0, duration: asked.turn } : null;
       glide.current = { fx: s.x, fz: s.z, fyaw: s.yaw, fcam: rig.current.yaw, tx: asked.x, tz: asked.z, tyaw: asked.yaw, t: 0, duration: Math.max(asked.duration, 1e-3) };
     }
-    const input = exploring && !control.locked ? exploreInput.snapshot() : { ...NO_INPUT };
+    let input = exploring && !control.locked ? exploreInput.snapshot() : { ...NO_INPUT };
     const jump = exploreInput.takeJump();
-    if (exploring && !control.locked && s.grounded && !flight.current) input.jump = jump;
+    const free = exploring && !control.locked && !flight.current && !modeStore.flying() && !introStore.holdsCamera();
+
+    // The scooter: getting on, riding, getting off. While it owns the body, it moves it.
+    const scoot = rideControl.frame(dt, {
+      s,
+      m: motion.current,
+      g: group.current,
+      input,
+      jump: free && jump,
+      exploring: free,
+      taken: !!(placed || asked || control.walk || control.puppet || control.act),
+      glide: (x, z, yaw, duration) => {
+        glide.current = { fx: s.x, fz: s.z, fyaw: s.yaw, fcam: rig.current.yaw, tx: x, tz: z, tyaw: yaw, t: 0, duration };
+      },
+      view: (on) => {
+        control.view = on ? RIDE_VIEW : null;
+      },
+    });
+    if (scoot.holdInput || scoot.owns) input = { ...NO_INPUT };
+    if (scoot.thrown > 0) {
+      // Thrown off: stumble on forward and land in a deep squat.
+      s.speed = scoot.thrown;
+      landing.current = { t: 0, duration: LANDING_TIME * 1.6, strength: 1 };
+    }
+    if (exploring && !control.locked && s.grounded && !flight.current && !scoot.riding) input.jump = jump;
     // Where the body stood before the step: a scripted walk moves from here, so leftover
     // momentum from the step never adds to its pace.
     const beforeX = s.x;
@@ -336,7 +380,13 @@ export function Explorer() {
       s.grounded = true;
       visualY.current = s.y;
     }
-    const events = puppet ? { jumped: false, landed: false, impact: 0 } : stepPlayer(s, input, dt, rig.current.yaw, world);
+    const events = puppet || scoot.owns ? { jumped: false, landed: false, impact: 0 } : stepPlayer(s, input, dt, rig.current.yaw, world);
+    if (scoot.owns) {
+      s.speed = scoot.speed;
+      s.moved = scoot.speed;
+      s.grounded = true;
+      s.vy = 0;
+    }
     const turn = camTurn.current;
     if (turn) {
       turn.t = Math.min(turn.t + dt / turn.duration, 1);
@@ -398,21 +448,28 @@ export function Explorer() {
     const land = landing.current;
     land.t = Math.min(land.t + dt, land.duration);
     const p = land.t / land.duration;
-    m.crouch = p >= 1 ? 0 : land.strength * (p < 0.3 ? p / 0.3 : 1 - (p - 0.3) / 0.7);
+    m.crouch = Math.max(p >= 1 ? 0 : land.strength * (p < 0.3 ? p / 0.3 : 1 - (p - 0.3) / 0.7), scoot.crouch);
     m.air += ((s.grounded ? 0 : s.vy > 0 ? 1 : 0.6) - m.air) * damp(dt, 0.07);
     m.speed = s.grounded ? Math.min(s.speed, s.moved) : Math.hypot(s.airVx, s.airVz);
+    if (scoot.owns) {
+      // On the scooter the rider pose (riderIk.ts) holds the body; no squat, tuck or stride.
+      m.crouch = 0;
+      m.air = 0;
+      m.speed = 0;
+    }
 
-    if (s.grounded) locomotion.current = locomotionFor(s, locomotion.current);
-    const nextClip: ClipName = control.puppet?.clip ?? control.act?.clip ?? locomotion.current;
+    if (s.grounded && !scoot.owns) locomotion.current = locomotionFor(s, locomotion.current);
+    if (scoot.owns) locomotion.current = "idle";
+    const nextClip: ClipName = scoot.clip ?? control.puppet?.clip ?? control.act?.clip ?? locomotion.current;
     setClip((c) => (c === nextClip ? c : nextClip));
 
     // Kerbs and forecourt edges change the height in one step; ease the body over them.
     const vis = visualY.current;
-    visualY.current = !s.grounded || Math.abs(s.y - vis) > 0.6 ? s.y : vis + (s.y - vis) * damp(dt, 0.06);
+    visualY.current = scoot.owns || !s.grounded || Math.abs(s.y - vis) > 0.6 ? s.y : vis + (s.y - vis) * damp(dt, 0.06);
     const g = group.current;
-    if (g) {
+    if (g && !scoot.owns) {
       g.position.set(s.x, control.puppet ? control.puppet.y : control.act ? control.act.y : visualY.current, s.z);
-      g.rotation.y = s.yaw;
+      g.rotation.set(0, s.yaw, 0);
     }
     playerPose.x = s.x;
     playerPose.y = s.y;
@@ -472,10 +529,12 @@ export function Explorer() {
 
     // Drift back behind a moving character once the mouse has been left alone.
     const r = rig.current;
-    const idleMouse = performance.now() / 1000 - follow.current.lastLookInput > CAM.recentreDelay;
+    // On the scooter it swings round sooner and faster, and from further round.
+    const idleMouse = performance.now() / 1000 - follow.current.lastLookInput > (scoot.riding ? RIDE_CAMERA.recentreDelay : CAM.recentreDelay);
     if (!f && s.grounded && s.moved > 1 && idleMouse) {
       const diff = wrapAngle(s.yaw - r.yaw);
-      if (Math.abs(diff) < 2.3) r.yaw = wrapAngle(r.yaw + diff * damp(dt, 1 / (CAM.recentreRate * Math.min(s.speed / RUN_SPEED, 1) + 1e-3)));
+      const rate = scoot.riding ? RIDE_CAMERA.recentreRate * Math.min(s.speed / RIDE.topSpeed, 1) : CAM.recentreRate * Math.min(s.speed / RUN_SPEED, 1);
+      if (Math.abs(diff) < (scoot.riding ? 3 : 2.3)) r.yaw = wrapAngle(r.yaw + diff * damp(dt, 1 / (rate + 1e-3)));
     }
 
     // Ease distance and pitch toward the settings of the current place (outdoors, inside, in the lift).
@@ -533,9 +592,25 @@ export function Explorer() {
     occlusion.current = stepOcclusion(occlusion.current, blocked ? span : null, dt, { defaultDistance: r.dist, ...OCCLUSION });
     fl.dist = occlusion.current.distance;
 
+    // Riding: the view widens with speed, and knocks (kerbs, landings, hits) give it a short shake.
+    const cam = camera as PerspectiveCamera;
+    if (cam.isPerspectiveCamera) {
+      if (baseFov.current === null) baseFov.current = cam.fov;
+      const want = baseFov.current + (scoot.riding ? RIDE_CAMERA.fovBoost * Math.min(scoot.speed / RIDE.sportSpeed, 1) : 0);
+      if (Math.abs(cam.fov - want) > 0.01) {
+        cam.fov += (want - cam.fov) * damp(dt, 0.3);
+        cam.updateProjectionMatrix();
+      }
+    }
     if (!f) {
       camera.position.copy(v.pivot).addScaledVector(v.back, fl.dist);
       camera.lookAt(v.pivot);
+      if (scoot.shake > 0.01) {
+        const t = performance.now() / 1000;
+        const a = scoot.shake * scoot.shake * 0.05;
+        camera.position.y += Math.sin(t * 47) * a;
+        camera.position.x += Math.sin(t * 31 + 1.3) * a * 0.6;
+      }
       v.look.copy(v.pivot);
       // Out of a staged view (office/talk): eased from where it was.
       applyHandoff(camera, rawDt);
