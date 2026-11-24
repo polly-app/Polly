@@ -272,7 +272,7 @@ def test_the_image_goes_into_the_session_before_the_look_result(tmp_path: Path, 
         sent = rig.session.responses[0][2]
         assert sent["status"] == "ok" and sent["frame"] == {"x": 10.0, "y": 20.0, "w": 800.0, "h": 600.0}
         assert "image" not in sent and "PIXELS" not in json.dumps(sent)
-        assert mac.asked[0][1]["image"] == "always"
+        assert mac.asked[-1][1]["image"] == "always"  # the look; key-down read "never" came first
 
     asyncio.run(go())
 
@@ -370,3 +370,47 @@ def test_look_taints_the_task_and_cleans_the_window_and_app_names(mac, monkeypat
     mac.answer = reply()
     asyncio.run(tools_look.look({}))
     assert computer_mod.computer.tainted is False
+
+
+# --- The read at key-down (review-3, minor 6) -------------------------------------------------
+
+
+def test_key_down_hands_one_capped_untrusted_read_to_the_session_before_the_first_audio(mac, tmp_path: Path) -> None:
+    async def go() -> None:
+        r = Rig(tmp_path)
+        await r.live.key_down()
+        await r.live.audio(b"\x01\x02" * 80)
+        log = r.session.log
+        texts = [e for e in log if e[0] == "text"]
+        assert len(texts) == 1 and "<untrusted_screen_text>" in texts[0][1] and "milk and eggs" in texts[0][1]
+        assert mac.asked == [("snapshot", {**mac.asked[0][1], "image": "never"})]
+        assert mac.asked[0][1]["deny"] == mac.settings.deny_apps  # the app gets the rules
+        assert len(r.session.audio) == 1
+        assert not any("milk" in str(p) for p in tmp_path.rglob("*") if p.is_file() and p.suffix != ".py")
+        await r.live.close()
+
+    asyncio.run(go())
+
+
+def test_a_missing_or_slow_app_does_not_hold_up_the_first_audio(mac, monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    async def go() -> None:
+        monkeypatch.setattr(native, "bridge", None)  # no app connected
+        r = Rig(tmp_path)
+        await r.live.key_down()
+        await r.live.audio(b"\x01\x02" * 80)
+        assert not [e for e in r.session.log if e[0] == "text"] and len(r.session.audio) == 1
+        await r.live.close()
+
+        class Slow(FakeNativeBridge):
+            async def call(self, *a, **k):
+                await asyncio.sleep(5)
+
+        monkeypatch.setattr(native, "bridge", Slow())
+        monkeypatch.setattr(live, "KEYDOWN_READ_SECONDS", 0.05)
+        r = Rig(tmp_path)
+        await r.live.key_down()
+        await r.live.audio(b"\x01\x02" * 80)
+        assert not [e for e in r.session.log if e[0] == "text"] and len(r.session.audio) == 1
+        await r.live.close()
+
+    asyncio.run(go())

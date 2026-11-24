@@ -233,6 +233,7 @@ Order rule: a milestone starts when the ones in its "Needs" are committed. Indep
     2. Walk the four features on real apps: a guide in FL Studio, a task in Mail, an explainer over a video, a suggestion in Gmail.
     3. Off switch: no mic, no tap (`Activity Monitor` and `log stream`), `403` from the backend.
     4. Screenshots of the notch states, a guide, an explainer card, a suggestion toast.
+    5. Review-3 and fix-3 (M14 checks 95 to 105): "Let Polly use my Mac" only from the app's alert (HTTP gets 403), the native secret, suggestion limits, the to-do file, the key-down read, the settle time, and HTTP refusing to shrink the deny list or mutes.
   - _Requirements: 8.5, 9.2, 10.4_
 
 ## Not in this plan

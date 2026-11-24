@@ -273,7 +273,13 @@ struct CompanionView: View {
 
     private func switchRow(_ title: String, _ detail: String, _ value: Bool, _ key: String) -> some View {
         row(title, detail) {
-            Toggle(title, isOn: Binding(get: { value }, set: { on in Task { await settings.patch([key: on]) } }))
+            Toggle(title, isOn: Binding(get: { value }, set: { on in
+                Task {
+                    // On for computer use never goes over HTTP: the alert, then the app's own socket.
+                    if key == "computerUse" && on { _ = await app.companion.enableComputerUse() }
+                    else { await settings.patch([key: on]) }
+                }
+            }))
                 .toggleStyle(.switch)
                 .labelsHidden()
                 .tint(Brand.purple)

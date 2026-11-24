@@ -63,6 +63,28 @@ final class CompanionController {
         for case let feature as HotkeyFeature in features { feature.apply(config: config) }
     }
 
+    /// "Let Polly use my Mac" turns on only here (review-3, finding 18): the user confirms in a
+    /// native alert, then the app tells the backend over its own socket (the HTTP route answers
+    /// 403 for `computerUse: true`). The request comes from `messageHandlers.polly` only. Returns
+    /// whether the setting is on afterwards.
+    func enableComputerUse() async -> Bool {
+        let alert = NSAlert()
+        alert.messageText = "Let Polly use your Mac?"
+        alert.informativeText = "Polly will still ask before each new app and before anything it cannot undo."
+        alert.addButton(withTitle: "Allow")
+        alert.addButton(withTitle: "Don't allow")
+        guard alert.runModal() == .alertFirstButtonReturn else { return false }
+        var sent = false
+        for case let bridge as NativeBridge in features {
+            bridge.sendFrame(["type": "set-computer-use", "on": true])
+            sent = true
+        }
+        guard sent else { return false }  // the companion is off: no socket, nothing to turn on
+        try? await Task.sleep(for: .milliseconds(400))
+        await settings.refresh()
+        return settings.wire.computerUse
+    }
+
     func hideOverlay() {
         features.forEach { $0.stop() }
         observers.forEach { NotificationCenter.default.removeObserver($0); NSWorkspace.shared.notificationCenter.removeObserver($0) }

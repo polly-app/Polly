@@ -3,8 +3,10 @@ with XCTest), the fake bridge refusing an `ask` op with no grant, no HTTP way to
 ask, mic frames to the Live session, and the off switch. No socket opens except the test client's."""
 
 import asyncio
+import concurrent.futures
 import functools
 import json
+import time
 from pathlib import Path
 
 import pytest
@@ -311,7 +313,35 @@ def test_an_ask_that_ends_sends_ask_ended_so_the_app_can_drop_the_card(tmp_path:
         t.start()
         ask = ws.receive_json()
         assert ask["type"] == "ask"
-        ended = ws.receive_json()  # nobody answered: the wait ran out
+        # Nobody answered: the wait ran out. A regression must fail, not hang (review-3, minor 7).
+        with concurrent.futures.ThreadPoolExecutor(1) as pool:
+            try:
+                ended = pool.submit(ws.receive_json).result(timeout=3)
+            except concurrent.futures.TimeoutError:
+                pytest.fail("no ask-ended frame within 3 s")
         assert ended == {"type": "ask-ended", "askId": ask["askId"]}
         t.join(5)
         assert out["r"][1] is False
+
+
+def test_a_set_computer_use_frame_from_the_app_turns_it_on_and_http_cannot(tmp_path: Path) -> None:
+    _app, client = build(tmp_path)
+
+    def computer_use() -> bool:
+        return client.get("/companion/settings", headers=AUTH).json()["computerUse"]
+
+    with client:
+        assert client.post("/companion/consent", json={"version": CONSENT_VERSION}, headers=AUTH).is_success
+        assert client.put("/companion/settings", json={"enabled": True}, headers=AUTH).is_success
+        assert client.put("/companion/settings", json={"computerUse": True}, headers=AUTH).status_code == 403
+        assert computer_use() is False
+        with client.websocket_connect(URL) as ws:
+            ws.send_json({"type": "set-computer-use", "on": True})
+            for _ in range(100):
+                if computer_use():
+                    break
+                time.sleep(0.02)
+            assert computer_use() is True
+        # Turning it off over HTTP stays allowed.
+        assert client.put("/companion/settings", json={"computerUse": False}, headers=AUTH).status_code == 200
+        assert computer_use() is False

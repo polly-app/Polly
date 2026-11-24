@@ -492,8 +492,7 @@ class Suggestions:
             if self.seen.get(seen_key, 0.0) > now:
                 last = "seen"
                 continue
-            self._remember(seen_key, now)
-            return await self._ask_model(fact, kc, item, now)
+            return await self._ask_model(fact, kc, item, now, seen_key)
         return last
 
     def _remember(self, key: str, now: float) -> None:
@@ -511,7 +510,7 @@ class Suggestions:
 
         return gemini_source if settings_store.voice_settings().ready else None
 
-    async def _ask_model(self, fact: Fact, kc: KindConfig, item: Item, now: float) -> str:
+    async def _ask_model(self, fact: Fact, kc: KindConfig, item: Item, now: float, seen_key: str) -> str:
         source = self._source()
         if source is None:
             return "no-key"
@@ -526,6 +525,7 @@ class Suggestions:
             return "model-failed"
         finally:
             self.busy = False
+        self._remember(seen_key, now)  # only after the model answered: a failed call may be retried
         answer = parse_answer(kc.kind, raw, item)
         if answer is None:
             return "none"

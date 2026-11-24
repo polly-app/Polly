@@ -23,6 +23,7 @@ import {
   PROACTIVE_APPS,
   removeDeny,
   setEnabled,
+  setComputerUse,
   toggleProactive,
 } from "../companion";
 
@@ -48,6 +49,7 @@ function fakeBackend() {
     if (method === "GET" && path === "/companion/settings") return structuredClone(s) as T;
     if (method === "PUT" && path === "/companion/settings") {
       const patch = body as Partial<CompanionWire>;
+      if (patch.computerUse === true) throw new Error("computer-use-only-from-the-app");
       if (patch.enabled && s.consentVersion !== CONSENT_VERSION) throw new Error("consent-required");
       s = { ...s, ...patch };
       return structuredClone(s) as T;
@@ -194,5 +196,27 @@ describe("suggestions switches (M12)", () => {
     expect(toggleProactive(["gmail"], "gmail", true)).toEqual(["gmail"]);
     expect(toggleProactive(["gmail", "apple_mail"], "gmail", false)).toEqual(["apple_mail"]);
     expect(toggleProactive([], "gmail", false)).toEqual([]);
+  });
+});
+
+describe("Let Polly use my Mac", () => {
+  it("asks the Mac app to turn it on and never writes it over HTTP", async () => {
+    const b = fakeBackend();
+    const api = b.api();
+    const sent: { type: string }[] = [];
+    const s = await setComputerUse(api, true, (m) => sent.push(m));
+    expect(sent).toEqual([{ type: "companion.computerUse.enable" }]);
+    expect(b.log.some((l) => l.startsWith("PUT") && l.includes("computerUse"))).toBe(false);
+    expect(s.computerUse).toBe(false); // still off until the app confirms
+  });
+
+  it("turns off with a plain write and sends nothing to the app", async () => {
+    const b = fakeBackend();
+    const api = b.api();
+    const sent: { type: string }[] = [];
+    const s = await setComputerUse(api, false, (m) => sent.push(m));
+    expect(sent).toEqual([]);
+    expect(b.log.some((l) => l.startsWith("PUT") && l.includes('"computerUse":false'))).toBe(true);
+    expect(s.computerUse).toBe(false);
   });
 });

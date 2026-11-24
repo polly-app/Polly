@@ -217,6 +217,7 @@ app focus / AX observer --> Adapter.facts() --> gate (local) --> model (text, no
 | Brain task and answer | Harness provider | Agent transcript (as for any agent), see above |
 | Action log | `companion/actions.jsonl` | Action, label, app; for `type` only length and hash |
 | Settings, transcripts, to-dos | `~/Library/Application Support/Polly/companion/` | Until "Delete my companion data" |
+| Accepted to-dos | `companion/todos.json` (the one allowed file with model text drawn from the screen) | Only the text of a to-do the user accepted: at most 200 characters, at most 200 items, never the screen text or the mail. Removed by "Delete my companion data" or one item at a time |
 
 The consent screen names the three kinds of model call (Requirement 9.1) and says the terms depend on the user's Google key and plan.
 

@@ -94,10 +94,10 @@ def test_settings_round_trip_and_survive_a_restart(tmp_path: Path) -> None:
                 "hotkey2": "ctrl+opt+space",
                 "harness": "kiro",
                 "warmBrain": True,
-                "computerUse": True,
+                "computerUse": False,
                 "browsers": True,
                 "proactiveApps": ["com.apple.mail", " com.apple.mail ", ""],
-                "denyApps": ["com.apple.Notes", "com.apple.Notes"],
+                "denyApps": [*DEFAULT_DENY_APPS, "com.apple.Notes", "com.apple.Notes"],
                 "mutedKinds": {"mail": 1.5},
             },
             headers=AUTH,
@@ -108,10 +108,11 @@ def test_settings_round_trip_and_survive_a_restart(tmp_path: Path) -> None:
     with TestClient(app2) as c:
         body = c.get("/companion/settings", headers=AUTH).json()
     assert body["enabled"] is True and body["consentVersion"] == CONSENT_VERSION
-    assert body["handsFree"] and body["warmBrain"] and body["computerUse"] and body["browsers"]
+    assert body["handsFree"] and body["warmBrain"] and body["browsers"]
+    assert body["computerUse"] is False
     assert body["hotkey2"] == "ctrl+opt+space" and body["harness"] == "kiro"
     assert body["proactiveApps"] == ["com.apple.mail"]
-    assert body["denyApps"] == ["com.apple.Notes"]
+    assert body["denyApps"] == [*DEFAULT_DENY_APPS, "com.apple.Notes"]
     assert body["mutedKinds"] == {"mail": 1.5}
 
 
@@ -253,3 +254,24 @@ def test_the_real_app_has_the_routes_and_the_settings() -> None:
     with TestClient(main.app) as c:
         assert c.get("/companion/settings").status_code == 401
         assert c.get("/companion/settings", headers=AUTH).json()["enabled"] is False
+
+
+def test_http_cannot_turn_computer_use_on_or_loosen_mutes_and_the_deny_list(tmp_path: Path) -> None:
+    app, svc = build(tmp_path)
+    with TestClient(app) as c:
+        turn_on(c)
+
+        def put(body: dict) -> int:
+            return c.put("/companion/settings", json=body, headers=AUTH).status_code
+
+        assert put({"computerUse": True}) == 403 and svc.settings.computer_use is False
+        assert put({"computerUse": False}) == 200  # off stays allowed
+        # The deny list may grow, never shrink.
+        assert put({"denyApps": [*DEFAULT_DENY_APPS, "x.y"]}) == 200
+        assert put({"denyApps": []}) == 403 and put({"denyApps": ["x.y"]}) == 403
+        assert svc.settings.deny_apps == [*DEFAULT_DENY_APPS, "x.y"]
+        # A mute may be added or made longer, never removed or shortened.
+        assert put({"mutedKinds": {"todo": 100.0}}) == 200
+        assert put({"mutedKinds": {"todo": 200.0}}) == 200
+        assert put({"mutedKinds": {"todo": 50.0}}) == 403 and put({"mutedKinds": {}}) == 403
+        assert svc.settings.muted_kinds == {"todo": 200.0}

@@ -84,6 +84,17 @@ export async function setEnabled(api: CompanionApi, s: CompanionWire, on: boolea
 
 export const DEFAULT_HOTKEY2 = "control+option+space";
 
+/**
+ * "Let Polly use my Mac". Turning it on never goes over HTTP (the backend answers 403): the page
+ * asks the Mac app, which shows its own confirm and tells the backend itself. Turning it off is a
+ * plain write. In a browser `send` only logs, so the switch stays off there.
+ */
+export async function setComputerUse(api: CompanionApi, on: boolean, ask: (msg: { type: string }) => void): Promise<CompanionWire> {
+  if (!on) return api.patch({ computerUse: false });
+  ask({ type: "companion.computerUse.enable" });
+  return api.get();
+}
+
 /** Accept: records the consent the backend names as current, then turns on. The second hotkey
  * starts as Control + Option + Space (Requirement 1.2) when the user has not chosen one. */
 export async function acceptAndEnable(api: CompanionApi, s: CompanionWire): Promise<CompanionWire> {
