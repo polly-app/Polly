@@ -16,6 +16,7 @@ import { HubOverlay, HubScene } from "./hub";
 import { TalkLayer } from "./talk/TalkLayer";
 import { MapOverlay, MapScene } from "./map";
 import { MeetingDirector, MeetingHud } from "./meeting";
+import { GameDirector, GameHud } from "./games";
 import { modeStore, useAvailability, useFlying, useMode, wireBridge } from "./explore/mode";
 import { DOLLHOUSE, dollhouseCenter } from "./interior/dollhouse";
 import { Interior } from "./interior/Interior";
@@ -160,6 +161,7 @@ function IslandWorld() {
       </Suspense>
       <PresenceSender />
       <MeetingDirector />
+      <GameDirector />
       <OrbitControls
             ref={controls}
             makeDefault
@@ -246,6 +248,7 @@ export function OfficeScene() {
         <VoiceRuntime />
         <MicControls />
         <MeetingHud />
+        <GameHud />
         <JoinPrompt />
         {DevPanel && (
           <Suspense fallback={null}>

@@ -1,0 +1,339 @@
+/* The Game Room's HUD (spec game-room-play): the prompt, the lobby card, the pad card, the leave
+   confirm and callouts, plus shared pieces the games' own HUDs use (gm-card, gm-btn, gm-row).
+   Tokens only (--pf-*): white cards with soft shadows, the system font, the purple accent, state
+   in words. No dots, no pink. */
+
+.gm-root {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 4;
+}
+.gm-root button,
+.gm-root input,
+.gm-root label,
+.gm-root a {
+  pointer-events: auto;
+}
+
+/* The column of cards on the right. */
+.gm-side {
+  position: absolute;
+  top: calc(var(--hud-top, 14px) + 56px);
+  right: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: 280px;
+}
+
+.gm-card {
+  box-sizing: border-box;
+  padding: 14px;
+  border-radius: var(--pf-r-lg);
+  background: var(--pf-card);
+  box-shadow: var(--pf-card-shadow);
+  color: var(--pf-ink);
+  pointer-events: auto;
+  animation: gm-in 0.28s var(--pf-ease) both;
+}
+@keyframes gm-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+
+.gm-kicker {
+  display: block;
+  margin-bottom: 8px;
+  color: var(--pf-muted);
+  font: 600 11px/1.2 var(--pf-font);
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+.gm-line {
+  margin: 0 0 10px;
+  font-size: 13px;
+}
+.gm-quiet {
+  margin: 8px 0 0;
+  color: var(--pf-muted);
+  font-size: 12px;
+}
+
+.gm-seats {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-radius: var(--pf-r);
+  box-shadow: var(--pf-well-shadow);
+  overflow: hidden;
+}
+.gm-seats li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+  padding: 6px 10px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.gm-seats li + li {
+  border-top: 1px solid var(--pf-line);
+}
+.gm-seats li[data-empty] {
+  color: var(--pf-faint);
+  font-weight: 500;
+}
+.gm-seat-side {
+  width: 44px;
+  color: var(--pf-muted);
+  font-size: 12px;
+  font-weight: 500;
+}
+.gm-seat-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.gm-seat-kind {
+  color: var(--pf-muted);
+  font-size: 11px;
+  font-weight: 500;
+}
+
+.gm-row {
+  display: flex;
+  gap: 8px;
+  margin-top: 12px;
+}
+.gm-row > .gm-btn {
+  flex: 1;
+}
+
+.gm-btn {
+  min-height: 34px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--pf-card);
+  box-shadow: var(--pf-btn-shadow);
+  color: var(--pf-ink);
+  font: 600 13px/1 var(--pf-font);
+  cursor: pointer;
+  transition: background 0.12s var(--pf-ease);
+}
+.gm-btn:hover:not(:disabled) {
+  background: var(--pf-card-2);
+}
+.gm-btn:disabled {
+  color: var(--pf-faint);
+  cursor: default;
+}
+.gm-btn.is-primary {
+  background: var(--pf-accent);
+  box-shadow: var(--pf-go-shadow);
+  color: #fff;
+}
+.gm-btn.is-primary:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--pf-accent) 88%, #000);
+}
+.gm-btn.is-primary:disabled {
+  background: var(--pf-card-2);
+  box-shadow: var(--pf-btn-shadow);
+  color: var(--pf-faint);
+}
+.gm-btn.is-danger {
+  color: var(--pf-bad);
+}
+
+.gm-check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 10px;
+  font-size: 13px;
+  cursor: pointer;
+}
+.gm-check input {
+  accent-color: var(--pf-accent);
+}
+
+.gm-seg {
+  display: flex;
+  margin-top: 10px;
+  padding: 2px;
+  border-radius: 10px;
+  background: var(--pf-card-2);
+}
+.gm-seg button {
+  flex: 1;
+  min-height: 30px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--pf-muted);
+  font: 600 12px/1 var(--pf-font);
+  cursor: pointer;
+}
+.gm-seg button[aria-pressed="true"] {
+  background: var(--pf-card);
+  box-shadow: var(--pf-btn-shadow);
+  color: var(--pf-ink);
+}
+
+/* The prompt at a station, over the dock. */
+.gm-prompt {
+  position: absolute;
+  left: 50%;
+  bottom: 118px;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  height: 44px;
+  box-sizing: border-box;
+  padding: 0 16px 0 12px;
+  border-radius: 999px;
+  background: var(--pf-card);
+  box-shadow: var(--pf-btn-shadow), var(--pf-card-shadow);
+  color: var(--pf-ink);
+  font-weight: 600;
+  white-space: nowrap;
+  translate: -50% 0;
+  animation: gm-in 0.24s var(--pf-ease) both;
+}
+.gm-prompt:not(:has(.gm-kbd)) {
+  padding: 0 16px;
+  color: var(--pf-muted);
+}
+.gm-kbd {
+  display: inline-grid;
+  place-items: center;
+  min-width: 24px;
+  height: 24px;
+  padding: 0 6px;
+  box-sizing: border-box;
+  border-radius: 7px;
+  background: var(--pf-card-2);
+  box-shadow: inset 0 -2px 0 var(--pf-line);
+  font: 600 12px/1 var(--pf-font);
+}
+
+/* Callouts: a word, quietly, under the top edge. */
+.gm-callout {
+  position: absolute;
+  top: calc(var(--hud-top, 14px) + 64px);
+  left: 50%;
+  padding: 8px 18px;
+  border-radius: 999px;
+  background: var(--pf-card);
+  box-shadow: var(--pf-card-shadow);
+  color: var(--pf-ink);
+  font: 600 15px/1.2 var(--pf-display);
+  translate: -50% 0;
+  animation: gm-callout 2.2s var(--pf-ease) both;
+}
+@keyframes gm-callout {
+  0% {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+  12%,
+  80% {
+    opacity: 1;
+    transform: none;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+.gm-notice {
+  padding: 10px 14px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+/* The leave confirm. */
+.gm-scrim {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: rgb(16 14 30 / 0.12);
+  pointer-events: auto;
+}
+.gm-confirm {
+  width: 300px;
+}
+.gm-confirm strong {
+  display: block;
+  margin-bottom: 4px;
+  font: 600 15px/1.3 var(--pf-display);
+}
+
+/* The phone pad card. */
+.gm-pad-line {
+  display: block;
+  font-size: 13px;
+  font-weight: 600;
+}
+.gm-pad-line.is-warn {
+  margin-bottom: 10px;
+  color: var(--pf-warn);
+}
+.gm-pad > .gm-btn {
+  width: 100%;
+}
+.gm-qr {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.gm-qr-code {
+  align-self: center;
+  width: 168px;
+  height: 168px;
+  border-radius: var(--pf-r);
+  box-shadow: var(--pf-well-shadow);
+  overflow: hidden;
+}
+.gm-qr-code svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.gm-qr-code.is-wait {
+  display: grid;
+  place-items: center;
+  color: var(--pf-muted);
+  font-size: 12px;
+}
+.gm-qr-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 12px;
+}
+.gm-qr-text strong {
+  font-size: 13px;
+}
+.gm-qr-link {
+  color: var(--pf-muted);
+  font-family: ui-monospace, "SF Mono", Menlo, monospace;
+  font-size: 11px;
+  word-break: break-all;
+  user-select: all;
+  pointer-events: auto;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gm-card,
+  .gm-prompt,
+  .gm-callout {
+    animation: none;
+  }
+}

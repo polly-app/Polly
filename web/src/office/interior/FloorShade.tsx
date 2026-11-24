@@ -199,6 +199,20 @@ function drawShade(layout: FloorLayout, plate: Plate, baked: boolean): HTMLCanva
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.globalAlpha = 1;
 
+  // The bowling lane lies flat, 3 cm proud of the floor: seen along it at a low angle, the shade's
+  // depth offset would lift the dark middle of its stamp over the lane's top, so the shade under
+  // the lane is cleared, keeping the soft rim round its edge.
+  for (const p of layout.furniture as Placement[]) {
+    if (p.type !== "bowlingLane" || !p.footprint) continue;
+    ctx.save();
+    ctx.globalCompositeOperation = "destination-out";
+    ctx.beginPath();
+    turned(p.footprint, 0, -0.03)();
+    ctx.fillStyle = "#000";
+    ctx.fill();
+    ctx.restore();
+  }
+
   // Pieces without a stamp: a soft rectangle (or a disc for plants).
   for (const p of layout.furniture as Placement[]) {
     const s = SHADE[p.type];

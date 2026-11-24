@@ -65,6 +65,7 @@ import { SpaceScreens } from "../spaces/screens/SpaceScreens";
 import { MeetingScreens } from "../meeting/screens/MeetingScreens";
 import { MeetingAgent } from "../meeting/MeetingAgent";
 import { MeetingSign } from "../meeting/MeetingSign";
+import { GameLayer } from "../games/GameLayer";
 
 /** Name of the group that holds the interior (the dev panel counts its draw calls). */
 export const INTERIOR_ROOT = "hq-interior";
@@ -217,6 +218,7 @@ function FloorInterior({ level, seed, theme, dollhouse, shown, seenFromOutside =
       {hq && level === MEETING_LEVEL && <MeetingScreens layout={layout} theme={theme} />}
       {hq && level === MEETING_LEVEL && <MeetingSign level={level} theme={theme} />}
       {hq && level === MEETING_LEVEL && <MeetingAgent layout={layout} />}
+      {hq && level === AMENITY_LEVEL && <GameLayer floor={floorY(level, 0)} />}
       {hq && level >= 1 && !isSpecialLevel(level) && <TeamFloorExtras layout={layout} theme={theme} />}
       {hq && level === 0 && visible && <Directory layout={layout} theme={theme} />}
       <Lift level={level} theme={theme} shown={shown} dollhouse={dollhouse} />

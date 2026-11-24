@@ -33,6 +33,7 @@ import { interiorCameraWorld } from "./interiorCamera";
 import { theaterCamera } from "../voice/theater";
 import { applyHandoff, talkCamera } from "../talk/talkCamera";
 import { seatCamera } from "../meeting/SeatCamera";
+import { gameCamera, gameHidesPlayer } from "../games/gameCamera";
 import { interiorSlideWorld } from "./interiorObstacles";
 import { modeStore } from "./mode";
 import { introAim } from "../intro/aim";
@@ -502,11 +503,12 @@ export function Explorer() {
     }
     // Theater view (voice-and-boardroom): the camera holds on the boardroom display.
     if (!f && theaterCamera(camera)) return;
-    // Sitting with someone, or at the desk (office/talk), or at the meeting table (office/meeting):
+    // Sitting with someone, or at the desk (office/talk), at the meeting table (office/meeting), or
+    // at a game in the Game Room (office/games):
     // the scene places the camera. The rig keeps behind the body, so the follow camera takes over
     // from there when the scene lets go.
-    if (!f && (talkCamera(camera, rawDt) || seatCamera(camera, rawDt))) {
-      if (g) g.visible = true;
+    if (!f && (talkCamera(camera, rawDt) || seatCamera(camera, rawDt) || gameCamera(camera, rawDt))) {
+      if (g) g.visible = !gameHidesPlayer();
       // The follow camera picks up looking the way the staged one looks, so the hand back is a
       // short ease rather than a swing round the body.
       camera.getWorldDirection(v.look);

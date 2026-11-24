@@ -2,6 +2,8 @@
 import "./intro/introStore";
 // The meeting's seat keys (1 to 4, 0, Esc, E at the table) go next, ahead of the tablet's and the world's.
 import { installMeetingKeys } from "./meeting/seatKeys";
+// The Game Room's keys (E at a station, Esc to leave, Enter to guess) right after.
+import { installGameKeys } from "./games/gameKeys";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import "../shared/base.css";
@@ -9,6 +11,7 @@ import { isNative, subscribe } from "../shared/bridge";
 import { OfficeScene } from "./OfficeScene";
 
 installMeetingKeys();
+installGameKeys();
 
 // Inside the Mac app the page sits under a see-through toolbar: keep the HUD's top edge clear of
 // it. `?native` previews the same spacing in a browser.

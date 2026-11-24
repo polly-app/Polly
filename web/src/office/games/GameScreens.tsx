@@ -1,0 +1,76 @@
+// The Game Room's screens (spec game-room-play, part B): the game board by the lift (`L26-G1`,
+// what is on now and today's bests), the darts score (`L26-DARTS`), the bowling sheet over the foul
+// line (`L26-BOWL`) and the drawing corner's big screen (`L26-DRAW`). The bezels are the floor's
+// kit pieces; this hangs a picture on each face: one canvas texture per screen, painted only when
+// its painter's input changes. Nothing runs per frame.
+
+import { useEffect, useMemo } from "react";
+import { CanvasTexture, MeshBasicMaterial, PlaneGeometry, SRGBColorSpace } from "three";
+import type { GameBoard, StationView } from "../../shared/net";
+import type { ScreenPose } from "../interior/gameRoom";
+import { useBoard, useGames } from "./gameStore";
+import { GAMES } from "./registry";
+import { canvasSize } from "./screenCanvas";
+import { paintBoard } from "./boardPaint";
+import { room } from "./stations";
+import type { Painter } from "./types";
+
+/** Draws a screen's picture in front of its face. */
+function Screen({ pose, floor, paint, input, extra, version }: { pose: ScreenPose; floor: number; paint: Painter; input: StationView | null; extra?: unknown; version: unknown }) {
+  const size = useMemo(() => canvasSize(pose.w, pose.h), [pose.w, pose.h]);
+  const made = useMemo(() => {
+    const canvas = document.createElement("canvas");
+    canvas.width = size.w;
+    canvas.height = size.h;
+    const texture = new CanvasTexture(canvas);
+    texture.colorSpace = SRGBColorSpace;
+    texture.anisotropy = 8;
+    const material = new MeshBasicMaterial({ map: texture, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+    const geometry = new PlaneGeometry(pose.w, pose.h);
+    return { canvas, texture, material, geometry };
+  }, [pose.w, pose.h, size]);
+  useEffect(
+    () => () => {
+      made.texture.dispose();
+      made.material.dispose();
+      made.geometry.dispose();
+    },
+    [made],
+  );
+  useEffect(() => {
+    const ctx = made.canvas.getContext("2d");
+    if (!ctx) return;
+    const draw = () => {
+      paint(ctx, size.w, size.h, input, extra);
+      made.texture.needsUpdate = true;
+    };
+    draw();
+    // The system font may come in late in a fresh page: draw once more when it has.
+    let live = true;
+    void document.fonts?.ready.then(() => live && draw());
+    return () => {
+      live = false;
+    };
+    // `version` stands for `extra` (the drawing): repaint when it moves on.
+  }, [made, paint, input, version, size]);
+  // 2 mm proud of the face, so it never fights the bezel's glass.
+  const fx = Math.sin(pose.yaw) * 0.002;
+  const fz = Math.cos(pose.yaw) * 0.002;
+  return <mesh geometry={made.geometry} material={made.material} position={[pose.x + fx, floor + pose.y, pose.z + fz]} rotation-y={pose.yaw} />;
+}
+
+const boardPainter: Painter = (ctx, w, h, _v, extra) => paintBoard(ctx, w, h, (extra as GameBoard | null) ?? null);
+
+export function GameScreens({ floor }: { floor: number }) {
+  const g = room();
+  const s = useGames();
+  const board = useBoard();
+  return (
+    <group>
+      <Screen pose={g.board} floor={floor} paint={boardPainter} input={null} extra={board} version={board} />
+      {GAMES.darts.paint && <Screen pose={g.darts.score} floor={floor} paint={GAMES.darts.paint} input={s.views.darts ?? null} version={s.views.darts} />}
+      {GAMES.bowling.paint && <Screen pose={g.bowling.score} floor={floor} paint={GAMES.bowling.paint} input={s.views.bowling ?? null} version={s.views.bowling} />}
+      {GAMES.draw.paint && <Screen pose={g.draw.screen} floor={floor} paint={GAMES.draw.paint} input={s.views.draw ?? null} extra={s.strokes} version={s.strokesVersion} />}
+    </group>
+  );
+}

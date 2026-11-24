@@ -6,6 +6,7 @@ import { describe, expect, it } from "vitest";
 import { HQ_FRAME, PROTOCOL_VERSION, type PeerState, type Space, type StationView } from "@polly/net";
 import type { OfficeRoom } from "../src/officeRoom";
 import type { OfficeGames } from "../src/games";
+import { corner } from "@polly/games";
 import { open, ORIGIN, type Sock, sleep } from "./sock";
 
 const FLOOR: Space = { k: "building", id: "hq", level: 26 };
@@ -42,7 +43,11 @@ function moveTo(p: Person, x: number, z: number, sp: Space = FLOOR) {
 }
 /** On level 26, outside the drawing corner. */
 const toFloor = (p: Person) => moveTo(p, 9, -9);
-const toCorner = (p: Person, x = 0) => moveTo(p, x, 0);
+/** Inside the drawing corner: its middle, `dx` metres across. */
+const toCorner = (p: Person, dx = 0) => {
+  const r = corner.DRAW_CORNER_RECT;
+  moveTo(p, (r.x0 + r.x1) / 2 + dx, (r.z0 + r.z1) / 2);
+};
 
 const viewOf = async (p: Person, st: string, where: (v: StationView) => boolean = () => true, ms = 3000): Promise<StationView> =>
   (await p.s.next("g-view", ms, (m) => (m.v as StationView).st === st && where(m.v as StationView))).v as StationView;
