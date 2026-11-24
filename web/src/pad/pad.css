@@ -1,0 +1,361 @@
+/* The phone pad: the app's professional look (design steering). System font, white cards on the
+   page grey, the brand purple as the one accent, 44 px touch targets, no status dots, no pink. */
+
+:root {
+  color-scheme: light;
+  --pad-ink: #17151f;
+  --pad-muted: #6c6979;
+  --pad-page: #f7f7f9;
+  --pad-card: #ffffff;
+  --pad-well: #f4f4f6;
+  --pad-line: rgb(23 21 31 / 0.09);
+  --pad-accent: var(--polly-purple);
+  --pad-accent-soft: color-mix(in srgb, var(--polly-purple) 10%, #fff);
+  --pad-good: #16a34a;
+  --pad-warn: #d97706;
+  --pad-shadow: 0 0 0 1px var(--pad-line), 0 1px 2px rgb(16 14 30 / 0.04), 0 10px 24px -14px rgb(16 14 30 / 0.14);
+  --pad-font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", "Segoe UI", system-ui, sans-serif;
+}
+
+html,
+body,
+#root {
+  background: var(--pad-page);
+  overflow: auto;
+  overscroll-behavior: none;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+
+.pad {
+  box-sizing: border-box;
+  min-height: 100%;
+  max-width: 520px;
+  margin: 0 auto;
+  padding: max(16px, env(safe-area-inset-top)) 16px max(20px, env(safe-area-inset-bottom));
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  color: var(--pad-ink);
+  font-family: var(--pad-font);
+  font-size: 15px;
+  line-height: 1.4;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.pad-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 4px 2px 2px;
+}
+.pad-eyebrow {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--pad-muted);
+}
+.pad-title {
+  margin: 2px 0 0;
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+.pad-state {
+  flex: none;
+  padding: 4px 10px;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--pad-warn);
+  background: color-mix(in srgb, var(--pad-warn) 10%, #fff);
+}
+.pad-state[data-tone="ok"] {
+  color: var(--pad-good);
+  background: color-mix(in srgb, var(--pad-good) 10%, #fff);
+}
+
+.pad-card {
+  background: var(--pad-card);
+  border-radius: 12px;
+  box-shadow: var(--pad-shadow);
+  padding: 16px;
+}
+.pad-h2 {
+  margin: 0 0 6px;
+  font-size: 17px;
+  font-weight: 600;
+}
+.pad-copy {
+  margin: 0;
+  color: var(--pad-muted);
+}
+
+.pad-score {
+  position: relative;
+  padding: 14px 16px;
+}
+.pad-line {
+  font-size: 16px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  padding-right: 88px;
+}
+.pad-subline {
+  margin-top: 2px;
+  color: var(--pad-muted);
+  font-size: 14px;
+}
+.pad-turn {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  padding: 3px 9px;
+  border-radius: 8px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--pad-accent);
+  background: var(--pad-accent-soft);
+}
+
+.pad-play {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  align-items: stretch;
+}
+.pad-intro {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.pad-hint {
+  margin: 0;
+  text-align: center;
+  color: var(--pad-muted);
+  font-size: 14px;
+}
+.pad-sub {
+  margin: -4px 0 0;
+  text-align: center;
+  font-weight: 600;
+  font-size: 14px;
+}
+
+/* Buttons: one solid accent action; the rest quiet. */
+.pad-btn,
+.pad-btn-soft,
+.pad-btn-quiet,
+.pad-seg button {
+  min-height: 44px;
+  border: 0;
+  border-radius: 8px;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.pad-btn {
+  background: var(--pad-accent);
+  color: #fff;
+  font-size: 16px;
+  box-shadow: 0 1px 2px rgb(16 14 30 / 0.18);
+}
+.pad-btn:active {
+  background: color-mix(in srgb, var(--pad-accent) 86%, #000);
+}
+.pad-btn-soft {
+  padding: 0 14px;
+  background: var(--pad-card);
+  color: var(--pad-ink);
+  box-shadow: 0 0 0 1px var(--pad-line), 0 1px 2px rgb(16 14 30 / 0.05);
+}
+.pad-btn-soft:active {
+  background: var(--pad-well);
+}
+.pad-btn-quiet {
+  background: transparent;
+  color: var(--pad-accent);
+}
+
+/* Darts */
+.pad-board {
+  aspect-ratio: 1;
+  width: 100%;
+  max-width: 420px;
+  align-self: center;
+}
+.pad-svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+.pad-surround {
+  fill: #23212b;
+}
+.pad-wedge-a {
+  fill: #f1ead9;
+}
+.pad-wedge-b {
+  fill: #2b2933;
+}
+.pad-ring-line {
+  fill: none;
+  stroke: #8f8a80;
+  stroke-width: 0.6;
+}
+.pad-bull-outer {
+  fill: #3f8f5a;
+}
+.pad-bull {
+  fill: #b8433a;
+}
+.pad-num {
+  fill: #f4f4f6;
+  font: 600 7px var(--pad-font);
+  text-anchor: middle;
+}
+.pad-aim circle {
+  fill: color-mix(in srgb, var(--pad-accent) 30%, transparent);
+  stroke: #fff;
+  stroke-width: 1.6;
+}
+.pad-aim path {
+  stroke: #fff;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+}
+
+/* Bowling */
+.pad-lane {
+  position: relative;
+  height: min(62vh, 520px);
+  border-radius: 10px;
+  overflow: hidden;
+  background: var(--pad-well);
+}
+.pad-lane[data-off] {
+  opacity: 0.6;
+}
+.pad-lane-art {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.pad-lane-wood {
+  fill: #e9d8b8;
+}
+.pad-gutter {
+  fill: #d4d2da;
+}
+.pad-arrow {
+  fill: #9b7b4c;
+}
+.pad-foul {
+  stroke: #9b7b4c;
+  stroke-width: 0.6;
+}
+.pad-pins {
+  position: absolute;
+  top: 14px;
+  left: 0;
+  right: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  pointer-events: none;
+}
+.pad-pin-row {
+  display: flex;
+  gap: 12px;
+}
+.pad-pin {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 0 0 1px rgb(23 21 31 / 0.18), inset 0 -2px 0 #dc2626;
+}
+.pad-ball {
+  position: absolute;
+  bottom: 18px;
+  width: 60px;
+  height: 60px;
+  margin-left: -30px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, color-mix(in srgb, var(--pad-accent) 55%, #fff), var(--pad-accent) 55%, color-mix(in srgb, var(--pad-accent) 70%, #000));
+  box-shadow: 0 4px 10px rgb(16 14 30 / 0.25);
+  pointer-events: none;
+}
+.pad-trail {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+/* Draw */
+.pad-canvas {
+  width: 100%;
+  aspect-ratio: 1;
+  border-radius: 10px;
+  background: #fff;
+  box-shadow: inset 0 0 0 1px var(--pad-line);
+  display: block;
+}
+.pad-canvas[data-off] {
+  opacity: 0.5;
+}
+.pad-tools {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.pad-swatches {
+  display: flex;
+  justify-content: space-between;
+  gap: 6px;
+}
+.pad-swatch {
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: 8px;
+  cursor: pointer;
+  box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.08);
+}
+.pad-swatch[aria-checked="true"] {
+  box-shadow: 0 0 0 2px #fff, 0 0 0 4px var(--pad-accent);
+}
+.pad-toolrow {
+  display: flex;
+  gap: 8px;
+}
+.pad-seg {
+  flex: 1;
+  display: flex;
+  padding: 3px;
+  gap: 2px;
+  border-radius: 10px;
+  background: var(--pad-well);
+}
+.pad-seg button {
+  flex: 1;
+  min-height: 38px;
+  background: transparent;
+  color: var(--pad-muted);
+  font-size: 14px;
+}
+.pad-seg button[aria-checked="true"] {
+  background: var(--pad-card);
+  color: var(--pad-ink);
+  box-shadow: 0 1px 2px rgb(16 14 30 / 0.08);
+}
+
+button:focus-visible {
+  outline: 2px solid var(--pad-accent);
+  outline-offset: 2px;
+}
