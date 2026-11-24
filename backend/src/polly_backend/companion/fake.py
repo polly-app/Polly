@@ -56,6 +56,9 @@ class ScriptedLive:
     async def send_image(self, data: bytes, mime: str) -> None:
         self.log.append(("image", mime, len(data)))
 
+    async def send_text(self, text: str) -> None:
+        self.log.append(("text", text))
+
     async def send_activity(self, start: bool) -> None:
         self.log.append(("activity", "start" if start else "end"))
         if not start:

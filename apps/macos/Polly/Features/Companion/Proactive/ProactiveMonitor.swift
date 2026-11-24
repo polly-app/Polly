@@ -31,6 +31,8 @@ final class ProactiveMonitor {
     private var watchedPid: pid_t = 0
     private var activation: NSObjectProtocol?
     private var settleTask: Task<Void, Never>?
+    /// When the last change was seen: `settledMs` in a fact is the real quiet since then.
+    private var lastChange = Date()
     private var refreshTask: Task<Void, Never>?
     private var typingTimer: Timer?
     private var wasTyping = false
@@ -128,6 +130,7 @@ final class ProactiveMonitor {
 
     /// A change: wait 1.5 s with no other change, then read.
     private func changed(trigger: String) {
+        lastChange = Date()
         settleTask?.cancel()
         settleTask = Task { [weak self] in
             try? await Task.sleep(for: Self.settle)
@@ -177,7 +180,7 @@ final class ProactiveMonitor {
         var fact: [String: Any] = [
             "type": "fact", "adapter": spec.id, "trigger": trigger,
             "app": ["name": name, "bundle": bundle], "title": title, "host": host, "values": values,
-            "idle": Self.idleSeconds(), "settledMs": 1500, "micOther": Self.micRunningElsewhere(),
+            "idle": Self.idleSeconds(), "settledMs": Int(Date().timeIntervalSince(lastChange) * 1000), "micOther": Self.micRunningElsewhere(),
             "front": ["name": name, "bundle": bundle, "title": title],
         ]
         if let field { fact["field"] = field }

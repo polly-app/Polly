@@ -43,6 +43,9 @@ NON_BLOCKING = frozenset({"ask_brain", "explain"})
 # How long a connect may take. Polly never retries in silence past this (Requirement 2.7).
 CONNECT_TIMEOUT = 10.0
 LINE_LIMIT = 2000
+# How long the read at key-down may take. Past this Polly goes on without it (review-3, minor 6).
+KEYDOWN_READ_SECONDS = 0.4
+CONTEXT_NOTE = "The user just pressed the key. This is what is on their screen now:\n"
 
 SYSTEM_PROMPT = (
     "You are Polly, a small voice companion that lives in the notch of the user's Mac. The user "
@@ -236,6 +239,7 @@ class CompanionLive:
         self._lock = asyncio.Lock()
         # After Esc, Polly's speech is dropped until the next key-down.
         self._muted = False
+        self._read: asyncio.Task[None] | None = None
         # Called by Esc, to cancel a brain run (M6 sets it).
         self.on_cancel: Callable[[], Awaitable[None] | None] | None = None
         self.interpreter = LiveInterpreter(
@@ -398,9 +402,39 @@ class CompanionLive:
         self._sync()
         await self._activity(True)
         await self.interpreter.set_state("listening")
+        self._read = asyncio.create_task(self._read_at_key_down())
+
+    async def _read_at_key_down(self) -> None:
+        """One capped `snapshot` from the app, handed to the session as untrusted context before
+        the first audio. No app, a slow app (over `KEYDOWN_READ_SECONDS`), or an empty or refused
+        read: go on without it. The app applies the caps, the deny list, secure fields and
+        private windows. Nothing is saved."""
+        from . import brain, context, native, wiring
+        from . import computer as computer_mod
+
+        svc, send = wiring.service, getattr(self._live, "send_text", None)
+        if svc is None or not svc.is_on or native.bridge is None or send is None:
+            return
+        try:
+            async with asyncio.timeout(KEYDOWN_READ_SECONDS):
+                ctx = await context.read_context(native.run_op, svc.settings, image="never")
+                if ctx.empty:
+                    context.forget()
+                    return
+                context.remember(ctx.text)
+                if computer_mod.looks_injected(ctx.text):
+                    computer_mod.computer.tainted = True
+                if brain.current is not None:
+                    brain.current.context = context.last_text
+                await send(CONTEXT_NOTE + brain.wrap_screen_text(ctx.text))
+        except Exception:  # noqa: BLE001  (a timeout too)
+            log.info("companion live: no read at key-down")
 
     async def audio(self, pcm: bytes) -> None:
         """Microphone audio. Dropped unless the key is held."""
+        if self._read is not None:
+            await asyncio.shield(self._read)  # takes at most `KEYDOWN_READ_SECONDS`
+            self._read = None
         if self._live is not None and self.lifecycle.holding:
             await self._live.send_audio(pcm)
 

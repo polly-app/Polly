@@ -403,6 +403,50 @@ async def test_nothing_from_the_screen_reaches_the_disk_until_the_user_accepts_a
 # --- Apply -----------------------------------------------------------------------------------------
 
 
+@arun
+async def test_a_failed_model_call_is_retried_and_an_answered_one_is_not(tmp_path: Path) -> None:
+    calls = {"n": 0}
+
+    async def flaky(req: suggest.Request) -> str:
+        calls["n"] += 1
+        if calls["n"] == 1:
+            raise RuntimeError("boom")
+        return await suggest.fake_source(req)
+
+    s = Setup(tmp_path, source=flaky)
+    assert await s.engine.on_fact(mail_fact()) == "model-failed"
+    s.clock.now += 130
+    assert await s.engine.on_fact(mail_fact()) == "card"  # not "seen": the first call never answered
+    await s.engine.on_action({"action": "ignore", "id": s.cards()[0]["id"]})
+    s.clock.now += 130
+    assert await s.engine.on_fact(mail_fact()) == "seen"
+
+
+def test_the_todo_file_caps_the_count_and_the_text_and_holds_only_what_was_given(tmp_path: Path) -> None:
+    store = suggest.TodoStore(lambda: tmp_path / "todos.json")
+    raw_mail = "RAW-MAIL-BODY " * 100
+    for i in range(suggest.TODO_MAX + 20):
+        store.add(f"item {i} " + "x" * 500, "apple_mail", i)
+    items = store.list()
+    assert len(items) == suggest.TODO_MAX and items[-1]["text"].startswith(f"item {suggest.TODO_MAX + 19} ")
+    assert all(len(t["text"]) <= suggest.TODO_TEXT for t in items)
+    assert set(items[0]) == {"id", "text", "adapter", "at"}  # no source mail, no subject
+    assert raw_mail not in (tmp_path / "todos.json").read_text()
+
+
+@arun
+async def test_the_todo_file_goes_with_delete_my_data(tmp_path: Path) -> None:
+    s = Setup(tmp_path)
+    await s.engine.on_fact(mail_fact())
+    await s.engine.on_action({"action": "accept", "id": s.cards()[0]["id"]})
+    assert (tmp_path / "todos.json").exists() or (tmp_path / "companion" / "todos.json").exists()
+    await s.svc.delete_data()
+    assert not list(tmp_path.rglob("todos.json"))
+
+
+# --- Apply -----------------------------------------------------------------------------------------
+
+
 class MailScreen(Screen):
     def __init__(self, vh: str = "e3b0") -> None:
         super().__init__("Mail", "com.apple.mail")

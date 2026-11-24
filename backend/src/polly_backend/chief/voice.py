@@ -346,6 +346,10 @@ class _GeminiSession:
 
         await self._session.send_realtime_input(video=types.Blob(data=data, mime_type=mime))
 
+    async def send_text(self, text: str) -> None:
+        """Context for the model (the companion's read at key-down), as realtime text input."""
+        await self._session.send_realtime_input(text=text)
+
     async def send_activity(self, start: bool) -> None:
         """Manual activity (the companion): the key-down starts it, the key-up ends it."""
         from google.genai import types

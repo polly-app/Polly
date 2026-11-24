@@ -20,8 +20,10 @@ import {
   PROACTIVE_APPS,
   removeDeny,
   setEnabled,
+  setComputerUse,
   toggleProactive,
 } from "./companion";
+import { send, subscribe } from "../../shared/bridge";
 import "./settings.css";
 
 function Row({ label, hint, children }: { label: string; hint?: string; children: React.ReactNode }) {
@@ -91,6 +93,11 @@ export function CompanionGroup() {
     api?.get().then(setS, () => setFailed(true));
   }, [api]);
 
+  // The Mac app tells the page when its confirm for "Let Polly use my Mac" ends.
+  useEffect(
+    () => subscribe((m) => m.type === "companion.settings.changed" && void api?.get().then(setS, () => {})),
+    [api],
+  );
   const run = useCallback(
     async (job: () => Promise<CompanionWire>, done = "") => {
       setBusy(true);
@@ -179,7 +186,7 @@ export function CompanionGroup() {
             <Switch on={s.warmBrain} label="Keep the brain ready" disabled={busy} onChange={(on) => patch({ warmBrain: on })} />
           </Row>
           <Row label="Let Polly use my Mac" hint="Lets Polly open apps, click, type and press keys for you, in the app you are using. It asks before it sends, posts, buys, deletes or signs in, and never types into password fields. Esc stops it.">
-            <Switch on={s.computerUse} label="Let Polly use my Mac" disabled={busy} onChange={(on) => patch({ computerUse: on })} />
+            <Switch on={s.computerUse} label="Let Polly use my Mac" disabled={busy} onChange={(on) => void run(() => setComputerUse(api, on, send), on ? "Check the confirm window from Polly." : "Saved.")} />
           </Row>
           <Row label="Read browser windows" hint="Also read browsers other than Safari, Chrome, Edge and Brave. Private windows are not detected in them.">
             <Switch on={s.browsers} label="Read browser windows" disabled={busy} onChange={(on) => patch({ browsers: on })} />
