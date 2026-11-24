@@ -93,7 +93,7 @@ type Landing = { level: number | null; pose: Pose; cam?: number };
 function floorName(level: number): string {
   if (level === 0) return "the lobby";
   if (level === CEO_LEVEL) return "the top floor";
-  if (level === AMENITY_LEVEL) return "the Amenity floor";
+  if (level === AMENITY_LEVEL) return "the Game Room";
   if (level === MEETING_LEVEL) return "the Meeting floor";
   return `floor ${inHq(() => floorNumber(level))}`;
 }
@@ -114,7 +114,7 @@ function placeLanding(placeId: string): Landing | string {
   const level = placeLevel(placeId);
   const s = interiorStore.get();
   if (level === null || !hasLevel(level)) return "That place is not on the map any more.";
-  if (level === AMENITY_LEVEL && !amenityListed(amenityStore.get(), s.active ? s.level : 0)) return "The Amenity floor is switched off.";
+  if (level === AMENITY_LEVEL && !amenityListed(amenityStore.get(), s.active ? s.level : 0)) return "The Game Room floor is switched off.";
   // The lobby: just inside the front doors, looking in. Any other floor: in front of the lift, looking out.
   const lift = liftFrame(level).liftLobby;
   const want: Pose = level === 0 ? { x: 0, z: 14.6, yaw: Math.PI } : { x: 0, z: lift.z1 - 0.6, yaw: 0 };

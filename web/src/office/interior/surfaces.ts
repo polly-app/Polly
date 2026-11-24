@@ -46,7 +46,8 @@ export type Surface =
   | "plaster"
   | "slats"
   | "concrete"
-  | "glass";
+  | "glass"
+  | "lampGlow";
 
 /** Every surface, for the prewarm (each one's shader program is compiled before anyone walks in). */
 export const SURFACES: readonly Surface[] = [
@@ -68,6 +69,7 @@ export const SURFACES: readonly Surface[] = [
   "slats",
   "concrete",
   "glass",
+  "lampGlow",
 ];
 
 type MapSet = { diff?: string; nor?: string; rough?: string; tile: number; ext?: "jpg" | "webp" };
@@ -116,7 +118,7 @@ export function tilingTexture(url: string, tile: number, color: boolean): Textur
 }
 
 /** Whether a surface takes its colour from the vertices (the palette) or only from its map. */
-export const TINTED: ReadonlySet<Surface> = new Set(["fabric", "leather", "ceramic", "leaf", "painted", "metal", "powder", "lacquer", "plaster", "brass", "glass"]);
+export const TINTED: ReadonlySet<Surface> = new Set(["fabric", "leather", "ceramic", "leaf", "painted", "metal", "powder", "lacquer", "plaster", "brass", "glass", "lampGlow"]);
 
 /** The matte white of the table tops (a satin laminate): a fixed finish, like a veneer's map. */
 const WHITE_TOP = new Color("#dddbd5");
@@ -216,6 +218,13 @@ function build(theme: Theme, s: Surface): MeshStandardMaterial {
     case "painted":
       m.roughness = 0.75;
       break;
+    case "lampGlow":
+      // A lit lamp shade or light strip: warm light of its own, no live light (the bake or
+      // nothing carries what it casts).
+      m.roughness = 0.9;
+      m.emissiveIntensity = 1.1;
+      m.toneMapped = false;
+      break;
     case "glass":
       // Clear glass: mostly reflection. No transmission pass, so it stays cheap.
       m.transparent = true;
@@ -231,6 +240,7 @@ function build(theme: Theme, s: Surface): MeshStandardMaterial {
   // tops become a charcoal laminate: pale grey would glow against the purple.
   if (theme === "halloween" && !TINTED.has(s)) m.color.multiplyScalar(s === "whiteTop" ? 0.12 : 0.45);
   if (s === "glow") m.emissive.copy(paletteFor(theme).screen);
+  if (s === "lampGlow") m.emissive.copy(paletteFor(theme).lamp);
   return m;
 }
 
@@ -298,6 +308,24 @@ export function surfaceOfRole(p: Palette): Map<Color, Surface> {
   set(p.pumpkin, "painted");
   set(p.pumpkinStem, "painted");
   set(p.glass, "glass");
+  set(p.lamp, "lampGlow");
+  set(p.chessLight, "lacquer");
+  set(p.chessDark, "lacquer");
+  set(p.dartBlack, "fabric");
+  set(p.dartCream, "fabric");
+  set(p.dartRed, "fabric");
+  set(p.dartGreen, "fabric");
+  set(p.laneMaple, "lacquer");
+  set(p.lanePine, "lacquer");
+  set(p.laneDeck, "lacquer");
+  set(p.laneMark, "lacquer");
+  set(p.laneGutter, "powder");
+  set(p.curtain, "fabric");
+  set(p.ballPurple, "lacquer");
+  set(p.ballBlue, "lacquer");
+  set(p.ballLime, "lacquer");
+  set(p.ballYellow, "lacquer");
+  set(p.ballLilac, "lacquer");
   return m;
 }
 

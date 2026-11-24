@@ -59,7 +59,26 @@ export type SurfaceRole =
   | "accentMeeting"
   | "accentKitchen"
   | "accentLobby"
-  | "screenOff";
+  | "screenOff"
+  // The Game Room's pieces (furnitureKit.ts): the chess board's squares, the dartboard's sisal,
+  // the bowling lane's woods, markings, gutters and pit curtain, and the rack balls.
+  | "chessLight"
+  | "chessDark"
+  | "dartBlack"
+  | "dartCream"
+  | "dartRed"
+  | "dartGreen"
+  | "laneMaple"
+  | "lanePine"
+  | "laneDeck"
+  | "laneMark"
+  | "laneGutter"
+  | "curtain"
+  | "ballPurple"
+  | "ballBlue"
+  | "ballLime"
+  | "ballYellow"
+  | "ballLilac";
 
 export type Palette = Record<SurfaceRole, Color>;
 
@@ -125,6 +144,24 @@ export function buildPalette(theme: Theme): Palette {
       accentKitchen: pumpkin().multiplyScalar(0.35),
       accentLobby: dusk(1.0),
       screenOff: hex("#0d0b10"),
+      // The Game Room, dimmed into the dark shell: the woods smoked, the brand balls kept.
+      chessLight: hex("#6a5d4e"),
+      chessDark: hex("#24170f"),
+      dartBlack: hex("#141216"),
+      dartCream: hex("#6e624f"),
+      dartRed: pumpkin().multiplyScalar(0.55),
+      dartGreen: hex("#1f3a2a"),
+      laneMaple: hex("#6a5038"),
+      lanePine: hex("#634830"),
+      laneDeck: hex("#7a6148"),
+      laneMark: hex("#120e10"),
+      laneGutter: hex("#141118"),
+      curtain: hex("#0b090d"),
+      ballPurple: purple(0.75),
+      ballBlue: new Color(brand.blue).multiplyScalar(0.6),
+      ballLime: new Color(brand.lime).multiplyScalar(0.5),
+      ballYellow: pumpkin().multiplyScalar(0.8),
+      ballLilac: new Color(brand.lilac).multiplyScalar(0.55),
     };
   }
   return {
@@ -175,6 +212,24 @@ export function buildPalette(theme: Theme): Palette {
     accentKitchen: hex("#a46e5a"), // terracotta
     accentLobby: hex("#4e6273"), // slate blue
     screenOff: hex("#0c0d10"),
+    // The Game Room.
+    chessLight: hex("#ece0c6"), // cream maple squares
+    chessDark: hex("#3d2517"), // walnut squares
+    dartBlack: hex("#1d1c1f"),
+    dartCream: hex("#e6d7b8"), // natural sisal
+    dartRed: hex("#b5352c"),
+    dartGreen: hex("#2d7a4e"),
+    laneMaple: hex("#d8c4a0"), // hard maple heads, under the gloss
+    lanePine: hex("#cfb48b"), // the pine middle of the lane, a touch warmer
+    laneDeck: hex("#e4d5b8"), // the pale maple pin deck
+    laneMark: hex("#2a2320"), // dots, arrows, the foul line
+    laneGutter: hex("#2b2c31"),
+    curtain: hex("#141316"),
+    ballPurple: new Color(brand.purple),
+    ballBlue: new Color(brand.blue),
+    ballLime: new Color(brand.lime),
+    ballYellow: new Color(brand.yellow),
+    ballLilac: new Color(brand.lilac),
   };
 }
 

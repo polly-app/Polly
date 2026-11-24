@@ -70,9 +70,9 @@ describe("tabletEntries", () => {
   });
 
   it("names the special floors as the spec words them", () => {
-    const entries = tabletEntries(upTo(3), [], 2, (l) => (l === 27 ? "CEO Office" : l === 26 ? "Amenity" : `L${l}`), true);
+    const entries = tabletEntries(upTo(3), [], 2, (l) => (l === 27 ? "CEO Office" : l === 26 ? "Game Room" : `L${l}`), true);
     expect(entries[0].name).toBe("CEO Office, key P");
-    expect(entries[1].name).toBe("Amenity, key F");
+    expect(entries[1].name).toBe("Game Room, key F");
     expect(entries.find((e) => e.level === 2)?.name).toBe("Floor 2, L2, current floor");
   });
 });

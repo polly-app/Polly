@@ -95,10 +95,13 @@ describe("baked shells", () => {
       // The Meeting floor's slat screens carry a hidden uplight on their head rails.
       const slatTops = (layoutFor(shell.level, HQ_SEED_DEFAULT).features ?? []).filter((f) => f.finish === "slats");
       const onSlats = (x: number, y: number, z: number) => slatTops.some((f) => Math.abs(y - f.y1) < 0.05 && x >= f.rect.x0 && x <= f.rect.x1 && z >= f.rect.z0 && z <= f.rect.z1);
+      // The Game Room's bowling lane lights its pin deck from under the masking unit.
+      const lanes = layoutFor(shell.level, HQ_SEED_DEFAULT).furniture.filter((f) => f.type === "bowlingLane");
+      const onLane = (x: number, z: number) => lanes.some((l) => l.footprint && x >= l.footprint.x0 && x <= l.footprint.x1 && z >= l.footprint.z0 && z <= l.footprint.z1);
       for (const e of shell.fixtures.emitters) {
         const [x, y, z] = e.at;
         expect(y).toBeLessThan(shell.height);
-        if (!onSlats(x, y, z)) expect(y).toBeGreaterThan(shell.height - 0.5);
+        if (!onSlats(x, y, z) && !onLane(x, z)) expect(y).toBeGreaterThan(shell.height - 0.5);
         expect(insideOctagon(x, z, 0.3, plate)).toBe(true);
         const inCore = x > core.x0 + 0.01 && x < core.x1 - 0.01 && z > core.z0 + 0.01 && z < core.z1 - 0.01;
         expect(inCore, JSON.stringify(e)).toBe(false);

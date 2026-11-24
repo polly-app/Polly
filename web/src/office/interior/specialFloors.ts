@@ -1,4 +1,4 @@
-// The three plate shells of the HQ and its three special floors: the Amenity floor (level 26,
+// The three plate shells of the HQ and its three special floors: the Game Room (level 26,
 // Plate_1) and the CEO office (level 27, Plate_2) in its upper tiers, and the Meeting floor (level
 // 28, Plate_0), drawn in an office storey the way virtual floors are. Also the per-level row lookup
 // that `floorY` and `ceilingY` use (in the current building, see building.ts). Pure.
@@ -76,36 +76,36 @@ export function levelRank(level: number): number {
 
 /** The word the tablet shows for a special floor, else null. */
 export function specialLabel(level: number): string | null {
-  return level === AMENITY_LEVEL ? "Amenity" : level === CEO_LEVEL ? "CEO Office" : level === MEETING_LEVEL ? "Meeting floor" : null;
+  return level === AMENITY_LEVEL ? "Game Room" : level === CEO_LEVEL ? "CEO Office" : level === MEETING_LEVEL ? "Meeting floor" : null;
 }
 
 /**
  * What a lift display, a floor badge or a place line shows for a level. The CEO office, the
- * Amenity floor and the Meeting floor are not numbered floors (they are there on demand, not
- * stacked in order), so they show a short name instead of 27, 26 and 28: "CEO", "Amenity" and
+ * Game Room and the Meeting floor are not numbered floors (they are there on demand, not
+ * stacked in order), so they show a short name instead of 27, 26 and 28: "CEO", "Games" and
  * "Meeting". Only for the HQ.
  */
 export function levelMark(level: number): string {
   if (isHq(currentBuilding())) {
     if (level === CEO_LEVEL) return "CEO";
-    if (level === AMENITY_LEVEL) return "Amenity";
+    if (level === AMENITY_LEVEL) return "Games";
     if (level === MEETING_LEVEL) return "Meeting";
   }
   return level === 0 ? "L" : String(floorNumber(level));
 }
 
-/** The mark in a small floor badge (a round button, a map row): "L", "3", "CEO", "AM", "MT". */
+/** The mark in a small floor badge (a round button, a map row): "L", "3", "CEO", "GR", "MT". */
 export function levelBadge(level: number): string {
-  if (isHq(currentBuilding()) && level === AMENITY_LEVEL) return "AM";
+  if (isHq(currentBuilding()) && level === AMENITY_LEVEL) return "GR";
   if (isHq(currentBuilding()) && level === MEETING_LEVEL) return "MT";
   return levelMark(level);
 }
 
-/** "Floor 3", "the CEO Office", "the Amenity floor": a place in words. */
+/** "Floor 3", "the CEO Office", "the Game Room": a place in words. */
 export function levelPlace(level: number): string {
   if (isHq(currentBuilding())) {
     if (level === CEO_LEVEL) return "CEO Office";
-    if (level === AMENITY_LEVEL) return "Amenity";
+    if (level === AMENITY_LEVEL) return "Game Room";
     if (level === MEETING_LEVEL) return "Meeting floor";
   }
   return level === 0 ? "Lobby" : `Floor ${floorNumber(level)}`;

@@ -9,12 +9,12 @@ import { floorLabel } from "../floorLabel";
 describe("floorLabel", () => {
   it("names the lobby and the two special floors whatever the roster holds", () => {
     expect(floorLabel(0, [], {})).toBe("Lobby");
-    expect(floorLabel(26, [], {})).toBe("Amenity");
+    expect(floorLabel(26, [], {})).toBe("Game Room");
     expect(floorLabel(27, [], {})).toBe("CEO Office");
     fc.assert(
       fc.property(fc.dictionary(fc.string(), fc.string()), (assignment) => {
         expect(floorLabel(27, [], assignment)).toBe("CEO Office");
-        expect(floorLabel(26, [], assignment)).toBe("Amenity");
+        expect(floorLabel(26, [], assignment)).toBe("Game Room");
       }),
       { numRuns: 100 },
     );

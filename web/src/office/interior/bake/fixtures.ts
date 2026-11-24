@@ -10,6 +10,8 @@
 
 import { BoxGeometry, BufferGeometry, CylinderGeometry } from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
+import { LANE } from "../../../shared/net/games/bowling/lane";
+import { BOWLING, yawOfPlacement } from "../furniture";
 import { growRect, insideOctagon, rectContains } from "../geom";
 import { liftFrameFor } from "../liftFrame";
 import { wallLineCorners } from "../panelPosts";
@@ -230,6 +232,16 @@ export function buildFixtures(layout: FloorLayout, plate: Plate, height: number)
     if (len <= 0.3) continue;
     const at: [number, number, number] = [(f.rect.x0 + f.rect.x1) / 2, f.y1 + 0.01, (f.rect.z0 + f.rect.z1) / 2];
     emitters.push({ kind: "area", role: "uplight", at, sx: alongX ? len : 0.08, sz: alongX ? 0.08 : len, yaw: 0, up: true });
+  }
+
+  // --- The Game Room's bowling lane: the light strip under the masking unit, shining down on the
+  // pin deck (its glowing strip is the lane piece's own, furnitureKit.ts): emitter only.
+  for (const p of layout.furniture) {
+    if (p.type !== "bowlingLane") continue;
+    const yaw = yawOfPlacement(p);
+    const local = BOWLING.foulZ - LANE.length - BOWLING.masking.behindHeadPin + 0.25;
+    const at: [number, number, number] = [p.x + Math.sin(yaw) * local, BOWLING.masking.y0 - 0.03, p.z + Math.cos(yaw) * local];
+    emitters.push({ kind: "area", role: "cove", at, sx: LANE.width + 2 * LANE.gutter, sz: 0.08, yaw });
   }
 
   // --- Recessed linear lights where nothing may hang: flush in the ceiling, no uplight.

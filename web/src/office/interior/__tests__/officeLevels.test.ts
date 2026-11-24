@@ -64,6 +64,11 @@ describe("office levels without a top", () => {
     expect(levelMark(28)).toBe("Meeting");
     expect(levelBadge(28)).toBe("MT");
     expect(levelPlace(28)).toBe("Meeting floor");
+    // The Game Room: "Games" on the lift counter, "Game Room" wherever it fits.
+    expect(levelMark(26)).toBe("Games");
+    expect(levelBadge(26)).toBe("GR");
+    expect(levelPlace(26)).toBe("Game Room");
+    expect(specialLabel(26)).toBe("Game Room");
     expect(specialLabel(28)).toBe("Meeting floor");
   });
 

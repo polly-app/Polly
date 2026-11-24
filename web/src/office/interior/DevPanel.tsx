@@ -193,7 +193,7 @@ export default function DevPanel() {
 
       <label className="dev-row">
         <input type="checkbox" checked={amenity} onChange={(e) => amenityStore.set(e.target.checked)} />
-        <span>Amenity floor</span>
+        <span>Game Room floor</span>
       </label>
 
       <div className="dev-row" role="radiogroup" aria-label="Theme">

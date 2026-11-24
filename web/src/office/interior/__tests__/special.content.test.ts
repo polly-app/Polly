@@ -54,31 +54,57 @@ describe("CEO office content", () => {
   });
 });
 
-describe("Amenity floor content", () => {
-  const amenity = specialLayout(26);
+describe("Game Room content", () => {
+  const room = specialLayout(26);
 
-  it("has a cafeteria with at least 3 dining tables and 12 chairs", () => {
-    expect(count(amenity, "diningTable", "cafeteria")).toBeGreaterThanOrEqual(3);
-    expect(count(amenity, "chair", "cafeteria")).toBeGreaterThanOrEqual(12);
+  it("keeps the snack bar: at least 3 dining tables and 12 chairs", () => {
+    expect(count(room, "diningTable", "cafeteria")).toBeGreaterThanOrEqual(3);
+    expect(count(room, "chair", "cafeteria")).toBeGreaterThanOrEqual(12);
   });
 
-  it("has 2 meeting rooms, each with a table, 4 or more chairs and a 1.6 m doorway", () => {
-    const rooms = amenity.zones.filter((z) => z.type === "meetingRoom");
-    expect(rooms.map((r) => r.cell)).toEqual(["meetingA", "meetingB"]);
-    const partitions = amenity.walkable.blockers.filter((b) => b.partition);
-    for (const room of rooms) {
-      expect(count(amenity, "meetingTable", room.cell)).toBe(1);
-      expect(count(amenity, "chair", room.cell)).toBeGreaterThanOrEqual(4);
-      const door = doorwayWidth(partitions, room.rect);
+  it("has the chess room and the darts room behind glass, each with a 1.6 m doorway", () => {
+    const rooms = room.zones.filter((z) => z.cell === "chess" || z.cell === "darts");
+    expect(rooms.map((r) => [r.cell, r.type])).toEqual([["chess", "chessRoom"], ["darts", "dartsRoom"]]);
+    const partitions = room.walkable.blockers.filter((b) => b.partition);
+    for (const r of rooms) {
+      const door = doorwayWidth(partitions, r.rect);
       expect(door).toBeCloseTo(1.6, 6);
       expect(door).toBeGreaterThanOrEqual(MIN_DOORWAY);
     }
   });
 
-  it("has seats in the game room, and a sofa", () => {
-    expect(count(amenity, "sofa", "gameRoom") + count(amenity, "armchair", "gameRoom")).toBeGreaterThanOrEqual(2);
-    expect(count(amenity, "sofa")).toBeGreaterThanOrEqual(1);
-    expect(amenity.desks).toHaveLength(0);
+  it("has two chess tables with four armchairs, lamps and side tables", () => {
+    expect(count(room, "chessTable", "chess")).toBe(2);
+    expect(count(room, "armchair", "chess")).toBe(4);
+    expect(count(room, "floorLamp", "chess")).toBe(2);
+    expect(count(room, "sideTable", "chess")).toBe(2);
+  });
+
+  it("has a dartboard, its score screen, the oche and bar stools with a high table", () => {
+    expect(count(room, "dartboard", "darts")).toBe(1);
+    expect(count(room, "scoreScreen", "darts")).toBe(1);
+    expect(count(room, "oche", "darts")).toBe(1);
+    expect(count(room, "barStool", "darts")).toBeGreaterThanOrEqual(2);
+    expect(count(room, "highTable", "darts")).toBe(1);
+  });
+
+  it("has one bowling lane with its overhead score, a ball return, a rack and a settee", () => {
+    for (const t of ["bowlingLane", "overheadScreen", "ballReturn", "ballRack"] as const) expect(count(room, t, "bowling"), t).toBe(1);
+    expect(count(room, "sofa", "bowling")).toBe(1);
+  });
+
+  it("has the drawing corner's screen and seats, and the game board by the lift", () => {
+    expect(count(room, "screenStand", "drawing")).toBe(1);
+    expect(count(room, "sofa", "drawing") + count(room, "armchair", "drawing")).toBe(3);
+    expect(count(room, "gameScreen")).toBe(1);
+  });
+
+  it("has no meeting tables, no displays on the green wall and no desks", () => {
+    expect(count(room, "meetingTable")).toBe(0);
+    expect((room.features ?? []).filter((f) => f.finish === "display")).toHaveLength(0);
+    expect((room.features ?? []).filter((f) => f.finish === "accentMeeting")).toHaveLength(1);
+    expect(room.zones.some((z) => z.type === "meetingRoom" || z.cell === "meetingA" || z.cell === "meetingB")).toBe(false);
+    expect(room.desks).toHaveLength(0);
   });
 });
 
@@ -86,7 +112,7 @@ describe("special layouts", () => {
   it("use the footprint sizes of the furniture module", () => {
     for (const level of [26, 27] as const) {
       for (const p of specialLayout(level).furniture) {
-        if (["monitor", "executiveChair", "rug", "rugAlt", "rugLarge"].includes(p.type)) expect(p.footprint).toBeNull();
+        if (["monitor", "executiveChair", "rug", "rugAlt", "rugLarge", "oche", "overheadScreen"].includes(p.type)) expect(p.footprint).toBeNull();
         else expect(p.footprint).toEqual(footprintOf(p.type, p.x, p.z, p.rot, p.yaw));
       }
     }
