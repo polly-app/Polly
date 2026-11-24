@@ -1,0 +1,121 @@
+{
+  "width": 640,
+  "height": 400,
+  "accent": [
+    255,
+    92,
+    40
+  ],
+  "items": [
+    {
+      "file": "notes_save.png",
+      "description": "the Save button in the toolbar",
+      "box": [
+        20,
+        875,
+        80,
+        969
+      ],
+      "canned": "[{\"box_2d\": [23, 878, 77, 966], \"label\": \"toolbar\"}]"
+    },
+    {
+      "file": "daw_mixer.png",
+      "description": "the mixer button",
+      "box": [
+        10,
+        466,
+        65,
+        553
+      ],
+      "canned": "[{\"box_2d\": [14, 470, 61, 549], \"label\": \"the mixer button\"}]"
+    },
+    {
+      "file": "sheet_cell.png",
+      "description": "the selected cell",
+      "box": [
+        535,
+        395,
+        645,
+        536
+      ],
+      "canned": "[{\"box_2d\": [540, 400, 640, 531], \"label\": \"the selected cell\"}]"
+    },
+    {
+      "file": "settings_toggle.png",
+      "description": "the dark mode switch",
+      "box": [
+        180,
+        844,
+        225,
+        912
+      ],
+      "canned": "[{\"box_2d\": [183, 847, 222, 909], \"label\": \"the dark mode switch\"}]"
+    },
+    {
+      "file": "browser_reload.png",
+      "description": "the reload button",
+      "box": [
+        100,
+        656,
+        170,
+        719
+      ],
+      "canned": "[{\"box_2d\": [104, 660, 166, 715], \"label\": \"the reload button\"}]"
+    },
+    {
+      "file": "game_play.png",
+      "description": "the Play button",
+      "box": [
+        200,
+        375,
+        315,
+        625
+      ],
+      "canned": "[{\"box_2d\": [205, 380, 310, 620], \"label\": \"the Play button\"}]"
+    },
+    {
+      "file": "video_export.png",
+      "description": "the Export button",
+      "box": [
+        20,
+        850,
+        85,
+        969
+      ],
+      "canned": "[{\"box_2d\": [23, 853, 82, 966], \"label\": \"the Export button\"}]"
+    },
+    {
+      "file": "sidebar_item.png",
+      "description": "the Trash item in the sidebar",
+      "box": [
+        650,
+        22,
+        715,
+        256
+      ],
+      "canned": "[{\"box_2d\": [654, 26, 711, 252], \"label\": \"sidebar\"}]"
+    },
+    {
+      "file": "dialog_ok.png",
+      "description": "the OK button",
+      "box": [
+        655,
+        609,
+        730,
+        750
+      ],
+      "canned": "[{\"box_2d\": [660, 614, 725, 745], \"label\": \"the OK button\"}]"
+    },
+    {
+      "file": "slider_knob.png",
+      "description": "the volume knob",
+      "box": [
+        440,
+        306,
+        530,
+        350
+      ],
+      "canned": "[{\"box_2d\": [443, 309, 527, 347], \"label\": \"the volume knob\"}]"
+    }
+  ]
+}

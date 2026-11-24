@@ -10,6 +10,10 @@ final class AppState {
     let companion = CompanionController()
     let miniApps = MiniAppRegistry()
 
+    init() {
+        companion.backend = backend
+    }
+
     /// The selected section of the app.
     var section: NavItem = .office
     /// Last known Office camera mode; sent to the Office web view whenever it loads.

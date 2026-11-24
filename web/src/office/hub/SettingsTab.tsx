@@ -20,6 +20,7 @@ import { DaytonaKeyField } from "../computers/DaytonaKeyField";
 import type { DaytonaKeyStatus } from "../computers/types";
 import { TogetherSection } from "../multiplayer/InvitePane";
 import { ABILITY_LABEL, AGENT_SETTINGS, ALL_SERVICES, APP_INFO, APP_NAMES, type Ability, type ServiceId, SERVICES } from "../settings/connections";
+import { CompanionGroup } from "../settings/CompanionGroup";
 import { useVoiceSettings, VoiceForm, voiceStatus } from "../settings/VoiceForm";
 import { AnswerForm, useAnswerStyle } from "../harness/AnswerForm";
 import { HarnessChoices, ModelEffort, SignIn, setupLine, useOfficeHarness } from "../harness/HarnessForm";
@@ -420,6 +421,8 @@ export function SettingsTab() {
       {shownApps.length === 0 && shownServices.length === 0 && shownAgentSettings.length === 0 && (
         <p className="set-none">{filter === "connected" && !q ? "Nothing connected yet. Pick an app to get started." : "Nothing matches that."}</p>
       )}
+
+      {plain && <CompanionGroup />}
 
       {plain && (
         <section className="set-group" aria-label="Office">

@@ -1,0 +1,7 @@
+{
+  "id": "github",
+  "name": "GitHub",
+  "host": "github.com",
+  "title": "Pull request|Issue",
+  "kinds": ["todo", "summarise"]
+}

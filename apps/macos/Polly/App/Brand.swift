@@ -13,6 +13,8 @@ enum Brand {
     static let white = Color(hex: 0xFFFFFF)
     /// Text color on light screens.
     static let ink = Color(hex: 0x1A1446)
+    /// The companion's notch shape: flat black so it meets the hardware notch.
+    static let notch = Color(hex: 0x000000)
 
     /// Brand gradient, top to bottom: purple, blue, white, yellow, lime.
     static let gradient = LinearGradient(

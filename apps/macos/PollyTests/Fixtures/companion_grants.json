@@ -1,0 +1,67 @@
+{
+  "note": "Run by backend/tests/test_companion_native.py (native.GrantStore) and PollyTests/GrantStoreTests.swift (GrantStore). Times in ms. A `mint` step has no result; a `use` step must give `expect`.",
+  "ttlMs": 60000,
+  "cases": [
+    {
+      "name": "a matching use inside 60 s works",
+      "steps": [
+        { "t": 0, "mint": { "askId": "a1", "digest": "d1", "app": "Mail" } },
+        { "t": 1000, "use": { "askId": "a1", "digest": "d1", "app": "Mail" }, "expect": "ok" }
+      ]
+    },
+    {
+      "name": "a grant is single use",
+      "steps": [
+        { "t": 0, "mint": { "askId": "a1", "digest": "d1", "app": "Mail" } },
+        { "t": 10, "use": { "askId": "a1", "digest": "d1", "app": "Mail" }, "expect": "ok" },
+        { "t": 20, "use": { "askId": "a1", "digest": "d1", "app": "Mail" }, "expect": "used" }
+      ]
+    },
+    {
+      "name": "it works just before 60 s and not at 60 s",
+      "steps": [
+        { "t": 0, "mint": { "askId": "a1", "digest": "d1", "app": "Mail" } },
+        { "t": 59999, "use": { "askId": "a1", "digest": "d1", "app": "Mail" }, "expect": "ok" },
+        { "t": 0, "mint": { "askId": "a2", "digest": "d1", "app": "Mail" } },
+        { "t": 60000, "use": { "askId": "a2", "digest": "d1", "app": "Mail" }, "expect": "expired" }
+      ]
+    },
+    {
+      "name": "a wrong digest is refused and does not spend the grant",
+      "steps": [
+        { "t": 0, "mint": { "askId": "a1", "digest": "d1", "app": "Mail" } },
+        { "t": 5, "use": { "askId": "a1", "digest": "other", "app": "Mail" }, "expect": "wrong-digest" },
+        { "t": 6, "use": { "askId": "a1", "digest": "d1", "app": "Mail" }, "expect": "ok" }
+      ]
+    },
+    {
+      "name": "a wrong app is refused",
+      "steps": [
+        { "t": 0, "mint": { "askId": "a1", "digest": "d1", "app": "Mail" } },
+        { "t": 5, "use": { "askId": "a1", "digest": "d1", "app": "Slack" }, "expect": "wrong-app" }
+      ]
+    },
+    {
+      "name": "no grant, and another ask's grant, is refused",
+      "steps": [
+        { "t": 0, "use": { "askId": "a1", "digest": "d1", "app": "Mail" }, "expect": "no-grant" },
+        { "t": 1, "mint": { "askId": "a2", "digest": "d1", "app": "Mail" } },
+        { "t": 2, "use": { "askId": "a1", "digest": "d1", "app": "Mail" }, "expect": "no-grant" }
+      ]
+    }
+  ],
+  "digests": [
+    { "op": "click", "app": "Mail", "target": "Send", "sha256": "926a46a603a152c62969ba9d2d97c1019e019df5b6f67e56270b731a55178f67" }
+  ],
+  "targets": [
+    { "op": "click", "args": { "el": "e2" }, "label": "Send", "target": "Send" },
+    { "op": "click", "args": { "el": "e3" }, "label": "", "target": "e3" },
+    { "op": "click", "args": { "x": 10.7, "y": -0.5 }, "label": "", "target": "point 10,-1" },
+    { "op": "type", "args": { "el": "e1", "text": "hello" }, "label": "Body", "target": "Body (5 characters) #2cf24dba5fb0" },
+    { "op": "type", "args": { "el": "e2", "text": "hello" }, "label": "", "target": "e2 (5 characters) #2cf24dba5fb0" },
+    { "op": "type", "args": { "text": "hello" }, "label": "", "target": "the focused field (5 characters) #2cf24dba5fb0" },
+    { "op": "press", "args": { "keys": "cmd+c" }, "label": "", "target": "cmd+c" },
+    { "op": "open_app", "args": { "name": "Notes" }, "label": "", "target": "Notes" },
+    { "op": "scroll", "args": { "el": "e4", "dy": 3 }, "label": "List", "target": "List" }
+  ]
+}

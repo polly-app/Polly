@@ -35,3 +35,9 @@
     animation: none;
   }
 }
+
+/* The browser demo (overlay.html?demo): a plain page behind the notch, so it can be seen. */
+.cp-demo,
+.cp-demo body {
+  background: var(--pf-sky) !important;
+}

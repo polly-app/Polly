@@ -8,6 +8,9 @@ from pydantic import BaseModel, ConfigDict, Field
 from pydantic.alias_generators import to_camel
 
 Role = Literal["chief", "lead", "member"]
+# "companion": the notch companion's hidden brain (`companion/brain.py`). A normal agent in the
+# engine that never shows in the staff list, the snapshot or the office's events.
+Kind = Literal["staff", "companion"]
 AgentState = Literal["idle", "working", "needs_you", "stuck", "offline"]
 # `card`: something the agent put in the chat with the `polly-ui` tools (a table, a chart, a choice).
 ActivityKind = Literal["tool", "plan", "thought", "file", "card"]
@@ -103,6 +106,8 @@ class AgentRecord(Wire):
     harness: str
     instructions: str = ""
     role: Role = "member"
+    # Additive: "companion" for the notch companion's hidden brain. Never set through the API.
+    kind: Kind = "staff"
     team_id: str | None = None
     # Additive: the department a resident works in (its `teamId` is the same id).
     department_id: str | None = None
@@ -302,6 +307,11 @@ class Approval(Wire):
     detail: str = ""
     options: list[ApprovalOption] = Field(default_factory=list)
     ts: float = Field(default_factory=now)
+    # What the harness said the tool call is, as structured fields (ACP `kind`, and the tool's
+    # own name from `_meta` when it gives one). Only the hidden agents' approver reads them; they
+    # are never sent or saved.
+    tool_kind: str | None = Field(default=None, exclude=True)
+    tool_name: str = Field(default="", exclude=True)
 
 
 class Decide(Wire):

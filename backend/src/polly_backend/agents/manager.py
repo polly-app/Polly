@@ -61,6 +61,13 @@ class BadRequest(Exception):
     pass
 
 
+def _refuse(record: AgentRecord, approval: Approval) -> str | None:
+    """The default answer to a hidden agent's permission request: the "reject" option, or a
+    cancelled request when it offers none."""
+    option = next((o for o in approval.options if o.kind.startswith("reject")), None)
+    return option.id if option else None
+
+
 def _one_line(text: str) -> str:
     line = " ".join(text.split())
     return line if len(line) <= TASK_LINE else line[: TASK_LINE - 1] + "…"
@@ -97,7 +104,7 @@ class _Runtime:
         )
         _upsert(self.transcript.messages, message)
         self.dirty = True
-        self.manager.hub.publish(
+        self.manager.emit(self.record,
             {
                 "type": "agent.message",
                 "agentId": self.record.id,
@@ -111,6 +118,22 @@ class _Runtime:
         )
 
     def activity(self, activity: Activity) -> None:
+        if self.record.kind != "staff":
+            # The hidden brain's tool results and thoughts can hold screen text, which is never
+            # saved or sent (companion requirement 3.4). Title and status stay; so does nothing
+            # of the step's structure (diffs, a command's output, raw input, plan entries).
+            activity = activity.model_copy(
+                update={
+                    "detail": "",
+                    "diffs": [],
+                    "command": "",
+                    "output": "",
+                    "locations": [],
+                    "input": None,
+                    "entries": [],
+                    "card": None,
+                }
+            )
         _upsert(self.transcript.activities, activity)
         # A file counts once the step that names it is done (a denied write made nothing).
         if activity.status == "done":
@@ -118,14 +141,14 @@ class _Runtime:
                 if path not in self.transcript.files:
                     self.transcript.files.append(path)
         self.dirty = True
-        self.manager.hub.publish(
+        self.manager.emit(self.record,
             {"type": "agent.activity", "agentId": self.record.id, "activity": activity.wire()}
         )
 
     def options(self, options: list[ConfigOption]) -> None:
         self.known_options = list(options)
         harness_setup.seen(self.record.harness, options)
-        self.manager.hub.publish(
+        self.manager.emit(self.record,
             {
                 "type": "agent.options",
                 "agentId": self.record.id,
@@ -134,6 +157,10 @@ class _Runtime:
         )
 
     async def approve(self, approval: Approval) -> str | None:
+        # A hidden agent never asks the user here: its asks are answered by the manager's
+        # `hidden_approver` (refused, unless the companion lets a tool of its own through).
+        if self.record.kind != "staff":
+            return self.manager.hidden_approver(self.record, approval)
         # A stage may answer some requests itself (the Chief's own tools are always allowed).
         for decide in self.manager.auto_approvers:
             chosen = decide(self.record, approval)
@@ -143,7 +170,7 @@ class _Runtime:
         self.waiting[approval.id] = future
         self.transcript.approvals.append(approval)
         self.manager.approvals[approval.id] = self
-        self.manager.hub.publish({"type": "approval.requested", "approval": approval.wire()})
+        self.manager.emit(self.record, {"type": "approval.requested", "approval": approval.wire()})
         self.manager.set_state(self, "needs_you")
         try:
             return await future
@@ -190,11 +217,21 @@ class AgentManager:
         self.removal_listeners: list[Callable[[str], None]] = []
         # Extra parts of a session's first prompt, after who the agent is (its memory).
         self.preamble_parts: list[Callable[[AgentRecord], str]] = []
+        # The hidden `kind: "companion"` agents (the notch companion's brain). Their events go to
+        # `hidden_hub`, never to `hub`; they get only `hidden_mcp_providers`' tool servers; a
+        # permission request is answered by `hidden_approver` (default: refuse); a plan provider
+        # may give one its own harness; `session_hooks` run after its session starts.
+        self.hidden_hub = EventHub()
+        self.hidden_mcp_providers: list[Callable[[AgentRecord], list[Any]]] = []
+        self.hidden_approver: Callable[[AgentRecord, Approval], str | None] = _refuse
+        self.plan_providers: list[Callable[[AgentRecord], harness_setup.Run | None]] = []
+        self.session_hooks: list[Callable[[AgentRecord, AcpSession], Awaitable[None]]] = []
         self.folders = store.load_folders()
         office = harness_setup.harness_id()
         for record in store.load_agents():
-            # Every agent runs on the office's harness (one at a time, chosen in Settings).
-            if record.harness != office:
+            # Every agent runs on the office's harness (one at a time, chosen in Settings). The
+            # hidden brain keeps the harness the user chose for it.
+            if record.kind == "staff" and record.harness != office:
                 record.harness, record.options = office, {}
             record.state, record.state_detail = self._resting_state(record.harness)
             record.current_task = ""
@@ -210,7 +247,8 @@ class AgentManager:
         seated = [
             rt.record
             for rt in self.agents.values()
-            if rt.record.department_id is None
+            if rt.record.kind == "staff"
+            and rt.record.department_id is None
             and rt.record.role != "chief"
             and rt.record.desk is not None
         ]
@@ -233,10 +271,24 @@ class AgentManager:
     # --- Reading -------------------------------------------------------------------------------
 
     def all(self) -> list[AgentRecord]:
-        return [rt.record for rt in self.agents.values()]
+        """The staff. Hidden agents (`kind: "companion"`) are never in it."""
+        return [rt.record for rt in self.agents.values() if rt.record.kind == "staff"]
+
+    def hidden(self) -> list[AgentRecord]:
+        return [rt.record for rt in self.agents.values() if rt.record.kind != "staff"]
+
+    def emit(self, record: AgentRecord, event: dict) -> None:
+        """Publishes an agent event: to the office's hub for staff, to `hidden_hub` for a hidden
+        agent (so the office, the tablet and `/ws` never hear of it)."""
+        (self.hub if record.kind == "staff" else self.hidden_hub).publish(event)
 
     def pending_approvals(self) -> list[Approval]:
-        return [a for rt in self.agents.values() for a in rt.transcript.approvals]
+        return [
+            a
+            for rt in self.agents.values()
+            if rt.record.kind == "staff"
+            for a in rt.transcript.approvals
+        ]
 
     def transcript(self, agent_id: str) -> Transcript:
         return self._get(agent_id).transcript
@@ -258,6 +310,11 @@ class AgentManager:
         if rt is None:
             raise NotFound(f"no agent {agent_id!r}")
         return rt
+
+    def require_staff(self, agent_id: str) -> None:
+        """For the routes: a hidden agent (`kind: "companion"`) is not there for staff clients."""
+        if self._get(agent_id).record.kind != "staff":
+            raise NotFound(f"no agent {agent_id!r}")
 
     # --- Hire, change, fire --------------------------------------------------------------------
 
@@ -302,7 +359,7 @@ class AgentManager:
             self._remember(folder)
         self.agents[record.id] = _Runtime(self, record, Transcript())
         self._save()
-        self.hub.publish({"type": "agent.created", "agent": record.wire()})
+        self.emit(record, {"type": "agent.created", "agent": record.wire()})
         return record
 
     def update(self, agent_id: str, body: UpdateAgent) -> AgentRecord:
@@ -345,7 +402,32 @@ class AgentManager:
             except Exception:
                 log.exception("a removal listener failed for %s", agent_id)
         # `agentId` is an additive alias of `id`.
-        self.hub.publish({"type": "agent.removed", "id": agent_id, "agentId": agent_id})
+        self.emit(rt.record, {"type": "agent.removed", "id": agent_id, "agentId": agent_id})
+
+    def create_hidden(self, name: str, harness: str, folder: str, instructions: str) -> AgentRecord:
+        """Makes a hidden `kind: "companion"` agent (not through the API). It is saved with the
+        rest, never shown, and works in `folder` as it is (no check: the caller fixes it)."""
+        record = AgentRecord(
+            id=new_id("agent"),
+            name=name,
+            harness=harness,
+            instructions=instructions,
+            kind="companion",
+            desk=Desk(level=1, index=0),
+            folder=folder,
+        )
+        record.work_folder = str(self._work_path(record))
+        self.agents[record.id] = _Runtime(self, record, Transcript())
+        self._save()
+        return record
+
+    async def remove_hidden(self) -> None:
+        """Removes every hidden agent with its conversation ("Delete my companion data")."""
+        for rt in [r for r in self.agents.values() if r.record.kind != "staff"]:
+            del self.agents[rt.record.id]
+            await self._halt(rt)
+            self.store.forget(rt.record.id)
+        self._save()
 
     def discard(self, agent_id: str) -> None:
         """Drops an agent that has not run since the backend started (no session to stop)."""
@@ -360,7 +442,9 @@ class AgentManager:
         seated = [
             rt.record
             for rt in self.agents.values()
-            if rt.record.department_id is None and rt.record.role != "chief"
+            if rt.record.kind == "staff"
+            and rt.record.department_id is None
+            and rt.record.role != "chief"
         ]
         open_office = {
             (r.desk.level, r.desk.index) for r in seated if r.team_id is None
@@ -400,11 +484,12 @@ class AgentManager:
         task.add_done_callback(lambda t: t.exception() if not t.cancelled() else None)
         return task
 
-    def prompt(self, agent_id: str, text: str) -> Awaitable[None]:
+    def prompt(self, agent_id: str, text: str, saved: str | None = None) -> Awaitable[None]:
         """For other stages (a Lead handing work to a member): sends `text` as a message and
-        returns an awaitable that finishes when the agent's turn ends."""
+        returns an awaitable that finishes when the agent's turn ends. `saved` is what the
+        transcript keeps in its place (the companion keeps the task, never the screen text)."""
         rt = self._get(agent_id)
-        rt.message(Message(id=new_id("msg"), role="user", text=text))
+        rt.message(Message(id=new_id("msg"), role="user", text=text if saved is None else saved))
         return self._start_turn(rt, text)
 
     async def _turn(self, rt: _Runtime, text: str, generation: int) -> None:
@@ -508,15 +593,26 @@ class AgentManager:
                 return rt.session
             return await self._start_session(rt, workspace)
 
+    def _plan(self, record: AgentRecord) -> harness_setup.Run:
+        """The harness and environment a session starts with: the office's, unless a plan provider
+        gives this (hidden) agent its own."""
+        for provide in self.plan_providers:
+            plan = provide(record)
+            if plan is not None:
+                return plan
+        return harness_setup.run()
+
     async def _start_session(self, rt: _Runtime, workspace: Path) -> AcpSession:
         await self._drop_session(rt)
-        plan = harness_setup.run()
+        plan = self._plan(rt.record)
         h = plan.harness
-        current = harness_setup.setup()
-        if not current.ready:
-            raise AgentError(f"{current.problem} Open Settings, Agent harness.")
+        if rt.record.kind == "staff":
+            current = harness_setup.setup()
+            if not current.ready:
+                raise AgentError(f"{current.problem} Open Settings, Agent harness.")
         rt.record.harness = h.id
-        servers = [server for provide in self.mcp_providers for server in provide(rt.record)]
+        providers = self.mcp_providers if rt.record.kind == "staff" else self.hidden_mcp_providers
+        servers = [server for provide in providers for server in provide(rt.record)]
         session = AcpSession(
             rt.record.id,
             h,
@@ -527,9 +623,19 @@ class AgentManager:
             env=plan.env,
             choices=plan.choices,
             stamp=_session_stamp(plan.stamp, rt.record),
-            images_dir=self.store.images_dir(rt.record.id),
+            # A hidden agent's images (screen pictures) are never saved.
+            images_dir=self.store.images_dir(rt.record.id) if rt.record.kind == "staff" else None,
         )
         await session.start()
+        for hook in self.session_hooks:
+            if rt.record.kind != "staff":
+                try:
+                    await hook(rt.record, session)
+                except Exception:
+                    # A hidden agent whose session could not be locked down does not run.
+                    with contextlib.suppress(Exception):
+                        await session.stop()
+                    raise
         rt.session = session
         return session
 
@@ -542,6 +648,11 @@ class AgentManager:
     def _preamble(self, record: AgentRecord) -> str:
         """ACP has no system prompt, so a session's first prompt says who the agent is and how
         the user wants answers."""
+        if record.kind != "staff":
+            # The hidden brain: its own instructions only, none of the office's staff parts.
+            lines = [record.instructions, "", answers.instructions()]
+            lines += ["", "Work in the current folder.", "", "The user says:", ""]
+            return "\n".join(lines)
         lines = [preamble_of(record), "", answers.instructions()]
         for part in self.preamble_parts:
             try:
@@ -640,10 +751,12 @@ class AgentManager:
         is replaced at the next one (see `_session`)."""
         office = harness_setup.harness_id()
         for rt in list(self.agents.values()):
+            if rt.record.kind != "staff":
+                continue
             moved = rt.record.harness != office
             if moved:
                 rt.record.harness, rt.record.options, rt.known_options = office, {}, None
-                self.hub.publish({"type": "agent.options", "agentId": rt.record.id, "options": None})
+                self.emit(rt.record, {"type": "agent.options", "agentId": rt.record.id, "options": None})
             if rt.turn is None:
                 await self._drop_session(rt)
                 rt.record.state, rt.record.state_detail = self._resting_state()
@@ -741,7 +854,7 @@ class AgentManager:
         # A stuck agent's reason was about the old conversation; an offline one's still holds.
         if rt.record.state != "offline":
             self.set_state(rt, "idle", task="")
-        self.hub.publish({"type": "agent.cleared", "agentId": agent_id})
+        self.emit(rt.record, {"type": "agent.cleared", "agentId": agent_id})
 
     # --- Approvals -----------------------------------------------------------------------------
 
@@ -789,7 +902,8 @@ class AgentManager:
         if future is None or future.done():
             return
         future.set_result(option_id)
-        self.hub.publish(
+        self.emit(
+            rt.record,
             {
                 "type": "approval.resolved",
                 "id": approval_id,
@@ -810,6 +924,8 @@ class AgentManager:
     ) -> None:
         record = rt.record
         new_task = record.current_task if task is None else task
+        if record.kind != "staff":
+            new_task = ""  # a hidden agent's prompt may hold screen text: never saved
         if (record.state, record.current_task, record.state_detail) == (state, new_task, detail):
             return
         record.state, record.current_task, record.state_detail = state, new_task, detail
@@ -817,11 +933,11 @@ class AgentManager:
 
     def _publish_updated(self, rt: _Runtime) -> None:
         if rt.record.id in self.agents:
-            self.hub.publish({"type": "agent.updated", "agent": rt.record.wire()})
+            self.emit(rt.record, {"type": "agent.updated", "agent": rt.record.wire()})
 
     def _save(self) -> None:
         try:
-            self.store.save_agents(self.all())
+            self.store.save_agents([rt.record for rt in self.agents.values()])
         except OSError:
             log.exception("could not save the staff")
 

@@ -25,6 +25,12 @@ struct PollyApp: App {
                 }
             }
         }
+
+        // The companion's switch, always in reach (M4).
+        MenuBarExtra("Polly", systemImage: "sparkles") {
+            CompanionMenuBar().environment(appDelegate.state)
+        }
+        .menuBarExtraStyle(.menu)
     }
 }
 
@@ -34,6 +40,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         state.backend.start()
+        Task { await state.companion.settings.start(backend: state.backend) }
     }
 
     func applicationWillTerminate(_ notification: Notification) {

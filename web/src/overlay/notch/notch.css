@@ -1,0 +1,248 @@
+/* The companion's own look (steering design.md, "Companion"): flat notch black, flat Ink panels,
+   white system type, one purple accent, pixel (dither) art. No gradients, no glows, no dots.
+   --cp-* are aliases of the brand and Puffy tokens; no hex here. */
+:root {
+  --cp-notch: var(--polly-notch);
+  --cp-panel: var(--polly-ink);
+  --cp-text: var(--polly-white);
+  --cp-muted: color-mix(in srgb, var(--polly-white) 62%, transparent);
+  --cp-faint: color-mix(in srgb, var(--polly-white) 16%, transparent);
+  --cp-accent: var(--polly-purple);
+  --cp-spring: linear(0, 0.42 8%, 0.86 17%, 1.06 27%, 1.05 36%, 0.99 48%, 1.004 62%, 1 80%, 1);
+}
+
+.cp-notch {
+  position: fixed;
+  inset: 0 0 auto 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  pointer-events: none;
+  font: 600 13px/1.3 var(--pf-font);
+  color: var(--cp-text);
+  -webkit-font-smoothing: antialiased;
+  user-select: none;
+}
+
+/* Idle: the notch and nothing else. */
+.cp-idle {
+  position: fixed;
+  top: 0;
+  left: 50%;
+  translate: -50% 0;
+  background: var(--cp-notch);
+  border-radius: 0 0 10px 10px;
+  pointer-events: none;
+}
+
+/* The bar: the notch with a wing each side. Flat black, square at the top so it meets the screen edge. */
+.cp-bar {
+  all: unset;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 14px;
+  background: var(--cp-notch);
+  border-radius: 0 0 14px 14px;
+  pointer-events: auto;
+  cursor: default;
+  animation: cp-grow 380ms var(--cp-spring) both;
+}
+.cp-bar:focus-visible {
+  outline: 2px solid var(--cp-accent);
+  outline-offset: -2px;
+}
+.cp-bar.is-leaving {
+  animation: cp-fold 240ms ease-in both;
+}
+@keyframes cp-grow {
+  from {
+    clip-path: inset(0 var(--fold-r, 0) 0 var(--fold-l, 0) round 0 0 14px 14px);
+  }
+  to {
+    clip-path: inset(0 0 0 0 round 0 0 14px 14px);
+  }
+}
+@keyframes cp-fold {
+  from {
+    clip-path: inset(0 0 0 0 round 0 0 14px 14px);
+  }
+  to {
+    clip-path: inset(0 var(--fold-r, 0) 0 var(--fold-l, 0) round 0 0 14px 14px);
+  }
+}
+
+/* The parrot: a dithered pixel sprite with a one-pixel white sticker edge. 48 px art at 24 px is
+   exactly one device pixel per art pixel on a Retina screen. */
+.cp-parrot {
+  image-rendering: pixelated;
+  filter: drop-shadow(1px 0 0 var(--polly-white)) drop-shadow(-1px 0 0 var(--polly-white))
+    drop-shadow(0 1px 0 var(--polly-white)) drop-shadow(0 -1px 0 var(--polly-white));
+}
+/* Listening and speaking: a small two-step bob. Thinking and Looking: a held pose. */
+[data-phase="listening"] .cp-parrot,
+[data-phase="speaking"] .cp-parrot {
+  animation: cp-bob 560ms steps(1, end) infinite;
+}
+@keyframes cp-bob {
+  50% {
+    transform: translateY(-2px);
+  }
+}
+
+.cp-word {
+  font-size: 12px;
+  letter-spacing: 0.01em;
+  animation: cp-word-in 160ms ease-out both;
+}
+@keyframes cp-word-in {
+  from {
+    opacity: 0;
+  }
+}
+
+/* The body: a flat Ink panel under the bar. */
+.cp-body {
+  box-sizing: border-box;
+  width: min(360px, calc(100vw - 16px));
+  margin-top: 6px;
+  padding: 12px 14px;
+  background: var(--cp-panel);
+  border-radius: 16px;
+  box-shadow: var(--pf-card-shadow);
+  pointer-events: auto;
+  animation: cp-body-in 340ms var(--cp-spring) both;
+  transform-origin: top center;
+}
+.cp-body.is-leaving {
+  animation: cp-body-out 200ms ease-in both;
+}
+@keyframes cp-body-in {
+  from {
+    clip-path: inset(0 0 100% 0 round 16px);
+  }
+  to {
+    clip-path: inset(0 0 0 0 round 16px);
+  }
+}
+@keyframes cp-body-out {
+  to {
+    clip-path: inset(0 0 100% 0 round 16px);
+  }
+}
+
+.cp-rows {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.cp-row {
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.cp-row-user {
+  justify-self: end;
+  max-width: 85%;
+  padding: 4px 10px;
+  border-radius: 10px;
+  background: var(--cp-faint);
+  color: var(--cp-muted);
+}
+.cp-row-step {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--cp-muted);
+}
+.cp-row-step .cp-row-text {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+/* A step's mark is a small chevron, not a dot. */
+.cp-step-mark {
+  flex: none;
+  width: 5px;
+  height: 5px;
+  border-top: 1.5px solid currentColor;
+  border-right: 1.5px solid currentColor;
+  transform: rotate(45deg);
+}
+.cp-error {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 500;
+}
+
+/* The voice level: a row of square pixels. The partly lit cell is a dither step. */
+.cp-level {
+  display: flex;
+  gap: 3px;
+  margin-bottom: 2px;
+}
+.cp-cell {
+  width: 10px;
+  height: 6px;
+  background: var(--cp-faint);
+}
+.cp-cell-on {
+  background: var(--polly-lilac);
+}
+.cp-level:last-child {
+  margin-bottom: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cp-bar,
+  .cp-bar.is-leaving,
+  .cp-body,
+  .cp-body.is-leaving {
+    animation: cp-fade 160ms linear both;
+  }
+  .cp-parrot {
+    animation: none !important;
+  }
+  .cp-bar.is-leaving,
+  .cp-body.is-leaving {
+    animation-direction: reverse;
+  }
+  @keyframes cp-fade {
+    from {
+      opacity: 0;
+    }
+  }
+}
+
+/* The Allow / Deny card (act/register.ts). Flat ink panel, white text, one accent button. */
+.cp-ask {
+  position: fixed;
+  left: 50%;
+  top: 120px;
+  translate: -50% 0;
+  width: 320px;
+  padding: 14px 16px;
+  border-radius: 14px;
+  background: var(--cp-panel);
+  color: var(--cp-text);
+  font: 13px/1.4 var(--pf-font);
+}
+.cp-ask-title {
+  font-weight: 600;
+}
+.cp-ask-body {
+  margin-top: 4px;
+  color: var(--cp-muted);
+  overflow-wrap: anywhere;
+}
+.cp-ask-buttons {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 12px;
+}

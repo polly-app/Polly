@@ -1,5 +1,5 @@
 // Brand colors live in brand.ts, base.css and Brand.swift only. Everything else uses the tokens.
-// White is a brand token but also plain neutral white, so it is not policed.
+// White and the notch black are brand tokens but also plain neutrals, so they are not policed.
 import { describe, expect, it } from "vitest";
 import { brand } from "../shared/brand";
 
@@ -12,7 +12,7 @@ const ALLOWED = new Set(["/src/shared/brand.ts", "/src/shared/base.css"]);
 describe("brand tokens", () => {
   it("no brand hex outside brand.ts and base.css", () => {
     const hexes = Object.entries(brand)
-      .filter(([name]) => name !== "white")
+      .filter(([name]) => name !== "white" && name !== "notch")
       .map(([, hex]) => hex.toLowerCase().replace("#", ""));
     const pattern = new RegExp(`#(${hexes.join("|")})\\b`, "i");
     const offenders: string[] = [];

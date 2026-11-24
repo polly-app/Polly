@@ -17,6 +17,7 @@ from .agents.manager import AgentManager
 from .agents.routes import build_router as build_agent_router
 from .agents.store import StaffStore, default_data_dir
 from .apps import wiring as apps
+from .companion import wiring as companion
 from .config import Settings, load_settings
 from .departments import wiring as departments
 from .marketplace import wiring as marketplace
@@ -99,6 +100,8 @@ memory.install(app, require_token, agents, token=settings.token)
 spaces.install(app, require_token, agents, token=settings.token, departments=department_service)
 # Meetings: the host's agent in a meeting, its brief and context, and its boards (polly-meeting).
 meeting_service = meetings.install(app, require_token, agents, token=settings.token)
+# The notch companion: settings, consent and the off switch every companion route obeys.
+companion.install(app, require_token, agents, fake=settings.companion_fake)
 # The marketplace: ready-made agents, hired with their apps, schedules and studio seat.
 marketplace.install(app, require_token, agents)
 # Cards in the chat: tables, charts, choices and forms an agent shows the user (polly-ui).

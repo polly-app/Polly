@@ -1,0 +1,39 @@
+/* The computer-use run line (act/register.ts): the step, Stop, what changed, Undo.
+   Flat ink panel like the Allow card (notch.css .cp-ask). No gradients, no dots. */
+.cp-act {
+  position: fixed;
+  left: 50%;
+  bottom: 96px;
+  translate: -50% 0;
+  width: 320px;
+  padding: 12px 16px;
+  border-radius: 14px;
+  background: var(--cp-panel);
+  color: var(--cp-text);
+  font: 13px/1.4 var(--pf-font);
+}
+.cp-act-notice {
+  color: var(--polly-yellow);
+  overflow-wrap: anywhere;
+}
+.cp-act-line {
+  margin-top: 2px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.cp-act-notice + .cp-act-line {
+  margin-top: 6px;
+}
+.cp-act-buttons {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.cp-act-buttons:not(:empty) {
+  margin-top: 10px;
+}
+.cp-ask-once {
+  margin-top: 6px;
+  color: var(--cp-muted);
+  font-size: 12px;
+}

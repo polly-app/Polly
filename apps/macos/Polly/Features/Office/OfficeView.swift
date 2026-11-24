@@ -142,6 +142,12 @@ struct OfficeView: View {
             if let webView = model.webView, let url = app.backend.baseURL {
                 WebSurfaces.send(["type": "office.backend", "url": url.absoluteString, "token": app.backend.token], to: webView)
             }
+        case "companion.computerUse.enable":
+            // The tablet's switch. Only `messageHandlers.polly` reaches here; the alert is native.
+            Task {
+                _ = await app.companion.enableComputerUse()
+                if let webView = model.webView { WebSurfaces.send(["type": "companion.settings.changed"], to: webView) }
+            }
         case "folder.pick":
             if let id = message.body["requestId"] as? String {
                 model.pickFolder(requestId: id, start: message.body["start"] as? String, prompt: message.body["prompt"] as? String)

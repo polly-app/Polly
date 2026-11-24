@@ -16,12 +16,18 @@ settings:
     MARKETING_VERSION: "0.1.0"
     CURRENT_PROJECT_VERSION: "1"
 
+packages:
+  PollyCompanionCore:
+    path: PollyCompanionCore
+
 targets:
   Polly:
     type: application
     platform: macOS
     sources:
       - path: Polly
+    dependencies:
+      - package: PollyCompanionCore
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.adithyavardhanreddy.polly
@@ -60,11 +66,35 @@ targets:
             rsync -a "$FONTS/" "$DEST/fonts/"
           fi
 
+  PollyTests:
+    type: bundle.unit-test
+    platform: macOS
+    sources:
+      - path: PollyTests
+        excludes:
+          - Fixtures
+      # Fixtures are read by XCTest and by pytest (the risk fixture, M10).
+      - path: PollyTests/Fixtures
+        buildPhase: resources
+    dependencies:
+      - target: Polly
+      - package: PollyCompanionCore
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.adithyavardhanreddy.polly.tests
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_HOST: $(BUILT_PRODUCTS_DIR)/Polly.app/Contents/MacOS/Polly
+        BUNDLE_LOADER: $(TEST_HOST)
+
 schemes:
   Polly:
     build:
       targets:
         Polly: all
+    test:
+      config: Debug
+      targets:
+        - PollyTests
     run:
       config: Debug
       environmentVariables:
