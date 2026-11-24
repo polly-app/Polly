@@ -138,7 +138,7 @@ Polly is a serious work app that happens to be a 3D world. The 2D UI (tablet, pa
 - Hints (look around, talk to someone, sit at your desk, department plots) are short, centred, and fade. The talk hint is "E · face · Talk to <name> | state".
 - While a talk or the desk is staged, the dock and minimap step back and floating name tags go quiet. At the desk a bar takes the dock's place: "At your desk", Call someone in (the one filled button; a list of the staff above it, the Chief first, then by floor), Tablet, Stand up (Esc).
 - Nothing sits under the Mac app's see-through toolbar: anchor top-placed UI at `var(--hud-top)` (62 px in the app, 14 px in a browser; `?native` previews it).
-- Keys in use include Tab (tablet), E (enter or act), Esc, F (at a wall screen: full screen, or its space), C (camera), G (go to who needs you), H (keys), M (map), P (character), X (mute), B (build a department). Search `onShortcut(` and `code === "Key` in `web/src` before taking a key.
+- Keys in use include Tab (tablet), E (enter or act), Esc, F (at a wall screen: full screen, or its space), C (camera), G (go to who needs you), H (keys), M (map), P (character), X (mute), B (build a department). Seated at the meeting table: 1 to 4 (that screen), 0 (the table), Esc or E (stand up), Enter (the meeting chat), hold T (talk to the meeting's agent; the tablet's T toggle never fires there, `hubKeys` `inMeetingSeat`); E at a hall doorway asks to join (`meeting/seatKeys.ts`, on the window ahead of the tablet, only while it is closed). F at a hall screen opens its menu, and the menu and full view take Esc, arrows, Enter and 1 to 4 first (`meeting/screenKeys.ts`, asked by seatKeys). Search `onShortcut(` and `code === "Key` in `web/src` before taking a key.
 
 ## Mac app chrome
 
