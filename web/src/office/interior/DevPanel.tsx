@@ -172,9 +172,9 @@ export default function DevPanel() {
         <button type="button" onClick={walkIn}>
           Walk in
         </button>
-        {[1, 2, 27].map((l) => (
+        {[1, 2, 27, 28].map((l) => (
           <button key={l} type="button" onClick={() => goTo(l)}>
-            {l === 27 ? "CEO" : `Floor ${l}`}
+            {l === 27 ? "CEO" : l === 28 ? "Meeting" : `Floor ${l}`}
           </button>
         ))}
       </div>

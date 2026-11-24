@@ -68,7 +68,7 @@ enum WebSurfaces {
         #endif
     }
 
-    final class Coordinator: NSObject, WKScriptMessageHandler, WKNavigationDelegate, WKUIDelegate {
+    final class Coordinator: NSObject, WKScriptMessageHandler, WKNavigationDelegate, WKUIDelegate, WKDownloadDelegate {
         nonisolated(unsafe) static var key: UInt8 = 0
 
         let page: String
@@ -100,6 +100,34 @@ enum WebSurfaces {
             let ours = origin.protocol == PollySchemeHandler.scheme || origin.host == "localhost" || origin.host == "127.0.0.1"
             let known: Set<WKMediaCaptureType> = [.microphone, .camera, .cameraAndMicrophone]
             decisionHandler(ours && known.contains(type) ? .grant : .deny)
+        }
+
+        /// A link the page marks as a download (the meeting notes' Markdown file, a blob URL) is
+        /// saved, not opened; everything else navigates as before.
+        func webView(_ webView: WKWebView, decidePolicyFor navigationAction: WKNavigationAction,
+                     decisionHandler: @escaping @MainActor (WKNavigationActionPolicy) -> Void) {
+            decisionHandler(navigationAction.shouldPerformDownload ? .download : .allow)
+        }
+
+        func webView(_ webView: WKWebView, navigationAction: WKNavigationAction, didBecome download: WKDownload) {
+            download.delegate = self
+        }
+
+        /// Into the user's Downloads folder, under the name the page gave, never over a file.
+        func download(_ download: WKDownload, decideDestinationUsing response: URLResponse, suggestedFilename: String,
+                      completionHandler: @escaping @MainActor (URL?) -> Void) {
+            let folder = FileManager.default.urls(for: .downloadsDirectory, in: .userDomainMask).first
+                ?? FileManager.default.homeDirectoryForCurrentUser
+            let name = (suggestedFilename as NSString).lastPathComponent
+            let base = (name as NSString).deletingPathExtension
+            let ext = (name as NSString).pathExtension
+            var url = folder.appendingPathComponent(name.isEmpty ? "Download" : name)
+            var n = 2
+            while FileManager.default.fileExists(atPath: url.path) {
+                url = folder.appendingPathComponent(ext.isEmpty ? "\(base) \(n)" : "\(base) \(n).\(ext)")
+                n += 1
+            }
+            completionHandler(url)
         }
 
         func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {

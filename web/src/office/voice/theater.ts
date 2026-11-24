@@ -1,10 +1,17 @@
-// Theater view: while a screen is shared and I am in the boardroom, the camera can lock straight
-// onto the boardroom display. The Explorer asks `theaterCamera` before placing its follow camera;
-// Esc (or leaving the boardroom, or the share ending) frees it.
+// Theater view: the camera straight in front of a screen, far enough back that the whole picture
+// fits with a small margin. `theaterShot` takes any screen's pose: the boardroom display here, and
+// the Meeting floor's four screens from a seat (meeting/SeatCamera.ts passes `MEETING_SCREENS[n]`).
+//
+// The boardroom: while a screen is shared and I am in the boardroom, the camera can lock straight
+// onto its display. The Explorer asks `theaterCamera` before placing its follow camera; Esc (or
+// leaving the boardroom, or the share ending) frees it.
 
 import { type Camera, type Object3D, PerspectiveCamera, Vector3 } from "three";
 import { BOARDROOM } from "./hearing";
+import { theaterDistance } from "./theaterShot";
 import { media, voiceRoom } from "./voiceRoomStore";
+
+export { type ScreenPose, theaterDistance, theaterShot } from "./theaterShot";
 
 /** The display's video plane (set by BoardroomScreen while the CEO floor is drawn). */
 let anchor: Object3D | null = null;
@@ -12,7 +19,6 @@ export const setScreenAnchor = (o: Object3D | null) => {
   anchor = o;
 };
 
-const MARGIN = 1.12;
 const centre = new Vector3();
 const normal = new Vector3();
 
@@ -24,8 +30,7 @@ export function theaterCamera(camera: Camera): boolean {
   anchor.getWorldDirection(normal);
   const fov = camera instanceof PerspectiveCamera ? (camera.fov * Math.PI) / 180 : (42 * Math.PI) / 180;
   const aspect = camera instanceof PerspectiveCamera ? camera.aspect : 16 / 9;
-  const t = Math.tan(fov / 2);
-  const d = Math.max(((BOARDROOM.display.height / 2) * MARGIN) / t, ((BOARDROOM.display.width / 2) * MARGIN) / (t * aspect));
+  const d = theaterDistance(BOARDROOM.display, fov, aspect);
   camera.position.copy(centre).addScaledVector(normal, d);
   camera.lookAt(centre);
   return true;

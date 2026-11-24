@@ -1,7 +1,8 @@
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { specialLayout } from "../../interior/specialLayout";
-import { BOARDROOM, type Boardroom, gainAt, HEARING, hearing, inBoardroom, LINK_START, type LinkState, linkStep, type PeerPlace, type Place, type Space } from "../hearing";
+import { MEETING_HALL as LAYOUT_HALL } from "../../interior/meetingFloor";
+import { BOARDROOM, type Boardroom, gainAt, MEETING_HALL_ROOM, roomOf, type VoiceRoom, HEARING, hearing, inBoardroom, LINK_START, type LinkState, linkStep, type PeerPlace, type Place, type Space } from "../hearing";
 
 const lobby: Space = { k: "building", id: "hq", level: 0 };
 const top: Space = { k: "building", id: "hq", level: 27 };
@@ -171,7 +172,7 @@ describe("connect and idle disconnect", () => {
   const run = (steps: Step[], start: LinkState = LINK_START) => {
     let s = start;
     return steps.map((st) => {
-      s = linkStep(s, { now: st.t * 1000, inBoardroom: st.inBoardroom ?? false, company: st.company ?? false });
+      s = linkStep(s, { now: st.t * 1000, inRoom: st.inBoardroom ?? false, company: st.company ?? false });
       return s.want;
     });
   };
@@ -220,11 +221,90 @@ describe("connect and idle disconnect", () => {
           now += st.dt;
           if (st.company || (st.inBoardroom && !wasIn)) lastReason = now;
           wasIn = st.inBoardroom;
-          s = linkStep(s, { now, inBoardroom: st.inBoardroom, company: st.company });
+          s = linkStep(s, { now, inRoom: st.inBoardroom, company: st.company });
           if (st.company) expect(s.want).toBe(true);
           if (s.want) expect(now - lastReason).toBeLessThan(Math.max(HEARING.idleMs, HEARING.aloneMs));
         }
       }),
     );
+  });
+});
+
+// --- Rooms (spec meetings): the boardroom and the meeting hall ---------------------------------
+
+describe("rooms", () => {
+  const floor28: Space = { k: "building", id: "hq", level: 28 };
+  const board: VoiceRoom = { id: "boardroom", ...room };
+  const hall = (members?: string[]): VoiceRoom => ({ id: "meeting-hall", ...MEETING_HALL_ROOM, toLocal: (x, z) => [x, z], ...(members ? { members: new Set(members) } : {}) });
+  const at28 = (x: number, z: number): Place => at(x, z, floor28);
+  const p28 = (id: string, x: number, z: number): PeerPlace => peer(id, x, z, floor28);
+  const rooms = (members?: string[]) => [board, hall(members)];
+
+  it("uses the same hall rect as the floor's layout", () => {
+    expect(MEETING_HALL_ROOM.rect).toEqual(LAYOUT_HALL);
+  });
+
+  it("lets everyone in the meeting hear everyone in the hall at full volume, at any distance", () => {
+    const h = hearing({ ...at28(-5, 2), id: "me" }, [p28("a", 5, 15), p28("b", 0, 8)], rooms(["me", "a", "b"]), none);
+    expect(h).toMatchObject({ room: "meeting-hall", inBoardroom: false, shut: false, company: true });
+    expect(h.peers.map((x) => [x.gain, x.subscribe, x.camera])).toEqual([
+      [1, true, true],
+      [1, true, true],
+    ]);
+  });
+
+  it("keeps the foyer and the huddle corner on proximity voice, out of the hall", () => {
+    // Foyer by the hall's back screen, huddle past its east screen; nobody hears across the walls.
+    const foyer = at28(0, -1);
+    const huddle = p28("h", 12, 9);
+    const inHall = p28("in", 0, 2.5);
+    const h = hearing({ ...foyer, id: "me" }, [inHall, p28("f", 1.5, -1.5), huddle], rooms(["me", "in"]), none);
+    expect(h.room).toBeNull();
+    expect(h.peers[0]).toMatchObject({ gain: 0, subscribe: false });
+    expect(h.peers[1].gain).toBe(1);
+    expect(h.peers[2].subscribe).toBe(false);
+    // In the huddle corner: proximity with the person beside you.
+    const hh = hearing({ ...at28(12.5, 9), id: "me" }, [huddle], rooms(["me"]), none);
+    expect(hh.room).toBeNull();
+    expect(hh.peers[0].gain).toBeGreaterThan(0.9);
+  });
+
+  it("shuts out someone in the hall who is not in the meeting, both ways", () => {
+    const members = ["a", "b"];
+    const outsider = hearing({ ...at28(0, 6), id: "x" }, [p28("a", 0.5, 6), p28("b", 2, 8)], rooms(members), none);
+    expect(outsider).toMatchObject({ room: null, shut: true, company: false });
+    expect(outsider.peers.every((p) => p.gain === 0 && !p.subscribe)).toBe(true);
+    const member = hearing({ ...at28(0.5, 6), id: "a" }, [p28("x", 0, 6), p28("b", 2, 8)], rooms(members), none);
+    expect(member.peers.map((p) => p.subscribe)).toEqual([false, true]);
+  });
+
+  it("with no meeting, anyone in the hall hears anyone in it", () => {
+    const h = hearing({ ...at28(-5, 3), id: "me" }, [p28("a", 5, 14)], rooms(), none);
+    expect(h.room).toBe("meeting-hall");
+    expect(h.peers[0].gain).toBe(1);
+  });
+
+  it("keeps the boardroom as it was, and never mixes the two rooms", () => {
+    const h = hearing({ ...at(6, 0, top), id: "me" }, [peer("a", 9, 3, top), p28("b", 0, 8)], rooms(["b"]), none);
+    expect(h).toMatchObject({ room: "boardroom", inBoardroom: true, company: true });
+    expect(h.peers.map((p) => p.gain)).toEqual([1, 0]);
+  });
+
+  it("finds the room of a place", () => {
+    expect(roomOf(at28(0, 8), rooms())?.id).toBe("meeting-hall");
+    expect(roomOf(at(7.45, 1, top), rooms())?.id).toBe("boardroom");
+    expect(roomOf(at28(0, -4), rooms())).toBeNull();
+  });
+
+  it("counts another present person as company, and alone in the hall drops like the boardroom", () => {
+    let s: LinkState = LINK_START;
+    const h = hearing({ ...at28(0, 6), id: "me" }, [p28("a", 2, 9)], rooms(["me", "a"]), none);
+    s = linkStep(s, { now: 0, inRoom: h.room !== null, company: h.company });
+    expect(s.want).toBe(true);
+    const alone = hearing({ ...at28(0, 6), id: "me" }, [], rooms(["me"]), none);
+    s = linkStep(s, { now: 1000, inRoom: alone.room !== null, company: alone.company });
+    expect(s.want).toBe(true);
+    s = linkStep(s, { now: 31_001, inRoom: true, company: false });
+    expect(s.want).toBe(false);
   });
 });

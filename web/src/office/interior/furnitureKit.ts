@@ -55,6 +55,9 @@ export const FURNITURE_TYPES: readonly FurnitureType[] = [
   "bookcase",
   "sideTable",
   "rugLarge",
+  "roundTable",
+  "roundCoffeeTable",
+  "meetingChair",
 ];
 
 /** A monitor stands on a desk: its geometry starts at this height (the desk top). */
@@ -356,6 +359,17 @@ const BUILDERS: Record<FurnitureType, Builder> = {
     }
     return out;
   },
+  // The Meeting floor's round table (its model, round_table.glb, is drawn instead: see
+  // modelKit.ts): an oak top on a wide drum base.
+  roundTable: (p, w, _d, h) => [
+    paint(new CylinderGeometry(w / 2, w / 2, 0.05, 48, 1).translate(0, h - 0.025, 0), p.deskTop),
+    paint(new CylinderGeometry(0.95, 1.05, h - 0.05, 32, 1).translate(0, (h - 0.05) / 2, 0), p.deskTop),
+  ],
+  // The huddle corner's round coffee table (drawn from coffee_table_round.glb): a walnut disc on a stem.
+  roundCoffeeTable: (p, w, _d, h) => [
+    paint(new CylinderGeometry(w / 2, w / 2, 0.04, 32, 1).translate(0, h - 0.02, 0), p.cabinet),
+    paint(new CylinderGeometry(0.06, 0.06, h - 0.04, 8, 1).translate(0, (h - 0.04) / 2, 0), p.metal),
+  ],
   rug: (p, w, d, h) => [cube(p.rug, [-w / 2, w / 2], [0, h], [-d / 2, d / 2])],
   rugAlt: (p, w, d, h) => [cube(p.rugAlt, [-w / 2, w / 2], [0, h], [-d / 2, d / 2])],
   // A large wool rug with a border in the darker tone.
@@ -470,6 +484,7 @@ const BUILDERS: Record<FurnitureType, Builder> = {
   leatherSofa: (p, w, d, h) => BUILDERS.sofa(p, w, d, h),
   loungeChair: (p, w, d, h) => BUILDERS.armchair(p, w, d, h),
   guestChair: (p, w, d, h) => BUILDERS.armchair(p, w, d, h),
+  meetingChair: (p, w, d, h) => BUILDERS.armchair(p, w, d, h),
   credenza: (p, w, d, h) => [
     cube(p.metal, [-w / 2 + 0.04, w / 2 - 0.04], [0, 0.08], [-d / 2 + 0.04, d / 2 - 0.04]),
     cube(p.reception, [-w / 2, w / 2], [0.08, h], [-d / 2, d / 2]),

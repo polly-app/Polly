@@ -4,11 +4,19 @@
 //
 // The marks follow the person's group (RemotePeople moves it every frame) instead of living inside
 // Character, so Character stays unchanged. Colours come from `brand` and read on both themes.
+//
+// On the Meeting floor (spec meetings) a person with their camera on gets a camera disc over their
+// head instead (meeting/CameraDisc.tsx): its rim lights while they talk, replacing the ring.
+// While someone talks to the meeting agent (spec meeting-agent-voice) their rim, or their ring
+// when they have no camera, holds steady in the agent's colour.
 
 import { useFrame } from "@react-three/fiber";
 import { type RefObject, useMemo, useRef } from "react";
 import { DoubleSide, type Group, type Mesh, MeshBasicMaterial, Shape, ShapeGeometry } from "three";
 import { brand } from "../../shared/brand";
+import { CameraDisc, useOnMeetingFloor } from "../meeting/CameraDisc";
+import { AGENT_COLOUR } from "../meeting/agentRules";
+import { useAgentRoom } from "../meeting/agentStore";
 import { useVideoTexture } from "./videoTexture";
 import { media, useVoiceRoom } from "./voiceRoomStore";
 
@@ -37,17 +45,19 @@ function roundedRect(w: number, h: number, r: number): ShapeGeometry {
   return g;
 }
 
-function TalkingRing({ talking }: { talking: boolean }) {
+function TalkingRing({ talking, floor = false }: { talking: boolean; floor?: boolean }) {
   const mesh = useRef<Mesh>(null);
   const material = useMemo(() => new MeshBasicMaterial({ color: brand.lime, transparent: true, opacity: 0.9, side: DoubleSide, depthWrite: false }), []);
+  // Talking to the agent: the agent's colour, held steady (the same material, a new colour).
+  material.color.set(floor ? AGENT_COLOUR : brand.lime);
   useFrame(({ clock }) => {
     const m = mesh.current;
     if (!m || !talking) return;
-    const k = 1 + 0.08 * Math.sin(clock.elapsedTime * 9);
+    const k = floor ? 1 : 1 + 0.08 * Math.sin(clock.elapsedTime * 9);
     m.scale.set(k, k, 1);
   });
   return (
-    <mesh ref={mesh} visible={talking} rotation-x={-Math.PI / 2} position-y={0.03} material={material} renderOrder={2}>
+    <mesh ref={mesh} visible={talking || floor} rotation-x={-Math.PI / 2} position-y={0.03} material={material} renderOrder={2}>
       <ringGeometry args={[0.42, 0.52, 40]} />
     </mesh>
   );
@@ -86,8 +96,10 @@ function CameraBubble({ track }: { track: MediaStreamTrack }) {
 }
 
 /** The marks for one person; `anchor` is their group (moved by RemotePeople). */
-export function VoiceMarks({ id, anchor }: { id: string; anchor: RefObject<Group | null> }) {
+export function VoiceMarks({ id, name, anchor }: { id: string; name: string; anchor: RefObject<Group | null> }) {
   const v = useVoiceRoom();
+  const meetingFloor = useOnMeetingFloor();
+  const holdsFloor = useAgentRoom().floor === id && meetingFloor;
   const follow = useRef<Group>(null);
   const camera = media.cameras.get(id) ?? null;
   useFrame(() => {
@@ -99,10 +111,12 @@ export function VoiceMarks({ id, anchor }: { id: string; anchor: RefObject<Group
   });
   // `mediaVersion` re-renders this when cameras come and go.
   void v.mediaVersion;
+  const disc = meetingFloor && !!camera;
   return (
     <group ref={follow}>
-      <TalkingRing talking={v.talking.has(id)} />
-      {camera && <CameraBubble key={camera.id} track={camera} />}
+      <TalkingRing talking={v.talking.has(id) && !disc} floor={holdsFloor && !disc} />
+      {camera && !disc && <CameraBubble key={camera.id} track={camera} />}
+      {camera && disc && <CameraDisc key={camera.id} id={id} name={name} track={camera} anchor={anchor} talking={v.talking.has(id)} floor={holdsFloor} />}
     </group>
   );
 }

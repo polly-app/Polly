@@ -88,6 +88,22 @@ def _arguments(params: dict) -> dict[str, str]:
     return out
 
 
+@dataclass(frozen=True)
+class Limit:
+    """A tool session that may use only some apps, and only read from them unless `read_only` is
+    off (a meeting agent's: only the apps the host attached)."""
+
+    apps: frozenset[str]
+    read_only: bool = True
+
+
+def _outside(limit: Limit | None, app: str) -> Outcome | None:
+    if limit is None or app in limit.apps:
+        return None
+    names = ", ".join(sorted(limit.apps)) or "none"
+    return Outcome(False, f'"{app}" was not given to you for this meeting. The apps you may use: {names}.')
+
+
 @dataclass
 class _Running:
     agent_id: str
@@ -117,7 +133,7 @@ class AppTools:
 
     # --- The quick tools -----------------------------------------------------------------------
 
-    async def app_list(self, agent_id: str) -> Outcome:
+    async def app_list(self, agent_id: str, limit: Limit | None = None) -> Outcome:
         agent = self.staff.agent(agent_id)
         if agent is None:
             return Outcome(False, "Polly does not know who is calling.")
@@ -135,7 +151,11 @@ class AppTools:
                 "your_access": _LEVEL_WORDS[self.grants.level_for(agent.id, agent.team_id, a.slug)],
             }
             for a in apps
+            if limit is None or a.slug in limit.apps
         ]
+        if limit is not None and limit.read_only:
+            for row in rows:
+                row["your_access"] = "read only, in this meeting"
         note = (
             "Use app_find_actions to see what an app can do, then app_run. Reading and writing "
             "need the user's permission once; sending and deleting ask every time. An app that is "
@@ -175,24 +195,31 @@ class AppTools:
             if run.done_at is not None and now - run.done_at > KEEP_DONE_SECONDS:
                 del self.calls[call_id]
 
-    async def call(self, agent_id: str, name: str, args: dict[str, Any]) -> dict:
+    async def call(self, agent_id: str, name: str, args: dict[str, Any], limit: Limit | None = None) -> dict:
         """One tool call. Returns `{ok, text}`, or `{pending: callId}` when it is still waiting
-        for the user."""
+        for the user. A limited session (`limit`) reaches only its apps, read only when it says."""
         if name == "app_list":
-            return _wire(await self.app_list(agent_id))
+            return _wire(await self.app_list(agent_id, limit))
         if name == "app_find_actions":
             app, query = args.get("app"), args.get("query", "")
             if not isinstance(app, str) or not isinstance(query, str):
                 return _wire(Outcome(False, "app_find_actions needs an app name (and may take a query)."))
+            refused = _outside(limit, app)
+            if refused is not None:
+                return _wire(refused)
             return _wire(await self.app_find_actions(agent_id, app, query))
         if name != "app_run":
             return _wire(Outcome(False, f'There is no tool "{name}".'))
         app, action, call_args = args.get("app"), args.get("action"), args.get("args") or {}
         if not isinstance(app, str) or not isinstance(action, str) or not isinstance(call_args, dict):
             return _wire(Outcome(False, "app_run needs an app, an action and an args object."))
+        refused = _outside(limit, app)
+        if refused is not None:
+            return _wire(refused)
         self._sweep()
         handle = CallHandle()
-        task = asyncio.create_task(self.gate.run(agent_id, app, action, call_args, handle))
+        read_only = limit is not None and limit.read_only
+        task = asyncio.create_task(self.gate.run(agent_id, app, action, call_args, handle, read_only=read_only))
         call_id = new_id("call")
         self.calls[call_id] = _Running(agent_id, task, handle)
         return await self.wait(agent_id, call_id)

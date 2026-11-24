@@ -175,9 +175,11 @@ class Gate:
         action: str,
         args: dict[str, Any],
         handle: CallHandle | None = None,
+        read_only: bool = False,
     ) -> Outcome:
         """Runs one app action for one agent, asking the user first when it must. Never raises
-        for a refusal: the outcome's text says what happened, in words the agent can act on."""
+        for a refusal: the outcome's text says what happened, in words the agent can act on.
+        `read_only` (a meeting agent's session) refuses anything but a read, without asking."""
         agent = self.staff.agent(agent_id)
         if agent is None:
             return Outcome(False, "Polly does not know who is calling.")
@@ -192,6 +194,13 @@ class Gate:
         except AppsError as e:
             return Outcome(False, str(e))
         action_class = classify(app, info.slug, info.tags)
+        if read_only and action_class != "read":
+            return Outcome(
+                False,
+                f"In this meeting you may only read from {spec.name}: {info.name or info.slug} "
+                "would change something or send it. Say what you would do instead, and leave it "
+                "to the host.",
+            )
         key = call_key(app, info.slug, args)
         denied = self._denied.get((agent_id, key))
         if denied is not None and time.monotonic() - denied < DENY_QUIET_SECONDS:

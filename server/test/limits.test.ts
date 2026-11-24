@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { HOST_FRAME_MAX } from "@polly/net";
 import { admit, BURST, createLimiter } from "../src/limits";
 
 describe("limits", () => {
@@ -32,5 +33,12 @@ describe("limits", () => {
     expect(admit(l, 5000, 61_000)).toBe("drop"); // the first one has aged out
     expect(admit(l, 5000, 62_000)).toBe("drop");
     expect(admit(l, 5000, 63_000)).toBe("close-big");
+  });
+
+  it("lets a meeting's host send its agent's boards (the room passes a bigger cap)", () => {
+    const l = createLimiter(0);
+    expect(admit(l, 200 * 1024, 0, HOST_FRAME_MAX)).toBe("ok");
+    expect(admit(l, 300 * 1024, 10, HOST_FRAME_MAX)).toBe("drop");
+    expect(admit(l, 4096, 20)).toBe("drop"); // everyone else keeps the normal cap
   });
 });

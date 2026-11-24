@@ -1,10 +1,11 @@
 // The document a space is shown in: the frame's `srcdoc`. In order: a content security policy that
 // allows the page's own inline styles and scripts and data: images and fonts, and nothing from the
-// network; the space kit's styles with the brand colours as variables; the saved state; the kit's
+// network; the space kit's styles (and its board templates) with the brand colours as variables; the saved state; the kit's
 // script; then the page as the agent wrote it, in <body>. Pure (the kit's two files come in as
 // text at build time).
 
 import { brand } from "../../shared/brand";
+import boardsCss from "./kit/boards.css?raw";
 import kitCss from "./kit/spaceKit.css?raw";
 import kitJs from "./kit/spaceKit.js?raw";
 import type { SpaceState } from "./types";
@@ -56,6 +57,8 @@ export function spaceDocument(html: string, state: SpaceState = {}, surface: Sur
     '<meta name="viewport" content="width=device-width, initial-scale=1">',
     `<style>:root{${COLOURS}}</style>`,
     `<style>${kitCss}</style>`,
+    // The meeting boards' templates (spec meeting-agent): inert unless a page uses `.board`.
+    `<style>${boardsCss}</style>`,
     `<script>window.__pollyState=${scriptJson(state)};</script>`,
     `<script>${KIT_SCRIPT}</script>`,
     "</head>",

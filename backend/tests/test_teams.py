@@ -85,11 +85,12 @@ class DrafterTest(unittest.TestCase):
         self.assertIn("at most 6", text)
 
     def test_floors(self) -> None:
-        # Level 1 is the Open office; teams take the lowest free level from 2, past 26 and 27.
+        # Level 1 is the Open office; teams take the lowest free level from 2, past the named
+        # floors 26, 27 and 28 (the Meeting floor).
         self.assertEqual(pick_floor([]), 2)
         self.assertEqual(pick_floor([1, 2, 4]), 3)
-        self.assertEqual(pick_floor(range(1, 26)), 28)
-        self.assertEqual(pick_floor([*range(1, 26), 28]), 29)
+        self.assertEqual(pick_floor(range(1, 26)), 29)
+        self.assertEqual(pick_floor([*range(1, 26), 29]), 30)
 
 
 class TeamRunTest(unittest.IsolatedAsyncioTestCase):

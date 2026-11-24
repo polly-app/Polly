@@ -19,7 +19,7 @@ const SIGN = { x: 4.75, z: 1.6, y: 2.3 } as const;
 function BoardroomScreen() {
   const v = useVoiceRoom();
   void v.mediaVersion;
-  const track = v.inBoardroom || v.sharing ? media.screen : null;
+  const track = v.inBoardroom || v.shareTarget === "boardroom" ? media.screen : null;
   const live = useVideoTexture(track);
   const mesh = useRef<Mesh>(null);
   const material = useMemo(() => new MeshBasicMaterial({ toneMapped: false }), []);

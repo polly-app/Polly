@@ -76,6 +76,8 @@ class DepartmentService:
         self.cancelled: set[str] = set()
         # Turns of residents given a part of a job (`assign`), so the job waits for them.
         self.job_turns: dict[str, set[asyncio.Task]] = {}
+        # Called with a department's id once it is removed (its shared space goes with it).
+        self.removal_listeners: list[Callable[[str], None]] = []
         # Jobs the Producer is checking: their results are not offered for review yet.
         self.checking: set[str] = set()
         # Design files and their comments (the UI Studio's items, `design/`).
@@ -393,6 +395,11 @@ class DepartmentService:
             self.store.jobs.pop(job.id, None)
         self.store.departments.pop(dept.id, None)
         self.store.save()
+        for listener in self.removal_listeners:
+            try:
+                listener(dept.id)
+            except Exception:
+                log.exception("a removal listener failed for %s", dept.id)
         self.publish({"type": "department.removed", "id": dept.id, "plotId": dept.plotId})
         self.sync_asks()
 

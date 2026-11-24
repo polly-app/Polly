@@ -1,6 +1,8 @@
 // Per-socket traffic limits, pure so they can be tested without a runtime.
 //
-// - Size: a message over `MAX_MESSAGE_BYTES` is dropped; the third within a minute closes.
+// - Size: a message over `MAX_MESSAGE_BYTES` is dropped; the third within a minute closes. The
+//   host of a meeting may send bigger frames (`HOST_FRAME_MAX`, its agent's boards): the room
+//   passes the cap for each socket.
 // - Rate: a token bucket (20 per second, burst 30); over it, messages are dropped. Over 60 per
 //   second for two seconds in a row closes the socket.
 
@@ -27,8 +29,8 @@ export type Verdict = "ok" | "drop" | "close-big" | "close-fast";
 export const createLimiter = (now: number): Limiter => ({ tokens: BURST, last: now, windowStart: now, windowCount: 0, hotSeconds: 0, bigs: [] });
 
 /** Counts one message of `size` characters arriving at `now` (ms) and says what to do with it. */
-export function admit(l: Limiter, size: number, now: number): Verdict {
-  if (size > MAX_MESSAGE_BYTES) {
+export function admit(l: Limiter, size: number, now: number, cap: number = MAX_MESSAGE_BYTES): Verdict {
+  if (size > cap) {
     l.bigs = l.bigs.filter((t) => now - t < MINUTE);
     l.bigs.push(now);
     return l.bigs.length >= BIG_LIMIT ? "close-big" : "drop";

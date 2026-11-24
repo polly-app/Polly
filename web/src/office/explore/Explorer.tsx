@@ -32,6 +32,7 @@ import { buildingKey } from "../interior/building";
 import { interiorCameraWorld } from "./interiorCamera";
 import { theaterCamera } from "../voice/theater";
 import { applyHandoff, talkCamera } from "../talk/talkCamera";
+import { seatCamera } from "../meeting/SeatCamera";
 import { interiorSlideWorld } from "./interiorObstacles";
 import { modeStore } from "./mode";
 import { introAim } from "../intro/aim";
@@ -44,7 +45,7 @@ import { DOLLHOUSE, dollhouseCenter } from "../interior/dollhouse";
 import { type CameraTarget, interiorSession, interiorStore } from "../interior/interiorStore";
 import { LOTS, lotPoint } from "../world/city";
 import { raycastBuildings } from "../world/colliders";
-import { playerBody } from "../characters/labelOcclusion";
+import { playerBody, SEATED_BODY_HEIGHT, STANDING_BODY_HEIGHT } from "../characters/labelOcclusion";
 
 /** Where the player stands and the way it faces, shared with the world-view orbit target and the map. */
 export const playerPose = { x: 0, y: 0, z: 0, yaw: 0 };
@@ -420,6 +421,8 @@ export function Explorer() {
     playerBody.x = s.x;
     playerBody.y = g ? g.position.y : s.y;
     playerBody.z = s.z;
+    // Seated, the body is about a metre shorter: tags across a table (the meeting's) stay visible.
+    playerBody.height = nextClip === "sit" ? SEATED_BODY_HEIGHT : STANDING_BODY_HEIGHT;
     playerBody.on = true;
     playerPose.yaw = s.yaw;
     playerMotion.clip = nextClip;
@@ -442,9 +445,10 @@ export function Explorer() {
     }
     // Theater view (voice-and-boardroom): the camera holds on the boardroom display.
     if (!f && theaterCamera(camera)) return;
-    // Sitting with someone, or at the desk (office/talk): the scene places the camera. The rig
-    // keeps behind the body, so the follow camera takes over from there when the scene lets go.
-    if (!f && talkCamera(camera, rawDt)) {
+    // Sitting with someone, or at the desk (office/talk), or at the meeting table (office/meeting):
+    // the scene places the camera. The rig keeps behind the body, so the follow camera takes over
+    // from there when the scene lets go.
+    if (!f && (talkCamera(camera, rawDt) || seatCamera(camera, rawDt))) {
       if (g) g.visible = true;
       // The follow camera picks up looking the way the staged one looks, so the hand back is a
       // short ease rather than a swing round the body.

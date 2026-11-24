@@ -1,25 +1,30 @@
-// The three plate shells of the HQ and the two special floors in its upper tiers: the Amenity
-// floor (level 26, Plate_1) and the CEO office (level 27, Plate_2). Also the per-level row lookup
+// The three plate shells of the HQ and its three special floors: the Amenity floor (level 26,
+// Plate_1) and the CEO office (level 27, Plate_2) in its upper tiers, and the Meeting floor (level
+// 28, Plate_0), drawn in an office storey the way virtual floors are. Also the per-level row lookup
 // that `floorY` and `ceilingY` use (in the current building, see building.ts). Pure.
 
 import { currentBuilding, floorNumber, isHq, type Plate, PLATES } from "./building";
-import { HQ_STOREYS, isOfficeLevel, officeOrdinal, storeyOf } from "./officeLevels";
+import { HQ_STOREYS, isOfficeLevel, MEETING, officeOrdinal, storeyOf } from "./officeLevels";
 import type { Rect } from "./types";
 
 export const AMENITY_LEVEL = 26;
 export const CEO_LEVEL = 27;
-export type SpecialLevel = typeof AMENITY_LEVEL | typeof CEO_LEVEL;
-export const isSpecialLevel = (l: number): l is SpecialLevel => l === AMENITY_LEVEL || l === CEO_LEVEL;
+/** The Meeting floor: a named floor on the office plate, drawn in storey 1. */
+export const MEETING_LEVEL = MEETING;
+export type SpecialLevel = typeof AMENITY_LEVEL | typeof CEO_LEVEL | typeof MEETING_LEVEL;
+export const isSpecialLevel = (l: number): l is SpecialLevel => l === AMENITY_LEVEL || l === CEO_LEVEL || l === MEETING_LEVEL;
+/** The storey the Meeting floor is drawn in (it was the first virtual office floor's). */
+const MEETING_STOREY = 1;
 
 export type { Plate } from "./building";
 export { PLATES };
 
-/** The lobby, an office level (1 and up, without end) or one of the two named floors. */
+/** The lobby, an office level (1 and up, without end) or one of the three named floors. */
 const isLevel = (level: number): boolean => level === 0 || isOfficeLevel(level) || isSpecialLevel(level);
 
 /**
- * The plate shell of a level: Plate_0 for the lobby and every office level, Plate_1 for 26, Plate_2
- * for 27. In a department's tower (see building.ts), its one compact plate for every level.
+ * The plate shell of a level: Plate_0 for the lobby, every office level and the Meeting floor (28),
+ * Plate_1 for 26, Plate_2 for 27. In a department's tower (see building.ts), its one compact plate for every level.
  */
 export function plateFor(level: number): Plate {
   const b = currentBuilding();
@@ -35,8 +40,9 @@ export function plateFor(level: number): Plate {
  * The facade grid row (counted from the top of the lobby band) whose slab is the floor of a
  * level. Office levels are drawn in storeys 1 to 25, rows 0 to 24: levels 1 to 25 in their own,
  * the ones past the named floors round again (officeLevels.ts). Levels 26 and 27 are labels on
- * rows 26 and 38, the lowest rows that start at or above their plate's lower tier boundary. A
- * tower's floors go round its own storeys the same way.
+ * rows 26 and 38, the lowest rows that start at or above their plate's lower tier boundary. Level
+ * 28, the Meeting floor, is drawn in storey 1 (row 0). A tower's floors go round its own storeys
+ * the same way.
  */
 export function slabRow(level: number): number {
   const b = currentBuilding();
@@ -45,6 +51,7 @@ export function slabRow(level: number): number {
     return storeyOf(level, b.maxLevel) - 1;
   }
   if (!isLevel(level) || level < 1) throw new RangeError(`slabRow: level ${level} is not a floor of the HQ`);
+  if (level === MEETING_LEVEL) return MEETING_STOREY - 1;
   return level === AMENITY_LEVEL ? 26 : level === CEO_LEVEL ? 38 : storeyOf(officeOrdinal(level), HQ_STOREYS) - 1;
 }
 
@@ -56,11 +63,12 @@ export const rowStart = (level: number): number => {
 
 /**
  * Where a level is in the current building, bottom to top: the lobby, the office floors in order
- * (in the HQ, levels past 27 come after 25), then the HQ's Amenity floor and CEO office at its
- * crown. For ordering lists and lift rides; never a height.
+ * (in the HQ, levels past 28 come after 25), then the HQ's named floors: the Meeting floor, the
+ * Amenity floor and the CEO office at its crown. For ordering lists and lift rides; never a height.
  */
 export function levelRank(level: number): number {
   if (!isHq(currentBuilding())) return level;
+  if (level === MEETING_LEVEL) return 1e6 - 1;
   if (level === AMENITY_LEVEL) return 1e6;
   if (level === CEO_LEVEL) return 1e6 + 1;
   return level <= 0 ? 0 : officeOrdinal(level);
@@ -68,25 +76,28 @@ export function levelRank(level: number): number {
 
 /** The word the tablet shows for a special floor, else null. */
 export function specialLabel(level: number): string | null {
-  return level === AMENITY_LEVEL ? "Amenity" : level === CEO_LEVEL ? "CEO Office" : null;
+  return level === AMENITY_LEVEL ? "Amenity" : level === CEO_LEVEL ? "CEO Office" : level === MEETING_LEVEL ? "Meeting floor" : null;
 }
 
 /**
- * What a lift display, a floor badge or a place line shows for a level. The CEO office and the
- * Amenity floor are not numbered floors (they are there on demand, not stacked in order), so
- * they show a short name instead of 27 and 26: "CEO" and "Amenity". Only for the HQ.
+ * What a lift display, a floor badge or a place line shows for a level. The CEO office, the
+ * Amenity floor and the Meeting floor are not numbered floors (they are there on demand, not
+ * stacked in order), so they show a short name instead of 27, 26 and 28: "CEO", "Amenity" and
+ * "Meeting". Only for the HQ.
  */
 export function levelMark(level: number): string {
   if (isHq(currentBuilding())) {
     if (level === CEO_LEVEL) return "CEO";
     if (level === AMENITY_LEVEL) return "Amenity";
+    if (level === MEETING_LEVEL) return "Meeting";
   }
   return level === 0 ? "L" : String(floorNumber(level));
 }
 
-/** The mark in a small floor badge (a round button, a map row): "L", "3", "CEO", "AM". */
+/** The mark in a small floor badge (a round button, a map row): "L", "3", "CEO", "AM", "MT". */
 export function levelBadge(level: number): string {
   if (isHq(currentBuilding()) && level === AMENITY_LEVEL) return "AM";
+  if (isHq(currentBuilding()) && level === MEETING_LEVEL) return "MT";
   return levelMark(level);
 }
 
@@ -95,12 +106,13 @@ export function levelPlace(level: number): string {
   if (isHq(currentBuilding())) {
     if (level === CEO_LEVEL) return "CEO Office";
     if (level === AMENITY_LEVEL) return "Amenity";
+    if (level === MEETING_LEVEL) return "Meeting floor";
   }
   return level === 0 ? "Lobby" : `Floor ${floorNumber(level)}`;
 }
 
 /** The Floor_Key of each special level, matched by `KeyboardEvent.code`. */
-export const SPECIAL_KEY: Record<SpecialLevel, "KeyF" | "KeyP"> = { 26: "KeyF", 27: "KeyP" };
+export const SPECIAL_KEY: Record<SpecialLevel, "KeyF" | "KeyP" | "KeyM"> = { 26: "KeyF", 27: "KeyP", 28: "KeyM" };
 
 /** The 3 m aisle in front of the Lift_Lobby that stays clear of furniture on special floors. */
 export const LIFT_AISLE: Rect = { x0: -1.5, z0: 4.5, x1: 1.5, z1: 9.5 };

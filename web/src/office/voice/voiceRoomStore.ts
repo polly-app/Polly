@@ -8,6 +8,8 @@ import { useSyncExternalStore } from "react";
 
 export type CallStatus = "off" | "connecting" | "live" | "error";
 export type Theater = "off" | "scene" | "dom";
+/** Where my share goes: the boardroom display, or a Meeting floor screen (spec meeting-screens). */
+export type ShareTarget = "boardroom" | 1 | 2 | 3 | 4;
 
 export type VoiceRoomState = {
   status: CallStatus;
@@ -26,6 +28,8 @@ export type VoiceRoomState = {
   shareHolder: string | null;
   /** I am sharing. */
   sharing: boolean;
+  /** Where my share is (null while not sharing). */
+  shareTarget: ShareTarget | null;
   inBoardroom: boolean;
   /** Presence ids in the boardroom now (mine included), for the door sign. */
   boardroom: readonly string[];
@@ -45,6 +49,7 @@ export const VOICE_START: VoiceRoomState = {
   mutedPeers: new Set(),
   shareHolder: null,
   sharing: false,
+  shareTarget: null,
   inBoardroom: false,
   boardroom: [],
   theater: "off",
@@ -78,8 +83,10 @@ export const useVoiceRoom = (): VoiceRoomState => useSyncExternalStore(voiceRoom
 export const media = {
   /** Camera tracks by presence id. */
   cameras: new Map<string, MediaStreamTrack>(),
-  /** The shared screen (mine while I share, else the holder's once subscribed). */
+  /** The boardroom's shared screen (mine while I share there, else the holder's once subscribed). */
   screen: null as MediaStreamTrack | null,
+  /** Meeting shares by presence id (mine while I share onto a hall screen, else each holder's once subscribed). */
+  shares: new Map<string, MediaStreamTrack>(),
 };
 
 export const bumpMedia = () => voiceRoom.set({ mediaVersion: state.mediaVersion + 1 });

@@ -43,6 +43,8 @@ export type CardView = {
   /** "Updated 2h ago". */
   updated: string;
   version: number;
+  /** The foot line; a space's says its version (meeting boards say what they are). */
+  foot?: string;
 };
 
 export const cardKey = (v: CardView | null, colours: EmptyColours, face: boolean): string => JSON.stringify([v, colours.background, face]);
@@ -199,6 +201,6 @@ export function drawCard(ctx: CanvasRenderingContext2D, v: CardView | null, c: E
   ctx.fill();
   ctx.fillStyle = c.muted;
   ctx.font = `600 21px ${FONT}`;
-  ctx.fillText(`Space · version ${v.version}`, PAD + 30, 542);
+  ctx.fillText(v.foot ?? `Space · version ${v.version}`, PAD + 30, 542);
   ctx.restore();
 }

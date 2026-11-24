@@ -145,7 +145,8 @@ def make_router(apps: "Apps", require_token: Callable) -> APIRouter:
     async def call_tool(name: str, body: ToolCall) -> dict:
         """One tool call by one agent: `{ok, text}`, or `{pending: callId}` while the user has
         not answered."""
-        return await apps.tools.call(caller(body.session), name, body.args)
+        agent_id = caller(body.session)
+        return await apps.tools.call(agent_id, name, body.args, apps.sessions.limit_of(body.session))
 
     if apps.provider.settings().fake:
         # Only with the stand-in client (`POLLY_APPS_FAKE=1`): lets a person make an agent ask,

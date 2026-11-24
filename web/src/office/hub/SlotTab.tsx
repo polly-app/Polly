@@ -5,6 +5,7 @@ import { type HubSlot, useHubSlot } from "./slots";
 const COPY: Record<HubSlot, { title: string; body: string }> = {
   map: { title: "Map", body: "A floor-by-floor map of the tower, with everyone on it. Coming in a later stage." },
   teams: { title: "Teams", body: "Teams, their leads and their floors. Coming in a later stage." },
+  meetings: { title: "Meetings", body: "Start a meeting and gather people on the Meeting floor." },
 };
 
 export function SlotTab({ slot }: { slot: HubSlot }) {

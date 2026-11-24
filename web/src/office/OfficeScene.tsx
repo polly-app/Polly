@@ -15,6 +15,7 @@ import { Hud } from "./explore/Hud";
 import { HubOverlay, HubScene } from "./hub";
 import { TalkLayer } from "./talk/TalkLayer";
 import { MapOverlay, MapScene } from "./map";
+import { MeetingDirector, MeetingHud } from "./meeting";
 import { modeStore, useAvailability, useFlying, useMode, wireBridge } from "./explore/mode";
 import { DOLLHOUSE, dollhouseCenter } from "./interior/dollhouse";
 import { Interior } from "./interior/Interior";
@@ -155,6 +156,7 @@ function IslandWorld() {
         <RemotePeople />
       </Suspense>
       <PresenceSender />
+      <MeetingDirector />
       <GameLayer />
       <OrbitControls
             ref={controls}
@@ -240,6 +242,7 @@ export function OfficeScene() {
         <PresenceChip />
         <VoiceRuntime />
         <MicControls />
+        <MeetingHud />
         <JoinPrompt />
         <GameHud />
         {DevPanel && (

@@ -5,8 +5,9 @@ it only acts out a turn: it thinks, plans, streams a reply and, when asked to wr
 something, asks permission and writes a small file into its working folder. Say "slow" for a
 long turn (to try the stop button). As a UI Studio resident it does its part of a job with the
 real studio tools (`practice_studio.py`); asked for a space, a dashboard, a tracker or a report,
-it makes or changes its space with the real space tools (`practice_space.py`). Listed only with
-`POLLY_PRACTICE_HARNESS=1`.
+it makes or changes its space with the real space tools (`practice_space.py`); in a meeting it
+answers asks and puts boards on the screens with the meeting tools (`practice_meeting.py`).
+Listed only with `POLLY_PRACTICE_HARNESS=1`.
 
 Run by the backend as `python -m polly_backend.agents.practice_agent`.
 """
@@ -19,7 +20,7 @@ from typing import Any
 import acp
 from acp import schema
 
-from . import practice_space, practice_studio
+from . import practice_meeting, practice_space, practice_studio
 
 
 def _text(text: str) -> schema.TextContentBlock:
@@ -40,6 +41,8 @@ class PracticeAgent:
     async def initialize(self, protocol_version: int, **kwargs: Any) -> schema.InitializeResponse:
         return schema.InitializeResponse(
             protocol_version=acp.PROTOCOL_VERSION,
+            # It takes a screen's still in a meeting (meeting-notes).
+            agent_capabilities=schema.AgentCapabilities(prompt_capabilities=schema.PromptCapabilities(image=True)),
             agent_info=schema.Implementation(name="polly-practice", title="Practice agent", version="1"),
         )
 
@@ -74,6 +77,20 @@ class PracticeAgent:
             update=schema.AgentThoughtChunk(session_update="agent_thought_chunk", content=_text("Reading the request.")),
         )
         await asyncio.sleep(0.2)
+
+        meeting = practice_meeting.meeting_server(self.mcp.get(session_id, []))
+        if meeting is not None:
+            # A meeting session: it answers the last ask, putting boards up with the meeting tools.
+
+            async def speak(text: str) -> None:
+                await self._say(session_id, text)
+
+            try:
+                images = sum(1 for b in prompt if getattr(b, "type", "") == "image")
+                await practice_meeting.act(meeting, asked, speak, images)
+            except Exception as e:  # noqa: BLE001 - a practice run reports and goes on
+                await self._say(session_id, f"The meeting tools did not answer: {e}")
+            return schema.PromptResponse(stop_reason="end_turn")
 
         studio = practice_studio.studio_server(self.mcp.get(session_id, []))
         if studio is not None and ("job-" in said or "was sent back" in said):

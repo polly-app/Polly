@@ -41,13 +41,17 @@ export function headHidden(from: Vector3, to: Vector3): boolean {
 }
 
 /**
- * The player's body as an upright cylinder: feet at (x, y, z). Written by Explorer every frame;
+ * The player's body as an upright cylinder: feet at (x, y, z), `height` tall (shorter seated, so a
+ * tag across a meeting table is not hidden by the seated player). Written by Explorer every frame;
  * `on` is false until then. The radius and height are a little generous (the height reaches ~0.4 m
  * over the crown, about half a tag at follow distance), so a tag that would graze the head or
  * shoulders on screen also hides.
  */
-export const playerBody = { x: 0, y: 0, z: 0, on: false };
-const BODY = { radius: 0.32, height: 2.2 } as const;
+export const playerBody = { x: 0, y: 0, z: 0, height: 2.2, on: false };
+/** The body's height standing, and seated (crown at about 1.3 m, plus the same margin). */
+export const STANDING_BODY_HEIGHT = 2.2;
+export const SEATED_BODY_HEIGHT = 1.6;
+const BODY = { radius: 0.32 } as const;
 
 /**
  * True when the segment from `from` to `to` passes through the player's body. The near point
@@ -73,5 +77,5 @@ export function behindPlayer(from: Vector3, to: Vector3): boolean {
   // Over that stretch the segment's height runs between these two; the body spans feet to crown.
   const y0 = from.y + (to.y - from.y) * t0;
   const y1 = from.y + (to.y - from.y) * t1;
-  return Math.min(y0, y1) <= playerBody.y + BODY.height && Math.max(y0, y1) >= playerBody.y;
+  return Math.min(y0, y1) <= playerBody.y + playerBody.height && Math.max(y0, y1) >= playerBody.y;
 }

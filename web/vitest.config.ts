@@ -8,6 +8,6 @@ export default defineConfig({
     // Some property tests build and flood-fill hundreds of floors; leave room on a busy machine.
     testTimeout: 20000,
     // Stylesheets are stubbed in tests, except the space kit's, which spaces load as text.
-    css: { include: [/spaceKit\.css/] },
+    css: { include: [/spaceKit\.css/, /kit\/boards\.css/] },
   },
 });

@@ -5,10 +5,13 @@
 //
 // Coordinates are HQ-local; `y` is the height above the floor of the level of the prop's bottom.
 
+import { hangPhotos } from "./artPhotos";
 import { liftFrame } from "./liftFrame";
 import type { DecorName } from "./modelKit";
 import { clearHeight, CORE_CLADDING } from "./shell";
-import { CEO_LEVEL, isSpecialLevel } from "./specialFloors";
+import { FEATURE_T } from "./featureWalls";
+import { HALL_SIDE_X, TABLE } from "./meetingFloor";
+import { CEO_LEVEL, isSpecialLevel, MEETING_LEVEL } from "./specialFloors";
 import type { FloorLayout, FurnitureType } from "./types";
 
 export type DecorProp = { name: DecorName; x: number; y: number; z: number; yaw: number };
@@ -91,6 +94,7 @@ export function selectDecor(layout: FloorLayout): { props: DecorProp[]; cords: C
   }
 
   if (layout.level === CEO_LEVEL) ceoDecor(layout, props, cords, ceiling);
+  if (layout.level === MEETING_LEVEL) meetingDecor(layout, props);
   const { core } = liftFrame(layout.level);
   const sideZ = (core.z0 + core.z1) / 2;
   if (layout.level === 0) {
@@ -104,6 +108,7 @@ export function selectDecor(layout: FloorLayout): { props: DecorProp[]; cords: C
     props.push({ name: "art_1", x: core.x0 - WALL_GAP, y: 0.95, z: sideZ, yaw: -Math.PI / 2 });
     props.push({ name: "clock", x: -3.25, y: 2.25, z: core.z1 + CORE_CLADDING.depth + WALL_GAP, yaw: 0 });
   }
+  hangPhotos(props, layout.level);
   return { props, cords };
 }
 
@@ -178,4 +183,52 @@ function ceoDecor(layout: FloorLayout, props: DecorProp[], cords: Cord[], ceilin
   const z = core.z0 + 1.85;
   props.push({ name: "art_2", x: core.x1 + WALL_GAP, y: 1.95, z, yaw: Math.PI / 2 });
   props.push({ name: "art_2", x: core.x0 - WALL_GAP, y: 1.95, z, yaw: -Math.PI / 2 });
+}
+
+/**
+ * The Meeting floor's styling: the coffee set and a plant on the coffee point's credenza with art
+ * on the white wall above it, low objects on the other credenzas (under S4 they stay below the
+ * screen), books on the coffee tables, a plant or a vase on the side tables, a floor lamp by the
+ * lounge sofa, and art on the outer faces of the side screens' white panels and on the Core.
+ */
+function meetingDecor(layout: FloorLayout, props: DecorProp[]): void {
+  for (const p of layout.furniture) {
+    switch (p.type) {
+      case "credenza":
+        if (p.cell === "coffee") {
+          props.push(on(p, "coffee_set", 0.42, 0, p.height));
+          props.push(on(p, "plant_pot", -0.72, 0, p.height, 0.6));
+        } else if (p.cell === "hall") {
+          props.push(on(p, "books", -0.62, 0, p.height, 0.15));
+          props.push(on(p, "vase_brass", 0.64, 0, p.height));
+        } else if (p.cell === "foyer") {
+          props.push(on(p, "vase_1", -0.66, 0, p.height, 0.4));
+          props.push(on(p, "books", 0.6, 0, p.height, 0.2));
+        } else {
+          props.push(on(p, "plant_pot", 0, 0, p.height, 0.3));
+        }
+        break;
+      case "sideTable":
+        props.push(on(p, p.cell === "foyer" ? "plant_pot" : "vase_2", 0, 0, p.height));
+        break;
+      case "coffeeTable":
+        props.push(on(p, "books", 0, 0, p.height, 0.3));
+        break;
+      case "leatherSofa":
+        props.push(on(p, "floor_lamp", 1.32, 0.1, 0));
+        break;
+    }
+  }
+  const face = HALL_SIDE_X - FEATURE_T / 2;
+  const out = HALL_SIDE_X + FEATURE_T / 2;
+  // Over the coffee point, on the white wall at the hall's front corner.
+  props.push({ name: "art_1", x: -face + WALL_GAP, y: 1.15, z: 14.0, yaw: Math.PI / 2 });
+  // The outer faces of the side screens' white panels: toward the huddle corner and the lounge.
+  props.push({ name: "art_1", x: out + WALL_GAP, y: 0.95, z: TABLE.z, yaw: Math.PI / 2 });
+  props.push({ name: "art_1", x: -out - WALL_GAP, y: 0.95, z: TABLE.z, yaw: -Math.PI / 2 });
+  // Art on both side faces of the Core, as on the office floors.
+  const { core } = liftFrame(layout.level);
+  const sideZ = (core.z0 + core.z1) / 2;
+  props.push({ name: "art_2", x: core.x1 + WALL_GAP, y: 1.5, z: sideZ, yaw: Math.PI / 2 });
+  props.push({ name: "art_2", x: core.x0 - WALL_GAP, y: 1.5, z: sideZ, yaw: -Math.PI / 2 });
 }

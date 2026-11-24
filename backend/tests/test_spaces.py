@@ -132,6 +132,51 @@ def test_screen_choices_and_removal(svc) -> None:
     assert [e["type"] for e in events[-2:]] == ["space.screens", "space.removed"]
 
 
+def test_spaces_whose_owner_is_gone_are_removed(tmp_path: Path) -> None:
+    """At start, spaces of agents and teams that are gone are cleared (teams never survive a
+    restart); a department's space goes when the department is removed, and not before."""
+    from types import SimpleNamespace
+
+    from fastapi import FastAPI
+
+    from polly_backend.spaces import wiring
+
+    old = SpaceService(SpaceStore(tmp_path), lambda e: None)
+    for space_id, kind in (
+        ("agent-ava", "agent"),
+        ("agent-gone", "agent"),
+        ("team-1a2b3c4d", "group"),
+        ("dept-5e6f7a8b", "group"),
+    ):
+        old.write(space_id, kind, "<p>x</p>", by="agent-ava")
+    old.choose("hq:L1-S1", "agent-gone")
+
+    events: list[dict] = []
+    manager = SimpleNamespace(
+        store=SimpleNamespace(root=str(tmp_path)),
+        hub=SimpleNamespace(publish=events.append),
+        agents={"agent-ava": object()},
+        mcp_providers=[],
+        auto_approvers=[],
+        preamble_parts=[],
+        removal_listeners=[],
+    )
+    departments = SimpleNamespace(removal_listeners=[])
+    svc = wiring.install(FastAPI(), lambda: None, manager, departments=departments)
+    assert [m.id for m in svc.list()] == ["dept-5e6f7a8b", "agent-ava"]
+    assert svc.screens() == {}
+
+    for listener in departments.removal_listeners:
+        listener("dept-5e6f7a8b")
+    assert [m.id for m in svc.list()] == ["agent-ava"]
+    assert {"type": "space.removed", "id": "dept-5e6f7a8b"} in events
+
+    # With no agents loaded (a store that failed to load), no agent's space is judged gone.
+    manager.agents = {}
+    wiring.install(FastAPI(), lambda: None, manager)
+    assert [m.id for m in svc.list()] == ["agent-ava"]
+
+
 def test_tools_reach_only_the_callers_space_and_its_team(svc) -> None:
     service, _ = svc
     loner = agent("agent-solo")

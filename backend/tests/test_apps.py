@@ -790,3 +790,29 @@ def test_a_large_result_is_cut_and_says_so(tmp_path: Path) -> None:
         assert "was cut" not in small.text
 
     run(scenario())
+
+
+def test_a_meeting_session_reads_only_from_the_apps_it_was_given(tmp_path: Path) -> None:
+    """A limited session (a meeting agent's): reads run with the agent's grant, anything else is
+    refused without asking, and apps the host did not attach are out of reach."""
+    from polly_backend.apps.tools import AppTools, Limit
+
+    async def scenario() -> None:
+        w = World(tmp_path)
+        w.grants.add(TEAM, "gmail", "write", "project")
+        tools = AppTools(w.gate, w.connections, w.provider, w.grants, w.staff)
+        limit = Limit(frozenset({"gmail"}), read_only=True)
+        read = await tools.call("mia", "app_run", {"app": "gmail", "action": "GMAIL_FETCH_EMAILS", "args": {}}, limit)
+        assert read["ok"] is True
+        draft = await tools.call("mia", "app_run", {"app": "gmail", "action": "GMAIL_CREATE_EMAIL_DRAFT", "args": {}}, limit)
+        send = await tools.call("mia", "app_run", {"app": "gmail", "action": "GMAIL_SEND_EMAIL", "args": SEND}, limit)
+        assert draft["ok"] is False and "only read" in draft["text"]
+        assert send["ok"] is False and w.of("approval.requested") == [] and w.gate.waiting == {}
+        other = await tools.call("mia", "app_run", {"app": "notion", "action": "NOTION_SEARCH_NOTION_PAGE", "args": {}}, limit)
+        assert other["ok"] is False and "not given to you" in other["text"]
+        listed = await tools.call("mia", "app_list", {}, limit)
+        assert '"gmail"' in listed["text"] and '"notion"' not in listed["text"] and "read only" in listed["text"]
+        # The same agent outside the meeting is unchanged: its write grant covers the draft.
+        assert (await tools.call("mia", "app_run", {"app": "gmail", "action": "GMAIL_CREATE_EMAIL_DRAFT", "args": {}}))["ok"] is True
+
+    run(scenario())

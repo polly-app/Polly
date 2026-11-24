@@ -14,6 +14,15 @@ import { setInteriorTextureRenderer } from "./interiorTextures";
 import { RUG_TYPES, rugGeometry, rugMaterial } from "./rugs";
 import { SURFACES, surfaceMaterial } from "./surfaces";
 import type { Theme } from "./themes";
+import { discWarmMaterials } from "../meeting/discMaterials";
+import { SCREEN_HOLE } from "../worldScreen/hole";
+
+/**
+ * Kept for the session, never disposed: disposing the last material of a program deletes the
+ * program, and the next transparent unlit material shown (a tablet's indicator, a camera disc's
+ * shade) compiled it again in the middle of a ride.
+ */
+const SHADE = new MeshBasicMaterial({ transparent: true, depthWrite: false, toneMapped: false });
 
 export async function prewarmInterior(gl: WebGLRenderer, scene: Scene, camera: Camera, theme: Theme): Promise<void> {
   // Interior textures are uploaded as soon as their KTX2 data arrives, not on first sight.
@@ -22,7 +31,6 @@ export async function prewarmInterior(gl: WebGLRenderer, scene: Scene, camera: C
   const group = new Group();
   // Far below the island: compiled, never seen.
   group.position.set(0, -5000, 0);
-  const shade = new MeshBasicMaterial({ transparent: true, depthWrite: false, toneMapped: false });
   const plain = [
     ...BASE_FINISHES.map((f) => floorMaterial(f, theme)),
     ...PATCH_FINISHES.map((f) => patchMaterial(f, theme)),
@@ -32,9 +40,13 @@ export async function prewarmInterior(gl: WebGLRenderer, scene: Scene, camera: C
     themedMaterial(theme, "ceiling"),
     themedMaterial(theme, "liftTrim"),
     glassMaterial(theme),
-    shade,
+    SHADE,
+    // Live screens' hole (the CEO office's dashboard, space screens, meeting boards).
+    SCREEN_HOLE,
     // The shell's baked variants (lightmapped), and their lightmaps uploaded.
     ...bakedMaterialsFor(theme),
+    // The Meeting floor's camera discs (and the camera bubbles' face): kept alive for the session.
+    ...discWarmMaterials(),
   ];
   for (const m of plain) group.add(new Mesh(UNIT_BOX, m));
   const instanced = [
@@ -52,6 +64,5 @@ export async function prewarmInterior(gl: WebGLRenderer, scene: Scene, camera: C
   } finally {
     scene.remove(group);
     for (const m of instanced) m.dispose();
-    shade.dispose();
   }
 }

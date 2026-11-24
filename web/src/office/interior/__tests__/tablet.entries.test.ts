@@ -8,7 +8,7 @@ const upTo = (n: number): number[] => Array.from({ length: n }, (_, i) => i + 1)
 
 // Feature: hq-ceo-office-dollhouse-amenity, Property 7: The tablet lists the floors in order, with the Amenity rule and no badge on special floors
 
-const labels = fc.array(fc.string({ minLength: 1, maxLength: 12 }), { minLength: 28, maxLength: 28 });
+const labels = fc.array(fc.string({ minLength: 1, maxLength: 12 }), { minLength: 29, maxLength: 29 });
 
 const scenario = fc
   .record({
@@ -19,35 +19,36 @@ const scenario = fc
     pick: fc.nat(),
   })
   .map((s) => {
-    const choices = [...Array.from({ length: s.top + 1 }, (_, i) => i), 26, 27];
+    const choices = [...Array.from({ length: s.top + 1 }, (_, i) => i), 26, 27, 28];
     return { ...s, current: choices[s.pick % choices.length] };
   });
 
 describe("tabletEntries", () => {
-  it("lists [27, 26 when listed, top .. 1, 0] with one current entry and no badge on special floors", () => {
+  it("lists [27, 26 when listed, 28, top .. 1, 0] with one current entry and no badge on special floors", () => {
     fc.assert(
       fc.property(scenario, ({ top, badges, amenity, labels: names, current }) => {
         const entries = tabletEntries(upTo(top), badges, current, (l) => names[l], amenity);
         const listed26 = amenity || current === 26;
-        const expected = [27, ...(listed26 ? [26] : []), ...Array.from({ length: top + 1 }, (_, i) => top - i)];
+        const expected = [27, ...(listed26 ? [26] : []), 28, ...Array.from({ length: top + 1 }, (_, i) => top - i)];
         expect(entries.map((e) => e.level)).toEqual(expected);
         expect(entries.filter((e) => e.current).map((e) => e.level)).toEqual([current]);
         for (const e of entries) {
           expect(e.label).toBe(names[e.level]);
           // The special floors are not numbered: their name only.
-          if (e.level === 26 || e.level === 27) expect(e.name).not.toContain("Floor");
+          if (e.level === 26 || e.level === 27 || e.level === 28) expect(e.name).not.toContain("Floor");
           else expect(e.name).toContain(`Floor ${e.level}`);
           expect(e.name).toContain(names[e.level]);
           expect(e.name.includes("current floor")).toBe(e.current);
           if (e.level === 26) expect(e.name).toContain("key F");
           if (e.level === 27) expect(e.name).toContain("key P");
+          if (e.level === 28) expect(e.name).toContain("key M");
           // New: only office floors 1..top that carry a badge.
           const shouldBeNew = e.level >= 1 && e.level <= top && badges.includes(e.level);
           expect(e.isNew).toBe(shouldBeNew);
           expect(e.name.includes(", new")).toBe(shouldBeNew);
-          if (e.level === 26 || e.level === 27) expect(e.isNew).toBe(false);
-          // Keys: P, F, the digit for 0..9, nothing for 10..25.
-          const key = e.level === 27 ? "P" : e.level === 26 ? "F" : e.level <= 9 ? String(e.level) : null;
+          if (e.level === 26 || e.level === 27 || e.level === 28) expect(e.isNew).toBe(false);
+          // Keys: P, F, M, the digit for 0..9, nothing for 10..25.
+          const key = e.level === 27 ? "P" : e.level === 26 ? "F" : e.level === 28 ? "M" : e.level <= 9 ? String(e.level) : null;
           expect(e.key).toBe(key);
         }
       }),

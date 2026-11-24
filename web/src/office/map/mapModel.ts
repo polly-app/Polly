@@ -66,7 +66,7 @@ export type MapAgent = {
 /** Where a body is inside the HQ: the level and HQ-local metres. */
 export type Seat = { level: number; x: number; z: number };
 
-export type FloorKind = "lobby" | "office" | "amenity" | "chief";
+export type FloorKind = "lobby" | "office" | "amenity" | "meeting" | "chief";
 export type FloorInput = { level: number; label: string; kind: FloorKind; /** Half the plate's width, metres. */ half: number };
 export type TeamInput = { id: string; name: string; floor: number; memberIds: readonly string[] };
 export type Ask = { agentId: string; title: string; createdAt: number };
@@ -211,7 +211,7 @@ export function spread(
 
 // --- The model -------------------------------------------------------------------------------
 
-const KIND_ORDER: Record<FloorKind, number> = { chief: 0, amenity: 1, office: 2, lobby: 3 };
+const KIND_ORDER: Record<FloorKind, number> = { chief: 0, amenity: 1, meeting: 2, office: 3, lobby: 4 };
 
 /** Why a dot cannot be walked to, or null when it can. */
 export function unreachable(agent: Pick<MapAgent, "name" | "state" | "task">, seat: Seat | undefined, away = false): string | null {

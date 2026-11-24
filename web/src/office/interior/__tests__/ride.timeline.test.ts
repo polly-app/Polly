@@ -1,6 +1,7 @@
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { RIDE, ridePath, rideSample, tickTimes } from "../ride";
+import { levelRank } from "../specialFloors";
 import { entryLevels } from "../tabletEntries";
 
 /** Office floors 1 to `n`, as the desk store reports them. */
@@ -63,11 +64,11 @@ describe("ridePath", () => {
   });
 
   it("skips the vacant levels between the office floors and the special floors", () => {
-    const list = entryLevels(upTo(3), true, 0); // [27, 26, 3, 2, 1, 0]
-    expect(list).toEqual([27, 26, 3, 2, 1, 0]);
-    expect(ridePath(list, 0, 27)).toEqual([1, 2, 3, 26, 27]);
-    expect(ridePath(list, 27, 2)).toEqual([26, 3, 2]);
-    expect(ridePath(entryLevels(upTo(3), false, 0), 0, 27)).toEqual([1, 2, 3, 27]);
+    const list = entryLevels(upTo(3), true, 0); // [27, 26, 28, 3, 2, 1, 0]
+    expect(list).toEqual([27, 26, 28, 3, 2, 1, 0]);
+    expect(ridePath(list, 0, 27, levelRank)).toEqual([1, 2, 3, 28, 26, 27]);
+    expect(ridePath(list, 27, 2, levelRank)).toEqual([26, 28, 3, 2]);
+    expect(ridePath(entryLevels(upTo(3), false, 0), 0, 27, levelRank)).toEqual([1, 2, 3, 28, 27]);
   });
 });
 

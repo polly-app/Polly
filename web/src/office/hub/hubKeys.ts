@@ -16,6 +16,11 @@ export type HubKeyInput = {
   /** An agent's chat is open over the People tab. */
   chatOpen: boolean;
   nearDesk: boolean;
+  /**
+   * Seated at a meeting table (spec meeting-agent-voice): T is hold-to-ask there (meeting/seatKeys.ts),
+   * so the talk toggle never fires.
+   */
+  inMeetingSeat?: boolean;
 };
 
 export type HubKeyAction =
@@ -33,8 +38,11 @@ export function hubKey(i: HubKeyInput): { handled: boolean; action: HubKeyAction
   const none = { handled: false, action: null };
   const act = (action: HubKeyAction) => ({ handled: true, action });
   if (i.modified) return none;
-  const digit = /^Digit([1-9])$/.exec(i.code);
-  if (i.alt) return i.open && digit ? act({ kind: "tab", tab: HUB_TABS[Number(digit[1]) - 1] }) : none;
+  const digit = /^Digit([0-9])$/.exec(i.code);
+  // 1 to 9 are the first nine tabs, 0 the tenth.
+  const tabAt = (d: string): HubTab => HUB_TABS[(Number(d) + 9) % 10];
+  if (i.alt) return i.open && digit ? act({ kind: "tab", tab: tabAt(digit[1]) }) : none;
+  if (i.code === "KeyT" && i.inMeetingSeat) return none;
 
   if (!i.open) {
     if (i.editable) return none;
@@ -62,6 +70,6 @@ export function hubKey(i: HubKeyInput): { handled: boolean; action: HubKeyAction
 
   if (i.editable) return none;
   if (i.code === "KeyT") return act({ kind: "talk" });
-  if (digit) return act({ kind: "tab", tab: HUB_TABS[Number(digit[1]) - 1] });
+  if (digit) return act({ kind: "tab", tab: tabAt(digit[1]) });
   return none;
 }

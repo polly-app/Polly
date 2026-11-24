@@ -3,7 +3,9 @@ import { BoxGeometry, PlaneGeometry } from "three";
 import { ATLAS, BAKE_THEMES, BAKE_TYPES, bakedShell, bakeTypeFor, DOOR_TOP } from "../bake/bakeScene";
 import { MANIFEST } from "../bake/lightmaps";
 import { PAD, unwrap } from "../bake/unwrap";
+import { HQ_SEED_DEFAULT } from "../dimensions";
 import { insideOctagon } from "../geom";
+import { layoutFor } from "../layouts";
 import { liftFrame } from "../liftFrame";
 import { plateFor } from "../specialFloors";
 
@@ -90,10 +92,13 @@ describe("baked shells", () => {
       const plate = plateFor(shell.level);
       const core = liftFrame(shell.level).core;
       expect(shell.fixtures.emitters.length).toBeGreaterThan(10);
+      // The Meeting floor's slat screens carry a hidden uplight on their head rails.
+      const slatTops = (layoutFor(shell.level, HQ_SEED_DEFAULT).features ?? []).filter((f) => f.finish === "slats");
+      const onSlats = (x: number, y: number, z: number) => slatTops.some((f) => Math.abs(y - f.y1) < 0.05 && x >= f.rect.x0 && x <= f.rect.x1 && z >= f.rect.z0 && z <= f.rect.z1);
       for (const e of shell.fixtures.emitters) {
         const [x, y, z] = e.at;
         expect(y).toBeLessThan(shell.height);
-        expect(y).toBeGreaterThan(shell.height - 0.5);
+        if (!onSlats(x, y, z)) expect(y).toBeGreaterThan(shell.height - 0.5);
         expect(insideOctagon(x, z, 0.3, plate)).toBe(true);
         const inCore = x > core.x0 + 0.01 && x < core.x1 - 0.01 && z > core.z0 + 0.01 && z < core.z1 - 0.01;
         expect(inCore, JSON.stringify(e)).toBe(false);
@@ -106,6 +111,8 @@ describe("baked shells", () => {
     for (let l = 1; l <= 25; l++) expect(bakeTypeFor(l)).toBe("office");
     expect(bakeTypeFor(26)).toBe("amenity");
     expect(bakeTypeFor(27)).toBe("ceo");
+    expect(bakeTypeFor(28)).toBe("meeting");
+    expect(bakeTypeFor(29)).toBe("office");
   });
 
   it("uses the lift's door height for the Core cladding", async () => {

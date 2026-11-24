@@ -221,6 +221,8 @@ class AcpSession:
         self._commands: dict[str, str] = {}
         self._turn = 0
         self.prompts_sent = 0
+        # Whether the agent takes images in a prompt (from its initialize answer).
+        self.can_image = False
         # Messages and steps this turn, so a turn that ends with nothing to show can say so.
         self.turn_output = 0
 
@@ -257,13 +259,16 @@ class AcpSession:
                 self._conn, self._proc = conn, proc
                 if proc.stderr is not None:
                     stderr_task = asyncio.create_task(self._read_stderr(proc.stderr))
-                await conn.initialize(
+                init = await conn.initialize(
                     protocol_version=acp.PROTOCOL_VERSION,
                     # No fs or terminal capability: the agent uses its own tools, and asks
                     # permission through `session/request_permission`.
                     client_capabilities=schema.ClientCapabilities(),
                     client_info=schema.Implementation(name="polly", title="Polly", version=__version__),
                 )
+                # What the agent takes in a prompt besides text (meeting-notes: a screen's still).
+                caps = getattr(getattr(init, "agent_capabilities", None), "prompt_capabilities", None)
+                self.can_image = bool(getattr(caps, "image", False))
                 created = await conn.new_session(cwd=str(self.cwd), mcp_servers=list(self.mcp_servers))
                 self._session_id = created.session_id
                 self.options = _read_options(created.config_options, created.modes)
@@ -383,15 +388,22 @@ class AcpSession:
 
     # --- Turns --------------------------------------------------------------------------------
 
-    async def prompt(self, text: str) -> str:
-        """Runs one turn to the end. Returns ACP's stop reason (`end_turn`, `cancelled`, ...)."""
+    async def prompt(self, text: str, images: list[tuple[str, str]] | None = None) -> str:
+        """Runs one turn to the end. Returns ACP's stop reason (`end_turn`, `cancelled`, ...).
+        `images` are (mime type, base64 data), sent after the text when the agent takes images."""
         if not self.alive or self._proc is None:
             raise AgentError(f"{self.harness.name} is not running.")
         self._turn += 1
         self.prompts_sent += 1
         self.turn_output = 0
         call = asyncio.create_task(
-            self._conn.prompt(session_id=self._session_id, prompt=[schema.TextContentBlock(type="text", text=text)])
+            self._conn.prompt(
+                session_id=self._session_id,
+                prompt=[
+                    schema.TextContentBlock(type="text", text=text),
+                    *(schema.ImageContentBlock(type="image", mime_type=m, data=d) for m, d in images or []),
+                ],
+            )
         )
         exited = asyncio.create_task(self._proc.wait())
         try:

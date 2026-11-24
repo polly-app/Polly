@@ -1,11 +1,12 @@
 // The inside of the HQ: the lobby (0), the
-// office floors (1 to 25), the Amenity floor (26) and the CEO office (27). Everything is drawn in
+// office floors (1 to 25, 29 on), the Amenity floor (26), the CEO office (27) and the Meeting floor
+// (28). Everything is drawn in
 // HQ-local coordinates inside one group placed at the tower's base.
 //
 // Each floor is `FloorInterior key={floorKey(level, seed, theme)}`: the shell of its plate, the
 // furniture kit of its layout, its baked contact shadows, the lift, and what only some floors
 // have: the lobby's wordmark, directory and receptionist, the agents of an office floor, the
-// CEO office's Wall_Screen. The special floors have no agents.
+// CEO office's Wall_Screen, the Meeting floor's screens and sign. The special floors have no agents.
 //
 // Outdoors only the lobby is mounted, hidden and warmed, so the walk-in builds nothing. Near the HQ
 // (approach.ts) it is shown, revealed a few materials per frame once it is warmed, so it can be
@@ -54,13 +55,16 @@ import { InteriorAgents } from "./InteriorAgents";
 import { LobbyDecor } from "./LobbyDecor";
 import { FloorShade } from "./FloorShade";
 import { RingPendants } from "./RingPendants";
-import { AMENITY_LEVEL, CEO_LEVEL, isSpecialLevel, plateFor } from "./specialFloors";
+import { AMENITY_LEVEL, CEO_LEVEL, isSpecialLevel, MEETING_LEVEL, plateFor } from "./specialFloors";
 import type { Theme } from "./themes";
 import { useTheme } from "./themeStore";
 import { WallScreen } from "./WallScreen";
 import { Boardroom } from "../voice/Boardroom";
 import { TeamFloorExtras } from "../teams/TeamFloorExtras";
 import { SpaceScreens } from "../spaces/screens/SpaceScreens";
+import { MeetingScreens } from "../meeting/screens/MeetingScreens";
+import { MeetingAgent } from "../meeting/MeetingAgent";
+import { MeetingSign } from "../meeting/MeetingSign";
 
 /** Name of the group that holds the interior (the dev panel counts its draw calls). */
 export const INTERIOR_ROOT = "hq-interior";
@@ -210,6 +214,9 @@ function FloorInterior({ level, seed, theme, dollhouse, shown, seenFromOutside =
       <RingPendants layout={layout} theme={theme} dollhouse={dollhouse} />
       {hq && level === CEO_LEVEL && <WallScreen layout={layout} theme={theme} />}
       {hq && level === CEO_LEVEL && <Boardroom />}
+      {hq && level === MEETING_LEVEL && <MeetingScreens layout={layout} theme={theme} />}
+      {hq && level === MEETING_LEVEL && <MeetingSign level={level} theme={theme} />}
+      {hq && level === MEETING_LEVEL && <MeetingAgent layout={layout} />}
       {hq && level >= 1 && !isSpecialLevel(level) && <TeamFloorExtras layout={layout} theme={theme} />}
       {hq && level === 0 && visible && <Directory layout={layout} theme={theme} />}
       <Lift level={level} theme={theme} shown={shown} dollhouse={dollhouse} />

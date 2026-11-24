@@ -33,7 +33,8 @@ class Wire(BaseModel):
 
 class Desk(Wire):
     # Floor level and the 0-based index of the desk on that floor. Office floors are 1 and up,
-    # past 26 and 27 (see `floors.py`); 27 is the top-floor office, where the Chief of Staff sits.
+    # past the named floors 26, 27 and 28 (see `floors.py`); 27 is the top-floor office, where
+    # the Chief of Staff sits.
     level: int = Field(ge=1)
     index: int = Field(ge=0)
 

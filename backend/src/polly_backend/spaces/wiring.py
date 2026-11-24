@@ -14,11 +14,15 @@ from fastapi import FastAPI
 from ..agents.manager import AgentManager
 from ..agents.models import AgentRecord, Approval
 from . import mcp_server, routes
+from .models import SpaceMeta
 from .service import SpaceService
 from .store import SpaceStore
 from .tools import preamble
 
 service: SpaceService | None = None
+
+# Team ids are `team-<hex>` (teams/models.py); departments' are not.
+TEAM_PREFIX = "team-"
 
 
 def mcp_config(agent_id: str, token: str, base_url: str | None = None) -> dict:
@@ -62,8 +66,14 @@ def _auto_approve(record: AgentRecord, approval: Approval) -> str | None:
 
 
 def install(
-    app: FastAPI, require_token: Callable[..., None], manager: AgentManager, token: str = ""
+    app: FastAPI,
+    require_token: Callable[..., None],
+    manager: AgentManager,
+    token: str = "",
+    departments: Any = None,
 ) -> SpaceService:
+    """`departments` is the department service, when there is one: a removed department's
+    shared space goes with it."""
     global service
     svc = service = SpaceService(SpaceStore(Path(manager.store.root)), manager.hub.publish)
 
@@ -76,4 +86,18 @@ def install(
     manager.auto_approvers.append(_auto_approve)
     manager.preamble_parts.append(preamble)
     manager.removal_listeners.append(svc.remove)
+    if departments is not None:
+        departments.removal_listeners.append(svc.remove)
+    svc.prune(lambda meta: _owner_here(manager, meta))
     return svc
+
+
+def _owner_here(manager: AgentManager, meta: SpaceMeta) -> bool:
+    """Whether a space's owner is still in the office when the backend starts. Teams live in
+    memory, so a team's space and its members' spaces never outlive a restart (their agents are
+    dropped without a removal). A department's space goes only when the department is removed.
+    With no agents loaded at all nothing is judged gone, so a store that failed to load cannot
+    take every space with it."""
+    if meta.kind == "agent":
+        return not manager.agents or meta.owner_id in manager.agents
+    return not meta.owner_id.startswith(TEAM_PREFIX)

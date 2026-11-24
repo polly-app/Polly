@@ -86,6 +86,8 @@ export function TalkDirector() {
   const outClock = useRef<{ seq: number; t: number } | null>(null);
   const locked = useRef(false);
   const clock = useRef(0);
+  /** The body is held by this scene (other scenes, the meeting table, hold it too). */
+  const held = useRef(false);
 
   // The tablet beside the person went down (Esc, Tab, a button elsewhere opened the full
   // screen): the conversation ends with it.
@@ -127,7 +129,8 @@ export function TalkDirector() {
       talkStore.reset();
       dip.current = null;
       body.current = { mode: "free" };
-      playerControl.puppet = null;
+      if (held.current) playerControl.puppet = null;
+      held.current = false;
       stage.desk = false;
       fade.current = 0;
       talkFade.set(0);
@@ -216,9 +219,11 @@ export function TalkDirector() {
     const nb = body.current;
     if (nb.mode === "seated") {
       playerControl.puppet = seatPuppet(nb.level, nb.seat, 1, "sit");
+      held.current = true;
     } else if (nb.mode === "rising") {
       nb.t += dt;
       const u = Math.min(nb.t / SEAT_TIME, 1);
+      held.current = true;
       if (u < 1) playerControl.puppet = seatPuppet(nb.level, nb.seat, 1 - u, "idle");
       else {
         // Up: a short step out to a point the body may stand on.
@@ -235,13 +240,16 @@ export function TalkDirector() {
         if (k >= 1) {
           body.current = { mode: "free" };
           playerControl.puppet = null;
+          held.current = false;
           if (nb.seat === CEO_CHAIR && !talkStore.get().desk) stage.desk = false;
           if (talkStore.get().phase === "out") talkStore.done();
           if (modeStore.get() === "explore" && !hubUi.get().open) armMouseLook();
         }
       }
-    } else if (playerControl.puppet && !staged) {
+    } else if (held.current && !staged) {
+      // Only a hold of this scene's own: the meeting table (office/meeting) holds the body too.
       playerControl.puppet = null;
+      held.current = false;
     }
 
     // Input stays with the scene while anything is staged.

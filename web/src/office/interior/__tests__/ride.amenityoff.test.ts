@@ -29,7 +29,7 @@ describe("a ride to the Amenity floor when the setting turns off", () => {
   it("completes, and a new ride to it is then refused from elsewhere", () => {
     expect(interiorStore.startRide(26)).toBe(true);
     const started = interiorStore.get().ride!;
-    expect(started.path).toEqual([4, 5, 26]);
+    expect(started.path).toEqual([4, 5, 28, 26]);
 
     amenityStore.set(false); // turned off mid-ride
     expect(interiorStore.get().ride).toBe(started); // the ride and its path are untouched
@@ -52,13 +52,13 @@ describe("a ride to the Amenity floor when the setting turns off", () => {
   it("skips the Amenity floor on a ride to the CEO office while the setting is off", () => {
     amenityStore.set(false);
     expect(interiorStore.startRide(27)).toBe(true);
-    expect(interiorStore.get().ride!.path).toEqual([4, 5, 27]);
+    expect(interiorStore.get().ride!.path).toEqual([4, 5, 28, 27]);
     amenityStore.set(true);
   });
 
   it("refuses rides to the current level, to unknown levels, and while a ride runs", () => {
     expect(interiorStore.startRide(3)).toBe(false);
-    expect(interiorStore.startRide(28)).toBe(false);
+    expect(interiorStore.startRide(29)).toBe(false);
     expect(interiorStore.startRide(-1)).toBe(false);
     expect(interiorStore.startRide(2.5)).toBe(false);
     expect(interiorStore.startRide(1)).toBe(true);

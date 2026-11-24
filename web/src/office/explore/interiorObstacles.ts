@@ -188,6 +188,13 @@ export function onInteriorFloor(layout: FloorLayout, x: number, z: number): bool
 }
 
 /**
+ * Blockers other features put up for a while, in world coordinates, on the floor the player is on
+ * (the meeting hall's doorways for someone not invited, office/meeting/hallGate.ts). Empty
+ * almost always; the owner clears it.
+ */
+export const extraObstacles: Obstacle[] = [];
+
+/**
  * The movement controller's view of the HQ interior while Interior_Active: walls and blockers
  * as slide obstacles at Body_Radius, a flat floor.
  */
@@ -203,7 +210,8 @@ export const interiorSlideWorld: World = {
     return floor - entranceDrop(currentBuilding(), worldToLocal(x, z)[1]);
   },
   obstacles(x, _y, z, range) {
-    return obstaclesNear(interiorObstacles(layoutFor(interiorSession.level, interiorSession.seed)), x, z, range);
+    const near = obstaclesNear(interiorObstacles(layoutFor(interiorSession.level, interiorSession.seed)), x, z, range);
+    return extraObstacles.length ? near.concat(obstaclesNear(extraObstacles, x, z, range)) : near;
   },
   radius: BODY_RADIUS,
 };

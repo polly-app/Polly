@@ -129,6 +129,19 @@ class FakeAgent(acp.Agent):
     async def prompt(self, session_id: str, prompt: Any, **kwargs: Any) -> schema.PromptResponse:
         text = " ".join(getattr(block, "text", "") for block in prompt)
         said = text.rsplit("The user says:", 1)[-1].strip()
+        if "Write the meeting notes now" in text:
+            # meeting-notes: the end's notes turn ("notes slow" in the transcript: too late).
+            if "notes slow" in text:
+                await asyncio.sleep(5)
+            people = text.split("Who came: ", 1)[-1].split(".", 1)[0]
+            await self._say(
+                session_id,
+                f"Here are the notes.\n\n## Summary\nWe met with {people} and agreed the launch.\n\n## Decisions\n- Launch on the 12th\n\n"
+                "## Action items\n- [ ] Theo: Send the budget (Friday)\n- [ ] Maya: Book the review\n",
+            )
+            return schema.PromptResponse(stop_reason="end_turn")
+        if "Ask from " in text:
+            return await self._meeting(session_id, text)
         if said == "how to answer":
             # What the agent was told about answering, in this prompt: the first line of the block.
             marks = ("- Write for", "- The user is technical", "- Keep replies", "- Make replies", "- Give full")
@@ -215,6 +228,58 @@ class FakeAgent(acp.Agent):
             await self._say(
                 session_id, "Hello, boss. " + ("instructed" if "Chief of Staff" in text else "")
             )
+        return schema.PromptResponse(stop_reason="end_turn")
+
+
+    async def _meeting(self, session_id: str, text: str) -> schema.PromptResponse:
+        """A meeting session's turn (the last "Ask from NAME:" in the prompt):
+
+        - "slow ..."        waits a moment, then answers (to try the queue)
+        - "show prompt"     answers with the whole prompt it was given
+        - "edit PATH"       asks permission for an edit, says whether it was allowed
+        - "run"             asks permission for a shell command
+        - "read PATH"       asks permission to read a file
+        - "board N"         puts a small board on screen N with the meeting tools
+        - anything else     "Answer: ..."
+        """
+        ask = text[text.rfind("Ask from ") :].split(":", 1)[1].strip()
+
+        async def permission(kind: str, title: str, path: str | None) -> str:
+            answer = await self.conn.request_permission(
+                session_id=session_id,
+                tool_call=schema.ToolCallUpdate(
+                    tool_call_id=f"p-{kind}",
+                    title=title,
+                    kind=kind,
+                    locations=[schema.ToolCallLocation(path=path)] if path else None,
+                    raw_input={"path": path} if path else {"command": "ls"},
+                ),
+                options=[
+                    schema.PermissionOption(option_id="yes", name="Allow", kind="allow_once"),
+                    schema.PermissionOption(option_id="no", name="Deny", kind="reject_once"),
+                ],
+            )
+            chosen = getattr(answer.outcome, "option_id", None)
+            return "allowed" if chosen == "yes" else "refused" if chosen == "no" else "cancelled"
+
+        if ask.startswith("slow"):
+            await asyncio.sleep(1.5)
+            await self._say(session_id, f"Answer: {ask}")
+        elif ask == "show prompt":
+            await self._say(session_id, text)
+        elif ask.startswith("edit "):
+            await self._say(session_id, "edit " + await permission("edit", "Edit a file", ask[5:].strip()))
+        elif ask == "run":
+            await self._say(session_id, "run " + await permission("execute", "Run ls", None))
+        elif ask.startswith("read "):
+            await self._say(session_id, "read " + await permission("read", "Read a file", ask[5:].strip()))
+        elif ask.startswith("board") and self.mcp is not None:
+            n = int(ask.split()[1]) if len(ask.split()) > 1 else 2
+            html = '<div class="board" data-board="timeline"><header class="board-head"><h1>Plan</h1><p>Step by step.</p></header><b data-stat="Steps">3</b></div>'
+            result = await self.mcp.call("put_board", {"screen": n, "title": "Plan", "html": html})
+            await self._say(session_id, f"Board {result['boardId'] if isinstance(result, dict) else result}")
+        else:
+            await self._say(session_id, f"Answer: {ask}")
         return schema.PromptResponse(stop_reason="end_turn")
 
 

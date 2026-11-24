@@ -36,9 +36,18 @@ export const STUDIO_SPACE_SCREENS = 1;
  * A screen hung on a wall's face: `face` is the point on the face behind the screen's centre,
  * `dir` the unit axis direction it faces (out of the wall, one of +-x, +-z), `y` its centre's
  * height. Returns the screen (without its id) and its bezel, a `display` feature for the shell.
+ * `margin` is the black glass round the picture (the Meeting floor's frameless screens keep only
+ * a thin dark edge).
  */
-export function hangScreen(face: { x: number; z: number }, dir: [number, number], w: number, h: number, y: number): { screen: Omit<SpaceScreen, "id">; bezel: Feature } {
-  const { margin, depth, standOff } = SCREEN_BEZEL;
+export function hangScreen(
+  face: { x: number; z: number },
+  dir: [number, number],
+  w: number,
+  h: number,
+  y: number,
+  margin: number = SCREEN_BEZEL.margin,
+): { screen: Omit<SpaceScreen, "id">; bezel: Feature } {
+  const { depth, standOff } = SCREEN_BEZEL;
   const facesX = Math.abs(dir[0]) > Math.abs(dir[1]);
   const s = Math.sign(facesX ? dir[0] : dir[1]);
   const a = facesX ? face.x : face.z;

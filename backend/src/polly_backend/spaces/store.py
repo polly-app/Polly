@@ -17,9 +17,18 @@ import tempfile
 from pathlib import Path
 from typing import Any
 
+from ..floors import NAMED_LEVELS
 from .models import VERSIONS_KEPT, SpaceMeta
 
 _SAFE = re.compile(r"^[A-Za-z0-9_-]{1,80}$")
+_HQ_SCREEN = re.compile(r"^hq:L(\d+)-S\d+$")
+
+
+def _named_floor_screen(key: str) -> bool:
+    """A screen key such as `hq:L28-S1` on one of the HQ's named floors, which have no space
+    screens."""
+    m = _HQ_SCREEN.match(key)
+    return m is not None and int(m.group(1)) in NAMED_LEVELS
 
 
 def safe_id(space_id: str) -> bool:
@@ -113,7 +122,13 @@ class SpaceStore:
         raw = _read_json(self.root / "screens.json")
         if not isinstance(raw, dict):
             return {}
-        return {str(k): str(v) for k, v in raw.items() if isinstance(v, str)}
+        screens = {str(k): str(v) for k, v in raw.items() if isinstance(v, str)}
+        # A choice saved for a space screen of an HQ level that is now a named floor (the
+        # Meeting floor, 28, was an office floor with two space screens) is dropped, once.
+        kept = {k: v for k, v in screens.items() if not _named_floor_screen(k)}
+        if len(kept) != len(screens):
+            self.save_screens(kept)
+        return kept
 
     def save_screens(self, screens: dict[str, str]) -> None:
         _write(self.root / "screens.json", json.dumps(screens, indent=2, sort_keys=True))

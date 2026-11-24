@@ -31,9 +31,42 @@ def test_office_levels_skip_the_named_floors_and_have_no_top() -> None:
     levels = floors.office_levels()
     first = [next(levels) for _ in range(30)]
     assert first[:25] == list(range(1, 26))
-    assert first[25:] == [28, 29, 30, 31, 32]
-    assert floors.lowest_free(range(1, 26)) == 28
+    assert first[25:] == [29, 30, 31, 32, 33]
+    assert floors.lowest_free(range(1, 26)) == 29
     assert not floors.is_office_level(26) and not floors.is_office_level(27)
+    # Level 28 is the Meeting floor: named, never an office level.
+    assert floors.MEETING_LEVEL == 28 and 28 in floors.NAMED_LEVELS
+    assert not floors.is_office_level(28)
+    assert floors.lowest_free([1, 2, 3], 28) == 29
+
+
+def test_groups_saved_on_a_named_floor_move_to_the_lowest_free_level() -> None:
+    moved = floors.move_off_named({"open": 1, "a": 28, "b": 2, "c": 28}, {"a": 2, "c": 2})
+    # Level 2 is taken, so the first group on 28 gets 3 and the next 4; the others stay.
+    assert moved == {"a": 3, "c": 4}
+    assert floors.move_off_named({"x": 5}) == {}
+
+
+def test_agents_saved_on_the_meeting_floor_move_off_it_on_load(tmp_path: Path) -> None:
+    store = StaffStore(tmp_path)
+    manager = AgentManager(EngineHub(), store)
+    manager.create(CreateAgent(name="Solo", harness="x", desk=Desk(level=1, index=0)))
+    manager.create(
+        CreateAgent(name="Lead", harness="x", team_id="team-1", desk=Desk(level=28, index=0))
+    )
+    manager.create(
+        CreateAgent(name="Mem", harness="x", team_id="team-1", desk=Desk(level=28, index=3))
+    )
+    manager.create(CreateAgent(name="Open", harness="x", desk=Desk(level=28, index=5)))
+    # Saved as an older office had it, then loaded again.
+    loaded = AgentManager(EngineHub(), store)
+    desks = {r.name: (r.desk.level, r.desk.index) for r in loaded.all()}
+    # The Open office agents on 28 take level 2 (the lowest free from 1), the team the next free
+    # level from 2; the desk index stays.
+    assert desks == {"Solo": (1, 0), "Open": (2, 5), "Lead": (3, 0), "Mem": (3, 3)}
+    # The move was saved.
+    again = AgentManager(EngineHub(), store)
+    assert {r.name: r.desk.level for r in again.all()} == {"Solo": 1, "Open": 2, "Lead": 3, "Mem": 3}
 
 
 def test_single_agents_fill_open_office_floors_and_skip_team_floors(tmp_path: Path) -> None:

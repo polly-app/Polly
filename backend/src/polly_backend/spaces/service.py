@@ -167,6 +167,13 @@ class SpaceService:
         self.publish({"type": "space.removed", "id": space_id})
         return True
 
+    def prune(self, keep: Callable[[SpaceMeta], bool]) -> list[str]:
+        """Removes the spaces whose owner is gone (`keep` says False). Returns their ids."""
+        gone = [m.id for m in self.list() if not keep(m)]
+        for space_id in gone:
+            self.remove(space_id)
+        return gone
+
     # --- The space screens ---------------------------------------------------------------------
 
     def screens(self) -> dict[str, str]:

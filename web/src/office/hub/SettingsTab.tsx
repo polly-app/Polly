@@ -36,9 +36,10 @@ type Status = { word: string; tone: Tone; ready: boolean };
 const KEYS: [string[], string][] = [
   [["Tab"], "Open and close the tablet"],
   [["Esc"], "Close"],
-  [["1", "to", "9"], "Switch tabs"],
-  [["⌥", "1", "to", "9"], "Switch tabs while typing"],
-  [["T"], "Talk"],
+  [["0", "to", "9"], "Switch tabs"],
+  [["⌥", "0", "to", "9"], "Switch tabs while typing"],
+  [["T"], "Talk to the agent nearby or the Chief"],
+  [["Hold", "T"], "Ask the meeting's agent out loud, while seated"],
   [["G"], "Go to who needs you next"],
   [["M"], "Map"],
 ];
@@ -433,9 +434,9 @@ export function SettingsTab() {
                     <span>{what}</span>
                     <span className="set-keys-caps">
                       {keys.map((k, i) =>
-                        k === "to" ? (
+                        k === "to" || k === "Hold" ? (
                           <span key={i} className="set-keys-to">
-                            to
+                            {k === "to" ? "to" : "hold"}
                           </span>
                         ) : (
                           <kbd key={i} className="hub-kbd">

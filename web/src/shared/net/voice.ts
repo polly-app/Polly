@@ -5,12 +5,18 @@
 // - `lk-ticket`: the client asks, the room answers with a single-use ticket (60 s). The client
 //   trades it at `POST /livekit/token` for a LiveKit token, so a token always belongs to someone
 //   connected to the office right now.
-// - `screen-claim` / `screen-release`: the share lock. The room answers every change with a
-//   `screen` broadcast naming the holder (or null), and sends it to each person who joins.
+// - `screen-claim` / `screen-release`: the share lock. With no `screen` they are the boardroom's:
+//   the room answers every change with a `screen` broadcast naming the holder (or null), and sends
+//   it to each person who joins. With `screen` 1 to 4 (spec meeting-screens) they name a Meeting
+//   floor screen, and the answer is the meeting's view (`meeting`, `shared/net/meeting.ts`). From
+//   someone in a meeting in the hall, a claim with no screen goes to the meeting too (Screen 1,
+//   else the first screen with no share), so old clients and the boardroom are unchanged.
 
 export type LkTicketRequest = { t: "lk-ticket" };
-export type ScreenClaimMsg = { t: "screen-claim" };
-export type ScreenReleaseMsg = { t: "screen-release" };
+/** A Meeting floor screen, `L28-M1` to `L28-M4`. */
+export type ScreenNumber = 1 | 2 | 3 | 4;
+export type ScreenClaimMsg = { t: "screen-claim"; screen?: ScreenNumber };
+export type ScreenReleaseMsg = { t: "screen-release"; screen?: ScreenNumber };
 export type VoiceClientMessage = LkTicketRequest | ScreenClaimMsg | ScreenReleaseMsg;
 
 export type LkTicketMsg = { t: "lk-ticket"; ticket: string };
@@ -30,11 +36,18 @@ const PEER_ID = /^[A-Za-z0-9_-]{1,40}$/;
 
 type Obj = Record<string, unknown>;
 
+/** 1 to 4 as a screen number, else null. */
+export const screenNumber = (v: unknown): ScreenNumber | null => (v === 1 || v === 2 || v === 3 || v === 4 ? v : null);
+
 /** The voice part of what the server accepts. `m` is already a parsed JSON object. */
 export function parseVoiceClient(m: Obj): VoiceClientMessage | null {
   if (m.t === "lk-ticket") return { t: "lk-ticket" };
-  if (m.t === "screen-claim") return { t: "screen-claim" };
-  if (m.t === "screen-release") return { t: "screen-release" };
+  if (m.t === "screen-claim" || m.t === "screen-release") {
+    // No screen: the boardroom's (or the meeting's default). A screen that is not 1 to 4: refused.
+    if (m.screen === undefined) return { t: m.t };
+    const screen = screenNumber(m.screen);
+    return screen ? { t: m.t, screen } : null;
+  }
   return null;
 }
 

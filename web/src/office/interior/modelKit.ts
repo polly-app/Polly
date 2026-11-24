@@ -6,10 +6,12 @@
 //
 // Sources: Poly Haven (CC0) and Sketchfab (CC-BY, credited in public/models/interior/CREDITS.md).
 
+import { type ArtName, LANDSCAPE_PHOTOS, PORTRAIT_PHOTOS } from "./artPhotos";
 import { lookKey } from "./building";
 import { Box3, BufferGeometry, Color, Float32BufferAttribute, Matrix4, type Material, type Mesh, type MeshPhysicalMaterial, type MeshStandardMaterial, type Object3D, type Texture, Vector3 } from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { FURNITURE_SIZE } from "./furniture";
+import { interiorTexture } from "./interiorTextures";
 import { MONITOR_BASE_Y } from "./furnitureKit";
 import { paletteFor } from "./palette";
 import { boxUV, onInteriorEnvMap, solidSurface, surfaceMaterial } from "./surfaces";
@@ -42,9 +44,18 @@ export type ModelSpec = {
   screen?: string;
   /** Replaces or tweaks a material by its name in the file. */
   material?: (name: string, m: MeshStandardMaterial, theme: Theme) => Material | null;
+  /**
+   * Changes this model's copy of a file material in place (by its name), keeping the file's UVs:
+   * for a texture laid on the model's own unwrap, which `material` would re-lay in metres.
+   */
+  adjust?: (name: string, m: MeshStandardMaterial, theme: Theme) => void;
 };
 
 const Q = Math.PI / 2;
+/** The star's light rays: the oak veneer bleached (its grain kept, its colour lifted). */
+const BLEACHED = new Color(1.62, 1.55, 1.45);
+/** The place panels: frosted glass set in the oak (the partitions' glass tint, a little wood through it), glossy and a shade deeper than the top. */
+const FROSTED = 0.42;
 
 /** The palette's plain white ceramic (a dark glaze in the Halloween theme), for urns and vases. */
 const whiteCeramic: ModelSpec["material"] = (_name, _m, theme) => solidSurface(theme, "ceramic", paletteFor(theme).plantPot);
@@ -97,9 +108,32 @@ export const MODEL_SPECS: Partial<Record<FurnitureType, ModelSpec>> = {
   leatherSofa: { file: "sofa_leather", fit: "height" },
   loungeChair: { file: "lounge_mid", fit: "height" },
   guestChair: { file: "guest_chair", fit: "height" },
+  // The Meeting floor's chairs: the same oak frame, the cushions in light oatmeal fabric.
+  meetingChair: {
+    file: "guest_chair",
+    fit: "height",
+    material: (name, _m, theme) => (name.endsWith("_pillow") ? solidSurface(theme, "fabric", paletteFor(theme).sofaAlt) : null),
+  },
   credenza: { file: "credenza", fit: "box" },
   bookcase: { file: "shelf_cubes", fit: "height", yaw: -Q },
   sideTable: { file: "side_table", fit: "height" },
+  // The Meeting floor's round table (built by web/scripts/agents/build_round_table.py): an oak top and
+  // drum, frosted glass place panels, a compass star of walnut and bleached oak, a brass ring.
+  roundTable: {
+    file: "round_table",
+    fit: "box",
+    material: (name, _m, theme) => {
+      const p = paletteFor(theme);
+      if (name === "Top" || name === "Base") return surfaceMaterial(theme, "oak");
+      if (name === "InlayDark") return surfaceMaterial(theme, "walnut");
+      if (name === "InlayLight") return solidSurface(theme, "oak", BLEACHED);
+      if (name === "Inset") return solidSurface(theme, "lacquer", p.glass.clone().lerp(p.tableTop, 0.3).multiplyScalar(FROSTED));
+      if (name === "Ring") return solidSurface(theme, "brass", p.liftTrim);
+      if (name === "Plinth") return solidSurface(theme, "powder", p.metal);
+      return null;
+    },
+  },
+  roundCoffeeTable: { file: "coffee_table_round", fit: "box" },
   planter: {
     file: "plant_calathea",
     fit: "height",
@@ -286,6 +320,7 @@ export function prepareModel(key0: string, spec: ModelSpec, theme: Theme, scene:
     }
     else {
       const c = std.clone();
+      spec.adjust?.(src.name, c, theme);
       if (c.aoMap) c.aoMapIntensity = aoIntensity(c, theme);
       if (theme === "halloween" && c.color) c.color.multiplyScalar(0.55);
       // Physical transmission (the clock's glass) makes three.js render the opaque scene a second
@@ -393,6 +428,7 @@ export type DecorName =
   | "pendant"
   | "art_1"
   | "art_2"
+  | ArtName
   | "clock"
   | "vase_1"
   | "vase_2"
@@ -402,7 +438,8 @@ export type DecorName =
   | "books"
   | "bust"
   | "vase_brass"
-  | "plant_pot";
+  | "plant_pot"
+  | "coffee_set";
 
 /** The laptop's finishes, the same in every theme (it is a product, not the room). */
 const LAPTOP = {
@@ -412,6 +449,66 @@ const LAPTOP = {
   keys: new Color("#141517"),
   well: new Color("#1d1e21"),
 };
+
+/**
+ * Where each frame's picture sits in its file's unwrap (glTF UVs, v down): art_1 is the portrait
+ * frame, art_2 the landscape one. Measured from the `*_artwork` quads of the Poly Haven models.
+ */
+const ART_WINDOW = {
+  art_1: { u0: 0.165, u1: 0.835, v0: 0.002, v1: 0.998 },
+  art_2: { u0: 0.007, u1: 0.993, v0: 0.223, v1: 0.801 },
+} as const;
+
+const artTextures = new Map<string, Texture>();
+/** A photo's texture, stretched over its frame's picture window (one per photo; each photo hangs in one frame shape). */
+function artTexture(frame: keyof typeof ART_WINDOW, photo: string): Texture {
+  const key = `${frame}:${photo}`;
+  let t = artTextures.get(key);
+  if (t) return t;
+  t = interiorTexture(`${base}textures/interior/art_${photo}_diff.webp`, true);
+  // Interior textures sample as flipped images (t = 1 at the top); the unwrap's v runs down.
+  const { u0, u1, v0, v1 } = ART_WINDOW[frame];
+  t.repeat.set(1 / (u1 - u0), -1 / (v1 - v0));
+  t.offset.set(-u0 / (u1 - u0), 1 + v0 / (v1 - v0));
+  t.anisotropy = 4;
+  artTextures.set(key, t);
+  return t;
+}
+
+/**
+ * A frame with a photograph: the picture takes the photo as a satin print (no canvas relief), and
+ * the glass becomes a faint clear sheet. The files' glass reads its colour and opacity from the
+ * frame's texture alpha, which the KTX2 copies do not keep, so it covered the picture in black.
+ */
+function artSpec(frame: keyof typeof ART_WINDOW, photo: string): ModelSpec {
+  return {
+    file: frame,
+    ...(frame === "art_1" ? { fit: "height", size: { h: 1.3 } } : { fit: "width", size: { w: 1.6 } }),
+    mount: "wall",
+    adjust: (name, m) => {
+      if (name.endsWith("_artwork")) {
+        m.map = artTexture(frame, photo);
+        m.color.set("#ffffff");
+        m.normalMap = null;
+        m.metalnessMap = null;
+        m.roughnessMap = null;
+        m.metalness = 0;
+        m.roughness = 0.55;
+      } else if (name.endsWith("_glass")) {
+        m.map = null;
+        m.normalMap = null;
+        m.metalnessMap = null;
+        m.roughnessMap = null;
+        m.color.set("#ffffff");
+        m.metalness = 0;
+        m.roughness = 0.06;
+        m.transparent = true;
+        m.opacity = 0.07;
+        m.depthWrite = false;
+      }
+    },
+  };
+}
 
 export const DECOR_SPECS: Record<DecorName, ModelSpec> = {
   pendant: {
@@ -429,8 +526,13 @@ export const DECOR_SPECS: Record<DecorName, ModelSpec> = {
     },
   },
   // Wall pieces hang from their back face (`mount`): placed on a wall's surface, they sit proud of it.
-  art_1: { file: "art_1", fit: "height", size: { h: 1.3 }, mount: "wall" },
-  art_2: { file: "art_2", fit: "width", size: { w: 1.6 }, mount: "wall" },
+  // The frames show photographs (artPhotos.ts); a bare art_1 or art_2 takes the first of its set.
+  art_1: artSpec("art_1", PORTRAIT_PHOTOS[0]),
+  art_2: artSpec("art_2", LANDSCAPE_PHOTOS[0]),
+  ...(Object.fromEntries([
+    ...PORTRAIT_PHOTOS.map((p) => [`art_1_${p}`, artSpec("art_1", p)]),
+    ...LANDSCAPE_PHOTOS.map((p) => [`art_2_${p}`, artSpec("art_2", p)]),
+  ]) as Record<ArtName, ModelSpec>),
   clock: { file: "clock", fit: "width", size: { w: 0.45 }, mount: "wall" },
   // The scanned ceramic vases were terracotta; they take the plant urns' white ceramic.
   vase_1: { file: "vase_1", fit: "height", size: { h: 0.42 }, material: whiteCeramic },
@@ -456,6 +558,22 @@ export const DECOR_SPECS: Record<DecorName, ModelSpec> = {
   // Built by scripts/agents/build_laptop.py: open about 110°, the keyboard toward +z and the
   // display facing +z, so the person sits on +z. Aluminium body and trackpad, satin black keys in
   // a black well, a gloss black bezel; the office draws its screen on `Screen`.
+  // The Meeting floor's coffee point (built by web/scripts/agents/build_coffee_set.py): an espresso
+  // machine, a grinder, an oak tray of cups and a milk jug.
+  coffee_set: {
+    file: "coffee_set",
+    fit: "width",
+    size: { w: 0.86 },
+    material: (name, _m, theme) => {
+      const p = paletteFor(theme);
+      if (name === "Steel") return solidSurface(theme, "metal", p.doorLeaf);
+      if (name === "Dark") return solidSurface(theme, "powder", p.monitor);
+      if (name === "Ceramic") return whiteCeramic(name, _m, theme);
+      if (name === "Wood") return surfaceMaterial(theme, "oak");
+      if (name === "Glass") return surfaceMaterial(theme, "glass");
+      return null;
+    },
+  },
   laptop: {
     file: "laptop",
     fit: "width",

@@ -19,7 +19,8 @@ server/                  Cloudflare Worker for multiplayer (own pnpm project, wr
   src/                   index.ts (routes), officeRoom.ts (one office, PartyServer DO),
                          createLimit.ts (offices per IP), limits.ts (per-socket), origin.ts,
                          voice.ts (LiveKit tickets and tokens), table.ts (the office's
-                         table-tennis table), gameRoom.ts (one match, PartyServer DO), env.d.ts
+                         table-tennis table), meeting.ts (the office's one meeting), gameRoom.ts
+                         (one match, PartyServer DO), env.d.ts
   test/                  vitest inside workerd (@cloudflare/vitest-plugin)
 web/                     TypeScript surfaces (one Vite HTML entry each)
   office.html overlay.html canvas.html
@@ -43,8 +44,25 @@ web/                     TypeScript surfaces (one Vite HTML entry each)
       computers/         agent computer pane: live view, take over, hand back, Daytona key field
       apps/              connected apps: Settings section, Access screen, app asks
       map/               Map tab: illustrated island, floor stack, dots, teleport, next need (G)
+      meeting/           the Meeting floor (level 28) and meetings on it: meetingStore, meetingApi, rules,
+                         the tablet section, the HUD cards and panel, join (lift or teleport, walk, sit),
+                         the seat camera and keys, the hall's doorway gate, camera discs, the screens'
+                         picture and shares (screens/), the screens' F hint, menu, full view, keys and
+                         share flow (ScreenHud, screenRules, screenUi, screenKeys, screenActions,
+                         screenPrompt, shareToScreen), the foyer sign (MeetingSign); the host's agent
+                         (agentBridge: office room <-> host backend; meetingBackend: the record;
+                         agentStore: chat, ask status, boards; BriefPanel: agent, brief, context;
+                         MeetingPanel: people, chat with @asks, screens; MeetingAgent: the agent in
+                         seat 0; screens/BoardFace and FullBoard); the agent's voice (agentFloor:
+                         hold T, the mic; agentVoiceHost: the host's /voice bridge and `agent`
+                         track; AgentVoiceHint: the T hint); notes (captions + captionSegments: the
+                         host's caption source; notesStore; NotesView, NotesCard: the summary, the
+                         end card and sheet, live captions; notesData: reading and downloading the
+                         Markdown; PastMeetings; stillShot: Show the agent this screen); where everything stands is
+                         layout data, interior/meetingFloor.ts (hall, seats, screens, disc heights)
       spaces/            spaces: spacesStore, wire, the sandboxed frame and its document (SpaceFrame,
-                         spaceDoc, frameMessages, kit/), the space page, Spaces tab, chat card,
+                         spaceDoc, frameMessages, kit/ with the meeting boards' templates in
+                         boards.css), the space page, Spaces tab, chat card,
                          owners, fake/ (demo spaces); screens/ (what each space screen shows,
                          its picture, live page, walk-up and F; where they stand is layout data,
                          `spaceScreens` in interior/layout.ts and deptLayouts.ts)
@@ -65,7 +83,11 @@ web/                     TypeScript surfaces (one Vite HTML entry each)
       design/            the design document: types, ops (apply, inverse), node to CSS, presets,
                          fixtures/ the backend's design/ tests against too
       net/               multiplayer wire protocol, guards, invite codes: pure, imported by server/
-                         as @polly/net. table.ts (table and match), voice.ts (tickets, screen lock)
+                         as @polly/net. table.ts (table and match), voice.ts (tickets, screen lock),
+                         meeting.ts (meeting messages, the hall rect, seats, the screens and their
+                         share locks' rules, boards on screens), meetingAgent.ts (chat, asks, the
+                         agent's face, state, answers and boards on the office socket), meetingNotes.ts
+                         (captions, Stop my captions, the notes at the end, a still's chat line)
         games/           game kit (kit.ts, registry.ts) and tableTennis/: pure, imported as
                          @polly/games
   public/brand/          wordmark SVGs (served at polly://app/brand/...)
@@ -73,7 +95,8 @@ web/                     TypeScript surfaces (one Vite HTML entry each)
   public/models/         3D models (Rocketbox characters and props; CREDITS.md per folder)
   public/models-opt/     built KTX2 / meshopt models (git-ignored)
   public/textures/ lightmaps/ basis/
-  scripts/               characters/, agents/ (Blender), assets/ (optimize), bake/, ao/, textures/
+  scripts/               characters/, agents/ (Blender: the tablet, the laptop, the Meeting floor's
+                         round table and coffee set), assets/ (optimize), bake/, ao/, textures/
 backend/                 Python sidecar
   src/polly_backend/     main.py (FastAPI app, /health, /harnesses, /ws, run(), installs each
                          area), config.py (POLLY_* settings), harnesses.py (ACP harness catalog)
@@ -90,6 +113,13 @@ backend/                 Python sidecar
     spaces/              spaces: store.py (pages, versions, history, saved state, screen choices),
                          extract.py (title, summary, highlights read from the page), service,
                          tools.py and mcp_server.py (the polly-spaces tools), routes, wiring
+    meetings/            the meeting agent: models, store (one JSON per meeting), service (record,
+                         asks queue, boards, captions, the notes at the end, tasks, past meetings,
+                         stills), session.py (the meeting session and its permission rules),
+                         captions.py (speech to text and its stand-in), notes.py (the notes turn,
+                         reading them back, the notes space's page), preamble.py (meeting mode, the brief and attachments as text),
+                         boards.py (board templates and the examples the agent reads), tools.py and
+                         mcp_server.py (polly-meeting), routes, wiring
   tests/                 pytest suite (`cd backend && uv run pytest`)
 design-lab/              stand-alone UI style lab (not in the app build); DIRECTION.md
 .kiro/specs/             one folder per feature (requirements.md, design.md, tasks.md,

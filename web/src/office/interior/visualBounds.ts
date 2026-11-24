@@ -28,6 +28,7 @@ export const MEASURED: Partial<Record<FurnitureType, VisualBounds>> = {
   executiveDesk: { minX: -1.48, maxX: 1.48, minZ: -1.14, maxZ: 1.14, h: 0.78 },
   executiveChair: { minX: -0.39, maxX: 0.39, minZ: -0.4, maxZ: 0.4, h: 1.16 },
   guestChair: { minX: -0.34, maxX: 0.34, minZ: -0.41, maxZ: 0.41, h: 0.86 },
+  meetingChair: { minX: -0.34, maxX: 0.34, minZ: -0.41, maxZ: 0.41, h: 0.86 },
   leatherSofa: { minX: -1.02, maxX: 1.02, minZ: -0.46, maxZ: 0.46, h: 0.8 },
   loungeChair: { minX: -0.43, maxX: 0.43, minZ: -0.51, maxZ: 0.51, h: 1 },
   sideTable: { minX: -0.27, maxX: 0.27, minZ: -0.22, maxZ: 0.22, h: 0.55 },

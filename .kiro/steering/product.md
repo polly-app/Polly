@@ -2,7 +2,7 @@
 
 Polly is a macOS app. It shows a 3D island with an HQ tower where the user's own AI coding agents work as staff. The user walks around as an avatar and runs the company from a tablet.
 
-## What is built (as of 2026-11-23)
+## What is built (as of 2026-11-24)
 
 | Area | What works |
 | --- | --- |
@@ -21,9 +21,10 @@ Polly is a macOS app. It shows a 3D island with an HQ tower where the user's own
 | Multiplayer | Shared offices by invite link on a Cloudflare Worker. People see each other walk. Presence only, agent data never leaves the Mac |
 | Office voice | LiveKit proximity voice, cameras, boardroom screen share on HQ level 27 |
 | Game floor | Table tennis on level 26. A phone can be the paddle |
+| Meeting floor | HQ level 28, a named floor like 26 and 27 (office levels go 1 to 25, then 29 and up): a foyer with the meeting sign, a meeting hall behind oak slat screens with a round table for 12 (one seat is an agent's) under a timber slat ceiling, four screens (S1 to S4), a coffee point and a huddle corner. Meetings (`.kiro/specs/meetings/`): start one from the tablet's Meetings section, invite people, they get a card and Join takes them to a seat; the hall hears as one room; cameras float as discs over the heads. Screens (`.kiro/specs/meeting-screens/`): each shows the meeting (title, host, who's here) or someone's shared desktop; F at a screen shares onto it, stops, or opens it in full view (the host also clears or moves it); one share at a time unless the host allows two; seated, 1 to 4 turn to a screen. Agent (`.kiro/specs/meeting-agent/`): the host brings one of their agents into the agent's seat from the tablet (the Polly app only), sets a brief (title, goal, agenda) and attaches context (spaces, office or an agent's memory, files or folders on their Mac, connected apps read only); the agent sits as its avatar with "Name, agent" and its state in words, anyone present (or only the host) asks it with @Name in the meeting chat, and it answers there and puts boards (dashboard, timeline, takeaways, action items, decisions, compare, agenda) on the screens. Read-only unless the host allows changes for that meeting. Voice (`.kiro/specs/meeting-agent-voice/`): seated, hold T (or the panel's Hold to talk), ask out loud, let go; one person at a time, everyone sees who is talking to the agent; the host's Gemini Live voice hears the question, hands real work to the agent's meeting session and answers in the room in the agent's voice, from its seat; holding T cuts it off; every exchange is written into the meeting chat. Without a Gemini key in the host's Settings, the hint says so and typed asks still work. Notes (`.kiro/specs/meeting-notes/`): while the agent is in, the meeting says "Transcript on": the host's backend turns each present person's call mic into captions for the host's record (one Gemini Flash-Lite call per spoken segment on the voice's key; the host may show them to everyone as live captions; anyone can stop captions from their own mic). When the host ends the meeting, the agent writes the notes (summary, decisions, action items with owners and due dates) within 60 s; they are saved as a space "Meeting notes: <Title>" the host keeps, and everyone present at the end gets them on screen with Download Markdown. Each action item can become a task for one of the host's agents, one at a time after the host checks it. Past meetings (the tablet's Meetings section) keep the notes, transcript, chat, boards and brief, and can be deleted. The host can show the agent one still of a shared screen from its F menu |
 | Other surfaces | Companion overlay (needs Screen Recording and Accessibility), video canvas, mini apps (Disk Space, Snowfall) |
 
-Every outside service has a stand-in for testing with no key: `POLLY_VOICE_FAKE`, `POLLY_SANDBOX_FAKE`, `POLLY_APPS_FAKE`, `POLLY_IMAGES_FAKE`. With no backend, the web office runs on demo data.
+Every outside service has a stand-in for testing with no key: `POLLY_VOICE_FAKE` (also the captions' speech-to-text, or `POLLY_CAPTIONS_FAKE`), `POLLY_SANDBOX_FAKE`, `POLLY_APPS_FAKE`, `POLLY_IMAGES_FAKE`. With no backend, the web office runs on demo data.
 
 ## Look
 
@@ -33,7 +34,7 @@ Every outside service has a stand-in for testing with no key: `POLLY_VOICE_FAKE`
 ## Planned, not built
 
 - More department kinds (support, inbox, marketing, research). Only the Design Studio exists.
-- Meeting summaries by AI, business storefronts outside the office.
+- Business storefronts outside the office.
 - Openclaw and hermes harnesses.
 - Do not assume these exist. Check `.kiro/specs/` for the plan of each.
 

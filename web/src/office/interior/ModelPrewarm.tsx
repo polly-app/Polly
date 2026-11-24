@@ -14,7 +14,11 @@ import { Component, type ReactNode, Suspense, useEffect, useMemo, useState } fro
 import { Group, InstancedMesh, Matrix4 } from "three";
 import { warmup } from "../characters/warmup";
 import { AssetGLTFLoader, configureLoaders, optimizedUrl } from "../characters/loaders";
+import { isHq } from "./building";
+import { bakedShellFor } from "./bake/lightmaps";
+import { layoutFor } from "./layouts";
 import { DECOR_SPECS, MODEL_SPECS, modelUrl, prepareModel, type ModelSpec } from "./modelKit";
+import { AMENITY_LEVEL, CEO_LEVEL, isSpecialLevel, MEETING_LEVEL } from "./specialFloors";
 import { screenMaterial } from "./screens";
 import type { Theme } from "./themes";
 import { useTheme } from "./themeStore";
@@ -23,6 +27,8 @@ import { useTheme } from "./themeStore";
 const DELAY_MS = 7000;
 /** Far below the island: compiled, never seen. */
 const HIDDEN_Y = -5000;
+/** An office floor (they share one shell) and the named floors. */
+const WARM_LEVELS = [1, AMENITY_LEVEL, CEO_LEVEL, MEETING_LEVEL];
 
 type Entry = { key: string; spec: ModelSpec };
 const ENTRIES: Entry[] = [
@@ -45,6 +51,18 @@ function Warm({ theme }: { theme: Theme }) {
     const identity = new Matrix4();
     const nextFrame = () => new Promise<void>((r) => requestAnimationFrame(() => r()));
     void (async () => {
+      // The named floors' data, built once a session and kept: their layouts and each shell
+      // type's lightmap unwrap. Built here, a floor a frame, so the first ride to one does not
+      // build them in the frame its floor mounts (about 10 ms for an unwrap, more for a layout's
+      // checks in development).
+      for (const level of WARM_LEVELS) {
+        if (ac.signal.aborted) return;
+        if (isHq()) {
+          if (isSpecialLevel(level)) layoutFor(level, 0);
+          bakedShellFor(level);
+        }
+        await nextFrame();
+      }
       // One model per frame: preparing merges and de-indexes geometry, too much for one frame.
       for (const e of ENTRIES) {
         if (ac.signal.aborted) return;

@@ -38,6 +38,9 @@ import { type Redeemed, Tickets } from "./voice";
 // game-floor: the table-tennis table (table.ts)
 import { parseTableClientMessage, type TableServerMessage } from "@polly/net";
 import { OfficeTable } from "./table";
+// meetings: the one meeting an office holds (meeting.ts)
+import { type MeetingServerMessage, parseMeetingClientMessage } from "@polly/net";
+import { OfficeMeeting } from "./meeting";
 
 /** What each socket carries across hibernation (must stay well under PartyServer's 2 KB). */
 type ConnState =
@@ -84,7 +87,8 @@ export class OfficeRoom extends Server<Env> {
     });
     return this.tableKeeper;
   }
-  private sendTable(msg: TableServerMessage, to?: string) {
+  /** A feature's message (the table's, the meeting's) to one person, or to everyone. */
+  private sendTable(msg: TableServerMessage | MeetingServerMessage, to?: string) {
     const raw = JSON.stringify(msg);
     for (const c of this.getConnections<ConnState>()) {
       const p = present(c);
@@ -98,6 +102,19 @@ export class OfficeRoom extends Server<Env> {
   }
   // -----------------------------------------------------------------------------------------------
 
+  // meetings --------------------------------------------------------------------------------------
+  private meetingKeeper: OfficeMeeting | null = null;
+  private meeting(): OfficeMeeting {
+    this.meetingKeeper ??= new OfficeMeeting({
+      storage: this.ctx.storage,
+      people: () => this.people().map((p) => ({ id: p.id, name: p.name, s: p.s })),
+      sendTo: (id, msg) => this.sendTable(msg, id),
+      broadcast: (msg) => this.sendTable(msg),
+    });
+    return this.meetingKeeper;
+  }
+  // -----------------------------------------------------------------------------------------------
+
   // --- voice and boardroom (spec voice-and-boardroom) ---
   /** LiveKit tickets, single use, 60 s. */
   private tickets = new Tickets();
@@ -108,6 +125,7 @@ export class OfficeRoom extends Server<Env> {
     this.ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair(PING, PONG));
     this.created = (await this.ctx.storage.get<boolean>("created")) === true;
     this.screenHolder = (await this.ctx.storage.get<string>("screen")) ?? null;
+    await this.meeting().load(Date.now()); // meetings
   }
 
   async onRequest(request: Request): Promise<Response> {
@@ -130,6 +148,7 @@ export class OfficeRoom extends Server<Env> {
     if (!this.created) return this.refuse(conn, "no-office", CLOSE.noOffice);
     if ([...this.getConnections()].length > MAX_SOCKETS) return this.refuse(conn, "full", CLOSE.full);
     conn.setState({ joined: false, at: Date.now() });
+    await this.meeting().checkGrace(Date.now()); // meetings: a long-empty meeting ends on the next visit
     await this.ensureAlarm();
   }
 
@@ -138,17 +157,22 @@ export class OfficeRoom extends Server<Env> {
     const size = typeof message === "string" ? message.length : message.byteLength;
     let limiter = this.limiters.get(conn.id);
     if (!limiter) this.limiters.set(conn.id, (limiter = createLimiter(now)));
-    const verdict = admit(limiter, size, now);
+    const st = stateOf(conn);
+    // meeting-agent: the meeting's host may send bigger frames (its agent's boards).
+    const cap = st?.joined && !st.quiet ? this.meeting().frameCap(st.id) : undefined;
+    const verdict = admit(limiter, size, now, cap);
     if (verdict === "close-big") return this.refuse(conn, "too-big", CLOSE.tooBig);
     if (verdict === "close-fast") return this.refuse(conn, "too-fast", CLOSE.tooFast);
     if (verdict === "drop" || typeof message !== "string") return;
 
-    const st = stateOf(conn);
     if (!st) return;
     // game-floor: table messages from a joined person.
     if (st.joined && !st.quiet) {
       const tm = parseTableClientMessage(message);
       if (tm) return this.table().onMessage(st.id, tm);
+      // meetings
+      const mm = parseMeetingClientMessage(message);
+      if (mm) return this.meeting().onMessage(conn.id, st.id, st.name, st.s, mm, now);
     }
     const msg = parseClientMessage(message);
     if (!msg) {
@@ -165,12 +189,14 @@ export class OfficeRoom extends Server<Env> {
 
   onClose(conn: Conn) {
     this.limiters.delete(conn.id);
+    this.meetingKeeper?.dropSocket(conn.id);
     this.tickets.drop(conn.id);
     this.goodbye(conn);
   }
 
   onError(conn: Conn) {
     this.limiters.delete(conn.id);
+    this.meetingKeeper?.dropSocket(conn.id);
     this.tickets.drop(conn.id);
     this.goodbye(conn);
   }
@@ -192,6 +218,7 @@ export class OfficeRoom extends Server<Env> {
         this.close(conn, CLOSE.silent, "silent");
       } else open++;
     }
+    await this.meeting().checkGrace(now); // meetings: ends 60 s after the hall empties
     if (open > 0) await this.ctx.storage.setAlarm(now + ALARM_MS);
   }
 
@@ -221,6 +248,7 @@ export class OfficeRoom extends Server<Env> {
     this.sendAll({ t: "joined", peer: { id, name: hello.name, look: hello.look, s: null } }, conn.id);
     if (this.screenHolder) this.send(conn, { t: "screen", holder: this.screenHolder });
     void this.table().welcome(id); // game-floor
+    this.meeting().welcome(id); // meetings
     console.log(`[office ${codeHint(this.name)}] join, ${peers.length + 1} in`);
   }
 
@@ -229,6 +257,7 @@ export class OfficeRoom extends Server<Env> {
     conn.setState({ ...st, s, last: now });
     this.dirty.set(st.id, s);
     if (this.screenHolder === st.id && !inBoardroomSpace(s)) this.setScreen(null);
+    this.meeting().moved(now); // meetings: who is in the hall
     this.flushTimer ??= setTimeout(() => this.flush(), TICK_MS);
   }
 
@@ -252,6 +281,7 @@ export class OfficeRoom extends Server<Env> {
       this.sendAll({ t: "left", id: st.id }, conn.id);
       if (this.screenHolder === st.id) this.setScreen(null);
       void this.table().gone(st.id); // game-floor
+      this.meeting().gone(st.id, Date.now()); // meetings
     }
   }
 
@@ -305,11 +335,14 @@ export class OfficeRoom extends Server<Env> {
     if (msg.t === "lk-ticket") {
       this.send(conn, { t: "lk-ticket", ticket: this.tickets.issue(conn.id, Date.now()) });
     } else if (msg.t === "screen-claim") {
+      // meeting-screens: a screen named, or someone present in the meeting, claims a hall screen.
+      if (msg.screen !== undefined || this.meeting().claimsHere(st.id)) return this.meeting().claim(st.id, msg.screen, Date.now());
       // Granted only when free and the sender is on the boardroom's floor (the client checks the room).
       if (!this.screenHolder && inBoardroomSpace(st.s)) this.setScreen(st.id);
       else this.send(conn, { t: "screen", holder: this.screenHolder });
-    } else if (msg.t === "screen-release" && this.screenHolder === st.id) {
-      this.setScreen(null);
+    } else if (msg.t === "screen-release") {
+      if (this.meeting().release(st.id, msg.screen)) return; // meeting-screens
+      if (msg.screen === undefined && this.screenHolder === st.id) this.setScreen(null);
     }
   }
 

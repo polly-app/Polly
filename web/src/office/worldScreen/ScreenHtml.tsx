@@ -25,9 +25,10 @@
 import { useThree } from "@react-three/fiber";
 import { type ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { Matrix4, type Mesh, type Object3D, ShaderMaterial, Vector3 } from "three";
+import { Matrix4, type Mesh, type Object3D, Vector3 } from "three";
 import { modeStore } from "../explore/mode";
 import { addRenderHook } from "../world/renderHooks";
+import { SCREEN_HOLE } from "./hole";
 import { useWorldScreenLayer } from "./layer";
 import { cssMatrix, footprint, screenMatrix, type Size, wantHtml, zoomFor } from "./projection";
 
@@ -41,8 +42,6 @@ const WARM_FRAMES = 2;
 /** Runs after culling and the shadow fit. */
 const HOOK_ORDER = 100;
 
-/** Writes clear pixels: drawn opaque (no blending), it leaves a see-through hole in the canvas. */
-const HOLE = new ShaderMaterial({ fragmentShader: "void main() { gl_FragColor = vec4(0.0); }" });
 const noRaycast = () => undefined;
 
 type Props = {
@@ -81,7 +80,14 @@ export function ScreenHtml({ width, height, px, maxZoom = 1, z = 0.004, onShown,
   useLayoutEffect(() => {
     if (!layer) return;
     layer.appendChild(dom.el);
-    const root = createRoot(dom.content);
+    // A fresh container per root: the old root unmounts a moment later (below), and a second mount
+    // (React's development double run) must not pass the same container to createRoot again.
+    const content = document.createElement("div");
+    content.className = "world-screen-content";
+    content.style.cssText = dom.content.style.cssText;
+    dom.content.replaceWith(content);
+    dom.content = content;
+    const root = createRoot(content);
     dom.root = root;
     return () => {
       dom.root = null;
@@ -174,7 +180,7 @@ export function ScreenHtml({ width, height, px, maxZoom = 1, z = 0.004, onShown,
   }, [scene, get, dom]);
 
   return (
-    <mesh ref={hole} position-z={z} material={HOLE} visible={false} raycast={noRaycast}>
+    <mesh ref={hole} position-z={z} material={SCREEN_HOLE} visible={false} raycast={noRaycast}>
       <planeGeometry args={[width, height]} />
     </mesh>
   );

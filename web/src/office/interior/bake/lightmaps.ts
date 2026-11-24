@@ -118,10 +118,17 @@ export function lightmapFor(type: BakeType, theme: Theme): Texture | null {
   return t;
 }
 
+/**
+ * Extra exposure per bake type, on top of `EXPOSURE`. The Meeting floor's hall hangs no linear
+ * lights (nothing may hang in front of its screens): its recessed lights and hidden uplights give
+ * a softer room, lifted to read as light as the office floors.
+ */
+export const TYPE_EXPOSURE: Partial<Record<BakeType, number>> = { meeting: 1.3 };
+
 /** `lightMapIntensity` for a type and theme: back to the bake's units (and radiance to irradiance). */
 export function lightmapIntensity(type: BakeType, theme: Theme): number {
   const scale = MANIFEST.types[type]?.themes[theme]?.scale ?? 1;
-  return Math.PI * scale * EXPOSURE[theme];
+  return Math.PI * scale * EXPOSURE[theme] * (TYPE_EXPOSURE[type] ?? 1);
 }
 
 /** The shell's own material for each baked part (the baked variant is cloned from it). */
@@ -149,6 +156,8 @@ export function shellPartMaterial(id: PartId, level: number, theme: Theme): Mate
     case "accentKitchen":
     case "accentLobby":
     case "display":
+    case "plaster":
+    case "slats":
       return shellMaterial(theme, id);
   }
 }

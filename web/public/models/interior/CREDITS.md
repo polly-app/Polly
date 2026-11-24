@@ -17,6 +17,15 @@ Built by script (no source model): laptop, by `web/scripts/agents/build_laptop.p
 open 14-inch class laptop, keys, trackpad, hinge and bezel modelled from simple shapes, about 5.9k
 triangles, no textures, nothing branded.
 
+Built by script for the Meeting floor (no source model, no textures; the office swaps in its own
+oak, walnut, brass and ceramic surfaces by material name):
+- round_table: the round conference table for 12, by `web/scripts/agents/build_round_table.py`
+  (Blender): an oak top 5.2 m across with an eased edge, twelve frosted place panels, a twelve-point
+  compass star inlay in two woods inside a brass ring, an oak drum base on a dark plinth. About 4.1k
+  triangles.
+- coffee_set: the coffee point's espresso machine, grinder and tray of cups, by
+  `web/scripts/agents/build_coffee_set.py` (Blender). About 1.8k triangles, nothing branded.
+
 Sketchfab (CC Attribution 4.0):
 - monitor_ultrawide: "Ultrawide Monitor" by dylanheyes,
   https://sketchfab.com/3d-models/f84d24b6df3648d884fd9be9c8007dd4
@@ -31,6 +40,22 @@ in `public/textures/interior/`:
 - oak_planks: "WoodFloor051".
 - terrazzo_white: "Terrazzo013".
 - marble_carrara: "Marble012" (the lobby floor).
+
+StockSnap (CC0 1.0, no attribution required), https://stocksnap.io, found through Openverse: the
+photographs in the framed art (art_1, art_2), cropped to each frame's picture, as WebP and KTX2
+`public/textures/interior/art_<photo>_diff.*` (see `src/office/interior/artPhotos.ts`):
+- pastel_ocean: "Pastel Ocean" by Ethan Brooke, https://stocksnap.io/photo/pastel-ocean-DKICLDWSO6
+- desert_dune: "Aerial Desert" by Burst, https://stocksnap.io/photo/aerial-desert-F2VGKNCX5U
+- stone_glass: "Architecture Abstract" by Bob Richards,
+  https://stocksnap.io/photo/architecture-abstract-UHFFZQUMIZ
+- sand_waves: "Abstract Shapes" by Bango Renders, https://stocksnap.io/photo/abstract-shapes-AGYUJILSQ2
+- cloud_sunrise: "Mountains Landscape" by Matt Flores,
+  https://stocksnap.io/photo/mountains-landscape-52TDQG1GNL
+- mountain_lake: "Mountains Landscape" by Samuel Scrimshaw,
+  https://stocksnap.io/photo/mountains-landscape-AMFPQPAV06
+- ocean_coast: "Ocean Coast" by Matt Bango, https://stocksnap.io/photo/ocean-coast-TNCJQJEYXS
+- lake_reflection: "Lake Reflection" by Holly's Coastal View,
+  https://stocksnap.io/photo/lake-reflection-HIH5SPV3AY
 
 All files were simplified and recompressed (meshopt geometry, WebP textures) for the app; the
 desk's ground plane was removed and its top retextured in oak.

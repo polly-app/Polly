@@ -1,0 +1,819 @@
+/* Meeting notes (spec meeting-notes): the notes as a meeting summary (NotesView), the end card and
+   sheet on the HUD (NotesCard), the live captions, the panel's transcript line and past meetings
+   in the tablet. Tokens only (--pf-*, --hub-edge); no dots, state in words. */
+
+/* --- The summary ------------------------------------------------------------------------------ */
+.mn {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  color: var(--pf-ink);
+  font-family: var(--pf-font);
+}
+.mn-head {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.mn-kicker {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--pf-accent);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.mn-kicker::before {
+  content: "";
+  width: 16px;
+  height: 2px;
+  border-radius: 2px;
+  background: currentColor;
+}
+.mn-title {
+  margin: 0;
+  font: 700 24px/1.2 var(--pf-display);
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+.mn-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 0;
+  margin: 0;
+  color: var(--pf-muted);
+  font-size: 12.5px;
+}
+.mn-meta span + span::before {
+  content: "·";
+  margin: 0 8px;
+  opacity: 0.7;
+}
+.mn h3 {
+  margin: 0 0 10px;
+  color: var(--pf-muted);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+}
+.mn-lead {
+  position: relative;
+  padding: 16px 18px 16px 20px;
+  border-radius: 12px;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--pf-accent) 5%, var(--pf-card)), var(--pf-card));
+  box-shadow: 0 0 0 1px var(--hub-edge, rgb(23 21 31 / 0.08)), 0 1px 2px rgb(16 14 30 / 0.04);
+}
+.mn-lead::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 14px;
+  bottom: 14px;
+  width: 3px;
+  border-radius: 0 3px 3px 0;
+  background: var(--pf-accent);
+}
+.mn-lead p {
+  margin: 0 0 8px;
+  font-size: 14.5px;
+  line-height: 1.6;
+}
+.mn-lead p:last-child {
+  margin: 0;
+}
+.mn-stats {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+}
+.mn-stat {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: var(--pf-card-2);
+}
+.mn-stat span {
+  color: var(--pf-muted);
+  font-size: 11.5px;
+  font-weight: 600;
+}
+.mn-stat b {
+  font: 700 20px/1.15 var(--pf-display);
+  font-variant-numeric: tabular-nums;
+}
+.mn-sec {
+  padding: 14px 16px;
+  border-radius: 12px;
+  background: var(--pf-card);
+  box-shadow: 0 0 0 1px var(--hub-edge, rgb(23 21 31 / 0.08)), 0 1px 2px rgb(16 14 30 / 0.04);
+}
+.mn-sec-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+.mn-hint {
+  color: var(--pf-muted);
+  font-size: 11.5px;
+  text-align: right;
+}
+.mn-none {
+  margin: 0;
+  color: var(--pf-muted);
+  font-size: 13px;
+}
+.mn-decisions {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.mn-decisions li {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 7px 0;
+  font-size: 13.5px;
+  line-height: 1.45;
+}
+.mn-decisions li + li {
+  border-top: 1px solid var(--hub-edge, rgb(23 21 31 / 0.08));
+}
+.mn-decisions svg {
+  flex: none;
+  margin-top: 1px;
+}
+.mn-tick-bg {
+  fill: color-mix(in srgb, var(--pf-good) 14%, var(--pf-card));
+}
+.mn-tick {
+  fill: none;
+  stroke: var(--pf-good);
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.mn-actions {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.mn-action + .mn-action {
+  border-top: 1px solid var(--hub-edge, rgb(23 21 31 / 0.08));
+}
+.mn-action-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 9px 0;
+}
+.mn-num {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  margin-top: 1px;
+  border-radius: 6px;
+  background: var(--pf-card-2);
+  color: var(--pf-muted);
+  font-size: 11.5px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.mn-action-text {
+  flex: 1;
+  min-width: 0;
+}
+.mn-action-text p {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.45;
+}
+.mn-action-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  margin-top: 5px;
+}
+.mn-owner {
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: var(--pf-accent-soft);
+  color: color-mix(in srgb, var(--pf-accent) 82%, var(--pf-ink));
+  font-size: 12px;
+  font-weight: 600;
+}
+.mn-due {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--pf-muted);
+  font-size: 12px;
+}
+.mn-task-btn {
+  flex: none;
+  height: 30px;
+  padding: 0 12px;
+  font-size: 12.5px;
+}
+.mn-sent {
+  flex: none;
+  margin-top: 3px;
+}
+.mn-task {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0 0 12px 34px;
+  padding: 12px;
+  border-radius: 12px;
+  background: var(--pf-card-2);
+}
+.mn-task-label {
+  color: var(--pf-muted);
+  font-size: 11.5px;
+  font-weight: 600;
+}
+.mn-task-agents {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.mn-agent {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 34px;
+  padding: 0 12px 0 4px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--pf-card);
+  box-shadow: 0 0 0 1px var(--hub-edge, rgb(23 21 31 / 0.1));
+  color: var(--pf-ink);
+  font: 600 12.5px var(--pf-font);
+  cursor: pointer;
+}
+.mn-agent:hover {
+  background: color-mix(in srgb, var(--pf-card) 70%, var(--pf-card-2));
+}
+.mn-agent[aria-checked="true"] {
+  box-shadow: 0 0 0 2px var(--pf-accent);
+  background: var(--pf-accent-soft);
+}
+.mn-agent .pf-face,
+.mn-agent > :first-child {
+  width: 26px;
+  height: 26px;
+}
+.mn-task-preview {
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--pf-card);
+}
+.mn-task-preview p {
+  margin: 4px 0 0;
+  font-size: 13px;
+  line-height: 1.45;
+}
+.mn-task-foot {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.mn-error {
+  margin: 0;
+  color: var(--pf-bad);
+  font-size: 12.5px;
+}
+.mn-people {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.mn-people li {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 3px 11px 3px 3px;
+  border-radius: 999px;
+  background: var(--pf-card-2);
+  font-size: 12.5px;
+}
+.mn-people i {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--pf-card);
+  box-shadow: 0 1px 2px rgb(16 14 30 / 0.08);
+  color: var(--pf-muted);
+  font-size: 10px;
+  font-style: normal;
+  font-weight: 700;
+}
+
+/* --- On the HUD: waiting, the sheet, folded --------------------------------------------------- */
+.mn-wait {
+  position: absolute;
+  top: calc(var(--hud-top) + 2px);
+  left: 50%;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: min(520px, calc(100vw - 32px));
+  padding: 14px 14px 14px 16px;
+  box-sizing: border-box;
+  border-radius: 16px;
+  background: var(--mt-surface);
+  box-shadow: var(--mt-shadow);
+  backdrop-filter: blur(14px) saturate(1.2);
+  -webkit-backdrop-filter: blur(14px) saturate(1.2);
+  transform: translateX(-50%);
+  animation: mn-in 0.3s var(--pf-ease) both;
+}
+@keyframes mn-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -6px);
+  }
+}
+.mn-wait-icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  background: var(--pf-accent-soft);
+  color: var(--pf-accent);
+}
+.mn-wait-icon.is-small {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+}
+.mn-wait-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.mn-wait-kicker {
+  overflow: hidden;
+  color: var(--pf-muted);
+  font-size: 11px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.mn-wait-text b {
+  font: 600 15px/1.3 var(--pf-display);
+}
+.mn-wait-text small {
+  color: var(--pf-muted);
+  font-size: 12px;
+}
+.mn-bar {
+  position: relative;
+  height: 4px;
+  margin-top: 8px;
+  overflow: hidden;
+  border-radius: 4px;
+  background: var(--pf-card-2);
+}
+.mn-bar span {
+  position: absolute;
+  inset: 0 auto 0 0;
+  border-radius: 4px;
+  background: var(--pf-accent);
+  transition: width 0.25s linear;
+}
+.mn-scrim {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  justify-content: center;
+  padding: calc(var(--hud-top) + 6px) 16px 96px;
+  box-sizing: border-box;
+  background: rgb(23 21 31 / 0.16);
+  animation: mn-fade 0.25s ease both;
+}
+@keyframes mn-fade {
+  from {
+    opacity: 0;
+  }
+}
+.mn-sheet {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: min(720px, 100%);
+  max-height: 100%;
+  overflow: hidden;
+  border-radius: 16px;
+  background: var(--pf-sky, #f7f7f9);
+  box-shadow: 0 0 0 1px rgb(23 21 31 / 0.06), 0 2px 4px rgb(16 14 30 / 0.06), 0 28px 60px -24px rgb(16 14 30 / 0.45);
+  animation: mn-rise 0.32s var(--pf-ease) both;
+}
+@keyframes mn-rise {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.99);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mn-wait,
+  .mn-scrim,
+  .mn-sheet {
+    animation: none;
+  }
+}
+.mn-sheet-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 24px 28px 20px;
+  scrollbar-width: thin;
+}
+.mn-close {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--pf-card);
+  box-shadow: 0 0 0 1px rgb(23 21 31 / 0.08);
+  color: var(--pf-muted);
+  cursor: pointer;
+}
+.mn-close:hover {
+  color: var(--pf-ink);
+}
+.mn-sheet-foot {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 16px 12px 28px;
+  background: var(--pf-card);
+  box-shadow: 0 -1px 0 rgb(23 21 31 / 0.08);
+}
+.mn-sheet-foot .pf-btn,
+.mn-sheet-foot .pf-btn-soft {
+  gap: 7px;
+}
+.mn-foot-note {
+  flex: 1;
+  color: var(--pf-muted);
+  font-size: 12px;
+}
+.mn-folded {
+  width: 340px;
+}
+
+/* --- Live captions, over the dock --------------------------------------------------------------- */
+.mn-captions {
+  position: absolute;
+  /* Above the dock and the two hints over it (hold T, the screen's F). */
+  bottom: 244px;
+  left: 50%;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  width: min(720px, calc(100vw - 48px));
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+.mn-hud .mn-captions,
+.mt-hud > .mn-captions {
+  pointer-events: none;
+}
+.mn-captions p {
+  align-self: center;
+  max-width: 100%;
+  margin: 0;
+  padding: 7px 14px;
+  border-radius: 10px;
+  background: var(--mt-surface);
+  box-shadow: var(--mt-shadow);
+  backdrop-filter: blur(14px) saturate(1.2);
+  -webkit-backdrop-filter: blur(14px) saturate(1.2);
+  color: var(--pf-ink);
+  font-size: 15px;
+  line-height: 1.4;
+  text-align: center;
+}
+.mn-captions p:not(:last-child) {
+  opacity: 0.72;
+  font-size: 13.5px;
+}
+.mn-captions b {
+  margin-right: 8px;
+  color: color-mix(in srgb, var(--mt-person, var(--pf-muted)) 70%, var(--pf-ink));
+  font-weight: 600;
+}
+
+/* --- The meeting panel's transcript line ------------------------------------------------------ */
+.mt-transcript {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 8px 0 0;
+  padding: 7px 8px 7px 10px;
+  border-radius: 10px;
+  background: var(--pf-card-2);
+  font-size: 12px;
+}
+.mt-transcript svg {
+  flex: none;
+  color: var(--pf-accent);
+}
+.mt-transcript-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  line-height: 1.3;
+}
+.mt-transcript-text b {
+  font-weight: 600;
+}
+.mt-transcript-text small {
+  color: var(--pf-muted);
+  font-size: 11px;
+}
+/* The host's fourth tab, Transcript: four across. */
+.mt-tabs:has(> :nth-child(4)) {
+  grid-template-columns: repeat(4, auto);
+  justify-content: space-between;
+}
+.mt-tabs:has(> :nth-child(4)) .mt-tab {
+  padding: 0 8px;
+}
+.mt-transcript[data-off] svg {
+  color: var(--pf-muted);
+}
+.mt-transcript[data-ending] {
+  background: var(--pf-accent-soft);
+}
+.mt-transcript-btn {
+  flex: none;
+  height: 26px;
+  padding: 0 9px;
+  border: 0;
+  border-radius: 7px;
+  background: var(--pf-card);
+  box-shadow: 0 0 0 1px rgb(23 21 31 / 0.08);
+  color: var(--pf-ink);
+  font: 600 11.5px var(--pf-font);
+  cursor: pointer;
+}
+.mt-transcript-btn:hover {
+  background: color-mix(in srgb, var(--pf-card) 80%, var(--pf-card-2));
+}
+.mt-captions-log {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 260px;
+  margin-top: 10px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+.mt-caption {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  font-size: 12.5px;
+  line-height: 1.4;
+}
+.mt-caption-head {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+}
+.mt-caption-head b {
+  font-weight: 600;
+}
+.mt-caption-head time {
+  color: var(--pf-muted);
+  font-size: 11px;
+}
+
+/* --- Past meetings in the tablet ---------------------------------------------------------------- */
+.mp-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 10px 12px;
+  border: 0;
+  background: transparent;
+  color: var(--pf-ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.mp-row:hover {
+  background: var(--pf-card-2);
+}
+.mp-row + .mp-row {
+  border-top: 1px solid var(--hub-edge, rgb(23 21 31 / 0.1));
+}
+.mp-date {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 46px;
+  border-radius: 10px;
+  background: var(--pf-card-2);
+  line-height: 1;
+}
+.mp-date small {
+  color: var(--pf-accent);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.mp-date b {
+  margin-top: 3px;
+  font: 700 18px var(--pf-display);
+}
+.mp-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.mp-text b {
+  overflow: hidden;
+  font-size: 14px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.mp-text small {
+  overflow: hidden;
+  color: var(--pf-muted);
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.mp-counts {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.mp-notes {
+  --state: var(--pf-accent);
+}
+.mp-chev {
+  flex: none;
+  color: var(--pf-muted);
+}
+.mp-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  align-self: flex-start;
+  margin: 0 0 4px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--pf-muted);
+  font: 600 12.5px var(--pf-font);
+  cursor: pointer;
+}
+.mp-back:hover {
+  color: var(--pf-ink);
+}
+.mp-record {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.mp-tabs {
+  display: flex;
+  gap: 4px;
+  padding: 3px;
+  border-radius: 10px;
+  background: var(--pf-card-2);
+  align-self: flex-start;
+}
+.mp-tab {
+  height: 30px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--pf-muted);
+  font: 600 12.5px var(--pf-font);
+  cursor: pointer;
+}
+.mp-tab[aria-selected="true"] {
+  background: var(--pf-card);
+  box-shadow: 0 1px 2px rgb(16 14 30 / 0.08);
+  color: var(--pf-ink);
+}
+.mp-tab small {
+  margin-left: 5px;
+  color: var(--pf-muted);
+  font-weight: 600;
+}
+.mp-lines {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px 16px;
+  border-radius: 12px;
+  background: var(--pf-card);
+  box-shadow: 0 0 0 1px var(--hub-edge, rgb(23 21 31 / 0.08));
+}
+.mp-line {
+  display: grid;
+  grid-template-columns: 52px 1fr;
+  gap: 2px 10px;
+  font-size: 13px;
+  line-height: 1.45;
+}
+.mp-line time {
+  color: var(--pf-muted);
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+  padding-top: 1px;
+}
+.mp-line b {
+  font-weight: 600;
+  margin-right: 6px;
+}
+.mp-line .mt-line-spoken {
+  margin-left: 6px;
+}
+.mp-board-stage {
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  border-radius: 12px;
+  background: var(--pf-card-2);
+}
+.mp-board-stage iframe {
+  width: 100%;
+  height: 100%;
+  border: 0;
+}
+.mp-delete {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding-top: 4px;
+}
+.mp-delete span {
+  flex: 1;
+  color: var(--pf-muted);
+  font-size: 12.5px;
+}
+
+/* A line the room writes into the chat (Show the agent this screen). */
+.mt-line-note {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  margin: 2px 0;
+  color: var(--pf-muted);
+  font-size: 11.5px;
+  font-weight: 500;
+}
+.mt-line-note svg {
+  color: var(--pf-accent);
+}
+.mt-line-note time {
+  margin-left: 2px;
+  opacity: 0.75;
+}

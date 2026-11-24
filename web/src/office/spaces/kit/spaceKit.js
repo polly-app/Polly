@@ -107,7 +107,7 @@
   }
 
   function lines(svg, spec, w, h) {
-    var pad = { t: 8, r: 8, b: 22, l: 40 };
+    var pad = { t: 8, r: 18, b: 22, l: 40 };
     var labels = spec.labels;
     var top = nice(spec.max || Math.max.apply(null, spec.series.flatMap(function (s) { return s.values; }).concat([0])));
     axes(svg, w, h, pad, top, spec.unit);
@@ -116,6 +116,11 @@
     spec.series.forEach(function (s, k) {
       var colour = COLOURS[k % COLOURS.length];
       var points = s.values.map(function (v, i) { return pad.l + step * i + "," + y(v); }).join(" ");
+      // A soft wash under each line, so a trend reads as a shape from across a room.
+      if (s.values.length > 1) {
+        var last = pad.l + step * (s.values.length - 1);
+        el("polygon", { points: pad.l + "," + (h - pad.b) + " " + points + " " + last + "," + (h - pad.b), "fill-opacity": spec.series.length > 1 ? 0.06 : 0.1, style: "fill:" + colour }, svg);
+      }
       el("polyline", { points: points, fill: "none", "stroke-width": 2.5, "stroke-linejoin": "round", "stroke-linecap": "round", style: "stroke:" + colour }, svg);
       s.values.forEach(function (v, i) {
         el("circle", { cx: pad.l + step * i, cy: y(v), r: 3, style: "fill:" + colour }, svg);
@@ -150,7 +155,14 @@
     t.setAttribute("style", "font-size:18px;font-weight:700;fill:var(--ink)");
   }
 
+  /** A chart's box as drawing sees it: its width and, in a board's panel, its height. */
+  function sizeKey(host) {
+    var tall = host.closest && host.closest(".board .panel") ? host.clientHeight : 0;
+    return host.clientWidth + "x" + tall;
+  }
+
   function draw(host) {
+    host.__pollyDrawn = sizeKey(host);
     var spec;
     try {
       spec = JSON.parse(host.getAttribute("data-chart") || "{}");
@@ -163,7 +175,10 @@
     }
     var round = spec.type === "donut";
     var full = Math.max(120, host.clientWidth || 320);
-    var h = Number(spec.height) || (round ? 180 : 200);
+    // In a board's panel a chart takes the panel's room (measured before it is drawn into).
+    var room = host.closest && host.closest(".board .panel") ? host.clientHeight : 0;
+    var legendRoom = round || spec.series.length < 2 ? 0 : 28;
+    var h = Number(spec.height) || (room > 100 ? room - legendRoom : round ? 180 : 200);
     // A donut is a square, its legend beside it with the values.
     var w = round ? Math.min(full, h) : full;
     host.textContent = "";
@@ -191,15 +206,11 @@
     all();
     // Charts follow their box's width (the tablet's page resizes with the window).
     if (typeof ResizeObserver === "function") {
-      var widths = new WeakMap();
       var ro = new ResizeObserver(function (entries) {
         entries.forEach(function (entry) {
-          var w = Math.round(entry.contentRect.width);
-          if (widths.get(entry.target) !== w) {
-            var first = !widths.has(entry.target);
-            widths.set(entry.target, w);
-            if (!first) draw(entry.target);
-          }
+          // Drawn again whenever its box differs from the one it was drawn for: a page laid out
+          // after the first draw (a frame shown later) gets its chart at the right size.
+          if (sizeKey(entry.target) !== entry.target.__pollyDrawn) draw(entry.target);
         });
       });
       Array.prototype.forEach.call(document.querySelectorAll("[data-chart]"), function (node) { ro.observe(node); });

@@ -9,7 +9,7 @@ import { bannerOf } from "../agents/banner/pattern";
 import { Face } from "./Face";
 import { chiefOf, sortPeople } from "./hubState";
 import { useHub } from "./hubStore";
-import { HUB_TABS, type HubTab, hubUi, TAB_LABEL, useHubUi } from "./hubUi";
+import { HUB_TABS, type HubTab, hubUi, TAB_LABEL, tabKey, useHubUi } from "./hubUi";
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
@@ -39,6 +39,8 @@ export function ScreenTitle() {
     sub = "Ready-made agents set up by Polly. Hire one, change anything later";
   } else if (ui.tab === "settings") {
     sub = "Connections, voice, computers and keys";
+  } else if (ui.tab === "meetings") {
+    sub = "Gather people at the round table on the Meeting floor";
   }
 
   return (
@@ -104,6 +106,14 @@ const TAB_ICON: Record<HubTab, ReactNode> = {
       <path d="M4 9.5 5.5 4.5h13L20 9.5" />
       <path d="M4 9.5c0 1.4 1.1 2.5 2.7 2.5s2.6-1.1 2.6-2.5c0 1.4 1.1 2.5 2.7 2.5s2.7-1.1 2.7-2.5c0 1.4 1 2.5 2.6 2.5S20 10.9 20 9.5" />
       <path d="M5.5 12v7.5h13V12M10 19.5v-4.5h4v4.5" />
+    </>
+  ),
+  meetings: (
+    <>
+      <circle cx="12" cy="12.5" r="4.2" />
+      <circle cx="12" cy="4.6" r="1.6" />
+      <circle cx="19.4" cy="15.6" r="1.6" />
+      <circle cx="4.6" cy="15.6" r="1.6" />
     </>
   ),
   settings: (
@@ -302,7 +312,7 @@ const matches = (agents: readonly Agent[], query: string): Agent[] => {
   return q ? sortPeople(agents).filter((a) => a.name.toLowerCase().includes(q)) : [];
 };
 
-/** The sidebar's sections: the office ones up top, the app's own (Settings) by the footer. Keys 1 to 8 pick a section too. */
+/** The sidebar's sections: the office ones up top, the app's own (Settings) by the footer. Number keys pick a section too (Settings 9, Meetings 0). */
 export function TabDock({ group = "office" }: { group?: "office" | "app" }) {
   const ui = useHubUi();
   const { data } = useHub();
@@ -311,13 +321,13 @@ export function TabDock({ group = "office" }: { group?: "office" | "app" }) {
   return (
     <nav className="hub-tabs" data-group={group} role="tablist" aria-label={group === "app" ? "App" : "Office"} aria-orientation="vertical">
       {tabs.map((t) => (
-        <button key={t} type="button" role="tab" className="hub-tab" data-tab={t} data-tip={`${TAB_LABEL[t]}  ${HUB_TABS.indexOf(t) + 1}`} aria-selected={ui.tab === t && !(t === "people" && ui.chatAgentId)} tabIndex={-1} onClick={() => hubUi.setTab(t)}>
+        <button key={t} type="button" role="tab" className="hub-tab" data-tab={t} data-tip={`${TAB_LABEL[t]}  ${tabKey(t)}`} aria-selected={ui.tab === t && !(t === "people" && ui.chatAgentId)} tabIndex={-1} onClick={() => hubUi.setTab(t)}>
           <span className="hub-tab-icon">
             <TabIcon tab={t} />
           </span>
           <span className="hub-tab-label">{TAB_LABEL[t]}</span>
           {t === "needs" && needs > 0 && <span className="hub-badge">{needs}</span>}
-          <kbd className="hub-kbd">{HUB_TABS.indexOf(t) + 1}</kbd>
+          <kbd className="hub-kbd">{tabKey(t)}</kbd>
         </button>
       ))}
     </nav>

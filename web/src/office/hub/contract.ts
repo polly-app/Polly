@@ -88,7 +88,12 @@ export type HubEvent =
   | { type: "space.state"; id: string }
   | { type: "space.removed"; id: string }
   /** What the space screens were set to show. */
-  | { type: "space.screens"; screens: ScreenChoices };
+  | { type: "space.screens"; screens: ScreenChoices }
+  // The host's agent in a meeting (spec meeting-agent): relayed to the office room by agentBridge.ts.
+  | { type: "meeting.agent.state"; meetingId: string; words: string; busy: boolean }
+  | { type: "meeting.agent.answer"; meetingId: string; askId: string; text: string }
+  | { type: "meeting.board.put"; meetingId: string; screen: number; boardId: string; title: string; kind: string | null; html: string; picture: { title: string; summary: string; highlights: { label: string; value: string }[] } }
+  | { type: "meeting.board.clear"; meetingId: string; screen: number };
 
 export type VoiceProvider = "gemini" | "vertex";
 export type VoiceSettings = {

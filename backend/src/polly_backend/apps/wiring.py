@@ -30,7 +30,7 @@ from .gate import AgentRef, Gate
 from .grants import GrantStore
 from .models import Subject
 from .settings import ClientProvider
-from .tools import TOOLS, AppTools
+from .tools import TOOLS, AppTools, Limit
 
 
 class Sessions:
@@ -40,6 +40,28 @@ class Sessions:
     def __init__(self) -> None:
         self._by_agent: dict[str, str] = {}
         self._by_token: dict[str, str] = {}
+        # Limited sessions (a meeting agent's): their own secret, only some apps.
+        self._limits: dict[str, Limit] = {}
+
+    def limited(self, agent_id: str, limit: Limit) -> str:
+        """A new secret for `agent_id` that reaches only `limit`'s apps."""
+        token = secrets.token_urlsafe(24)
+        self._by_token[token] = agent_id
+        self._limits[token] = limit
+        return token
+
+    def set_limit(self, token: str, limit: Limit) -> None:
+        """Changes a limited session's apps (the host attached or removed one)."""
+        if token in self._limits:
+            self._limits[token] = limit
+
+    def limit_of(self, token: str) -> Limit | None:
+        return self._limits.get(token)
+
+    def drop(self, token: str) -> None:
+        """Ends a limited session: its secret stops working."""
+        if self._limits.pop(token, None) is not None:
+            self._by_token.pop(token, None)
 
     def token_for(self, agent_id: str) -> str:
         token = self._by_agent.get(agent_id)
@@ -154,7 +176,20 @@ def install(
 
 
 def _tool_servers(apps: Apps, record: AgentRecord) -> list[Any]:
-    config = mcp_config(apps.sessions.token_for(record.id), _state["token"])
+    return _servers(apps.sessions.token_for(record.id))
+
+
+def limited_servers(agent_id: str, allowed: list[str], read_only: bool) -> tuple[list[Any], str]:
+    """The `polly-apps` tool server for a limited session (a meeting agent), and its secret
+    (`Sessions.drop` it when the session ends). Empty when connected apps are not installed."""
+    if installed is None:
+        return [], ""
+    token = installed.sessions.limited(agent_id, Limit(frozenset(allowed), read_only))
+    return _servers(token), token
+
+
+def _servers(session: str) -> list[Any]:
+    config = mcp_config(session, _state["token"])
     return [
         schema.McpServerStdio(
             name=config["name"],

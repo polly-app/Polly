@@ -61,3 +61,16 @@ Run A first. B and C can then run in parallel. Both edit `officeRoom.ts` and `we
 | --- | --- | --- |
 | space-screens | two space screens on every HQ office floor (one by each desk pod) and a second screen on every studio floor, facing the studio's wall (built as "Pages screens") | work-floors-and-talk, media-studio |
 | spaces | an interactive page per agent and per team or department, kept by the agents with the `polly-spaces` tools; opened from the chat, Teams and a Spaces section; shown on the floors' space screens, chosen per screen | space-screens, teams-and-floors, departments-design-studio |
+
+## Meeting floor (plan: `docs/plans/meeting-floor.md`)
+
+| # | Spec | What | Builds on |
+| --- | --- | --- | --- |
+| 1 | meeting-floor | level 28 Meeting floor: foyer, hall with a table for 12, four screens, coffee point, huddle corner; office levels 29 and up | none |
+| 2 | meetings | start, invite, join, seats, seated view, hall voice, camera discs over avatars | 1, multiplayer-presence, voice-and-boardroom |
+| 3 | meeting-screens | four live screens, a share lock per screen, F menu, theater and full view | 2 |
+| 4 | meeting-agent | the host's agent: brief and context, read-only meeting mode, typed asks, `polly-meeting` tools, board templates | 3, spaces, connected-apps |
+| 5 | meeting-agent-voice | hold T to ask out loud; answer spoken as an `agent` track (spike first) | 4 |
+| 6 | meeting-notes | captions (spike: the host's backend transcribes each LiveKit mic), notes as a space, action items to tasks, past meetings, show the agent a screen | 4, 5 |
+
+All six are built. Captions run on the host's backend (the spike's choice B, in the spec's design under "Spike findings"); the notes are a space "Meeting notes: <Title>" the host keeps.

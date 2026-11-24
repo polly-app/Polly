@@ -200,6 +200,35 @@ class AgentManager:
             record.current_task = ""
             record.work_folder = str(self._work_path(record))
             self.agents[record.id] = _Runtime(self, record, store.load_transcript(record.id))
+        self._move_off_named_floors()
+
+    def _move_off_named_floors(self) -> None:
+        """Agents saved on a level that is now a named floor (the Meeting floor, 28, was an office
+        level once) move to the lowest free office level: a team's members together (from the
+        first team level), the Open office agents of that level together (from 1). Desk indexes
+        stay. Saved once, and logged."""
+        seated = [
+            rt.record
+            for rt in self.agents.values()
+            if rt.record.department_id is None
+            and rt.record.role != "chief"
+            and rt.record.desk is not None
+        ]
+        groups: dict[tuple[str, int], int] = {}
+        for r in seated:
+            groups.setdefault((r.team_id or "", r.desk.level), r.desk.level)
+        order = sorted(groups)
+        starts = {k: floors.FIRST_TEAM_LEVEL if k[0] else 1 for k in order}
+        moved = floors.move_off_named({k: groups[k] for k in order}, starts)
+        if not moved:
+            return
+        for r in seated:
+            new = moved.get((r.team_id or "", r.desk.level))
+            if new is not None:
+                r.desk = r.desk.model_copy(update={"level": new})
+        for (team, old), new in moved.items():
+            log.info("moved %s from level %d to level %d", f"team {team}" if team else "the Open office", old, new)
+        self._save()
 
     # --- Reading -------------------------------------------------------------------------------
 

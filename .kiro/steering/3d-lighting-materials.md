@@ -43,12 +43,12 @@ The interior was one ambient plus one directional with live shadows: flat and co
 
 | Atlas | Size |
 | --- | --- |
-| Lobby, office | 2048 x 1024 |
+| Lobby, office, Meeting floor | 2048 x 1024 |
 | Amenity, CEO | 1536 x 768 |
 
 - One atlas per **shell type**, never per floor. ~4.1 to 4.4 cm a texel, ~8.6 MB for all 8. No mipmaps (mips bleed between charts).
 - **Runtime** (`interior/bake/lightmaps.ts`): `lightMap` on uv1, intensity `PI x scale x EXPOSURE` (0.18 default, 1.0 Halloween). An `onBeforeCompile` patch keeps 12% of live lights and 8% of env diffuse so the room isn't lit twice. Env specular is darkened where the bake is dark, so corners don't shine.
-- **Baked:** shell, Core, columns, ceiling, rafts, feature walls on fixed-layout floors.
+- **Baked:** shell, Core, columns, ceiling, rafts, feature walls on fixed-layout floors (the Meeting floor's oak slat screens and white panels are feature walls too, `slats` and `plaster`).
 - **Not baked:** furniture, glass partitions, the lift, per-floor-varying office walls and pendants. Department towers use the unbaked path (live lights, `FloorShade` daylight, AO stamps); baking them needs a new bake type.
 - **Fixture light = emissive mesh + bake.** Linear lights, black ceiling channels with downlights, wall-washers on slats, cove slots, oval ring pendants. No new live lights.
 

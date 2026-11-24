@@ -47,3 +47,13 @@ export function toggleMute(s: AgentMute): AgentMute {
 
 /** Agent voice is using the mic in these states (`off` and `error` leave it free). */
 export const agentHoldsMic = (status: string): boolean => status !== "off" && status !== "error";
+
+/**
+ * The office mic is live: unmuted, or held open by the agent floor (spec meeting-agent-voice).
+ * While I hold the floor my voice must reach the room; letting go goes back to my own choice, and
+ * a mute toggle during the hold changes that choice.
+ */
+export const micLive = (s: AgentMute, holdingFloor: boolean): boolean => holdingFloor || !s.muted;
+
+/** The Chief's voice mutes the office mic, except seated in a meeting, where the agent floor rules the mic. */
+export const agentVoiceMutes = (status: string, inMeetingSeat: boolean): boolean => agentHoldsMic(status) && !inMeetingSeat;

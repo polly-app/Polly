@@ -1,11 +1,11 @@
 // Bakes the HQ interior's lightmaps: one atlas per bake type (lobby, office floors, Amenity floor,
-// CEO office) and theme (default, Halloween), with indirect light, soft contact shadows and the
-// light of the designed fixtures (src/office/interior/bake/).
+// CEO office, Meeting floor) and theme (default, Halloween), with indirect light, soft contact
+// shadows and the light of the designed fixtures (src/office/interior/bake/).
 //
 //   pnpm bake                      (from web/) bakes everything: about 30 minutes on an M5 GPU at the
 //                                  default 512 samples (the first run on a machine also compiles
 //                                  Cycles' Metal kernels, 10 to 20 minutes, cached afterwards)
-//   pnpm bake --only office        one type (lobby | office | amenity | ceo)
+//   pnpm bake --only office        one type (lobby | office | amenity | ceo | meeting)
 //   pnpm bake --theme halloween    one theme
 //   pnpm bake --samples 128        about 1 minute per atlas, a little noisier (default 512)
 //   pnpm bake --cpu                bakes on the CPU (if the GPU device misbehaves)

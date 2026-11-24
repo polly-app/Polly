@@ -7,7 +7,7 @@
 
 import { type ComponentType, useSyncExternalStore } from "react";
 
-export type HubSlot = "map" | "teams";
+export type HubSlot = "map" | "teams" | "meetings";
 
 const slots = new Map<HubSlot, ComponentType>();
 const listeners = new Set<() => void>();

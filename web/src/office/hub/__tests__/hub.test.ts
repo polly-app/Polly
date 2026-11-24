@@ -55,7 +55,8 @@ describe("tablet keys", () => {
     expect(key("Digit9", { open: true }).action).toEqual({ kind: "tab", tab: "settings" });
     expect(key("Digit2", { open: true, editable: true }).handled).toBe(false);
     expect(key("Digit4", { open: true, editable: true, alt: true }).action).toEqual({ kind: "tab", tab: "chief" });
-    expect(key("Digit0", { open: true }).handled).toBe(false);
+    // 0 is the tenth tab, Meetings (spec meetings).
+    expect(key("Digit0", { open: true }).action).toEqual({ kind: "tab", tab: "meetings" });
   });
 
   it("Needs you is answerable with the keyboard alone", () => {

@@ -82,7 +82,7 @@ const Floor = memo(function Floor({ floor, navRow, you, others, goingId, handler
         data-nav={`${navRow}:0`}
         tabIndex={-1}
         onClick={() => onPlace(floorPlaceId(floor.level))}
-        aria-label={`${floor.kind === "lobby" ? "Lobby" : floor.kind === "chief" || floor.kind === "amenity" ? floor.label : `Floor ${floor.level}, ${floor.label}`}${summary ? `, ${summary}` : ""}${you ? ". You are here." : ". Go there."}`}
+        aria-label={`${floor.kind === "lobby" ? "Lobby" : floor.kind === "chief" || floor.kind === "amenity" || floor.kind === "meeting" ? floor.label : `Floor ${floor.level}, ${floor.label}`}${summary ? `, ${summary}` : ""}${you ? ". You are here." : ". Go there."}`}
       />
       <div className="map-floor-label">
         <span className="map-floor-num pf-num">{LEVEL_NAME(floor)}</span>

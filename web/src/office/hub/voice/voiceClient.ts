@@ -16,8 +16,8 @@ export type VoiceEvent =
 
 export type VoiceHandlers = { event(e: VoiceEvent): void; closed(reason: string): void };
 
-// Posts raw microphone blocks to the page; resampling happens there.
-const WORKLET = `
+// Posts raw microphone blocks to the page; resampling happens there. The meeting voice uses it too.
+export const WORKLET = `
 class PollyMic extends AudioWorkletProcessor {
   process(inputs) {
     const ch = inputs[0] && inputs[0][0];

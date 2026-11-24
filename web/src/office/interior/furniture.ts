@@ -47,6 +47,10 @@ export const FURNITURE_SIZE: Record<FurnitureType, { w: number; d: number; h: nu
   bookcase: { w: 1.25, d: 0.43, h: 1.8 },
   sideTable: { w: 0.5, d: 0.5, h: 0.55 },
   rugLarge: { w: 4.4, d: 3.2, h: 0.014 },
+  // The Meeting floor's round table for 12: 5.2 m across, its top at 0.74 m.
+  roundTable: { w: 5.2, d: 5.2, h: 0.74 },
+  roundCoffeeTable: { w: 1.1, d: 1.1, h: 0.42 },
+  meetingChair: { w: 0.7, d: 0.84, h: 0.86 },
 };
 
 /**
@@ -93,6 +97,9 @@ export const FURNITURE_TRIANGLES: Record<FurnitureType, number> = {
   bookcase: 4900,
   sideTable: 600,
   rugLarge: 50,
+  roundTable: 2500,
+  roundCoffeeTable: 600,
+  meetingChair: 3000,
 };
 
 /**

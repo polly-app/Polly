@@ -1,0 +1,706 @@
+/* Board templates (spec meeting-agent): what a meeting agent puts on a meeting screen, in the kit's
+   light look. A board is `<div class="board" data-board="KIND">` with a head (kicker, title, one
+   line) and one template part: dashboard, timeline, takeaways, actions, decisions, compare, agenda.
+   The examples the agent reads are the backend's (`meetings/boards.py`); these classes are theirs.
+
+   A board is laid out for one 16:9 screen read across a room: its type scales with the frame's
+   width (16 px at 1280 px wide), so the wall screen (1280 x 720), the full view and the tablet show
+   the same board at different sizes, and its key content sits in the upper two thirds. */
+
+html:has(.board) {
+  font-size: clamp(9px, calc(100vw / 68), 34px);
+}
+body:has(> .board) {
+  padding: 0;
+  background: var(--page);
+}
+
+.board {
+  --b-pad-x: 2.9rem;
+  --b-pad-y: 2.3rem;
+  --b-ink-2: #3a3747;
+  --b-soft: color-mix(in srgb, var(--accent) 7%, white);
+  --b-ring: color-mix(in srgb, var(--accent) 22%, white);
+  --b-shadow: 0 0.0625rem 0.125rem rgba(23, 21, 31, 0.05), 0 0.5rem 1.5rem rgba(23, 21, 31, 0.06);
+  --b-radius: 1rem;
+  position: relative;
+  min-height: 100vh;
+  box-sizing: border-box;
+  padding: var(--b-pad-y) var(--b-pad-x) calc(var(--b-pad-y) * 0.9);
+  display: flex;
+  flex-direction: column;
+  font-size: 1rem;
+  line-height: 1.4;
+  color: var(--ink);
+  background:
+    radial-gradient(120% 80% at 100% 0%, color-mix(in srgb, var(--accent) 5%, transparent) 0%, transparent 55%),
+    var(--page);
+  font-feature-settings: "ss01", "cv11";
+}
+.board * {
+  box-sizing: border-box;
+}
+
+/* --- The head ------------------------------------------------------------------------------- */
+
+.board-head {
+  margin: 0 0 1.6rem;
+  max-width: 62rem;
+}
+.board-kicker {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0 0 0.6rem;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+.board-kicker::before {
+  content: "";
+  width: 1.4rem;
+  height: 0.1875rem;
+  border-radius: 1rem;
+  background: var(--accent);
+}
+.board h1 {
+  margin: 0;
+  font-size: 2.6rem;
+  font-weight: 750;
+  line-height: 1.08;
+  letter-spacing: -0.025em;
+  color: var(--ink);
+  text-wrap: balance;
+}
+.board .board-head h1 + p,
+.board .board-head p {
+  margin: 0.7rem 0 0;
+  max-width: 54rem;
+  font-size: 1.2rem;
+  line-height: 1.4;
+  color: var(--muted);
+  text-wrap: pretty;
+}
+.board h2 {
+  margin: 0 0 0.9rem;
+  font-size: 1.0625rem;
+  font-weight: 650;
+  letter-spacing: -0.005em;
+  color: var(--b-ink-2);
+}
+.board .badge {
+  font-size: 0.8125rem;
+  line-height: 1.6;
+  padding: 0.1rem 0.7rem;
+  border-radius: 99rem;
+  letter-spacing: 0.005em;
+}
+
+/* --- Dashboard: KPI tiles, then chart panels -------------------------------------------------- */
+
+.board .kpis {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+  gap: 1rem;
+  margin: 0 0 1rem;
+}
+.board .kpi {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  padding: 1.15rem 1.3rem 1.1rem;
+  background: var(--card);
+  border-radius: var(--b-radius);
+  box-shadow: var(--b-shadow);
+  overflow: hidden;
+}
+.board .kpi::after {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 0.25rem;
+  background: var(--accent);
+  opacity: 0.9;
+}
+.board .kpi:nth-child(2)::after {
+  background: var(--c2);
+}
+.board .kpi:nth-child(3)::after {
+  background: var(--c3);
+}
+.board .kpi:nth-child(4)::after {
+  background: var(--c4);
+}
+.board .kpi .label {
+  font-size: 0.8125rem;
+  font-weight: 650;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.board .kpi b,
+.board .kpi strong,
+.board .kpi .value {
+  font-size: 2.55rem;
+  font-weight: 750;
+  line-height: 1.1;
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+}
+.board .delta {
+  align-self: flex-start;
+  margin-top: 0.25rem;
+  padding: 0.1rem 0.55rem;
+  border-radius: 99rem;
+  font-size: 0.8125rem;
+  font-weight: 650;
+  color: var(--muted);
+  background: var(--card-2);
+  font-variant-numeric: tabular-nums;
+}
+.board .delta.up,
+.board .delta.good {
+  color: var(--good);
+  background: color-mix(in srgb, var(--good) 11%, white);
+}
+.board .delta.down {
+  color: var(--bad);
+  background: color-mix(in srgb, var(--bad) 10%, white);
+}
+/* Down can be good news (churn): `delta down good`. */
+.board .delta.down.good {
+  color: var(--good);
+  background: color-mix(in srgb, var(--good) 11%, white);
+}
+.board .delta.up::before {
+  content: "↑ ";
+}
+.board .delta.down::before {
+  content: "↓ ";
+}
+
+.board .panels {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
+  grid-auto-rows: 1fr;
+  gap: 1rem;
+}
+.board .panels:has(.panel.wide) {
+  grid-template-columns: 1.85fr 1fr;
+}
+.board .panel {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  padding: 1.1rem 1.3rem 1rem;
+  background: var(--card);
+  border-radius: var(--b-radius);
+  box-shadow: var(--b-shadow);
+}
+.board .panel [data-chart] {
+  flex: 1;
+  min-height: 8rem;
+  overflow: hidden;
+}
+.board .panel > table,
+.board .panel > ul,
+.board .panel > ol {
+  margin: 0;
+}
+.board .polly-chart text {
+  font-size: 0.8125rem;
+  font-weight: 550;
+}
+.board .polly-legend {
+  font-size: 0.875rem;
+  gap: 0.3rem 1.1rem;
+}
+.board .polly-chart[data-type="donut"] {
+  justify-content: center;
+  gap: 1.6rem;
+}
+.board .polly-chart[data-type="donut"] .polly-legend {
+  font-size: 1rem;
+  gap: 0.6rem;
+}
+.board .polly-chart[data-type="donut"] svg > text {
+  font-size: 1.6rem !important;
+  letter-spacing: -0.02em;
+}
+
+/* --- Timeline: steps along one line, each a card; the step we are on lifted ------------------- */
+
+.board ol.timeline {
+  --dot: 1.2rem;
+  --line-y: calc(1.35rem + 0.5rem + var(--dot) / 2);
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 0.9rem;
+  position: relative;
+}
+.board ol.timeline::before {
+  content: "";
+  position: absolute;
+  left: 1.2rem;
+  right: 1.2rem;
+  top: calc(var(--line-y) - 0.09rem);
+  height: 0.1875rem;
+  border-radius: 1rem;
+  background: var(--line);
+}
+.board ol.timeline li {
+  position: relative;
+  margin: 0;
+  display: grid;
+  grid-template-rows: auto auto auto 1fr;
+  min-width: 0;
+}
+.board ol.timeline time {
+  grid-row: 1;
+  padding-left: 1.2rem;
+  height: 1.35rem;
+  font-size: 0.85rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.board ol.timeline li::before {
+  content: "";
+  grid-row: 2;
+  width: var(--dot);
+  height: var(--dot);
+  margin: 0.5rem 0 1rem 1.2rem;
+  border-radius: 50%;
+  background: var(--page);
+  box-shadow: inset 0 0 0 0.1875rem color-mix(in srgb, var(--ink) 18%, white);
+  position: relative;
+  z-index: 1;
+}
+/* The card under each dot. */
+.board ol.timeline li::after {
+  content: "";
+  position: absolute;
+  inset: calc(var(--line-y) + var(--dot) / 2 + 0.55rem) 0 0;
+  border-radius: var(--b-radius);
+  background: var(--card);
+  box-shadow: var(--b-shadow);
+  z-index: 0;
+}
+.board ol.timeline li > b {
+  grid-row: 3;
+  position: relative;
+  z-index: 1;
+  padding: 1.05rem 1.2rem 0;
+  font-size: 1.4rem;
+  font-weight: 700;
+  line-height: 1.18;
+  letter-spacing: -0.012em;
+  text-wrap: balance;
+}
+.board ol.timeline li > span {
+  grid-row: 4;
+  position: relative;
+  z-index: 1;
+  padding: 0.45rem 1.2rem 1.3rem;
+  min-height: 5.5rem;
+  font-size: 1.05rem;
+  line-height: 1.4;
+  color: var(--muted);
+}
+.board ol.timeline li.done::before {
+  box-shadow: none;
+  background: var(--accent)
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M5.5 10.4 8.6 13.4 14.6 6.8' fill='none' stroke='white' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")
+    center / 100% no-repeat;
+}
+/* The line is drawn in the accent up to the step we are on. */
+.board ol.timeline li.done + li::before,
+.board ol.timeline li.done:has(+ li)::before {
+  z-index: 2;
+}
+.board ol.timeline li.done > time {
+  color: var(--accent);
+}
+.board ol.timeline li.done::after {
+  background: color-mix(in srgb, var(--card) 70%, var(--page));
+  box-shadow: inset 0 0 0 0.0625rem var(--line);
+}
+.board ol.timeline li.done > b {
+  color: var(--b-ink-2);
+}
+.board ol.timeline li.now::before {
+  background: var(--card);
+  box-shadow:
+    inset 0 0 0 0.32rem var(--accent),
+    0 0 0 0.42rem var(--b-ring);
+}
+.board ol.timeline li.now::after {
+  box-shadow:
+    inset 0 0 0 0.125rem var(--accent),
+    0 0.75rem 2rem color-mix(in srgb, var(--accent) 16%, transparent);
+}
+.board ol.timeline li.now > time {
+  color: var(--ink);
+}
+.board ol.timeline li.now > time::after {
+  content: "Now";
+  margin-left: 0.5rem;
+  padding: 0.05rem 0.5rem;
+  border-radius: 99rem;
+  font-size: 0.72rem;
+  letter-spacing: 0.06em;
+  color: #fff;
+  background: var(--accent);
+}
+.board ol.timeline li:not(.done):not(.now)::after {
+  background: transparent;
+  box-shadow: inset 0 0 0 0.0625rem color-mix(in srgb, var(--ink) 12%, white);
+}
+.board ol.timeline li:not(.done):not(.now) > b {
+  color: var(--b-ink-2);
+}
+/* The accent part of the line: from the first dot to the step we are on (or the last done). */
+.board ol.timeline > li.done:not(:last-child) > time::before,
+.board ol.timeline > li.done:has(+ li.now) > time::before {
+  content: "";
+  position: absolute;
+  z-index: 0;
+  left: 1.2rem;
+  right: -2.1rem;
+  top: calc(var(--line-y) - 0.09rem);
+  height: 0.1875rem;
+  border-radius: 1rem;
+  background: var(--accent);
+}
+.board ol.timeline > li.done:has(+ li:not(.done):not(.now)) > time::before {
+  right: -0.9rem;
+}
+
+/* --- Key takeaways: numbered cards, most important first -------------------------------------- */
+
+.board ol.takeaways {
+  list-style: none;
+  counter-reset: take;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr));
+  gap: 1rem;
+}
+.board ol.takeaways:has(> li:nth-child(4):last-child) {
+  grid-template-columns: repeat(2, 1fr);
+}
+.board ol.takeaways > li {
+  counter-increment: take;
+  margin: 0;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  min-height: 15.5rem;
+  padding: 1.5rem 1.6rem 1.6rem;
+  background: var(--card);
+  border-radius: var(--b-radius);
+  box-shadow: var(--b-shadow);
+}
+.board ol.takeaways > li::before {
+  content: counter(take, decimal-leading-zero);
+  margin-bottom: auto;
+  padding-bottom: 1.4rem;
+  font-size: 2.6rem;
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: -0.03em;
+  color: color-mix(in srgb, var(--accent) 30%, white);
+  font-variant-numeric: tabular-nums;
+}
+.board ol.takeaways > li:first-child::before {
+  color: var(--accent);
+}
+.board ol.takeaways > li:first-child {
+  background: linear-gradient(160deg, var(--b-soft), var(--card) 70%);
+  box-shadow:
+    inset 0 0 0 0.0625rem var(--b-ring),
+    var(--b-shadow);
+}
+.board ol.takeaways > li > b {
+  font-size: 1.7rem;
+  font-weight: 720;
+  line-height: 1.18;
+  letter-spacing: -0.015em;
+  text-wrap: balance;
+}
+.board ol.takeaways > li > span {
+  font-size: 1.15rem;
+  line-height: 1.45;
+  color: var(--muted);
+  text-wrap: pretty;
+}
+
+/* --- Tables: action items, compare ---------------------------------------------------------- */
+
+.board table.actions,
+.board table.compare {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  background: var(--card);
+  border-radius: var(--b-radius);
+  box-shadow: var(--b-shadow);
+  overflow: hidden;
+  font-size: 1.25rem;
+}
+.board table.actions th,
+.board table.compare thead th {
+  padding: 0.9rem 1.4rem;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: var(--muted);
+  background: var(--card-2);
+  border-bottom: 0.0625rem solid var(--line);
+}
+.board table.actions td,
+.board table.compare td,
+.board table.compare tbody th {
+  padding: 1.1rem 1.4rem;
+  border-bottom: 0.0625rem solid var(--line);
+  vertical-align: middle;
+}
+.board table.actions tr:last-child td,
+.board table.compare tr:last-child td,
+.board table.compare tr:last-child th {
+  border-bottom: 0;
+}
+.board table.actions td:first-child {
+  font-weight: 600;
+  color: var(--ink);
+}
+.board table.actions td.owner {
+  white-space: nowrap;
+  font-weight: 600;
+  color: var(--b-ink-2);
+}
+.board table.actions td.owner::before {
+  content: "";
+  display: inline-block;
+  width: 0.55rem;
+  height: 0.55rem;
+  margin-right: 0.55rem;
+  border-radius: 0.15rem;
+  background: var(--accent);
+  vertical-align: 0.1rem;
+  opacity: 0.85;
+}
+.board table.actions tr:nth-child(3n + 2) td.owner::before {
+  background: var(--c2);
+}
+.board table.actions tr:nth-child(3n + 3) td.owner::before {
+  background: var(--c3);
+}
+.board table.actions td.due {
+  white-space: nowrap;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.board table.actions td:last-child,
+.board table.actions th:last-child {
+  text-align: right;
+  width: 1%;
+  white-space: nowrap;
+}
+
+.board table.compare tbody th {
+  text-align: left;
+  width: 22%;
+  font-size: 1.05rem;
+  font-weight: 650;
+  color: var(--muted);
+  background: transparent;
+}
+.board table.compare td {
+  font-weight: 550;
+  color: var(--b-ink-2);
+}
+.board table.compare .pick {
+  background: var(--b-soft);
+  color: var(--ink);
+  font-weight: 650;
+}
+.board table.compare thead th.pick {
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 11%, white);
+  box-shadow: inset 0 0.1875rem 0 var(--accent);
+}
+.board table.compare thead th:not(:first-child) {
+  font-size: 1.25rem;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--ink);
+}
+.board table.compare thead th.pick .badge {
+  margin-left: 0.5rem;
+  vertical-align: 0.1rem;
+}
+
+/* --- Decisions: what was agreed, then what is open -------------------------------------------- */
+
+.board ul.decisions {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.8rem;
+}
+.board ul.decisions > li {
+  margin: 0;
+  display: grid;
+  grid-template-columns: 7rem 1fr;
+  align-items: start;
+  gap: 1.2rem;
+  padding: 1.3rem 1.6rem;
+  background: var(--card);
+  border-radius: var(--b-radius);
+  box-shadow: var(--b-shadow);
+}
+.board ul.decisions > li > .badge {
+  justify-self: start;
+  margin-top: 0.3rem;
+  font-size: 0.875rem;
+}
+.board ul.decisions > li > div {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+.board ul.decisions b {
+  font-size: 1.55rem;
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: -0.012em;
+}
+.board ul.decisions span:not(.badge) {
+  font-size: 1.15rem;
+  color: var(--muted);
+}
+.board ul.decisions > li:has(> .badge.warn) {
+  background: transparent;
+  box-shadow: inset 0 0 0 0.0625rem var(--line);
+}
+
+/* --- Agenda: the item we are on lifted, done ones ticked ------------------------------------- */
+
+.board ol.agenda {
+  list-style: none;
+  counter-reset: item;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.7rem;
+}
+.board ol.agenda > li {
+  counter-increment: item;
+  margin: 0;
+  display: grid;
+  grid-template-columns: 2.6rem 1fr auto auto;
+  align-items: center;
+  gap: 1.3rem;
+  padding: 1.1rem 1.5rem;
+  border-radius: var(--b-radius);
+  background: var(--card);
+  box-shadow: var(--b-shadow);
+}
+.board ol.agenda > li::before {
+  content: counter(item);
+  display: grid;
+  place-items: center;
+  width: 2.2rem;
+  height: 2.2rem;
+  border-radius: 50%;
+  font-size: 1rem;
+  font-weight: 750;
+  color: var(--b-ink-2);
+  background: var(--card-2);
+}
+.board ol.agenda > li > b {
+  font-size: 1.5rem;
+  font-weight: 680;
+  letter-spacing: -0.01em;
+}
+.board ol.agenda .who {
+  font-size: 1.1rem;
+  font-weight: 600;
+  color: var(--muted);
+}
+.board ol.agenda .time {
+  min-width: 5.5rem;
+  text-align: right;
+  font-size: 1.1rem;
+  font-weight: 650;
+  color: var(--b-ink-2);
+  font-variant-numeric: tabular-nums;
+}
+.board ol.agenda > li.done {
+  background: transparent;
+  box-shadow: inset 0 0 0 0.0625rem var(--line);
+}
+.board ol.agenda > li.done::before {
+  content: "";
+  background: var(--accent)
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M5.5 10.4 8.6 13.4 14.6 6.8' fill='none' stroke='white' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")
+    center / 70% no-repeat;
+}
+.board ol.agenda > li.done > b {
+  color: var(--muted);
+  font-weight: 600;
+}
+.board ol.agenda > li.now {
+  box-shadow:
+    inset 0 0 0 0.125rem var(--accent),
+    var(--b-shadow);
+}
+.board ol.agenda > li.now::before {
+  color: #fff;
+  background: var(--accent);
+}
+.board ol.agenda > li.now > b::after {
+  content: "Now";
+  margin-left: 0.75rem;
+  padding: 0.1rem 0.55rem;
+  border-radius: 99rem;
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  vertical-align: 0.25rem;
+  color: var(--accent);
+  background: var(--b-soft);
+}
+
+/* Free HTML in a board keeps the kit's cards and grids at the board's scale. */
+.board .card {
+  border-radius: var(--b-radius);
+  box-shadow: var(--b-shadow);
+  padding: 1.2rem 1.4rem;
+}
+.board > p,
+.board .card p {
+  font-size: 1.1rem;
+}
+.board .polly-legend > span {
+  white-space: nowrap;
+}

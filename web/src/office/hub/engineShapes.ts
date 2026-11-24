@@ -81,6 +81,31 @@ export function readEvent(e: Wire): HubEvent | null {
       return typeof e.id === "string" ? { type: e.type, id: e.id } : null;
     case "space.screens":
       return { type: "space.screens", screens: readScreens(e.screens) };
+    // meeting-agent: the meeting session's events, for the host's bridge.
+    case "meeting.agent.state":
+      return typeof e.meetingId === "string" ? { type: e.type, meetingId: e.meetingId, words: str(e.words), busy: e.busy === true } : null;
+    case "meeting.agent.answer":
+      return typeof e.meetingId === "string" && typeof e.askId === "string" ? { type: e.type, meetingId: e.meetingId, askId: e.askId, text: str(e.text) } : null;
+    case "meeting.board.put": {
+      const pic = (e.picture ?? {}) as Wire;
+      if (typeof e.meetingId !== "string" || typeof e.boardId !== "string" || typeof e.html !== "string" || typeof e.screen !== "number") return null;
+      const highlights = (Array.isArray(pic.highlights) ? pic.highlights : []).flatMap((h) => {
+        const x = h as Wire;
+        return x && typeof x.label === "string" && typeof x.value === "string" ? [{ label: x.label, value: x.value }] : [];
+      });
+      return {
+        type: e.type,
+        meetingId: e.meetingId,
+        screen: e.screen,
+        boardId: e.boardId,
+        title: str(e.title, "Board"),
+        kind: typeof e.kind === "string" ? e.kind : null,
+        html: e.html,
+        picture: { title: str(pic.title), summary: str(pic.summary), highlights },
+      };
+    }
+    case "meeting.board.clear":
+      return typeof e.meetingId === "string" && typeof e.screen === "number" ? { type: e.type, meetingId: e.meetingId, screen: e.screen } : null;
     case "approval.resolved":
       return { type: "approval.resolved", approvalId: str(e.approvalId, str(e.id)), decision: str(e.decision) };
     default:

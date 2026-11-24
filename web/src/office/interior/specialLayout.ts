@@ -1,6 +1,7 @@
-// The two hand-authored special floors of the HQ: the Amenity floor (level 26, Plate_1) and the
-// CEO office (level 27, Plate_2), and the validator that checks them. Pure: no React, Three.js or
-// browser imports. No seed: equal arguments give equal layouts.
+// The hand-authored special floors of the HQ: the Amenity floor (level 26, Plate_1), the CEO
+// office (level 27, Plate_2) and the Meeting floor (level 28, Plate_0, in meetingFloor.ts), and the
+// validator that checks them. Pure: no React, Three.js or browser imports. No seed: equal
+// arguments give equal layouts.
 //
 // Coordinates are HQ-local metres, +z toward the plaza. `rot` is quarter turns about +y, and a
 // piece faces its local +z (rot 0 faces +z, 1 faces +x, 2 faces -z, 3 faces -x). Sizes come from
@@ -11,9 +12,10 @@ import { boundsOf } from "./footprint";
 import { furnitureBlockers, place, type Rot } from "./furniture";
 import { growRect, insideOctagon, rectContains, rectInsideOctagon, rectsOverlap } from "./geom";
 import { liftFrame } from "./liftFrame";
+import { meetingLayout, tucksUnder, validateMeetingLayout } from "./meetingFloor";
 import { wallLineCorners } from "./panelPosts";
 import { clearHeight, columnBlockers, coreBlockers } from "./shell";
-import { AMENITY_LEVEL, CEO_LEVEL, isSpecialLevel, plateFor, PLATES, type SpecialLevel } from "./specialFloors";
+import { AMENITY_LEVEL, CEO_LEVEL, isSpecialLevel, MEETING_LEVEL, plateFor, PLATES, type SpecialLevel } from "./specialFloors";
 import type { Blocker, CellId, Feature, FloorLayout, Placement, Rect, SpecialZoneId } from "./types";
 
 /** Height and thickness of the interior glass partitions of the Amenity floor. */
@@ -268,6 +270,7 @@ const amenityZones = (): Zone[] => [
 /** The layout of a special floor. Throws `RangeError` for any other level. */
 export function specialLayout(level: SpecialLevel): FloorLayout {
   if (!isSpecialLevel(level)) throw new RangeError(`specialLayout: level ${level} is not a special level`);
+  if (level === MEETING_LEVEL) return meetingLayout();
   const amenity = level === AMENITY_LEVEL;
   const furniture = amenity ? amenityFurniture() : ceoFurniture();
   const features = amenity ? amenityFeatures() : ceoFeatures();
@@ -390,7 +393,8 @@ export function validateSpecialLayout(layout: FloorLayout): string[] {
     out.push("furniture blockers do not match the placement footprints");
   }
   const partitions = blockers.filter((b) => b.partition);
-  const footprints = layout.furniture.filter((f) => f.footprint).map((f) => f.footprint as Rect);
+  const placed = layout.furniture.filter((f) => f.footprint);
+  const footprints = placed.map((f) => f.footprint as Rect);
   footprints.forEach((r, i) => {
     const name = `furniture block ${i} ${fmt(r)}`;
     if (!rectInsideOctagon(r, 0, plate)) out.push(`${name} lies outside the plate octagon`);
@@ -398,7 +402,7 @@ export function validateSpecialLayout(layout: FloorLayout): string[] {
     if (rectsOverlap(r, lift.aisle)) out.push(`${name} is in the lift aisle`);
     if (rectsOverlap(r, lift.liftLobby)) out.push(`${name} is in the Lift_Lobby`);
     for (let j = i + 1; j < footprints.length; j++) {
-      if (rectsOverlap(r, footprints[j])) out.push(`${name} overlaps furniture block ${j}`);
+      if (rectsOverlap(r, footprints[j]) && !tucksUnder(placed[i], placed[j])) out.push(`${name} overlaps furniture block ${j}`);
     }
     partitions.forEach((p, k) => {
       if (rectsOverlap(r, p.rect)) out.push(`${name} overlaps partition ${k}`);
@@ -440,7 +444,9 @@ export function validateSpecialLayout(layout: FloorLayout): string[] {
     if (!ok) out.push(message);
   };
 
-  if (level === CEO_LEVEL) {
+  if (level === MEETING_LEVEL) {
+    out.push(...validateMeetingLayout(layout, (targets) => reach(layout, lobby, targets)));
+  } else if (level === CEO_LEVEL) {
     need(count("executiveDesk") === 1, "the CEO office needs exactly one Executive_Desk");
     need(count("executiveChair", "executive") === 1, "the CEO office needs one executive chair");
     need(count("guestChair", "executive") >= 2, "the CEO office needs two guest chairs");

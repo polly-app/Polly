@@ -13,8 +13,8 @@ import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js
 import { growRect, insideOctagon, rectContains } from "../geom";
 import { liftFrameFor } from "../liftFrame";
 import { wallLineCorners } from "../panelPosts";
-import { FIXTURE, raftRects, SOFFIT, shrinkOctagon } from "../shellFinish";
-import type { Plate } from "../specialFloors";
+import { coveAllRound, FIXTURE, noLinearLights, raftRects, SOFFIT, shrinkOctagon } from "../shellFinish";
+import { MEETING_LEVEL, type Plate } from "../specialFloors";
 import type { FloorLayout, Rect } from "../types";
 
 /** What a light is, for its colour and power per theme (see `BAKE_LIGHTS` in bakeScene.ts). */
@@ -49,6 +49,19 @@ const merge = (parts: BufferGeometry[]): BufferGeometry | null => {
   return out;
 };
 
+/**
+ * The recessed linear lights of a floor where nothing may hang (`noLinearLights`): [x, z, along z].
+ * The Meeting floor's hall: a column either side of the slat ceiling, between it and the downlight
+ * channels, and rows across the back by S1 and the front by the glass.
+ */
+export function recessedLights(layout: FloorLayout): [number, number, boolean][] {
+  if (layout.level !== MEETING_LEVEL) return [];
+  const out: [number, number, boolean][] = [];
+  for (const x of [-4.6, 4.6]) for (const z of [3.0, 5.4, 7.8, 10.2, 12.6]) out.push([x, z, true]);
+  for (const z of [2.5, 13.3, 15.4]) for (const x of [-2.1, 0, 2.1]) out.push([x, z, false]);
+  return out;
+}
+
 /** The channel lines of a floor: straight runs [x0, z0] to [x1, z1] (axis-aligned). */
 export function channelRuns(layout: FloorLayout): [number, number, number, number][] {
   const l = layout.level;
@@ -66,6 +79,16 @@ export function channelRuns(layout: FloorLayout): [number, number, number, numbe
   if (l === 0) return [[-4.4, -11.2, -4.4, 13.5], [4.4, -11.2, 4.4, 13.5]];
   // The Amenity floor and the CEO office: a run each side of the central raft.
   if (l === 26) return [[-4.3, -6.5, -4.3, 8.0], [4.3, -6.5, 4.3, 8.0]];
+  // The Meeting floor: a run down each side of the hall, between the slat ceiling and the side
+  // screens (the screens are washed, nothing hangs in front of them), and two down the foyer.
+  if (l === MEETING_LEVEL) {
+    return [
+      [-6.0, 2.2, -6.0, 15.6],
+      [6.0, 2.2, 6.0, 15.6],
+      [-4.4, -9.4, -4.4, 0.6],
+      [4.4, -9.4, 4.4, 0.6],
+    ];
+  }
   return [[-3.8, -3.6, -3.8, 8.8], [3.8, -3.6, 3.8, 8.8]];
 }
 
@@ -157,12 +180,23 @@ export function buildFixtures(layout: FloorLayout, plate: Plate, height: number)
   }
 
   // --- The raft glow strips (drawn by the shell): emitters only.
-  for (const r of rafts)
+  for (const r of rafts) {
     for (const x of [r.x0 - 0.06, r.x1 + 0.06]) emitters.push({ kind: "area", role: "raft", at: [x, height - 0.03, (r.z0 + r.z1) / 2], sx: 0.04, sz: r.z1 - r.z0, yaw: 0 });
+    if (coveAllRound(layout)) {
+      for (const z of [r.z0 - 0.06, r.z1 + 0.06]) emitters.push({ kind: "area", role: "raft", at: [(r.x0 + r.x1) / 2, height - 0.03, z], sx: r.x1 - r.x0 + 0.16, sz: 0.04, yaw: 0 });
+      // Hidden on top of the raft, round its edge: uplights that wash the ceiling over it.
+      const y = height - 0.11;
+      for (const z of [r.z0 + 0.4, r.z1 - 0.4]) emitters.push({ kind: "area", role: "uplight", at: [(r.x0 + r.x1) / 2, y, z], sx: r.x1 - r.x0 - 0.8, sz: 0.4, yaw: 0, up: true });
+      for (const x of [r.x0 + 0.4, r.x1 - 0.4]) emitters.push({ kind: "area", role: "uplight", at: [x, y, (r.z0 + r.z1) / 2], sx: 0.4, sz: r.z1 - r.z0 - 1.6, yaw: 0, up: true });
+    }
+  }
 
   // --- Linear lights on a grid, clear of the Core, the soffit, the rafts and the channels.
   const coreClear = growRect(core, 0.7);
   const raftClear = rafts.map((r) => growRect(r, 0.4));
+  // Where nothing may hang (the Meeting floor's hall): the same grid of lights, recessed flush in
+  // the ceiling, with no uplight.
+  const recessIn = noLinearLights(layout);
   const runClear = runs.map((r) => runRect(r, 0.45));
   const n = Math.ceil(plate.half / FIXTURE.pitchX);
   const L = FIXTURE.length / 2;
@@ -175,9 +209,11 @@ export function buildFixtures(layout: FloorLayout, plate: Plate, height: number)
       if (pts.some(([ex, ez]) => rectContains(coreClear, ex, ez))) continue;
       if (raftClear.some((r) => pts.some(([ex, ez]) => rectContains(r, ex, ez)))) continue;
       if (runClear.some((r) => pts.some(([ex, ez]) => rectContains(r, ex, ez)) || (r.x0 > x - L && r.x1 < x + L && r.z0 < z && r.z1 > z))) continue;
+      const w = FIXTURE.width / 2;
+      // The hall gets its own recessed rows (below).
+      if (recessIn.some((r) => pts.some(([ex, ez]) => rectContains(r, ex, ez)))) continue;
       // A slim suspended profile: dark body, glowing underside, two cables; light down and up.
       const yb = height - PENDANT_LINE.drop;
-      const w = FIXTURE.width / 2;
       housing.push(box(x - L, x + L, yb, yb + PENDANT_LINE.body, z - w, z + w));
       glow.push(box(x - L + 0.02, x + L - 0.02, yb - 0.004, yb, z - w + 0.008, z + w - 0.008));
       glow.push(box(x - L + 0.02, x + L - 0.02, yb + PENDANT_LINE.body, yb + PENDANT_LINE.body + 0.003, z - w + 0.012, z + w - 0.012));
@@ -185,6 +221,24 @@ export function buildFixtures(layout: FloorLayout, plate: Plate, height: number)
       emitters.push({ kind: "area", role: "panel", at: [x, yb - 0.01, z], sx: FIXTURE.length, sz: FIXTURE.width, yaw: 0 });
       emitters.push({ kind: "area", role: "uplight", at: [x, yb + PENDANT_LINE.body + 0.01, z], sx: FIXTURE.length, sz: FIXTURE.width, yaw: 0, up: true });
     }
+
+  // --- Slat screens (the Meeting floor's): a hidden strip on each head rail, washing the ceiling.
+  for (const f of layout.features ?? []) {
+    if (f.finish !== "slats") continue;
+    const alongX = f.rect.x1 - f.rect.x0 >= f.rect.z1 - f.rect.z0;
+    const len = (alongX ? f.rect.x1 - f.rect.x0 : f.rect.z1 - f.rect.z0) - 0.2;
+    if (len <= 0.3) continue;
+    const at: [number, number, number] = [(f.rect.x0 + f.rect.x1) / 2, f.y1 + 0.01, (f.rect.z0 + f.rect.z1) / 2];
+    emitters.push({ kind: "area", role: "uplight", at, sx: alongX ? len : 0.08, sz: alongX ? 0.08 : len, yaw: 0, up: true });
+  }
+
+  // --- Recessed linear lights where nothing may hang: flush in the ceiling, no uplight.
+  for (const [x, z, alongZ] of recessedLights(layout)) {
+    const [hx, hz] = alongZ ? [FIXTURE.width / 2, L] : [L, FIXTURE.width / 2];
+    housing.push(box(x - hx, x + hx, top - 0.004, top, z - hz, z + hz));
+    glow.push(box(x - hx + (alongZ ? 0.008 : 0.02), x + hx - (alongZ ? 0.008 : 0.02), top - 0.007, top - 0.004, z - hz + (alongZ ? 0.02 : 0.008), z + hz - (alongZ ? 0.02 : 0.008)));
+    emitters.push({ kind: "area", role: "panel", at: [x, top - 0.012, z], sx: 2 * hx, sz: 2 * hz, yaw: 0 });
+  }
 
   return { glow: merge(glow), housing: merge(housing), emitters };
 }

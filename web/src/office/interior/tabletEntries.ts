@@ -1,16 +1,16 @@
 // The floors the tablet lists, highest first: the CEO office (27), the Amenity floor (26) when it
-// is listed, the office floors that exist (highest first, past 25 too) and the lobby (0). Pure: no
-// React, Three.js or DOM.
+// is listed, the Meeting floor (28), the office floors that exist (highest first, past 25 too) and
+// the lobby (0). Pure: no React, Three.js or DOM.
 
 import { amenityListed } from "./amenity";
 import { currentBuilding, isHq } from "./building";
 import { isOfficeLevel, officeOrdinal } from "./officeLevels";
-import { AMENITY_LEVEL, CEO_LEVEL } from "./specialFloors";
+import { AMENITY_LEVEL, CEO_LEVEL, MEETING_LEVEL } from "./specialFloors";
 
 export type TabletEntry = {
   level: number;
   label: string;
-  /** The Floor_Key as shown on the button: "P" (27), "F" (26), the digit for floors numbered 0 to 9, else null. */
+  /** The Floor_Key as shown on the button: "P" (27), "F" (26), "M" (28), the digit for floors numbered 0 to 9, else null. */
   key: string | null;
   /** The New badge. Never set on the special floors. */
   isNew: boolean;
@@ -30,13 +30,14 @@ export function entryLevels(floors: readonly number[], amenitySetting: boolean, 
   if (isOfficeLevel(current)) office.add(current);
   const levels: number[] = [CEO_LEVEL];
   if (amenityListed(amenitySetting, current)) levels.push(AMENITY_LEVEL);
+  levels.push(MEETING_LEVEL);
   levels.push(...[...office].sort((a, b) => officeOrdinal(b) - officeOrdinal(a)));
   levels.push(0);
   return levels;
 }
 
-/** The HQ's two named floors; a tower's levels 26 and 27 are ordinary floors. */
-const isNamed = (level: number) => isHq(currentBuilding()) && (level === CEO_LEVEL || level === AMENITY_LEVEL);
+/** The HQ's three named floors; a tower's levels 26 to 28 are ordinary floors. */
+const isNamed = (level: number) => isHq(currentBuilding()) && (level === CEO_LEVEL || level === AMENITY_LEVEL || level === MEETING_LEVEL);
 
 /** The number a floor shows: its place among the list's floors above the lobby, counted from 1. */
 function numberer(levels: readonly number[]): (level: number) => number {
@@ -45,7 +46,7 @@ function numberer(levels: readonly number[]): (level: number) => number {
 }
 
 function keyOf(level: number, n: number): string | null {
-  if (isNamed(level)) return level === CEO_LEVEL ? "P" : "F";
+  if (isNamed(level)) return level === CEO_LEVEL ? "P" : level === MEETING_LEVEL ? "M" : "F";
   return n <= 9 ? String(n) : null;
 }
 

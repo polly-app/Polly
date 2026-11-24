@@ -43,6 +43,7 @@ const SHADE: Partial<Record<FurnitureType, { a: number; blur: number; grow: numb
   leatherSofa: { a: 0.55, blur: 0.2, grow: 0.0 },
   loungeChair: { a: 0.45, blur: 0.16, grow: -0.05 },
   guestChair: { a: 0.4, blur: 0.14, grow: -0.04 },
+  meetingChair: { a: 0.4, blur: 0.14, grow: -0.04 },
   credenza: { a: 0.5, blur: 0.18, grow: 0.02 },
   bookcase: { a: 0.5, blur: 0.2, grow: 0.02 },
   sideTable: { a: 0.3, blur: 0.12, grow: -0.05 },

@@ -20,6 +20,7 @@ from .apps import wiring as apps
 from .config import Settings, load_settings
 from .departments import wiring as departments
 from .marketplace import wiring as marketplace
+from .meetings import wiring as meetings
 from .memory import wiring as memory
 from .sandboxes import wiring as computers
 from .schedules import wiring as schedules
@@ -41,7 +42,8 @@ async def lifespan(_: FastAPI):
     except Exception:
         log.exception("could not place the built-in departments")
     yield
-    # Leave no agent process behind.
+    # Leave no agent process behind (meeting sessions first).
+    await meeting_service.shutdown()
     await agents.shutdown()
 
 
@@ -93,7 +95,9 @@ schedule_service = schedules.install(app, require_token, agents, token=settings.
 # Memory: each agent's own and the office's, read at the start of every session.
 memory.install(app, require_token, agents, token=settings.token)
 # Spaces: an interactive page per agent and per team or department, kept by the agents.
-spaces.install(app, require_token, agents, token=settings.token)
+spaces.install(app, require_token, agents, token=settings.token, departments=department_service)
+# Meetings: the host's agent in a meeting, its brief and context, and its boards (polly-meeting).
+meeting_service = meetings.install(app, require_token, agents, token=settings.token)
 # The marketplace: ready-made agents, hired with their apps, schedules and studio seat.
 marketplace.install(app, require_token, agents)
 

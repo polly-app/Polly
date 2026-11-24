@@ -3,12 +3,12 @@
 // commons and the arrival in front of the lift, and polished concrete under the kitchens. The
 // lobby is Carrara with a terrazzo walkway and light oak under its lounges; the Amenity floor
 // polished concrete with light oak under the cafeteria; the CEO office smoked oak herringbone
-// throughout. Pure: no React, Three.js or DOM imports.
+// throughout; the Meeting floor light oak throughout. Pure: no React, Three.js or DOM imports.
 
 import { growRect, clipRectToOctagon } from "./geom";
 import { isHq } from "./building";
 import { liftFrame } from "./liftFrame";
-import { AMENITY_LEVEL, CEO_LEVEL, plateFor } from "./specialFloors";
+import { AMENITY_LEVEL, CEO_LEVEL, MEETING_LEVEL, plateFor } from "./specialFloors";
 import type { CellId, FloorLayout, Rect, ZoneType } from "./types";
 
 export type Finish = "stone" | "oak" | "smoked" | "herringbone" | "terrazzo" | "concrete";
@@ -84,6 +84,8 @@ export function floorPatches(layout: FloorLayout): Patch[] {
     return out;
   }
   if (layout.level === CEO_LEVEL) return out;
+  // The Meeting floor: light oak throughout.
+  if (layout.level === MEETING_LEVEL) return out;
   for (const z of layout.zones) {
     if (!SOCIAL.has(z.type)) continue;
     if (z.type === "arrival") {

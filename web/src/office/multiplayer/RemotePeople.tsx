@@ -18,6 +18,7 @@ import { animFor, type Draft, shouldSend } from "./localState";
 import { clock, type LivePeer, peers, presence, sendState, usePresence } from "./session";
 import { spaceFor } from "./space";
 import { VoiceMarks, VoiceTagMark } from "../voice/VoiceMarks";
+import { useDiscShows } from "../meeting/CameraDisc";
 import "./multiplayer.css";
 
 /** People vanish this long into a reconnect (they freeze before that). */
@@ -39,6 +40,9 @@ function useMySpace(): Space {
 }
 
 function PersonTag({ id, name }: { id: string; name: string }) {
+  // On the Meeting floor a camera disc carries the name instead (spec meetings).
+  const disc = useDiscShows(id);
+  if (disc) return null;
   return (
     <div className="person-tag">
       <span className="person-tag-dot" />
@@ -74,7 +78,7 @@ function RemotePerson({ peer }: { peer: LivePeer }) {
     <>
       <Character groupRef={group} appearance={appearance} action={clip} motion={motion} label={label} />
       {/* Talking ring and camera bubble (voice-and-boardroom). */}
-      <VoiceMarks id={peer.id} anchor={group} />
+      <VoiceMarks id={peer.id} name={peer.name} anchor={group} />
     </>
   );
 }

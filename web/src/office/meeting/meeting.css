@@ -1,0 +1,1809 @@
+/* Meetings: the tablet's Meetings section (inside the tablet's `pf` root) and the HUD's cards, panel
+   and doorway prompt (a `pf` root of their own). Tokens only (--pf-*, --hub-edge); no dots, state in
+   words. The tablet is borderless, so its grouped lists keep their edges with --hub-edge. */
+
+/* --- Tablet: the section ----------------------------------------------------------------------- */
+.mt-page {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-width: 44rem;
+  margin: 0 auto;
+  padding: 8px 4px 32px;
+}
+.mt-head h2 {
+  margin: 0;
+  font: 600 18px/1.25 var(--pf-display);
+  letter-spacing: -0.01em;
+}
+.mt-head p {
+  margin: 4px 0 10px;
+  color: var(--pf-muted);
+  font-size: 13px;
+}
+
+.mt-group-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin: 14px 4px 0;
+}
+.mt-group-head h3 {
+  margin: 0;
+  color: var(--pf-muted);
+  font: 600 12px/1.2 var(--pf-font);
+}
+
+/* A grouped list: one card with a kept hairline edge, rows split by hairlines. */
+.mt-group {
+  overflow: hidden;
+  border-radius: 12px;
+  background: var(--pf-card);
+  box-shadow: 0 0 0 1px var(--hub-edge, rgb(23 21 31 / 0.1)), 0 1px 2px rgb(16 14 30 / 0.04);
+}
+.mt-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 52px;
+  padding: 8px 14px;
+  box-sizing: border-box;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+}
+.mt-row + .mt-row {
+  border-top: 1px solid var(--hub-edge, rgb(23 21 31 / 0.1));
+}
+.mt-row-text {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  flex-direction: column;
+  gap: 2px;
+}
+.mt-row-text b {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  overflow: hidden;
+  font-weight: 600;
+  font-size: 14px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.mt-row-text small {
+  color: var(--pf-muted);
+  font-size: 12px;
+}
+.mt-row-quiet {
+  min-height: 48px;
+}
+.mt-row-foot {
+  min-height: 46px;
+  background: var(--pf-card-2);
+}
+
+/* The title field: label, input, characters left. */
+.mt-field {
+  cursor: text;
+}
+.mt-row-label {
+  flex: none;
+  width: 64px;
+  color: var(--pf-muted);
+  font-size: 13px;
+  font-weight: 500;
+}
+.mt-field input {
+  flex: 1;
+  min-width: 0;
+  height: 34px;
+  border: 0;
+  outline: 0;
+  background: none;
+  color: var(--pf-ink);
+  font: 500 15px/1 var(--pf-font);
+}
+.mt-field input::placeholder {
+  color: var(--pf-faint);
+}
+.mt-field:focus-within {
+  box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--pf-accent) 35%, transparent);
+  border-radius: 12px;
+}
+.mt-count {
+  color: var(--pf-faint);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Picking people: the whole row is the button. */
+.mt-pick {
+  cursor: pointer;
+  transition: background-color 0.12s var(--pf-ease);
+}
+.mt-pick:hover {
+  background: var(--pf-card-2);
+}
+.mt-check {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 6px;
+  box-shadow: inset 0 0 0 1.5px var(--hub-edge, rgb(23 21 31 / 0.18));
+  color: #fff;
+  transition: background-color 0.12s var(--pf-ease);
+}
+.mt-check[data-on] {
+  background: var(--pf-accent);
+  box-shadow: none;
+}
+
+.mt-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 14px;
+}
+
+.mt-link {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 6px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--pf-accent);
+  font: 500 13px/1 var(--pf-font);
+  cursor: pointer;
+}
+.mt-link:hover {
+  background: var(--pf-accent-soft);
+}
+.mt-quiet {
+  flex: none;
+  color: var(--pf-muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.mt-tag {
+  display: inline-flex;
+  align-items: center;
+  height: 18px;
+  padding: 0 6px;
+  border-radius: 5px;
+  background: var(--pf-accent-soft);
+  color: var(--pf-accent);
+  font-size: 11px;
+  font-weight: 600;
+}
+.mt-small-btn {
+  height: 28px;
+  padding: 0 12px;
+  font-size: 12px;
+}
+
+/* The running meeting's card. */
+.mt-hero {
+  position: relative;
+  padding: 18px 20px 18px;
+  border-radius: 14px;
+  background: var(--pf-card);
+  box-shadow: 0 0 0 1px var(--hub-edge, rgb(23 21 31 / 0.1)), 0 1px 2px rgb(16 14 30 / 0.04), 0 14px 30px -22px rgb(16 14 30 / 0.3);
+}
+.mt-hero-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.mt-live {
+  --state: var(--pf-good);
+}
+.mt-hero-title {
+  margin: 12px 0 4px;
+  font: 700 22px/1.2 var(--pf-display);
+  letter-spacing: -0.015em;
+  overflow-wrap: anywhere;
+}
+.mt-hero-sub {
+  margin: 0;
+  color: var(--pf-muted);
+  font-size: 13px;
+}
+.mt-hero-faces {
+  display: flex;
+  min-height: 26px;
+  margin: 14px 0 0;
+  padding-left: 4px;
+}
+.mt-hero-faces .hub-face {
+  margin-left: -4px;
+}
+.mt-hero-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin-top: 16px;
+}
+
+.mt-danger {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 18px;
+  color: var(--pf-muted);
+  font-size: 13px;
+}
+.mt-danger span {
+  flex: 1;
+}
+.mt-end {
+  color: var(--pf-bad);
+}
+
+/* Not in a shared office. */
+.mt-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  max-width: 26rem;
+  margin: 40px auto;
+  text-align: center;
+}
+.mt-empty h3 {
+  margin: 14px 0 6px;
+  font: 600 18px/1.25 var(--pf-display);
+}
+.mt-empty p {
+  margin: 0 0 18px;
+  color: var(--pf-muted);
+  font-size: 13px;
+}
+.mt-art {
+  width: 120px;
+  height: 120px;
+}
+.mt-art-top {
+  fill: var(--pf-accent-soft);
+  stroke: var(--pf-accent);
+  stroke-width: 1.6;
+}
+.mt-art-star {
+  fill: var(--pf-accent);
+  opacity: 0.85;
+}
+.mt-art-seat {
+  fill: var(--pf-card);
+  stroke: var(--pf-accent);
+  stroke-width: 1.6;
+}
+.mt-art-seat.is-agent {
+  fill: var(--pf-accent);
+}
+
+/* --- HUD ---------------------------------------------------------------------------------------- */
+.mt-hud {
+  position: absolute;
+  inset: 0;
+  z-index: 31;
+  pointer-events: none;
+  /* A see-through card on the world: white, a hairline edge, a short soft shadow. */
+  --mt-surface: color-mix(in srgb, var(--pf-card) 94%, transparent);
+  --mt-edge: rgb(23 21 31 / 0.08);
+  --mt-shadow: 0 0 0 1px var(--mt-edge), 0 1px 2px rgb(16 14 30 / 0.06), 0 16px 36px -18px rgb(16 14 30 / 0.38);
+}
+.mt-hud > * {
+  pointer-events: auto;
+}
+.mt-hud kbd {
+  display: inline-grid;
+  place-items: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 4px;
+  box-sizing: border-box;
+  border-radius: 4px;
+  background: var(--pf-card-2);
+  box-shadow: inset 0 -1px 0 rgb(23 21 31 / 0.08);
+  color: var(--pf-muted);
+  font: 600 11px/1 var(--pf-font);
+}
+
+.mt-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  height: 32px;
+  padding: 0 13px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--pf-card);
+  box-shadow: 0 0 0 1px var(--mt-edge), 0 1px 2px rgb(16 14 30 / 0.06);
+  color: var(--pf-ink);
+  font: 500 13px/1 var(--pf-font);
+  cursor: pointer;
+  transition: background-color 0.12s var(--pf-ease);
+}
+.mt-btn:hover {
+  background: var(--pf-card-2);
+}
+.mt-btn.is-primary {
+  background: var(--pf-accent);
+  box-shadow: 0 1px 2px rgb(16 14 30 / 0.18), inset 0 1px 0 rgb(255 255 255 / 0.14);
+  color: #fff;
+}
+.mt-btn.is-primary:hover {
+  background: color-mix(in srgb, var(--pf-accent) 88%, #000);
+}
+.mt-btn.is-primary kbd {
+  background: rgb(255 255 255 / 0.18);
+  box-shadow: none;
+  color: #fff;
+}
+.mt-btn.is-quiet-danger {
+  color: var(--pf-bad);
+}
+.mt-btn.is-danger {
+  background: var(--pf-bad);
+  box-shadow: none;
+  color: #fff;
+}
+
+/* Cards, top right: invites and asks. */
+.mt-cards {
+  position: absolute;
+  top: calc(var(--hud-top) + 2px);
+  right: 16px;
+  display: flex;
+  width: 340px;
+  flex-direction: column;
+  gap: 10px;
+  pointer-events: none;
+}
+.mt-card {
+  padding: 14px 14px 12px;
+  border-radius: 16px;
+  background: var(--mt-surface);
+  box-shadow: var(--mt-shadow);
+  backdrop-filter: blur(14px) saturate(1.2);
+  -webkit-backdrop-filter: blur(14px) saturate(1.2);
+  pointer-events: auto;
+  animation: mt-in 0.32s var(--pf-ease) both;
+}
+@keyframes mt-in {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mt-card {
+    animation: none;
+  }
+}
+.mt-card-body {
+  display: flex;
+  gap: 12px;
+}
+.mt-card-text {
+  min-width: 0;
+}
+.mt-card-kicker {
+  color: var(--pf-muted);
+  font-size: 11px;
+  font-weight: 600;
+}
+.mt-card-line {
+  margin: 3px 0 0;
+  font-size: 13px;
+  color: var(--pf-ink);
+}
+.mt-card-line b {
+  font-weight: 600;
+}
+.mt-card-title {
+  margin: 1px 0 0;
+  overflow: hidden;
+  font: 600 15px/1.3 var(--pf-display);
+  text-overflow: ellipsis;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+.mt-card-meta {
+  margin: 4px 0 0;
+  color: var(--pf-muted);
+  font-size: 12px;
+}
+.mt-card-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+/* The meeting panel, top left. */
+.mt-panel {
+  position: absolute;
+  top: calc(var(--hud-top) + 2px);
+  left: 16px;
+  width: 320px;
+  padding: 14px 14px 12px;
+  box-sizing: border-box;
+  border-radius: 16px;
+  background: var(--mt-surface);
+  box-shadow: var(--mt-shadow);
+  backdrop-filter: blur(14px) saturate(1.2);
+  -webkit-backdrop-filter: blur(14px) saturate(1.2);
+}
+.mt-panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  color: var(--pf-muted);
+  font-size: 11px;
+  font-weight: 600;
+}
+.mt-panel-time {
+  font-variant-numeric: tabular-nums;
+}
+.mt-panel-title {
+  margin: 4px 0 10px;
+  overflow: hidden;
+  font: 600 16px/1.3 var(--pf-display);
+  letter-spacing: -0.01em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.mt-panel-people {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-height: 30px;
+  align-items: center;
+}
+.mt-panel-face {
+  display: inline-grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  transition: box-shadow 0.15s var(--pf-ease);
+}
+.mt-panel-face[data-talking] {
+  box-shadow: 0 0 0 2px var(--pf-card), 0 0 0 4px var(--mt-person);
+}
+.mt-panel-quiet {
+  margin: 6px 0 0;
+  color: var(--pf-muted);
+  font-size: 12px;
+}
+.mt-panel-people .mt-panel-quiet {
+  margin: 0;
+}
+.mt-panel-status {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 10px;
+  padding: 7px 10px;
+  border-radius: 8px;
+  background: var(--pf-accent-soft);
+  color: color-mix(in srgb, var(--pf-accent) 80%, var(--pf-ink));
+  font-size: 12px;
+  font-weight: 500;
+}
+.mt-keys {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 4px;
+  margin-top: 12px;
+  padding: 4px;
+  border-radius: 10px;
+  background: var(--pf-card-2);
+}
+.mt-key {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 0 5px;
+  border: 0;
+  border-radius: 7px;
+  background: none;
+  color: var(--pf-muted);
+  font: 500 10.5px/1 var(--pf-font);
+  white-space: nowrap;
+  cursor: pointer;
+}
+.mt-key:hover {
+  color: var(--pf-ink);
+}
+.mt-key[data-on] {
+  background: var(--pf-card);
+  box-shadow: 0 1px 2px rgb(16 14 30 / 0.1);
+  color: var(--pf-ink);
+}
+.mt-key[data-on] kbd {
+  background: var(--pf-accent);
+  color: #fff;
+  box-shadow: none;
+}
+.mt-panel-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 12px;
+}
+.mt-panel-actions .mt-btn {
+  height: 30px;
+  padding: 0 11px;
+  font-size: 12.5px;
+}
+
+/* At a hall doorway: over the dock. */
+.mt-gate {
+  position: absolute;
+  bottom: 92px;
+  left: 50%;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 10px 10px 10px 16px;
+  border-radius: 14px;
+  background: var(--mt-surface);
+  box-shadow: var(--mt-shadow);
+  backdrop-filter: blur(14px) saturate(1.2);
+  -webkit-backdrop-filter: blur(14px) saturate(1.2);
+  transform: translateX(-50%);
+  white-space: nowrap;
+  animation: mt-in 0.25s var(--pf-ease) both;
+}
+.mt-gate-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.mt-gate-text b {
+  font-size: 14px;
+  font-weight: 600;
+}
+.mt-gate-text span {
+  max-width: 340px;
+  overflow: hidden;
+  color: var(--pf-muted);
+  font-size: 12px;
+  text-overflow: ellipsis;
+}
+
+.mt-notice {
+  position: absolute;
+  /* Above the screens' hint and menu row (meeting-screens), which sit at 118 px. */
+  bottom: 176px;
+  left: 50%;
+  padding: 9px 14px;
+  border-radius: 10px;
+  background: var(--pf-ink);
+  color: #fff;
+  font-size: 13px;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+/* The tablet's Screens group (meeting-screens): a number tile per screen, the host's share limit switch. */
+.mt-screen-num {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  background: var(--pf-card-2);
+  color: var(--pf-muted);
+  font: 600 12px/1 var(--pf-font);
+}
+.mt-switch {
+  position: relative;
+  flex: none;
+  width: 34px;
+  height: 20px;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  /* Not --pf-line-strong: the tablet sets that to transparent (borderless), which hid the track. */
+  background: rgb(23 21 31 / 0.18);
+  cursor: pointer;
+  transition: background-color 0.15s var(--pf-ease);
+}
+.mt-switch[aria-checked="true"] {
+  background: var(--pf-accent);
+}
+.mt-switch-knob {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 2px rgb(16 14 30 / 0.25);
+  transition: transform 0.15s var(--pf-ease);
+}
+.mt-switch[aria-checked="true"] .mt-switch-knob {
+  transform: translateX(14px);
+}
+
+/* --- The hall screens (spec meeting-screens): the hint, the F menu, the full view ---------------- */
+
+/* The hint over the dock: the walls' small prompt, with what the screen shows in muted type. */
+.ms-hint {
+  position: absolute;
+  left: 50%;
+  bottom: 118px;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  height: 44px;
+  box-sizing: border-box;
+  padding: 0 16px 0 12px;
+  border-radius: 999px;
+  background: var(--mt-surface);
+  box-shadow: var(--mt-shadow);
+  backdrop-filter: blur(14px) saturate(1.2);
+  -webkit-backdrop-filter: blur(14px) saturate(1.2);
+  color: var(--pf-ink);
+  font-size: 13px;
+  white-space: nowrap;
+  translate: -50% 0;
+  pointer-events: none !important;
+  animation: ms-rise 0.18s var(--pf-ease) both;
+}
+.ms-kbd {
+  display: inline-grid;
+  place-items: center;
+  min-width: 24px;
+  height: 24px;
+  padding: 0 6px;
+  box-sizing: border-box;
+  border-radius: 6px;
+  background: var(--pf-ink);
+  color: #fff;
+  font: 600 12px/1 var(--pf-font);
+}
+.ms-hint-name {
+  font-weight: 600;
+}
+.ms-hint-sep {
+  width: 1px;
+  height: 14px;
+  background: var(--mt-edge);
+}
+.ms-hint-what {
+  max-width: 260px;
+  overflow: hidden;
+  color: var(--pf-muted);
+  text-overflow: ellipsis;
+}
+@keyframes ms-rise {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+/* A small square standing for a screen (its number), where no face fits. */
+.ms-tile {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 9px;
+  background: color-mix(in srgb, var(--pf-accent) 10%, var(--pf-card));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--pf-accent) 18%, transparent);
+  color: var(--pf-accent);
+  font: 700 14px/1 var(--pf-font);
+}
+
+/* The F menu: a floating card over the dock. */
+.ms-menu {
+  position: absolute;
+  left: 50%;
+  bottom: 112px;
+  width: 360px;
+  box-sizing: border-box;
+  border-radius: 16px;
+  background: var(--mt-surface);
+  box-shadow: var(--mt-shadow);
+  backdrop-filter: blur(18px) saturate(1.25);
+  -webkit-backdrop-filter: blur(18px) saturate(1.25);
+  color: var(--pf-ink);
+  translate: -50% 0;
+  animation: ms-rise 0.2s var(--pf-ease) both;
+}
+.ms-menu-head {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 14px 12px 12px 14px;
+}
+.ms-menu-head .hub-face {
+  flex: none;
+}
+.ms-menu-titles,
+.ms-full-titles {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  flex-direction: column;
+  gap: 2px;
+}
+.ms-menu-kicker {
+  color: var(--pf-muted);
+  font: 600 11px/1.2 var(--pf-font);
+  letter-spacing: 0.02em;
+}
+.ms-menu-title {
+  overflow: hidden;
+  font: 600 15px/1.25 var(--pf-display);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ms-icon-btn {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--pf-muted);
+  cursor: pointer;
+  transition: background-color 0.12s var(--pf-ease);
+}
+.ms-icon-btn:hover {
+  background: var(--pf-card-2);
+  color: var(--pf-ink);
+}
+.ms-menu-rows {
+  display: flex;
+  flex-direction: column;
+  padding: 0 6px 6px;
+  border-top: 1px solid var(--mt-edge);
+  padding-top: 6px;
+}
+.ms-menu-label {
+  display: block;
+  margin: 8px 10px 4px;
+  color: var(--pf-muted);
+  font: 600 11px/1.2 var(--pf-font);
+  letter-spacing: 0.02em;
+}
+.ms-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 52px;
+  padding: 8px 10px;
+  box-sizing: border-box;
+  border-radius: 10px;
+  cursor: pointer;
+  transition: background-color 0.12s var(--pf-ease);
+}
+.ms-row[data-on] {
+  background: var(--pf-card-2);
+}
+.ms-row[aria-disabled] {
+  cursor: default;
+}
+.ms-row-icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 9px;
+  background: var(--pf-card);
+  box-shadow: 0 0 0 1px var(--mt-edge), 0 1px 2px rgb(16 14 30 / 0.05);
+  color: var(--pf-ink);
+}
+.ms-row[data-primary] .ms-row-icon {
+  background: var(--pf-accent);
+  box-shadow: 0 1px 2px rgb(16 14 30 / 0.18), inset 0 1px 0 rgb(255 255 255 / 0.14);
+  color: #fff;
+}
+.ms-row[aria-disabled] .ms-row-icon {
+  background: var(--pf-card-2);
+  box-shadow: none;
+  color: var(--pf-muted);
+}
+.ms-row[data-id="clear"] b {
+  color: var(--pf-bad);
+}
+.ms-row-text {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  flex-direction: column;
+  gap: 2px;
+}
+.ms-row-text b {
+  font-weight: 600;
+  font-size: 14px;
+}
+.ms-row[aria-disabled] .ms-row-text b {
+  color: var(--pf-muted);
+}
+.ms-row-text small {
+  color: var(--pf-muted);
+  font-size: 12px;
+  line-height: 1.35;
+}
+.ms-row[aria-disabled] .ms-row-text small {
+  color: var(--pf-ink);
+}
+.ms-chips {
+  display: flex;
+  flex: none;
+  gap: 4px;
+}
+.ms-chip {
+  width: 28px;
+  height: 28px;
+  border: 0;
+  border-radius: 7px;
+  background: var(--pf-card);
+  box-shadow: 0 0 0 1px var(--mt-edge);
+  color: var(--pf-ink);
+  font: 600 12px/1 var(--pf-font);
+  cursor: pointer;
+  transition: background-color 0.12s var(--pf-ease);
+}
+.ms-chip:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--pf-accent) 10%, var(--pf-card));
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--pf-accent) 40%, transparent);
+  color: var(--pf-accent);
+}
+.ms-chip[data-full] {
+  box-shadow: 0 0 0 1px var(--mt-edge), inset 0 -2px 0 color-mix(in srgb, var(--pf-accent) 45%, transparent);
+}
+.ms-chip:disabled {
+  background: var(--pf-card-2);
+  box-shadow: none;
+  color: color-mix(in srgb, var(--pf-muted) 70%, transparent);
+  cursor: default;
+}
+.ms-menu-foot {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 9px 14px 11px;
+  border-top: 1px solid var(--mt-edge);
+  color: var(--pf-muted);
+  font-size: 11px;
+}
+.ms-menu-foot kbd,
+.ms-close kbd {
+  display: inline-grid;
+  place-items: center;
+  min-width: 18px;
+  height: 18px;
+  margin-right: 3px;
+  padding: 0 4px;
+  box-sizing: border-box;
+  border-radius: 5px;
+  background: var(--pf-card-2);
+  box-shadow: 0 0 0 1px var(--mt-edge);
+  color: var(--pf-ink);
+  font: 600 10px/1 var(--pf-font);
+}
+
+/* The full view: a presentation card under the top edge; the room (and the discs) below it. */
+.ms-full {
+  --ms-full-h: calc(64vh - var(--hud-top));
+  position: absolute;
+  top: calc(var(--hud-top) + 2px);
+  left: 16px;
+  right: 16px;
+  display: flex;
+  justify-content: center;
+  height: var(--ms-full-h);
+  pointer-events: none !important;
+}
+.ms-full-card {
+  display: flex;
+  width: min(100%, calc((var(--ms-full-h) - 74px) * 16 / 9 + 20px));
+  height: 100%;
+  box-sizing: border-box;
+  flex-direction: column;
+  border-radius: 16px;
+  background: var(--pf-card);
+  box-shadow: 0 0 0 1px var(--mt-edge), 0 2px 4px rgb(16 14 30 / 0.06), 0 28px 60px -26px rgb(16 14 30 / 0.5);
+  pointer-events: auto;
+  animation: ms-open 0.24s var(--pf-ease) both;
+}
+@keyframes ms-open {
+  from {
+    opacity: 0;
+    transform: translateY(-8px) scale(0.985);
+  }
+}
+.ms-full-head {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 11px;
+  height: 64px;
+  padding: 0 12px 0 14px;
+  box-sizing: border-box;
+}
+.ms-full-title {
+  overflow: hidden;
+  font: 600 15px/1.25 var(--pf-display);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ms-full-meta {
+  overflow: hidden;
+  color: var(--pf-muted);
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ms-full-actions {
+  display: flex;
+  flex: none;
+  gap: 8px;
+}
+.ms-close {
+  gap: 6px;
+  padding: 0 8px 0 11px;
+}
+.ms-close kbd {
+  margin: 0 0 0 2px;
+}
+.ms-stage {
+  position: relative;
+  display: grid;
+  flex: 1;
+  min-height: 0;
+  place-items: center;
+  margin: 0 10px 10px;
+  overflow: hidden;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--pf-ink) 7%, var(--pf-card));
+  box-shadow: inset 0 0 0 1px var(--mt-edge);
+}
+.ms-video {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.ms-stage-wait {
+  margin: 0;
+  color: var(--pf-muted);
+  font-size: 13px;
+}
+
+body[data-meeting-full] .hud > .mm {
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.2s var(--pf-ease);
+}
+
+.mt-panel-share {
+  margin: 8px 0 0;
+  padding: 7px 10px;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--pf-accent) 8%, var(--pf-card));
+  color: var(--pf-ink);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ms-hint,
+  .ms-menu,
+  .ms-full-card {
+    animation: none;
+  }
+}
+
+/* Halloween only has to render; the tokens carry it. */
+
+/* --- meeting-agent: a board's live page on a hall screen (BoardFace.tsx), laid out at 1280 x 720,
+   and in the full view, filling the stage at 16:9. ------------------------------------------------ */
+.ms-board-live {
+  display: block;
+  width: 1280px;
+  height: 720px;
+  border: 0;
+  background: #f7f7f9;
+}
+.ms-stage:has(.ms-board-full) {
+  container-type: size;
+}
+.ms-board-full {
+  display: block;
+  width: min(100cqw, calc(100cqh * 16 / 9));
+  height: auto;
+  aspect-ratio: 16 / 9;
+  border: 0;
+  background: #f7f7f9;
+}
+
+/* --- meeting-agent: the agent's tag over its head (MeetingAgent.tsx). Its state in words, the
+   accent while it works; never a dot. ---------------------------------------------------------- */
+.mt-agent-tag {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 30px;
+  padding: 0 12px 0 11px;
+  box-sizing: border-box;
+  border-radius: 999px;
+  background: color-mix(in srgb, #fff 94%, transparent);
+  color: #17151f;
+  font: 600 12.5px/1 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", system-ui, sans-serif;
+  white-space: nowrap;
+  box-shadow: 0 0 0 1px rgb(23 21 31 / 0.06), 0 8px 16px -8px rgb(40 30 120 / 0.45);
+  user-select: none;
+  -webkit-user-select: none;
+}
+.mt-agent-tag-kind {
+  color: #6c6979;
+  font-weight: 500;
+}
+.mt-agent-tag-state {
+  padding-left: 8px;
+  border-left: 1px solid rgb(23 21 31 / 0.12);
+  color: #6c6979;
+  font-weight: 600;
+  transition: color 0.2s ease;
+}
+.mt-agent-tag[data-busy] .mt-agent-tag-state {
+  color: #5b4bff;
+}
+
+/* --- meeting-agent: the panel's agent line, tabs, chat and screens (MeetingPanel.tsx) ----------- */
+.mt-panel-agent {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: -2px 0 10px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: var(--pf-accent-soft);
+}
+.mt-panel-agent-text {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 2px;
+}
+.mt-panel-agent-text small {
+  color: color-mix(in srgb, var(--pf-accent) 78%, var(--pf-ink));
+  font-size: 11px;
+  font-weight: 600;
+}
+.mt-panel-agent-text b {
+  overflow: hidden;
+  font-size: 13px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.mt-panel-agent-state {
+  margin-left: 4px;
+  color: var(--pf-muted);
+  font-weight: 500;
+}
+.mt-panel-agent-state[data-busy] {
+  color: var(--pf-accent);
+}
+
+.mt-tabs {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 2px;
+  margin: 0 0 10px;
+  padding: 3px;
+  border-radius: 9px;
+  background: var(--pf-card-2);
+}
+.mt-tab {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 26px;
+  border: 0;
+  border-radius: 7px;
+  background: none;
+  color: var(--pf-muted);
+  font: 500 12px/1 var(--pf-font);
+  cursor: pointer;
+}
+.mt-tab:hover {
+  color: var(--pf-ink);
+}
+.mt-tab[data-on] {
+  background: var(--pf-card);
+  box-shadow: 0 1px 2px rgb(16 14 30 / 0.1);
+  color: var(--pf-ink);
+  font-weight: 600;
+}
+.mt-tab-count {
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  box-sizing: border-box;
+  border-radius: 8px;
+  background: var(--pf-accent);
+  color: #fff;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 16px;
+  font-variant-numeric: tabular-nums;
+}
+
+.mt-chat {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.mt-chat-log {
+  display: flex;
+  flex-direction: column;
+  /* The panel stays clear of the minimap below it. */
+  max-height: clamp(140px, 100vh - 610px, 340px);
+  min-height: 120px;
+  margin: 0 -6px;
+  padding: 2px 6px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+.mt-chat-empty {
+  margin: auto 0;
+  padding: 18px 8px;
+  color: var(--pf-muted);
+  font-size: 12.5px;
+  line-height: 1.45;
+  text-align: center;
+}
+.mt-line {
+  display: grid;
+  grid-template-columns: 26px 1fr;
+  gap: 9px;
+  padding-top: 10px;
+}
+.mt-line[data-joined] {
+  padding-top: 3px;
+}
+.mt-line[data-joined] .mt-line-body {
+  grid-column: 2;
+}
+.mt-line-face .hub-face {
+  --face: 26px;
+}
+.mt-line-body {
+  min-width: 0;
+}
+.mt-line-head {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  margin-bottom: 2px;
+}
+.mt-line-head b {
+  font-size: 12.5px;
+  font-weight: 600;
+}
+.mt-line-head time {
+  margin-left: auto;
+  color: var(--pf-faint);
+  font-size: 10.5px;
+  font-variant-numeric: tabular-nums;
+}
+.mt-line-tag {
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--pf-accent-soft);
+  color: var(--pf-accent);
+  font-size: 10px;
+  font-weight: 600;
+}
+.mt-line-text {
+  margin: 0;
+  color: var(--pf-ink);
+  font-size: 13px;
+  line-height: 1.45;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.mt-line[data-kind="agent"] .mt-line-text {
+  margin-top: 2px;
+  padding: 8px 10px;
+  border-radius: 4px 10px 10px 10px;
+  background: color-mix(in srgb, var(--pf-accent) 6%, var(--pf-card));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--pf-accent) 14%, transparent);
+}
+.mt-mention {
+  margin-right: 1px;
+  padding: 0 4px;
+  border-radius: 4px;
+  background: var(--pf-accent-soft);
+  color: var(--pf-accent);
+  font-weight: 600;
+}
+.mt-line-state {
+  display: inline-block;
+  margin-top: 3px;
+  color: var(--pf-muted);
+  font-size: 11px;
+  font-weight: 600;
+}
+.mt-chat-note {
+  margin: 0;
+  padding: 7px 10px;
+  border-radius: 8px;
+  background: var(--pf-card-2);
+  color: var(--pf-muted);
+  font-size: 12px;
+}
+.mt-chat-box {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 38px;
+  padding: 0 4px 0 12px;
+  border-radius: 10px;
+  background: var(--pf-card);
+  box-shadow: 0 0 0 1px var(--mt-edge), 0 1px 2px rgb(16 14 30 / 0.05);
+}
+.mt-chat-box:focus-within {
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--pf-accent) 45%, transparent);
+}
+.mt-chat-box input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  border: 0;
+  outline: 0;
+  background: none;
+  color: var(--pf-ink);
+  font: 400 13px/1 var(--pf-font);
+}
+.mt-chat-box input::placeholder {
+  color: var(--pf-faint);
+}
+.mt-chat-mention {
+  position: absolute;
+  left: 8px;
+  bottom: calc(100% + 6px);
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 28px;
+  padding: 0 6px 0 10px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--pf-card);
+  box-shadow: var(--mt-shadow);
+  color: var(--pf-accent);
+  font: 600 12.5px/1 var(--pf-font);
+  cursor: pointer;
+}
+.mt-chat-send {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--pf-accent);
+  color: #fff;
+  cursor: pointer;
+}
+.mt-chat-send:disabled {
+  background: var(--pf-card-2);
+  color: var(--pf-faint);
+  cursor: default;
+}
+
+.mt-screens {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.mt-screen-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 2px;
+}
+.mt-screen-row + .mt-screen-row {
+  border-top: 1px solid var(--mt-edge);
+}
+
+.mt-card-quote {
+  margin: 4px 0 0;
+  padding: 6px 9px;
+  border-radius: 8px;
+  background: var(--pf-card-2);
+  color: var(--pf-ink);
+  font-size: 12.5px;
+  line-height: 1.4;
+}
+
+/* --- meeting-agent: the tablet's agent, brief and context (BriefPanel.tsx) --------------------- */
+.mt-agent-empty,
+.mt-kind-icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  background: var(--pf-card-2);
+  color: var(--pf-muted);
+}
+.mt-agent-empty {
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--pf-ink) 12%, transparent);
+  background: none;
+}
+.mt-kind-icon[data-kind="space"] {
+  background: color-mix(in srgb, var(--pf-accent) 11%, var(--pf-card));
+  color: var(--pf-accent);
+}
+.mt-kind-icon[data-kind="memory"] {
+  background: color-mix(in srgb, #14b8a6 12%, var(--pf-card));
+  color: #0f8f82;
+}
+.mt-kind-icon[data-kind="files"] {
+  background: color-mix(in srgb, #5aa2ff 14%, var(--pf-card));
+  color: #2f78d6;
+}
+.mt-kind-icon[data-kind="app"] {
+  background: color-mix(in srgb, #d97706 12%, var(--pf-card));
+  color: #b86104;
+}
+.mt-kind-icon.is-add {
+  background: var(--pf-accent);
+  color: #fff;
+}
+.mt-add-row b {
+  color: var(--pf-accent);
+}
+.mt-agent-row {
+  min-height: 64px;
+}
+.mt-agent-words[data-busy] {
+  color: var(--pf-accent);
+}
+.mt-row[aria-disabled] {
+  opacity: 0.9;
+}
+.mt-pick:disabled {
+  cursor: default;
+}
+.mt-pick:disabled:hover {
+  background: none;
+}
+
+/* Segmented choice: Everyone / Only me, and the picker's kinds. */
+.mt-seg {
+  display: inline-flex;
+  flex: none;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 9px;
+  background: var(--pf-card-2);
+}
+.mt-seg button {
+  height: 26px;
+  padding: 0 11px;
+  border: 0;
+  border-radius: 7px;
+  background: none;
+  color: var(--pf-muted);
+  font: 500 12.5px/1 var(--pf-font);
+  white-space: nowrap;
+  cursor: pointer;
+}
+.mt-seg button[data-on] {
+  background: var(--pf-card);
+  box-shadow: 0 1px 2px rgb(16 14 30 / 0.1);
+  color: var(--pf-ink);
+  font-weight: 600;
+}
+.mt-seg-wide {
+  flex: 1;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+}
+
+.mt-field-tall {
+  align-items: flex-start;
+}
+.mt-field-tall .mt-row-label,
+.mt-agenda .mt-row-label {
+  padding-top: 9px;
+}
+.mt-field textarea {
+  flex: 1;
+  min-width: 0;
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 0;
+  outline: 0;
+  resize: none;
+  background: none;
+  color: var(--pf-ink);
+  font: 400 14px/1.45 var(--pf-font);
+}
+.mt-field textarea::placeholder,
+.mt-agenda input::placeholder,
+.mt-path input::placeholder,
+.mt-suggest textarea::placeholder {
+  color: var(--pf-faint);
+}
+.mt-agenda {
+  align-items: flex-start;
+}
+.mt-agenda-list {
+  flex: 1;
+  min-width: 0;
+}
+.mt-agenda-list ol {
+  margin: 4px 0 2px;
+  padding: 0;
+  list-style: none;
+  counter-reset: ag;
+}
+.mt-agenda-list li {
+  counter-increment: ag;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 32px;
+  font-size: 14px;
+}
+.mt-agenda-list li::before {
+  content: counter(ag);
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--pf-card-2);
+  color: var(--pf-muted);
+  font-size: 11px;
+  font-weight: 700;
+}
+.mt-agenda-list li span {
+  flex: 1;
+  min-width: 0;
+}
+.mt-agenda-list input {
+  width: 100%;
+  height: 34px;
+  border: 0;
+  outline: 0;
+  background: none;
+  color: var(--pf-ink);
+  font: 400 14px/1 var(--pf-font);
+}
+.mt-x {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--pf-faint);
+  cursor: pointer;
+}
+.mt-x:hover {
+  background: var(--pf-card-2);
+  color: var(--pf-ink);
+}
+
+.mt-picker {
+  padding: 10px 12px 6px;
+  background: color-mix(in srgb, var(--pf-card-2) 55%, var(--pf-card));
+  border-top: 1px solid var(--hub-edge, rgb(23 21 31 / 0.1));
+}
+.mt-picker-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.mt-path {
+  display: flex;
+  gap: 8px;
+  margin-top: 10px;
+}
+.mt-path input {
+  flex: 1;
+  min-width: 0;
+  height: 34px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 8px;
+  outline: 0;
+  background: var(--pf-card);
+  box-shadow: 0 0 0 1px var(--hub-edge, rgb(23 21 31 / 0.1));
+  color: var(--pf-ink);
+  font: 400 13px/1 ui-monospace, "SF Mono", Menlo, monospace;
+}
+.mt-path input:focus {
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--pf-accent) 40%, transparent);
+}
+.mt-picker-list {
+  max-height: 260px;
+  margin: 8px -12px 0;
+  overflow-y: auto;
+}
+.mt-picker-list .mt-row {
+  min-height: 48px;
+  padding: 6px 12px;
+}
+.mt-picker-empty {
+  margin: 0;
+  padding: 14px 12px;
+  color: var(--pf-muted);
+  font-size: 12.5px;
+}
+.mt-brief-error {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 8px 0 0;
+  padding: 9px 12px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--pf-bad) 8%, var(--pf-card));
+  color: color-mix(in srgb, var(--pf-bad) 80%, var(--pf-ink));
+  font-size: 12.5px;
+}
+.mt-wrap {
+  white-space: normal;
+}
+.mt-suggest {
+  align-items: flex-end;
+}
+.mt-suggest textarea {
+  width: 100%;
+  margin-top: 6px;
+  padding: 8px 10px;
+  box-sizing: border-box;
+  border: 0;
+  border-radius: 8px;
+  outline: 0;
+  resize: none;
+  background: var(--pf-card-2);
+  color: var(--pf-ink);
+  font: 400 13px/1.4 var(--pf-font);
+}
+.mt-go {
+  color: var(--pf-accent);
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+/* --- meeting-agent-voice: the agent's states, the hold-T hint, the panel's hold button and the
+   spoken lines. The agent's colour is the brand purple (--pf-accent), no person has it. State in
+   words and colour: no dots, nothing pulses. -------------------------------------------------- */
+.mt-agent-tag {
+  transition: background-color 0.2s var(--pf-ease, ease), box-shadow 0.2s var(--pf-ease, ease), color 0.2s var(--pf-ease, ease);
+}
+/* Listening: a ring of the agent's colour, the words in it. */
+.mt-agent-tag[data-state="listening"] {
+  background: color-mix(in srgb, #fff 96%, transparent);
+  box-shadow: 0 0 0 2px #5b4bff, 0 8px 18px -8px rgb(91 75 255 / 0.55);
+}
+.mt-agent-tag[data-state="listening"] .mt-agent-tag-state {
+  color: #5b4bff;
+  border-left-color: rgb(91 75 255 / 0.25);
+}
+/* Speaking: the tag lights, filled with the agent's colour. */
+.mt-agent-tag[data-state="speaking"] {
+  background: #5b4bff;
+  color: #fff;
+  box-shadow: 0 0 0 1px rgb(91 75 255 / 0.6), 0 10px 20px -8px rgb(91 75 255 / 0.7);
+}
+.mt-agent-tag[data-state="speaking"] .mt-agent-tag-kind {
+  color: rgb(255 255 255 / 0.72);
+}
+.mt-agent-tag[data-state="speaking"] .mt-agent-tag-state {
+  color: #fff;
+  border-left-color: rgb(255 255 255 / 0.3);
+}
+
+/* The panel's agent line takes the same states. */
+.mt-panel-agent {
+  transition: box-shadow 0.2s var(--pf-ease), background-color 0.2s var(--pf-ease);
+}
+.mt-panel-agent[data-state="listening"] {
+  box-shadow: inset 0 0 0 1.5px var(--pf-accent);
+}
+.mt-panel-agent[data-state="speaking"] {
+  background: var(--pf-accent);
+}
+.mt-panel-agent[data-state="speaking"] .mt-panel-agent-text,
+.mt-panel-agent[data-state="speaking"] .mt-panel-agent-text small,
+.mt-panel-agent[data-state="speaking"] .mt-panel-agent-state {
+  color: #fff;
+}
+.mt-panel-agent-state[data-state="listening"],
+.mt-panel-agent-state[data-state="speaking"] {
+  font-weight: 600;
+}
+.mt-panel-agent-state[data-state="listening"] {
+  color: var(--pf-accent);
+}
+
+/* Hold to talk: the T key's twin in the panel. */
+.mt-hold {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  margin-left: auto;
+  padding: 0 11px 0 9px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--pf-card);
+  box-shadow: 0 0 0 1px rgb(91 75 255 / 0.22), 0 1px 2px rgb(16 14 30 / 0.06);
+  color: var(--pf-accent);
+  font: 600 12px/1 var(--pf-font);
+  white-space: nowrap;
+  cursor: pointer;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  transition: background-color 0.15s var(--pf-ease), color 0.15s var(--pf-ease), transform 0.1s var(--pf-ease);
+}
+.mt-hold:hover {
+  background: #fff;
+}
+.mt-hold:active,
+.mt-hold[data-on] {
+  background: var(--pf-accent);
+  color: #fff;
+  transform: scale(0.98);
+}
+.mt-panel-agent[data-state="speaking"] .mt-hold {
+  box-shadow: 0 0 0 1px rgb(255 255 255 / 0.4);
+}
+
+/* The hint over the dock while seated: what holding T does now. Sits over the screens' hint. */
+.mv-hint {
+  position: absolute;
+  left: 50%;
+  bottom: 172px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 46px;
+  box-sizing: border-box;
+  padding: 0 18px 0 8px;
+  border-radius: 999px;
+  background: var(--mt-surface);
+  box-shadow: var(--mt-shadow);
+  backdrop-filter: blur(14px) saturate(1.2);
+  -webkit-backdrop-filter: blur(14px) saturate(1.2);
+  color: var(--pf-ink);
+  font-size: 13.5px;
+  white-space: nowrap;
+  transform: translateX(-50%);
+  animation: ms-rise 0.22s var(--pf-ease) both;
+  transition: background-color 0.18s var(--pf-ease), color 0.18s var(--pf-ease), box-shadow 0.18s var(--pf-ease);
+}
+.mv-hint:not(:has(.mv-key)):not(:has(.hub-face)) {
+  padding-left: 16px;
+}
+.mv-hint:has(.mv-glyph) {
+  padding-left: 14px;
+}
+.mt-hud .mv-key {
+  min-width: 30px;
+  height: 30px;
+  border-radius: 999px;
+  background: var(--pf-accent-soft);
+  box-shadow: inset 0 0 0 1px rgb(91 75 255 / 0.18);
+  color: var(--pf-accent);
+  font-size: 13px;
+  transition: background-color 0.15s var(--pf-ease), color 0.15s var(--pf-ease), transform 0.12s var(--pf-ease);
+}
+.mv-lead {
+  font-weight: 600;
+}
+.mv-sep {
+  width: 1px;
+  height: 14px;
+  background: var(--mt-edge);
+}
+.mv-rest {
+  color: var(--pf-muted);
+}
+.mv-glyph {
+  flex: none;
+  color: var(--pf-muted);
+}
+/* Holding: the pill takes the agent's colour, the key pressed in. */
+.mv-hint[data-kind="holding"] {
+  background: var(--pf-accent);
+  box-shadow: 0 0 0 1px rgb(91 75 255 / 0.5), 0 14px 30px -14px rgb(91 75 255 / 0.85);
+  color: #fff;
+}
+.mv-hint[data-kind="holding"] .mv-key {
+  background: #fff;
+  box-shadow: none;
+  color: var(--pf-accent);
+  transform: scale(0.94);
+}
+.mv-hint[data-kind="holding"] .mv-sep {
+  background: rgb(255 255 255 / 0.3);
+}
+.mv-hint[data-kind="holding"] .mv-rest {
+  color: rgb(255 255 255 / 0.82);
+}
+/* Someone else talks to the agent: their face, their name, the agent's colour in the words. */
+.mv-hint[data-kind="busy"] {
+  padding-left: 7px;
+  box-shadow: var(--mt-shadow), inset 0 0 0 1.5px rgb(91 75 255 / 0.35);
+}
+.mv-hint[data-kind="busy"] .mv-lead {
+  color: var(--pf-accent);
+}
+.mv-hint[data-kind="speaking"] .mv-lead {
+  color: var(--pf-accent);
+}
+/* Nothing the key can do: quieter type. */
+.mv-hint[data-kind="no-voice"] .mv-lead,
+.mv-hint[data-kind="policy"] .mv-lead {
+  font-weight: 500;
+}
+
+/* Spoken lines in the chat: "Theo to Ava", and "Spoken". */
+.mt-line-to {
+  color: var(--pf-muted);
+  font-weight: 500;
+}
+.mt-line-spoken {
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--pf-card-2);
+  color: var(--pf-muted);
+  font-size: 10px;
+  font-weight: 600;
+}
+@media (prefers-reduced-motion: reduce) {
+  .mv-hint {
+    animation: none;
+  }
+}

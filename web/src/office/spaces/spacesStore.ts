@@ -68,8 +68,26 @@ async function loadDoc(id: string): Promise<void> {
   }
 }
 
+/** What the user saved in a page changed (in another window, or this one's save coming back): a
+ * loaded page takes it when it differs, so a wall screen showing it follows. A save still waiting
+ * to go out is newer, so it wins. */
+async function refreshState(id: string): Promise<void> {
+  if (!state.docs[id] || saves.has(id)) return;
+  try {
+    const space = readSpace(await hubStore.request<unknown>("GET", `/spaces/${encodeURIComponent(id)}`));
+    const doc = state.docs[id];
+    if (!space || !doc || saves.has(id) || space.version !== doc.version) return;
+    if (JSON.stringify(space.state) === JSON.stringify(doc.state)) return;
+    set({ docs: { ...state.docs, [id]: { ...doc, state: space.state } } });
+  } catch (error) {
+    console.warn("[spaces] could not load what was saved in a space", id, error);
+  }
+}
+
 function onEvent(e: HubEvent): void {
-  if (e.type === "space.updated") {
+  if (e.type === "space.state") {
+    void refreshState(e.id);
+  } else if (e.type === "space.updated") {
     set({ spaces: { ...state.spaces, [e.space.id]: e.space } });
     // Anything showing it gets the new page.
     if (state.docs[e.space.id]) void loadDoc(e.space.id);

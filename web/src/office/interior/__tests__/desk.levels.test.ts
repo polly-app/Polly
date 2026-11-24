@@ -82,11 +82,11 @@ describe("special floors and desks", () => {
   it("maps levels to pins: the level itself for an office level, else 0", () => {
     fc.assert(
       fc.property(fc.integer({ min: -5, max: 40 }), (level) => {
-        expect(pinLevelFor(level)).toBe(level >= 1 && level !== 26 && level !== 27 ? level : 0);
+        expect(pinLevelFor(level)).toBe(level >= 1 && level !== 26 && level !== 27 && level !== 28 ? level : 0);
       }),
       { numRuns: 100 },
     );
-    for (const l of [0, 26, 27]) expect(pinLevelFor(l)).toBe(0);
+    for (const l of [0, 26, 27, 28]) expect(pinLevelFor(l)).toBe(0);
     expect(pinLevelFor(NaN)).toBe(0);
     expect(pinLevelFor(2.5)).toBe(0);
   });
@@ -114,10 +114,10 @@ describe("special floors and desks", () => {
     expect(state.newFloors).toEqual([2, 3]);
   });
 
-  it("has no top floor: past 25 the next office floor is 28, and team floors are skipped", () => {
+  it("has no top floor: past 25 the next office floor is 29, and team floors are skipped", () => {
     const roster = Array.from({ length: 8 * 25 + 1 }, (_, i) => agent(i, "support"));
     const state = assignDesks(EMPTY_DESK_STATE, roster, (l) => officeLayout(l, 8), 0);
-    expect(activeFloors(state, 0).at(-1)).toBe(28);
+    expect(activeFloors(state, 0).at(-1)).toBe(29);
     // A team's floor is nobody else's: the next agent skips it.
     const team = { t0: "L2-D00" as DeskId };
     const withTeam = assignDesks(EMPTY_DESK_STATE, [{ ...agent(900, "support"), id: "t0" }, ...roster.slice(0, 9)], (l) => officeLayout(l, 8), 0, team);

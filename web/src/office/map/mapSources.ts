@@ -11,7 +11,7 @@ import { floorLabel } from "../interior/floorLabel";
 import { layoutFor } from "../interior/layouts";
 import type { AgentSpec } from "../interior/roster";
 import { officeOrdinal } from "../interior/officeLevels";
-import { AMENITY_LEVEL, CEO_LEVEL, plateFor } from "../interior/specialFloors";
+import { AMENITY_LEVEL, CEO_LEVEL, MEETING_LEVEL, plateFor } from "../interior/specialFloors";
 import type { Desk } from "../interior/types";
 import { hqPeople, teamFloorNames } from "../teams/teamFloors";
 import type { TeamsState } from "../teams/teamsStore";
@@ -130,6 +130,7 @@ export function collectFloors(
   const floor = (level: number, kind: FloorInput["kind"]): FloorInput => ({ level, label: floorLabel(level, roster, assignment, names, officeFloors), kind, half: inHq(() => plateFor(level)).half });
   const floors: FloorInput[] = [floor(0, "lobby")];
   for (const level of [...officeFloors].sort((a, b) => officeOrdinal(a) - officeOrdinal(b))) floors.push(floor(level, "office"));
+  floors.push(floor(MEETING_LEVEL, "meeting"));
   if (amenityListed) floors.push(floor(AMENITY_LEVEL, "amenity"));
   floors.push(floor(CEO_LEVEL, "chief"));
   return floors;

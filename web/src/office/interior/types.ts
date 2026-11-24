@@ -9,7 +9,7 @@ export type Rect = { x0: number; z0: number; x1: number; z1: number };
  * front). `c10` holds the Core and the lift lobby; `c11` is the centre square.
  */
 export type GridCellId = "c00" | "c10" | "c20" | "c01" | "c11" | "c21" | "c02" | "c12" | "c22";
-/** The named zones of the two special floors (the Amenity floor and the CEO office). */
+/** The named zones of the special floors (the Amenity floor, the CEO office and the Meeting floor). */
 export type SpecialZoneId =
   | "cafeteria"
   | "meetingA"
@@ -22,6 +22,11 @@ export type SpecialZoneId =
   | "assistant"
   | "bar"
   | "common"
+  // The Meeting floor (meetingFloor.ts).
+  | "foyer"
+  | "hall"
+  | "coffee"
+  | "huddle"
   // A department tower's floors (deptLayouts.ts).
   | "review"
   | "studio"
@@ -75,7 +80,12 @@ export type FurnitureType =
   | "credenza"
   | "bookcase"
   | "sideTable"
-  | "rugLarge";
+  | "rugLarge"
+  // The Meeting floor's round conference table for 12, and the huddle corner's round coffee table.
+  | "roundTable"
+  | "roundCoffeeTable"
+  // Its chairs: the guest chair's model upholstered in light fabric.
+  | "meetingChair";
 
 /** `L{level}-D{ordinal padded to two digits}`, for example "L3-D07". */
 export type DeskId = `L${number}-D${string}`;
@@ -150,11 +160,12 @@ export type TalkNook = { cell: CellId; seats: [Spot, Spot] };
  * The finish of a feature wall: the accent paint of a room kind (the meeting rooms' deep green,
  * the kitchens' terracotta, the lobby's slate blue), or the black glass of a wall display.
  */
-export type FeatureFinish = "accentMeeting" | "accentKitchen" | "accentLobby" | "display";
+export type FeatureFinish = "accentMeeting" | "accentKitchen" | "accentLobby" | "display" | "plaster" | "slats";
 
 /**
  * A feature wall, or a display hung on one: an axis-aligned box from `y0` to `y1` above the floor,
- * drawn by the shell. A feature wall either clads a glass partition (it encloses it, so the room
+ * drawn by the shell. `plaster` is a wall in the Core's white plaster; `slats` is a screen of
+ * upright oak slats (light passes between them) on a plinth and a head rail. A feature wall either clads a glass partition (it encloses it, so the room
  * reads as a solid painted end wall) or stands free; its blocker is in `walkable` like any wall's.
  */
 export type Feature = { rect: Rect; y0: number; y1: number; finish: FeatureFinish };
@@ -171,6 +182,20 @@ export type WalkableData = {
  * at yaw 0). It hangs on a free-standing wall in `features`, with its bezel.
  */
 export type SpaceScreen = { id: `L${number}-S${number}`; x: number; y: number; z: number; w: number; h: number; yaw: number };
+
+/**
+ * One of the 12 places at the Meeting floor's round table: the chair's centre, the way a seated
+ * person faces (toward the table's centre) and whether it is the agent's seat (the head seat,
+ * facing Screen 1). `id` runs 0 to 11 round the table.
+ */
+export type MeetingSeat = { id: number; x: number; z: number; yaw: number; agent: boolean };
+
+/**
+ * One of the Meeting floor's four screens (S1 to S4, "Screen 1" to "Screen 4" in the UI): the
+ * centre of its picture (`y` above the floor), the way it faces (a plane facing +z at yaw 0) and
+ * the picture's size. The ids never mix with the space screens' (`L{level}-S{n}`).
+ */
+export type MeetingScreen = { id: `L28-M${1 | 2 | 3 | 4}`; n: 1 | 2 | 3 | 4; x: number; y: number; z: number; yaw: number; width: number; height: number };
 
 /** The Layout_Result of one floor. */
 export type FloorLayout = {
@@ -190,4 +215,10 @@ export type FloorLayout = {
   nooks?: TalkNook[];
   /** Office and studio floors: the space screens (two by the desk pods; one facing a studio's wall). */
   spaceScreens?: SpaceScreen[];
+  /** The Meeting floor: the hall inside the slat screens, round the table. */
+  meetingHall?: Rect;
+  /** The Meeting floor: the 12 places at the round table. */
+  meetingSeats?: MeetingSeat[];
+  /** The Meeting floor: its four screens. */
+  meetingScreens?: MeetingScreen[];
 };

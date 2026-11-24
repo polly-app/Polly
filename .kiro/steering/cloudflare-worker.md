@@ -16,7 +16,7 @@ Docs: https://developers.cloudflare.com/ . Any page as markdown: add `index.md` 
 
 | Durable Object | Binding (party) | One per | Kind | Storage |
 | --- | --- | --- | --- | --- |
-| `OfficeRoom` | `Office` (`office`) | invite code | PartyServer `Server`, hibernation on | `created`, `screen` holder, the table |
+| `OfficeRoom` | `Office` (`office`) | invite code | PartyServer `Server`, hibernation on | `created`, `screen` holder, the table, the meeting, its boards (`board:<id>`, spec `meeting-agent`) |
 | `GameRoom` | `Game` (`game`) | match | PartyServer `Server`, hibernation on | match setup, deleted at shutdown |
 | `CreateLimit` | `CreateLimit` | client IP | plain `DurableObject` with an RPC method `take()` | creation times |
 
@@ -78,7 +78,7 @@ PartyServer names the party by kebab-casing the binding name, so binding `Office
 | Storage | 5 GB total | |
 | Over a limit | Operations fail with an error | Resets at 00:00 UTC |
 
-Our numbers: 16 people walking at 10 Hz is about 28,800 requests an hour. A 10-minute match is about 1,900 requests and 77 GB-s. The office ghost alarm (every 5 s) is 720 alarm requests and 720 row writes an hour per occupied office, so it is the biggest write cost. Any new loop or alarm needs a line in this table.
+Our numbers: 16 people walking at 10 Hz is about 28,800 requests an hour. A meeting (`server/src/meeting.ts`) adds one row write per change (start, invite, someone entering or leaving the hall, host, end) and change-only `meeting` broadcasts (outgoing, free); its 60 s empty grace rides the existing ghost alarm and the next connect, so it adds no alarm, timer or request while idle. The meeting's screens (spec `meeting-screens`) live in the same stored meeting: a claim, release, clear, move or setting is one row write and one broadcast, and a share ending because its holder left rides the presence update that saw it. The meeting agent (spec `meeting-agent`) adds no loop or alarm: its chat (the last 200 lines) is kept in memory only and resent to joiners (lost on hibernation; the host's backend keeps the record), a board is one row write of at most about 256 KB while it is on a screen or under a share (deleted when it leaves or the meeting ends), state words are a row write and a small broadcast each, and asks go to the host alone. Paced per person: an ask per 3 s, a chat line per second, a board per screen per second. Only the meeting's host may send frames over 2 KB (up to `HOST_FRAME_MAX`, 256 KB). A 10-minute match is about 1,900 requests and 77 GB-s. The office ghost alarm (every 5 s) is 720 alarm requests and 720 row writes an hour per occupied office, so it is the biggest write cost. Any new loop or alarm needs a line in this table.
 
 ## Best practices from the docs, for next time
 

@@ -95,6 +95,12 @@ export const TEXTURES = [
     fetch: { from: "polyhaven", id: "herringbone_parquet" },
     derive: { diff: { grade: { mean: [112, 94, 78], sat: 0.5 } } },
   },
+  // Framed art (modelKit.ts, ART_PHOTOS): CC0 photographs from StockSnap (stocksnap.io), cropped
+  // to the picture's shape. Portrait ones for art_1, landscape ones for art_2. See CREDITS.md.
+  ...["pastel_ocean", "desert_dune", "stone_glass", "sand_waves", "cloud_sunrise", "mountain_lake", "ocean_coast", "lake_reflection"].map((p) => ({
+    name: `art_${p}`,
+    maps: { diff: "webp" },
+  })),
 ];
 
 /**

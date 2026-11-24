@@ -38,6 +38,7 @@ import { ScreenTitle, Sidebar } from "./ScreenChrome";
 import { SettingsTab } from "./SettingsTab";
 import { SlotTab } from "./SlotTab";
 import { VoicePill } from "./voice/VoicePill";
+import { meetingStore } from "../meeting/meetingStore";
 import "../ui/puffy.css";
 import "./hub.css";
 import "./shell.css";
@@ -115,6 +116,7 @@ export function HubOverlay() {
         tab: now.tab,
         chatOpen: now.tab === "people" && now.chatAgentId !== null,
         nearDesk: now.nearDesk,
+        inMeetingSeat: meetingStore.get().phase === "seated",
       });
       // Typing in one of the tablet's text fields goes on to that field (and stops at the tablet,
       // see `onKeyDown` below). Every other key ends here, so the world never hears it.

@@ -23,7 +23,7 @@ import { isWalkableIn, nearestWalkable } from "../interior/interiorWalkable";
 import { layoutFor } from "../interior/layouts";
 import { liftFrame } from "../interior/liftFrame";
 import { rosterStore } from "../interior/roster";
-import { AMENITY_LEVEL, CEO_LEVEL } from "../interior/specialFloors";
+import { AMENITY_LEVEL, CEO_LEVEL, MEETING_LEVEL } from "../interior/specialFloors";
 import { teamsStore } from "../teams/teamsStore";
 import { landNear, type Pose, yawToward } from "./landingSpot";
 import { placeLevel, unreachable } from "./mapModel";
@@ -94,6 +94,7 @@ function floorName(level: number): string {
   if (level === 0) return "the lobby";
   if (level === CEO_LEVEL) return "the top floor";
   if (level === AMENITY_LEVEL) return "the Amenity floor";
+  if (level === MEETING_LEVEL) return "the Meeting floor";
   return `floor ${inHq(() => floorNumber(level))}`;
 }
 

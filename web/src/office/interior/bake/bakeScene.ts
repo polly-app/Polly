@@ -3,9 +3,9 @@
 // builds it again at run time (the UVs are recomputed, never shipped), and the two must agree, which
 // the manifest's `layoutKey` checks.
 //
-// Bake types: the lobby (level 0), the office floors (1 to 25, which share one shell: their
-// furniture differs per floor and is not baked; FloorShade gives it contact shadows), the Amenity
-// floor (26) and the CEO office (27). Only geometry that is the same on every floor of a type is
+// Bake types: the lobby (level 0), the office floors (1 to 25 and 29 on, which share one shell:
+// their furniture differs per floor and is not baked; FloorShade gives it contact shadows), the
+// Amenity floor (26), the CEO office (27) and the Meeting floor (28). Only geometry that is the same on every floor of a type is
 // baked: floor and ceiling caps, soffit, corner columns, the Core and its cladding, sills, the
 // ceiling rafts and, on the lobby and the special floors (whose layouts are fixed), the painted
 // feature walls and their displays. Furniture, partitions and the lift are not, nor the office
@@ -19,21 +19,22 @@ import { paletteFor } from "../palette";
 import { octagonPlate, sillGeometry } from "../shellGeometry";
 import { columnGeometry, coreCladding, coreGeometry, featureGeometry, raftGeometry, soffitGeometry } from "../shellFinish";
 import { clearHeight } from "../shell";
-import { AMENITY_LEVEL, CEO_LEVEL, plateFor } from "../specialFloors";
+import { AMENITY_LEVEL, CEO_LEVEL, MEETING_LEVEL, plateFor } from "../specialFloors";
 import type { Theme } from "../themes";
 import type { FeatureFinish, FloorLayout } from "../types";
 import { buildFixtures, type LightRole } from "./fixtures";
 import { type PlaneMap, unwrap } from "./unwrap";
 
-export type BakeType = "lobby" | "office" | "amenity" | "ceo";
-export const BAKE_TYPES: readonly BakeType[] = ["lobby", "office", "amenity", "ceo"];
+export type BakeType = "lobby" | "office" | "amenity" | "ceo" | "meeting";
+export const BAKE_TYPES: readonly BakeType[] = ["lobby", "office", "amenity", "ceo", "meeting"];
 export const BAKE_THEMES: readonly Theme[] = ["default", "halloween"];
 
-export const bakeTypeFor = (level: number): BakeType => (level === 0 ? "lobby" : level === AMENITY_LEVEL ? "amenity" : level === CEO_LEVEL ? "ceo" : "office");
+export const bakeTypeFor = (level: number): BakeType =>
+  level === 0 ? "lobby" : level === AMENITY_LEVEL ? "amenity" : level === CEO_LEVEL ? "ceo" : level === MEETING_LEVEL ? "meeting" : "office";
 /** The level whose shell stands for its type (every office floor has the same shell). */
-const LEVEL: Record<BakeType, number> = { lobby: 0, office: 1, amenity: AMENITY_LEVEL, ceo: CEO_LEVEL };
+const LEVEL: Record<BakeType, number> = { lobby: 0, office: 1, amenity: AMENITY_LEVEL, ceo: CEO_LEVEL, meeting: MEETING_LEVEL };
 /** Atlas size per type, in texels: about 4 to 5 cm per texel on every plate. */
-export const ATLAS: Record<BakeType, [number, number]> = { lobby: [2048, 1024], office: [2048, 1024], amenity: [1536, 768], ceo: [1536, 768] };
+export const ATLAS: Record<BakeType, [number, number]> = { lobby: [2048, 1024], office: [2048, 1024], amenity: [1536, 768], ceo: [1536, 768], meeting: [2048, 1024] };
 
 /** Must equal `LEAF_H` in Lift.tsx (a test checks): the Core cladding's door head. */
 export const DOOR_TOP = 2.6;
@@ -42,7 +43,7 @@ export const DOOR_TOP = 2.6;
 export type PartId = "floor" | "ceiling" | "soffit" | "columns" | "core" | "cladSlats" | "cladDark" | "cladFrame" | "sills" | "raftSlats" | FeatureFinish;
 
 /** The feature finishes, in the order their parts are baked. */
-const FEATURES: readonly FeatureFinish[] = ["accentMeeting", "accentKitchen", "accentLobby", "display"];
+const FEATURES: readonly FeatureFinish[] = ["accentMeeting", "accentKitchen", "accentLobby", "display", "plaster", "slats"];
 
 export type BakedPart = { id: PartId; geometry: BufferGeometry };
 export type BakedShell = {
@@ -60,7 +61,7 @@ export type BakedShell = {
 };
 
 /** Thin parts get fewer texels: slats are 4 cm wide and lit almost evenly along their length. */
-const DENSITY: Partial<Record<PartId, number>> = { ceiling: 0.75, soffit: 0.75, cladSlats: 0.5, raftSlats: 0.35, cladFrame: 0.6, display: 0.4 };
+const DENSITY: Partial<Record<PartId, number>> = { ceiling: 0.75, soffit: 0.75, cladSlats: 0.5, raftSlats: 0.35, cladFrame: 0.6, display: 0.4, slats: 0.4 };
 
 /**
  * The baked shell of a type. `texel` (metres per texel) comes from the manifest at run time, so the
@@ -188,5 +189,9 @@ export function partAlbedo(type: BakeType, id: PartId, theme: Theme): Rgb {
       return lin(p[id]);
     case "display":
       return lin(p.screenOff);
+    case "plaster":
+      return lin(p.core);
+    case "slats":
+      return oak;
   }
 }

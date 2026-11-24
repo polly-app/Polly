@@ -72,6 +72,24 @@
           "scale": 1.7169
         }
       }
+    },
+    "meeting": {
+      "layoutKey": "32deb0a1",
+      "texel": 0.0435,
+      "size": [
+        2048,
+        1024
+      ],
+      "themes": {
+        "default": {
+          "file": "meeting-default.webp",
+          "scale": 22.692
+        },
+        "halloween": {
+          "file": "meeting-halloween.webp",
+          "scale": 3.8396
+        }
+      }
     }
   }
 }

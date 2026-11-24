@@ -78,6 +78,7 @@ export function MicControls() {
   if (!live) return null;
   const holderName = v.shareHolder ? (v.shareHolder === p.selfId ? "You" : (p.people.find((x) => x.id === v.shareHolder)?.name ?? "Someone")) : null;
   const screenUp = !!v.shareHolder && v.inBoardroom;
+  const boardShare = v.shareTarget === "boardroom";
   const micLabel = v.agentHolds ? "Muted while you talk to an agent" : v.muted ? "Unmute (X)" : "Mute (X)";
 
   return (
@@ -95,15 +96,15 @@ export function MicControls() {
             {v.inBoardroom && canShareScreen() && (
               <button
                 type="button"
-                className={`vc-btn vc-share${v.sharing ? " is-on" : ""}`}
+                className={`vc-btn vc-share${boardShare ? " is-on" : ""}`}
                 // Straight from the click: screen capture needs the user gesture.
-                onClick={() => (v.sharing ? void stopShare(true) : startShare())}
-                disabled={v.status !== "live" && !v.sharing}
-                title={v.sharing ? "Stop sharing" : v.status !== "live" ? "Waiting for the call" : holderName ? `${holderName} is sharing` : "Share your screen on the boardroom display"}
+                onClick={() => (boardShare ? void stopShare(true) : startShare())}
+                disabled={v.status !== "live" && !boardShare}
+                title={boardShare ? "Stop sharing" : v.status !== "live" ? "Waiting for the call" : holderName ? `${holderName} is sharing` : "Share your screen on the boardroom display"}
                 tabIndex={-1}
               >
                 <ScreenGlyph />
-                <span>{v.sharing ? "Stop" : "Share"}</span>
+                <span>{boardShare ? "Stop" : "Share"}</span>
               </button>
             )}
             {screenUp && (
