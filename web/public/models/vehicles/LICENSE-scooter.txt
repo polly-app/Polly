@@ -1,0 +1,10 @@
+scooter.glb
+
+"Electric Scooter (Low-poly, game-ready)" by delandi
+https://sketchfab.com/3d-models/e22bffc784b04a93acc83599fa7a81c0
+Licensed under Creative Commons Attribution 4.0 International (CC BY 4.0)
+https://creativecommons.org/licenses/by/4.0/
+
+Changes: rescaled to metres, split into moving parts (frame, steering, wheels, stand), the
+wordmark, badge and QR code painted out of the base colour, textures downsized
+(scripts/scooter/prep_scooter.py).

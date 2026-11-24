@@ -62,6 +62,7 @@
     {"src":"characters/anims/m_talk.glb","kind":"animation","hero":false,"textures":{}},
     {"src":"characters/anims/m_walk.glb","kind":"animation","hero":false,"textures":{}},
     {"src":"characters/anims/m_wave.glb","kind":"animation","hero":false,"textures":{}},
+    {"src":"vehicles/scooter.glb","kind":"prop","hero":false,"textures":{"color":2048,"normal":1024,"data":1024}},
     {"src":"interior/arm_chair.glb","kind":"prop","hero":false,"textures":{"color":1024,"normal":1024,"data":1024}},
     {"src":"interior/art_1.glb","kind":"prop","hero":false,"textures":{"color":1024,"normal":1024,"data":1024}},
     {"src":"interior/art_2.glb","kind":"prop","hero":false,"textures":{"color":1024,"normal":1024,"data":1024}},
