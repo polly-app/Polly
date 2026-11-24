@@ -6,10 +6,10 @@ Part 3 of the Game Room: the backend chess session, the client core, then the fo
 
 ## Tasks
 
-- [ ] 1. A. Backend chess session
-  - [ ] 1.1 `games/` area: routes, service, session, tools, `polly-games` tool server, wiring, `main.py`
-  - [ ] 1.2 Fallback, SAN to UCI, away, 60 s limit, idle cleanup
-  - [ ] 1.3 `tests/test_games_chess.py`; ruff clean
+- [x] 1. A. Backend chess session
+  - [x] 1.1 `games/` area: routes, service, session, tools, `polly-games` tool server, wiring, `main.py`
+  - [x] 1.2 Fallback, SAN to UCI, away, 60 s limit, idle cleanup
+  - [x] 1.3 `tests/test_games_chess.py`; ruff clean
     - _Requirements: 2.7, 2.8, 2.9_
 - [ ] 2. B. Client core
   - [ ] 2.1 `gameStore.ts`, `localHost.ts`, `stations.ts`

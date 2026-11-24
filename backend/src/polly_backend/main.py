@@ -20,6 +20,7 @@ from .apps import wiring as apps
 from .companion import wiring as companion
 from .config import Settings, load_settings
 from .departments import wiring as departments
+from .games import wiring as games
 from .marketplace import wiring as marketplace
 from .meetings import wiring as meetings
 from .memory import wiring as memory
@@ -100,6 +101,8 @@ memory.install(app, require_token, agents, token=settings.token)
 spaces.install(app, require_token, agents, token=settings.token, departments=department_service)
 # Meetings: the host's agent in a meeting, its brief and context, and its boards (polly-meeting).
 meeting_service = meetings.install(app, require_token, agents, token=settings.token)
+# Games: an agent's side of a chess game in the Game Room, in a session of its own (polly-games).
+games.install(app, require_token, agents, token=settings.token)
 # The notch companion: settings, consent and the off switch every companion route obeys.
 companion.install(app, require_token, agents, fake=settings.companion_fake)
 # The marketplace: ready-made agents, hired with their apps, schedules and studio seat.
