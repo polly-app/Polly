@@ -50,6 +50,14 @@ export type PeerState = {
   /** 0 on the ground, up to 1 in the air (the jump tuck). */
   air: number;
   sp: Space;
+  /**
+   * The person's scooter, when they have one out: [x, y, z, yaw, pitch, lean, steer, stand,
+   * fall, brake]. `fall` is signed by the side it lies on (+ its left). Optional: older clients
+   * leave it out.
+   */
+  sc?: number[];
+  /** On the scooter: [kind (1 getting on, 2 riding, 3 getting off), progress 0..1, side ±1]. */
+  rd?: number[];
   /** The client's counter; older states are ignored. */
   seq: number;
 };

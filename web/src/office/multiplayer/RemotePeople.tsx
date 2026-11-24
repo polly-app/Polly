@@ -5,12 +5,17 @@
 // PresenceSender also lives here: it reads the player each frame and sends on change, 10 Hz max.
 
 import { useFrame } from "@react-three/fiber";
-import { useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import type { Group } from "three";
 import { sameSpace, type Space } from "../../shared/net";
 import { Character } from "../characters/Character";
 import { avatarById } from "../characters/catalog";
 import { createMotion } from "../characters/pose";
+import { createRiderPose } from "../characters/riderIk";
+import { remoteRider, remoteScooter, rideShare } from "../explore/ride/rideController";
+import { rideBodies } from "../explore/ride/rideWorld";
+import { Scooter } from "../explore/ride/Scooters";
+import { scooterPose } from "../explore/ride/scooterState";
 import { playerMotion, playerPose } from "../explore/Explorer";
 import { interiorSession, interiorStore } from "../interior/interiorStore";
 import { INTERP_DELAY_MS, sample, serverNow } from "./interp";
@@ -58,6 +63,10 @@ function RemotePerson({ peer }: { peer: LivePeer }) {
   const [clip, setClip] = useState<ReturnType<typeof animFor>>("idle");
   const appearance = useMemo(() => ({ avatar: avatarById(peer.look.avatar).id, badge: null }), [peer.look.avatar]);
   const label = useMemo(() => <PersonTag id={peer.id} name={peer.name} />, [peer.id, peer.name]);
+  // Their scooter, when they have one out, and their place on it.
+  const scooter = useMemo(() => ({ pose: scooterPose(0, 0, 0), shown: false, x: 0, z: 0 }), []);
+  const riderPose = useMemo(() => createRiderPose(), []);
+  useEffect(() => () => void rideBodies.delete(peer.id), [peer.id]);
 
   useFrame(() => {
     const g = group.current;
@@ -66,17 +75,35 @@ function RemotePerson({ peer }: { peer: LivePeer }) {
     const reconnecting = presence.get().reconnectingSince;
     const hidden = !v || !sameSpace(v.sp, mySpace()) || (reconnecting !== null && performance.now() - reconnecting > RECONNECT_HIDE_MS);
     g.visible = !hidden;
-    if (!v || hidden) return;
-    g.position.set(v.x, v.y, v.z);
-    g.rotation.y = v.yaw;
-    motion.current.speed = v.spd;
-    motion.current.air = v.air;
-    if (v.anim !== clip) setClip(v.anim);
+    scooter.shown = !hidden && !!v?.sc && v.sp.k === "island";
+    if (!v || hidden) {
+      rideBodies.delete(peer.id);
+      return;
+    }
+    if (scooter.shown && v.sc) {
+      const moved = Math.hypot(v.sc[0] - scooter.x, v.sc[2] - scooter.z);
+      scooter.x = v.sc[0];
+      scooter.z = v.sc[2];
+      remoteScooter(v.sc, scooter.pose, moved < 2 ? moved : 0);
+    }
+    const riding = scooter.shown && remoteRider(scooter.pose, v.rd, g, riderPose);
+    scooter.pose.ridden = riding;
+    motion.current.rider = riding ? riderPose : null;
+    if (!riding) {
+      g.position.set(v.x, v.y, v.z);
+      g.rotation.set(0, v.yaw, 0);
+    }
+    rideBodies.set(peer.id, { x: g.position.x, z: g.position.z });
+    motion.current.speed = riding ? 0 : v.spd;
+    motion.current.air = riding ? 0 : v.air;
+    const anim = riding ? "idle" : v.anim;
+    if (anim !== clip) setClip(anim);
   });
 
   return (
     <>
       <Character groupRef={group} appearance={appearance} action={clip} motion={motion} label={label} />
+      <Scooter pose={() => (scooter.shown ? scooter.pose : null)} />
       {/* Talking ring and camera bubble (voice-and-boardroom). */}
       <VoiceMarks id={peer.id} name={peer.name} anchor={group} />
     </>
@@ -148,6 +175,7 @@ export function PresenceSender() {
       spd: playerMotion.speed,
       air: playerMotion.air,
       sp: mySpace(),
+      ...rideShare(),
     };
     if (!shouldSend(last.current, draft, now)) return;
     const { x, y, z, ...rest } = draft;

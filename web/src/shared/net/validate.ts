@@ -87,8 +87,25 @@ export function cleanState(v: unknown): PeerState | null {
     spd: quant(clamp(v.spd, 0, 20), 0.05, 2),
     air: quant(clamp(v.air, 0, 1), 0.05, 2),
     sp,
+    ...cleanScooter(v.sc, v.rd),
     seq: clamp(Math.floor(v.seq), 0, MAX_SEQ),
   };
+}
+
+/** A person's scooter and their place on it (both optional); anything malformed is dropped. */
+function cleanScooter(sc: unknown, rd: unknown): Pick<PeerState, "sc" | "rd"> {
+  const out: Pick<PeerState, "sc" | "rd"> = {};
+  if (Array.isArray(sc) && sc.length === 10 && sc.every(isNum)) {
+    const [x, y, z, yaw, pitch, lean, steer, stand, fall, brake] = sc as number[];
+    const w = (n: number) => quant(clamp(n, -WORLD_LIMIT, WORLD_LIMIT), 0.01, 2);
+    const a = (n: number, lim: number) => quant(clamp(n, -lim, lim), 0.01, 2);
+    out.sc = [w(x), w(y), w(z), quant(wrapAngle(yaw), 0.01, 2), a(pitch, 1), a(lean, 1), a(steer, 1), a(stand, 1), a(fall, 1), quant(clamp(brake, 0, 1), 0.05, 2)];
+    if (Array.isArray(rd) && rd.length === 3 && rd.every(isNum)) {
+      const kind = Math.round(rd[0] as number);
+      if (kind >= 1 && kind <= 3) out.rd = [kind, quant(clamp(rd[1] as number, 0, 1), 0.01, 2), (rd[2] as number) < 0 ? -1 : 1];
+    }
+  }
+  return out;
 }
 
 function cleanPeer(v: unknown): Peer | null {

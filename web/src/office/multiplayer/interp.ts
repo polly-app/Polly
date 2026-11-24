@@ -32,7 +32,7 @@ export function push(track: Track, t: number, s: PeerState): void {
   track.samples.push({ t, s });
 }
 
-export type View = { x: number; y: number; z: number; yaw: number; anim: PeerState["anim"]; spd: number; air: number; sp: PeerState["sp"] };
+export type View = { x: number; y: number; z: number; yaw: number; anim: PeerState["anim"]; spd: number; air: number; sp: PeerState["sp"]; sc?: number[]; rd?: number[] };
 
 const lerp = (a: number, b: number, k: number) => a + (b - a) * k;
 function lerpAngle(a: number, b: number, k: number): number {
@@ -42,7 +42,19 @@ function lerpAngle(a: number, b: number, k: number): number {
   return a + d * k;
 }
 
-const view = (s: PeerState): View => ({ x: s.p[0], y: s.p[1], z: s.p[2], yaw: s.yaw, anim: s.anim, spd: s.spd, air: s.air, sp: s.sp });
+const view = (s: PeerState): View => ({ x: s.p[0], y: s.p[1], z: s.p[2], yaw: s.yaw, anim: s.anim, spd: s.spd, air: s.air, sp: s.sp, sc: s.sc, rd: s.rd });
+
+/** The scooter between two states: every part linear, its heading the short way round. */
+function lerpScooter(a: number[] | undefined, b: number[] | undefined, k: number): number[] | undefined {
+  if (!a || !b) return a;
+  return a.map((v, i) => (i === 3 ? lerpAngle(v, b[i], k) : lerp(v, b[i], k)));
+}
+
+/** Getting on or off runs on: the progress moves between two states of the same move. */
+function lerpRider(a: number[] | undefined, b: number[] | undefined, k: number): number[] | undefined {
+  if (!a || !b || a[0] !== b[0]) return a;
+  return [a[0], lerp(a[1], b[1], k), a[2]];
+}
 
 /** Where to draw the peer at `renderTime` (server ms). Null with no states yet. Trims old states. */
 export function sample(track: Track, renderTime: number): View | null {
@@ -65,6 +77,8 @@ export function sample(track: Track, renderTime: number): View | null {
         spd: lerp(a.s.spd, b.s.spd, k),
         air: lerp(a.s.air, b.s.air, k),
         sp: a.s.sp,
+        sc: lerpScooter(a.s.sc, b.s.sc, k),
+        rd: lerpRider(a.s.rd, b.s.rd, k),
       };
     }
   }
