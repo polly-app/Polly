@@ -17,7 +17,7 @@ import { type Work, worksOf } from "../work";
 import { briefText, type DesignFilter, designTitle, keeps, platformOf } from "./designFiles";
 import "./designs.css";
 
-/** What the new design is for: the brief says so to the design lead. */
+/** What the new design is for: the brief says so to the designer. */
 const PLATFORMS = [
   { id: "ios", word: "iPhone", size: "393 × 852", line: "Platform: iPhone app (iOS), frames at 393 × 852." },
   { id: "android", word: "Android", size: "412 × 917", line: "Platform: Android app, frames at 412 × 917." },
@@ -49,11 +49,11 @@ const FILTERS: { id: DesignFilter; word: string }[] = [
   { id: "approved", word: "Approved" },
 ];
 
-export function DesignsView({ dept }: { dept: Department }) {
+export function DesignsView({ dept, teamId = null }: { dept: Department; teamId?: string | null }) {
   const { data } = useDepartments();
   const hub = useHub();
   const kind = kindOf(data, dept);
-  const all = useMemo(() => worksOf(data, dept.id, "designs"), [data, dept.id]);
+  const all = useMemo(() => worksOf(data, dept.id, "designs", teamId), [data, dept.id, teamId]);
   const [filter, setFilter] = useState<DesignFilter>("all");
   const [query, setQuery] = useState("");
   const works = useMemo(() => all.filter((w) => keeps(filter, w.newest, query)), [all, filter, query]);
@@ -124,7 +124,7 @@ export function DesignsView({ dept }: { dept: Department }) {
 
   return (
     <div className="dsg-views">
-      <NewDesign dept={dept} briefRef={briefRef} lead={kind?.residents.find((r) => r.takesJobs)?.name ?? "The design lead"} maxCount={Math.min(3, kind?.maxCount ?? 3)} />
+      <NewDesign dept={dept} briefRef={briefRef} maxCount={Math.min(3, kind?.maxCount ?? 3)} />
       <section className="dsg-files" aria-label={`${dept.name}: design files`}>
         <header className="dsg-bar">
           <div className="dsg-tabs" role="tablist" aria-label="Show">
@@ -151,7 +151,7 @@ export function DesignsView({ dept }: { dept: Department }) {
             <div className="dsg-empty">
               <EmptyArt />
               <h3>No designs yet</h3>
-              <p>Describe the screens you need on the left. The design lead plans them and the designers build them on the canvas, where you can watch, edit and comment.</p>
+              <p>Describe the screens you need on the left. A free designer takes them and builds them on the canvas, where you can watch, edit and comment.</p>
             </div>
           ) : works.length === 0 ? (
             <div className="dsg-empty is-small">
@@ -222,7 +222,7 @@ export function DesignsView({ dept }: { dept: Department }) {
   );
 }
 
-function NewDesign({ dept, briefRef, lead, maxCount }: { dept: Department; briefRef: React.RefObject<HTMLTextAreaElement | null>; lead: string; maxCount: number }) {
+function NewDesign({ dept, briefRef, maxCount }: { dept: Department; briefRef: React.RefObject<HTMLTextAreaElement | null>; maxCount: number }) {
   const { busy } = useDepartments();
   const [brief, setBrief] = useState("");
   const [platform, setPlatform] = useState<Platform>("ios");
@@ -244,7 +244,7 @@ function NewDesign({ dept, briefRef, lead, maxCount }: { dept: Department; brief
     >
       <div className="dsg-new-head">
         <h3>New design</h3>
-        <p>{lead} plans the screens, the designers build them with you.</p>
+        <p>A free designer takes it and builds the screens with you.</p>
       </div>
       <label className="dsg-field">
         <span>Brief</span>

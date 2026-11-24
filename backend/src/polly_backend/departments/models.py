@@ -86,10 +86,6 @@ class ResidentSpec(BaseModel):
     name: str
     # What the resident does ("Art director"). Also the agent's title on the canvas.
     title: str
-    # Who leads: jobs are handed to the first resident with `takesJobs`.
-    takesJobs: bool = False
-    # Who makes things: comments and redos go to the maker of the item, else to this one.
-    makes: bool = False
     harness: str = ""
     instructions: str = ""
     # The kind's tools this resident gets; None for all of them.
@@ -108,6 +104,11 @@ class DepartmentKind(BaseModel):
     allowedApps: list[AllowedApp] = Field(default_factory=list)
     knowHow: str = ""
     residents: list[ResidentSpec]
+    # Bumped when `residents` changes in a way the residents of an existing building must follow:
+    # at start-up a building on an older roster lets its own residents go and hires the new ones.
+    roster: int = 1
+    # First names for residents hired on top of the kind's own when everyone is busy.
+    spareNames: list[str] = Field(default_factory=list)
     # Names from the tool table (`tools.py`) its residents get. A tool that cannot run on this
     # Mac (its program is missing) is left out.
     tools: list[str] = Field(default_factory=list)
@@ -268,6 +269,8 @@ class Department(BaseModel):
     name: str
     status: DepartmentStatus = "starting"
     residentIds: list[str] = Field(default_factory=list)
+    # The kind's `roster` its own residents were hired from (0: before rosters).
+    roster: int = 0
     # Residents the user hired into the building from the marketplace, after the kind's own.
     extraResidents: list["ExtraResident"] = Field(default_factory=list)
     # The grants this department added for its residents (removed with it).
@@ -303,7 +306,9 @@ class Job(BaseModel):
     workKind: ItemKind | None = None
     format: Format | None = None
     inputs: list[JobInput] = Field(default_factory=list)
-    # The Producer's short plan: scenes, length, format, style.
+    # The resident who makes it, start to finish ("" until one is picked).
+    ownerId: str = ""
+    # The owner's short plan: screens or scenes, format, style.
     plan: str = ""
     createdAt: float = Field(default_factory=now)
     updatedAt: float = Field(default_factory=now)
@@ -376,6 +381,12 @@ class JobBody(BaseModel):
     @classmethod
     def _old_kind(cls, v: object) -> object:
         return item_kind(v)
+
+
+class HandoffBody(JobBody):
+    """A job given straight to one resident: the one named, else a free one, else a new hire."""
+
+    agentId: str = ""
 
 
 class NoteBody(BaseModel):

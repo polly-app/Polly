@@ -20,9 +20,10 @@ export function useStudioChoices(): StudioChoice[] {
   );
 }
 
-/** "HQ", or "HQ · Media Studio": the buildings a team works in, the HQ first. */
+/** "HQ", "HQ · Media Studio", or "UI Studio" for a team all in one studio: the buildings a team works in, the HQ first. */
 export function teamPlaces(team: Team, choices: readonly StudioChoice[]): string {
-  const kinds = new Set(team.people.filter((p) => p.role !== "lead" && p.studio).map((p) => p.studio!));
+  const kinds = new Set(team.people.filter((p) => p.studio).map((p) => p.studio!));
   const names = choices.filter((c) => kinds.has(c.kindId)).map((c) => c.name);
-  return ["HQ", ...names].join(" · ");
+  const inHq = team.people.some((p) => !p.studio);
+  return [...(inHq ? ["HQ"] : []), ...names].join(" · ") || "HQ";
 }

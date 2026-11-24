@@ -13,7 +13,9 @@ const installed = new Set(INSTALLED_AVATARS.map((a) => a.id));
 export function useAgentAvatars(): (agent: Agent) => string {
   const { user, agentSalt } = useCharacterState();
   const roster = useRoster();
-  const onFloors = assignAgentAvatars(roster.map((a) => a.id), user.avatar, agentSalt);
+  const onFloors = assignAgentAvatars(roster.map((a) => ({ id: a.id, name: a.name })), user.avatar, agentSalt);
   return (agent) =>
-    installed.has(agent.appearance) ? agent.appearance : (onFloors.get(agent.id) ?? pickAgentAvatar(agent.id, user.avatar, new Set(), agentSalt));
+    installed.has(agent.appearance)
+      ? agent.appearance
+      : (onFloors.get(agent.id) ?? pickAgentAvatar(agent.id, user.avatar, new Set(), agentSalt, agent.name));
 }

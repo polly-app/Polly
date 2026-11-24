@@ -49,11 +49,16 @@ export const isTimed = (kind: ItemKind): boolean => groupOf(kind) === "video" ||
 /** One result and its versions, newest first. */
 export type Work = { group: string; newest: Item; versions: Item[]; job: Job | undefined };
 
-/** A department's results in one group: each result with its versions, newest work first. */
-export function worksOf(data: DepartmentsData, deptId: string, group: WorkGroup): Work[] {
+/** Whether a job is the team's (its work shows on the team's floor); every job when `teamId` is null. */
+export const ofTeam = (job: Job | undefined, teamId: string | null | undefined): boolean =>
+  !teamId || (job?.from.kind === "team" && job.from.id === teamId);
+
+/** A department's results in one group (only a team's, given `teamId`): each result with its versions, newest work first. */
+export function worksOf(data: DepartmentsData, deptId: string, group: WorkGroup, teamId: string | null = null): Work[] {
   const byGroup = new Map<string, Item[]>();
   for (const item of Object.values(data.items)) {
     if (item.departmentId !== deptId || groupOf(item.kind) !== group) continue;
+    if (!ofTeam(data.jobs[item.jobId], teamId)) continue;
     const key = item.group || item.id;
     const list = byGroup.get(key);
     if (list) list.push(item);
@@ -75,8 +80,8 @@ export type GroupSummary = {
   newest: Item | null;
 };
 
-export function groupSummary(data: DepartmentsData, deptId: string, group: WorkGroup): GroupSummary {
-  const works = worksOf(data, deptId, group);
+export function groupSummary(data: DepartmentsData, deptId: string, group: WorkGroup, teamId: string | null = null): GroupSummary {
+  const works = worksOf(data, deptId, group, teamId);
   const making = works.filter((w) => w.newest.state === "making").map((w) => ({ item: w.newest, progress: data.progress[w.newest.id] ?? null }));
   const waiting = works.filter((w) => w.newest.state === "review").map((w) => w.newest);
   const done = works.filter((w) => w.newest.state === "approved" || w.newest.state === "review").sort((a, b) => b.newest.updatedAt - a.newest.updatedAt);

@@ -74,12 +74,8 @@ class DepartmentService:
         self.progress: dict[str, RenderProgress] = {}
         self.progress_sent: dict[str, float] = {}
         self.cancelled: set[str] = set()
-        # Turns of residents given a part of a job (`assign`), so the job waits for them.
-        self.job_turns: dict[str, set[asyncio.Task]] = {}
         # Called with a department's id once it is removed (its shared space goes with it).
         self.removal_listeners: list[Callable[[str], None]] = []
-        # Jobs the Producer is checking: their results are not offered for review yet.
-        self.checking: set[str] = set()
         # Design files and their comments (the UI Studio's items, `design/`).
         from .design.comments import DesignComments
         from .design.store import DesignFiles
@@ -120,6 +116,7 @@ class DepartmentService:
                         spec.harness or self.default_harness,
                         self._instructions(kind, spec),
                         dept.id,
+                        spec.title,
                     )
                 except Exception:
                     log.exception("could not add %s to %s", spec.name, dept.name)
@@ -152,6 +149,7 @@ class DepartmentService:
             harness or spec.harness or self.default_harness,
             self._instructions(kind, spec),
             dept.id,
+            spec.title,
         )
         dept.extraResidents.append(ExtraResident(agentId=agent_id, spec=spec))
         self.store.save()
@@ -284,7 +282,7 @@ class DepartmentService:
         if reason:
             raise KitError(reason)
         assert kind is not None
-        dept = Department(kindId=kind.id, plotId=plot_id, name=kind.name)
+        dept = Department(kindId=kind.id, plotId=plot_id, name=kind.name, roster=kind.roster)
         self.store.departments[dept.id] = dept
         self.store.folder(kind.workspace)
         self._dept_changed(dept)
@@ -295,6 +293,7 @@ class DepartmentService:
                     spec.harness or self.default_harness,
                     self._instructions(kind, spec),
                     dept.id,
+                    spec.title,
                 )
                 dept.residentIds.append(agent_id)
             dept.grantIds = await self.grants.add_defaults(
@@ -319,6 +318,7 @@ class DepartmentService:
         the kind was built in), each on its home plot. Answers the ones it placed. A kind that
         cannot be placed now is tried again at the next start."""
         placed: list[Department] = []
+        await self.update_rosters()
         if not self.built_ins_on():
             return placed
         for kind in registry.kinds():
@@ -336,6 +336,80 @@ class DepartmentService:
                 log.warning("could not place the %s: %s", kind.name, e)
         self._move_beside()
         return placed
+
+    async def update_rosters(self) -> None:
+        """A building whose kind's roster changed lets its own residents go and hires the new ones
+        (their work stays on the canvas). Residents hired on top of them stay."""
+        for dept in list(self.store.departments.values()):
+            kind = registry.find(dept.kindId)
+            if kind is None or dept.roster >= kind.roster or dept.status != "ready":
+                continue
+            old, dept.residentIds, dept.roster = list(dept.residentIds), [], kind.roster
+            for job in self.store.jobs.values():
+                if job.departmentId == dept.id and job.ownerId in old:
+                    job.ownerId = ""
+            self.store.save()
+            for agent_id in old:
+                with contextlib.suppress(Exception):
+                    await self.residents.remove(agent_id)
+            self._hire_missing()
+            self.store.save()
+            self._dept_changed(dept)
+
+    # --- Who makes a job -----------------------------------------------------------------------
+
+    def team_member(self, agent_id: str) -> str:
+        """The team id of a resident who is in the building for a team, else ""."""
+        return next(
+            (
+                e.teamId
+                for d in self.store.departments.values()
+                for e in d.extraResidents
+                if e.agentId == agent_id and e.teamId
+            ),
+            "",
+        )
+
+    def workers(self, dept: Department) -> list[str]:
+        """The building's residents who take jobs from anyone (not a team's members), free first:
+        not in a turn and owning no job being made, then by how few jobs they own."""
+        kind = self.kind_of(dept)
+        open_jobs: dict[str, int] = {}
+        for job in self.store.jobs.values():
+            if job.departmentId == dept.id and job.status == "making" and job.ownerId:
+                open_jobs[job.ownerId] = open_jobs.get(job.ownerId, 0) + 1
+        ids = [
+            r
+            for r, _ in members(dept, kind)
+            if self.residents.available(r) and not self.team_member(r)
+        ]
+        return sorted(ids, key=lambda r: (self.residents.busy(r) or open_jobs.get(r, 0) > 0, open_jobs.get(r, 0)))
+
+    def free_worker(self, dept: Department) -> str | None:
+        """A resident with nothing on, or None."""
+        ranked = self.workers(dept)
+        if not ranked:
+            return None
+        first = ranked[0]
+        busy = self.residents.busy(first) or any(
+            j.ownerId == first and j.status == "making" and j.departmentId == dept.id
+            for j in self.store.jobs.values()
+        )
+        return None if busy else first
+
+    def hire_worker(self, dept: Department) -> str:
+        """Hires one more resident of the kind's usual sort, with a name nobody has."""
+        kind = self.kind_of(dept)
+        base = kind.residents[0] if kind.residents else ResidentSpec(name="Maker", title="Maker")
+        taken = {n.lower() for n in self.residents.names()}
+        name = next((n for n in kind.spareNames if n.lower() not in taken), "")
+        n = 2
+        while not name:
+            candidate = f"{base.name} {n}"
+            name = "" if candidate.lower() in taken else candidate
+            n += 1
+        spec = ResidentSpec(name=name, title=base.title, instructions=base.instructions, tools=base.tools)
+        return self.add_resident(kind.id, spec)
 
     def _move_beside(self) -> None:
         """Moves a built-in department that stands beside another (the UI Studio, on the Media
@@ -417,18 +491,6 @@ class DepartmentService:
         return dept
 
     # --- Making items --------------------------------------------------------------------------
-
-    def track_turn(self, job: Job, turn) -> None:
-        """Keeps a resident's turn on a job, so the job waits for it before it is checked."""
-
-        async def wait() -> None:
-            with contextlib.suppress(Exception):
-                await turn
-
-        task = self.spawn(job.departmentId, wait())
-        turns = self.job_turns.setdefault(job.id, set())
-        turns.add(task)
-        task.add_done_callback(turns.discard)
 
     def spawn(self, dept_id: str, work: Coroutine[Any, Any, None]) -> asyncio.Task:
         task = asyncio.get_running_loop().create_task(work)
@@ -657,7 +719,7 @@ class DepartmentService:
                     }
                 )
                 continue
-            if job.status in ("done", "cancelled") or job.id in self.checking:
+            if job.status in ("done", "cancelled"):
                 continue
             waiting = [
                 i for i in rules.latest(self.store.items_of_job(job.id)) if i.state == "review"

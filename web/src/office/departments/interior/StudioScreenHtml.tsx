@@ -43,11 +43,11 @@ function Playing({ item }: { item: Item }) {
   return <video className="ssh-video" src={url} muted loop autoPlay playsInline />;
 }
 
-type Props = { deptId: string; group: WorkGroup; colours: ScreenColours; targeted: boolean; who: WhoOf };
+type Props = { deptId: string; group: WorkGroup; colours: ScreenColours; targeted: boolean; who: WhoOf; teamId?: string | null };
 
-export function StudioScreenHtml({ deptId, group, colours: c, targeted, who }: Props) {
+export function StudioScreenHtml({ deptId, group, colours: c, targeted, who, teamId = null }: Props) {
   const { data } = useDepartments();
-  const s = screenSummary(data, deptId, group, who);
+  const s = screenSummary(data, deptId, group, who, teamId);
   const style = {
     width: SCREEN_W,
     height: SCREEN_H,

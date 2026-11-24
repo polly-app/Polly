@@ -53,7 +53,14 @@ describe("speed", () => {
     expect(grass.speed).toBeLessThan(RIDE.topSpeed * RIDE.grassTop + 0.2);
   });
 
-  it("stops from top speed in about five metres of braking", () => {
+  it("picks up quickly: most of top speed in about two seconds", () => {
+    const w = world();
+    const s = createRide(0, 0, 0, w);
+    run(s, w, ride({ throttle: true }), 2);
+    expect(s.speed).toBeGreaterThan(RIDE.topSpeed * 0.85);
+  });
+
+  it("stops from top speed in about seven metres of braking", () => {
     const w = world();
     const s = createRide(0, 0, 0, w);
     s.speed = RIDE.topSpeed;
@@ -61,7 +68,28 @@ describe("speed", () => {
     run(s, w, ride({ brake: true }), 3);
     expect(s.speed).toBeLessThanOrEqual(0.05);
     // The brakes ease on and it then starts backing up; measure the furthest point reached.
-    expect(s.z - z0).toBeLessThan(6.5);
+    expect(s.z - z0).toBeLessThan(8);
+  });
+
+  it("drives straight out of backing up when the throttle goes back on, with no wait", () => {
+    const w = world();
+    const s = createRide(0, 0, 0, w);
+    run(s, w, ride({ brake: true }), 2);
+    expect(s.speed).toBeLessThan(-1.5);
+    run(s, w, ride({ throttle: true }), 0.3);
+    expect(s.speed).toBeGreaterThan(0);
+    run(s, w, ride({ throttle: true }), 0.5);
+    expect(s.speed).toBeGreaterThan(3);
+  });
+
+  it("lets the brakes off at once when the throttle comes back", () => {
+    const w = world();
+    const s = createRide(0, 0, 0, w);
+    s.speed = 6;
+    run(s, w, ride({ brake: true }), 0.3);
+    const slowed = s.speed;
+    run(s, w, ride({ throttle: true }), 0.1);
+    expect(s.speed).toBeGreaterThan(slowed);
   });
 
   it("backs up slowly with the brake held at a standstill", () => {
@@ -85,16 +113,43 @@ describe("speed", () => {
 });
 
 describe("steering and lean", () => {
-  it("allows a tight bar when slow and only a few degrees at speed", () => {
-    expect(deg(maxSteerAt(0))).toBeCloseTo(35, 0);
-    expect(deg(maxSteerAt(8))).toBeLessThan(6);
-    for (let v = 0.5; v < 11; v += 0.5) expect(maxSteerAt(v + 0.5)).toBeLessThanOrEqual(maxSteerAt(v));
+  /** The tightest turn's radius at this speed, m. */
+  const radiusAt = (v: number) => 0.9 / Math.tan(maxSteerAt(v));
+
+  it("turns tighter the slower it goes: full lock when slow, opening up with speed", () => {
+    expect(deg(maxSteerAt(0))).toBeCloseTo(55, 0);
+    expect(deg(maxSteerAt(1.5))).toBeCloseTo(55, 0);
+    expect(radiusAt(1)).toBeLessThan(0.7);
+    expect(radiusAt(3)).toBeLessThan(1.3);
+    expect(radiusAt(5)).toBeLessThan(3);
+    expect(radiusAt(RIDE.topSpeed)).toBeGreaterThan(6);
+    expect(radiusAt(RIDE.topSpeed)).toBeLessThan(10);
+    expect(radiusAt(RIDE.sportSpeed)).toBeLessThan(15);
+    for (let v = 0.5; v < RIDE.sportSpeed; v += 0.5) expect(maxSteerAt(v + 0.5)).toBeLessThanOrEqual(maxSteerAt(v));
   });
 
-  it("leans the balancing angle into a turn, capped", () => {
-    expect(leanFor(5, 0.5)).toBeCloseTo(Math.atan(2.5 / RIDE.g), 6);
-    expect(leanFor(10, 5)).toBeCloseTo(RIDE.maxLean, 6);
-    expect(leanFor(10, -5)).toBeCloseTo(-RIDE.maxLean, 6);
+  it("leans with the turn's pull and levels off at the cap", () => {
+    expect(leanFor(5, 0)).toBe(0);
+    expect(Math.abs(leanFor(5, 0.5))).toBeLessThan(RIDE.maxLean * 0.3);
+    expect(leanFor(5, 0.5)).toBeGreaterThan(0);
+    expect(leanFor(15, 5)).toBeCloseTo(RIDE.maxLean, 3);
+    expect(leanFor(15, -5)).toBeCloseTo(-RIDE.maxLean, 3);
+    expect(leanFor(15, 5)).toBeLessThanOrEqual(RIDE.maxLean);
+  });
+
+  it("turns round in a few metres at a jog, and in a street's width at top speed", () => {
+    const w = world();
+    for (const [v, most] of [[4, 4.5], [RIDE.topSpeed, 20]] as const) {
+      const s = createRide(0, 0, 0, w);
+      s.speed = v;
+      // Hold the speed steady and turn hard until heading back the way it came.
+      let maxX = 0;
+      run(s, w, (r) => {
+        maxX = Math.max(maxX, Math.abs(r.x));
+        return ride({ throttle: r.speed < v, brake: r.speed > v + 0.3, steer: Math.abs(r.yaw) < Math.PI * 0.98 ? 1 : 0 });
+      }, 6);
+      expect(maxX).toBeLessThan(most);
+    }
   });
 
   it("does not turn standing still, and turns left with the bar to the left", () => {
@@ -106,6 +161,19 @@ describe("steering and lean", () => {
     run(s, w, ride({ steer: 1, throttle: true }), 1.5);
     expect(s.yaw).toBeGreaterThan(0.3);
     expect(s.lean).toBeGreaterThan(0.05);
+  });
+
+  it("leans gently in a full-lock turn at top speed, as a stand-up scooter does", () => {
+    const w = world();
+    const s = createRide(0, 0, 0, w);
+    run(s, w, ride({ throttle: true }), 4);
+    let most = 0;
+    run(s, w, (r) => {
+      most = Math.max(most, Math.abs(r.lean));
+      return ride({ throttle: true, steer: 1 });
+    }, 4);
+    expect(most).toBeGreaterThan(0.15);
+    expect(most).toBeLessThan((13 * Math.PI) / 180);
   });
 
   it("never leans past the cap however it is steered", () => {
@@ -126,6 +194,22 @@ describe("the ground", () => {
     const events = run(s, w, ride({ throttle: true }), 4);
     expect(s.z).toBeGreaterThan(8);
     expect(events.some((e) => e.jolt > 0)).toBe(true);
+  });
+
+  it("rolls up a road edge (0.2 m) without a hop, losing some speed to the knock", () => {
+    const w = step(0.2);
+    const s = createRide(0, 0, 0, w);
+    let before = 0;
+    let after = Infinity;
+    run(s, w, (r) => {
+      const rear = axles(r.x, r.z, r.yaw)[3];
+      if (rear < 5.9) before = r.speed;
+      else after = Math.min(after, r.speed);
+      return ride({ throttle: true });
+    }, 4);
+    expect(axles(s.x, s.z, s.yaw)[3]).toBeGreaterThan(6.5);
+    expect(s.y).toBeCloseTo(0.2, 3);
+    expect(after).toBeLessThan(before * 0.95);
   });
 
   it("stops at a kerb without a hop, and gets up it with one", () => {
@@ -178,6 +262,43 @@ describe("the ground", () => {
     // It slowed down, it didn't crash into the shore.
     expect(events.some((e) => e.crashed)).toBe(false);
     expect(events.some((e) => e.braking)).toBe(true);
+  });
+
+  it("steers away from the water it stopped at, either way, and never wets a wheel", () => {
+    const land = (_x: number, z: number) => z < 10;
+    const w = world({ land, surface: "sand" });
+    for (const yaw of [0, 0.6, -0.6]) {
+      const s = createRide(0, 0, yaw, w);
+      run(s, w, ride({ throttle: true }), 6);
+      expect(s.speed).toBeLessThan(0.1);
+      // Turned away from the water, it rides off; turned into it, it stays put.
+      const away = yaw >= 0 ? 1 : -1;
+      for (const steer of yaw === 0 ? [1, -1] : [away]) {
+        const t = { ...s };
+        let wet = false;
+        run(t, w, (r) => {
+          const [fx, fz, rx, rz] = axles(r.x, r.z, r.yaw);
+          if (!land(fx, fz) || !land(rx, rz)) wet = true;
+          return ride({ throttle: true, steer });
+        }, 3);
+        expect(wet).toBe(false);
+        expect(t.z).toBeLessThan(s.z - 1);
+      }
+      if (yaw !== 0) {
+        const into = { ...s };
+        run(into, w, ride({ throttle: true, steer: -away }), 2);
+        expect(Math.max(axles(into.x, into.z, into.yaw)[1], axles(into.x, into.z, into.yaw)[3])).toBeLessThan(10);
+      }
+    }
+  });
+
+  it("backs away from the water at a walking pace, even on sand", () => {
+    const w = world({ land: (_x, z) => z < 10, surface: "sand" });
+    const s = createRide(0, 0, 0, w);
+    run(s, w, ride({ throttle: true }), 6);
+    const z0 = s.z;
+    run(s, w, ride({ brake: true }), 2);
+    expect(s.z).toBeLessThan(z0 - 2);
   });
 
   it("won't climb a steep bank off the paving", () => {

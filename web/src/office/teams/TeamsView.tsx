@@ -106,7 +106,7 @@ function ProposalCard({ proposal }: { proposal: Proposal }) {
               aria-label={`Where ${m.name || "they"} works`}
               value={m.role === "lead" ? "" : (m.studio ?? "")}
               disabled={m.role === "lead"}
-              title={m.role === "lead" ? "The Lead works in the HQ" : undefined}
+              title={m.role === "lead" ? "The Lead works in the HQ, or in the studio when the whole team does" : undefined}
               onChange={(e) => changeMember(i, { studio: e.target.value })}
             >
               <option value="">HQ</option>
@@ -220,7 +220,7 @@ function TeamCard({ team, state }: { team: Team; state: TeamsState }) {
                 <span className="teams-dim">
                   {" "}
                   · {p.role === "lead" ? "Lead" : p.title || "Member"}
-                  {p.role !== "lead" && studioName(p.studio) ? ` · ${studioName(p.studio)}` : ""}
+                  {studioName(p.studio) ? ` · ${studioName(p.studio)}` : ""}
                 </span>
               </span>
               <span className="teams-dim teams-doing">{agent?.state === "working" ? agent.currentTask || "Working" : agent?.state === "needs_you" ? "Waiting for you" : agent?.state === "stuck" ? "Stuck" : agent?.state === "offline" ? "Offline" : ""}</span>

@@ -1,7 +1,8 @@
 // Who sits where in a studio's tower. The studio's own residents, and the agents hired into it,
 // fill its first floors (four workplaces a floor). Then each team with members whose work needs
 // this studio gets floors of its own, named after the team, as its floor in the HQ is: the team's
-// name is the floor's name in every building it works in. Floors have no top; a floor past the
+// name is the floor's name in every building it works in. A team that works all in one studio has
+// its Lead there too (the backend sets the Lead's `studio`). Floors have no top; a floor past the
 // tower's storeys is drawn in one of them (interior/officeLevels.ts). Pure: no React, Three.js or
 // DOM imports.
 
@@ -21,8 +22,8 @@ type Extra = { agentId: string; spec?: { name?: string; title?: string }; teamId
 /** The agents hired into a department, from its record (the backend sends `extraResidents`). */
 export const extrasOf = (dept: Department): Extra[] => ((dept as Department & { extraResidents?: Extra[] }).extraResidents ?? []).filter((e) => typeof e?.agentId === "string");
 
-/** The people of a team who work in the studio of `kindId`, in the team's order. */
-export const studioPeople = (team: Team, kindId: string): Team["people"] => team.people.filter((p) => p.role !== "lead" && p.studio === kindId);
+/** The people of a team who work in the studio of `kindId` (the Lead too, when the whole team does), in the team's order. */
+export const studioPeople = (team: Team, kindId: string): Team["people"] => team.people.filter((p) => p.studio === kindId);
 
 /** Every agent seated in a studio's tower rather than the HQ: residents, hired residents and team members there. */
 export function towerAgentIds(departments: readonly Department[], teams: readonly Team[]): Set<string> {
@@ -31,7 +32,7 @@ export function towerAgentIds(departments: readonly Department[], teams: readonl
     for (const id of dept.residentIds) out.add(id);
     for (const e of extrasOf(dept)) out.add(e.agentId);
   }
-  for (const team of teams) for (const p of team.people) if (p.role !== "lead" && p.studio) out.add(p.id);
+  for (const team of teams) for (const p of team.people) if (p.studio) out.add(p.id);
   return out;
 }
 

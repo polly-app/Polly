@@ -13,8 +13,11 @@ export const FIRST_TEAM_LEVEL = 2;
 
 const isTeamLevel = (level: number) => isOfficeLevel(level) && level >= FIRST_TEAM_LEVEL;
 
-/** The people of a team who sit in the HQ (the Lead first), in order. */
-export const hqPeople = (team: Team): Team["people"] => team.people.filter((p) => p.role === "lead" || !p.studio);
+/** The people of a team who sit in the HQ (the Lead first), in order. None for a team that works all in one studio. */
+export const hqPeople = (team: Team): Team["people"] => team.people.filter((p) => !p.studio);
+
+/** Whether the team has anyone in the HQ, so a floor there. */
+const inHq = (team: Team) => hqPeople(team).length > 0;
 
 /** The desk of the person at `index` on `level`: desk ordinals start at 1, nearest the lift. */
 export const teamDesk = (level: number, index: number): DeskId => `L${level}-D${String(index + 1).padStart(2, "0")}` as DeskId;
@@ -25,7 +28,7 @@ export function teamSeats(teams: readonly Team[]): Record<string, DeskId> {
   const used = new Set<number>();
   for (const team of teams) {
     // Two teams never share a floor: a second claim on a level is ignored.
-    if (!isTeamLevel(team.floor) || used.has(team.floor)) continue;
+    if (!isTeamLevel(team.floor) || used.has(team.floor) || !inHq(team)) continue;
     used.add(team.floor);
     hqPeople(team).forEach((p, i) => {
       seats[p.id] = teamDesk(team.floor, i);
@@ -37,12 +40,12 @@ export function teamSeats(teams: readonly Team[]): Record<string, DeskId> {
 /** Level to team name, for the lift picker and the lobby directory. */
 export function teamFloorNames(teams: readonly Team[]): Record<number, string> {
   const names: Record<number, string> = {};
-  for (const team of teams) if (isTeamLevel(team.floor) && names[team.floor] === undefined) names[team.floor] = team.name;
+  for (const team of teams) if (isTeamLevel(team.floor) && inHq(team) && names[team.floor] === undefined) names[team.floor] = team.name;
   return names;
 }
 
 /** The team whose floor `level` is, or null. */
-export const teamOnFloor = (teams: readonly Team[], level: number): Team | null => teams.find((t) => t.floor === level && isTeamLevel(level)) ?? null;
+export const teamOnFloor = (teams: readonly Team[], level: number): Team | null => teams.find((t) => t.floor === level && isTeamLevel(level) && inHq(t)) ?? null;
 
 /**
  * The roster still thinks in departments; a team is not one. Every team agent gets the same

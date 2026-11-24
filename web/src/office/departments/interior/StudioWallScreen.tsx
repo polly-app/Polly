@@ -53,11 +53,13 @@ type Props = {
   size?: { w: number; h: number };
   /** "Theo, floor 2" for an agent id. */
   who: WhoOf;
+  /** On a team's floor: the team whose work the screens show (the whole studio's when null). */
+  teamId?: string | null;
   /** The 2 x 2 media wall (default), or the UI Studio's one Designs screen. */
   wall?: WallKind;
 };
 
-export function MediaWall({ deptId, position, rotationY, world, theme, size = STUDIO_SCREEN, who, wall: kind = "media" }: Props) {
+export function MediaWall({ deptId, position, rotationY, world, theme, size = STUDIO_SCREEN, who, wall: kind = "media", teamId = null }: Props) {
   const screens = useMemo(() => (kind === "designs" ? designWall(size.w, size.h) : mediaWall(size.w, size.h)), [kind, size.w, size.h]);
   const meshes = useRef<Partial<Record<WorkGroup, Mesh>>>({});
   const { camera } = useThree();
@@ -101,13 +103,13 @@ export function MediaWall({ deptId, position, rotationY, world, theme, size = ST
         const along = (ox + fx * t) * right.x + (oz + fz * t) * right.z;
         group = screenAt(screens, along, 0.1);
       }
-      deptUi.setNearScreen(deptId, group);
+      deptUi.setNearScreen(deptId, group, teamId);
     }, 200);
     return () => {
       clearInterval(timer);
       if (deptUi.get().nearScreen === deptId) deptUi.setNearScreen(null);
     };
-  }, [deptId, world.y, camera, screens]);
+  }, [deptId, world.y, camera, screens, teamId]);
 
   return (
     <group ref={wall} position={position} rotation-y={rotationY}>
@@ -119,6 +121,7 @@ export function MediaWall({ deptId, position, rotationY, world, theme, size = ST
           theme={theme}
           targeted={picked === s.group}
           who={whoRef}
+          teamId={teamId}
           onMesh={(m) => {
             if (m) m.userData.group = s.group;
             meshes.current[s.group] = m ?? undefined;
@@ -129,7 +132,7 @@ export function MediaWall({ deptId, position, rotationY, world, theme, size = ST
   );
 }
 
-function Screen({ deptId, screen, theme, targeted, who, onMesh }: { deptId: string; screen: WallScreen; theme: Theme; targeted: boolean; who: React.RefObject<WhoOf>; onMesh(m: Mesh | null): void }) {
+function Screen({ deptId, screen, theme, targeted, who, teamId, onMesh }: { deptId: string; screen: WallScreen; theme: Theme; targeted: boolean; who: React.RefObject<WhoOf>; teamId: string | null; onMesh(m: Mesh | null): void }) {
   const gfx = useMemo(() => {
     const canvas = document.createElement("canvas");
     canvas.width = SCREEN_W;
@@ -156,7 +159,7 @@ function Screen({ deptId, screen, theme, targeted, who, onMesh }: { deptId: stri
     let last = "";
     let live = true;
     const asked = new Set<string>();
-    const summaryNow = () => screenSummary(departmentStore.get().data, deptId, screen.group, (id) => who.current?.(id) ?? "");
+    const summaryNow = () => screenSummary(departmentStore.get().data, deptId, screen.group, (id) => who.current?.(id) ?? "", teamId);
     const draw = () => {
       drawScreen(ctx, summaryNow(), COLOURS[theme], pictures.current, targetedRef.current);
       gfx.texture.needsUpdate = true;
@@ -198,7 +201,7 @@ function Screen({ deptId, screen, theme, targeted, who, onMesh }: { deptId: stri
       live = false;
       off();
     };
-  }, [gfx, deptId, theme, screen.group, who]);
+  }, [gfx, deptId, theme, screen.group, who, teamId]);
 
   // The accent frame shows while this screen is picked.
   useEffect(() => redraw.current(), [targeted]);
@@ -254,7 +257,7 @@ function Screen({ deptId, screen, theme, targeted, who, onMesh }: { deptId: stri
         <planeGeometry args={[screen.w, screen.h]} />
         {/* Near enough to read, the same screen as live HTML, sharp at the display's resolution. */}
         <ScreenHtml width={screen.w} height={screen.h} px={HTML_PX} maxZoom={2} onShown={setHtml}>
-          <StudioScreenHtml deptId={deptId} group={screen.group} colours={COLOURS[theme]} targeted={targeted} who={(id) => who.current?.(id) ?? ""} />
+          <StudioScreenHtml deptId={deptId} group={screen.group} colours={COLOURS[theme]} targeted={targeted} who={(id) => who.current?.(id) ?? ""} teamId={teamId} />
         </ScreenHtml>
       </mesh>
     </group>

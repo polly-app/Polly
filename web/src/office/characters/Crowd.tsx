@@ -110,7 +110,7 @@ function WalkingAgent({ spec, appearance }: { spec: AgentSpec; appearance: Appea
 export function Crowd() {
   const { user, agentSalt } = useCharacterState();
   const agents = useMemo(() => {
-    const avatars = assignAgentAvatars(DEMO_AGENTS.map((a) => a.id), user.avatar, agentSalt);
+    const avatars = assignAgentAvatars(DEMO_AGENTS.map((a) => ({ id: a.id, name: a.name })), user.avatar, agentSalt);
     return DEMO_AGENTS.map((spec) => ({
       spec,
       appearance: { avatar: avatars.get(spec.id)!, badge: HARNESS_COLORS[spec.harness] } satisfies Appearance,

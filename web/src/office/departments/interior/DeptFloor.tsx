@@ -109,6 +109,8 @@ export function DeptFloorExtras({ layout, theme, shown }: { layout: FloorLayout;
   const scr = studioScreen(b, level);
   const [wx, wz] = lotPoint(b.lot, scr.x, scr.z);
   const here = [...places].filter(([, p]) => p.level === level);
+  // A team's floor shows the team's work: its canvas. The studio's own floors show everything.
+  const floorTeam = plan?.floors.find((f) => f.level === level)?.teamId ?? null;
   // "Theo, Launch Team": who makes a piece and where they sit, for the screens.
   const who = (agentId: string): string => {
     const place = places.get(agentId);
@@ -130,6 +132,7 @@ export function DeptFloorExtras({ layout, theme, shown }: { layout: FloorLayout;
           size={{ w: scr.w, h: scr.h }}
           who={who}
           wall={kind?.look.wall ?? "media"}
+          teamId={floorTeam}
         />
       )}
       <Suspense fallback={null}>

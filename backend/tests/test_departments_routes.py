@@ -63,7 +63,7 @@ def test_build_run_review_and_remove_over_http(server: str) -> None:
     made = httpx.post(f"{server}/departments", headers=AUTH, json={"kindId": "design-studio", "plotId": "plot-north"})
     assert made.status_code == 200, made.text
     dept = made.json()
-    assert dept["status"] == "ready" and len(dept["residentIds"]) == 4 and dept["kindId"] == "media-studio"
+    assert dept["status"] == "ready" and len(dept["residentIds"]) == 3 and dept["kindId"] == "media-studio"
 
     # Residents are staff, with their department; they cannot be fired one by one.
     agents = {a["id"]: a for a in httpx.get(f"{server}/agents", headers=AUTH).json()}

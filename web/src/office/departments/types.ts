@@ -22,7 +22,7 @@ export type DepartmentKind = {
   look: { model: Look; accent: Accent; sign: string; interior?: InteriorLookSpec; wall?: WallKind };
   workspace: string;
   allowedApps: { app: string; level: "read" | "write"; why: string }[];
-  residents: { name: string; title: string; takesJobs: boolean; makes: boolean; harness: string }[];
+  residents: { name: string; title: string; harness: string }[];
   tools: string[];
   trayActions: TrayAction[];
   itemKind: ItemKind;
@@ -75,6 +75,8 @@ export type Job = {
   workKind?: ItemKind | null;
   format?: Format | null;
   plan?: string;
+  /** The resident who makes it, start to finish ("" until one is picked). */
+  ownerId?: string;
   createdAt: number;
   updatedAt: number;
 };

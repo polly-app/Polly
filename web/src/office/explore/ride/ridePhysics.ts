@@ -94,16 +94,19 @@ const clamp = (v: number, lo: number, hi: number) => Math.min(Math.max(v, lo), h
 const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 const approach = (v: number, target: number, step: number) => (v < target ? Math.min(v + step, target) : Math.max(v - step, target));
 
-/** The widest the bar may turn at this speed: tight when slow, a few degrees at speed. */
+/** The widest the bar may turn at this speed: the bar's full lock when slow, then whatever gives
+ * the tightest turn for the speed (`RIDE.turnK`), which opens up as it goes faster. */
 export function maxSteerAt(speed: number): number {
-  const v2 = speed * speed;
-  if (v2 < 1e-6) return RIDE.maxSteer;
-  return clamp(Math.atan((SCOOTER.wheelbase * RIDE.lateralGrip) / v2), RIDE.minSteer, RIDE.maxSteer);
+  const v = Math.abs(speed);
+  if (v < 1e-3) return RIDE.maxSteer;
+  const radius = RIDE.turnK * v ** 1.5;
+  return clamp(Math.atan(SCOOTER.wheelbase / radius), RIDE.minSteer, RIDE.maxSteer);
 }
 
-/** The lean that balances a turn at this speed and turn rate (capped). */
+/** The lean into a turn at this speed and turn rate: it grows with the turn's sideways pull and
+ * levels off smoothly at `RIDE.maxLean`. */
 export function leanFor(speed: number, yawRate: number): number {
-  return clamp(Math.atan((speed * yawRate) / RIDE.g), -RIDE.maxLean, RIDE.maxLean);
+  return RIDE.maxLean * Math.tanh((speed * yawRate) / RIDE.leanGrip);
 }
 
 /** Top speed on this surface. */
@@ -126,20 +129,26 @@ function wheelGrounds(s: { x: number; z: number; yaw: number }, world: RideWorld
 }
 
 /**
- * How far ahead of the leading wheel the scooter can still roll before the water or a drop it
- * can't ride off (metres; Infinity when clear for the whole look-ahead).
+ * How far the scooter can still roll before the water or a drop it can't ride off (metres;
+ * Infinity when clear for the whole look-ahead). It follows the curve the bar is set to, so
+ * turning away from the shore frees it, and checks the leading wheel along that curve.
  */
-export function clearAhead(s: RideState, world: RideWorld, dir: 1 | -1): number {
+export function clearAhead(s: RideState, world: RideWorld, dir: 1 | -1, steer = s.steer): number {
   const [fx, fz, rx, rz] = axles(s.x, s.z, s.yaw);
-  const ox = dir > 0 ? fx : rx;
-  const oz = dir > 0 ? fz : rz;
-  const dx = Math.sin(s.yaw) * dir;
-  const dz = Math.cos(s.yaw) * dir;
-  let prev = world.ground(ox, oz);
-  const step = 0.5;
+  // The rear axle runs along the curve; the heading turns `curve` radians per metre.
+  const curve = Math.tan(steer) / SCOOTER.wheelbase;
+  let ax = rx;
+  let az = rz;
+  let h = s.yaw;
+  let prev = world.ground(dir > 0 ? fx : rx, dir > 0 ? fz : rz);
+  const step = 0.25;
   for (let d = step; d <= RIDE.waterLook; d += step) {
-    const px = ox + dx * d;
-    const pz = oz + dz * d;
+    const mid = h + (curve * step * dir) / 2;
+    ax += Math.sin(mid) * step * dir;
+    az += Math.cos(mid) * step * dir;
+    h += curve * step * dir;
+    const px = dir > 0 ? ax + Math.sin(h) * SCOOTER.wheelbase : ax;
+    const pz = dir > 0 ? az + Math.cos(h) * SCOOTER.wheelbase : az;
     if (!world.land(px, pz)) return d - step;
     const g = world.ground(px, pz);
     if (prev - g > RIDE.maxDrop) return d - step;
@@ -209,10 +218,11 @@ export function stepRide(s: RideState, input: RideInput, rawDt: number, world: R
   let a = 0;
   const forwardish = s.speed > 0.05;
   const braking = input.brake && s.speed > 0.05;
-  s.brakeHold = approach(s.brakeHold, braking ? 1 : 0, dt / RIDE.brakeRise);
+  s.brakeHold = approach(s.brakeHold, braking ? 1 : 0, dt / (braking ? RIDE.brakeRise : RIDE.brakeRelease));
   if (s.grounded) {
-    if (input.throttle && s.speed >= -0.05) {
-      const k = Math.max(0, 1 - (s.speed / top) ** 4);
+    // Throttle: also drives straight out of backing up, never waits for it to roll to a stop.
+    if (input.throttle) {
+      const k = Math.max(0, 1 - (s.speed / top) ** 6);
       a += (input.sport ? RIDE.sportAccel : RIDE.accel) * k;
     }
     if (s.brakeHold > 0) a -= RIDE.brake * s.brakeHold;
@@ -320,7 +330,10 @@ export function stepRide(s: RideState, input: RideInput, rawDt: number, world: R
       contact = 1;
     } else if (jolt > 0) {
       ev.jolt = Math.max(ev.jolt, jolt * 0.6);
-      s.suspVel += Math.max(to.gf - from.gf, to.gr - from.gr, 0) * 14;
+      const up = Math.max(to.gf - from.gf, to.gr - from.gr, 0);
+      s.suspVel += up * 14;
+      // Bumping up a kerb costs speed, more for a taller one.
+      if (s.grounded) s.speed *= 1 - RIDE.kerbLoss * clamp(up / RIDE.rollStep, 0, 1);
     }
     s.x = cx;
     s.z = cz;
@@ -328,7 +341,7 @@ export function stepRide(s: RideState, input: RideInput, rawDt: number, world: R
     s.yawRate = yawRate;
     if (s.grounded) {
       const g = (to.gf + to.gr) / 2;
-      if (jolt >= 0 && s.y - g > RIDE.rollStep * 1.5) {
+      if (jolt >= 0 && s.y - g > RIDE.ledge) {
         // Rode off a ledge: fall, keeping the speed.
         s.grounded = false;
         s.vy = 0;

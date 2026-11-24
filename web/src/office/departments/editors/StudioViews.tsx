@@ -22,7 +22,8 @@ const TAB_WORD = (tab: StudioTab) => (tab === "all" ? "Every job" : GROUP_WORD[t
 /** Whether a kind makes design files (the UI Studio): it shows the designs view. */
 export const makesDesigns = (workKinds: readonly string[] | undefined): boolean => !!workKinds?.includes("design");
 
-export function StudioViews({ dept }: { dept: Department }) {
+/** A studio's views: its whole canvas, or with `teamId` only that team's work (the team floor's canvas). */
+export function StudioViews({ dept, teamId = null }: { dept: Department; teamId?: string | null }) {
   const { data } = useDepartments();
   const ui = useDeptUi();
   const kind = kindOf(data, dept);
@@ -44,8 +45,8 @@ export function StudioViews({ dept }: { dept: Department }) {
     return () => deptUi.setTabKeys(null);
   }, [tabbed]);
 
-  if (designs) return <DesignsView key={dept.id} dept={dept} />;
-  if (!tabbed) return <StudioCanvas key={dept.id} dept={dept} />;
+  if (designs) return <DesignsView key={`${dept.id}:${teamId}`} dept={dept} teamId={teamId} />;
+  if (!tabbed) return <StudioCanvas key={`${dept.id}:${teamId}`} dept={dept} teamId={teamId} />;
   return (
     <div className="med-views">
       <nav className="med-rail" role="tablist" aria-label={`${dept.name}: views`} aria-orientation="vertical">
@@ -67,7 +68,7 @@ export function StudioViews({ dept }: { dept: Department }) {
         })}
       </nav>
       <div className="med-view" role="tabpanel" aria-label={TAB_WORD(tab)}>
-        {tab === "all" ? <StudioCanvas key={dept.id} dept={dept} /> : <EditorShell key={`${dept.id}:${tab}`} dept={dept} group={tab} />}
+        {tab === "all" ? <StudioCanvas key={`${dept.id}:${teamId}`} dept={dept} teamId={teamId} /> : <EditorShell key={`${dept.id}:${tab}:${teamId}`} dept={dept} group={tab} teamId={teamId} />}
       </div>
     </div>
   );

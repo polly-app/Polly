@@ -32,7 +32,7 @@ class EngineResidents:
     def __init__(self, manager: AgentManager) -> None:
         self.manager = manager
 
-    def hire(self, name: str, harness: str, instructions: str, department_id: str) -> str:
+    def hire(self, name: str, harness: str, instructions: str, department_id: str, title: str = "") -> str:
         record = self.manager.create(
             CreateAgent(
                 name=name,
@@ -40,6 +40,7 @@ class EngineResidents:
                 instructions=instructions,
                 team_id=department_id,
                 department_id=department_id,
+                title=title,
             )
         )
         return record.id
@@ -60,6 +61,18 @@ class EngineResidents:
         rt = self.manager.agents.get(agent_id)
         return rt is not None and rt.record.state != "offline"
 
+    def current_turn(self, agent_id: str) -> Awaitable[None] | None:
+        rt = self.manager.agents.get(agent_id)
+        turn = rt.turn if rt else None
+        return turn if turn is not None and not turn.done() else None
+
+    def busy(self, agent_id: str) -> bool:
+        rt = self.manager.agents.get(agent_id)
+        return rt is not None and (rt.record.state == "working" or rt.lock.locked())
+
+    def names(self) -> set[str]:
+        return {rt.record.name for rt in self.manager.agents.values()}
+
     def name(self, agent_id: str) -> str:
         rt = self.manager.agents.get(agent_id)
         return rt.record.name if rt else ""
@@ -78,6 +91,11 @@ class EngineTeams:
         if team is None or team.leadId != agent_id:
             return None
         return team.id, team.name
+
+    def team_of(self, agent_id: str) -> tuple[str, str] | None:
+        svc = self._service()
+        team = svc.team_of(agent_id) if svc else None
+        return (team.id, team.name) if team else None
 
     def lead_of(self, team_id: str) -> str | None:
         svc = self._service()

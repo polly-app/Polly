@@ -12,3 +12,16 @@ describe("avatarsInUse", () => {
     expect(list).toHaveLength(new Set(list).size);
   });
 });
+
+describe("characters match names", () => {
+  it("gives women's names women's characters and men's names men's", async () => {
+    const { avatarById } = await import("../catalog");
+    const { nameGender } = await import("../nameGender");
+    const people = ["Nova", "Mira", "Kai", "Iris", "Theo", "Juno", "Rhea", "Sam", "Elio", "Priya", "Jonas"].map((name, i) => ({ id: `agent-${i}`, name }));
+    for (const salt of [0, 1, 2]) {
+      const picked = assignAgentAvatars(people, "Business_Male_02", salt);
+      for (const p of people) expect(avatarById(picked.get(p.id)!).gender).toBe(nameGender(p.name));
+    }
+    expect([nameGender("Nova"), nameGender("Kai"), nameGender("Isabella"), nameGender("Gregor")]).toEqual(["f", "m", "f", "m"]);
+  });
+});

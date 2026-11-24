@@ -16,6 +16,8 @@ from .models import AgentRecord, FolderSettings, Transcript
 
 # How much of a conversation is kept on disk.
 TRANSCRIPT_LIMIT = 300
+# agents.json: 2 since agents get their own banner colours.
+SAVE_VERSION = 2
 
 
 def default_data_dir() -> Path:
@@ -45,10 +47,15 @@ def _read_json(path: Path) -> object | None:
 class StaffStore:
     def __init__(self, root: Path) -> None:
         self.root = root
+        # The version of the agents.json last loaded (`SAVE_VERSION` when there was none).
+        self.loaded_version = SAVE_VERSION
 
     def load_agents(self) -> list[AgentRecord]:
         raw = _read_json(self.root / "agents.json")
         items = raw.get("agents", []) if isinstance(raw, dict) else []
+        # Version 1 saved every agent without a template on the same blue banner; the manager
+        # gives those their own colours once (see `AgentManager._vary_banners`).
+        self.loaded_version = raw.get("version", SAVE_VERSION) if isinstance(raw, dict) and items else SAVE_VERSION
         out: list[AgentRecord] = []
         for item in items:
             try:
@@ -60,7 +67,7 @@ class StaffStore:
     def save_agents(self, agents: list[AgentRecord]) -> None:
         # Live state is not saved: it is worked out again at launch.
         rows = [a.model_dump(by_alias=True, exclude={"state", "current_task", "state_detail", "work_folder"}) for a in agents]
-        _write_json(self.root / "agents.json", {"version": 1, "agents": rows})
+        _write_json(self.root / "agents.json", {"version": SAVE_VERSION, "agents": rows})
 
     def workspace(self, agent_id: str) -> Path:
         path = self.root / "workspaces" / agent_id

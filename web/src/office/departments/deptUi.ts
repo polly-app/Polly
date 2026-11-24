@@ -32,6 +32,10 @@ type State = {
   nearScreen: string | null;
   /** Which of its wall screens (the group it shows), when `nearScreen` is set. */
   nearGroup: WorkGroup | null;
+  /** The team whose floor that wall is on (its screens show the team's work), or null. */
+  nearTeam: string | null;
+  /** The team whose work the full screen shows, or null for the whole studio. */
+  fullTeam: string | null;
   /** The tab a studio view shows (full screen and in the tablet). */
   tab: StudioTab;
   /** A design file open in the design editor (full screen over everything), or null. */
@@ -41,7 +45,7 @@ type State = {
 /** Which design is open, and where the editor goes back to when it closes. */
 export type OpenDesign = { deptId: string; itemId: string; from: "tablet" | "full" | "world" };
 
-let state: State = { view: null, fullScreen: null, nearPlot: null, nearScreen: null, nearGroup: null, tab: "all", design: null };
+let state: State = { view: null, fullScreen: null, nearPlot: null, nearScreen: null, nearGroup: null, nearTeam: null, fullTeam: null, tab: "all", design: null };
 const listeners = new Set<() => void>();
 const set = (patch: Partial<State>) => {
   const next = { ...state, ...patch };
@@ -88,13 +92,14 @@ export const deptUi = {
   setNearPlot(nearPlot: string | null) {
     set({ nearPlot });
   },
-  setNearScreen(nearScreen: string | null, nearGroup: WorkGroup | null = null) {
-    set({ nearScreen, nearGroup: nearScreen ? nearGroup : null });
+  setNearScreen(nearScreen: string | null, nearGroup: WorkGroup | null = null, nearTeam: string | null = null) {
+    set({ nearScreen, nearGroup: nearScreen ? nearGroup : null, nearTeam: nearScreen ? nearTeam : null });
   },
   /** Opens a department full screen over the 3D (the tablet stays closed), on a tab when given. */
-  openFullScreen(deptId: string, tab?: StudioTab) {
+  /** The studio's canvas full screen; with `teamId`, only that team's work (its floor's canvas). */
+  openFullScreen(deptId: string, tab?: StudioTab, teamId: string | null = null) {
     if (hubUi.get().open) hubUi.close();
-    set({ fullScreen: deptId, ...(tab ? { tab } : {}) });
+    set({ fullScreen: deptId, fullTeam: teamId, ...(tab ? { tab } : {}) });
   },
   setTab(tab: StudioTab) {
     set({ tab });
@@ -103,7 +108,7 @@ export const deptUi = {
     tabKeys = keys;
   },
   closeFullScreen() {
-    set({ fullScreen: null });
+    set({ fullScreen: null, fullTeam: null });
   },
   setViewKeys(keys: ViewKeys | null) {
     viewKeys = keys;
@@ -203,7 +208,7 @@ export function departmentKey(e: KeyboardEvent, editable: boolean): boolean {
   }
   if (e.code === "KeyF" && !hub.open && state.nearScreen && !e.repeat) {
     take(e);
-    deptUi.openFullScreen(state.nearScreen, state.nearGroup ?? undefined);
+    deptUi.openFullScreen(state.nearScreen, state.nearGroup ?? undefined, state.nearTeam);
     return true;
   }
   if (e.code === "KeyE" && !hub.open && state.nearPlot && !e.repeat && !isRiding()) {

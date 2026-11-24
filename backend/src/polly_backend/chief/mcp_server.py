@@ -70,8 +70,103 @@ def _brief(agent: dict) -> dict:
     return {k: agent.get(k) for k in keys}
 
 
+def _workplaces() -> dict[str, str]:
+    """Agent id -> the studio it works in."""
+    places: dict[str, str] = {}
+    for dept in call_backend("GET", "/departments") or []:
+        for agent_id in dept.get("residentIds", []):
+            places[agent_id] = dept["name"]
+        for extra in dept.get("extraResidents", []):
+            places[extra["agentId"]] = dept["name"]
+    return places
+
+
 def list_agents() -> Any:
-    return [_brief(a) for a in call_backend("GET", "/agents")]
+    places = _workplaces()
+    return [
+        {
+            **_brief(a),
+            "worksIn": places.get(a["id"], "HQ"),
+            "free": a.get("state") not in ("working", "offline"),
+        }
+        for a in call_backend("GET", "/agents")
+        if a.get("kind", "agent") != "companion"
+    ]
+
+
+# Words for each studio, to find it from what the Chief writes.
+_STUDIO_WORDS = {
+    "ui-studio": ("ui", "design", "designs", "screens", "ui studio"),
+    "media-studio": ("media", "video", "videos", "poster", "posters", "media studio"),
+}
+
+
+def _find_studio(studio: str) -> dict:
+    asked = " ".join(studio.lower().replace("-", " ").split())
+    departments = call_backend("GET", "/departments") or []
+    for dept in departments:
+        kind = dept.get("kindId", "")
+        if asked in (dept["name"].lower(), kind.replace("-", " ")) or asked in _STUDIO_WORDS.get(kind, ()):
+            return dept
+    names = ", ".join(d["name"] for d in departments) or "none"
+    raise ToolError(f"There is no studio called {studio!r}. Studios: {names}.")
+
+
+def give_studio_work(studio: str, brief: str, count: int = 1, agent_id: str = "") -> Any:
+    dept = _find_studio(studio)
+    body: dict = {"brief": brief, "count": max(1, int(count or 1))}
+    if agent_id.strip():
+        body["agentId"] = agent_id.strip()
+    done = call_backend("POST", f"/departments/{dept['id']}/handoff", body)
+    who = done.get("name") or "someone"
+    return {
+        **done,
+        "note": (
+            f"{who} {'was hired into' if done.get('hired') else 'in'} the {dept['name']} is on it. "
+            "The work appears on the studio's canvas as it is made; the boss reviews it there."
+        ),
+    }
+
+
+def _studio_id(value: str) -> str:
+    value = (value or "").strip()
+    if not value or value.lower() in ("hq", "headquarters", "office"):
+        return ""
+    return _find_studio(value)["kindId"]
+
+
+def create_team(goal: str, name: str = "", members: list | None = None, deliverables: list | None = None) -> Any:
+    people = []
+    for m in members or []:
+        if not isinstance(m, dict) or not str(m.get("name", "")).strip():
+            raise ToolError("Each member needs at least a name.")
+        people.append(
+            {
+                "name": str(m["name"]).strip(),
+                "role": "lead" if m.get("role") == "lead" else "member",
+                "title": str(m.get("title", "")).strip(),
+                "studio": _studio_id(str(m.get("studio", ""))),
+                "instructions": str(m.get("instructions", "")).strip(),
+            }
+        )
+    draft: dict = {"goal": goal}
+    if name.strip():
+        draft["name"] = name.strip()
+    if people:
+        draft["members"] = people
+    if deliverables:
+        draft["deliverables"] = [str(d) for d in deliverables]
+    proposal = call_backend("POST", "/teams/proposals", draft)
+    team = call_backend("POST", f"/teams/proposals/{proposal['id']}/approve")
+    return {
+        "team": team.get("name"),
+        "teamId": team.get("id"),
+        "people": [
+            {"name": p.get("name"), "role": p.get("role"), "title": p.get("title"), "worksIn": p.get("studio") or "HQ"}
+            for p in team.get("people", [])
+        ],
+        "note": "The lead has the goal and gives out the work. The boss sees it on the team's floor.",
+    }
 
 
 def list_harnesses() -> Any:
@@ -154,9 +249,73 @@ _STR = {"type": "string"}
 
 TOOLS: dict[str, tuple[str, dict, Callable[..., Any]]] = {
     "list_agents": (
-        "List everyone who works here: id, name, role, state and what they are doing.",
+        (
+            "List everyone who works here: id, name, title, where they work (HQ or a studio), "
+            "whether they are free, and what they are doing."
+        ),
         _schema({}, []),
         list_agents,
+    ),
+    "give_studio_work": (
+        (
+            "Give design or media work to one studio agent. It goes to the agent you name, else "
+            "to a free agent in that studio, else to a new hire there when everyone is busy. They "
+            "start at once and the work appears on the studio's canvas. Use this for new studio "
+            "work, not brief_agent."
+        ),
+        _schema(
+            {
+                "studio": {**_STR, "description": "\"UI Studio\" or \"Media Studio\"."},
+                "brief": {
+                    **_STR,
+                    "description": (
+                        "The full brief: what the boss asked, plus the defaults you chose "
+                        "(screens, platform and size, style, content)."
+                    ),
+                },
+                "count": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "description": "How many results (design files, videos...). Usually 1.",
+                },
+                "agent_id": {**_STR, "description": "A studio agent's id, to pick them. Optional."},
+            },
+            ["studio", "brief"],
+        ),
+        give_studio_work,
+    ),
+    "create_team": (
+        (
+            "Make a team for work too big for one person: a lead who plans and gives out the "
+            "work, and members. Set each member's studio to the one whose tools they need "
+            "(\"UI Studio\", \"Media Studio\") or \"HQ\". A team all from one studio works on its "
+            "own floor of that studio, lead included. The team's agents are new; the lead gets "
+            "the goal and starts at once."
+        ),
+        _schema(
+            {
+                "goal": {**_STR, "description": "The full goal and brief for the team."},
+                "name": {**_STR, "description": "A short team name, usually the project's name."},
+                "members": {
+                    "type": "array",
+                    "description": "The lead first, then the members. Optional: drafted from the goal when left out.",
+                    "items": {
+                        "type": "object",
+                        "properties": {
+                            "name": _STR,
+                            "role": {"type": "string", "enum": ["lead", "member"]},
+                            "title": _STR,
+                            "studio": _STR,
+                            "instructions": _STR,
+                        },
+                        "required": ["name"],
+                    },
+                },
+                "deliverables": {"type": "array", "items": _STR},
+            },
+            ["goal"],
+        ),
+        create_team,
     ),
     "list_harnesses": (
         "List the agent CLIs (harnesses) and whether each is installed on this Mac.",
@@ -219,7 +378,10 @@ TOOLS: dict[str, tuple[str, dict, Callable[..., Any]]] = {
         hire_from_template,
     ),
     "brief_agent": (
-        "Send an instruction to an existing agent. The agent's reply shows in its own chat.",
+        (
+            "Send an instruction to an existing agent. The agent's reply shows in its own chat. "
+            "For new design or media work use give_studio_work instead."
+        ),
         _schema({"agent_id": _STR, "message": _STR}, ["agent_id", "message"]),
         brief_agent,
     ),

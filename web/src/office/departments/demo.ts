@@ -52,12 +52,11 @@ const KIND: DepartmentKind = {
     { app: "notion", level: "read", why: "read briefs" },
   ],
   residents: [
-    { name: "Mira", title: "Producer", takesJobs: true, makes: false, harness: "" },
-    { name: "Theo", title: "Motion designer", takesJobs: false, makes: true, harness: "" },
-    { name: "June", title: "Sound designer", takesJobs: false, makes: true, harness: "" },
-    { name: "Kai", title: "Game maker", takesJobs: false, makes: true, harness: "" },
+    { name: "Mira", title: "Media maker", harness: "" },
+    { name: "Theo", title: "Media maker", harness: "" },
+    { name: "Kai", title: "Media maker", harness: "" },
   ],
-  tools: ["write_plan", "assign", "new_composition", "check", "stills", "render", "generate_image", "voice_over", "captions", "play_test"],
+  tools: ["write_plan", "new_composition", "check", "stills", "render", "generate_image", "voice_over", "captions", "play_test"],
   trayActions: ["approve", "comment", "redo"],
   itemKind: "poster",
   builtIn: true,
@@ -66,13 +65,13 @@ const KIND: DepartmentKind = {
   formats: FORMATS,
 };
 
-const RESIDENTS = ["agent-mira", "agent-theo", "agent-june", "agent-kai"];
+const RESIDENTS = ["agent-mira", "agent-theo", "agent-kai"];
 
 /** The UI Studio, as the backend's config (kinds/ui_studio.py). */
 const UI_KIND: DepartmentKind = {
   id: "demo-ui-studio",
   name: "UI Studio",
-  summary: "Screens for web and mobile apps, designed on a shared canvas. A design lead plans the screens and two designers build them with you: edit, comment and send back.",
+  summary: "Screens for web and mobile apps, designed on a shared canvas. Product designers each take a brief and build the screens with you: edit, comment and send back.",
   makesWhat: "designs",
   look: {
     model: "studio",
@@ -88,11 +87,11 @@ const UI_KIND: DepartmentKind = {
   workspace: "demo-ui-studio",
   allowedApps: [{ app: "figma", level: "read", why: "read existing files" }],
   residents: [
-    { name: "Nova", title: "Design lead", takesJobs: true, makes: false, harness: "" },
-    { name: "Mira", title: "Product designer", takesJobs: false, makes: true, harness: "" },
-    { name: "Kai", title: "Product designer", takesJobs: false, makes: true, harness: "" },
+    { name: "Nova", title: "Product designer", harness: "" },
+    { name: "Mira", title: "Product designer", harness: "" },
+    { name: "Kai", title: "Product designer", harness: "" },
   ],
-  tools: ["write_plan", "assign", "new_design", "read_design", "edit_design", "design_from_html", "inspect_design", "look", "finish_design"],
+  tools: ["write_plan", "new_design", "read_design", "edit_design", "design_from_html", "inspect_design", "look", "finish_design"],
   trayActions: ["approve", "comment", "redo"],
   itemKind: "design",
   builtIn: true,
@@ -103,7 +102,7 @@ const UI_KIND: DepartmentKind = {
 const UI_RESIDENTS = ["agent-nova", "agent-mira-ui", "agent-kai-ui"];
 
 const makerOf = (kind: ItemKind, brief = "") =>
-  groupOf(kind) === "designs" ? (/web|desktop|dashboard/i.test(brief) ? "agent-kai-ui" : "agent-mira-ui") : groupOf(kind) === "audio" ? "agent-june" : groupOf(kind) === "games" ? "agent-kai" : "agent-theo";
+  groupOf(kind) === "designs" ? (/web|desktop|dashboard/i.test(brief) ? "agent-kai-ui" : "agent-mira-ui") : groupOf(kind) === "audio" ? "agent-mira" : groupOf(kind) === "games" ? "agent-kai" : "agent-theo";
 const UI_NAMES: Record<string, string> = { "agent-mira-ui": "Mira", "agent-kai-ui": "Kai" };
 
 type Listener = (event: { type: string } & Record<string, unknown>) => void;

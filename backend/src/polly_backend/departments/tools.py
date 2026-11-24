@@ -2,8 +2,8 @@
 
 Who is calling comes from a per-agent secret the tool server carries (like connected apps), not
 from an id it sends. A team's Lead gets the Lead tools. A resident gets the tools its kind lists
-(narrowed by its own `tools` in config), minus any that cannot run on this Mac; it acts only in
-its own department. While a studio that makes designs is on the island, every agent also gets the
+(narrowed by its own `tools` in config), minus any that cannot run on this Mac, and `start_job`
+whatever its kind lists; it acts only in its own department. While a studio that makes designs is on the island, every agent also gets the
 read-only design tools (`design/tools.py`, "staff"). An engine refusal comes back as its one line,
 unchanged."""
 
@@ -13,7 +13,7 @@ from typing import Any
 from . import jobs, motion, notes, registry, rules, studio
 from .design.tools import TOOLS as _DESIGN_TOOLS
 from .engine.refusal import Refusal
-from .models import ITEM_KINDS, Format, Item, members, wire
+from .models import ITEM_KINDS, Format, Item, wire
 from .service import DepartmentService, KitError, NotFound
 from .tool_table import Run, Tool, _schema
 
@@ -119,43 +119,7 @@ async def _write_plan(svc: DepartmentService, agent_id: str, args: dict) -> dict
     job.plan = str(args["plan"]).strip()[:4000]
     svc.store.save()
     svc.publish({"type": "job.state", "job": wire(job)})
-    return {"jobId": job.id, "plan": job.plan, "note": "Saved with the job. Now assign the parts."}
-
-
-async def _assign(svc: DepartmentService, agent_id: str, args: dict) -> dict:
-    dept, job = _own_job(svc, agent_id, str(args["job_id"]))
-    kind = svc.kind_of(dept)
-    want = " ".join(str(args["resident"]).split()).lower()[:80]
-    who = next(
-        (
-            (rid, spec)
-            for rid, spec in members(dept, kind)
-            if want in (spec.name.lower(), spec.title.lower())
-        ),
-        None,
-    )
-    if who is None:
-        names = ", ".join(f"{s.name} ({s.title})" for _, s in members(dept, kind))
-        raise KitError(f"There is no resident called {want!r}. The studio has {names}.")
-    rid, spec = who
-    if rid == agent_id:
-        raise KitError("Make your own part yourself; assign parts to the others.")
-    if not svc.residents.available(rid):
-        raise KitError(f"{spec.name} cannot work right now. Make the part yourself or try later.")
-    part = str(args["part"]).strip()[:2000]
-    text = "\n".join(
-        [
-            f"Job {job.id} for the {dept.name}: the producer gives you a part of it.",
-            f"Your part: {rules.quote(part, 2000)}",
-            f"The job's brief: {rules.quote(job.brief, 2000)}",
-            *jobs.describe_work(svc, job),
-            f"Make it with your studio tools and job_id {job.id}. When it is rendered, stop.",
-        ]
-    )
-    turn = svc.residents.prompt(rid, text)
-    if turn is not None:
-        svc.track_turn(job, turn)
-    return {"assigned": spec.name, "title": spec.title, "note": "They are on it. You are told when every part is made."}
+    return {"jobId": job.id, "plan": job.plan, "note": "Saved with the job. Now make it."}
 
 
 def _number(value: object) -> float | None:
@@ -248,15 +212,30 @@ async def _render_motion(svc: DepartmentService, agent_id: str, args: dict) -> d
     return await motion.render_item(svc, dept, job, agent_id, str(args["brief"]), str(args["composition"]))
 
 
+def _format(args: dict) -> Format | None:
+    if not (args.get("width") or args.get("height") or args.get("seconds")):
+        return None
+    return Format(
+        width=int(args.get("width") or 1920),
+        height=int(args.get("height") or 1080),
+        seconds=_number(args.get("seconds")),
+    )
+
+
+async def _start_job(svc: DepartmentService, agent_id: str, args: dict) -> dict:
+    return jobs.resident_start(
+        svc,
+        agent_id,
+        str(args["brief"]),
+        int(args.get("count") or 1),
+        work_kind=args.get("kind") or None,
+        fmt=_format(args),
+    )
+
+
 async def _send_job(svc: DepartmentService, agent_id: str, args: dict) -> dict:
     count = int(args.get("count") or 1)
-    fmt = None
-    if args.get("width") or args.get("height") or args.get("seconds"):
-        fmt = Format(
-            width=int(args.get("width") or 1920),
-            height=int(args.get("height") or 1080),
-            seconds=_number(args.get("seconds")),
-        )
+    fmt = _format(args)
     return jobs.lead_send(
         svc,
         agent_id,
@@ -325,6 +304,26 @@ TOOLS: dict[str, Tool] = {
             _job_status,
         ),
         Tool(
+            "start_job",
+            "studio",
+            "Open a job in your studio for new work someone asked you for in this chat (the boss, "
+            "or the Chief of Staff for them) when it has no job yet. Your studio tools need a "
+            "job_id, and the job is what puts the results on the canvas for the user, so open it "
+            "yourself; never ask the boss to make it. Give the brief as they asked, with the "
+            "choices they or you made, and how many results (design files, videos...). Not for a "
+            "job you were already given. Returns the job id and what to do next.",
+            _schema(
+                ["brief"],
+                brief=_STR,
+                count=_INT,
+                kind=_KIND,
+                width=_INT,
+                height=_INT,
+                seconds=_NUM,
+            ),
+            _start_job,
+        ),
+        Tool(
             "generate_image",
             "resident",
             "Make pictures for a job from a picture brief. They land on the canvas for the user "
@@ -355,14 +354,6 @@ TOOLS: dict[str, Tool] = {
             "and style. Kept with the job and shown to everyone working on it.",
             _schema(["job_id", "plan"], job_id=_STR, plan=_STR),
             _write_plan,
-        ),
-        Tool(
-            "assign",
-            "resident",
-            "Give a part of a job to another resident, by name or role (\"Motion designer\"). "
-            "They get the part, the brief, the plan and the inputs, and make it with their tools.",
-            _schema(["job_id", "resident", "part"], job_id=_STR, resident=_STR, part=_STR),
-            _assign,
         ),
         Tool(
             "new_composition",
@@ -518,7 +509,8 @@ def tools_for(svc: DepartmentService, agent_id: str) -> list[Tool]:
             for n in listed
             if n in TOOLS and TOOLS[n].who in ("resident", "staff") and TOOLS[n].available()
         ]
-        return own + [t for t in staff if t not in own]
+        every = [t for t in TOOLS.values() if t.who == "studio"]
+        return own + every + [t for t in staff if t not in own]
     if role == "staff":
         return staff
     return []

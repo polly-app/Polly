@@ -257,8 +257,9 @@ export function plazaLayout(hq: HqFrame): PlazaLayout {
   const hedgeZ = (half + 6 + z1 - 1.4) / 2;
   for (const s of [-1, 1]) {
     add("hedgePlanter", s * 8.45, hedgeZ, 0, 0, 0.7, (z1 - 1.4 - (half + 6)) / 2);
-    // Two benches against each planter, facing the pair across the main path.
-    for (const dz of [-1.25, 1.25]) add("bench", s * 7.05, hedgeZ + dz, 0, s > 0 ? -Math.PI / 2 : Math.PI / 2, BENCH.hx, BENCH.hz);
+    // Benches against each planter, facing across the main path: two on the left, one on the
+    // right, where the scooter dock stands in front of the planter's outer end.
+    for (const dz of s > 0 ? [-1.25, 1.25] : [-1.25]) add("bench", s * 7.05, hedgeZ + dz, 0, s > 0 ? -Math.PI / 2 : Math.PI / 2, BENCH.hx, BENCH.hz);
     // Pots by the door, outside the canopy columns.
     add("pot", s * 7.35, half + 1.7, 0, 0, 0.48, 0.48, 0);
     add("pot", s * 7.35, half + 4.3, 0, 0, 0.42, 0.42, 1);

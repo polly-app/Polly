@@ -16,13 +16,16 @@ export function versionsOf(items: Record<string, Item>, item: Item): Item[] {
     .sort((a, b) => b.version - a.version);
 }
 
-/** Who sends-back go to: the item's maker, else the first resident who makes things. */
-export function makerOf(dept: Department, kind: DepartmentKind | undefined, item: Item, agentName: (id: string) => string | undefined): string {
-  const byId = item.madeBy ? agentName(item.madeBy) : undefined;
-  if (byId) return byId;
-  const index = item.madeBy ? dept.residentIds.indexOf(item.madeBy) : -1;
-  if (index >= 0 && kind?.residents[index]) return kind.residents[index].name;
-  return kind?.residents.find((r) => r.makes)?.name ?? "the designer";
+/** Who sends-back go to: the item's maker, else whoever owns its job. */
+export function makerOf(dept: Department, kind: DepartmentKind | undefined, item: Item, agentName: (id: string) => string | undefined, ownerId = ""): string {
+  for (const id of [item.madeBy, ownerId]) {
+    if (!id) continue;
+    const byId = agentName(id);
+    if (byId) return byId;
+    const index = dept.residentIds.indexOf(id);
+    if (index >= 0 && kind?.residents[index]) return kind.residents[index].name;
+  }
+  return "the designer";
 }
 
 /** The platform a brief names ("Platform: iPhone app…" as the New design form writes it), or "". */

@@ -104,8 +104,8 @@ def test_the_design_studio_moves_to_the_media_studio_once_and_keeps_everything(t
 
     # A studio from before the move gets the residents its kind added since.
     svc, _ = make(tmp_path)
-    assert len(svc.store.departments["dept-1"].residentIds) == 4
-    assert [a["name"] for a in svc.residents.agents.values()] == ["Wren", "Juno"]
+    assert len(svc.store.departments["dept-1"].residentIds) == 3
+    assert [a["name"] for a in svc.residents.agents.values()] == ["Juno"]
 
 
 def test_old_kinds_and_ids_read_as_the_new_ones() -> None:
@@ -233,17 +233,15 @@ def test_signed_paths_name_one_item_and_expire() -> None:
 # --- The loop --------------------------------------------------------------------------------
 
 
-def _producer_and_motion(svc, dept, seen: list[str]):
-    producer, motion = dept.residentIds[0], dept.residentIds[1]
+def _maker(svc, dept, seen: list[str]):
+    """Whoever is given the job plans it and makes it, start to finish."""
 
     async def act(agent_id: str, text: str) -> None:
-        if agent_id == producer and text.startswith("New job"):
-            job_id = _job_id(text, "New job ")
-            await tools.call(svc, producer, "write_plan", {"job_id": job_id, "plan": "One 8 s landscape video: the title, then the logo."})
-            await tools.call(svc, producer, "assign", {"job_id": job_id, "resident": "Motion designer", "part": "the launch video"})
-        elif agent_id == motion and "gives you a part" in text:
+        if text.startswith("New job"):
+            motion = agent_id
             seen.append(text)
-            job_id = _job_id(text, "Job ")
+            job_id = _job_id(text, "New job ")
+            await tools.call(svc, motion, "write_plan", {"job_id": job_id, "plan": "One 8 s landscape video: the title, then the logo."})
             made = await tools.call(svc, motion, "new_composition", {"job_id": job_id, "kind": "video", "title": "Launch"})
             page = Path(made["page"]).read_text()
             (Path(made["folder"]) / "layout.json").write_text(json.dumps(LAYOUT))
@@ -261,11 +259,6 @@ def _producer_and_motion(svc, dept, seen: list[str]):
             assert [s["at"] for s in looked["stills"]] == [1, 4, 8] and all(Path(s["file"]).is_file() for s in looked["stills"])
             row = await tools.call(svc, motion, "render", {"item_id": made["itemId"]})
             assert row["state"] == "review"
-        elif agent_id == producer and text.startswith("Every part"):
-            seen.append("checked")
-            assert svc.pending() == []  # nothing offered for review while the producer checks
-            listed = await tools.call(svc, producer, "list_items", {})
-            assert listed["items"][0]["state"] == "review"
 
     return act
 
@@ -275,14 +268,14 @@ def test_a_video_job_runs_the_whole_loop_and_lands_for_review(tmp_path) -> None:
         svc, events = make(tmp_path)
         dept = await svc.place("media-studio", "plot-west")
         seen: list[str] = []
-        svc.residents.act = _producer_and_motion(svc, dept, seen)
+        svc.residents.act = _maker(svc, dept, seen)
         job = jobs.create(svc, dept.id, JobFrom(kind="user"), "a launch video", 1, work_kind="video", fmt=Format(width=1920, height=1080, seconds=8))
         await settle(svc)
         assert job.plan.startswith("One 8 s landscape video")
-        assert "«One 8 s landscape video" in seen[0] and "Format: 1920x1080, 8 s long." in seen[0]
-        assert seen[-1] == "checked"
+        assert "It is yours: make it yourself." in seen[0] and "Format: 1920x1080, 8 s long." in seen[0]
+        assert len(seen) == 1 and job.ownerId == dept.residentIds[0]
         [item] = svc.store.items_of_job(job.id)
-        assert item.kind == "video" and item.state == "review" and item.madeBy == dept.residentIds[1]
+        assert item.kind == "video" and item.state == "review" and item.madeBy == dept.residentIds[0]
         folder = studio.folder(svc, item)
         assert item.file == f"items/{item.id}/launch-v1.mp4" and (folder / "launch-v1.webm").is_file()
         assert item.cover == f"items/{item.id}/cover.png" and svc.file_of(item).read_bytes().startswith(b"\x00\x00\x00\x18ftyp")
@@ -317,8 +310,8 @@ def test_a_note_at_a_moment_and_spot_makes_a_new_version_the_maker_deals_with(tm
     async def go() -> None:
         svc, events = make(tmp_path)
         dept = await svc.place("media-studio", "plot-west")
-        motion = dept.residentIds[1]
-        svc.residents.act = _producer_and_motion(svc, dept, [])
+        motion = dept.residentIds[0]
+        svc.residents.act = _maker(svc, dept, [])
         job = jobs.create(svc, dept.id, JobFrom(kind="user"), "a launch video", 1, work_kind="video", fmt=Format(width=1920, height=1080, seconds=8))
         await settle(svc)
         [first_version] = svc.store.items_of_job(job.id)
@@ -375,8 +368,8 @@ def test_notes_over_a_stretch_with_a_drawing_a_picked_element_or_a_hand_edit(tmp
     async def go() -> None:
         svc, events = make(tmp_path)
         dept = await svc.place("media-studio", "plot-west")
-        motion = dept.residentIds[1]
-        svc.residents.act = _producer_and_motion(svc, dept, [])
+        motion = dept.residentIds[0]
+        svc.residents.act = _maker(svc, dept, [])
         job = jobs.create(svc, dept.id, JobFrom(kind="user"), "a launch video", 1, work_kind="video", fmt=Format(width=1920, height=1080, seconds=8))
         await settle(svc)
         [v1] = svc.store.items_of_job(job.id)
@@ -625,9 +618,9 @@ def test_job_inputs_are_copied_into_the_job_folder_and_escapes_are_refused(tmp_p
         made = await tools.call(svc, dept.residentIds[1], "new_composition", {"job_id": job.id})
         assert sorted(made["inputs"]) == sorted([f"inputs/{Path(fox.file).name}", "inputs/logo-.png"])
         assert (Path(made["folder"]) / "inputs" / "logo-.png").is_file()
-        # The producer is told about inputs, as data.
-        assert any("«logo-.png»" in t for _, t in svc.residents.messages)
+        # The job's owner is told about inputs, as data.
         await settle(svc)
+        assert job.ownerId and any("«logo-.png»" in t for a, t in svc.residents.messages if a == job.ownerId)
 
     run(go())
 
@@ -667,7 +660,7 @@ def test_a_game_is_play_tested_and_lands_with_a_cover_and_controls_help(tmp_path
     async def go() -> None:
         svc, _ = make(tmp_path)
         dept = await svc.place("media-studio", "plot-west")
-        gamer = dept.residentIds[3]
+        gamer = dept.residentIds[2]
         job = jobs.create(svc, dept.id, JobFrom(kind="user"), "a tiny dodge game", 1, work_kind="game")
         made = await tools.call(svc, gamer, "new_composition", {"job_id": job.id, "kind": "game", "title": "Dodge"})
         page = Path(made["page"]).read_text()
@@ -730,7 +723,7 @@ def test_notes_cancel_inputs_files_and_signed_paths_over_http(tmp_path) -> None:
             assert http.request(method, path).status_code == 401, path
         dept = http.post("/departments", headers=auth, json={"kindId": "media-studio", "plotId": "plot-west"}).json()
         dept["residentIds"][1]
-        svc.residents.act = _producer_and_motion(svc, svc.department(dept["id"]), [])
+        svc.residents.act = _maker(svc, svc.department(dept["id"]), [])
         job = http.post(f"/departments/{dept['id']}/jobs", headers=auth, json={"brief": "a launch video", "count": 1, "workKind": "video", "format": {"width": 1920, "height": 1080, "seconds": 8}}).json()
         assert job["workKind"] == "video" and job["format"]["seconds"] == 8
 

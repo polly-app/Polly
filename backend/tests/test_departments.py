@@ -37,10 +37,14 @@ class Residents:
         self.offline: set[str] = set()
         # Called with (agent id, text) inside a prompt: a stand-in for the agent using its tools.
         self.act = None
+        self.hired = 0
+        # The turn each agent is in now, for `current_turn`.
+        self.turns: dict[str, asyncio.Task] = {}
 
-    def hire(self, name: str, harness: str, instructions: str, department_id: str) -> str:
-        agent_id = f"agent-{len(self.agents) + 1}"
-        self.agents[agent_id] = {"name": name, "instructions": instructions, "dept": department_id}
+    def hire(self, name: str, harness: str, instructions: str, department_id: str, title: str = "") -> str:
+        self.hired += 1
+        agent_id = f"agent-{self.hired}"
+        self.agents[agent_id] = {"name": name, "instructions": instructions, "dept": department_id, "title": title}
         return agent_id
 
     async def remove(self, agent_id: str) -> None:
@@ -51,10 +55,23 @@ class Residents:
         self.messages.append((agent_id, text))
 
         async def turn() -> None:
-            if self.act:
-                await self.act(agent_id, text)
+            self.turns[agent_id] = asyncio.current_task()
+            try:
+                if self.act:
+                    await self.act(agent_id, text)
+            finally:
+                self.turns.pop(agent_id, None)
 
         return asyncio.ensure_future(turn())
+
+    def current_turn(self, agent_id: str):
+        return self.turns.get(agent_id)
+
+    def busy(self, agent_id: str) -> bool:
+        return agent_id in self.turns
+
+    def names(self) -> set[str]:
+        return {a["name"] for a in self.agents.values()}
 
     def available(self, agent_id: str) -> bool:
         return (agent_id in self.agents or agent_id.startswith("lead")) and agent_id not in self.offline
@@ -66,9 +83,14 @@ class Residents:
 class Teams:
     def __init__(self) -> None:
         self.leads = {"lead-1": ("team-1", "Launch team"), "lead-2": ("team-2", "Data team")}
+        # Agent id -> (team id, team name), for team members working in a studio.
+        self.members: dict[str, tuple[str, str]] = {}
 
     def lead_team(self, agent_id: str):
         return self.leads.get(agent_id)
+
+    def team_of(self, agent_id: str):
+        return self.members.get(agent_id)
 
     def lead_of(self, team_id: str):
         return next((a for a, (t, _) in self.leads.items() if t == team_id), None)
@@ -174,12 +196,13 @@ def test_quote_marks_someones_words_as_data() -> None:
 def test_place_hires_residents_with_know_how_sets_linked_defaults_and_makes_the_folder(tmp_path) -> None:
     svc, events = make(tmp_path)
     dept = run(svc.place("design-studio", "plot-west"))
-    assert dept.status == "ready" and len(dept.residentIds) == 4 and dept.kindId == "media-studio"
+    assert dept.status == "ready" and len(dept.residentIds) == 3 and dept.kindId == "media-studio"
+    assert dept.roster == MEDIA_STUDIO.roster
     hired = [svc.residents.agents[a] for a in dept.residentIds]
-    assert [h["name"] for h in hired] == ["Iris", "Theo", "Wren", "Juno"]
+    assert [h["name"] for h in hired] == ["Iris", "Theo", "Juno"]
     assert all("Media Studio" in h["instructions"] and h["dept"] == dept.id for h in hired)
-    assert "Your role: Producer." in hired[0]["instructions"]
-    assert "Your role: Game maker." in hired[3]["instructions"]
+    # Peers: each one makes its jobs start to finish.
+    assert all("Your role: Media maker." in h["instructions"] and "yours from start to finish" in h["instructions"] for h in hired)
     # Only Notion is linked: Drive gets no default, so it asks the usual way.
     assert svc.grants.added == [(dept.id, "notion", "read")]
     assert (tmp_path / "departments" / "design-studio").is_dir()
@@ -370,7 +393,8 @@ def test_a_comment_goes_to_the_maker_and_makes_a_new_version_next_to_the_old(tmp
     async def go() -> None:
         svc, _events = make(tmp_path)
         dept = await svc.place("design-studio", "plot-west")
-        maker = dept.residentIds[1]
+        # The job goes to a free resident, who owns it and gets its redos.
+        maker = dept.residentIds[0]
         job = jobs.create(svc, dept.id, JobFrom(kind="user"), "a fox", 1)
         await settle(svc)
         [first] = svc.store.items_of_job(job.id)
@@ -491,7 +515,7 @@ def test_a_second_kind_needs_only_a_config_entry(tmp_path, monkeypatch) -> None:
         await settle(svc)
         assert len(svc.store.items_of_job(job["jobId"])) == 2
         assert (tmp_path / "departments" / "test-bakery").is_dir()
-        assert [t["name"] for t in tools.listing(svc, dept.residentIds[0])] == ["generate_image", "list_items"]
+        assert [t["name"] for t in tools.listing(svc, dept.residentIds[0])] == ["generate_image", "list_items", "start_job"]
 
     run(go())
 
@@ -506,12 +530,12 @@ def test_tools_are_offered_by_role_and_residents_act_only_in_their_department(tm
         svc, _ = make(tmp_path)
         dept = await svc.place("design-studio", "plot-west")
         resident = dept.residentIds[0]
-        assert [t["name"] for t in tools.listing(svc, resident)] == ["write_plan", "assign", "notes_for", "generate_image", "list_items"]
-        # Each resident gets its own part of the kind's tools.
-        assert "render" in [t["name"] for t in tools.listing(svc, dept.residentIds[1])]
-        assert "play_test" in [t["name"] for t in tools.listing(svc, dept.residentIds[3])]
-        assert "voice_over" in [t["name"] for t in tools.listing(svc, dept.residentIds[2])]
-        assert "render_motion" not in [t["name"] for t in tools.listing(svc, dept.residentIds[1])]
+        # Peers: every resident has the same tools, and nobody hands out parts.
+        mine = [t["name"] for t in tools.listing(svc, resident)]
+        assert all([t["name"] for t in tools.listing(svc, r)] == mine for r in dept.residentIds)
+        assert {"write_plan", "render", "play_test", "voice_over", "generate_image", "start_job"} <= set(mine)
+        assert "assign" not in mine and mine[-1] == "start_job"
+        assert "render_motion" not in mine
         assert [t["name"] for t in tools.listing(svc, "lead-1")] == ["list_departments", "send_job", "job_status"]
         assert tools.listing(svc, "agent-nobody") == []
         with pytest.raises(KitError, match="may not use"):

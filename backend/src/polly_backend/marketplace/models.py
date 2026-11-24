@@ -37,7 +37,6 @@ class StudioSeat(Wire):
 
     kind: Literal["ui-studio", "media-studio"]
     title: str
-    makes: bool = True
     tools: list[str] = Field(default_factory=list)
 
 

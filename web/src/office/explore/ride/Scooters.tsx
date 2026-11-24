@@ -8,7 +8,7 @@ import { useFrame, useLoader } from "@react-three/fiber";
 import { useEffect, useMemo, useRef } from "react";
 import { BoxGeometry, Color, CylinderGeometry, Euler, type Group, Mesh, MeshStandardMaterial, type Object3D, Quaternion, Vector3 } from "three";
 import { AssetGLTFLoader, optimizedUrl } from "../../characters/loaders";
-import { bayOfMine, DOCK_BAYS, dockBays, dockFrame, mine, type ScooterPose } from "./scooterState";
+import { BAY_SPACING, bayOfMine, DOCK_BAYS, dockBays, dockFrame, mine, type ScooterPose } from "./scooterState";
 
 const URL = optimizedUrl(`${import.meta.env.BASE_URL}models/vehicles/scooter.glb`);
 /** The stand's fold, radians about its hinge: legs swing back up under the deck. */
@@ -115,36 +115,49 @@ export function Scooter({ pose, hidden }: { pose: () => ScooterPose | null; hidd
   return <primitive object={parts.root} />;
 }
 
-/** The dock's rack: a thin plate with a hoop per bay that the front wheel rolls into, dark metal. */
+/** The dock's rack: a pale concrete pad with painted bay lines, and a steel hoop per bay that the
+ * front wheel rolls into. Light, so the black decks and tyres stand out against it. */
 function DockRack() {
   const group = useRef<Group>(null);
   const meshes = useMemo(() => {
-    const metal = new MeshStandardMaterial({ color: new Color("#3b3f44"), metalness: 0.6, roughness: 0.45 });
-    const plate = new Mesh(new BoxGeometry(DOCK_BAYS * 1 + 0.3, 0.012, 1.25), metal);
+    const pad = new MeshStandardMaterial({ color: new Color("#d3d1ca"), roughness: 0.92, metalness: 0 });
+    const paint = new MeshStandardMaterial({ color: new Color("#f7f7f4"), roughness: 0.7, metalness: 0 });
+    const steel = new MeshStandardMaterial({ color: new Color("#a9b0b6"), metalness: 0.75, roughness: 0.35 });
+    const width = DOCK_BAYS * BAY_SPACING + 0.3;
+    const plate = new Mesh(new BoxGeometry(width, 0.012, 1.25), pad);
     plate.position.set(0, 0.006, -0.02);
     const out: Mesh[] = [plate];
+    // Bay lines: between the bays and at both ends, and one along the back.
+    for (let i = 0; i <= DOCK_BAYS; i++) {
+      const line = new Mesh(new BoxGeometry(0.04, 0.002, 1.15), paint);
+      line.position.set((i - DOCK_BAYS / 2) * BAY_SPACING, 0.013, -0.02);
+      out.push(line);
+    }
+    const back = new Mesh(new BoxGeometry(DOCK_BAYS * BAY_SPACING + 0.04, 0.002, 0.04), paint);
+    back.position.set(0, 0.013, -0.6);
+    out.push(back);
     for (let i = 0; i < DOCK_BAYS; i++) {
       // A hoop the front wheel rolls into, a little ahead of the axle.
-      const x = i - (DOCK_BAYS - 1) / 2;
+      const x = (i - (DOCK_BAYS - 1) / 2) * BAY_SPACING;
       for (const side of [-1, 1]) {
-        const post = new Mesh(new BoxGeometry(0.025, 0.32, 0.025), metal);
+        const post = new Mesh(new BoxGeometry(0.025, 0.32, 0.025), steel);
         post.position.set(x + side * 0.07, 0.16, 0.62);
         out.push(post);
       }
-      const top = new Mesh(new BoxGeometry(0.165, 0.025, 0.025), metal);
+      const top = new Mesh(new BoxGeometry(0.165, 0.025, 0.025), steel);
       top.position.set(x, 0.32, 0.62);
       out.push(top);
     }
     for (const m of out) {
-      m.castShadow = true;
+      m.castShadow = (m.geometry as BoxGeometry).parameters.height > 0.01;
       m.receiveShadow = true;
     }
-    return { out, metal };
+    return { out, materials: [pad, paint, steel] };
   }, []);
   useEffect(
     () => () => {
       for (const m of meshes.out) m.geometry.dispose();
-      meshes.metal.dispose();
+      for (const m of meshes.materials) m.dispose();
     },
     [meshes],
   );

@@ -11,12 +11,15 @@ import { departmentStore, useDepartments } from "./departmentStore";
 import { kindOf, waitingCount } from "./departmentState";
 import { deptUi, useDeptUi } from "./deptUi";
 import { StudioKeys, StudioViews } from "./editors/StudioViews";
+import { useTeams } from "../teams/teamsStore";
 import "../hub/hub.css";
 import "../ui/puffy.css";
 import "./departments.css";
 
 export function StudioFullScreen() {
-  const { fullScreen } = useDeptUi();
+  const { fullScreen, fullTeam } = useDeptUi();
+  const { teams } = useTeams();
+  const team = fullTeam ? teams.find((t) => t.id === fullTeam) : undefined;
   const { data, notice } = useDepartments();
   const theme = useTheme();
   const root = useRef<HTMLElement>(null);
@@ -44,9 +47,9 @@ export function StudioFullScreen() {
       <section className="pf hub-screen dpt-layer dpt-full" ref={root} tabIndex={-1} aria-label={`${dept.name}, full screen`} data-accent={kind.look.accent}>
         <header className="dpt-head">
           <div className="dpt-title">
-            <h2 className="pf-title">{dept.name}</h2>
+            <h2 className="pf-title">{team ? team.name : dept.name}</h2>
             <p className="dpt-sub">
-              {kind.residents.map((r) => `${r.name}, ${r.title.toLowerCase()}`).join(" · ")}
+              {team ? `The team's canvas in the ${dept.name}` : `${kind.residents.length} ${kind.residents[0]?.title.toLowerCase() ?? "maker"}s, each on their own jobs`}
               {waiting ? ` · ${waiting} waiting for you` : ""}
             </p>
           </div>
@@ -57,7 +60,7 @@ export function StudioFullScreen() {
           </nav>
         </header>
         <div className="dpt-main">
-          <StudioViews dept={dept} />
+          <StudioViews dept={dept} teamId={team ? team.id : null} />
         </div>
         {notice && (
           <div className="dpt-notice" role="alert">

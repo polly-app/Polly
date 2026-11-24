@@ -15,7 +15,7 @@ import contextlib
 
 from . import rules, studio
 from .errors import KitError
-from .models import Item, Note, members, resident_ids
+from .models import Item, Note, resident_ids
 from .service import DepartmentService
 
 NO_MAKER = "Nobody in the studio was free to make this version. Press Redo to ask again."
@@ -57,13 +57,13 @@ def approve_all(svc: DepartmentService, job_id: str) -> list[Item]:
 
 def _maker(svc: DepartmentService, item: Item) -> str | None:
     dept = svc.department(item.departmentId)
-    kind = svc.kind_of(dept)
-    if item.madeBy and item.madeBy in resident_ids(dept) and svc.residents.available(item.madeBy):
-        return item.madeBy
-    for agent_id, spec in members(dept, kind):
-        if spec.makes and svc.residents.available(agent_id):
+    here = resident_ids(dept)
+    job = svc.store.jobs.get(item.jobId)
+    for agent_id in (item.madeBy, job.ownerId if job else ""):
+        if agent_id and agent_id in here and svc.residents.available(agent_id):
             return agent_id
-    return None
+    ranked = svc.workers(dept)
+    return ranked[0] if ranked else None
 
 
 def _message(svc: DepartmentService, item: Item, version: Item, comment: str, notes: list[Note], composed: bool) -> str:

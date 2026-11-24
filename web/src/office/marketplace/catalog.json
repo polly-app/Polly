@@ -365,7 +365,6 @@
    "studio": {
     "kind": "ui-studio",
     "title": "Product designer",
-    "makes": true,
     "tools": [
      "new_design",
      "read_design",
@@ -452,7 +451,6 @@
    "studio": {
     "kind": "media-studio",
     "title": "Video producer",
-    "makes": true,
     "tools": [
      "new_composition",
      "check",

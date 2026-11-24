@@ -27,8 +27,11 @@ struct PollyApp: App {
         }
 
         // The companion's switch, always in reach (M4).
-        MenuBarExtra("Polly", systemImage: "sparkles") {
+        MenuBarExtra {
             CompanionMenuBar().environment(appDelegate.state)
+        } label: {
+            // The app icon's glyph as a template image, so it follows the menu bar's tint.
+            Image("MenuBarIcon").accessibilityLabel("Polly")
         }
         .menuBarExtraStyle(.menu)
     }

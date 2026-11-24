@@ -100,7 +100,7 @@ function Preload() {
   // The set at page load only: later changes must not suspend the Explorer again.
   const [avatars] = useState(() => {
     const { user, agentSalt } = characterStore.get();
-    return avatarsInUse(user.avatar, rosterStore.get().map((a) => a.id), agentSalt);
+    return avatarsInUse(user.avatar, rosterStore.get().map((a) => ({ id: a.id, name: a.name })), agentSalt);
   });
   const genders = [...new Set(avatars.map((id) => avatarById(id).gender))] as Gender[];
   const urls = [...avatars.map(avatarUrl), ...genders.flatMap((g) => CLIP_NAMES.map((c) => clipUrl(g, c)))];

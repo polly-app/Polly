@@ -87,7 +87,7 @@ function Host({ deptId, itemId }: { deptId: string; itemId: string }) {
       </div>
     );
   }
-  const maker = makerOf(dept, kind, item, (id) => hub.data.agents.find((a) => a.id === id)?.name);
+  const maker = makerOf(dept, kind, item, (id) => hub.data.agents.find((a) => a.id === id)?.name, data.jobs[item.jobId]?.ownerId);
 
   return (
     <div

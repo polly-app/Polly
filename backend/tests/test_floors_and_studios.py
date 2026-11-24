@@ -189,9 +189,88 @@ def test_the_lead_never_works_in_a_studio(tmp_path: Path) -> None:
         asyncio.run(service.approve(proposal.id))
 
 
+def test_a_team_all_from_one_studio_works_there_lead_included(tmp_path: Path) -> None:
+    depts, _ = make_departments(tmp_path)
+    studio = asyncio.run(depts.place("ui-studio", "plot-north"))
+    service, gateway = team_with(Studios(depts))
+    people = [
+        ProposedMember(name="Ann", role="lead", title="Design lead"),
+        ProposedMember(name="Bo", title="Web designer", studio="ui-studio"),
+        ProposedMember(name="Cy", title="Mobile designer", studio="ui-studio"),
+    ]
+
+    async def go():
+        proposal = service.propose(ProposalDraft(goal="Design a finance app", name="Finance app", members=people))
+        return await service.approve(proposal.id)
+
+    team = asyncio.run(go())
+    lead = next(p for p in team.people if p.role == "lead")
+    assert lead.studio == "ui-studio" and all(p.studio == "ui-studio" for p in team.people)
+    seated = {e.agentId: e.teamId for e in depts.store.departments[studio.id].extraResidents}
+    assert seated == {p.id: team.id for p in team.people}
+    text = gateway.agents[lead.id].instructions
+    assert "You work in the UI Studio" in text and "The whole team works there with you" in text
+    assert "You lead" in text
+    assert "open a job with `start_job`" in gateway.agents[next(p.id for p in team.people if p.name == "Bo")].instructions
+    # Team members never get jobs meant for anyone: those go to the studio's own designers.
+    assert not set(seated) & set(depts.workers(depts.store.departments[studio.id]))
+
+    # A member's job is the team's: no ask, and it shows on the team's canvas.
+    bo = next(p.id for p in team.people if p.name == "Bo")
+    depts.teams.members[bo] = (team.id, team.name)
+    depts.residents.agents[bo] = {"name": "Bo", "instructions": "", "dept": studio.id}
+
+    async def start():
+        return await dept_tools.call(depts, bo, "start_job", {"brief": "the dashboard, web"})
+
+    answer = asyncio.run(start())
+    job = depts.job(answer["jobId"])
+    assert job.status == "making" and job.ownerId == bo
+    assert (job.source.kind, job.source.id, job.source.name) == ("team", team.id, "Finance app")
+
+
+def test_a_team_split_between_studios_keeps_its_lead_in_the_hq(tmp_path: Path) -> None:
+    depts, _ = make_departments(tmp_path)
+    asyncio.run(depts.place("ui-studio", "plot-north"))
+    asyncio.run(depts.place("media-studio", "plot-west"))
+    service, _ = team_with(Studios(depts))
+    people = [
+        ProposedMember(name="Ann", role="lead"),
+        ProposedMember(name="Bo", title="Designer", studio="ui-studio"),
+        ProposedMember(name="Cy", title="Video maker", studio="media-studio"),
+    ]
+
+    async def go():
+        return await service.approve(service.propose(ProposalDraft(goal="Launch", name="Launch", members=people)).id)
+
+    team = asyncio.run(go())
+    assert next(p for p in team.people if p.role == "lead").studio == ""
+
+
 def test_studio_places_of_gone_agents_are_forgotten(tmp_path: Path) -> None:
     depts, _ = make_departments(tmp_path)
     studio = asyncio.run(depts.place("media-studio", "plot-west"))
     depts.seat_team_member("media-studio", "agent-x", "Cy", "Video maker", "team-1")
     depts.keep_residents(set(studio.residentIds))
     assert depts.store.departments[studio.id].extraResidents == []
+
+
+def test_the_hq_starts_with_three_general_agents_once(tmp_path: Path) -> None:
+    from polly_backend.chief.starting_staff import TITLE, ensure_starting_staff
+
+    manager = AgentManager(EngineHub(), StaffStore(tmp_path))
+    made = ensure_starting_staff(manager, "claude-code")
+    hq = [manager.agents[i].record for i in made]
+    assert [r.name for r in hq] == ["Rhea", "Sam", "Elio"] and all(r.title == TITLE for r in hq)
+    assert all(not r.department_id and not r.team_id for r in hq)
+    # Once only: let them go and they stay gone.
+    for agent_id in made:
+        asyncio.run(manager.remove(agent_id))
+    assert ensure_starting_staff(manager, "claude-code") == []
+
+    # An office that already has HQ staff gets none.
+    other = tmp_path / "other"
+    other.mkdir()
+    busy = AgentManager(EngineHub(), StaffStore(other))
+    busy.create(CreateAgent(name="Pat", harness="claude-code"))
+    assert ensure_starting_staff(busy, "claude-code") == []

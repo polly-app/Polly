@@ -84,17 +84,25 @@ export const rideHintStore = {
 export const useRideHint = () => useSyncExternalStore(rideHintStore.subscribe, rideHintStore.get);
 
 // --- State -----------------------------------------------------------------------------------
-/** Where the rider's feet stand on the deck (its middle, a little back), scooter frame. */
-const RIDER_Z = -0.02;
-const DECK_FEET: [Vector3, Vector3] = [new Vector3(0.075, SCOOTER.deck, 0.16), new Vector3(-0.07, SCOOTER.deck, -0.2)];
+/** Where the rider stands on the deck, scooter frame: back from the stem, so the arms reach
+ * forward to the bar and the chest stays clear of it however hard it pulls away. */
+const RIDER_Z = -0.12;
+const DECK_FEET: [Vector3, Vector3] = [new Vector3(0.075, SCOOTER.deck, 0.06), new Vector3(-0.07, SCOOTER.deck, -0.29)];
 /** The back foot turns out to the right. */
 const FOOT_YAW: [number, number] = [0.05, -0.5];
-/** The steering axis, its pivot and the left grip (wrist), from the model (prep_scooter.py). */
+/** The steering axis and its pivot, from the model (prep_scooter.py). */
 const STEER_AXIS = new Vector3(0, 0.94884, -0.31575).normalize();
 const STEER_PIVOT = new Vector3(0, 0.126, 0.454);
-const GRIP = new Vector3(0.184 - 0.055, 1.034 + 0.035, -0.235);
+/** The left wrist on its grip, from the pivot: the rubber runs 0.15 to 0.26 m out at the bar's
+ * height (1.034, 0.24 m back); the wrist sits over its middle, a little up and behind the bar, so
+ * the hand wraps over and round it. */
+const GRIP = new Vector3(0.2, 1.034 + 0.04, -0.24 - 0.07);
 /** Standing beside the scooter to get on, scooter frame (times the side). */
 const SIDE_X = 0.5;
+/** The bar is drawn (and held) turned at most this far: at the physics' full lock (55°, crawling)
+ * the inside grip would come back against the chest. */
+const BAR_SHOWN = MathUtils.degToRad(40);
+const shownBar = (steer: number) => MathUtils.clamp(steer, -BAR_SHOWN, BAR_SHOWN);
 
 const st = {
   phase: "walk" as Phase,
@@ -279,15 +287,18 @@ function ridePose(r: RideState, dt: number, input: RideInput, visualLean: number
     const c = Math.sin(st.paddle);
     feetNow[1].set(-0.28, Math.max(0, -Math.cos(st.paddle)) * 0.08, RIDER_Z - 0.1 + c * 0.2);
   }
-  setLimbs(rider, r.steer, 1, feetNow, [1, 1], S);
+  const bar = shownBar(r.steer);
+  setLimbs(rider, bar, 1, feetNow, [1, 1], S);
   const accel = MathUtils.clamp(r.accel, -8, 6);
   const brace = r.brakeHold;
   rider.hipDrop = 0.04 + st.knees + (r.grounded ? 0 : 0.06) + brace * 0.03;
-  rider.hipForward = Math.max(accel, 0) * 0.006 - brace * 0.07;
-  rider.bow = 0.1 + Math.max(accel, 0) * 0.02 - brace * 0.16;
+  // Pulling away the rider leans into it a little; braking, sits back against it.
+  rider.hipForward = Math.max(accel, 0) * 0.003 - brace * 0.06;
+  rider.bow = 0.08 + Math.max(accel, 0) * 0.01 - brace * 0.14;
   rider.lean = visualLean * 0.15 + (st.footDown > 0 ? -0.04 * st.footDown : 0);
-  rider.twist = r.steer * 0.45;
-  rider.look = r.steer * 0.5 + MathUtils.clamp(r.yawRate * 0.12, -0.3, 0.3);
+  // Shoulders turn with the bar, so the inside arm reaches its grip.
+  rider.twist = bar * 0.6;
+  rider.look = bar * 0.5 + MathUtils.clamp(r.yawRate * 0.12, -0.3, 0.3);
   void input;
 }
 
@@ -340,6 +351,7 @@ export const rideControl = {
     out.thrown = 0;
     out.speed = 0;
     out.crouch = 0;
+    out.shake = 0;
     st.shake = Math.max(0, st.shake - dt * 3);
     const pressed = st.pendingF;
     st.pendingF = false;
@@ -469,7 +481,7 @@ export const rideControl = {
         p.pitch = r.pitch;
         p.lean = visualLean;
         p.susp = r.susp;
-        p.steer = r.steer;
+        p.steer = shownBar(r.steer);
         p.wheelF = r.wheelF;
         p.wheelR = r.wheelR;
         p.brake = r.brakeHold;
@@ -507,6 +519,7 @@ export const rideControl = {
           s.vy = 0;
           if (g) g.quaternion.identity();
           out.thrown = 2.6;
+          st.shake = 1;
           out.shake = 1;
           setHint(null);
           return out;

@@ -25,9 +25,10 @@ export type ScreenSummary = {
 /** Who makes an item and where they sit ("Theo, floor 2"). */
 export type WhoOf = (agentId: string) => string;
 
-export function screenSummary(data: DepartmentsData, deptId: string, group: WorkGroup, who: WhoOf = () => ""): ScreenSummary | null {
+/** A wall screen's summary: the whole studio's work, or on a team's floor (`teamId`) the team's only. */
+export function screenSummary(data: DepartmentsData, deptId: string, group: WorkGroup, who: WhoOf = () => "", teamId: string | null = null): ScreenSummary | null {
   if (!data.departments[deptId]) return null;
-  const s = groupSummary(data, deptId, group);
+  const s = groupSummary(data, deptId, group, teamId);
   return {
     group,
     title: GROUP_WORD[group].title,

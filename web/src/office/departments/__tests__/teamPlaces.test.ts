@@ -59,3 +59,43 @@ describe("who sits where in a studio's tower", () => {
     expect([...ids].sort()).toEqual(["a1", "a3", "ada", "r0", "r1"]);
   });
 });
+
+describe("a team that works all in one studio", () => {
+  const studioTeam = team({
+    people: [
+      { id: "l", name: "Ann", role: "lead", title: "Design lead", studio: "media-studio" },
+      { id: "m1", name: "Bo", role: "member", title: "Web designer", studio: "media-studio" },
+      { id: "m2", name: "Cy", role: "member", title: "Mobile designer", studio: "media-studio" },
+    ],
+  });
+
+  it("sits on its own floor of the studio, Lead first, and nowhere in the HQ", async () => {
+    const { hqPeople, teamFloorNames, teamSeats } = await import("../../teams/teamFloors");
+    const plan = towerPlan(dept(), kind, [studioTeam]);
+    expect(plan.seats.get("l")).toEqual({ level: 2, desk: 0, name: "Ann", title: "Design lead", teamId: "team-1" });
+    expect(plan.seats.get("m2")?.desk).toBe(2);
+    expect(towerAgentIds([dept()], [studioTeam]).has("l")).toBe(true);
+    expect(hqPeople(studioTeam)).toEqual([]);
+    expect(teamSeats([studioTeam])).toEqual({});
+    expect(teamFloorNames([studioTeam])).toEqual({});
+  });
+
+  it("sees only its own work on its floor's canvas", async () => {
+    const { worksOf } = await import("../work");
+    const { departmentParts } = await import("../departmentState");
+    const job = (id: string, from: { kind: "user" | "team"; id: string }) => ({ id, departmentId: "dept-1", from: { ...from, name: "", agentId: "" }, brief: id, count: 1, status: "review", reason: "", takenAsIs: false, createdAt: 0, updatedAt: 0 });
+    const item = (id: string, jobId: string) => ({ id, jobId, departmentId: "dept-1", kind: "design", brief: "", group: id, version: 1, state: "review", madeBy: "", file: "", updatedAt: 0, createdAt: 0 });
+    const data = {
+      departments: {},
+      jobs: { mine: job("mine", { kind: "team", id: "team-1" }), theirs: job("theirs", { kind: "team", id: "team-2" }), user: job("user", { kind: "user", id: "" }) },
+      items: { a: item("a", "mine"), b: item("b", "theirs"), c: item("c", "user") },
+      notes: {},
+      progress: {},
+    } as unknown as Parameters<typeof worksOf>[0];
+    expect(worksOf(data, "dept-1", "designs", "team-1").map((w) => w.newest.id)).toEqual(["a"]);
+    expect(worksOf(data, "dept-1", "designs").length).toBe(3);
+    const parts = departmentParts(data, "dept-1", "team-1");
+    expect(parts.jobs.map((j) => j.id)).toEqual(["mine"]);
+    expect(parts.items.map((i) => i.id)).toEqual(["a"]);
+  });
+});

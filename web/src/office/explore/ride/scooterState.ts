@@ -49,14 +49,16 @@ export function settle(p: ScooterPose): void {
 }
 
 /**
- * The dock's bays: on the entrance plaza right of the main path (HQ frame x 9.95 to 12.95, z 26.2:
- * clear of the planter and benches on one side and the flags on the other), facing out from the
- * doors, a metre apart so a rider can step between them.
+ * The dock's bays: on the forecourt in front of the doors, just right of the way out (HQ frame
+ * x -2.5 to -5.05, z 29.3, near the forecourt's front edge), a few steps ahead of where the player
+ * starts, so the follow camera has all four in view from the first frame. Facing out from the
+ * doors, clear of the posts along the edge.
  */
 export const DOCK_BAYS = 4;
-const BAY_X0 = 9.95;
-const BAY_GAP = 1;
-const BAY_Z = 26.2;
+/** Bay to bay, metres. */
+export const BAY_SPACING = 0.85;
+const BAY_X0 = -2.5;
+const BAY_Z = 29.3;
 
 let bays: ScooterPose[] | null = null;
 export function dockBays(): ScooterPose[] {
@@ -66,7 +68,7 @@ export function dockBays(): ScooterPose[] {
   const [ux, uz] = lotPoint(hq, 0, 1);
   const out = Math.atan2(ux - ox, uz - oz);
   bays = Array.from({ length: DOCK_BAYS }, (_, i) => {
-    const [x, z] = lotPoint(hq, BAY_X0 + i * BAY_GAP, BAY_Z);
+    const [x, z] = lotPoint(hq, BAY_X0 - i * BAY_SPACING, BAY_Z);
     return scooterPose(x, z, out);
   });
   return bays;

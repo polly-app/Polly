@@ -60,7 +60,8 @@ class ProposedMember(BaseModel):
     instructions: str = ""
     # Where the person works: "" for the HQ, or the id of a studio kind ("media-studio",
     # "ui-studio") whose tools the work needs. They sit on the team's floor in that studio's
-    # tower. The Lead always works in the HQ.
+    # tower. The Lead works in the HQ, unless every member works in the same studio: then the
+    # Lead works there too.
     studio: str = ""
 
 

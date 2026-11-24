@@ -69,10 +69,10 @@ type Panel = "review" | "notes" | "new";
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
-export function EditorShell({ dept, group }: { dept: Department; group: MediaGroup }) {
+export function EditorShell({ dept, group, teamId = null }: { dept: Department; group: MediaGroup; teamId?: string | null }) {
   const { data, busy } = useDepartments();
   const kind = kindOf(data, dept);
-  const works = useMemo(() => worksOf(data, dept.id, group), [data, dept.id, group]);
+  const works = useMemo(() => worksOf(data, dept.id, group, teamId), [data, dept.id, group, teamId]);
   const [pick, setPick] = useState<string | null>(null);
   const [step, setStep] = useState(0);
   const [comparing, setComparing] = useState(false);
@@ -682,7 +682,7 @@ function NewJob(props: { dept: Department; kind: DepartmentKind; group: MediaGro
       </section>
       {blocked && <p className="med-failed-reason">{blocked}</p>}
       <div className="med-review-foot is-end">
-        <span className="med-quiet">{kind.residents.find((r) => r.takesJobs)?.name ?? "The producer"} plans it</span>
+        <span className="med-quiet">A free maker takes it</span>
         <button type="submit" className="med-btn is-dark" disabled={!brief.trim() || !!blocked || !!busy.job}>
           {busy.job ? "Starting…" : `Make ${plural(count, words.one, words.many)}`}
         </button>

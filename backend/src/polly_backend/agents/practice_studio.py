@@ -92,22 +92,14 @@ async def act(server: Any, text: str, say) -> bool:
     studio = Studio(server)
     try:
         await studio.start()
-        # Only a UI Studio resident: its lead checks designs, its designers start them.
+        # Only a UI Studio resident: whoever gets the job designs it.
         if "new_design" not in studio.tools and "inspect_design" not in studio.tools:
             return False
         job = JOB.search(text)
         sent_back = "was sent back" in text and "finish_design" in studio.tools
         if sent_back:
             return await _remake(studio, text, say)
-        if job and text.startswith("New job") and "assign" in studio.tools and "new_design" not in studio.tools:
-            await say("I will plan this and hand the screen to a designer.")
-            found = BRIEF.search(text)
-            brief = found.group(1) if found else ""
-            await studio.call("write_plan", {"job_id": job.group(0), "plan": f"One phone screen for: {brief[:300]}. Clean, light, one primary action."})
-            ok, answer = await studio.call("assign", {"job_id": job.group(0), "resident": "Product designer", "part": "the first screen"})
-            await say(answer if not ok else "Assigned to a product designer.")
-            return True
-        if job and "new_design" in studio.tools and not text.startswith("Every part"):
+        if job and "new_design" in studio.tools:
             return await _design(studio, job.group(0), text, say)
         return False
     finally:

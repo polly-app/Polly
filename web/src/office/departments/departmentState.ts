@@ -114,12 +114,11 @@ export function reduce(data: DepartmentsData, e: DepartmentEvent): DepartmentsDa
   }
 }
 
-/** A department's jobs and items, as lists. */
-export function departmentParts(data: DepartmentsData, deptId: string): { jobs: Job[]; items: Item[] } {
-  return {
-    jobs: Object.values(data.jobs).filter((j) => j.departmentId === deptId),
-    items: Object.values(data.items).filter((i) => i.departmentId === deptId),
-  };
+/** A department's jobs and items, as lists: all of them, or with `teamId` only that team's (its floor's canvas). */
+export function departmentParts(data: DepartmentsData, deptId: string, teamId: string | null = null): { jobs: Job[]; items: Item[] } {
+  const jobs = Object.values(data.jobs).filter((j) => j.departmentId === deptId && (!teamId || (j.from.kind === "team" && j.from.id === teamId)));
+  const ids = new Set(jobs.map((j) => j.id));
+  return { jobs, items: Object.values(data.items).filter((i) => i.departmentId === deptId && ids.has(i.jobId)) };
 }
 
 /** How many results wait for the user in a department. */

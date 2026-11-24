@@ -55,7 +55,6 @@ class _Studios:
         spec = ResidentSpec(
             name=name,
             title=template.studio.title,
-            makes=template.studio.makes,
             tools=template.studio.tools,
         )
         return self.svc.add_resident(template.studio.kind, spec, harness)

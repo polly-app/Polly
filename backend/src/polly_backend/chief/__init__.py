@@ -15,10 +15,11 @@ from fastapi import FastAPI
 from .. import harnesses
 from ..agents.events import EventHub
 from ..agents.manager import AgentManager
-from ..agents.models import AgentRecord, Approval
+from ..agents.models import AgentRecord, Approval, UpdateAgent
 from . import fake_live, mcp_server, settings_store, voice
-from .chief import chief_mcp_server, ensure_chief
+from .chief import CHIEF_INSTRUCTIONS, chief_mcp_server, chief_needs_new_instructions, ensure_chief
 from .engine import EngineService
+from .starting_staff import ensure_starting_staff
 
 _state: dict = {"base_url": "", "token": ""}
 
@@ -84,5 +85,8 @@ def mount(
     # `POLLY_VOICE_FAKE=1` swaps Gemini for a stand-in, to run the voice path without a key.
     fake_voice = os.environ.get("POLLY_VOICE_FAKE") == "1"
     voice.mount(app, service, token, fake_live.connect if fake_voice else None)
-    ensure_chief(service, _chief_harness())
+    chief = ensure_chief(service, _chief_harness())
+    ensure_starting_staff(manager, _chief_harness())
+    if chief_needs_new_instructions(chief.instructions):
+        manager.update(chief.id, UpdateAgent(instructions=CHIEF_INSTRUCTIONS))
     return service

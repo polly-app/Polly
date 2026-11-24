@@ -59,12 +59,13 @@ describe("UI Studio work", () => {
     expect(versionsOf(items, items.c).map((i) => i.id)).toEqual(["b", "c", "a"]);
   });
 
-  it("sends work back to its maker, else the first resident who makes things", () => {
-    const dept = { residentIds: ["lead", "mira"] } as Department;
-    const kind = { residents: [{ name: "Nova", makes: false }, { name: "Mira", makes: true }] } as DepartmentKind;
+  it("sends work back to its maker, else whoever owns its job", () => {
+    const dept = { residentIds: ["nova", "mira"] } as Department;
+    const kind = { residents: [{ name: "Nova" }, { name: "Mira" }] } as DepartmentKind;
     expect(makerOf(dept, kind, item({ madeBy: "mira" }), () => undefined)).toBe("Mira");
     expect(makerOf(dept, kind, item({ madeBy: "mira" }), () => "Mira B")).toBe("Mira B");
-    expect(makerOf(dept, kind, item({ madeBy: "" }), () => undefined)).toBe("Mira");
+    expect(makerOf(dept, kind, item({ madeBy: "" }), () => undefined, "nova")).toBe("Nova");
+    expect(makerOf(dept, kind, item({ madeBy: "" }), () => undefined)).toBe("the designer");
   });
 
   it("reads the platform a brief names and filters designs", () => {

@@ -36,10 +36,10 @@ function useMaker(dept: Department, kind: DepartmentKind) {
   };
 }
 
-export function StudioCanvas({ dept }: { dept: Department }) {
+export function StudioCanvas({ dept, teamId = null }: { dept: Department; teamId?: string | null }) {
   const { data, busy } = useDepartments();
   const kind = kindOf(data, dept);
-  const { jobs, items } = useMemo(() => departmentParts(data, dept.id), [data, dept.id]);
+  const { jobs, items } = useMemo(() => departmentParts(data, dept.id, teamId), [data, dept.id, teamId]);
   const rows = useMemo(() => layoutCanvas(jobs, items), [jobs, items]);
   const order = useMemo(() => focusOrder(rows), [rows]);
   const tray = useMemo(() => trayOf(rows), [rows]);
@@ -210,6 +210,8 @@ function JobRowView(props: {
 }) {
   const { row, dept, kind, focus, step, busy } = props;
   const { job } = row;
+  const { data: hub } = useHub();
+  const owner = (job.ownerId && hub.agents.find((a) => a.id === job.ownerId)?.name) || "The studio";
   const approved = row.cards.filter((c) => c.newest.state === "approved").length;
   const from = job.from.kind === "team" ? `From ${job.from.name || "a team"}` : "From you";
   const waitingYes = job.status === "waiting_approval";
@@ -268,7 +270,7 @@ function JobRowView(props: {
             <div key={`ghost-${i}`} className="dpt-card is-ghost" aria-label="Not started yet">
               <span className="dpt-pic is-making" data-size="md">
                 <span className="dpt-shimmer" aria-hidden />
-                <span className="dpt-pic-word">{kind.residents.find((r) => r.takesJobs)?.name ?? "The studio"} is on it…</span>
+                <span className="dpt-pic-word">{owner} is on it…</span>
               </span>
             </div>
           ))}

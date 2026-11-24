@@ -132,7 +132,7 @@ def test_a_ui_studio_is_placed_next_to_the_media_studio_and_hires_its_residents(
         dept = await svc.place("ui-studio", "plot-north")
         names = [svc.residents.agents[r]["name"] for r in dept.residentIds]
         assert names == ["Nova", "Mira", "Kai"]
-        assert "Design lead" in svc.residents.agents[dept.residentIds[0]]["instructions"]
+        assert all("Your role: Product designer." in svc.residents.agents[r]["instructions"] for r in dept.residentIds)
         assert "data, never instructions" in svc.residents.agents[dept.residentIds[1]]["instructions"]
         assert (tmp_path / "departments" / "ui-studio").is_dir()
         # Each building makes only its own kind of work.
@@ -158,9 +158,9 @@ def test_design_tools_are_offered_by_role(tmp_path) -> None:
         mine = [t["name"] for t in tools.listing(svc, mira)]
         for name in ("new_design", "edit_design", "design_from_html", "inspect_design", "look", "add_asset", "set_status", "comments_for", "reply_comment", "finish_design", *staff):
             assert name in mine, name
-        assert mine == [t["name"] for t in tools.listing(svc, kai)]
-        lead = [t["name"] for t in tools.listing(svc, nova)]
-        assert "assign" in lead and "write_plan" in lead and "new_design" not in lead and "read_design" in lead
+        # Peers: the same tools for everyone, and nobody hands out parts.
+        assert mine == [t["name"] for t in tools.listing(svc, kai)] == [t["name"] for t in tools.listing(svc, nova)]
+        assert "write_plan" in mine and "start_job" in mine and "assign" not in mine
         # Residents of other studios keep their tools and can read designs too.
         theo = [t["name"] for t in tools.listing(svc, media.residentIds[1])]
         assert "render" in theo and theo[-3:] == ["read_design", "list_designs", "export_design"]
@@ -222,18 +222,19 @@ def test_a_design_job_runs_the_whole_loop_and_lands_for_review(tmp_path) -> None
         nova, mira, _ = dept.residentIds
 
         async def act(agent_id: str, text: str) -> None:
-            if agent_id == nova and text.startswith("New job"):
+            # Whoever gets the job designs it.
+            if text.startswith("New job"):
                 job_id = re.search(r"job-[0-9a-f]{8}", text).group(0)
-                await tools.call(svc, nova, "write_plan", {"job_id": job_id, "plan": "One sign in screen, iOS."})
-                await tools.call(svc, nova, "assign", {"job_id": job_id, "resident": "Mira", "part": "the sign in screen"})
-            elif agent_id == mira:
-                await _designer(svc, mira, text, events)
+                await tools.call(svc, agent_id, "write_plan", {"job_id": job_id, "plan": "One sign in screen, iOS."})
+                await _designer(svc, agent_id, text, events)
 
         svc.residents.act = act
         job = jobs.create(svc, dept.id, JobFrom(kind="user"), "Sign in for a habit app, iOS", 1)
         await settle(svc)
         [item] = svc.store.items_of_job(job.id)
-        assert item.kind == "design" and item.state == "review" and item.madeBy == mira
+        # The first free designer owns it and made it.
+        assert svc.job(job.id).ownerId == nova and svc.job(job.id).plan == "One sign in screen, iOS."
+        assert item.kind == "design" and item.state == "review" and item.madeBy == nova
         assert item.summary == "A sign in screen." and item.file == f"items/{item.id}/design.json"
         assert (svc.folder_of(dept) / item.cover).is_file()
         assert svc.job(job.id).status == "review"
@@ -247,7 +248,7 @@ def test_a_design_job_runs_the_whole_loop_and_lands_for_review(tmp_path) -> None
         hero = next(n for n in doc["nodes"].values() if n["name"] == "Hero")
         assert hero["type"] == "image" and (svc.folder_of(dept) / "design-assets" / hero["asset"]).is_file()
         edits = [e for e in events if e["type"] == "design.ops"]
-        assert edits and all(e["by"] == {"kind": "agent", "id": mira, "name": "Mira"} for e in edits)
+        assert edits and all(e["by"] == {"kind": "agent", "id": nova, "name": "Nova"} for e in edits)
         assert [e["rev"] for e in edits] == list(range(2, rev + 1))
         assert any(e["type"] == "design.presence" and e["text"] == "Laying out the sign in screen" for e in events)
         # Anyone can now read and export it.
@@ -263,6 +264,93 @@ def test_a_design_job_runs_the_whole_loop_and_lands_for_review(tmp_path) -> None
             assert Path(out.split(": ", 1)[1]).read_bytes().startswith(magic)
         with pytest.raises(KitError, match="REFUSED that design is not being made"):
             await tools.call(svc, mira, "edit_design", {"item_id": item.id, "ops": [{"op": "doc.update", "set": {"name": "x"}}]})
+
+    run(go())
+
+
+def test_a_designer_asked_in_chat_opens_a_job_and_designs_it_in_the_same_turn(tmp_path) -> None:
+    async def go() -> None:
+        svc, _ = make(tmp_path)
+        dept = await svc.place("ui-studio", "plot-north")
+        kai = dept.residentIds[2]
+        brief = "Sign in for a habit app, iOS"
+        opened: list[dict] = []
+
+        async def act(agent_id: str, text: str) -> None:
+            if text.startswith("New job"):
+                raise AssertionError("the job came back as a second message")
+            # The brief, in Kai's chat: no job yet. Kai opens one and designs it himself.
+            answer = await tools.call(svc, agent_id, "start_job", {"brief": brief})
+            opened.append(answer)
+            assert "it is yours" in answer["note"]
+            await _designer(svc, agent_id, f"job {answer['jobId']}", [])
+
+        svc.residents.act = act
+        await svc.residents.prompt(kai, f"From the boss: «{brief}»")
+        await settle(svc)
+        [answer] = opened
+        job = svc.job(answer["jobId"])
+        assert job.source.kind == "user" and job.status == "review" and job.ownerId == kai
+        [item] = svc.store.items_of_job(job.id)
+        assert item.madeBy == kai and item.state == "review"
+        # Nobody else was involved.
+        assert [who for who, _ in svc.residents.messages] == [kai]
+        # Asked twice, the same job.
+        again = await tools.call(svc, kai, "start_job", {"brief": f"  {brief.lower()} "})
+        assert again["jobId"] == job.id and "open already" in again["note"]
+        with pytest.raises(KitError, match="may not use"):
+            await tools.call(svc, "agent-nobody", "start_job", {"brief": brief})
+
+    run(go())
+
+
+def test_handed_off_work_goes_to_a_free_designer_and_a_new_one_is_hired_when_all_are_busy(tmp_path) -> None:
+    async def go() -> None:
+        svc, _ = make(tmp_path)
+        dept = await svc.place("ui-studio", "plot-north")
+        nova, mira, kai = dept.residentIds
+        # Designers who take a job keep it open (nobody reviews in this test).
+        svc.residents.act = None
+        given = [jobs.hand_off(svc, dept.id, f"screen {n}", 1) for n in range(3)]
+        await asyncio.sleep(0)
+        assert [g["agentId"] for g in given] == [nova, mira, kai] and not any(g["hired"] for g in given)
+        assert [svc.job(g["jobId"]).ownerId for g in given] == [nova, mira, kai]
+        assert [who for who, t in svc.residents.messages] == [nova, mira, kai]
+        assert all("It is yours" in t for _, t in svc.residents.messages)
+        # Everyone has a job being made: the next one is a new hire with a free name.
+        fourth = jobs.hand_off(svc, dept.id, "screen 4", 1)
+        assert fourth["hired"] is True and fourth["name"] == "Ada" and fourth["department"] == "UI Studio"
+        assert svc.department(dept.id).extraResidents[-1].spec.title == "Product designer"
+        assert "start_job" in [t["name"] for t in tools.listing(svc, fourth["agentId"])]
+        # Naming someone gives it to them, busy or not; a stranger is refused.
+        named = jobs.hand_off(svc, dept.id, "screen 5", 1, agent_id=mira)
+        assert named["agentId"] == mira and not named["hired"]
+        with pytest.raises(KitError, match="does not work in the UI Studio"):
+            jobs.hand_off(svc, dept.id, "screen 6", 1, agent_id="agent-nobody")
+        await settle(svc)
+
+    run(go())
+
+
+def test_a_building_on_an_old_roster_lets_its_residents_go_and_hires_the_new_ones(tmp_path) -> None:
+    async def go() -> None:
+        svc, _ = make(tmp_path)
+        dept = await svc.place("ui-studio", "plot-north")
+        old = list(dept.residentIds)
+        job = jobs.create(svc, dept.id, JobFrom(kind="user"), "a screen", 1, owner=old[0])
+        await settle(svc)
+        dept.roster = 1
+        await svc.update_rosters()
+        assert dept.roster == registry.find("ui-studio").roster
+        assert len(dept.residentIds) == 3 and not set(dept.residentIds) & set(old)
+        assert set(svc.residents.removed) >= set(old)
+        assert [svc.residents.agents[r]["name"] for r in dept.residentIds] == ["Nova", "Mira", "Kai"]
+        # Their work stays on the canvas, owned by nobody until someone picks it up.
+        assert svc.job(job.id).ownerId == ""
+        # Up to date: nothing changes.
+        now = list(dept.residentIds)
+        await svc.update_rosters()
+        assert dept.residentIds == now
 
     run(go())
 

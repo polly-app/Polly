@@ -10,7 +10,7 @@ export type Level = "read" | "write";
 export type TemplateApp = { app: string; level: Level; why: string };
 /** The timing may leave out defaults (`{ every: "weekdays", at: "08:00" }`). */
 export type TemplateSchedule = { name: string; message: string; timing: Partial<Timing> & { every: Timing["every"] }; on: boolean };
-export type StudioSeat = { kind: "ui-studio" | "media-studio"; title: string; makes: boolean; tools: string[] };
+export type StudioSeat = { kind: "ui-studio" | "media-studio"; title: string; tools: string[] };
 
 export type Template = {
   id: string;

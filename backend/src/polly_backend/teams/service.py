@@ -96,20 +96,39 @@ def member_instructions(team: Team, me: TeamPerson) -> str:
     )
 
 
-def studio_instructions(team: Team, studio: str, know_how: str) -> str:
-    """For a member who works in a studio: where they sit and how the studio works."""
+def studio_instructions(team: Team, studio: str, know_how: str, me: TeamPerson | None = None) -> str:
+    """For someone who works in a studio: where they sit and how the studio works."""
+    everyone_here = all(p.studio for p in team.people)
+    where = (
+        "The whole team works there with you; reach each other with the team tools."
+        if everyone_here
+        else "The rest of the team is in the HQ; reach them with the team tools as usual."
+    )
+    work = (
+        "You lead: give the work out with assign_task and check what comes back on the team's "
+        "canvas (read_design, look, list_items); do not make it yourself."
+        if me is not None and me.role == "lead"
+        else "For each task, open a job with `start_job` (the task as its brief) and make it "
+        "yourself, so your work lands on the team's canvas on your floor; then report_result."
+    )
     return "\n\n".join(
         part
         for part in (
             (
                 f'You work in the {studio}, on the "{team.name}" floor of its tower, and you '
-                "have the studio's tools. Your Lead and the rest of the team are in the HQ; reach "
-                "them with the team tools as usual."
+                f"have the studio's tools. {where} {work}"
             ),
             know_how.strip(),
         )
         if part
     )
+
+
+def team_studio(members: list) -> str:
+    """The studio every member works in, when they all work in the same one, else "". The Lead
+    of such a team works there too."""
+    places = {m.studio for m in members if m.role != "lead"}
+    return places.pop() if len(places) == 1 and "" not in places else ""
 
 
 class TeamService:
@@ -249,6 +268,7 @@ class TeamService:
                 )
         if issues:
             raise TeamError(" ".join(issues))
+        home = team_studio(proposal.members)
         studio_names = {
             m.studio: name for m in proposal.members if (name := self._studio_name(m.studio))
         }
@@ -269,7 +289,7 @@ class TeamService:
                     name=m.name.strip(),
                     role=m.role,
                     title=m.title,
-                    studio="" if m.role == "lead" else m.studio,
+                    studio=home if m.role == "lead" else m.studio,
                 )
                 for m in ordered
             ],
@@ -288,7 +308,7 @@ class TeamService:
                 )
                 if person.studio and self.studios:
                     role_text += "\n\n" + studio_instructions(
-                        team, studio_names[person.studio], self.studios.know_how(person.studio)
+                        team, studio_names[person.studio], self.studios.know_how(person.studio), person
                     )
                 record = await self.gateway.create_agent(
                     AgentRecord(

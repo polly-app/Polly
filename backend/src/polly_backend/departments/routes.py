@@ -13,6 +13,7 @@ from . import engine, images, inputs, jobs, motion, notes, registry, signing, st
 from .engine.refusal import Refusal
 from .models import (
     CommentBody,
+    HandoffBody,
     JobBody,
     JobFrom,
     NoteBody,
@@ -188,6 +189,23 @@ def make_router(
                     fmt=body.format,
                     items=body.items,
                 )
+            )
+        except KitError as e:
+            raise refuse(e) from e
+
+    @router.post("/departments/{dept_id}/handoff")
+    async def handoff(dept_id: str, body: HandoffBody) -> dict:
+        """Work for one resident: the one named, else a free one, else a new hire."""
+        try:
+            return jobs.hand_off(
+                svc,
+                dept_id,
+                body.brief,
+                body.count,
+                agent_id=body.agentId,
+                work_kind=body.workKind,
+                fmt=body.format,
+                items=body.items,
             )
         except KitError as e:
             raise refuse(e) from e

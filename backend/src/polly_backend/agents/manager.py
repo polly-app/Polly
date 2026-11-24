@@ -8,9 +8,10 @@ import asyncio
 import contextlib
 import logging
 import shutil  # noqa: F401 - kept for callers that patch it
+import zlib
 from collections.abc import Awaitable, Callable
 from pathlib import Path
-from typing import Any
+from typing import Any, get_args
 
 from .. import answers, floors, harness_setup, harnesses
 from .events import EventHub
@@ -22,6 +23,8 @@ from .models import (
     AgentState,
     Approval,
     Banner,
+    BannerColor,
+    BannerPattern,
     ComputerAccess,
     ConfigOption,
     CreateAgent,
@@ -47,6 +50,9 @@ CANCEL_GRACE = 8.0
 TASK_LINE = 90
 # How many chosen folders are remembered for quick picks.
 RECENT_FOLDERS = 6
+# Banner colours handed out to new agents: purple is the Chief's alone.
+STAFF_COLORS: tuple[BannerColor, ...] = tuple(c for c in get_args(BannerColor) if c != "purple")
+BANNER_PATTERNS: tuple[BannerPattern, ...] = get_args(BannerPattern)
 
 
 class NotFound(Exception):
@@ -59,6 +65,23 @@ class Conflict(Exception):
 
 class BadRequest(Exception):
     pass
+
+
+def _pick_banner(agent_id: str, role: str, others: list[AgentRecord]) -> Banner:
+    """A new agent's banner: the Chief's is purple; anyone else gets the colour and pattern the
+    least of the staff (`others`) have, ties broken by a stable shuffle on its id, so the office
+    spreads over the whole palette."""
+    if role == "chief":
+        return Banner(color="purple", pattern="dither")
+    staff = [o for o in others if o.kind == "staff"]
+
+    def least[T: str](options: tuple[T, ...], used: list[str]) -> T:
+        return min(options, key=lambda o: (used.count(o), zlib.crc32(f"{agent_id}:{o}".encode())))
+
+    return Banner(
+        color=least(STAFF_COLORS, [o.banner.color for o in staff]),
+        pattern=least(BANNER_PATTERNS, [o.banner.pattern for o in staff]),
+    )
 
 
 def _refuse(record: AgentRecord, approval: Approval) -> str | None:
@@ -237,7 +260,27 @@ class AgentManager:
             record.current_task = ""
             record.work_folder = str(self._work_path(record))
             self.agents[record.id] = _Runtime(self, record, store.load_transcript(record.id))
+        if store.loaded_version < 2:
+            self._vary_banners()
         self._move_off_named_floors()
+
+    def _vary_banners(self) -> None:
+        """Agents saved before banners were handed out all have the old default (blue dither):
+        each one without a template gets its own colour and pattern, once."""
+        default = Banner()
+        pending = {
+            rt.record.id
+            for rt in self.agents.values()
+            if rt.record.kind == "staff" and not rt.record.template_id and rt.record.banner == default
+        }
+        if not pending:
+            return
+        for rt in list(self.agents.values()):
+            if rt.record.id in pending:
+                pending.discard(rt.record.id)
+                settled = [o.record for o in self.agents.values() if o.record.id not in pending and o is not rt]
+                rt.record.banner = _pick_banner(rt.record.id, rt.record.role, settled)
+        self._save()
 
     def _move_off_named_floors(self) -> None:
         """Agents saved on a level that is now a named floor (the Meeting floor, 28, was an office
@@ -333,8 +376,9 @@ class AgentManager:
                 else ""
             )
         state, detail = self._resting_state(harness)
+        new = new_id("agent")
         record = AgentRecord(
-            id=new_id("agent"),
+            id=new,
             name=body.name.strip(),
             appearance=body.appearance,
             harness=harness,
@@ -350,7 +394,7 @@ class AgentManager:
             profile=body.profile or AgentProfile(),
             starters=body.starters,
             access=body.access or ComputerAccess(),
-            banner=body.banner or Banner(),
+            banner=body.banner or _pick_banner(new, body.role, [rt.record for rt in self.agents.values()]),
             template_id=body.template_id,
             template_version=body.template_version,
         )

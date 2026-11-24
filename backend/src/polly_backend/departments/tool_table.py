@@ -19,8 +19,9 @@ Run = Callable[["DepartmentService", str, dict], Awaitable[Any]]
 @dataclass(frozen=True)
 class Tool:
     name: str
-    # "lead" (team Leads), "resident" (a department's residents) or "staff" (any agent, while a
-    # studio that makes designs is on the island).
+    # "lead" (team Leads), "resident" (a department's residents, when their kind lists it),
+    # "studio" (every resident, whatever its kind lists) or "staff" (any agent, while a studio that
+    # makes designs is on the island).
     who: str
     description: str
     schema: dict

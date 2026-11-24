@@ -158,7 +158,6 @@ final class NativeBridge: CompanionFeature {
     /// reaches the executor, whatever the backend sent.
     private func run(op: String, message: [String: Any]) async -> [String: Any] {
         let app = message["app"] as? String ?? ""
-        let target = message["target"] as? String ?? ""
         let args = message["args"] as? [String: Any] ?? [:]
         guard op == "snapshot" else {
             guard computerUse() else { return ["ok": false, "error": "computer-use-off"] }

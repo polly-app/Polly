@@ -126,7 +126,7 @@ function FloorAgents({ layout, shown }: { layout: FloorLayout; shown: boolean })
   // An agent called up to the CEO's desk is not at its own desk until it is back.
   const away = useAway();
   const here = useMemo(() => roster.filter((a) => agentLevel(desks, a.id) === level && !away.has(a.id)), [roster, desks, level, away]);
-  const avatars = useMemo(() => assignAgentAvatars(roster.map((a) => a.id), user.avatar, agentSalt), [roster, user.avatar, agentSalt]);
+  const avatars = useMemo(() => assignAgentAvatars(roster.map((a) => ({ id: a.id, name: a.name })), user.avatar, agentSalt), [roster, user.avatar, agentSalt]);
 
   // One brain per agent for as long as the agent stays on this floor at the same desk.
   const claims = useMemo(() => createClaims(), [layout]);
@@ -193,7 +193,7 @@ function FloorAgents({ layout, shown }: { layout: FloorLayout; shown: boolean })
 /** The receptionist: behind the desk, facing the doors, waving when the player comes close. */
 function Receptionist({ shown }: { shown: boolean }) {
   const { user, agentSalt } = useCharacterState();
-  const avatar = useMemo(() => assignAgentAvatars([...rosterStore.get().map((a) => a.id), "reception"], user.avatar, agentSalt).get("reception")!, [user.avatar, agentSalt]);
+  const avatar = useMemo(() => assignAgentAvatars([...rosterStore.get().map((a) => ({ id: a.id, name: a.name })), "reception"], user.avatar, agentSalt).get("reception")!, [user.avatar, agentSalt]);
   const [clip, setClip] = useState<AgentClip | "wave">("idle");
   const greeted = useRef(false);
   const since = useRef(0);
