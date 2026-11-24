@@ -8,6 +8,9 @@ routes, events or storage.
 """
 
 import asyncio
+import base64
+import binascii
+import hashlib
 import json
 import os
 from collections import deque
@@ -26,11 +29,23 @@ from .models import (
     ApprovalOption,
     ConfigChoice,
     ConfigOption,
+    FileDiff,
+    ImageRef,
+    Location,
     Message,
+    PlanEntry,
     new_id,
 )
 
 DETAIL_LIMIT = 4000
+# The structured parts of a step the chat draws (a diff's sides, a command's output, a tool's
+# input) are clipped on their own, with a flag, so a long one says it was cut.
+DIFF_LIMIT = 24000
+OUTPUT_LIMIT = 24000
+INPUT_LIMIT = 8000
+# Images the agent shows are saved to disk up to this size; bigger ones are left out.
+IMAGE_LIMIT = 8 * 1024 * 1024
+IMAGE_TYPES = {"image/png": "png", "image/jpeg": "jpg", "image/gif": "gif", "image/webp": "webp"}
 START_TIMEOUT = 90.0
 # A harness with session modes but no "mode" config option gets this one, set through `session/set_mode`.
 MODE_OPTION = "__mode"
@@ -140,6 +155,49 @@ def _clip(text: str) -> str:
     return text if len(text) <= DETAIL_LIMIT else text[:DETAIL_LIMIT] + "\n…"
 
 
+def _cut(text: str, limit: int) -> tuple[str, bool]:
+    """`text` up to `limit` characters, and whether it was cut."""
+    return (text, False) if len(text) <= limit else (text[:limit], True)
+
+
+def _input_of(raw: Any) -> Any:
+    """A tool's raw input as plain JSON, or None when it is missing or too big to keep."""
+    if raw is None:
+        return None
+    try:
+        text = json.dumps(raw, default=str)
+    except (TypeError, ValueError):
+        return None
+    if len(text) > INPUT_LIMIT:
+        return None
+    return json.loads(text)
+
+
+def save_image(folder: Path, content: Any) -> ImageRef | None:
+    """Writes an ACP image block to `folder`, named by its content, and returns where it is.
+    None for an image of an unknown type, one too big, or bad data."""
+    mime = getattr(content, "mime_type", "") or ""
+    ext = IMAGE_TYPES.get(mime)
+    data = getattr(content, "data", None)
+    if ext is None or not isinstance(data, str) or not data:
+        return None
+    try:
+        raw = base64.b64decode(data, validate=True)
+    except (binascii.Error, ValueError):
+        return None
+    if not raw or len(raw) > IMAGE_LIMIT:
+        return None
+    name = f"{hashlib.sha256(raw).hexdigest()[:24]}.{ext}"
+    try:
+        folder.mkdir(parents=True, exist_ok=True)
+        path = folder / name
+        if not path.exists():
+            path.write_bytes(raw)
+    except OSError:
+        return None
+    return ImageRef(name=name, mime=mime)
+
+
 def _read_options(config_options: Any, modes: Any) -> list[ConfigOption]:
     """ACP's session config options as Polly's, plus the session modes as one more option when
     the harness offers modes but no mode option of its own."""
@@ -189,7 +247,10 @@ class AcpSession:
         env: dict[str, str | None] | None = None,
         choices: dict[str, str] | None = None,
         stamp: str = "",
+        images_dir: Path | None = None,
     ) -> None:
+        # Where images the agent shows are saved; None leaves them out.
+        self.images_dir = images_dir
         self.mcp_servers = mcp_servers or []
         # The user's saved choices for this agent, by option id, applied once the session exists.
         self.wanted = dict(wanted or {})
@@ -445,13 +506,20 @@ class AcpSession:
 
     async def session_update(self, session_id: str, update: Any, **kwargs: Any) -> None:
         if isinstance(update, schema.AgentMessageChunk):
+            image = (
+                save_image(self.images_dir, update.content)
+                if self.images_dir is not None and getattr(update.content, "type", "") == "image"
+                else None
+            )
             piece = _text_of(update.content)
-            if not piece:
+            if not piece and image is None:
                 return
             self._close_thought()
             if self._message is None:
                 self._message = Message(id=new_id("msg"), role="agent", text="", streaming=True)
             self._message.text += piece
+            if image is not None and all(i.name != image.name for i in self._message.images):
+                self._message.images.append(image)
             self.turn_output += 1
             self.sink.message(self._message)
         elif isinstance(update, schema.AgentThoughtChunk):
@@ -477,6 +545,10 @@ class AcpSession:
                     title="Plan",
                     status="done" if done else "running",
                     detail="\n".join(f"{marks.get(e.status, '[ ]')} {e.content}" for e in entries),
+                    entries=[
+                        PlanEntry(content=e.content, status=e.status or "pending", priority=e.priority or "medium")
+                        for e in entries
+                    ],
                 )
             )
         elif isinstance(update, schema.ConfigOptionUpdate):
@@ -515,28 +587,43 @@ class AcpSession:
         files = list(activity.files)
         writes = kind in _WRITING_KINDS
         texts: list[str] = []
+        diffs: list[FileDiff] = []
         for item in update.content or []:
             if isinstance(item, schema.FileEditToolCallContent):
                 files.append(item.path)
                 added, removed = _lines(item.new_text), _lines(item.old_text)
                 texts.append(f"{item.path}: +{added} −{removed} lines" if item.old_text else f"{item.path}: new, {added} lines")
+                new, cut_new = _cut(item.new_text or "", DIFF_LIMIT)
+                old, cut_old = _cut(item.old_text, DIFF_LIMIT) if item.old_text is not None else (None, False)
+                diffs.append(FileDiff(path=item.path, old=old, new=new, truncated=cut_new or cut_old))
             elif isinstance(item, schema.ContentToolCallContent):
                 texts.append(_unfence(_text_of(item.content)))
+        if diffs:
+            activity.diffs = diffs
         if writes:
             files += [loc.path for loc in update.locations or []]
+        if update.locations:
+            activity.locations = [Location(path=loc.path, line=loc.line) for loc in update.locations]
         activity.files = list(dict.fromkeys(files))
         texts = [t for t in texts if t]
         if not texts:
             out = _raw_text(getattr(update, "raw_output", None))
             if out:
                 texts.append(out)
+        raw_input = getattr(update, "raw_input", None)
+        if raw_input is not None:
+            activity.input = _input_of(raw_input)
         # A shell step leads with its command; the raw input comes with the start only.
-        command = _command_of(getattr(update, "raw_input", None)) if kind == "execute" else ""
+        command = _command_of(raw_input) if kind == "execute" else ""
         if command:
             self._commands[update.tool_call_id] = command
         command = self._commands.get(update.tool_call_id, "")
+        if command:
+            activity.command = command
         if texts:
             activity.detail = _clip("\n".join([f"$ {command}", *texts] if command else texts))
+            if kind == "execute" or command:
+                activity.output, activity.truncated = _cut("\n".join(texts), OUTPUT_LIMIT)
         elif command and not activity.detail:
             activity.detail = f"$ {command}"
         self.turn_output += 1

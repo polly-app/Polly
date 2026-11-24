@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Activity } from "../../../agents/types";
-import { blocks, type ChatItem, elapsed, latestPlan, stepsLabel, unanswered } from "../chatModel";
+import { blocks, latestPlan, toAgUi } from "../agui";
+import { type ChatItem, clock, elapsed, stepsLabel, unanswered } from "../chatModel";
 
 const msg = (id: string, role: "user" | "agent", text: string, ts: number, streaming = false): ChatItem => ({
   kind: "message",
@@ -24,7 +25,7 @@ describe("chat blocks", () => {
     ]);
     expect(out.map((b) => b.kind)).toEqual(["user", "steps", "reply"]);
     const steps = out[1];
-    expect(steps.kind === "steps" && steps.steps.map((s) => s.id)).toEqual(["a", "b"]);
+    expect(steps.kind === "steps" && steps.steps.map((s) => s.activity.id)).toEqual(["a", "b"]);
     expect(steps.kind === "steps" && steps.running).toBe(true);
   });
 
@@ -41,7 +42,7 @@ describe("chat blocks", () => {
     const ids = (display: { steps: boolean; thinking: boolean }) =>
       blocks(items, display)
         .filter((b) => b.kind === "steps")
-        .map((b) => (b.kind === "steps" ? b.steps.map((s) => s.id) : []));
+        .map((b) => (b.kind === "steps" ? b.steps.map((s) => s.activity.id) : []));
     expect(ids({ steps: true, thinking: true })).toEqual([["think", "a", "bad"], ["live", "thinking"]]);
     expect(ids({ steps: true, thinking: false })).toEqual([["a", "bad"], ["live", "thinking"]]);
     expect(ids({ steps: false, thinking: true })).toEqual([["bad"], ["live", "thinking"]]);
@@ -68,19 +69,23 @@ describe("chat blocks", () => {
 });
 
 describe("plan", () => {
-  it("parses the newest plan's checklist", () => {
-    const plan = latestPlan([act("p1", 1, { kind: "plan", detail: "[ ] old" }), act("p2", 2, { kind: "plan", detail: "[x] read\n[~] write\n[ ] check" })]);
+  it("reads the newest plan's checklist", () => {
+    const plan = latestPlan(toAgUi([act("p1", 1, { kind: "plan", detail: "[ ] old" }), act("p2", 2, { kind: "plan", detail: "[x] read\n[~] write\n[ ] check" })]).messages);
     expect(plan).toEqual({
       entries: [
-        { text: "read", state: "done" },
-        { text: "write", state: "active" },
-        { text: "check", state: "todo" },
+        { content: "read", status: "completed", priority: "medium" },
+        { content: "write", status: "in_progress", priority: "medium" },
+        { content: "check", status: "pending", priority: "medium" },
       ],
       done: 1,
     });
   });
+  it("prefers the entries ACP sent, with their priority", () => {
+    const entries = [{ content: "ship", status: "pending", priority: "high" }];
+    expect(latestPlan(toAgUi([act("p", 1, { kind: "plan", detail: "[ ] ship", entries })]).messages)?.entries).toEqual(entries);
+  });
   it("is null without a plan", () => {
-    expect(latestPlan([msg("u", "user", "hi", 1)])).toBeNull();
+    expect(latestPlan(toAgUi([msg("u", "user", "hi", 1)]).messages)).toBeNull();
   });
 });
 
@@ -89,5 +94,14 @@ describe("elapsed", () => {
     expect(elapsed(8_400)).toBe("8s");
     expect(elapsed(65_000)).toBe("1m 05s");
     expect(elapsed(3_720_000)).toBe("1h 02m");
+  });
+});
+
+describe("clock", () => {
+  it("reads the backend's seconds and the page's milliseconds alike", () => {
+    const now = new Date(2026, 10, 24, 15, 0).getTime();
+    const at = new Date(2026, 10, 24, 13, 5).getTime();
+    expect(clock(at / 1000, now)).toBe(clock(at, now));
+    expect(clock(at / 1000, now)).not.toMatch(/^[A-Z][a-z]{2} /);
   });
 });

@@ -68,9 +68,13 @@ export type NewAgent = {
 
 export type AgentPatch = Partial<Pick<AgentRecord, "name" | "appearance" | "instructions" | "role" | "teamId" | "desk" | "harness" | "folder">>;
 
-export type ChatMessage = { id: string; role: "user" | "agent"; text: string; streaming: boolean; ts: number };
+/** An image the agent showed, served by `GET /agents/{id}/images/{name}`. */
+export type ImageRef = { name: string; mime: string };
 
-export type ActivityKind = "tool" | "plan" | "thought" | "file";
+export type ChatMessage = { id: string; role: "user" | "agent"; text: string; streaming: boolean; ts: number; images?: ImageRef[] };
+
+/** `card`: a table, chart, choice or form the agent put in the chat with the `polly-ui` tools. */
+export type ActivityKind = "tool" | "plan" | "thought" | "file" | "card";
 export type ActivityStatus = "pending" | "running" | "done" | "failed";
 export type Activity = {
   id: string;
@@ -82,7 +86,34 @@ export type Activity = {
   ts: number;
   /** For a tool step: the kind of tool, as the harness says (read, edit, search, execute...), or "". */
   tool?: string;
+  /** An edit step's files, both sides (`old` null for a new file), clipped (`truncated`). */
+  diffs?: FileDiff[];
+  /** A shell step's command and what it printed (`truncated` when the output was cut). */
+  command?: string;
+  output?: string;
+  truncated?: boolean;
+  /** Where a read or search step looked. */
+  locations?: { path: string; line: number | null }[];
+  /** The tool's raw input, when the harness sent it. */
+  input?: unknown;
+  /** A plan's entries, as ACP gives them. */
+  entries?: PlanItem[];
+  /** A `card` step's card. */
+  card?: Card | null;
 };
+
+export type FileDiff = { path: string; old: string | null; new: string; truncated: boolean };
+export type PlanItem = { content: string; status: "pending" | "in_progress" | "completed" | string; priority: "high" | "medium" | "low" | string };
+
+/** What the `polly-ui` tools put in the chat (backend `ui/cards.py`). Asks carry an `askId` and,
+ *  once answered, the `answer`. */
+export type Card =
+  | { type: "table"; title: string; note: string; columns: string[]; rows: (string | number | boolean | null)[][] }
+  | { type: "chart"; chart: "bar" | "line" | "donut"; title: string; note: string; labels: string[]; series: { name: string; values: number[] }[]; unit: string }
+  | { type: "choice"; title: string; note: string; options: string[]; multiple: boolean; askId?: string; answer: string | string[] | null }
+  | { type: "form"; title: string; note: string; fields: FormField[]; submit: string; askId?: string; answer: Record<string, string | number | boolean> | string | null };
+
+export type FormField = { label: string; type: "text" | "longtext" | "number" | "select" | "toggle"; required: boolean; options?: string[]; default?: string | number | boolean };
 
 export type ApprovalOption = { id: string; label: string; kind: string };
 export type Approval = { id: string; agentId: string; title: string; detail: string; options: ApprovalOption[]; ts: number };

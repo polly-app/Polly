@@ -127,6 +127,11 @@ export function createBackendSource(config: BackendConfig): HubSource {
     voiceSettings: () => call<VoiceSettings>("GET", "/settings/voice"),
     saveVoiceSettings: (update) => call<VoiceSettings>("PUT", "/settings/voice", update),
     request: (method, path, body) => call(method, path, body),
+    file: async (path) => {
+      const r = await fetch(config.url + path, { headers: { Authorization: `Bearer ${config.token}` } });
+      if (!r.ok) throw new Error(`GET ${path}: ${r.status}`);
+      return r.blob();
+    },
     voiceUrl: (id) => `${config.url.replace(/^http/, "ws")}/voice?token=${encodeURIComponent(config.token)}&agentId=${encodeURIComponent(id)}`,
   };
 }

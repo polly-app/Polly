@@ -2,7 +2,7 @@
 // what came after it), for the newest change in that turn, after the last thing said or done
 // before it. With no times (the demo's plain messages), the newest change goes at the end. Pure.
 
-import type { Block } from "../hub/chat/chatModel";
+import type { ChatBlock as Block } from "../hub/chat/agui";
 import type { SpaceMeta } from "./types";
 
 export type SpaceCardBlock = {
@@ -20,7 +20,7 @@ export type SpaceCardBlock = {
 /** Both units in use (seconds from the backend, milliseconds in the page) as milliseconds. */
 const ms = (t: number) => (t > 1e12 ? t : t * 1000);
 
-const timeOf = (b: Block): number => (b.kind === "steps" ? ms(b.steps[b.steps.length - 1]?.ts ?? 0) : ms(b.ts));
+const timeOf = (b: Block): number => (b.kind === "steps" ? ms(b.steps[b.steps.length - 1]?.activity.ts ?? 0) : b.kind === "card" ? ms(b.step.activity.ts) : ms(b.ts));
 
 type Change = { spaceId: string; title: string; version: number; note: string; at: number };
 

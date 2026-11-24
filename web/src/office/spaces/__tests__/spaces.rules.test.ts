@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { Block } from "../../hub/chat/chatModel";
+import type { ChatBlock as Block } from "../../hub/chat/agui";
 import type { Agent } from "../../hub/contract";
 import type { DeskId } from "../../interior/types";
 import type { Team } from "../../teams/types";
@@ -24,7 +24,7 @@ const meta = (id: string, history: { version: number; at: number; by: string; no
 });
 
 const user = (id: string, ts: number): Block => ({ kind: "user", id, text: "hi", ts });
-const reply = (id: string, ts: number): Block => ({ kind: "reply", id, text: "ok", streaming: false, ts });
+const reply = (id: string, ts: number): Block => ({ kind: "reply", id, text: "ok", streaming: false, ts, images: [] });
 
 describe("space cards in a chat", () => {
   // Messages in milliseconds; the backend's changes in seconds.

@@ -1,137 +1,91 @@
-// A small Markdown reader for agent replies: paragraphs, headings, bullet and numbered lists,
-// fenced code blocks, quotes, inline code, bold, italic and links (shown, not followed: the
-// office page must not navigate). Builds React elements only, never HTML strings.
+// Agent replies as Markdown (GitHub's flavour: tables, task lists, strikethrough, autolinks).
+// Raw HTML in a reply stays text. Links open outside the office page. Code blocks are
+// highlighted and have a copy button.
 
-import { Fragment, type ReactNode } from "react";
+import { type ComponentProps, memo, type ReactNode, useState } from "react";
+import ReactMarkdown, { type Components } from "react-markdown";
+import remarkGfm from "remark-gfm";
+import { highlight } from "./render/highlight";
+import { canOpen, openLink } from "./render/links";
 
-function inline(text: string, key: string): ReactNode[] {
-  const out: ReactNode[] = [];
-  // Code first (its insides are literal), then links, bold, italic.
-  const re = /(`[^`]+`)|(\[[^\]]+\]\([^)\s]+\))|(\*\*[^*]+\*\*)|(\*[^*\s][^*]*\*|_[^_\s][^_]*_)/g;
-  let last = 0;
-  let m: RegExpExecArray | null;
-  let i = 0;
-  while ((m = re.exec(text))) {
-    if (m.index > last) out.push(text.slice(last, m.index));
-    const t = m[0];
-    const k = `${key}-${i++}`;
-    if (m[1]) out.push(<code key={k}>{t.slice(1, -1)}</code>);
-    else if (m[2]) {
-      const label = t.slice(1, t.indexOf("]("));
-      const href = t.slice(t.indexOf("](") + 2, -1);
-      out.push(
-        <span key={k} className="md-link" title={href}>
-          {label}
-        </span>,
-      );
-    } else if (m[3]) out.push(<strong key={k}>{inline(t.slice(2, -2), k)}</strong>);
-    else out.push(<em key={k}>{inline(t.slice(1, -1), k)}</em>);
-    last = m.index + t.length;
-  }
-  if (last < text.length) out.push(text.slice(last));
-  return out;
+function Code({ className, children, ...rest }: ComponentProps<"code">) {
+  const lang = /language-([\w+-]+)/.exec(className ?? "")?.[1];
+  const text = String(children ?? "");
+  const block = !!lang || text.includes("\n");
+  if (!block) return <code {...rest}>{children}</code>;
+  const html = highlight(text.replace(/\n$/, ""), lang);
+  return html !== null ? <code className={`hljs language-${lang}`} dangerouslySetInnerHTML={{ __html: html }} /> : <code>{text.replace(/\n$/, "")}</code>;
 }
 
-type Node =
-  | { kind: "p"; text: string }
-  | { kind: "h"; level: number; text: string }
-  | { kind: "code"; lang: string; text: string }
-  | { kind: "quote"; text: string }
-  | { kind: "ul" | "ol"; items: string[] };
-
-function parse(src: string): Node[] {
-  const lines = src.replace(/\r\n/g, "\n").split("\n");
-  const out: Node[] = [];
-  let para: string[] = [];
-  const flush = () => {
-    if (para.length) out.push({ kind: "p", text: para.join("\n") });
-    para = [];
-  };
-  for (let i = 0; i < lines.length; i++) {
-    const line = lines[i];
-    const fence = /^\s*```(\S*)/.exec(line);
-    if (fence) {
-      flush();
-      const body: string[] = [];
-      i++;
-      while (i < lines.length && !/^\s*```/.test(lines[i])) body.push(lines[i++]);
-      out.push({ kind: "code", lang: fence[1], text: body.join("\n") });
-      continue;
-    }
-    const head = /^(#{1,4})\s+(.*)$/.exec(line);
-    if (head) {
-      flush();
-      out.push({ kind: "h", level: head[1].length, text: head[2] });
-      continue;
-    }
-    const bullet = /^\s*[-*•]\s+(.*)$/.exec(line);
-    const number = /^\s*\d+[.)]\s+(.*)$/.exec(line);
-    if (bullet || number) {
-      flush();
-      const kind = bullet ? "ul" : "ol";
-      const prev = out[out.length - 1];
-      const text = (bullet ?? number)![1];
-      if (prev && prev.kind === kind) prev.items.push(text);
-      else out.push({ kind, items: [text] });
-      continue;
-    }
-    if (/^\s*>\s?/.test(line)) {
-      flush();
-      const text = line.replace(/^\s*>\s?/, "");
-      const prev = out[out.length - 1];
-      if (prev && prev.kind === "quote") prev.text += `\n${text}`;
-      else out.push({ kind: "quote", text });
-      continue;
-    }
-    if (!line.trim()) {
-      flush();
-      continue;
-    }
-    para.push(line);
-  }
-  flush();
-  return out;
-}
-
-export function Markdown({ text }: { text: string }) {
+function Pre({ children }: { children?: ReactNode }) {
+  const [copied, setCopied] = useState(false);
+  const text = textOf(children);
   return (
-    <>
-      {parse(text).map((n, i) => {
-        const k = `b${i}`;
-        switch (n.kind) {
-          case "p":
-            return (
-              <p key={k}>
-                {n.text.split("\n").map((l, j) => (
-                  <Fragment key={j}>
-                    {j > 0 && <br />}
-                    {inline(l, `${k}-${j}`)}
-                  </Fragment>
-                ))}
-              </p>
-            );
-          case "h":
-            return n.level <= 2 ? <h3 key={k}>{inline(n.text, k)}</h3> : <h4 key={k}>{inline(n.text, k)}</h4>;
-          case "code":
-            return (
-              <pre key={k} data-lang={n.lang || undefined}>
-                <code>{n.text}</code>
-              </pre>
-            );
-          case "quote":
-            return <blockquote key={k}>{inline(n.text, k)}</blockquote>;
-          default: {
-            const List = n.kind;
-            return (
-              <List key={k}>
-                {n.items.map((it, j) => (
-                  <li key={j}>{inline(it, `${k}-${j}`)}</li>
-                ))}
-              </List>
-            );
-          }
-        }
-      })}
-    </>
+    <div className="md-pre">
+      <pre>{children}</pre>
+      <button
+        type="button"
+        className="md-copy"
+        tabIndex={-1}
+        aria-label={copied ? "Copied" : "Copy code"}
+        onClick={() => {
+          void navigator.clipboard?.writeText(text.replace(/\n$/, "")).then(() => {
+            setCopied(true);
+            setTimeout(() => setCopied(false), 1400);
+          });
+        }}
+      >
+        {copied ? "Copied" : "Copy"}
+      </button>
+    </div>
   );
 }
+
+/** The plain text of rendered children (a code block's, for copying). */
+function textOf(node: ReactNode): string {
+  if (node === null || node === undefined || typeof node === "boolean") return "";
+  if (typeof node === "string" || typeof node === "number") return String(node);
+  if (Array.isArray(node)) return node.map(textOf).join("");
+  if (typeof node === "object" && "props" in node) return textOf((node.props as { children?: ReactNode }).children);
+  return "";
+}
+
+const COMPONENTS: Components = {
+  a: ({ href, children }) =>
+    canOpen(href) ? (
+      <a
+        className="md-link"
+        href={href}
+        title={href}
+        onClick={(e) => {
+          e.preventDefault();
+          openLink(href);
+        }}
+      >
+        {children}
+      </a>
+    ) : (
+      <span className="md-link is-local" title={href}>
+        {children}
+      </span>
+    ),
+  code: Code,
+  pre: Pre,
+  table: ({ children }) => (
+    <div className="md-table">
+      <table>{children}</table>
+    </div>
+  ),
+  img: ({ alt }) => <span className="ac-dim">{alt ? `[${alt}]` : "[image]"}</span>,
+  input: ({ checked, type }) => (type === "checkbox" ? <input type="checkbox" checked={!!checked} readOnly tabIndex={-1} /> : null),
+};
+
+const PLUGINS = [remarkGfm];
+
+export const Markdown = memo(function Markdown({ text }: { text: string }) {
+  return (
+    <ReactMarkdown remarkPlugins={PLUGINS} components={COMPONENTS} skipHtml>
+      {text}
+    </ReactMarkdown>
+  );
+});

@@ -148,6 +148,12 @@ struct OfficeView: View {
             }
         case "folder.reveal":
             if let path = message.body["path"] as? String { model.revealFolder(path) }
+        case "link.open":
+            // A link in an agent's reply: web and mail links open in the user's browser or mail app.
+            if let raw = message.body["url"] as? String, let url = URL(string: raw),
+               let scheme = url.scheme?.lowercased(), ["http", "https", "mailto"].contains(scheme) {
+                NSWorkspace.shared.open(url)
+            }
         case "office.ready":
             // The page is listening: give it the mode the app last knew, and the keyboard.
             model.sendMode(app.officeMode)

@@ -527,6 +527,7 @@ class AgentManager:
             env=plan.env,
             choices=plan.choices,
             stamp=_session_stamp(plan.stamp, rt.record),
+            images_dir=self.store.images_dir(rt.record.id),
         )
         await session.start()
         rt.session = session
@@ -736,6 +737,7 @@ class AgentManager:
         rt.transcript = Transcript()
         rt.dirty = True
         self._save_transcript(rt)
+        self.store.clear_images(agent_id)
         # A stuck agent's reason was about the old conversation; an offline one's still holds.
         if rt.record.state != "offline":
             self.set_state(rt, "idle", task="")

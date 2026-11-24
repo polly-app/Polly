@@ -44,6 +44,29 @@ function Question({ need, selected }: { need: Approval; selected: boolean }) {
 
 const isComputerAsk = (need: Approval): boolean => need.computerLogin === true;
 
+/** A choice or form an agent asked with a card: one pick answers a single choice right here; a
+ *  form or a pick of several opens in the agent's chat, where the card has its fields. */
+function CardAsk({ need, selected, isChief }: { need: Approval; selected: boolean; isChief: boolean }) {
+  const card = need.card;
+  if (card?.type === "choice" && !card.multiple)
+    return (
+      <div className="hub-options">
+        {card.options.map((o) => (
+          <button key={o} type="button" tabIndex={-1} className="hub-option is-other" onClick={() => void hubStore.resolve(need.id, "answer", JSON.stringify(o))}>
+            {o}
+          </button>
+        ))}
+      </div>
+    );
+  return (
+    <div className="hub-options">
+      <button type="button" tabIndex={-1} className="hub-option is-allow" data-focused={selected || undefined} onClick={() => hubUi.openChat(need.agentId, isChief)}>
+        Answer in the chat
+      </button>
+    </div>
+  );
+}
+
 export function NeedsYouTab() {
   const { data } = useHub();
   const ui = useHubUi();
@@ -80,6 +103,8 @@ export function NeedsYouTab() {
                 <DeptAskBody need={need} selected={selected} optionIndex={ui.optionIndex} />
               ) : isAppAskId(need.id) ? (
                 <AppAskBody need={need} selected={selected} optionIndex={ui.optionIndex} />
+              ) : need.card ? (
+                <CardAsk need={need} selected={selected} isChief={agent?.role === "chief"} />
               ) : need.kind === "question" ? (
                 <Question need={need} selected={selected} />
               ) : (

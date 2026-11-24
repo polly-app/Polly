@@ -100,9 +100,17 @@ class StaffStore:
         )
         _write_json(self.root / "transcripts" / f"{agent_id}.json", kept.model_dump(by_alias=True))
 
+    def images_dir(self, agent_id: str) -> Path:
+        """Where the images an agent showed in its chat are kept."""
+        return self.root / "chat-images" / agent_id
+
+    def clear_images(self, agent_id: str) -> None:
+        shutil.rmtree(self.images_dir(agent_id), ignore_errors=True)
+
     def forget(self, agent_id: str) -> None:
         """Removes a fired agent's conversation. Its workspace stays: the files are the user's."""
         (self.root / "transcripts" / f"{agent_id}.json").unlink(missing_ok=True)
+        self.clear_images(agent_id)
         ws = self.root / "workspaces" / agent_id
         if ws.is_dir() and not any(ws.iterdir()):
             shutil.rmtree(ws, ignore_errors=True)

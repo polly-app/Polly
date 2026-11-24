@@ -7,7 +7,10 @@
 // Below the column: the plan strip ("Plan 2/5"), then one composer whose Send turns into Stop.
 //
 // Steps and timestamps come from the agents store (the backend's ACP stream); with no backend
-// (demo data) the chat shows the plain messages only.
+// (demo data) the chat shows the plain messages only. The conversation is read as AG-UI messages
+// and drawn with CopilotKit's renderer registry (copilot.tsx, render/registry.tsx): an edit opens
+// to its diff, a command to its output, and cards the agent made (tables, charts, choices,
+// forms) stand on their own.
 
 import { type ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { agentStore, useAgentStore, useConversation } from "../../agents/agentStore";
@@ -30,25 +33,47 @@ import { isVaultAskId } from "../../vault/types";
 import { vaultStore } from "../../vault/vaultStore";
 import { KeyGuard, VaultAskBody } from "../../vault/VaultAsk";
 import { useAnswerStyle } from "../../harness/AnswerForm";
-import { type Block, blocks as toBlocks, type ChatItem, clock, elapsed, latestPlan, type Plan, stepsLabel, unanswered } from "./chatModel";
+import { useRenderToolCall } from "@copilotkit/react-core/v2/headless";
+import type { ImageRef } from "../../agents/types";
+import { type ChatBlock, chatBlocks, latestPlan, metaOf, type Plan, type Step, toAgUi } from "./agui";
+import { type ChatItem, clock, elapsed, stepsLabel, toMs, unanswered } from "./chatModel";
+import { ChatKit, useAgentMessages, usePollyAgentReady } from "./copilot";
 import { AgentSettings } from "./AgentSettings";
 import { Markdown } from "./Markdown";
+import { ChoiceCard, FormCard } from "./render/cards";
+import { diffStat } from "./render/steps";
 import { changesBy, withSpaceCards } from "../../spaces/chatCards";
 import { SpaceChatCard } from "../../spaces/SpaceChatCard";
 import { useSpaces } from "../../spaces/spacesStore";
 import { spaceUi } from "../../spaces/spaceUi";
 import "./chat.css";
+import "./render/rich.css";
 
 const SUGGEST_CHIEF = ["What is everyone working on?", "Hire me a researcher", "Plan my week"];
 
+type ChatProps = { agentId: string; onBack?: () => void; actions?: ReactNode; beside?: boolean };
+
 /** `beside`: the user is sitting with the agent (office/talk), so there is nowhere to go to. */
-export function AgentChat({ agentId, onBack, actions, beside = false }: { agentId: string; onBack?: () => void; actions?: ReactNode; beside?: boolean }) {
+export function AgentChat(props: ChatProps) {
+  return (
+    <ChatKit>
+      <ChatGate {...props} />
+    </ChatKit>
+  );
+}
+
+/** The chat once its agent is registered with CopilotKit (before the first paint). */
+function ChatGate(props: ChatProps) {
+  return usePollyAgentReady(props.agentId) ? <ChatView key={props.agentId} {...props} /> : null;
+}
+
+function ChatView({ agentId, onBack, actions, beside = false }: ChatProps) {
   const { data } = useHub();
   const avatarOf = useAgentAvatars();
   const agent = data.agents.find((a) => a.id === agentId);
   const store = useAgentStore();
   const conv = useConversation(agentId);
-  const approvals = data.approvals.filter((a) => a.agentId === agentId);
+  const asked = data.approvals.filter((a) => a.agentId === agentId);
 
   useEffect(() => {
     void hubStore.loadHistory(agentId);
@@ -63,7 +88,16 @@ export function AgentChat({ agentId, onBack, actions, beside = false }: { agentI
     return (data.messages[agentId] ?? []).map((m, i) => ({ kind: "message" as const, ts: i, message: { id: m.id, role: m.role, text: m.text, streaming: !m.done, ts: 0 } }));
   }, [live, conv, data.messages, agentId]);
   const style = useAnswerStyle();
-  const list = useMemo(() => toBlocks(items, { steps: style.steps, thinking: style.thinking }), [items, style.steps, style.thinking]);
+  // The conversation as AG-UI messages, kept in CopilotKit's agent; the blocks come from there.
+  const agUi = useMemo(() => toAgUi(items), [items]);
+  const messages = useAgentMessages(agentId, agUi.messages);
+  const meta = useMemo(() => metaOf(items), [items]);
+  const list = useMemo(() => chatBlocks(messages, agUi.images, meta, { steps: style.steps, thinking: style.thinking }), [messages, agUi.images, meta, style.steps, style.thinking]);
+  // A choice or form the agent asked shows as its card in the chat, not again below.
+  const approvals = useMemo(() => {
+    const inChat = new Set(list.flatMap((b) => (b.kind === "card" && b.step.activity.card && "askId" in b.step.activity.card ? [b.step.activity.card.askId] : [])));
+    return asked.filter((a) => !(a.card && inChat.has(a.id)));
+  }, [asked, list]);
   // The agent's changes to its space (and its team's) as cards where they happened.
   const { spaces } = useSpaces();
   const teamId = agent?.teamId ?? null;
@@ -71,14 +105,14 @@ export function AgentChat({ agentId, onBack, actions, beside = false }: { agentI
     const mine = [spaces[agentId], teamId ? spaces[teamId] : undefined].filter((s) => s !== undefined);
     return withSpaceCards(list, changesBy(agentId, mine), live);
   }, [list, spaces, agentId, teamId, live]);
-  const plan = useMemo(() => latestPlan(items), [items]);
+  const plan = useMemo(() => latestPlan(messages), [messages]);
 
   const busy = agent?.state === "working";
   // When the current piece of work started: your last message, or when the agent turned busy.
   const busySince = useRef<number | null>(null);
   if (busy && busySince.current === null) {
     const lastUser = [...list].reverse().find((b) => b.kind === "user");
-    busySince.current = lastUser && lastUser.kind === "user" && lastUser.ts > 1e12 ? lastUser.ts : Date.now();
+    busySince.current = lastUser && lastUser.kind === "user" && lastUser.ts > 0 ? Math.min(toMs(lastUser.ts), Date.now()) : Date.now();
   }
   if (!busy) busySince.current = null;
 
@@ -169,7 +203,7 @@ export function AgentChat({ agentId, onBack, actions, beside = false }: { agentI
                     {agent.name}
                   </span>
                 )}
-                {b.kind === "space" ? <SpaceChatCard card={b} /> : <BlockView block={b} live={live} />}
+                {b.kind === "space" ? <SpaceChatCard card={b} /> : b.kind === "card" ? <CardView step={b.step} /> : <BlockView block={b} live={live} agentId={agentId} />}
               </div>
             ))
           )}
@@ -239,7 +273,7 @@ function runningStep(items: readonly ChatItem[]): string {
 
 // --- Blocks ------------------------------------------------------------------------------------
 
-function BlockView({ block, live }: { block: Block; live: boolean }) {
+function BlockView({ block, live, agentId }: { block: Exclude<ChatBlock, { kind: "card" }>; live: boolean; agentId: string }) {
   if (block.kind === "user" && block.schedule) return <ScheduleMessage schedule={block.schedule} text={block.text} time={live ? clock(block.ts) : null} />;
   if (block.kind === "user") {
     return (
@@ -249,15 +283,22 @@ function BlockView({ block, live }: { block: Block; live: boolean }) {
       </div>
     );
   }
-  if (block.kind === "reply") return <Reply text={block.text} streaming={block.streaming} ts={live ? block.ts : null} />;
+  if (block.kind === "reply") return <Reply text={block.text} streaming={block.streaming} ts={live ? block.ts : null} images={block.images} agentId={agentId} />;
   return <Steps block={block} />;
 }
 
-function Reply({ text, streaming, ts }: { text: string; streaming: boolean; ts: number | null }) {
+function Reply({ text, streaming, ts, images, agentId }: { text: string; streaming: boolean; ts: number | null; images: ImageRef[]; agentId: string }) {
   const [copied, setCopied] = useState(false);
   return (
     <div className="ac-reply" data-streaming={streaming || undefined}>
-      <div className="ac-md">{text ? <Markdown text={text} /> : <p className="ac-dim">…</p>}</div>
+      {(text || images.length === 0) && <div className="ac-md">{text ? <Markdown text={text} /> : <p className="ac-dim">…</p>}</div>}
+      {images.length > 0 && (
+        <div className="ac-images">
+          {images.map((img) => (
+            <ChatImage key={img.name} agentId={agentId} image={img} />
+          ))}
+        </div>
+      )}
       {!streaming && text && (
         <div className="ac-reply-tools">
           <button
@@ -283,7 +324,44 @@ function Reply({ text, streaming, ts }: { text: string; streaming: boolean; ts: 
   );
 }
 
-function Steps({ block }: { block: Extract<Block, { kind: "steps" }> }) {
+/** An image the agent showed, fetched with the backend's token; opens full size on click. */
+function ChatImage({ agentId, image }: { agentId: string; image: ImageRef }) {
+  const [url, setUrl] = useState<string | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [big, setBig] = useState(false);
+  useEffect(() => {
+    let made: string | null = null;
+    let gone = false;
+    hubStore
+      .file(`/agents/${encodeURIComponent(agentId)}/images/${encodeURIComponent(image.name)}`)
+      .then((blob) => {
+        if (gone) return;
+        made = URL.createObjectURL(blob);
+        setUrl(made);
+      })
+      .catch(() => !gone && setFailed(true));
+    return () => {
+      gone = true;
+      if (made) URL.revokeObjectURL(made);
+    };
+  }, [agentId, image.name]);
+  if (failed) return <span className="ac-image is-missing">The image could not be loaded.</span>;
+  if (!url) return <span className="ac-image is-loading" aria-label="Loading image" />;
+  return (
+    <>
+      <button type="button" className="ac-image" tabIndex={-1} onClick={() => setBig(true)} aria-label="Open image">
+        <img src={url} alt="" />
+      </button>
+      {big && (
+        <div className="ac-lightbox" role="dialog" aria-label="Image" onClick={() => setBig(false)}>
+          <img src={url} alt="" />
+        </div>
+      )}
+    </>
+  );
+}
+
+function Steps({ block }: { block: Extract<ChatBlock, { kind: "steps" }> }) {
   // Open while it runs; folded once done, unless opened by hand.
   const [open, setOpen] = useState<boolean | null>(null);
   const shown = open ?? block.running;
@@ -298,7 +376,7 @@ function Steps({ block }: { block: Extract<Block, { kind: "steps" }> }) {
       {shown && (
         <div className="ac-steps-list">
           {block.steps.map((s) => (
-            <StepRow key={s.id} step={s} />
+            <StepRow key={s.activity.id} step={s} />
           ))}
         </div>
       )}
@@ -306,35 +384,56 @@ function Steps({ block }: { block: Extract<Block, { kind: "steps" }> }) {
   );
 }
 
-function StepRow({ step }: { step: Activity }) {
+/** True when an opened step has something to show. */
+const hasBody = (a: Activity): boolean => !!(a.detail.trim() || a.diffs?.length || a.output || a.command || a.locations?.length);
+
+function StepRow({ step }: { step: Step }) {
   const [open, setOpen] = useState(false);
-  const detail = step.detail.trim();
-  const title = step.kind === "thought" ? (step.status === "done" ? "Thought" : "Thinking") : step.title;
+  const render = useRenderToolCall();
+  const a = step.activity;
+  const detail = a.detail.trim();
+  const title = a.kind === "thought" ? (a.status === "done" ? "Thought" : "Thinking") : a.title;
+  const stat = diffStat(a);
+  const body = hasBody(a);
   const head = (
     <>
-      <StatusIcon status={step.status} kind={step.kind} tool={step.tool} />
+      <StatusIcon status={a.status} kind={a.kind} tool={a.tool} />
       <span className="ac-step-title">{title}</span>
-      {step.kind === "thought" && detail && <span className="ac-step-peek">{detail.split("\n")[0]}</span>}
-      {detail && <Chevron open={open} />}
+      {stat && (
+        <span className="ac-step-stat">
+          <b className="is-add">+{stat.added}</b> <b className="is-del">−{stat.removed}</b>
+        </span>
+      )}
+      {a.kind === "thought" && detail && <span className="ac-step-peek">{detail.split("\n")[0]}</span>}
+      {body && <Chevron open={open} />}
     </>
   );
   return (
-    <div className="ac-step" data-status={step.status} data-kind={step.kind}>
-      {detail ? (
+    <div className="ac-step" data-status={a.status} data-kind={a.kind}>
+      {body ? (
         <button type="button" className="ac-step-head" tabIndex={-1} onClick={() => setOpen(!open)} aria-expanded={open}>
           {head}
         </button>
       ) : (
         <div className="ac-step-head">{head}</div>
       )}
-      {open && detail && <pre className="ac-step-detail">{detail}</pre>}
+      {open && body && <div className="ac-step-body">{render({ toolCall: step.call, toolMessage: step.result })}</div>}
     </div>
   );
+}
+
+/** A card the agent put in the chat, drawn by its renderer. */
+function CardView({ step }: { step: Step }) {
+  const render = useRenderToolCall();
+  return <div className="ac-card-wrap">{render({ toolCall: step.call, toolMessage: step.result })}</div>;
 }
 
 // --- Asks --------------------------------------------------------------------------------------
 
 function Ask({ approval }: { approval: Approval }) {
+  // A choice or form whose card is not in this chat (an older conversation): the card itself.
+  if (approval.card?.type === "choice") return <ChoiceCard card={{ ...approval.card, askId: approval.id }} />;
+  if (approval.card?.type === "form") return <FormCard card={{ ...approval.card, askId: approval.id }} />;
   if (isVaultAskId(approval.id))
     return (
       <div className="ac-ask" role="group" aria-label="Key request">
@@ -397,7 +496,7 @@ function PlainAsk({ approval }: { approval: Approval }) {
 function PlanStrip({ plan }: { plan: Plan }) {
   const [open, setOpen] = useState(false);
   const total = plan.entries.length;
-  const now = plan.entries.find((e) => e.state === "active") ?? plan.entries.find((e) => e.state === "todo");
+  const now = plan.entries.find((e) => e.status === "in_progress") ?? plan.entries.find((e) => e.status !== "completed");
   return (
     <div className="ac-plan" data-open={open || undefined}>
       <button type="button" className="ac-plan-head" tabIndex={-1} onClick={() => setOpen(!open)} aria-expanded={open}>
@@ -407,19 +506,23 @@ function PlanStrip({ plan }: { plan: Plan }) {
         <span className="ac-plan-bar" aria-hidden>
           <span style={{ width: `${(plan.done / total) * 100}%` }} />
         </span>
-        <span className="ac-plan-now">{plan.done === total ? "All done" : now?.text}</span>
+        <span className="ac-plan-now">{plan.done === total ? "All done" : now?.content}</span>
         <Chevron open={open} up />
       </button>
       {open && (
         <ol className="ac-plan-list">
-          {plan.entries.map((e, i) => (
-            <li key={i} data-state={e.state}>
-              <span className="ac-plan-mark" aria-hidden>
-                {e.state === "done" ? <Glyph d="M5 12l4 4 10-10" /> : e.state === "active" ? <Spinner /> : null}
-              </span>
-              {e.text}
-            </li>
-          ))}
+          {plan.entries.map((e, i) => {
+            const state = e.status === "completed" ? "done" : e.status === "in_progress" ? "active" : "todo";
+            return (
+              <li key={i} data-state={state}>
+                <span className="ac-plan-mark" aria-hidden>
+                  {state === "done" ? <Glyph d="M5 12l4 4 10-10" /> : state === "active" ? <Spinner /> : null}
+                </span>
+                {e.content}
+                {e.priority === "high" && state !== "done" && <span className="ac-plan-high">High</span>}
+              </li>
+            );
+          })}
         </ol>
       )}
     </div>
@@ -710,6 +813,7 @@ const KIND_ICON: Record<Activity["kind"], string> = {
   file: "M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8l-5-5zM14 3v5h5",
   thought: "M12 3a6 6 0 0 0-3.5 10.9V16h7v-2.1A6 6 0 0 0 12 3zM9.5 19h5M10.5 21.5h3",
   plan: "M4 7h16M4 12h16M4 17h10",
+  card: "M4 5h16v14H4zM4 10h16M10 10v9",
 };
 
 /** A tool step's icon by the kind of tool the harness says it is (ACP's tool kinds). */

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { blocks } from "../../hub/chat/chatModel";
+import { blocks } from "../../hub/chat/agui";
 import { scheduleMessage } from "../scheduleHeader";
 
 describe("a schedule's message in the chat", () => {

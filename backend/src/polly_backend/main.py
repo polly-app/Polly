@@ -26,6 +26,7 @@ from .sandboxes import wiring as computers
 from .schedules import wiring as schedules
 from .spaces import wiring as spaces
 from .teams import wiring as teams
+from .ui import wiring as ui
 
 log = logging.getLogger(__name__)
 settings: Settings = load_settings()
@@ -100,6 +101,8 @@ spaces.install(app, require_token, agents, token=settings.token, departments=dep
 meeting_service = meetings.install(app, require_token, agents, token=settings.token)
 # The marketplace: ready-made agents, hired with their apps, schedules and studio seat.
 marketplace.install(app, require_token, agents)
+# Cards in the chat: tables, charts, choices and forms an agent shows the user (polly-ui).
+ui.install(app, require_token, agents, token=settings.token)
 
 
 @app.websocket("/ws")

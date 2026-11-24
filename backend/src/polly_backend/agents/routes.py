@@ -1,6 +1,9 @@
 """The agent routes of the shared contract. `main.py` mounts them behind `require_token`."""
 
+import re
+
 from fastapi import APIRouter, HTTPException, Response, status
+from fastapi.responses import FileResponse
 
 from .manager import AgentManager, BadRequest, Conflict, NotFound
 from .models import (
@@ -16,6 +19,9 @@ from .models import (
     Transcript,
     UpdateAgent,
 )
+
+# Saved image names: a content hash and a known extension (`session.save_image`).
+_IMAGE_NAME = re.compile(r"[0-9a-f]{24}\.(png|jpg|gif|webp)")
 
 
 def build_router(manager: AgentManager) -> APIRouter:
@@ -103,6 +109,16 @@ def build_router(manager: AgentManager) -> APIRouter:
             return manager.transcript(agent_id)
         except NotFound as e:
             raise missing(e) from e
+
+    @router.get("/agents/{agent_id}/images/{name}")
+    def image(agent_id: str, name: str) -> FileResponse:
+        """An image the agent showed in its chat (`Message.images`)."""
+        if agent_id not in manager.agents or not _IMAGE_NAME.fullmatch(name):
+            raise HTTPException(status.HTTP_404_NOT_FOUND, "no such image")
+        path = manager.store.images_dir(agent_id) / name
+        if not path.is_file():
+            raise HTTPException(status.HTTP_404_NOT_FOUND, "no such image")
+        return FileResponse(path, headers={"Cache-Control": "private, max-age=31536000, immutable"})
 
     @router.get("/agents/{agent_id}/messages", response_model_by_alias=True)
     def messages(agent_id: str) -> list[Message]:

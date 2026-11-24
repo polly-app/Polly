@@ -1,4 +1,4 @@
-// The flat screens of the agents feature, as one DOM layer over the office: the chat screen and the
+// The flat screens of the agents feature, as one DOM layer over the office: the desk chat and the
 // hint for the desk tablet nearby. While the chat is open the keyboard and the mouse belong to it:
 // the player does not walk, mouse look is released, and Esc closes it.
 
@@ -6,7 +6,7 @@ import { useEffect } from "react";
 import { armMouseLook, exploreInput, onShortcut, releaseMouse } from "../explore/input";
 import { useTheme } from "../interior/themeStore";
 import { agentStore, useAgentStore } from "./agentStore";
-import { ChatScreen } from "./ChatScreen";
+import { DeskChat } from "./DeskChat";
 import { connectRoster } from "./rosterSync";
 import { useNearTablet } from "./tabletAnchors";
 import { tabletFocus, useTabletFocus } from "./tabletFocus";
@@ -76,7 +76,8 @@ export function AgentsLayer() {
       )}
       {chatOpen && focus.agentId && (
         <div className="chat-screen" data-phase={focus.phase} data-zoom={focus.zoom || undefined}>
-          <ChatScreen agentId={focus.agentId} onClose={() => tabletFocus.close()} active={focus.phase === "open"} />
+          {/* Mounted once the camera is in, so the key that opened it is not typed into the chat. */}
+          {focus.phase === "open" && <DeskChat agentId={focus.agentId} onClose={() => tabletFocus.close()} />}
         </div>
       )}
     </div>

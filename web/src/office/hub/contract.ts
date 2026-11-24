@@ -1,6 +1,7 @@
 // The shared agent contract, as Stage 2 reads it (see the stage2-command-center spec). Stage 1
 // owns the real types under `office/agents/`; when it merges, re-export them from here.
 
+import type { Card } from "../agents/types";
 import type { ScreenChoices, SpaceMeta } from "../spaces/types";
 
 export type AgentRole = "chief" | "lead" | "member";
@@ -66,6 +67,8 @@ export type Approval = {
   computerLogin?: boolean;
   /** The agent asked for a key for the Vault: its name, why, and where it may go. */
   vaultRequest?: { name: string; why: string; hosts: string[] };
+  /** A choice or form card the agent asked with `polly-ui`; answered with its own controls. */
+  card?: Card;
 };
 
 export type ChatMessage = { id: string; agentId: string; role: "user" | "agent"; text: string; done: boolean };
@@ -135,4 +138,6 @@ export type HubSource = {
    * answers the ones the demo needs from memory. Errors carry the backend's own sentence.
    */
   request<T>(method: string, path: string, body?: unknown): Promise<T>;
+  /** A file the backend serves behind the token (an image an agent showed). The fake has none. */
+  file?(path: string): Promise<Blob>;
 };

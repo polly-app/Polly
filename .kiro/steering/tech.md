@@ -4,7 +4,7 @@
 | Part | Tech |
 | --- | --- |
 | `apps/macos` | Swift 6.0, SwiftUI + AppKit, macOS 26.0 deployment target, Xcode 27, XcodeGen, `@Observable` / `@MainActor` state |
-| `web` | TypeScript 7, React 19, Three.js 0.187 via `@react-three/fiber` 9 and `@react-three/drei` 10, Vite 8, vitest 5, `partysocket` 1.3.0, `livekit-client` 2.24.1, pnpm, Node 24 |
+| `web` | TypeScript 7, React 19, Three.js 0.187 via `@react-three/fiber` 9 and `@react-three/drei` 10, Vite 8, vitest 5, `partysocket` 1.3.0, `livekit-client` 2.24.1, the agent chat on `@copilotkit/react-core` 1.90 (headless, its `/v2` API) with `@ag-ui/client` 1.0, `react-markdown` + `remark-gfm` and `highlight.js` (core and a few languages); zod stays on 3.25 so CopilotKit and AG-UI share one `@ag-ui/client`. pnpm, Node 24 |
 | `server` | Cloudflare Worker in TypeScript: PartyServer Durable Objects (SQLite-backed, free Workers plan), wrangler 4, `livekit-server-sdk`, `@cloudflare/vitest-plugin`, pnpm. Details: `#cloudflare-worker`, `#livekit-voice` |
 | `backend` | Python >= 3.13, FastAPI, uvicorn, pydantic-settings, `agent-client-protocol`, `composio`, `daytona<1`, `google-genai`, python-dotenv, uv, hatchling, ruff. Details: `#daytona-sandboxes` |
 | Asset tools | Blender (headless), gltf-transform, Khronos `toktx` for KTX2. Details: `#3d-assets` |
@@ -32,7 +32,8 @@ All routes except `/health` use `require_token`. Each area has its own folder un
 
 | Folder | Job | Routes |
 | --- | --- | --- |
-| `agents/` | The agent engine: ACP sessions, turns, approvals, `agents.json` and transcripts | `/agents`, `/agents/{id}/messages`, `/cancel`, `/transcript`, `/approvals` |
+| `agents/` | The agent engine: ACP sessions, turns, approvals, `agents.json` and transcripts. A step keeps what ACP gave beyond its text: an edit's two sides (`diffs`), a command and its output, locations, the raw input, a plan's entries; each clipped on its own with a `truncated` flag. Images an agent shows are saved under `<data>/chat-images/<id>/` (named by their hash) and listed on the message | `/agents`, `/agents/{id}/messages`, `/cancel`, `/transcript`, `/images/{name}`, `/approvals` |
+| `ui/` | Cards in the chat: the `polly-ui` tools (`ui_table`, `ui_chart`, `ui_choice`, `ui_form`; no ask), checked in `cards.py` and put in the agent's conversation as a `card` step. A choice or form is also an approval of kind `question` with its `card` (Needs you, the chat); the answer goes back to the agent as the user's next message, so no harness waits on a tool call | `/ui-tools`, `/ui-tools/{name}`, answers through `/approvals/{id}` |
 | `chief/` | Chief of Staff, its tools, the voice layer | `/voice` (WS), `/settings/voice` |
 | `teams/` | Team proposals, floors, goals | `/teams/...` (snapshot, proposals, tools) |
 | `sandboxes/` | Agent computers on Daytona | `/computers`, `/agents/{id}/computer/...`, `/computer/stream` (WS), `/computer/tools`, `/settings/daytona` |

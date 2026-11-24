@@ -123,6 +123,11 @@ export const hubStore = {
     if (!source) return Promise.reject(new Error("Not connected yet."));
     return source.request<T>(method, path, body);
   },
+  /** A file the backend serves behind the token; rejects when the source has none. */
+  file(path: string): Promise<Blob> {
+    if (!source?.file) return Promise.reject(new Error("No backend."));
+    return source.file(path);
+  },
   /** Loads an agent's chat history once. */
   async loadHistory(agentId: string): Promise<void> {
     if (!source || loaded.has(agentId)) return;

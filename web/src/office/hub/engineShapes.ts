@@ -1,6 +1,7 @@
 // Pure: no React, no network, no bridge.
 
 import { readScreens, readSpaceMeta } from "../spaces/wire";
+import type { Card } from "../agents/types";
 import type { Approval, ApprovalOption, ChatMessage, HubEvent } from "./contract";
 
 // The agent engine's wire shapes, read into the tablet's own. Each reader accepts both, so the
@@ -22,7 +23,15 @@ export function readApproval(a: Wire): Approval {
     createdAt: typeof a.createdAt === "number" ? a.createdAt : typeof a.ts === "number" ? a.ts : 0,
     ...(a.computerLogin === true ? { computerLogin: true } : {}),
     ...(readVaultRequest(a.vaultRequest) ? { vaultRequest: readVaultRequest(a.vaultRequest)! } : {}),
+    ...(isAskCard(a.card) ? { card: a.card } : {}),
   };
+}
+
+/** A choice or form card an agent asked with (backend `ui/cards.py`); anything else is left out. */
+function isAskCard(v: unknown): v is Card {
+  if (!v || typeof v !== "object") return false;
+  const c = v as Wire;
+  return (c.type === "choice" && Array.isArray(c.options)) || (c.type === "form" && Array.isArray(c.fields));
 }
 
 function readVaultRequest(v: unknown): Approval["vaultRequest"] | null {

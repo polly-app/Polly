@@ -50,6 +50,9 @@ class Mcp:
         return text if result.get("isError") else json.loads(text)
 
 
+# A 1x1 PNG.
+PIXEL = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=="
+
 MODELS = {"Fast": [("swift-1", "Swift 1")], "Deep": [("sage-2", "Sage 2"), ("sage-3", "Sage 3")]}
 EFFORTS = ["low", "medium", "high"]
 
@@ -179,6 +182,52 @@ class FakeAgent(acp.Agent):
                 update=schema.AgentMessageChunk(
                     session_update="agent_message_chunk",
                     content=schema.ResourceContentBlock(type="resource_link", uri="file:///tmp/notes.md", name="notes.md"),
+                ),
+            )
+        elif said == "rich":
+            # What the chat draws as more than a line: a plan with priorities, a command with its
+            # output, an edit's two sides, a read with a location, and an image in the reply.
+            await self.conn.session_update(
+                session_id=session_id,
+                update=schema.AgentPlanUpdate(
+                    session_update="plan",
+                    entries=[
+                        schema.PlanEntry(content="Read the notes", priority="high", status="completed"),
+                        schema.PlanEntry(content="Fix the list", priority="low", status="in_progress"),
+                    ],
+                ),
+            )
+            await self.conn.session_update(
+                session_id=session_id,
+                update=schema.ToolCallStart(
+                    session_update="tool_call", tool_call_id="r1", title="", kind="execute", status="completed",
+                    raw_input={"command": "pytest -q"},
+                    content=[schema.ContentToolCallContent(type="content", content=schema.TextContentBlock(type="text", text="```\n3 passed\n```"))],
+                ),
+            )
+            await self.conn.session_update(
+                session_id=session_id,
+                update=schema.ToolCallStart(
+                    session_update="tool_call", tool_call_id="r2", title="Edit list.md", kind="edit", status="completed",
+                    content=[
+                        schema.FileEditToolCallContent(type="diff", path="/tmp/list.md", old_text="a\nb", new_text="a\nB\nc"),
+                        schema.FileEditToolCallContent(type="diff", path="/tmp/new.md", old_text=None, new_text="x" * 30000),
+                    ],
+                ),
+            )
+            await self.conn.session_update(
+                session_id=session_id,
+                update=schema.ToolCallStart(
+                    session_update="tool_call", tool_call_id="r3", title="Read notes.md", kind="read", status="completed",
+                    locations=[schema.ToolCallLocation(path="/tmp/notes.md", line=12)],
+                ),
+            )
+            await self._say(session_id, "Here is the chart:")
+            await self.conn.session_update(
+                session_id=session_id,
+                update=schema.AgentMessageChunk(
+                    session_update="agent_message_chunk",
+                    content=schema.ImageContentBlock(type="image", mime_type="image/png", data=PIXEL),
                 ),
             )
         elif said.startswith("env "):

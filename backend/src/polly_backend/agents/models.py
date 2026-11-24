@@ -2,14 +2,15 @@
 
 import time
 import uuid
-from typing import Literal
+from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 from pydantic.alias_generators import to_camel
 
 Role = Literal["chief", "lead", "member"]
 AgentState = Literal["idle", "working", "needs_you", "stuck", "offline"]
-ActivityKind = Literal["tool", "plan", "thought", "file"]
+# `card`: something the agent put in the chat with the `polly-ui` tools (a table, a chart, a choice).
+ActivityKind = Literal["tool", "plan", "thought", "file", "card"]
 ActivityStatus = Literal["pending", "running", "done", "failed"]
 Decision = Literal["allow", "deny"]
 
@@ -221,12 +222,43 @@ class SendMessage(Wire):
     text: str = Field(min_length=1, max_length=100000)
 
 
+class ImageRef(Wire):
+    """An image the agent showed, saved under the backend's data folder and served by
+    `GET /agents/{id}/images/{name}`; never sent inline."""
+
+    name: str
+    mime: str
+
+
 class Message(Wire):
     id: str
     role: Literal["user", "agent"]
     text: str
     streaming: bool = False
     ts: float = Field(default_factory=now)
+    images: list[ImageRef] = Field(default_factory=list)
+
+
+class FileDiff(Wire):
+    """One file an edit step changed. `old` is None for a new file. Both sides are clipped
+    (`truncated`)."""
+
+    path: str
+    old: str | None = None
+    new: str = ""
+    truncated: bool = False
+
+
+class Location(Wire):
+    path: str
+    line: int | None = None
+
+
+class PlanEntry(Wire):
+    content: str
+    # ACP's plan entry status and priority.
+    status: str = "pending"
+    priority: str = "medium"
 
 
 class Activity(Wire):
@@ -234,12 +266,26 @@ class Activity(Wire):
     kind: ActivityKind
     title: str
     status: ActivityStatus = "running"
+    # The step as plain text, for readers that draw no structure (and older clients).
     detail: str = ""
     files: list[str] = Field(default_factory=list)
     ts: float = Field(default_factory=now)
     # Additive: what kind of tool a `tool` step is, as the harness says over ACP (read, edit,
     # delete, move, search, execute, think, fetch, switch_mode, other), or "".
     tool: str = ""
+    # Additive, structured: what the chat draws when it can.
+    diffs: list[FileDiff] = Field(default_factory=list)
+    # A shell step: the command and what it printed (`truncated` when the output was cut).
+    command: str = ""
+    output: str = ""
+    truncated: bool = False
+    locations: list[Location] = Field(default_factory=list)
+    # The tool's raw input as JSON, clipped; None when the harness sent none.
+    input: Any = None
+    # A plan's entries.
+    entries: list[PlanEntry] = Field(default_factory=list)
+    # A `card` step: what to draw (`polly_backend.ui.cards`).
+    card: dict[str, Any] | None = None
 
 
 class ApprovalOption(Wire):
