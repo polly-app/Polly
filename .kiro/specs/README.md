@@ -75,6 +75,16 @@ Run A first. B and C can then run in parallel. Both edit `officeRoom.ts` and `we
 
 All six are built. Captions run on the host's backend (the spike's choice B, in the spec's design under "Spike findings"); the notes are a space "Meeting notes: <Title>" the host keeps.
 
+## Game Room (level 26, was the Amenity floor)
+
+| # | Spec | What | Builds on |
+| --- | --- | --- | --- |
+| 1 | game-room-floor | level 26 renamed Game Room: chess room, darts room, a real-looking bowling lane, drawing corner, game board; station data in `interior/gameRoom.ts`; re-bake | none |
+| 2 | game-room-server | shared rules (chess on chess.js, darts 301, a deterministic bowling roll, draw & guess), `g-*` messages, the office room's game host, phone pad page and pairing | multiplayer-presence |
+| 3 | game-room-play | joining, lobby, the four games in the office (pieces, pins, darts, cameras, HUD, screens), chess against an idle agent (backend `games/`) | 1, 2 |
+
+Run 1 and 2 (and part A of 3) in parallel, then part B of 3, then its parts C1 and C2 in parallel. Table tennis (spec C. game-floor) was removed.
+
 ## Notch companion
 
 | Spec | Builds on |
