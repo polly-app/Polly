@@ -1940,3 +1940,8 @@ button.ac-set-row:disabled {
     transition: none;
   }
 }
+
+/* The paperclip at the start of the composer's row (attach.css). */
+.ac-composer-row .ac-attach {
+  margin-left: -6px;
+}

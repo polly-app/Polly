@@ -1,5 +1,5 @@
 """Puts spaces into the app: routes, the `polly-spaces` tool server for every agent, what each
-session is told about spaces, its calls let through without an ask, and an agent's space removed
+session is told about spaces, its calls let through without an ask, and an agent's spaces removed
 with it."""
 
 import os
@@ -73,7 +73,7 @@ def install(
     departments: Any = None,
 ) -> SpaceService:
     """`departments` is the department service, when there is one: a removed department's
-    shared space goes with it."""
+    shared spaces go with it."""
     global service
     svc = service = SpaceService(SpaceStore(Path(manager.store.root)), manager.hub.publish)
 
@@ -85,19 +85,22 @@ def install(
     manager.mcp_providers.append(lambda record: _tool_servers(record, token))
     manager.auto_approvers.append(_auto_approve)
     manager.preamble_parts.append(preamble)
-    manager.removal_listeners.append(svc.remove)
+    manager.removal_listeners.append(svc.remove_owner)
     if departments is not None:
-        departments.removal_listeners.append(svc.remove)
+        departments.removal_listeners.append(svc.remove_owner)
     svc.prune(lambda meta: _owner_here(manager, meta))
     return svc
 
 
 def _owner_here(manager: AgentManager, meta: SpaceMeta) -> bool:
-    """Whether a space's owner is still in the office when the backend starts. Teams live in
-    memory, so a team's space and its members' spaces never outlive a restart (their agents are
-    dropped without a removal). A department's space goes only when the department is removed.
-    With no agents loaded at all nothing is judged gone, so a store that failed to load cannot
-    take every space with it."""
+    """Whether a space's owner (`owner_id`, not the space's id) is still in the office when the
+    backend starts. A team's spaces stay while the team does (teams are saved); a department's go
+    only when the department is removed. With no agents loaded at all nothing is judged gone, so a
+    store that failed to load cannot take every space with it."""
     if meta.kind == "agent":
         return not manager.agents or meta.owner_id in manager.agents
-    return not meta.owner_id.startswith(TEAM_PREFIX)
+    if meta.owner_id.startswith(TEAM_PREFIX):
+        from ..teams import wiring as teams
+
+        return teams.service is None or meta.owner_id in teams.service.teams
+    return True

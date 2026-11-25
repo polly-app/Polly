@@ -132,7 +132,11 @@ def test_mcp_tool_server_over_stdio(server: str) -> None:
             "brief_agent",
             "remove_agent",
             "give_studio_work",
-            "create_team",
+            "propose_team",
+            "list_teams",
+            "post_to_team",
+            "dismiss_team",
+            "remove_team_member",
         }
         call = rpc(
             3,

@@ -24,7 +24,7 @@ from .starting_staff import ensure_starting_staff
 _state: dict = {"base_url": "", "token": ""}
 
 # The Chief's tools that still ask the user first.
-_ASK_FIRST = ("remove_agent",)
+_ASK_FIRST = ("remove_agent", "dismiss_team", "remove_team_member")
 
 
 def set_base_url(url: str) -> None:

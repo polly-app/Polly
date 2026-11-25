@@ -1,11 +1,10 @@
-"""The team service's view of the agent engine.
+"""The team service's view of the agent engine (`engine.EngineGateway` is the real one; tests
+pass a fake). The team service never starts a CLI itself."""
 
-Merge point: Stage 1's engine implements this (or a thin adapter around it does). The team
-service never starts a CLI itself."""
-
+from pathlib import Path
 from typing import Protocol
 
-from .models import AgentRecord, AgentState
+from .models import AgentRecord
 
 
 class StudioSeats(Protocol):
@@ -34,20 +33,38 @@ class AgentGateway(Protocol):
         """Stops and removes an agent (and announces `agent.removed`)."""
         ...
 
-    async def prompt(self, agent_id: str, text: str) -> None:
-        """Gives the agent a message and returns when its turn has ended."""
+    async def prompt(
+        self, agent_id: str, text: str, saved: str | None = None, files: list[Path] | None = None
+    ) -> str:
+        """Gives the agent a message and returns, when its turn has ended, the last thing it
+        said in that turn ("" for nothing). `saved` is what its own chat keeps instead of the
+        text. `files` are files the user attached in the team chat, for the agent's folder."""
         ...
 
     async def cancel(self, agent_id: str) -> None:
         """Stops the agent's turn in progress, if any."""
         ...
 
-    async def set_state(
-        self, agent_id: str, state: AgentState, current_task: str | None = None
-    ) -> None:
-        """Sets what the agent shows (and announces `agent.updated`)."""
+    def busy(self, agent_id: str) -> bool:
+        """A turn is running or waiting to run."""
         ...
 
     def get_agent(self, agent_id: str) -> AgentRecord | None: ...
 
     def list_agents(self) -> list[AgentRecord]: ...
+
+    def show_card(self, agent_id: str, card: dict) -> str | None:
+        """Puts a card in the agent's chat (a team proposal in the Chief's). Returns its id."""
+        ...
+
+    def update_card(self, agent_id: str, card_id: str, card: dict) -> None:
+        """Redraws a card shown before (the proposal was approved)."""
+        ...
+
+    def grant_apps(self, agent_id: str, apps: list[str]) -> list[str]:
+        """Lets the agent use these connected apps. Returns the ones granted."""
+        ...
+
+    def make_space(self, owner_id: str, html: str, title: str, by: str) -> str | None:
+        """Makes a shared space for the team `owner_id`. Returns its id, or None without spaces."""
+        ...

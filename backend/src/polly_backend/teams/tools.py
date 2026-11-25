@@ -1,13 +1,30 @@
 """The tools team agents get, and the one place a tool call is carried out.
 
-The same list feeds the MCP server (`mcp_server.py`) and the HTTP route it calls."""
+The same list feeds the MCP server (`mcp_server.py`) and the HTTP route it calls. The Chief of
+Staff proposes teams with its own `polly` tools (`chief/mcp_server.py`), not these."""
 
 from typing import Any
 
-from .models import ProposalDraft
 from .service import TeamError, TeamService
 
 _STR = {"type": "string"}
+
+TIMING = {
+    "type": "object",
+    "description": (
+        'When it runs, in the Mac\'s local time. every: "minutes" (interval 15-720), "hours" '
+        '(interval 1-24), "day", "weekdays", "week" (with days, 0 = Monday .. 6 = Sunday) or '
+        '"month" (with dayOfMonth). at: "HH:MM", 24-hour clock.'
+    ),
+    "properties": {
+        "every": {"enum": ["minutes", "hours", "day", "weekdays", "week", "month"]},
+        "interval": {"type": "integer"},
+        "at": _STR,
+        "days": {"type": "array", "items": {"type": "integer"}},
+        "dayOfMonth": {"type": "integer"},
+    },
+    "required": ["every"],
+}
 
 
 def _schema(required: list[str], **props: dict) -> dict:
@@ -21,132 +38,96 @@ def _schema(required: list[str], **props: dict) -> dict:
 
 # name -> (who may call it, description, input schema)
 TOOLS: dict[str, tuple[tuple[str, ...], str, dict]] = {
-    "propose_team": (
-        ("chief",),
-        (
-            "Draft a team for a goal. The user sees the proposal and approves, edits or rejects it. "
-            "Send only the goal to have the rest filled in, or send your own name, members "
-            "(exactly one with role lead, 1 to 6 with role member), deliverables and signoffs. "
-            "Give a member a studio when the work needs its tools: media-studio for videos, "
-            "clips and posters; ui-studio for web and app screens. They sit on the "
-            "team's floor in that studio's tower; everyone else, and always the Lead, sits on the "
-            "team's floor in the HQ."
-        ),
-        _schema(
-            ["goal"],
-            goal=_STR,
-            name=_STR,
-            members={
-                "type": "array",
-                "items": _schema(
-                    ["name"],
-                    name=_STR,
-                    role={"enum": ["lead", "member"]},
-                    title=_STR,
-                    harness=_STR,
-                    instructions=_STR,
-                    studio={"enum": ["", "media-studio", "ui-studio"]},
-                ),
-            },
-            deliverables={"type": "array", "items": _STR},
-            signoffs={"type": "array", "items": _STR},
-        ),
-    ),
-    "list_team": (
+    "team_info": (
         ("lead", "member"),
         (
-            "Your team: the goal, the people with their roles, and every task with its owner, "
-            "status and result."
+            "Your team: its goal and floor, everyone on it with their @tag, role, what they do, "
+            "where they work and their apps, and the team's routine."
         ),
         _schema([]),
     ),
-    "assign_task": (
-        ("lead",),
-        "Lead only. Create a task and hand it to a teammate (by name). They are told at once.",
-        _schema(["member", "title"], member=_STR, title=_STR, detail=_STR),
+    "team_read": (
+        ("lead", "member"),
+        "The team chat's latest messages, oldest first (default 30, at most 200).",
+        _schema([], limit={"type": "integer"}),
     ),
-    "update_task": (
+    "team_say": (
         ("lead", "member"),
         (
-            "Change the status (todo, doing, blocked, done) or the note of a task you own. The Lead "
-            "may change any task."
+            "Post in the team chat now, while you work (a progress note, a hand-over). Tag "
+            "people with @Name to wake them. Your reply at the end of a turn is posted anyway, so "
+            "use this only for something that should not wait; then do not repeat it."
+        ),
+        _schema(["text"], text=_STR),
+    ),
+    "set_routine": (
+        ("lead", "member"),
+        (
+            "Set the team's one routine (it replaces any routine the team has): a message that "
+            "comes into the team chat on a schedule and wakes who it is for. Only for work that "
+            "really has to happen on a schedule."
         ),
         _schema(
-            ["task_id"],
-            task_id=_STR,
-            status={"enum": ["todo", "doing", "blocked", "done"]},
-            note=_STR,
+            ["name", "message", "timing"],
+            name={**_STR, "description": "A short name, e.g. 'Callback check'."},
+            message={**_STR, "description": "What to do each time."},
+            timing=TIMING,
+            who={
+                "type": "array",
+                "items": _STR,
+                "description": "Names of who acts on it. Left out: the Lead.",
+            },
         ),
     ),
-    "report_result": (
+    "remove_routine": (
         ("lead", "member"),
-        "Finish a task you own: marks it done, stores the full result and tells the Lead.",
-        _schema(["task_id", "result"], task_id=_STR, result=_STR),
+        "Remove the team's routine.",
+        _schema([]),
     ),
-    "message_teammate": (
-        ("lead", "member"),
-        "Send a message to a teammate (by name). If they are busy it waits for them.",
-        _schema(["to", "text"], to=_STR, text=_STR),
-    ),
-    "request_signoff": (
+    "report_to_chief": (
         ("lead",),
         (
-            "Lead only. Ask the user to approve something before the team goes on. The answer "
-            "arrives as a message."
+            "Report to the Chief of Staff when the goal is done (or a big part of it): what the "
+            "team made and where it is. The Chief tells the user. It also shows in the chat."
         ),
-        _schema(["question"], question=_STR, detail=_STR),
-    ),
-    "deliver": (
-        ("lead",),
-        (
-            "Lead only. Hand the finished work to the user: a short summary and the full result. "
-            "Refused while any task is not done."
-        ),
-        _schema(["summary", "result"], summary=_STR, result=_STR),
+        _schema(["summary"], summary=_STR),
     ),
 }
 
 
 def role_of(service: TeamService, agent_id: str) -> str | None:
     team = service.team_of(agent_id)
-    if team is not None:
-        return "lead" if agent_id == team.leadId else "member"
-    agent = service.gateway.get_agent(agent_id)
-    return agent.role if agent is not None else None
+    if team is None:
+        return None
+    return "lead" if team.leadId == agent_id else "member"
 
 
 def tools_for(service: TeamService, agent_id: str) -> list[dict]:
-    """The tools this agent may call, in MCP `tools/list` shape."""
+    """The MCP tool list for one agent: only the tools its role may call."""
     role = role_of(service, agent_id)
     return [
-        {"name": name, "description": text, "inputSchema": schema}
-        for name, (roles, text, schema) in TOOLS.items()
+        {"name": name, "description": desc, "inputSchema": schema}
+        for name, (roles, desc, schema) in TOOLS.items()
         if role in roles
     ]
 
 
-def call_tool(service: TeamService, agent_id: str, name: str, args: dict[str, Any]) -> Any:
-    """Runs one tool for one agent. Raises `TeamError` with a message the agent can act on."""
+def call_tool(service: TeamService, agent_id: str, name: str, args: dict) -> Any:
     if name not in TOOLS:
-        raise TeamError(f'There is no tool "{name}".')
-    roles, _, schema = TOOLS[name]
+        raise TeamError(f"There is no tool called {name}.")
+    roles = TOOLS[name][0]
     if role_of(service, agent_id) not in roles:
-        raise TeamError(f'You may not use "{name}".')
-    unknown = set(args) - set(schema["properties"])
-    if unknown:
-        raise TeamError(f"Unknown arguments: {', '.join(sorted(unknown))}.")
-    missing = [
-        k for k in schema["required"] if not isinstance(args.get(k), str) or not args[k].strip()
-    ]
-    if missing:
-        raise TeamError(f"Missing arguments: {', '.join(missing)}.")
-    if name == "propose_team":
-        try:
-            body = ProposalDraft.model_validate(args)
-        except ValueError as e:
-            raise TeamError(f"The proposal is not valid: {e}") from e
-        return service.propose(body).model_dump()
-    if name == "list_team":
-        return service.list_team(agent_id)
-    result = getattr(service, name)(agent_id, **args)
-    return result.model_dump()
+        raise TeamError(f"{name} is not one of your tools.")
+    if name == "team_info":
+        return service.team_info(agent_id)
+    if name == "team_read":
+        return service.team_read(agent_id, args.get("limit", 30))
+    if name == "team_say":
+        return service.team_say(agent_id, str(args.get("text", "")))
+    if name == "set_routine":
+        return service.agent_set_routine(agent_id, args)
+    if name == "remove_routine":
+        return service.agent_remove_routine(agent_id)
+    if name == "report_to_chief":
+        return service.report_to_chief(agent_id, str(args.get("summary", "")))
+    raise TeamError(f"There is no tool called {name}.")

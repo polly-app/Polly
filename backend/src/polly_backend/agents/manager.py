@@ -13,7 +13,7 @@ from collections.abc import Awaitable, Callable
 from pathlib import Path
 from typing import Any, get_args
 
-from .. import answers, floors, harness_setup, harnesses
+from .. import answers, attachments, floors, harness_setup, harnesses
 from .events import EventHub
 from .models import (
     Activity,
@@ -221,6 +221,8 @@ class AgentManager:
     def __init__(self, hub: EventHub, store: StaffStore) -> None:
         self.hub = hub
         self.store = store
+        # Files the user attached in a chat, a folder per agent.
+        self.inbox = attachments.Inbox(store.files_root)
         self.agents: dict[str, _Runtime] = {}
         self.approvals: dict[str, _Runtime] = {}
         # Extension points for the other stages (the Chief, teams). All optional.
@@ -511,34 +513,53 @@ class AgentManager:
 
     # --- Turns ---------------------------------------------------------------------------------
 
-    def send(self, agent_id: str, text: str) -> str:
+    def send(self, agent_id: str, text: str, files: list[str] | None = None) -> str:
         """Records the user's message and runs the turn in the background. Messages sent while
-        the agent works wait their turn."""
+        the agent works wait their turn. `files` are ids of files uploaded to this chat
+        (`save_file`); the agent finds them in its folder."""
         rt = self._get(agent_id)
-        message = Message(id=new_id("msg"), role="user", text=text)
+        try:
+            paths = self.inbox.resolve(agent_id, files or [])
+        except attachments.BadFile as e:
+            raise BadRequest(str(e)) from e
+        if not text.strip() and not paths:
+            raise BadRequest("Write a message or attach a file.")
+        refs = [attachments.ref_of(p) for p in paths]
+        message = Message(id=new_id("msg"), role="user", text=text, files=refs)
         rt.message(message)
         for listener in self.message_listeners:
             try:
                 listener(agent_id, text)
             except Exception:
                 log.exception("a message listener failed")
-        self._start_turn(rt, text)
+        self._start_turn(rt, text, paths)
         return message.id
 
-    def _start_turn(self, rt: _Runtime, text: str) -> asyncio.Task[None]:
-        task = asyncio.create_task(self._turn(rt, text, rt.generation))
+    def save_file(self, agent_id: str, name: str, data: bytes, mime: str = "") -> attachments.FileRef:
+        """Keeps a file the user attached in this agent's chat, for a message to name."""
+        self.require_staff(agent_id)
+        try:
+            return self.inbox.save(agent_id, name, data, mime)
+        except attachments.BadFile as e:
+            raise BadRequest(str(e)) from e
+
+    def _start_turn(self, rt: _Runtime, text: str, files: list[Path] | None = None) -> asyncio.Task[None]:
+        task = asyncio.create_task(self._turn(rt, text, rt.generation, files or []))
         task.add_done_callback(lambda t: t.exception() if not t.cancelled() else None)
         return task
 
-    def prompt(self, agent_id: str, text: str, saved: str | None = None) -> Awaitable[None]:
+    def prompt(
+        self, agent_id: str, text: str, saved: str | None = None, files: list[Path] | None = None
+    ) -> Awaitable[None]:
         """For other stages (a Lead handing work to a member): sends `text` as a message and
         returns an awaitable that finishes when the agent's turn ends. `saved` is what the
-        transcript keeps in its place (the companion keeps the task, never the screen text)."""
+        transcript keeps in its place (the companion keeps the task, never the screen text).
+        `files` are attached files (a team chat's), copied into the agent's folder."""
         rt = self._get(agent_id)
         rt.message(Message(id=new_id("msg"), role="user", text=text if saved is None else saved))
-        return self._start_turn(rt, text)
+        return self._start_turn(rt, text, files)
 
-    async def _turn(self, rt: _Runtime, text: str, generation: int) -> None:
+    async def _turn(self, rt: _Runtime, text: str, generation: int, files: list[Path]) -> None:
         async with rt.lock:
             if rt.record.id not in self.agents or generation != rt.generation:
                 return
@@ -562,7 +583,12 @@ class AgentManager:
                 else:
                     prompt = text
                 session.answer_stamp = style
-                stop = await session.prompt(prompt)
+                shown: list[tuple[str, str]] = []
+                if files:
+                    delivered = attachments.deliver([f for f in files if f.is_file()], workspace)
+                    shown = attachments.images(delivered) if session.can_image else []
+                    prompt += attachments.note(delivered, len(shown))
+                stop = await session.prompt(prompt, shown or None)
                 self._note_stop(rt, session, stop)
                 self.set_state(rt, "idle", task="")
             except asyncio.CancelledError:

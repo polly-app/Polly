@@ -42,13 +42,11 @@ const team: Team = {
     { id: "lead", name: "Mira", role: "lead", title: "Team Lead" },
     { id: "m1", name: "Theo", role: "member", title: "Researcher" },
   ],
-  deliverables: [],
-  signoffs: [],
   status: "working",
-  round: 1,
+  routine: null,
   summary: "",
-  result: "",
   createdAt: 1,
+  lastAt: 1,
 };
 const teams = (patch: Partial<TeamsState> = {}): TeamsState => ({ ...EMPTY_TEAMS, source: "fake", ...patch });
 

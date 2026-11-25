@@ -23,6 +23,10 @@ import { TogetherSection } from "../multiplayer/InvitePane";
 import { usePresence } from "../multiplayer/session";
 import { ABILITY_LABEL, APP_INFO, APP_NAMES, type Ability } from "../settings/connections";
 import { CompanionGroup } from "../settings/CompanionGroup";
+import { useCalls, callsStore } from "../calls/callsStore";
+import { PhoneSetup, setupStatus } from "../calls/PhoneSetup";
+import { RecentCalls } from "../calls/RecentCalls";
+import { sayNumber } from "../calls/look";
 import { useVoiceSettings, VoiceForm, voiceStatus } from "../settings/VoiceForm";
 import { AnswerForm, useAnswerStyle } from "../harness/AnswerForm";
 import { HarnessChoices, ModelEffort, SignIn, useOfficeHarness } from "../harness/HarnessForm";
@@ -68,6 +72,7 @@ const ICON = {
   share: "M5.5 7a2.25 2.25 0 100-4.5 2.25 2.25 0 000 4.5zM1.5 13c.4-2.3 2-3.7 4-3.7s3.6 1.4 4 3.7M10.5 3a2 2 0 010 4M11.8 9.6c1.4.4 2.4 1.6 2.7 3.4",
   companion: "M8 1.8l1.4 3.5 3.6 1.4-3.6 1.4L8 11.6 6.6 8.1 3 6.7l3.6-1.4zM12.8 10.5l.6 1.5 1.5.6-1.5.6-.6 1.5-.6-1.5-1.5-.6 1.5-.6z",
   keyboard: "M1.75 4.25h12.5v7.5H1.75zM4.25 6.75h.01M6.75 6.75h.01M9.25 6.75h.01M11.75 6.75h.01M5 9.25h6",
+  phone: "M4 2h2.4l1.2 3.1-1.5 1a8 8 0 003.8 3.8l1-1.5 3.1 1.2V12a1.6 1.6 0 01-1.7 1.6A11.6 11.6 0 012.4 3.7 1.6 1.6 0 014 2z",
 };
 
 /** A letter tile for a service whose mark is not in `public/logos/` yet; the real mark when it is. */
@@ -121,11 +126,11 @@ function Glyph({ d, size = "md" }: { d: string; size?: "md" | "lg" }) {
   );
 }
 
-type SectionId = "you" | "harnesses" | "answers" | "vault" | "apps" | "voice" | "computers" | "sharing" | "companion" | "shortcuts";
+type SectionId = "you" | "harnesses" | "answers" | "vault" | "apps" | "voice" | "phone" | "computers" | "sharing" | "companion" | "shortcuts";
 const SECTION_GROUPS: { title: string; ids: SectionId[] }[] = [
   { title: "You", ids: ["you"] },
   { title: "Agents", ids: ["harnesses", "answers", "vault"] },
-  { title: "Connections", ids: ["apps", "voice", "computers"] },
+  { title: "Connections", ids: ["apps", "voice", "phone", "computers"] },
   { title: "Office", ids: ["sharing", "companion", "shortcuts"] },
 ];
 const SECTION_NAME: Record<SectionId, string> = {
@@ -135,6 +140,7 @@ const SECTION_NAME: Record<SectionId, string> = {
   vault: "Vault",
   apps: "Apps",
   voice: "Voice",
+  phone: "Phone calls",
   computers: "Computers",
   sharing: "Sharing",
   companion: "Companion",
@@ -147,6 +153,7 @@ const SECTION_ABOUT: Record<SectionId, string> = {
   vault: "Keys, website logins and details agents can use on their computers without ever seeing the values.",
   apps: "The apps agents work in. You sign in on each app's own page; Polly never sees a password or token.",
   voice: "Talk with your agents out loud, in real time, from anywhere in the office.",
+  phone: "Agents phone businesses for you to book, reschedule or ask. You approve every call.",
   computers: "A private cloud computer for each agent, with a browser you can watch and take over.",
   sharing: "Invite people to walk around this office with you, with voice and cameras.",
   companion: "Polly on your Mac, outside the office: hotkeys, what it may read, and your data.",
@@ -187,6 +194,8 @@ export function SettingsTab() {
   const { user: me } = useCharacterState();
   const vault = useVault();
   useEffect(() => vaultStore.start(), []);
+  const phone = useCalls();
+  useEffect(() => callsStore.start(), []);
 
   // A link from elsewhere picks the section (and an app's card), then the request is spent.
   useEffect(() => {
@@ -270,6 +279,7 @@ export function SettingsTab() {
           ? { word: "Ready", tone: "good", ready: true }
           : { word: "Needs a key", tone: "warn", ready: false };
   const voiceProvider = voice.voice?.provider === "vertex" ? "Google Cloud" : "Gemini Live";
+  const phoneSt: Status = demo || phone.link === "demo" ? { word: "Demo", tone: "muted", ready: false } : setupStatus(phone.setup);
 
   /** What each section is set to now, for the list: a value, or a warning when it needs the user. */
   const line = (id: SectionId): { text: string; warn?: boolean } => {
@@ -287,6 +297,8 @@ export function SettingsTab() {
         return keyMissing ? { text: "Needs a key", warn: true } : appsOffline ? { text: demo ? "Demo" : "Offline" } : { text: `${linkedCount} of ${list.length} connected` };
       case "voice":
         return quiet(voiceSt, voiceSt.ready ? voiceProvider : voiceSt.word);
+      case "phone":
+        return phone.setup && !phone.setup.hasKey && phoneSt.word !== "Demo" ? { text: "Not set up" } : quiet(phoneSt, phoneSt.ready && phone.setup ? sayNumber(phone.setup.fromNumber) : phoneSt.word);
       case "computers":
         return quiet(computersSt, computersSt.ready ? "Daytona" : computersSt.word);
       case "sharing":
@@ -297,7 +309,7 @@ export function SettingsTab() {
         return { text: `${KEYS.length} keys` };
     }
   };
-  const statusOf: Partial<Record<SectionId, Status>> = { harnesses: harness, vault: vaultSt, voice: voiceSt, computers: computersSt, apps: signins };
+  const statusOf: Partial<Record<SectionId, Status>> = { harnesses: harness, vault: vaultSt, voice: voiceSt, phone: phoneSt, computers: computersSt, apps: signins };
 
   const iconFor = (id: SectionId, size: "md" | "lg" = "md"): ReactNode => {
     const px = size === "lg" ? 40 : 28;
@@ -314,6 +326,8 @@ export function SettingsTab() {
         return <Glyph d={ICON.apps} size={size} />;
       case "voice":
         return <ServiceLogo id={voice.voice?.provider === "vertex" ? "googlecloud" : "gemini"} provider={voiceProvider} size={size} />;
+      case "phone":
+        return <Glyph d={ICON.phone} size={size} />;
       case "computers":
         return <ServiceLogo id="daytona" provider="Daytona" size={size} />;
       case "sharing":
@@ -418,6 +432,13 @@ export function SettingsTab() {
             <VoiceForm state={voice} demo={demo} />
           </Panel>
         );
+      case "phone":
+        return (
+          <>
+            <PhoneSetup demo={demo} />
+            <RecentCalls />
+          </>
+        );
       case "computers":
         return (
           <Panel title="Setup" trailing={<Pill status={computersSt} />}>
@@ -499,7 +520,7 @@ export function SettingsTab() {
         )}
         <header className="set-main-head">
           {iconFor(section, "lg")}
-          <span>
+          <span className="set-main-title">
             <h2>{section === "harnesses" && office.harness ? office.harness.name : section === "you" && profile?.name ? profile.name : SECTION_NAME[section]}</h2>
             <p>{SECTION_ABOUT[section]}</p>
           </span>

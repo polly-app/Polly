@@ -3,9 +3,10 @@
 // answers too), each page loaded when something shows it and again when its version moves on, and
 // what the user saves in a page sent back a moment later. Events keep it current.
 
-import { useEffect, useSyncExternalStore } from "react";
+import { useEffect, useMemo, useSyncExternalStore } from "react";
 import { hubStore } from "../hub/hubStore";
 import type { HubEvent } from "../hub/contract";
+import { spacesOf } from "./byOwner";
 import type { ScreenChoices, SpaceMeta, SpaceState } from "./types";
 import { readScreens, readSpace, readSpaceMeta } from "./wire";
 
@@ -102,6 +103,18 @@ function onEvent(e: HubEvent): void {
   }
 }
 
+/** Sends a change of a space's title or main mark, and takes what the backend answers. The
+ *  events that follow (the old main one losing its mark) keep the rest current; it is also done
+ *  here so the page does not show two main spaces in between. */
+async function patch(id: string, body: { title?: string; main?: true }): Promise<SpaceMeta> {
+  const meta = readSpaceMeta(await hubStore.request<unknown>("PATCH", `/spaces/${encodeURIComponent(id)}`, body));
+  if (!meta) throw new Error("The space could not be changed.");
+  const spaces: Record<string, SpaceMeta> = { ...state.spaces, [meta.id]: { ...state.spaces[meta.id], ...meta } };
+  if (meta.main) for (const s of Object.values(spaces)) if (s.ownerId === meta.ownerId && s.id !== meta.id && s.main) spaces[s.id] = { ...s, main: false };
+  set({ spaces });
+  return meta;
+}
+
 export const spacesStore = {
   get: (): State => state,
   subscribe(l: () => void) {
@@ -151,6 +164,20 @@ export const spacesStore = {
       throw error;
     }
   },
+  /** Renames a space (PATCH /spaces/{id}). Rejects with the backend's words when refused. */
+  async rename(id: string, title: string): Promise<SpaceMeta> {
+    return patch(id, { title });
+  },
+  /** Makes a space its owner's main one; the one that was main is not any more. */
+  async makeMain(id: string): Promise<SpaceMeta> {
+    return patch(id, { main: true });
+  },
+  /** Removes a space for good, with its versions and what was saved in it. When it was the main
+   *  one, the owner's most recently updated other space becomes main (the backend says so). */
+  async remove(id: string): Promise<void> {
+    await hubStore.request("DELETE", `/spaces/${encodeURIComponent(id)}`);
+    onEvent({ type: "space.removed", id });
+  },
   /** Tests: back to nothing loaded. */
   reset(): void {
     state = { status: "idle", spaces: {}, screens: {}, docs: {} };
@@ -164,6 +191,13 @@ export const useSpaces = (): State => {
   useEffect(() => spacesStore.start(), []);
   return useSyncExternalStore(spacesStore.subscribe, spacesStore.get);
 };
+
+/** An owner's spaces (an agent's, a team's or a department's): the main one first, then the most
+ *  recently updated. */
+export function useOwnerSpaces(ownerId: string | null): SpaceMeta[] {
+  const { spaces } = useSpaces();
+  return useMemo(() => (ownerId ? spacesOf(spaces, ownerId) : []), [spaces, ownerId]);
+}
 
 /** One space's page, loaded while something shows it (null until it has loaded, or with no space). */
 export function useSpaceDoc(id: string | null): SpaceDoc | null {

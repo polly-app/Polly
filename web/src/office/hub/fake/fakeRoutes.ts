@@ -131,8 +131,8 @@ export function createFakeRoutes(d: Deps) {
         if (agent.role === "chief") throw new FakeError("The Chief of Staff stays.");
         d.remove(agent.id);
         memory.delete(agent.id);
-        // Its space goes with it, as in the backend.
-        if (d.spaces.get(agent.id)) d.spaces.request("DELETE", ["spaces", agent.id], undefined);
+        // Its spaces go with it, as in the backend.
+        d.spaces.removeOwner(agent.id);
         logOffice(`${agent.name} left the office.`);
         return answer(null);
       }

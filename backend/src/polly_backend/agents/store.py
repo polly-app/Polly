@@ -111,8 +111,15 @@ class StaffStore:
         """Where the images an agent showed in its chat are kept."""
         return self.root / "chat-images" / agent_id
 
+    @property
+    def files_root(self) -> Path:
+        """Where the files the user attached in each agent's chat are kept, a folder per agent."""
+        return self.root / "chat-files"
+
     def clear_images(self, agent_id: str) -> None:
+        """Forgets the pictures and attached files of an agent's chat."""
         shutil.rmtree(self.images_dir(agent_id), ignore_errors=True)
+        shutil.rmtree(self.files_root / agent_id, ignore_errors=True)
 
     def forget(self, agent_id: str) -> None:
         """Removes a fired agent's conversation. Its workspace stays: the files are the user's."""

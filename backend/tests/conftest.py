@@ -17,6 +17,8 @@ os.environ["POLLY_DEFAULT_HARNESS"] = "test-agent"
 os.environ["POLLY_DATA_DIR"] = tempfile.mkdtemp(prefix="polly-test-")
 # Agent computers run on the in-memory provider: no Daytona key, no network.
 os.environ["POLLY_SANDBOX_FAKE"] = "1"
+# Phone calls run on the stand-in phone: no ElevenLabs or Twilio, no Keychain.
+os.environ["POLLY_CALLS_FAKE"] = "1"
 # The island starts empty in the tests (they place and remove buildings themselves); the
 # built-in buildings have their own tests, which turn this back on.
 os.environ["POLLY_BUILT_IN_DEPARTMENTS"] = "0"

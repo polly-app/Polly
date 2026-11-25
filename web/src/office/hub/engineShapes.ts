@@ -1,7 +1,7 @@
 // Pure: no React, no network, no bridge.
 
 import { readScreens, readSpaceMeta } from "../spaces/wire";
-import type { Card } from "../agents/types";
+import type { Card, FileRef } from "../agents/types";
 import type { Approval, ApprovalOption, ChatMessage, HubEvent } from "./contract";
 
 // The agent engine's wire shapes, read into the tablet's own. Each reader accepts both, so the
@@ -31,7 +31,7 @@ export function readApproval(a: Wire): Approval {
 function isAskCard(v: unknown): v is Card {
   if (!v || typeof v !== "object") return false;
   const c = v as Wire;
-  return (c.type === "choice" && Array.isArray(c.options)) || (c.type === "form" && Array.isArray(c.fields));
+  return (c.type === "choice" && Array.isArray(c.options)) || (c.type === "form" && Array.isArray(c.fields)) || (c.type === "call" && typeof c.callId === "string");
 }
 
 function readVaultRequest(v: unknown): Approval["vaultRequest"] | null {
@@ -48,6 +48,7 @@ export function readMessage(agentId: string, m: Wire): ChatMessage {
     role: m.role === "user" ? "user" : "agent",
     text: str(m.text),
     done: typeof m.done === "boolean" ? m.done : m.streaming !== true,
+    ...(Array.isArray(m.files) && m.files.length ? { files: m.files as FileRef[] } : {}),
   };
 }
 
@@ -71,6 +72,7 @@ export function readEvent(e: Wire): HubEvent | null {
         // A chunk carries only the new text: the engine calls it `delta`.
         text: typeof e.delta === "string" ? e.delta : str(e.text),
         done: typeof e.done === "boolean" ? e.done : message.streaming !== true,
+        ...(Array.isArray(message.files) && message.files.length ? { files: message.files as FileRef[] } : {}),
       };
     }
     case "agent.activity": {

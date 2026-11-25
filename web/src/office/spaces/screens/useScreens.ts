@@ -34,7 +34,7 @@ export function useScreens(): ScreenRow[] {
       const places = plan.seats;
       const levels = new Set([1, ...plan.floors.map((f) => f.level)]);
       for (const level of [...levels].sort((a, b) => a - b)) {
-        const ctx = studioScreen(dept.id, level, places);
+        const ctx = studioScreen(dept.id, level, places, plan.floors.find((f) => f.level === level)?.teamId ?? null);
         rows.push({ ctx, pick: screenSpace(ctx, spaces.screens, spaces.spaces), place: dept.name, label: screenLabel(level, `L${level}-S1`, true) });
       }
     }

@@ -2,9 +2,8 @@
 // then the office's space screens with what each one shows and the choice of what it should.
 
 import { useMemo } from "react";
-import { ScreenChoice } from "./ScreenChoice";
+import { ScreenChoice } from "./SpacePicker";
 import { SpaceCard } from "./SpacePage";
-import { automatic } from "./screens/screenChoice";
 import { type ScreenRow, useScreens } from "./screens/useScreens";
 import { useSpaces } from "./spacesStore";
 import { spaceUi } from "./spaceUi";
@@ -15,7 +14,6 @@ const WHY: Record<ScreenRow["pick"]["why"], string> = {
   chosen: "Chosen",
   nothing: "Nothing, by choice",
   team: "The team's, automatic",
-  department: "The studio's, automatic",
   desk: "From the desks beside it, automatic",
   empty: "Nothing yet",
 };
@@ -48,7 +46,7 @@ export function SpacesTab() {
           <h2 className="sp-section-title">Shared by teams and studios</h2>
           <div className="sp-cards">
             {shared.map((s) => (
-              <SpaceCard key={s.id} id={s.id} owner={ownerOf(s.id)} onOpen={() => spaceUi.open(s.id)} />
+              <SpaceCard key={s.id} id={s.id} owner={ownerOf(s.ownerId)} onOpen={() => spaceUi.openSpace(s.id)} />
             ))}
           </div>
         </section>
@@ -58,7 +56,7 @@ export function SpacesTab() {
           <h2 className="sp-section-title">Kept by people</h2>
           <div className="sp-cards">
             {people.map((s) => (
-              <SpaceCard key={s.id} id={s.id} owner={ownerOf(s.id)} onOpen={() => spaceUi.open(s.id)} />
+              <SpaceCard key={s.id} id={s.id} owner={ownerOf(s.ownerId)} onOpen={() => spaceUi.openSpace(s.id)} />
             ))}
           </div>
         </section>
@@ -66,7 +64,7 @@ export function SpacesTab() {
       {places.length > 0 && (
         <section className="sp-section" aria-label="Office screens">
           <h2 className="sp-section-title">Office screens</h2>
-          <p className="sp-section-sub">What each floor's big screens show. Automatic shows the team's or the studio's space, else the space of someone at the desks beside it.</p>
+          <p className="sp-section-sub">What each floor's big screens show. Automatic shows the team's main space, else on the HQ's floors the space of someone at the desks beside it.</p>
           {places.map(([place, screens]) => (
             <div key={place} className="sp-screens">
               <h3>{place}</h3>
@@ -77,7 +75,7 @@ export function SpacesTab() {
                     <span className="sp-screen-name">{r.label}</span>
                     <span className="sp-screen-shows">
                       {s ? (
-                        <button type="button" className="sp-link" tabIndex={-1} onClick={() => spaceUi.open(s.id)}>
+                        <button type="button" className="sp-link" tabIndex={-1} onClick={() => spaceUi.openSpace(s.id)}>
                           {s.title}
                         </button>
                       ) : (
@@ -85,7 +83,7 @@ export function SpacesTab() {
                       )}
                       <small>{WHY[r.pick.why]}</small>
                     </span>
-                    <ScreenChoice screenKey={r.ctx.key} auto={automatic(r.ctx, spaces)} label={r.label} />
+                    <ScreenChoice screen={{ key: r.ctx.key, label: r.label, ctx: r.ctx }} compact />
                   </div>
                 );
               })}

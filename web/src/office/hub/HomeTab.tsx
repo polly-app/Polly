@@ -1,7 +1,7 @@
 // Home: where the tablet opens. A greeting, one composer that sends to whoever you pick (the
 // Chief by default) and opens their chat, and a tray with the staff who need you or are busy.
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useAgentAvatars } from "./avatars";
 import { AgentCard } from "./AgentCard";
 import type { Agent } from "./contract";
@@ -10,6 +10,7 @@ import { chiefOf, sortPeople } from "./hubState";
 import { hubStore, useHub } from "./hubStore";
 import { hubUi } from "./hubUi";
 import { MicButton } from "./voice/VoicePill";
+import { AttachButton, AttachTray, DropVeil, pastedFiles, useAttachments, useFileDrop } from "./chat/attach";
 
 function greeting(hour: number): string {
   if (hour < 5) return "Good evening";
@@ -79,15 +80,42 @@ function Composer({ target, agents, onPick }: { target: Agent; agents: Agent[]; 
   const field = useRef<HTMLTextAreaElement>(null);
   const isChief = target.role === "chief";
 
+  // Attached files go to whoever the message is for, so a new recipient gets them again.
+  const upload = useCallback(
+    (file: File) => {
+      const send = hubStore.uploader(target.id);
+      return send ? send(file) : Promise.reject(new Error("Attaching needs the office backend."));
+    },
+    [target.id],
+  );
+  const att = useAttachments(upload);
+  const drop = useFileDrop(att.add);
+  const sentTo = useRef(target.id);
+  useEffect(() => {
+    if (sentTo.current === target.id) return;
+    sentTo.current = target.id;
+    const files = att.items.map((i) => i.file);
+    if (!files.length) return;
+    att.clear();
+    att.add(files);
+    // Only when the recipient changes.
+  }, [target.id]);
+  const ready = !att.uploading && att.items.every((i) => i.state === "done");
+
   const send = () => {
     const message = text.trim();
-    if (!message || busy) return;
+    if ((!message && !att.ids.length) || busy) return;
+    if (!ready) {
+      setError(att.uploading ? "Still attaching. Send once the files are in." : "Remove or retry the files that did not attach.");
+      return;
+    }
     setBusy(true);
     setError("");
     hubStore
-      .send(target.id, message)
+      .send(target.id, message, att.ids)
       .then(() => {
         setText("");
+        att.clear();
         hubUi.openChat(target.id, isChief);
       })
       .catch(() => setError("That did not go through. Check the connection and send again."))
@@ -104,12 +132,21 @@ function Composer({ target, agents, onPick }: { target: Agent; agents: Agent[]; 
       onPointerDown={(e) => {
         if (e.target === e.currentTarget) field.current?.focus();
       }}
+      {...drop.handlers}
     >
+      <DropVeil over={drop.over} to={target.name} />
+      <AttachTray att={att} />
       <textarea
         ref={field}
         value={text}
         rows={2}
         onChange={(e) => setText(e.target.value)}
+        onPaste={(e) => {
+          const files = pastedFiles(e);
+          if (!files.length) return;
+          e.preventDefault();
+          att.add(files);
+        }}
         onKeyDown={(e) => {
           if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
             e.preventDefault();
@@ -121,12 +158,13 @@ function Composer({ target, agents, onPick }: { target: Agent; agents: Agent[]; 
       />
       {error && <p className="hub-error">{error}</p>}
       <div className="hub-compose-bar">
+        <AttachButton onFiles={att.add} className="att-btn hub-attach" />
         <Recipient target={target} agents={agents} onPick={onPick} />
         <span className="hub-compose-hint">
           <kbd className="hub-kbd">↵</kbd> send
         </span>
         <MicButton agentId={target.id} />
-        <button type="submit" className="hub-send" disabled={!text.trim() || busy} aria-label={`Send to ${target.name}`}>
+        <button type="submit" className="hub-send" disabled={(!text.trim() && !att.ids.length) || !ready || busy} aria-label={`Send to ${target.name}`}>
           <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden>
             <path d="M12 19V5M6 11l6-6 6 6" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
           </svg>

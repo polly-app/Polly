@@ -6,6 +6,7 @@
 
 import { brand } from "../../shared/brand";
 import boardsCss from "./kit/boards.css?raw";
+import fontsCss from "./kit/brandFonts.css?raw";
 import kitCss from "./kit/spaceKit.css?raw";
 import kitJs from "./kit/spaceKit.js?raw";
 import type { SpaceState } from "./types";
@@ -23,7 +24,8 @@ export const SPACE_POLICY = [
 /** Where the page is shown: the tablet's space page, or a wall screen (no scrollbars). */
 export type Surface = "tablet" | "screen";
 
-/** The accent, the chart colours (brand tokens) and the design's status colours. No pink. */
+/** The accent, the chart colours (brand tokens), the design's status colours and the brand palette.
+ *  No pink. */
 const COLOURS = [
   `--accent:${brand.purple}`,
   `--c1:${brand.purple}`,
@@ -35,6 +37,12 @@ const COLOURS = [
   "--good:#16a34a",
   "--warn:#d97706",
   "--bad:#dc2626",
+  // The whole brand palette, for pages in Polly's own look.
+  `--lilac:${brand.lilac}`,
+  `--sky:${brand.blue}`,
+  `--lime:${brand.lime}`,
+  `--sun:${brand.yellow}`,
+  `--navy:${brand.ink}`,
 ].join(";");
 
 /** JSON that is safe inside a <script>: `<` never appears raw, so no value can end the script. */
@@ -56,6 +64,8 @@ export function spaceDocument(html: string, state: SpaceState = {}, surface: Sur
     '<meta charset="utf-8">',
     '<meta name="viewport" content="width=device-width, initial-scale=1">',
     `<style>:root{${COLOURS}}</style>`,
+    // Anton and Urbanist, so a page can use the brand's type (`font-family: Anton`).
+    `<style>${fontsCss}</style>`,
     `<style>${kitCss}</style>`,
     // The meeting boards' templates (spec meeting-agent): inert unless a page uses `.board`.
     `<style>${boardsCss}</style>`,

@@ -147,7 +147,7 @@ function Ready() {
               tabIndex={-1}
               onClick={() => {
                 notesStore.set({ folded: true });
-                spaceUi.open(rec.notes!.spaceId!);
+                spaceUi.openSpace(rec.notes!.spaceId!);
               }}
             >
               Open in Spaces

@@ -53,7 +53,7 @@ export function applyEvent(data: HubData, e: HubEvent): HubData {
       const i = list.findIndex((m) => m.id === e.messageId);
       const next =
         i < 0
-          ? [...list, { id: e.messageId, agentId: e.agentId, role: e.role, text: e.text, done: e.done }]
+          ? [...list, { id: e.messageId, agentId: e.agentId, role: e.role, text: e.text, done: e.done, ...(e.files?.length ? { files: e.files } : {}) }]
           : // A chunk carries only the new text.
             list.map((m, k) => (k === i ? { ...m, text: m.text + e.text, done: e.done } : m));
       // A new message makes this the most recent chat; its later chunks leave the order alone.

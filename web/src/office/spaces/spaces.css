@@ -258,42 +258,9 @@
   font-weight: 600;
   cursor: pointer;
 }
-.sp-problem,
-.sp-choice-problem {
+.sp-problem {
   color: var(--pf-bad);
   font-size: 12.5px;
-}
-
-/* --- What a screen shows ---------------------------------------------------------------------- */
-.sp-choice {
-  display: inline-flex;
-  flex-direction: column;
-  gap: 4px;
-  min-width: 0;
-}
-.sp-choice select {
-  max-width: 280px;
-  height: 32px;
-  padding: 0 28px 0 10px;
-  border: 0;
-  border-radius: var(--pf-r-sm);
-  background: var(--pf-card-2);
-  color: var(--pf-ink);
-  font: 500 12.5px/1 var(--pf-font);
-  text-overflow: ellipsis;
-  cursor: pointer;
-}
-.sp-picker {
-  max-width: 64rem;
-  margin: 0 auto;
-  padding: 32px 28px;
-}
-.sp-picker h3 {
-  margin: 0 0 4px;
-  font: 600 18px/1.3 var(--pf-display);
-}
-.sp-picker > .sp-quiet {
-  margin: 0 0 20px;
 }
 
 /* --- Cards ------------------------------------------------------------------------------------ */
@@ -556,4 +523,649 @@
   .sp-screen-shows {
     display: none;
   }
+}
+
+/* =============================================================================================
+   Several spaces per owner (2026-11-25): the tabs under the page's header, the "…" menu, rename
+   in place, the delete confirm, the "New space" ask, and the screen picker (SpacePicker.tsx): a
+   button that says what a screen shows, and the sheet with Automatic, Nothing and every space
+   grouped by who keeps it.
+   ============================================================================================= */
+
+.sp-who h2 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.sp-main-tag,
+.spk-main {
+  flex: none;
+  padding: 1px 7px;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--pf-accent) 10%, #fff);
+  color: var(--pf-accent);
+  font: 700 10.5px/1.6 var(--pf-font);
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+.sp-icon-btn[data-on] {
+  background: var(--pf-card-2);
+  color: var(--pf-ink);
+}
+
+/* Tabs: an owner's spaces. */
+.sp-tabs {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 16px;
+  overflow-x: auto;
+  background: var(--pf-card);
+  box-shadow: 0 1px 0 var(--hub-edge, rgb(23 21 31 / 0.08));
+  scrollbar-width: none;
+}
+.sp-tab-btn,
+.sp-tab-new {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  max-width: 240px;
+  height: 40px;
+  padding: 0 12px;
+  border: 0;
+  background: none;
+  color: var(--pf-muted);
+  font: 600 13px var(--pf-font);
+  cursor: pointer;
+}
+.sp-tab-btn span {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.sp-tab-btn:hover,
+.sp-tab-new:hover {
+  color: var(--pf-ink);
+}
+.sp-tab-btn[aria-current] {
+  color: var(--pf-ink);
+}
+.sp-tab-btn[aria-current]::after {
+  content: "";
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  bottom: 0;
+  height: 2px;
+  border-radius: 2px 2px 0 0;
+  background: var(--pf-accent);
+}
+/* The main space's mark: a small star. */
+.sp-tab-main {
+  flex: none;
+  width: 9px;
+  height: 9px;
+  background: var(--pf-accent);
+  clip-path: polygon(50% 0, 63% 35%, 100% 38%, 72% 61%, 81% 100%, 50% 79%, 19% 100%, 28% 61%, 0 38%, 37% 35%);
+}
+.sp-tab-new {
+  margin-left: 4px;
+  height: 28px;
+  padding: 0 10px;
+  border-radius: 8px;
+  color: var(--pf-accent);
+}
+.sp-tab-new:hover,
+.sp-tab-new[data-on] {
+  background: color-mix(in srgb, var(--pf-accent) 9%, #fff);
+  color: var(--pf-accent);
+}
+
+/* The "…" menu. */
+.sp-menu-wrap {
+  position: relative;
+}
+.sp-menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 5;
+  display: grid;
+  min-width: 210px;
+  padding: 6px;
+  border-radius: 12px;
+  background: var(--pf-card);
+  box-shadow: 0 0 0 1px var(--pf-line), 0 12px 32px -10px rgb(16 14 30 / 0.28);
+  animation: sp-in 0.12s var(--pf-ease);
+}
+.sp-menu button {
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--pf-ink);
+  font: 500 13px var(--pf-font);
+  text-align: left;
+  cursor: pointer;
+}
+.sp-menu button:hover {
+  background: var(--pf-card-2);
+}
+.sp-menu button[data-danger] {
+  color: var(--pf-bad);
+}
+.sp-menu hr {
+  width: 100%;
+  height: 1px;
+  margin: 4px 0;
+  border: 0;
+  background: var(--pf-line);
+}
+
+/* Rename in place. */
+.sp-rename input {
+  width: min(360px, 100%);
+  padding: 3px 8px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--pf-card-2);
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--pf-accent) 55%, transparent);
+  color: var(--pf-ink);
+  font: 600 16px/1.3 var(--pf-display);
+  outline: none;
+}
+.sp-problem {
+  margin: 4px 0 0;
+  color: var(--pf-bad);
+  font-size: 12.5px;
+}
+
+/* Delete, confirmed. */
+.sp-confirm-veil {
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: rgb(247 247 249 / 0.7);
+  backdrop-filter: blur(3px);
+}
+.sp-confirm {
+  width: min(420px, 100%);
+  padding: 22px 22px 18px;
+  border-radius: 16px;
+  background: var(--pf-card);
+  box-shadow: 0 0 0 1px var(--pf-line), 0 24px 48px -18px rgb(16 14 30 / 0.32);
+  animation: sp-in 0.16s var(--pf-ease);
+}
+.sp-confirm h3 {
+  margin: 0 0 8px;
+  font: 650 16px/1.3 var(--pf-display);
+}
+.sp-confirm p {
+  margin: 0;
+  color: var(--pf-muted);
+  font-size: 13.5px;
+  line-height: 1.5;
+}
+.sp-confirm-row {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 18px;
+}
+.sp-btn {
+  height: 34px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 9px;
+  background: var(--pf-card-2);
+  color: var(--pf-ink);
+  font: 600 13px var(--pf-font);
+  cursor: pointer;
+}
+.sp-btn[data-danger] {
+  background: var(--pf-bad);
+  color: #fff;
+}
+.sp-btn:disabled {
+  opacity: 0.6;
+}
+
+/* The ask line, asking for a new space. */
+.sp-ask-mode {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 6px 0 10px;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--pf-accent) 10%, #fff);
+  color: var(--pf-accent);
+  font: 700 12px var(--pf-font);
+}
+.sp-ask-mode button {
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: 0;
+  border-radius: 5px;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+}
+.sp-ask-mode button:hover {
+  background: color-mix(in srgb, var(--pf-accent) 14%, #fff);
+}
+
+/* Ideas, with their kind. */
+.sp-ideas {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.sp-idea .sp-idea-kind {
+  color: var(--pf-muted);
+  font: 700 10.5px/1 var(--pf-font);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.sp-idea[data-sent] {
+  box-shadow: 0 0 0 1.5px var(--pf-accent), var(--pf-card-shadow);
+}
+
+/* --- The screen picker ---------------------------------------------------------------------- */
+
+.spk-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  max-width: 340px;
+  height: 40px;
+  padding: 0 10px 0 11px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--pf-card-2);
+  color: var(--pf-ink);
+  font-family: var(--pf-font);
+  text-align: left;
+  cursor: pointer;
+}
+.spk-trigger:hover {
+  background: color-mix(in srgb, var(--pf-accent) 7%, var(--pf-card-2));
+}
+.spk-trigger > svg:first-child {
+  flex: none;
+  color: var(--pf-accent);
+}
+.spk-trigger-text {
+  display: grid;
+  min-width: 0;
+  line-height: 1.2;
+}
+.spk-trigger-text small {
+  color: var(--pf-muted);
+  font-size: 11px;
+  font-weight: 600;
+}
+.spk-trigger-text b {
+  overflow: hidden;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.spk-trigger[data-compact] {
+  height: 32px;
+}
+.spk-auto-word {
+  margin-right: 6px;
+  padding: 0 5px;
+  border-radius: 5px;
+  background: color-mix(in srgb, var(--pf-accent) 12%, #fff);
+  color: var(--pf-accent);
+  font-size: 10.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+.spk-trigger > svg:last-child {
+  flex: none;
+  color: var(--pf-muted);
+}
+
+.spk-veil {
+  position: absolute;
+  inset: 0;
+  z-index: 60;
+  display: grid;
+  place-items: center;
+  padding: 28px;
+  background: rgb(23 21 31 / 0.28);
+  backdrop-filter: blur(2px);
+  animation: spk-fade 0.14s ease-out;
+}
+@keyframes spk-fade {
+  from {
+    opacity: 0;
+  }
+}
+.spk-sheet {
+  width: min(860px, 100%);
+  max-height: 100%;
+  overflow: auto;
+  border-radius: 20px;
+  background: #f7f7f9;
+  box-shadow: 0 30px 70px -24px rgb(16 14 30 / 0.45);
+  animation: sp-in 0.18s var(--pf-ease);
+}
+.sp-pick-inline {
+  max-width: 900px;
+  margin: 0 auto;
+}
+
+.spk {
+  display: grid;
+  gap: 18px;
+  padding: 22px 24px 26px;
+  color: var(--pf-ink);
+  font-family: var(--pf-font);
+}
+.spk-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+.spk-head-icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--pf-accent) 12%, #fff);
+  color: var(--pf-accent);
+}
+.spk-head h3 {
+  margin: 0;
+  font: 650 18px/1.25 var(--pf-display);
+  letter-spacing: -0.01em;
+}
+.spk-head p {
+  margin: 3px 0 0;
+  color: var(--pf-muted);
+  font-size: 13px;
+}
+.spk-x {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  margin-left: auto;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--pf-muted);
+  cursor: pointer;
+}
+.spk-x:hover {
+  background: var(--pf-card-2);
+  color: var(--pf-ink);
+}
+
+.spk-modes {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+.spk-mode,
+.spk-tile {
+  position: relative;
+  border: 0;
+  border-radius: 14px;
+  background: var(--pf-card);
+  box-shadow: var(--pf-card-shadow);
+  color: var(--pf-ink);
+  font-family: var(--pf-font);
+  text-align: left;
+  cursor: pointer;
+  transition: box-shadow 0.12s, background 0.12s;
+}
+.spk-mode {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 14px 14px 14px 14px;
+}
+.spk-mode:hover,
+.spk-tile:hover {
+  background: color-mix(in srgb, var(--pf-accent) 3%, #fff);
+}
+.spk-mode[aria-pressed="true"],
+.spk-tile[aria-pressed="true"] {
+  background: color-mix(in srgb, var(--pf-accent) 5%, #fff);
+  box-shadow: 0 0 0 2px var(--pf-accent), 0 8px 20px -12px color-mix(in srgb, var(--pf-accent) 60%, transparent);
+}
+.spk-mode:disabled,
+.spk-tile:disabled {
+  cursor: progress;
+  opacity: 0.7;
+}
+.spk-mode-icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  background: var(--pf-card-2);
+  color: var(--pf-muted);
+}
+.spk-mode[aria-pressed="true"] .spk-mode-icon {
+  background: color-mix(in srgb, var(--pf-accent) 12%, #fff);
+  color: var(--pf-accent);
+}
+.spk-mode-text {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  padding-right: 22px;
+}
+.spk-mode-text b {
+  font-size: 14px;
+}
+.spk-mode-text > span {
+  color: var(--pf-muted);
+  font-size: 12.5px;
+  line-height: 1.4;
+}
+.spk-mode-text > span b {
+  color: var(--pf-ink);
+  font-size: inherit;
+}
+.spk-tick {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1.5px var(--pf-line-strong);
+}
+.spk-tick[data-on] {
+  background: var(--pf-accent);
+  box-shadow: none;
+  color: #fff;
+}
+.spk-tile .spk-tick {
+  position: static;
+  flex: none;
+}
+
+.spk-search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 38px;
+  padding: 0 12px;
+  border-radius: 10px;
+  background: var(--pf-card);
+  box-shadow: var(--pf-card-shadow);
+  color: var(--pf-muted);
+}
+.hub-root .spk-search input,
+.spk-search input {
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  color: var(--pf-ink);
+  font: 500 13.5px var(--pf-font);
+  outline: none;
+}
+
+.spk-groups {
+  display: grid;
+  gap: 20px;
+}
+.spk-owner {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 10px;
+  font: 650 13.5px var(--pf-font);
+}
+.spk-owner-word {
+  padding: 0 7px;
+  border-radius: 999px;
+  background: var(--pf-card-2);
+  color: var(--pf-muted);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.6;
+}
+.spk-count {
+  margin-left: auto;
+  color: var(--pf-faint);
+  font-size: 12px;
+  font-weight: 600;
+}
+.spk-tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 10px;
+}
+.spk-tile {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  min-width: 0;
+  min-height: 112px;
+  padding: 13px 14px 11px;
+}
+.spk-tile-top {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+.spk-tile-title {
+  flex: 1;
+  min-width: 0;
+  font-size: 14px;
+  font-weight: 650;
+  line-height: 1.3;
+}
+.spk-tile-summary {
+  display: -webkit-box;
+  overflow: hidden;
+  color: var(--pf-muted);
+  font-size: 12.5px;
+  line-height: 1.4;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+.spk-tile-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  color: var(--pf-muted);
+  font-size: 12px;
+}
+.spk-tile-stats b {
+  color: var(--pf-ink);
+  font-weight: 700;
+}
+.spk-tile-foot {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: auto;
+  color: var(--pf-faint);
+  font-size: 11.5px;
+  font-weight: 500;
+}
+.spk-problem {
+  margin: 0;
+  color: var(--pf-bad);
+  font-size: 13px;
+}
+.spk-quiet {
+  margin: 0;
+  color: var(--pf-muted);
+  font-size: 13px;
+}
+.spk-none {
+  display: grid;
+  gap: 4px;
+  padding: 18px;
+  border-radius: 14px;
+  background: var(--pf-card);
+  box-shadow: var(--pf-card-shadow);
+  font-size: 13.5px;
+}
+.spk-none span {
+  color: var(--pf-muted);
+}
+@media (max-width: 720px) {
+  .spk-modes {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* The page as a column (header, tabs when there are any, the body, the ask line): the body
+   takes what is left. */
+.sp {
+  display: flex;
+  flex-direction: column;
+}
+.sp > .sp-body {
+  flex: 1 1 auto;
+}
+.sp > .sp-head,
+.sp > .sp-tabs,
+.sp > .sp-ask {
+  flex: none;
+}
+/* The header's menu opens over the tabs. */
+.sp > .sp-head {
+  z-index: 3;
+}
+/* Asking for a new space: the "New space" chip before the field. */
+.sp-ask[data-new] {
+  grid-template-columns: auto minmax(0, 1fr) auto;
+}
+.sp-ask[data-new] input {
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--pf-accent) 45%, transparent);
+}
+.spk[data-bare] {
+  padding-top: 24px;
 }

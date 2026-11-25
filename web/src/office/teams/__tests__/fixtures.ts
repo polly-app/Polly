@@ -1,5 +1,5 @@
-// A team and a task for the tests.
-import type { Task, Team } from "../types";
+// A team, a post and a proposal for the tests.
+import type { Post, Proposal, Team } from "../types";
 
 export const team = (over: Partial<Team> = {}): Team => ({
   id: "team-1",
@@ -13,14 +13,27 @@ export const team = (over: Partial<Team> = {}): Team => ({
     { id: "a1", name: "Theo", role: "member", title: "Researcher" },
     { id: "a2", name: "Nia", role: "member", title: "Designer" },
   ],
-  deliverables: [],
-  signoffs: [],
-  status: "working",
-  round: 1,
+  status: "quiet",
+  routine: null,
   summary: "",
-  result: "",
   createdAt: 0,
+  lastAt: 0,
   ...over,
 });
 
-export const task = (id: string, over: Partial<Task> = {}): Task => ({ id, teamId: "team-1", round: 1, title: `Task ${id}`, detail: "", ownerId: "a1", status: "todo", note: "", result: "", updatedAt: 0, ...over });
+export const post = (id: string, over: Partial<Post> = {}): Post => ({ id, teamId: "team-1", fromId: "a0", kind: "message", text: `Post ${id}`, mentions: [], at: 10, ...over });
+
+export const proposal = (over: Partial<Proposal> = {}): Proposal => ({
+  id: "p1",
+  goal: "Do the thing",
+  name: "Blue Team",
+  members: [
+    { name: "Mira", role: "lead", title: "Team Lead", about: "Runs it.", harness: "claude-code", instructions: "", apps: [] },
+    { name: "Theo", role: "member", title: "Researcher", about: "Finds things.", harness: "claude-code", instructions: "", apps: ["googledrive"] },
+  ],
+  routine: null,
+  status: "pending",
+  teamId: null,
+  createdAt: 0,
+  ...over,
+});

@@ -4,6 +4,7 @@
 import { useSyncExternalStore } from "react";
 import { hubUi } from "../hub/hubUi";
 import type { ScreenContext } from "./screens/screenChoice";
+import { spacesStore } from "./spacesStore";
 
 export type ScreenRef = {
   /** `hq:L3-S1`. */
@@ -14,12 +15,15 @@ export type ScreenRef = {
   ctx: ScreenContext;
 };
 
-type State = { spaceId: string | null; screen: ScreenRef | null };
+/** `spaceId`: the space open, when one was named. `ownerId`: whose space it is, or whose main
+ *  space to show when no space was named (it may not exist yet, or not be loaded yet: the page
+ *  follows it). */
+type State = { spaceId: string | null; ownerId: string | null; screen: ScreenRef | null };
 
-let state: State = { spaceId: null, screen: null };
+let state: State = { spaceId: null, ownerId: null, screen: null };
 const listeners = new Set<() => void>();
 const set = (next: State) => {
-  if (next.spaceId === state.spaceId && next.screen?.key === state.screen?.key) return;
+  if (next.spaceId === state.spaceId && next.ownerId === state.ownerId && next.screen?.key === state.screen?.key) return;
   state = next;
   listeners.forEach((l) => l());
 };
@@ -30,18 +34,24 @@ export const spaceUi = {
     listeners.add(l);
     return () => void listeners.delete(l);
   },
-  /** Opens an owner's space page (its id is the owner's: it may not exist yet). */
-  open(spaceId: string, screen: ScreenRef | null = null) {
+  /** Opens an owner's main space (an agent's, a team's or a department's): the page shows the
+   *  owner's empty state while it has none. */
+  open(ownerId: string, screen: ScreenRef | null = null) {
     if (!hubUi.get().open) hubUi.open();
-    set({ spaceId, screen });
+    set({ spaceId: null, ownerId, screen });
+  },
+  /** Opens one space by its id. */
+  openSpace(spaceId: string, screen: ScreenRef | null = null) {
+    if (!hubUi.get().open) hubUi.open();
+    set({ spaceId, ownerId: spacesStore.get().spaces[spaceId]?.ownerId ?? null, screen });
   },
   /** Opened from a screen that shows nothing yet: the page is the choice of what to show. */
   openScreen(screen: ScreenRef, spaceId: string | null) {
     if (!hubUi.get().open) hubUi.open();
-    set({ spaceId, screen });
+    set({ spaceId, ownerId: spaceId ? (spacesStore.get().spaces[spaceId]?.ownerId ?? null) : null, screen });
   },
   close() {
-    set({ spaceId: null, screen: null });
+    set({ spaceId: null, ownerId: null, screen: null });
   },
 };
 

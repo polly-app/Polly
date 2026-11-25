@@ -1,503 +1,1175 @@
-/* The flat Teams view (the tablet's Teams tab) and its temporary launcher, in Sticker + Puffy.
-   The view root also has `pf`, so it reads the --pf-* tokens in office/ui/puffy.css; the
-   Halloween set comes from an ancestor's data-theme (the tablet root sets it). */
-.teams-launch {
-  position: absolute;
-  top: 18px;
-  right: 18px;
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  height: 46px;
-  padding: 0 8px 0 16px;
-  box-sizing: border-box;
-  border: 0;
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--polly-white) 84%, transparent);
-  box-shadow: 0 10px 18px -8px rgb(70 55 190 / 0.45), inset 0 2px 0 var(--polly-white);
-  color: var(--polly-ink);
-  font: 600 14px/1 var(--pf-font, system-ui), sans-serif;
-  cursor: pointer;
-  pointer-events: auto;
-  backdrop-filter: blur(18px) saturate(160%);
-  -webkit-backdrop-filter: blur(18px) saturate(160%);
-}
-.teams-launch kbd {
-  padding: 3px 7px;
-  border-radius: 8px;
-  background: var(--polly-white);
-  box-shadow: 0 3px 6px -3px rgb(70 55 190 / 0.45);
-  font: inherit;
-  font-size: 11px;
-}
-.teams-launch-count {
-  display: inline-grid;
-  place-items: center;
-  min-width: 26px;
-  height: 26px;
-  padding: 0 7px;
-  box-sizing: border-box;
-  border-radius: 999px;
-  background: var(--polly-purple);
-  color: var(--polly-white);
-  font-size: 12px;
-}
-.teams-panel {
-  position: absolute;
-  top: 18px;
-  right: 18px;
-  bottom: 18px;
-  box-sizing: border-box;
-  width: min(560px, calc(100% - 36px));
-  display: flex;
-  flex-direction: column;
-  border-radius: 36px;
-  background: linear-gradient(180deg, color-mix(in srgb, var(--polly-lilac) 92%, transparent), color-mix(in srgb, var(--polly-white) 92%, transparent));
-  box-shadow: 0 30px 60px -30px rgb(40 30 120 / 0.5), inset 0 3px 0 var(--polly-white);
-  color: var(--polly-ink);
-  pointer-events: auto;
+/* A team's group chat (TeamsView.tsx), its rows in the sidebar's staff list (TeamStaffRow.tsx)
+   and the team proposal card (TeamProposalCard.tsx). The chat fills the tablet's main panel edge
+   to edge: the chat, and the team's details. Light, quiet surfaces; colour comes from each
+   person's banner tone. */
+
+.hub-main[data-teams] .hub-body {
+  grid-row: 1 / -1;
+  padding: 0;
   overflow: hidden;
-  backdrop-filter: blur(18px);
-  -webkit-backdrop-filter: blur(18px);
-}
-.teams-panel-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 20px 20px 12px;
-}
-.teams-panel-head h2 {
-  margin: 0;
-  font: 400 34px/1 "Anton", Impact, sans-serif;
-}
-.teams-panel .teams-view {
-  overflow-y: auto;
-  padding: 0 20px 20px;
 }
 
-.teams-view {
+.tm-root {
+  --tm-line: rgb(23 21 31 / 0.08);
+  --tm-soft: #f5f5f8;
+  --tm-bubble: #f1f1f5;
   display: grid;
-  gap: 16px;
-  align-content: start;
+  grid-template-columns: minmax(0, 1fr);
+  height: 100%;
+  min-height: 0;
   color: var(--pf-ink);
-  font: 500 14px/1.4 var(--pf-font);
+  font-family: var(--pf-font);
 }
-.teams-view h3,
-.teams-view h4,
-.teams-view p {
-  margin: 0;
+.tm-root[data-details] {
+  grid-template-columns: minmax(0, 1fr) 300px;
 }
-.teams-view h3 {
-  font: 700 16px/1.2 var(--pf-display);
-  letter-spacing: -0.005em;
-}
-.teams-view h4 {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin-top: 4px;
-  font-size: 14px;
-  font-weight: 600;
-  letter-spacing: -0.01em;
-}
-.teams-dim {
-  color: var(--pf-muted);
-  font-weight: 500;
-}
-.teams-note {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 9px 12px;
-  border-radius: 8px;
-  background: color-mix(in srgb, var(--pf-warn) 8%, var(--pf-card));
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--pf-warn) 22%, transparent);
-  font-size: 13px;
-  font-weight: 500;
-}
-.teams-note::before {
-  display: none;
-  content: "";
-  flex: none;
-  width: 9px;
-  height: 9px;
-  border-radius: 50%;
-  background: var(--pf-warn);
-  box-shadow: 0 0 0 4px color-mix(in srgb, var(--pf-warn) 20%, transparent);
-}
-.teams-none {
-  padding: 22px 4px;
-  text-align: center;
-}
-.teams-error {
-  padding: 10px 14px;
-  border-radius: 16px;
-  background: color-mix(in srgb, var(--pf-bad) 12%, var(--pf-card));
-  color: var(--pf-bad);
-  font-weight: 600;
-}
-.teams-card,
-.teams-goal {
-  display: grid;
-  gap: 12px;
-  padding: 20px;
-  border-radius: var(--pf-r-lg);
-  background: var(--pf-card);
-  box-shadow: var(--pf-card-shadow);
-}
-.teams-goal > label {
-  font: 700 16px/1.2 var(--pf-display);
-  letter-spacing: -0.005em;
-  color: var(--pf-ink);
-}
-.teams-goal > .teams-btn {
-  justify-self: start;
-}
-.teams-proposal {
-  background: linear-gradient(180deg, color-mix(in srgb, var(--pf-hi) 16%, var(--pf-card)), var(--pf-card) 140px);
-}
-.teams-two label {
-  display: grid;
-  gap: 6px;
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--pf-ink);
-}
-/* Inputs: no border, a white lift and a soft purple glow on focus. */
-.teams-view textarea,
-.teams-input {
-  box-sizing: border-box;
-  width: 100%;
-  min-width: 0;
-  padding: 11px 16px;
-  border: 0;
-  border-radius: 18px;
-  background: var(--pf-card);
-  box-shadow: var(--pf-btn-shadow);
-  color: var(--pf-ink);
-  font: inherit;
-  resize: vertical;
-  transition: box-shadow 0.16s ease;
-}
-.teams-input {
-  height: 40px;
-  padding: 0 14px;
-  border-radius: 999px;
-}
-.teams-view textarea::placeholder,
-.teams-input::placeholder {
-  color: var(--pf-muted);
-}
-.teams-view textarea:focus,
-.teams-input:focus {
-  outline: none;
-  box-shadow: var(--pf-btn-shadow), 0 0 0 4px color-mix(in srgb, var(--pf-accent) 28%, transparent);
-}
-.teams-btn:focus-visible,
-.teams-launch:focus-visible {
-  outline: 3px solid var(--pf-accent, var(--polly-purple));
-  outline-offset: 2px;
-}
-.teams-card-head {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-.teams-card-head h3,
-.teams-name {
-  flex: 1;
-}
-.teams-name {
-  font-weight: 600;
-  font-size: 15px;
-}
-.teams-floor {
-  display: inline-grid;
-  place-items: center;
-  height: 26px;
-  padding: 0 11px;
-  border-radius: 999px;
-  background: var(--pf-accent);
-  box-shadow: inset 0 2px 0 rgb(255 255 255 / 0.4);
-  color: var(--pf-cta-ink);
-  font-size: 12px;
-  font-weight: 600;
-}
-/* Status chips: a dot (green good, yellow waiting, red bad) on a soft pill. */
-.teams-chip {
-  --chip: var(--pf-good);
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  height: 28px;
-  padding: 0 12px;
-  border-radius: 999px;
-  background: var(--pf-card-2);
-  font-size: 12px;
-  font-weight: 600;
-  white-space: nowrap;
-}
-.teams-chip::before {
-  content: "";
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--chip);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--chip) 22%, transparent);
-}
-.teams-chip[data-status="needs_you"],
-.teams-chip[data-status="proposal"] {
-  --chip: var(--pf-warn);
-}
-.teams-chip[data-status="stuck"] {
-  --chip: var(--pf-bad);
-}
-.teams-chip[data-status="delivered"],
-.teams-chip[data-status="kept"] {
-  --chip: var(--pf-accent);
-}
-.teams-goal-text {
-  font-size: 15px;
-  font-weight: 600;
-}
-/* Buttons: white puffy pills; the main one is a glossy purple pill. */
-.teams-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  height: 38px;
-  padding: 0 16px;
-  box-sizing: border-box;
-  border: 0;
-  border-radius: 999px;
-  background: var(--pf-card);
-  box-shadow: var(--pf-btn-shadow);
-  color: var(--pf-ink);
-  font: 600 13px/1 var(--pf-font);
-  cursor: pointer;
-  white-space: nowrap;
-  transition: transform 0.14s var(--pf-ease);
-}
-.teams-btn:hover:not(:disabled) {
-  transform: translateY(-1px);
-}
-.teams-btn:active:not(:disabled) {
-  transform: translateY(1px);
-}
-.teams-btn:disabled {
-  opacity: 0.45;
-  cursor: default;
-}
-.teams-btn-main {
-  height: 42px;
-  padding: 0 20px;
-  background: var(--pf-cta);
-  box-shadow: var(--pf-go-shadow);
-  color: var(--pf-cta-ink);
-  font-size: 14px;
-}
-.teams-btn-danger {
-  background: linear-gradient(180deg, color-mix(in srgb, var(--pf-bad) 75%, var(--polly-white)), var(--pf-bad));
-  box-shadow: inset 0 2px 0 rgb(255 255 255 / 0.4), inset 0 -4px 0 rgb(0 0 0 / 0.15),
-    0 8px 14px -6px color-mix(in srgb, var(--pf-bad) 70%, transparent);
-  color: var(--polly-white);
-}
-.teams-btn-quiet {
-  height: 32px;
-  padding: 0 10px;
-  background: transparent;
-  box-shadow: none;
-  color: var(--pf-muted);
-}
-.teams-btn-quiet:hover:not(:disabled) {
-  color: var(--pf-accent);
-}
-.teams-actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-}
-.teams-people-edit,
-.teams-people,
-.teams-activity ul {
-  display: grid;
-  gap: 8px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.teams-people-edit li {
-  display: grid;
-  grid-template-columns: 1fr 1.2fr 104px 132px auto;
-  gap: 8px;
-}
-.teams-people-edit select:disabled {
-  opacity: 0.6;
-  cursor: default;
-}
-.teams-two {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 12px;
-}
-.teams-people li {
-  display: grid;
-  grid-template-columns: 10px auto 1fr auto;
-  align-items: center;
-  gap: 10px;
-  min-height: 44px;
-  padding: 2px 6px 2px 14px;
-  border-radius: 18px;
-  background: var(--pf-card-2);
-}
-.teams-person {
-  font-weight: 600;
-  white-space: nowrap;
-}
-.teams-doing {
-  overflow: hidden;
-  font-size: 12px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.teams-dot {
-  width: 9px;
-  height: 9px;
-  border-radius: 50%;
-  background: var(--pf-muted);
-}
-.teams-people li[data-state="working"] .teams-dot {
-  background: var(--pf-good);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--pf-good) 22%, transparent);
-}
-.teams-people li[data-state="needs_you"] .teams-dot {
-  background: var(--pf-warn);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--pf-warn) 22%, transparent);
-}
-.teams-people li[data-state="stuck"] .teams-dot {
-  background: var(--pf-bad);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--pf-bad) 22%, transparent);
-}
-.teams-talk {
-  display: grid;
-  grid-template-columns: 1fr auto;
-  gap: 8px;
-}
-.teams-signoff {
-  display: grid;
-  gap: 8px;
-  padding: 16px;
-  border-radius: var(--pf-r);
-  background: color-mix(in srgb, var(--pf-hi) 22%, var(--pf-card));
-  box-shadow: var(--pf-card-shadow);
-}
-.teams-signoff strong {
-  font-weight: 600;
-}
-.teams-handover {
-  display: grid;
-  gap: 8px;
-  padding: 16px;
-  border-radius: var(--pf-r);
-  background: var(--pf-card-2);
-  box-shadow: var(--pf-well-shadow);
-}
-.teams-handover pre {
-  max-height: 180px;
-  margin: 0;
-  overflow: auto;
-  font: 500 12.5px/1.45 ui-monospace, "SF Mono", Menlo, monospace;
-  white-space: pre-wrap;
-}
-.teams-board {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 10px;
-}
-.teams-board section {
-  display: grid;
-  gap: 8px;
-  align-content: start;
-  padding: 12px 10px;
-  border-radius: var(--pf-r);
-  background: var(--pf-card-2);
-  box-shadow: var(--pf-well-shadow);
-}
-.teams-board h4 {
-  margin: 0 0 2px 4px;
-}
-.teams-board h4 .teams-dim {
-  display: inline-grid;
-  place-items: center;
-  min-width: 22px;
-  height: 22px;
-  padding: 0 6px;
-  box-sizing: border-box;
-  border-radius: 999px;
-  background: var(--pf-accent);
-  box-shadow: inset 0 2px 0 rgb(255 255 255 / 0.4);
-  color: var(--pf-cta-ink);
-  font-size: 11px;
-  font-weight: 600;
-}
-.teams-empty {
-  padding: 0 4px;
-  font-size: 12px;
-}
-.teams-task {
-  --task: var(--pf-muted);
-  position: relative;
-  display: grid;
-  gap: 2px;
-  padding: 9px 12px 9px 24px;
-  border-radius: 16px;
-  background: var(--pf-card);
-  box-shadow: var(--pf-btn-shadow);
-  font-size: 12.5px;
-  font-weight: 600;
-  overflow-wrap: anywhere;
-}
-.teams-task::before {
-  content: "";
-  position: absolute;
-  left: 10px;
-  top: 14px;
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--task);
-}
-.teams-task .teams-dim {
-  font-size: 11.5px;
-}
-.teams-task[data-status="doing"] {
-  --task: var(--pf-accent);
-}
-.teams-task[data-status="blocked"] {
-  --task: var(--pf-bad);
-}
-.teams-task[data-status="done"] {
-  --task: var(--pf-good);
-  opacity: 0.8;
-}
-.teams-activity li {
-  padding: 8px 12px;
-  border-radius: 16px;
-  background: var(--pf-card-2);
-  font-size: 12.5px;
-  overflow-wrap: anywhere;
-}
-.teams-activity li[data-kind="direct_notice"] {
-  background: color-mix(in srgb, var(--pf-hi) 22%, var(--pf-card));
-}
-@media (prefers-reduced-motion: reduce) {
-  .teams-btn {
-    transition: none;
+@media (max-width: 1080px) {
+  .tm-root[data-details] {
+    grid-template-columns: minmax(0, 1fr) 260px;
   }
 }
 
-/* No status dots (owner, 2026-11-19): the row says the state in words. */
-.teams-dot {
+.tm-head-btn {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--pf-muted);
+  cursor: pointer;
+}
+.tm-head-btn:hover {
+  background: rgb(23 21 31 / 0.06);
+  color: var(--pf-ink);
+}
+.tm-head-btn[data-on] {
+  color: var(--pf-ink);
+}
+
+/* Faces of a team, overlapping. */
+.tm-stack {
+  display: inline-grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 15px;
+  align-items: center;
+  width: 58px;
+  flex: none;
+}
+.tm-stack .hub-face {
+  --face: 26px;
+}
+
+/* --- The chat ----------------------------------------------------------------------------------- */
+.tm-chat {
+  position: relative;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  min-width: 0;
+  min-height: 0;
+  background: var(--hub-panel);
+}
+.tm-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  height: 64px;
+  padding: 0 14px 0 20px;
+  border-bottom: 1px solid var(--tm-line);
+}
+.tm-head-main {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.tm-head-text {
+  min-width: 0;
+}
+.tm-head h1 {
+  margin: 0;
+  overflow: hidden;
+  font-size: 15px;
+  font-weight: 650;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.tm-head p {
+  margin: 1px 0 0;
+  overflow: hidden;
+  color: var(--pf-muted);
+  font-size: 12px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.tm-head-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+}
+.tm-scroll {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.tm-column {
+  max-width: 760px;
+  margin: 0 auto;
+  padding: 8px 24px 18px;
+}
+.tm-proposal-wrap {
+  max-width: 620px;
+  margin: 0 auto;
+  padding: 28px 24px;
+}
+
+.tm-intro {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  padding: 26px 0 18px;
+  text-align: center;
+}
+.tm-intro-faces {
+  display: flex;
+  margin-bottom: 4px;
+}
+.tm-intro-faces .hub-face + .hub-face {
+  margin-left: -8px;
+}
+.tm-intro h2 {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 650;
+}
+.tm-intro p {
+  max-width: 520px;
+  margin: 0;
+  color: var(--pf-muted);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.tm-day {
+  display: flex;
+  justify-content: center;
+  margin: 14px 0 8px;
+}
+.tm-day span {
+  color: var(--pf-muted);
+  font-size: 11.5px;
+  font-weight: 500;
+}
+.tm-system {
+  margin: 6px auto;
+  max-width: 520px;
+  color: var(--pf-muted);
+  font-size: 12px;
+  line-height: 1.45;
+  text-align: center;
+}
+
+.tm-post {
+  display: grid;
+  grid-template-columns: 30px minmax(0, 1fr);
+  gap: 8px;
+  margin-top: 3px;
+}
+.tm-post[data-first] {
+  margin-top: 14px;
+}
+.tm-post-face {
+  display: flex;
+  align-items: flex-end;
+}
+.tm-face-btn {
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+.tm-post-face .hub-face {
+  --face: 28px;
+}
+.tm-post-body {
+  display: grid;
+  justify-items: start;
+  min-width: 0;
+}
+.tm-post-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 4px 4px;
+  font-size: 12.5px;
+  font-weight: 600;
+}
+.tm-post-role {
+  color: var(--pf-muted);
+  font-size: 11px;
+  font-weight: 500;
+}
+.tm-bubble {
+  max-width: min(600px, 88%);
+  padding: 9px 13px;
+  border-radius: 16px;
+  background: var(--tm-bubble);
+  font-size: 14px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  user-select: text;
+  -webkit-user-select: text;
+}
+.tm-post:not([data-mine])[data-first]:not([data-last]) .tm-bubble {
+  border-bottom-left-radius: 6px;
+}
+.tm-post:not([data-mine]):not([data-first]):not([data-last]) .tm-bubble {
+  border-top-left-radius: 6px;
+  border-bottom-left-radius: 6px;
+}
+.tm-post:not([data-mine]):not([data-first])[data-last] .tm-bubble {
+  border-top-left-radius: 6px;
+}
+.tm-post[data-asks] .tm-bubble {
+  background: color-mix(in srgb, var(--pf-warn) 9%, var(--tm-bubble));
+}
+.tm-post[data-mine] {
+  display: flex;
+  justify-content: flex-end;
+}
+.tm-post[data-mine] .tm-bubble {
+  max-width: min(560px, 80%);
+  background: var(--pf-ink);
+  color: #fff;
+}
+.tm-post[data-mine] .tm-chip {
+  background: rgb(255 255 255 / 0.16);
+  color: #fff;
+}
+.tm-md > :first-child {
+  margin-top: 0;
+}
+.tm-md > :last-child {
+  margin-bottom: 0;
+}
+.tm-md p {
+  margin: 0 0 8px;
+}
+.tm-md ul,
+.tm-md ol {
+  margin: 4px 0 8px;
+  padding-left: 20px;
+}
+
+/* A tag: the person's small face and name, tinted with their colour. */
+.tm-chip {
+  --chip: var(--pf-ink);
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 7px 0 2px;
+  border-radius: 7px;
+  background: color-mix(in srgb, var(--chip) 11%, white);
+  color: color-mix(in srgb, var(--chip) 85%, black);
+  font-weight: 600;
+  line-height: 22px;
+  vertical-align: baseline;
+  white-space: nowrap;
+}
+.tm-chip .hub-face {
+  --face: 18px;
+  --edge: 1px;
+}
+.tm-chip[data-you] {
+  padding-left: 7px;
+  background: color-mix(in srgb, var(--pf-warn) 16%, white);
+  color: color-mix(in srgb, var(--pf-warn) 75%, black);
+}
+
+/* The routine coming round, and the Lead's report to the Chief. */
+.tm-event {
+  margin: 16px 0 6px 38px;
+  max-width: 600px;
+  padding: 11px 14px;
+  border-radius: 14px;
+  box-shadow: inset 0 0 0 1px var(--tm-line);
+  font-size: 13.5px;
+  line-height: 1.5;
+}
+.tm-event[data-kind="report"] {
+  background: color-mix(in srgb, var(--pf-good) 6%, white);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--pf-good) 20%, transparent);
+}
+.tm-event-head {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin-bottom: 5px;
+  color: var(--pf-muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+.tm-event-time {
+  margin-left: auto;
+  font-weight: 500;
+}
+
+.tm-typing {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 14px 0 0 2px;
+  color: var(--pf-muted);
+  font-size: 12.5px;
+}
+.tm-typing-faces {
+  display: flex;
+}
+.tm-typing-faces .hub-face {
+  --face: 22px;
+}
+.tm-typing-faces .hub-face + .hub-face {
+  margin-left: -6px;
+}
+.tm-dots {
+  display: inline-flex;
+  gap: 3px;
+  margin-left: 6px;
+  vertical-align: middle;
+}
+.tm-dots i {
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: currentColor;
+  opacity: 0.35;
+  animation: tm-blink 1.2s infinite;
+}
+.tm-dots i:nth-child(2) {
+  animation-delay: 0.2s;
+}
+.tm-dots i:nth-child(3) {
+  animation-delay: 0.4s;
+}
+@keyframes tm-blink {
+  40% {
+    opacity: 1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tm-dots i {
+    animation: none;
+    opacity: 0.6;
+  }
+}
+
+.tm-latest {
+  position: absolute;
+  bottom: 104px;
+  left: 50%;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 12px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--hub-panel);
+  box-shadow: var(--hub-lift-shadow);
+  color: var(--pf-ink);
+  font: 600 12px var(--pf-font);
+  transform: translateX(-50%);
+  cursor: pointer;
+}
+
+/* The composer, and the tag picker above it. */
+.tm-composer-wrap {
+  position: relative;
+  max-width: 760px;
+  width: 100%;
+  margin: 0 auto;
+  padding: 6px 24px 14px;
+  box-sizing: border-box;
+}
+.tm-composer {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  padding: 7px 7px 7px 14px;
+  border-radius: 16px;
+  background: var(--hub-panel);
+  box-shadow: inset 0 0 0 1px rgb(23 21 31 / 0.12), 0 4px 14px -8px rgb(16 14 30 / 0.16);
+}
+.tm-composer:focus-within {
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--pf-accent) 55%, transparent), 0 4px 14px -8px rgb(16 14 30 / 0.16);
+}
+.hub-root .tm-composer textarea,
+.hub-root .tm-composer textarea:focus,
+.hub-root .tm-composer textarea:focus-visible {
+  border-radius: 0;
+  box-shadow: none;
+  outline: none;
+}
+.tm-composer textarea {
+  flex: 1;
+  min-width: 0;
+  max-height: 180px;
+  padding: 6px 0;
+  border: 0;
+  background: none;
+  outline: none;
+  resize: none;
+  color: var(--pf-ink);
+  font: 14px/1.45 var(--pf-font);
+}
+.tm-send {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  flex: none;
+  border: 0;
+  border-radius: 10px;
+  background: var(--pf-ink);
+  color: #fff;
+  cursor: pointer;
+}
+.tm-send:disabled {
+  background: rgb(23 21 31 / 0.12);
+  cursor: default;
+}
+.tm-composer-hint {
+  margin: 6px 4px 0;
+  color: var(--pf-muted);
+  font-size: 11.5px;
+}
+.tm-composer-hint[data-error] {
+  color: var(--pf-bad);
+}
+.tm-composer-hint kbd {
+  padding: 0 4px;
+  border-radius: 4px;
+  background: rgb(23 21 31 / 0.06);
+  font: 600 11px var(--pf-font);
+}
+.tm-tags {
+  position: absolute;
+  bottom: calc(100% - 4px);
+  left: 24px;
+  z-index: 3;
+  width: 300px;
+  margin: 0;
+  padding: 5px;
+  list-style: none;
+  border-radius: 13px;
+  background: var(--hub-panel);
+  box-shadow: var(--hub-lift-shadow), inset 0 0 0 1px var(--tm-line);
+}
+.tm-tags button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: 9px;
+  background: none;
+  color: var(--pf-ink);
+  font: 13px var(--pf-font);
+  text-align: left;
+  cursor: pointer;
+}
+.tm-tags button[aria-selected="true"] {
+  background: rgb(23 21 31 / 0.06);
+}
+.tm-tags button span {
+  overflow: hidden;
+  color: var(--pf-muted);
+  font-size: 12px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.tm-tags .hub-face {
+  --face: 22px;
+}
+.tm-tag-all {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: rgb(23 21 31 / 0.07);
+  font-weight: 700;
+  font-size: 12px;
+}
+
+/* No teams yet. */
+.tm-empty {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 10px;
+  padding: 40px;
+  text-align: center;
+}
+.tm-empty-art {
+  display: flex;
+  margin-bottom: 8px;
+}
+.tm-empty-art span {
+  width: 44px;
+  height: 44px;
+  border-radius: 14px;
+  background: var(--tm-soft);
+  box-shadow: inset 0 0 0 1px var(--tm-line);
+}
+.tm-empty-art span + span {
+  margin-left: -10px;
+}
+.tm-empty-art span:nth-child(2) {
+  background: color-mix(in srgb, var(--pf-accent) 14%, white);
+  transform: translateY(-6px);
+}
+.tm-empty h2 {
+  margin: 0;
+  font-size: 18px;
+}
+.tm-empty p {
+  max-width: 420px;
+  margin: 0 0 8px;
+  color: var(--pf-muted);
+  font-size: 13.5px;
+  line-height: 1.55;
+}
+
+/* --- The details panel -------------------------------------------------------------------------- */
+.tm-side {
+  min-height: 0;
+  overflow-y: auto;
+  border-left: 1px solid var(--tm-line);
+  background: var(--hub-panel);
+}
+.tm-sec {
+  padding: 16px 18px;
+  border-bottom: 1px solid var(--tm-line);
+}
+.tm-sec-end {
+  border-bottom: 0;
+}
+.tm-sec h3 {
+  margin: 0 0 10px;
+  color: var(--pf-muted);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+.tm-sec-note {
+  margin: 0 0 10px;
+  color: var(--pf-muted);
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+.tm-sec-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.tm-people {
+  display: grid;
+  gap: 2px;
+  margin: 0 -8px;
+  padding: 0;
+  list-style: none;
+}
+.tm-person {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
+  gap: 10px;
+  width: 100%;
+  padding: 8px;
+  border: 0;
+  border-radius: 11px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.tm-person:hover {
+  background: rgb(23 21 31 / 0.04);
+}
+.tm-person-text {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.tm-person-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13.5px;
+}
+.tm-person-state {
+  margin-left: auto;
+  color: var(--pf-muted);
+  font-size: 11px;
+}
+.tm-person-state[data-bad] {
+  color: var(--pf-bad);
+}
+.tm-person-title {
+  color: var(--pf-ink);
+  font-size: 12px;
+  opacity: 0.75;
+}
+.tm-person-about {
+  color: var(--pf-muted);
+  font-size: 12px;
+  line-height: 1.45;
+}
+.tm-person-apps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 4px;
+}
+.tm-app[data-off] {
+  opacity: 0.45;
+}
+
+.tm-routine {
+  display: grid;
+  gap: 4px;
+}
+.tm-routine[data-off] .tm-routine-msg,
+.tm-routine[data-off] .tm-routine-when {
+  opacity: 0.6;
+}
+.tm-routine-head {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 13.5px;
+}
+.tm-routine-when {
+  color: var(--pf-ink);
+  font-size: 12px;
+  opacity: 0.75;
+}
+.tm-routine-msg {
+  margin-bottom: 8px;
+  color: var(--pf-muted);
+  font-size: 12px;
+  line-height: 1.45;
+}
+.tm-switch {
+  position: relative;
+  margin-left: auto;
+  width: 30px;
+  height: 18px;
+  cursor: pointer;
+}
+.tm-switch input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  margin: 0;
+  cursor: pointer;
+}
+.tm-switch span {
+  position: absolute;
+  inset: 0;
+  border-radius: 9px;
+  background: rgb(23 21 31 / 0.16);
+  transition: background 0.15s;
+  pointer-events: none;
+}
+.tm-switch span::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.2);
+  transition: transform 0.15s;
+}
+.tm-switch input:checked + span {
+  background: var(--pf-ink);
+}
+.tm-switch input:checked + span::after {
+  transform: translateX(12px);
+}
+
+.tm-routine-form {
+  display: grid;
+  gap: 10px;
+}
+.tm-routine-form h3 {
+  margin-bottom: 0;
+}
+.tm-field {
+  display: grid;
+  gap: 5px;
+  font-size: 12px;
+}
+.tm-field > span {
+  color: var(--pf-muted);
+  font-weight: 500;
+}
+.tm-field input,
+.tm-field textarea,
+.tm-inline input,
+.tm-rename input {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 7px 9px;
+  border: 0;
+  border-radius: 9px;
+  background: var(--tm-soft);
+  box-shadow: inset 0 0 0 1px var(--tm-line);
+  outline: none;
+  color: var(--pf-ink);
+  font: 13px/1.4 var(--pf-font);
+  resize: vertical;
+}
+.hub-root .tm-field input:focus,
+.hub-root .tm-field textarea:focus,
+.hub-root .tm-inline input:focus,
+.hub-root .tm-rename input:focus {
+  outline: none;
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--pf-accent) 55%, transparent);
+}
+.tm-seg {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  padding: 3px;
+  border-radius: 10px;
+  background: var(--tm-soft);
+}
+.tm-seg button {
+  padding: 5px 6px;
+  border: 0;
+  border-radius: 7px;
+  background: none;
+  color: var(--pf-muted);
+  font: 500 12px var(--pf-font);
+  cursor: pointer;
+}
+.tm-seg button[aria-checked="true"] {
+  background: var(--hub-panel);
+  box-shadow: var(--hub-chip-shadow);
+  color: var(--pf-ink);
+}
+.tm-inline {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--pf-muted);
+}
+.tm-inline input {
+  width: auto;
+  max-width: 120px;
+}
+.tm-days {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.tm-days button {
+  padding: 4px 9px;
+  border: 0;
+  border-radius: 7px;
+  background: var(--tm-soft);
+  box-shadow: inset 0 0 0 1px var(--tm-line);
+  color: var(--pf-muted);
+  font: 500 12px var(--pf-font);
+  cursor: pointer;
+}
+.tm-days button[aria-pressed="true"] {
+  background: var(--pf-ink);
+  box-shadow: none;
+  color: #fff;
+}
+.tm-rename {
+  display: flex;
+  gap: 6px;
+}
+.tm-confirm p {
+  margin: 0 0 10px;
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+
+/* --- Buttons shared with the proposal card ------------------------------------------------------ */
+.tp-btn {
+  height: 32px;
+  padding: 0 13px;
+  border: 0;
+  border-radius: 9px;
+  background: var(--hub-panel);
+  box-shadow: inset 0 0 0 1px rgb(23 21 31 / 0.13);
+  color: var(--pf-ink);
+  font: 600 12.5px var(--pf-font);
+  cursor: pointer;
+}
+.tp-btn:hover:not(:disabled) {
+  background: var(--tm-soft, #f5f5f8);
+}
+.tp-btn[data-kind="primary"] {
+  background: var(--pf-ink);
+  box-shadow: none;
+  color: #fff;
+}
+.tp-btn[data-kind="primary"]:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--pf-ink) 86%, white);
+}
+.tp-btn[data-kind="quiet"] {
+  box-shadow: none;
+  background: transparent;
+  color: var(--pf-muted);
+}
+.tp-btn[data-kind="quiet"]:hover:not(:disabled) {
+  background: rgb(23 21 31 / 0.05);
+  color: var(--pf-ink);
+}
+.tp-btn[data-kind="danger"] {
+  background: var(--pf-bad);
+  box-shadow: none;
+  color: #fff;
+}
+.tp-btn:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+/* --- The proposal card -------------------------------------------------------------------------- */
+.tp-card {
+  display: grid;
+  gap: 12px;
+  max-width: 600px;
+  padding: 16px 18px;
+  border-radius: 16px;
+  background: var(--hub-panel, #fff);
+  box-shadow: inset 0 0 0 1px rgb(23 21 31 / 0.1), 0 6px 18px -12px rgb(16 14 30 / 0.22);
+  color: var(--pf-ink);
+  font-family: var(--pf-font);
+}
+.tp-head {
+  display: grid;
+  gap: 4px;
+}
+.tp-label {
+  color: var(--pf-muted);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+.tp-name {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 650;
+}
+.tp-goal,
+.tp-who {
+  margin: 0;
+  color: var(--pf-muted);
+  font-size: 13px;
+  line-height: 1.5;
+}
+.tp-people {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid rgb(23 21 31 / 0.07);
+}
+.tp-person {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 11px;
+  padding: 11px 0;
+  border-bottom: 1px solid rgb(23 21 31 / 0.07);
+}
+.tp-person-text {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+.tp-person-head {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 13.5px;
+}
+.tp-tag {
+  padding: 1px 6px;
+  border-radius: 5px;
+  background: rgb(23 21 31 / 0.06);
+  font-size: 10.5px;
+  font-weight: 600;
+}
+.tp-title {
+  color: var(--pf-muted);
+  font-size: 12.5px;
+}
+.tp-about {
+  color: var(--pf-muted);
+  font-size: 12.5px;
+  line-height: 1.45;
+}
+.tp-apps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: 4px;
+}
+.tp-app {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 26px;
+  padding: 0 9px 0 4px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--hub-panel, #fff);
+  box-shadow: inset 0 0 0 1px rgb(23 21 31 / 0.12);
+  color: var(--pf-ink);
+  font: 500 12px var(--pf-font);
+  cursor: pointer;
+}
+.tp-app[data-off] {
+  box-shadow: inset 0 0 0 1px rgb(23 21 31 / 0.07);
+  color: var(--pf-muted);
+  text-decoration: line-through;
+  opacity: 0.6;
+}
+.tp-app-note {
+  color: var(--pf-warn);
+  font-size: 11px;
+}
+.tp-routine {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 11px;
+  background: #f5f5f8;
+  font-size: 13px;
+}
+.tp-routine > span {
+  display: grid;
+  gap: 1px;
+  flex: 1;
+}
+.tp-routine-when {
+  color: var(--pf-muted);
+  font-size: 12px;
+}
+.tp-link {
+  border: 0;
+  background: none;
+  color: var(--pf-muted);
+  font: 600 12px var(--pf-font);
+  cursor: pointer;
+}
+.tp-link:hover {
+  color: var(--pf-ink);
+}
+.tp-error {
+  margin: 0;
+  color: var(--pf-bad);
+  font-size: 12.5px;
+  line-height: 1.45;
+}
+.tp-foot {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+}
+.tp-said {
+  margin-right: auto;
+  color: var(--pf-muted);
+  font-size: 12.5px;
+}
+.tp-card[data-done] {
+  gap: 8px;
+}
+.tp-input {
+  min-width: 0;
+  padding: 5px 8px;
+  border: 0;
+  border-radius: 8px;
+  background: #f5f5f8;
+  box-shadow: inset 0 0 0 1px rgb(23 21 31 / 0.1);
+  outline: none;
+  color: var(--pf-ink);
+  font: 13px var(--pf-font);
+}
+.tp-name-input {
+  font-size: 16px;
+  font-weight: 650;
+}
+.tp-edit-row {
+  display: grid;
+  grid-template-columns: 1fr 1.4fr;
+  gap: 6px;
+}
+.tp-about-input {
+  width: 100%;
+  box-sizing: border-box;
+}
+
+/* "Open chat" on a team chat note in an agent's own chat (TeamChatNote.tsx). */
+.rh-chat-open {
+  margin-left: auto;
+  padding: 2px 8px;
+  border: 0;
+  border-radius: 6px;
+  background: rgb(23 21 31 / 0.06);
+  color: var(--pf-ink);
+  font: 600 11.5px var(--pf-font);
+  cursor: pointer;
+}
+.rh-chat-open + .rh-chat-time::before {
+  content: none;
+}
+
+/* --- Teams in the sidebar's staff list (TeamStaffRow.tsx) --------------------------------------- */
+/* Two faces on a diagonal, the size of one face, like a group chat's picture. */
+.tm-staff-faces {
+  position: relative;
+  flex: none;
+  width: 30px;
+  height: 30px;
+}
+.hub-root .hub-staff-row .tm-staff-faces .hub-face,
+.hub-root .hub-staff-row .tm-staff-faces .hub-face[data-tile="banner"] {
+  --face: 19px;
+  position: absolute;
+  width: 19px;
+  height: 19px;
+}
+.tm-staff-faces .hub-face:nth-child(1) {
+  top: 0;
+  left: 0;
+}
+.tm-staff-faces .hub-face:nth-child(2) {
+  right: 0;
+  bottom: 0;
+}
+.tm-staff-new {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 10px;
+  background: var(--hub-panel);
+  box-shadow: inset 0 0 0 1px rgb(23 21 31 / 0.12);
+  color: var(--pf-ink);
+}
+.tm-staff-count {
+  flex: none;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  box-sizing: border-box;
+  border-radius: 9px;
+  background: var(--pf-ink);
+  color: #fff;
+  font: 700 10.5px/18px var(--pf-font);
+  text-align: center;
+}
+.tm-staff-pill {
+  flex: none;
+  padding: 3px 7px;
+  border-radius: 6px;
+  background: var(--pf-ink);
+  color: #fff;
+  font: 600 10.5px/1 var(--pf-font);
+}
+.tm-staff-word[data-status="working"] {
+  color: var(--pf-good);
+}
+.tm-staff-word[data-status="needs_you"],
+.tm-staff-word[data-status="paused"] {
+  color: var(--pf-warn);
+}
+.tm-staff-word[data-status="stuck"] {
+  color: var(--pf-bad);
+}
+.hub-side[data-collapsed] :is(.tm-staff-count, .tm-staff-pill) {
   display: none;
+}
+
+/* Attached files (hub/chat/attach.css): the paperclip sits left of the text; your files stack
+   above your bubble on the right. */
+.tm-composer {
+  padding-left: 5px;
+}
+.tm-attach {
+  align-self: flex-end;
+  margin-bottom: 1px;
+}
+.tm-composer-wrap .att-tray {
+  padding: 0 2px 8px;
+}
+.tm-post[data-mine] {
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+}
+
+/* The team's spaces in the details panel: one row each, the main one marked when there are more. */
+.tm-spaces {
+  display: grid;
+  gap: 2px;
+  margin: 0 0 10px;
+  padding: 0;
+  list-style: none;
+}
+.tm-spaces button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 7px 8px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--pf-ink);
+  font: 600 13px var(--pf-font);
+  text-align: left;
+  cursor: pointer;
+}
+.tm-spaces button:hover {
+  background: rgb(23 21 31 / 0.05);
+}
+.tm-space-title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.tm-space-main {
+  flex: none;
+  padding: 0 6px;
+  border-radius: 5px;
+  background: color-mix(in srgb, var(--pf-accent) 10%, #fff);
+  color: var(--pf-accent);
+  font-size: 10.5px;
+  font-weight: 700;
+  line-height: 1.6;
+  text-transform: uppercase;
 }

@@ -5,6 +5,7 @@
 import { isNative, send, subscribe } from "../../shared/bridge";
 import type { Agent, HubSource, VoiceSettings } from "./contract";
 import { readApproval, readEvent, readMessage, type Wire } from "./engineShapes";
+import { uploadFile } from "./upload";
 
 export type BackendConfig = { url: string; token: string };
 
@@ -120,7 +121,8 @@ export function createBackendSource(config: BackendConfig): HubSource {
       socket?.close();
     },
     history: async (id) => (await call<Wire[]>("GET", `/agents/${encodeURIComponent(id)}/messages`)).map((m) => readMessage(id, m)),
-    send: async (id, text) => void (await call("POST", `/agents/${encodeURIComponent(id)}/messages`, { text })),
+    send: async (id, text, files) => void (await call("POST", `/agents/${encodeURIComponent(id)}/messages`, { text, files: files ?? [] })),
+    upload: (id, file) => uploadFile(config, `/agents/${encodeURIComponent(id)}/files`, file),
     cancel: async (id) => void (await call("POST", `/agents/${encodeURIComponent(id)}/cancel`)),
     clear: async (id) => void (await call("DELETE", `/agents/${encodeURIComponent(id)}/messages`)),
     resolve: async (id, decision, text) => void (await call("POST", `/approvals/${encodeURIComponent(id)}`, { decision, text })),

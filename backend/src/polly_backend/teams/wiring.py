@@ -2,12 +2,15 @@
 the app knows about teams.
 
 Team agents are ordinary agents of the engine. This module gives each one the `polly-team`
-tool server, tells a Lead when the user speaks to a member directly, answers team sign-offs
-through the engine's `POST /approvals/{id}`, and publishes team events on the engine's bus."""
+tool server, lets those tools run without asking, keeps teams in `teams.json` so they outlive a
+restart, and runs the team routines beside the app."""
 
+import asyncio
+import contextlib
 import os
 import sys
 from collections.abc import Callable
+from pathlib import Path
 from typing import Any
 
 from acp import schema
@@ -15,11 +18,12 @@ from fastapi import FastAPI
 
 from .. import harnesses
 from ..agents.manager import AgentManager
-from ..agents.models import AgentRecord, Approval, Decide
+from ..agents.models import AgentRecord, Approval
 from . import router
 from .engine import EngineGateway
 from .gateway import AgentGateway
-from .service import NotFound, TeamError, TeamService
+from .service import TeamError, TeamService
+from .store import TeamStore
 
 service: TeamService | None = None
 _state: dict = {"token": ""}
@@ -32,34 +36,54 @@ def install(
     hub: Any = None,
     token: str = "",
     gateway: AgentGateway | None = None,
+    store: TeamStore | None = None,
 ) -> TeamService:
-    """With a `manager`, teams run on the agent engine. Tests pass their own `gateway` and
-    `hub` instead."""
+    """With a `manager`, teams run on the agent engine and are saved in its data folder. Tests
+    pass their own `gateway` and `hub` instead."""
     global service
     _state["token"] = token
     if manager is not None:
         gateway = EngineGateway(manager)
         hub = manager.hub
-        # Teams live in memory, so none survives a restart: neither do their agents.
-        for record in manager.all():
-            # A department's residents carry its id as `teamId`, and departments are saved.
-            if record.team_id is not None and record.department_id is None:
-                manager.discard(record.id)
+        store = store or TeamStore(Path(manager.store.root))
     assert gateway is not None and hub is not None
     service = TeamService(
-        gateway, hub, default_harness=harnesses.default_id(), studios=EngineStudios()
+        gateway,
+        hub,
+        default_harness=harnesses.default_id(),
+        studios=EngineStudios(),
+        store=store,
     )
     svc = service
+    if manager is not None:
+        # An agent of a team that is gone (a team from before teams were saved) goes too. A
+        # department's residents carry its id as `teamId`, and departments are saved.
+        for record in manager.all():
+            if (
+                record.team_id is not None
+                and record.department_id is None
+                and record.team_id not in svc.teams
+            ):
+                manager.discard(record.id)
     app.include_router(router.make_router(service, require_token))
     if manager is not None:
         manager.mcp_providers.append(lambda record: _tool_servers(svc, record))
         manager.auto_approvers.append(lambda record, approval: _auto_approve(svc, record, approval))
-        manager.message_listeners.append(svc.notify_direct_message)
-        manager.approval_resolvers.append(
-            lambda approval_id, body: _resolve(svc, approval_id, body)
-        )
         manager.removal_guards.append(lambda record: _keep_on_team(svc, record))
-        manager.approval_sources.append(svc.pending_signoffs)
+
+        inner = app.router.lifespan_context
+
+        @contextlib.asynccontextmanager
+        async def lifespan(scope_app: FastAPI):
+            async with inner(scope_app):
+                task = asyncio.create_task(svc.run_forever())
+                try:
+                    yield
+                finally:
+                    task.cancel()
+                    await svc.close()
+
+        app.router.lifespan_context = lifespan
     return service
 
 
@@ -106,19 +130,11 @@ def _tool_servers(svc: TeamService, record: AgentRecord) -> list[Any]:
 
 
 def _auto_approve(svc: TeamService, record: AgentRecord, approval: Approval) -> str | None:
-    """A team agent's own team tools (assign a task, report a result) run without asking."""
+    """A team agent's own team tools (post in the chat, report to the Chief) run without asking."""
     if svc.team_of(record.id) is None or "polly-team" not in f"{approval.title} {approval.detail}":
         return None
     allow = next((o for o in approval.options if o.kind.startswith("allow")), None)
     return allow.id if allow else None
-
-
-def _resolve(svc: TeamService, approval_id: str, body: Decide) -> bool:
-    try:
-        svc.resolve_signoff(approval_id, body.decision, body.text or "")
-    except NotFound:
-        return False
-    return True
 
 
 def _keep_on_team(svc: TeamService, record: AgentRecord) -> str | None:

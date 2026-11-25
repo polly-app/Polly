@@ -55,7 +55,6 @@ export const CATALOG: AvatarEntry[] = [
   entry("Male_Adult_12", "Denim jacket"),
   entry("Male_Adult_13", "Argyle sweater"),
   entry("Male_Adult_14", "Shirt, chinos"),
-  entry("Male_Adult_15", "Kurta, cap"),
   entry("Male_Adult_16", "Blue tee"),
   entry("Male_Adult_17", "Blue track jacket"),
   entry("Male_Adult_18", "Grey hoodie"),

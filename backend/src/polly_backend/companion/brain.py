@@ -49,6 +49,7 @@ PERMISSION_MODES: dict[str, tuple[str, ...]] = {
     "claude-code": ("plan",),
     "codex": ("read-only",),
     "kiro": ("plan", "kiro_planner"),
+    "cursor": ("plan", "ask"),
     "gemini": ("plan", "default"),
     "opencode": ("plan",),
     "goose": ("approve", "chat"),

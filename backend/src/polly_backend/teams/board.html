@@ -1,0 +1,91 @@
+<style>
+body{padding:0;margin:0;font-family:Urbanist,system-ui,sans-serif;color:#14121c;background:linear-gradient(180deg,var(--sky) 0%,#a9d0ff 44%,#f3f8ff 100%);background-attachment:fixed;min-height:100vh;-webkit-font-smoothing:antialiased}
+#clouds{position:fixed;left:0;top:0;width:100%;height:52vh;z-index:0;pointer-events:none}
+.wall{position:relative;z-index:1;min-height:100vh;box-sizing:border-box;display:grid;grid-template-rows:auto minmax(0,1fr);gap:clamp(14px,1.8vw,26px);padding:clamp(20px,2.6vw,40px) clamp(20px,2.8vw,44px)}
+.top{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:end;gap:clamp(10px,1.2vw,16px)}
+.kick{display:flex;align-items:center;gap:8px;font:700 clamp(10px,.8vw,12px)/1 Urbanist;letter-spacing:.16em;text-transform:uppercase;color:rgba(20,18,28,.62)}
+.kick i{width:8px;height:8px;border-radius:2px;background:var(--navy)}
+h1{margin:.38em 0 0;font:750 clamp(32px,3.6vw,56px)/1.02 Urbanist,system-ui,sans-serif;letter-spacing:-.035em;color:#14121c}
+.goal{margin:.55em 0 0;max-width:62ch;font:500 clamp(13px,1.05vw,16px)/1.45 Urbanist;color:rgba(20,18,28,.72)}
+.kpi{min-width:clamp(150px,13vw,200px);padding:13px 16px 14px;border-radius:16px;background:rgba(255,255,255,.86);box-shadow:0 1px 0 rgba(255,255,255,.9) inset,0 10px 30px -18px rgba(10,42,102,.45);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
+.kpi small{display:block;font:700 10.5px/1 Urbanist;letter-spacing:.14em;text-transform:uppercase;color:rgba(20,18,28,.55)}
+.kpi b{display:block;margin-top:8px;font:750 clamp(24px,2.2vw,34px)/1 Urbanist;letter-spacing:-.03em}
+.kpi .sub{display:block;margin-top:6px;font:600 12px/1.2 Urbanist;color:rgba(20,18,28,.6)}
+.bar{height:6px;margin-top:10px;border-radius:6px;background:rgba(20,18,28,.08);overflow:hidden}
+.bar i{display:block;height:100%;border-radius:6px;background:var(--navy);transition:width .4s cubic-bezier(.2,.8,.2,1)}
+.lanes{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:clamp(10px,1.2vw,18px);min-height:0}
+.lane{display:flex;flex-direction:column;gap:8px;min-height:0;padding:10px;border-radius:20px;background:rgba(255,255,255,.42);box-shadow:inset 0 0 0 1px rgba(255,255,255,.75);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);transition:background .15s}
+.lane.over{background:rgba(255,255,255,.66)}
+.lane h2{display:flex;align-items:center;gap:8px;margin:4px 6px 6px;font:700 12px/1 Urbanist;letter-spacing:.12em;text-transform:uppercase;color:#14121c}
+.lane h2 i{width:8px;height:8px;border-radius:2px;background:var(--tone)}
+.lane h2 span{margin-left:auto;font-weight:600;letter-spacing:0;color:rgba(20,18,28,.5)}
+.cards{display:flex;flex-direction:column;gap:8px;overflow:auto;min-height:40px;padding:1px;scrollbar-width:none}
+.none{margin:6px 6px;font:600 12px/1.4 Urbanist;color:rgba(20,18,28,.42)}
+.card{position:relative;padding:12px 13px 11px;border-radius:12px;background:#fff;box-shadow:0 1px 2px rgba(10,42,102,.08),0 8px 20px -16px rgba(10,42,102,.45);cursor:grab;transition:transform .16s cubic-bezier(.2,.8,.2,1),box-shadow .16s;animation:rise .45s cubic-bezier(.2,.8,.2,1) both}
+.card:hover{transform:translateY(-2px);box-shadow:0 1px 2px rgba(10,42,102,.08),0 14px 26px -16px rgba(10,42,102,.5)}
+.card.dragging{opacity:.4}
+@keyframes rise{from{opacity:0;transform:translateY(10px)}}
+.row{display:flex;align-items:center;gap:8px}
+.id{font:600 11px/1 ui-monospace,SFMono-Regular,monospace;color:rgba(20,18,28,.45)}
+.tag{margin-left:auto;font:600 11px/1 Urbanist;color:rgba(20,18,28,.5)}
+.card b{display:block;margin:7px 0 10px;font:650 clamp(13px,1vw,15px)/1.32 Urbanist;letter-spacing:-.005em}
+.due{font:600 11.5px/1 Urbanist;color:rgba(20,18,28,.55)}
+.due.hot{color:#c2410c}
+.face{margin-left:auto;display:grid;place-items:center;width:22px;height:22px;border-radius:50%;background:var(--c);color:#fff;font:700 10px/1 Urbanist}
+.card.blocked{box-shadow:inset 3px 0 0 #dc2626,0 1px 2px rgba(10,42,102,.08),0 8px 20px -16px rgba(10,42,102,.45)}
+.flag{font:700 10.5px/1 Urbanist;letter-spacing:.06em;text-transform:uppercase;color:#dc2626}
+.done b{color:rgba(20,18,28,.45);text-decoration:line-through;text-decoration-color:rgba(20,18,28,.25)}
+.check{color:#16a34a;display:inline-flex}
+html[data-surface=screen] .card{cursor:default}
+</style>
+<canvas id="clouds"></canvas>
+<div class="wall">
+  <div class="top">
+    <div>
+      <div class="kick"><i></i><span id="kick"></span></div>
+      <h1 id="title"></h1>
+      <p class="goal" id="goal"></p>
+    </div>
+    <div class="kpi"><small>Progress</small><b id="pct" data-stat="Done">0%</b><div class="bar"><i id="fill"></i></div></div>
+    <div class="kpi" id="second"></div>
+  </div>
+  <div class="lanes" id="lanes"></div>
+</div>
+<!-- The board's content. Agents keep it current with space_edit: one task per line. Lanes: todo,
+     doing, review, done. "who" is a person's id from "people". "due" is short text ("Today", "Thu",
+     "Dec 3"). "deadline" is optional: {"label": "Launch", "date": "2026-12-03", "note": "Tue, Dec 3"}.
+     The user's drags are kept as Polly.state "moves" ({task id: {from, to}}); each counts only while
+     the task is still in its "from" lane here, so moving a task here takes it back over. -->
+<script type="application/json" id="board">
+__BOARD_JSON__
+</script>
+<script>
+const DATA=JSON.parse(document.getElementById("board").textContent||"{}");
+const TONES=["var(--accent)","var(--sky)","#f08a3c","#14b8a6","#d97706","#6c6979"];
+const PEOPLE={};(DATA.people||[]).forEach((p,i)=>PEOPLE[p.id]={name:p.name,c:TONES[i%TONES.length]});
+const LANES=[["todo","To do","#9a97a6"],["doing","In progress","var(--accent)"],["review","In review","#d97706"],["done","Done","#16a34a"]];
+const LANE_IDS=LANES.map(l=>l[0]);
+let moves=Polly.state.get("moves")||{};
+const tasks=(DATA.tasks||[]).filter(t=>t&&t.id&&t.title);
+const laneOf=t=>{const m=moves[t.id];const own=LANE_IDS.includes(t.lane)?t.lane:"todo";return m&&m.from===own&&LANE_IDS.includes(m.to)?m.to:own;};
+const esc=s=>String(s==null?"":s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+document.getElementById("kick").textContent=(DATA.team||"Team")+" · Team board";
+document.getElementById("title").textContent=DATA.title||DATA.team||"Team board";
+document.getElementById("goal").textContent=DATA.goal||"";
+let n=0;
+function card(t,lane){const c=document.createElement("div");c.className="card"+(lane==="done"?" done":"")+(t.blocked&&lane!=="done"?" blocked":"");c.draggable=true;c.style.animationDelay=(n++*35)+"ms";const p=PEOPLE[t.who];
+const left=lane==="done"?'<span class="check"><svg width="14" height="14" viewBox="0 0 16 16"><path d="M3.5 8.5l3 3 6-7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></span>':t.blocked?'<span class="flag">Blocked</span>':'<span class="due'+(String(t.due).toLowerCase()==="today"?" hot":"")+'">'+esc(t.due)+'</span>';
+c.innerHTML='<div class="row"><span class="id">'+esc(t.id)+'</span><span class="tag">'+esc(t.tag)+'</span></div><b>'+esc(t.title)+'</b><div class="row">'+left+(p?'<span class="face" style="--c:'+p.c+'" title="'+esc(p.name)+'">'+esc(p.name[0]||"?")+'</span>':'')+'</div>';
+c.addEventListener("dragstart",e=>{e.dataTransfer.setData("text/plain",t.id);c.classList.add("dragging");});c.addEventListener("dragend",()=>c.classList.remove("dragging"));return c;}
+function draw(){n=0;const el=document.getElementById("lanes");el.innerHTML="";for(const [key,name,tone] of LANES){const list=tasks.filter(t=>laneOf(t)===key);const lane=document.createElement("section");lane.className="lane";lane.style.setProperty("--tone",tone);lane.innerHTML='<h2><i></i>'+name+'<span>'+list.length+'</span></h2><div class="cards"></div>';const box=lane.querySelector(".cards");if(!list.length)box.innerHTML='<p class="none">Nothing here</p>';list.forEach(t=>box.appendChild(card(t,key)));
+lane.addEventListener("dragover",e=>{e.preventDefault();lane.classList.add("over");});lane.addEventListener("dragleave",()=>lane.classList.remove("over"));lane.addEventListener("drop",e=>{e.preventDefault();lane.classList.remove("over");const t=tasks.find(x=>x.id===e.dataTransfer.getData("text/plain"));if(!t||laneOf(t)===key)return;const own=LANE_IDS.includes(t.lane)?t.lane:"todo";if(key===own)delete moves[t.id];else moves[t.id]={from:own,to:key};Polly.state.set("moves",moves);draw();});el.appendChild(lane);}
+const done=tasks.filter(t=>laneOf(t)==="done").length;const pct=tasks.length?Math.round(100*done/tasks.length):0;document.getElementById("pct").textContent=tasks.length?pct+"%":"–";document.getElementById("fill").style.width=pct+"%";
+const second=document.getElementById("second");const d=DATA.deadline;
+if(d&&d.date){const days=Math.ceil((new Date(d.date+"T00:00:00")-new Date(new Date().toDateString()))/864e5);second.innerHTML='<small>'+esc(d.label||"Deadline")+'</small><b data-stat="Days left">'+(days>1?days+" days":days===1?"Tomorrow":days===0?"Today":Math.abs(days)+" days late")+'</b><span class="sub">'+esc(d.note||d.date)+'</span>';}
+else{const open=tasks.filter(t=>laneOf(t)!=="done");const blocked=open.filter(t=>t.blocked).length;second.innerHTML='<small>Open</small><b data-stat="Open">'+open.length+'</b><span class="sub">'+(blocked?blocked+" blocked":"None blocked")+'</span>';}}
+const BAYER=[0,8,2,10,12,4,14,6,3,11,1,9,15,7,13,5].map(v=>(v+.5)/16);
+function clouds(t){const cv=document.getElementById("clouds");const w=cv.clientWidth,h=cv.clientHeight;if(!w||!h)return;const k=Math.min(2,devicePixelRatio||1);cv.width=w*k;cv.height=h*k;const x=cv.getContext("2d");x.scale(k,k);const cell=9,cols=Math.ceil(w/cell),rows=Math.ceil(h/cell);const tones=[null,"rgba(255,255,255,.36)","rgba(255,255,255,.66)","rgba(255,255,255,.9)"],n=tones.length-1;const paths=tones.map(()=>new Path2D());const dr=t*.012;
+for(let j=0;j<rows;j++)for(let i=0;i<cols;i++){const u=(i+.5)/cols,v=(j+.5)/rows;const c=.55*Math.sin((u+dr)*7.1)+.35*Math.sin((u*1.7-dr*1.3)*11+v*3)+.25*Math.sin((u+dr*.6)*23+v*9);const f=Math.max(0,Math.min(1,(c*.32+.5)*(1-v*1.05)+.08-v*.25))*n;const b=Math.floor(f);const s=Math.min(n,f-b>BAYER[(j&3)*4+(i&3)]?b+1:b);if(tones[s])paths[s].rect(i*cell,j*cell,cell,cell);}
+tones.forEach((c,s)=>{if(c){x.fillStyle=c;x.fill(paths[s]);}});}
+draw();let t0=performance.now(),last=0;(function loop(now){requestAnimationFrame(loop);if(now-last<120)return;last=now;clouds((now-t0)/1000);})(0);
+</script>

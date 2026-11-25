@@ -25,6 +25,9 @@ export type HubUi = {
   tab: HubTab;
   /** The agent whose chat is open over the People tab, or null. */
   chatAgentId: string | null;
+  /** The team whose group chat is open over the People tab (or a proposed team), or null. Teams
+   *  sit with the staff in the sidebar, as group chats beside one-to-one chats. */
+  chatTeamId: string | null;
   /** The agent whose profile page is open over its chat, or null; and the section shown. */
   profileId: string | null;
   profileSection: string;
@@ -51,7 +54,7 @@ function savedSide(): boolean {
   }
 }
 
-let state: HubUi = { open: false, tab: "home", chatAgentId: null, profileId: null, profileSection: "overview", needsIndex: 0, optionIndex: 0, nearDesk: false, sideCollapsed: savedSide(), layout: "full" };
+let state: HubUi = { open: false, tab: "home", chatAgentId: null, chatTeamId: null, profileId: null, profileSection: "overview", needsIndex: 0, optionIndex: 0, nearDesk: false, sideCollapsed: savedSide(), layout: "full" };
 const listeners = new Set<() => void>();
 function set(patch: Partial<HubUi>) {
   const next = { ...state, ...patch };
@@ -68,18 +71,18 @@ export const hubUi = {
   },
   open(tab?: HubTab) {
     // Opened by hand during a talk: the full screen again, on the usual place.
-    const back = state.layout === "talk" ? { tab: tab ?? "home", chatAgentId: null } : { tab: tab ?? state.tab, chatAgentId: tab ? null : state.chatAgentId };
+    const back = state.layout === "talk" ? { tab: tab ?? "home", chatAgentId: null, chatTeamId: null } : { tab: tab ?? state.tab, chatAgentId: tab ? null : state.chatAgentId, chatTeamId: tab ? null : state.chatTeamId };
     set({ open: true, layout: "full", ...back });
   },
   /** Raises the tablet beside the person the user sits with, their chat on it. */
   openTalk(agentId: string, isChief: boolean) {
-    set({ open: true, layout: "talk", tab: isChief ? "chief" : "people", chatAgentId: isChief ? null : agentId });
+    set({ open: true, layout: "talk", tab: isChief ? "chief" : "people", chatAgentId: isChief ? null : agentId, chatTeamId: null });
   },
   close() {
     set({ open: false });
   },
   setTab(tab: HubTab) {
-    set({ tab, chatAgentId: null, profileId: null, needsIndex: 0, optionIndex: 0 });
+    set({ tab, chatAgentId: null, chatTeamId: null, profileId: null, needsIndex: 0, optionIndex: 0 });
   },
   /** Opens an agent's profile page (from its chat, a card, or right after hiring). */
   openProfile(agentId: string, section = "overview") {
@@ -93,10 +96,14 @@ export const hubUi = {
   },
   /** Opens one agent's chat. The Chief has a tab of its own. */
   openChat(agentId: string, isChief: boolean) {
-    set(isChief ? { open: true, layout: "full", tab: "chief", chatAgentId: null } : { open: true, layout: "full", tab: "people", chatAgentId: agentId });
+    set(isChief ? { open: true, layout: "full", tab: "chief", chatAgentId: null, chatTeamId: null } : { open: true, layout: "full", tab: "people", chatAgentId: agentId, chatTeamId: null });
+  },
+  /** Opens a team's group chat (or a team the Chief proposes). */
+  openTeam(teamId: string) {
+    set({ open: true, layout: "full", tab: "people", chatAgentId: null, chatTeamId: teamId, profileId: null });
   },
   back() {
-    set({ chatAgentId: null });
+    set({ chatAgentId: null, chatTeamId: null });
   },
   selectNeed(needsIndex: number, optionIndex = 0) {
     set({ needsIndex, optionIndex });
@@ -111,6 +118,20 @@ export const hubUi = {
     } catch {
       // Private window or blocked storage: it just is not remembered.
     }
+  },
+};
+
+/** A message started elsewhere (the Teams tab's "Ask the Chief for a team") that the next chat
+ *  composer to open takes as its text. Read once. */
+let pendingDraft = "";
+export const chatDraft = {
+  set(text: string) {
+    pendingDraft = text;
+  },
+  take(): string {
+    const text = pendingDraft;
+    pendingDraft = "";
+    return text;
   },
 };
 

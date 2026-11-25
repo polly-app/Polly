@@ -144,7 +144,8 @@ def install(app: FastAPI, require_token: Callable[..., None], manager: AgentMana
         svc = spaces_wiring.service
         if svc is None:
             return None
-        return svc.write(space_id, "group", html, by=by, title=title, note="Notes written at the end of the meeting").id
+        # The meeting keeps its notes as its own space, under a fixed id.
+        return svc.write(space_id, "group", html, by=by, space_id=space_id, title=title, note="Notes written at the end of the meeting").id
 
     hooks = Hooks(
         agent=record_of,

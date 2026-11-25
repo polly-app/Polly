@@ -3,7 +3,7 @@
 //
 // Some marks are app tiles with their own colours (Codex, Kiro, Gemini CLI) and are drawn as they
 // are. The rest are one-colour glyphs: Claude Code's crab keeps its orange; OpenCode, Goose and
-// Hermes Agent take the text colour, so they read in both themes. A harness with no logo gets its
+// Hermes Agent and Cursor CLI take the text colour, so they read in both themes. A harness with no logo gets its
 // initial on a quiet tile.
 
 import type { CSSProperties } from "react";
@@ -17,6 +17,7 @@ const LOGOS: Record<string, Logo> = {
   kiro: { file: "kiro", kind: "tile" },
   gemini: { file: "gemini", kind: "tile" },
   "gemini-cli": { file: "gemini", kind: "tile" },
+  cursor: { file: "cursor", kind: "mono" },
   opencode: { file: "opencode", kind: "mono" },
   goose: { file: "goose", kind: "mono" },
   hermes: { file: "hermes", kind: "mono" },

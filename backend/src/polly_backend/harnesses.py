@@ -120,6 +120,17 @@ GEMINI = Provider(
 
 
 HARNESSES: list[Harness] = [
+    # Kiro CLI comes first everywhere harnesses are listed (Settings, the office setup).
+    Harness(
+        id="kiro",
+        name="Kiro CLI",
+        requires="kiro-cli",
+        command=["kiro-cli", "acp"],
+        docs="https://kiro.dev/docs/cli/acp/",
+        account="Kiro account: Builder ID, Google or GitHub",
+        sign_in="kiro-cli login",
+        install="curl -fsSL https://cli.kiro.dev/install | bash",
+    ),
     Harness(
         id="claude-code",
         name="Claude Code",
@@ -171,14 +182,18 @@ HARNESSES: list[Harness] = [
         install="npm install -g @openai/codex",
     ),
     Harness(
-        id="kiro",
-        name="Kiro CLI",
-        requires="kiro-cli",
-        command=["kiro-cli", "acp"],
-        docs="https://kiro.dev/docs/cli/acp/",
-        account="Kiro account: Builder ID, Google or GitHub",
-        sign_in="kiro-cli login",
-        install="curl -fsSL https://cli.kiro.dev/install | bash",
+        id="cursor",
+        name="Cursor CLI",
+        # The Cursor CLI's command is `agent`; its ACP mode is `agent acp` (not the Cursor editor).
+        requires="agent",
+        command=["agent", "acp"],
+        docs="https://cursor.com/docs/cli/acp",
+        account="Cursor account",
+        sign_in="agent login",
+        providers=(
+            Provider(id="cursor", name="Cursor", env=("CURSOR_API_KEY",), keys_url="https://cursor.com/dashboard?tab=integrations"),
+        ),
+        install="curl https://cursor.com/install -fsS | bash",
     ),
     Harness(
         id="gemini",
@@ -257,15 +272,27 @@ def find(harness_id: str) -> Harness | None:
 
 def default_id() -> str:
     """The harness for an agent hired without one: `POLLY_DEFAULT_HARNESS`, else the first one
-    installed, else the first in the catalog (the agent then shows as offline and says why)."""
+    installed (in `_default_order`), else the first in that order (the agent then shows as
+    offline and says why)."""
     wanted = os.environ.get("POLLY_DEFAULT_HARNESS", "")
     if wanted and find(wanted) is not None:
         return wanted
     path = search_path()
-    for h in HARNESSES:
+    order = _default_order()
+    for h in order:
         if shutil.which(h.requires, path=path) is not None:
             return h.id
-    return HARNESSES[0].id
+    return order[0].id
+
+
+# The catalog lists Kiro CLI first for show; the harness picked when none is set still prefers
+# Claude Code, then Codex, then the catalog's order.
+_DEFAULT_FIRST = ("claude-code", "codex")
+
+
+def _default_order() -> list[Harness]:
+    rank = {id: i for i, id in enumerate(_DEFAULT_FIRST)}
+    return sorted(HARNESSES, key=lambda h: rank.get(h.id, len(rank)))
 
 
 class ProviderInfo(BaseModel):

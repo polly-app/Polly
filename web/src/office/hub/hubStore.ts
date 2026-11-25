@@ -6,6 +6,7 @@ import { isNative, send } from "../../shared/bridge";
 import { discoverBackend } from "../agents/backend";
 import { type BackendConfig, configFromApp, configFromSearch, createBackendSource, onBackendConfig, reachable } from "./connection";
 import type { HubEvent, HubSource } from "./contract";
+import type { FileRef } from "../agents/types";
 import { createFakeSource } from "./fake/fakeBackend";
 import { applyEvent, applySnapshot, EMPTY_HUB, type HubData, setHistory } from "./hubState";
 
@@ -139,7 +140,12 @@ export const hubStore = {
       console.error("[hub] history failed", error);
     }
   },
-  send: (agentId: string, text: string) => source?.send(agentId, text) ?? Promise.resolve(),
+  send: (agentId: string, text: string, files?: string[]) => source?.send(agentId, text, files) ?? Promise.resolve(),
+  /** Attaches a file in an agent's chat; null when the source cannot take files. */
+  uploader(agentId: string): ((file: File) => Promise<FileRef>) | null {
+    const s = source;
+    return s?.upload ? (file) => s.upload!(agentId, file) : null;
+  },
   cancel: (agentId: string) => source?.cancel(agentId) ?? Promise.resolve(),
   clear: (agentId: string) => source?.clear(agentId) ?? Promise.resolve(),
   resolve: (approvalId: string, decision: string, text?: string) => source?.resolve(approvalId, decision, text) ?? Promise.resolve(),

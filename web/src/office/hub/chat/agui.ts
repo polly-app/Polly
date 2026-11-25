@@ -14,8 +14,9 @@
 // by that name.
 
 import type { Message, ToolCall, ToolMessage } from "@ag-ui/core";
-import type { Activity, Card, ImageRef, PlanItem } from "../../agents/types";
+import type { Activity, Card, FileRef, ImageRef, PlanItem } from "../../agents/types";
 import { type ScheduleHeader, scheduleMessage } from "../../schedules/scheduleHeader";
+import { teamChatMessage } from "../../teams/teamHeader";
 import { type ChatDisplay, type ChatItem, SHOW_ALL } from "./chatModel";
 
 /** The tool name a step's call carries: a card's by its type, any other step's by its kind. */
@@ -33,7 +34,10 @@ const isUiCall = (a: Activity): boolean => a.kind === "tool" && /polly[-_]ui\b/.
 /** A reply's images, by message id: AG-UI's assistant message has no place for them. */
 export type Images = Record<string, ImageRef[]>;
 
-export type AgUi = { messages: Message[]; images: Images };
+/** Your messages' attached files, by message id: AG-UI's user message has no place for them. */
+export type Files = Record<string, FileRef[]>;
+
+export type AgUi = { messages: Message[]; images: Images; files: Files };
 
 const over = (a: Activity) => a.status === "done" || a.status === "failed";
 
@@ -41,10 +45,14 @@ const over = (a: Activity) => a.status === "done" || a.status === "failed";
 export function toAgUi(items: readonly ChatItem[]): AgUi {
   const messages: Message[] = [];
   const images: Images = {};
+  const files: Files = {};
   for (const item of items) {
     if (item.kind === "message") {
       const m = item.message;
-      if (m.role === "user") messages.push({ id: m.id, role: "user", content: m.text });
+      if (m.role === "user") {
+        messages.push({ id: m.id, role: "user", content: m.text });
+        if (m.files?.length) files[m.id] = m.files;
+      }
       else {
         messages.push({ id: m.id, role: "assistant", content: m.text });
         if (m.images?.length) images[m.id] = m.images;
@@ -68,7 +76,7 @@ export function toAgUi(items: readonly ChatItem[]): AgUi {
       messages.push(result);
     }
   }
-  return { messages, images };
+  return { messages, images, files };
 }
 
 /** A plan's entries: ACP's own when the backend sends them, else read from its "[x]" lines. */
@@ -88,8 +96,9 @@ export function planOf(a: Activity): PlanItem[] {
 export type Step = { call: ToolCall; result?: ToolMessage; activity: Activity };
 
 export type ChatBlock =
-  /** `schedule`: sent by a schedule on its timing (then `text` is the message without its header). */
-  | { kind: "user"; id: string; text: string; ts: number; schedule?: ScheduleHeader }
+  /** `schedule`: sent by a schedule on its timing (then `text` is the message without its header).
+   *  `team`: what was new in a team's chat when the agent was tagged there (teams/teamHeader.ts). */
+  | { kind: "user"; id: string; text: string; ts: number; schedule?: ScheduleHeader; team?: string; files?: FileRef[] }
   | { kind: "reply"; id: string; text: string; streaming: boolean; ts: number; images: ImageRef[] }
   /** A run of steps between two messages. `running`: one of them is still going. */
   | { kind: "steps"; id: string; steps: Step[]; running: boolean; failed: number }
@@ -114,7 +123,7 @@ export function stepOf(call: ToolCall): Activity | null {
  * The AG-UI messages as the chat's blocks, in order. `ts` and `streaming` come from the
  * conversation (`meta`), which AG-UI messages do not carry. Plans are left out (`latestPlan`).
  */
-export function chatBlocks(messages: readonly Message[], images: Images, meta: ReadonlyMap<string, { ts: number; streaming: boolean }>, display: ChatDisplay): ChatBlock[] {
+export function chatBlocks(messages: readonly Message[], images: Images, meta: ReadonlyMap<string, { ts: number; streaming: boolean }>, display: ChatDisplay, files: Files = {}): ChatBlock[] {
   const out: ChatBlock[] = [];
   const results = new Map<string, ToolMessage>();
   for (const m of messages) if (m.role === "tool") results.set(m.toolCallId, m);
@@ -151,7 +160,14 @@ export function chatBlocks(messages: readonly Message[], images: Images, meta: R
       const text = typeof m.content === "string" ? m.content : "";
       const ts = meta.get(m.id)?.ts ?? 0;
       const sent = scheduleMessage(text);
-      out.push(sent ? { kind: "user", id: m.id, text: sent.text, ts, schedule: sent.schedule } : { kind: "user", id: m.id, text, ts });
+      const fromTeam = sent ? null : teamChatMessage(text);
+      out.push(
+        sent
+          ? { kind: "user", id: m.id, text: sent.text, ts, schedule: sent.schedule }
+          : fromTeam
+            ? { kind: "user", id: m.id, text: fromTeam.text, ts, team: fromTeam.team }
+            : { kind: "user", id: m.id, text, ts, ...(files[m.id]?.length ? { files: files[m.id] } : {}) },
+      );
       continue;
     }
     if (m.role === "assistant") {
@@ -197,6 +213,6 @@ export function waitingCard(card: Card | null | undefined, pending: ReadonlySet<
 
 /** The chat's blocks straight from the conversation (the demo, tests): through AG-UI and back. */
 export function blocks(items: readonly ChatItem[], display: ChatDisplay = SHOW_ALL): ChatBlock[] {
-  const { messages, images } = toAgUi(items);
-  return chatBlocks(messages, images, metaOf(items), display);
+  const { messages, images, files } = toAgUi(items);
+  return chatBlocks(messages, images, metaOf(items), display, files);
 }

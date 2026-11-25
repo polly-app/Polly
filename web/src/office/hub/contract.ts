@@ -1,7 +1,7 @@
 // The shared agent contract, as Stage 2 reads it (see the stage2-command-center spec). Stage 1
 // owns the real types under `office/agents/`; when it merges, re-export them from here.
 
-import type { Card } from "../agents/types";
+import type { Card, FileRef } from "../agents/types";
 import type { ScreenChoices, SpaceMeta } from "../spaces/types";
 
 export type AgentRole = "chief" | "lead" | "member";
@@ -73,7 +73,7 @@ export type Approval = {
   card?: Card;
 };
 
-export type ChatMessage = { id: string; agentId: string; role: "user" | "agent"; text: string; done: boolean };
+export type ChatMessage = { id: string; agentId: string; role: "user" | "agent"; text: string; done: boolean; files?: FileRef[] };
 
 /** The `/ws` events this stage reads. Chunks of one streamed message share a `messageId`. */
 export type HubEvent =
@@ -81,7 +81,7 @@ export type HubEvent =
   | { type: "agent.removed"; agentId: string }
   /** The conversation was cleared: the agent starts afresh. */
   | { type: "agent.cleared"; agentId: string }
-  | { type: "agent.message"; agentId: string; messageId: string; role: "user" | "agent"; text: string; done: boolean }
+  | { type: "agent.message"; agentId: string; messageId: string; role: "user" | "agent"; text: string; done: boolean; files?: FileRef[] }
   | { type: "agent.activity"; agentId: string; text: string }
   | { type: "approval.requested"; approval: Approval }
   | { type: "approval.resolved"; approvalId: string; decision: string }
@@ -126,7 +126,10 @@ export type HubSource = {
   start(handlers: { event(e: HubEvent): void; snapshot(s: Snapshot): void; online(up: boolean): void }): Promise<void>;
   stop(): void;
   history(agentId: string): Promise<ChatMessage[]>;
-  send(agentId: string, text: string): Promise<void>;
+  /** `files`: ids of files uploaded with `upload`. */
+  send(agentId: string, text: string, files?: string[]): Promise<void>;
+  /** Keeps a file attached in an agent's chat, for a message to name. */
+  upload?(agentId: string, file: File): Promise<FileRef>;
   cancel(agentId: string): Promise<void>;
   /** Empties the conversation; the agent forgets it and starts afresh with the next message. */
   clear(agentId: string): Promise<void>;

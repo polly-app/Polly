@@ -2,10 +2,10 @@
 // it shows of finished work, and small formatting helpers. The blocks it lays out come from the
 // AG-UI messages (agui.ts). Pure: no React, DOM or stores, so it runs in tests.
 
-import type { Activity, ImageRef } from "../../agents/types";
+import type { Activity, FileRef, ImageRef } from "../../agents/types";
 
 export type ChatItem =
-  | { kind: "message"; ts: number; message: { id: string; role: "user" | "agent"; text: string; streaming: boolean; ts: number; images?: ImageRef[] } }
+  | { kind: "message"; ts: number; message: { id: string; role: "user" | "agent"; text: string; streaming: boolean; ts: number; images?: ImageRef[]; files?: FileRef[] } }
   | { kind: "activity"; ts: number; activity: Activity };
 
 /**

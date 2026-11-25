@@ -39,7 +39,6 @@
     {"src":"characters/Male_Adult_12.glb","kind":"character","hero":true,"textures":{"color":2048,"normal":2048,"data":1024}},
     {"src":"characters/Male_Adult_13.glb","kind":"character","hero":true,"textures":{"color":2048,"normal":2048,"data":1024}},
     {"src":"characters/Male_Adult_14.glb","kind":"character","hero":true,"textures":{"color":2048,"normal":2048,"data":1024}},
-    {"src":"characters/Male_Adult_15.glb","kind":"character","hero":true,"textures":{"color":2048,"normal":2048,"data":1024}},
     {"src":"characters/Male_Adult_16.glb","kind":"character","hero":true,"textures":{"color":2048,"normal":2048,"data":1024}},
     {"src":"characters/Male_Adult_17.glb","kind":"character","hero":true,"textures":{"color":2048,"normal":2048,"data":1024}},
     {"src":"characters/Male_Adult_18.glb","kind":"character","hero":true,"textures":{"color":2048,"normal":2048,"data":1024}},

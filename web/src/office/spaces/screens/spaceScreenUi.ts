@@ -35,7 +35,7 @@ export function spaceScreenKey(e: KeyboardEvent, editable: boolean): boolean {
   e.preventDefault();
   e.stopImmediatePropagation();
   const { key, label, ctx, spaceId } = near;
-  if (spaceId) spaceUi.open(spaceId, { key, label, ctx });
+  if (spaceId) spaceUi.openSpace(spaceId, { key, label, ctx });
   else spaceUi.openScreen({ key, label, ctx }, null);
   return true;
 }

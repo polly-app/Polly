@@ -62,7 +62,9 @@ export function HarnessChoices({ confirm = false }: { confirm?: boolean }) {
   const [saving, setSaving] = useState<string | null>(null);
   const [problem, setProblem] = useState("");
   const busy = agents.filter((a) => a.state === "working").length;
-  const sorted = [...harnesses].sort((a, b) => Number(b.installed) - Number(a.installed));
+  // Kiro CLI first, whichever harness is in use; then the installed ones.
+  const rank = (h: HarnessStatus) => (h.id === "kiro" ? 0 : h.installed ? 1 : 2);
+  const sorted = [...harnesses].sort((a, b) => rank(a) - rank(b));
 
   const pick = async (id: string) => {
     setSaving(id);

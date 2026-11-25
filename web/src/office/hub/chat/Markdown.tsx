@@ -4,6 +4,8 @@
 
 import { type ComponentProps, memo, type ReactNode, useState } from "react";
 import ReactMarkdown, { type Components } from "react-markdown";
+
+export type { Components };
 import remarkGfm from "remark-gfm";
 import { highlight } from "./render/highlight";
 import { canOpen, openLink } from "./render/links";
@@ -82,9 +84,10 @@ const COMPONENTS: Components = {
 
 const PLUGINS = [remarkGfm];
 
-export const Markdown = memo(function Markdown({ text }: { text: string }) {
+/** `components` replaces some of the usual renderers (the team chat draws its tag links as chips). */
+export const Markdown = memo(function Markdown({ text, components }: { text: string; components?: Components }) {
   return (
-    <ReactMarkdown remarkPlugins={PLUGINS} components={COMPONENTS} skipHtml>
+    <ReactMarkdown remarkPlugins={PLUGINS} components={components ? { ...COMPONENTS, ...components } : COMPONENTS} skipHtml>
       {text}
     </ReactMarkdown>
   );

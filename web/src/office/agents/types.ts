@@ -1,6 +1,8 @@
 // The shared contract (Stage 1 design, "Shared contract") as TypeScript types. Pure types: no
 // React, Three.js or DOM. Field names are what the backend sends on the wire.
 
+import type { CallCardData } from "../calls/types";
+
 export type AgentRole = "chief" | "lead" | "member";
 export type AgentState = "idle" | "working" | "needs_you" | "stuck" | "offline";
 
@@ -71,7 +73,10 @@ export type AgentPatch = Partial<Pick<AgentRecord, "name" | "appearance" | "inst
 /** An image the agent showed, served by `GET /agents/{id}/images/{name}`. */
 export type ImageRef = { name: string; mime: string };
 
-export type ChatMessage = { id: string; role: "user" | "agent"; text: string; streaming: boolean; ts: number; images?: ImageRef[] };
+/** A file the user attached in a chat; `id` names it for `GET …/files/{id}`. */
+export type FileRef = { id: string; name: string; mime: string; size: number };
+
+export type ChatMessage = { id: string; role: "user" | "agent"; text: string; streaming: boolean; ts: number; images?: ImageRef[]; files?: FileRef[] };
 
 /** `card`: a table, chart, choice or form the agent put in the chat with the `polly-ui` tools. */
 export type ActivityKind = "tool" | "plan" | "thought" | "file" | "card";
@@ -111,7 +116,11 @@ export type Card =
   | { type: "table"; title: string; note: string; columns: string[]; rows: (string | number | boolean | null)[][] }
   | { type: "chart"; chart: "bar" | "line" | "donut"; title: string; note: string; labels: string[]; series: { name: string; values: number[] }[]; unit: string }
   | { type: "choice"; title: string; note: string; options: string[]; multiple: boolean; askId?: string; answer: string | string[] | null }
-  | { type: "form"; title: string; note: string; fields: FormField[]; submit: string; askId?: string; answer: Record<string, string | number | boolean> | string | null };
+  | { type: "form"; title: string; note: string; fields: FormField[]; submit: string; askId?: string; answer: Record<string, string | number | boolean> | string | null }
+  /** A team the Chief of Staff proposes (teams/TeamProposalCard.tsx). */
+  | { type: "team_proposal"; title: string; note: string; proposalId: string; status?: "pending" | "approved" | "declined"; teamId?: string | null; people?: { name: string; role: string; title: string }[] }
+  /** A phone call an agent placed (calls/CallCard.tsx). */
+  | CallCardData;
 
 export type FormField = { label: string; type: "text" | "longtext" | "number" | "select" | "toggle"; required: boolean; options?: string[]; default?: string | number | boolean };
 

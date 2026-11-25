@@ -109,6 +109,25 @@ enum WebSurfaces {
             decisionHandler(navigationAction.shouldPerformDownload ? .download : .allow)
         }
 
+        /// A page's file input (the chat's Attach button): the system's open panel, as a sheet.
+        func webView(_ webView: WKWebView, runOpenPanelWith parameters: WKOpenPanelParameters,
+                     initiatedByFrame frame: WKFrameInfo,
+                     completionHandler: @escaping @MainActor ([URL]?) -> Void) {
+            let panel = NSOpenPanel()
+            panel.canChooseFiles = true
+            panel.canChooseDirectories = parameters.allowsDirectories
+            panel.allowsMultipleSelection = parameters.allowsMultipleSelection
+            panel.prompt = "Attach"
+            let answer: @MainActor (NSApplication.ModalResponse) -> Void = { response in
+                completionHandler(response == .OK ? panel.urls : nil)
+            }
+            if let window = webView.window {
+                panel.beginSheetModal(for: window) { response in MainActor.assumeIsolated { answer(response) } }
+            } else {
+                answer(panel.runModal())
+            }
+        }
+
         func webView(_ webView: WKWebView, navigationAction: WKNavigationAction, didBecome download: WKDownload) {
             download.delegate = self
         }

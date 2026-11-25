@@ -1928,6 +1928,81 @@
    "slug": "exa",
    "name": "Exa",
    "group": "Web"
+  },
+  {
+   "slug": "microsoft_teams",
+   "name": "Microsoft Teams",
+   "group": "Chat"
+  },
+  {
+   "slug": "dropbox",
+   "name": "Dropbox",
+   "group": "Files"
+  },
+  {
+   "slug": "one_drive",
+   "name": "OneDrive",
+   "group": "Files"
+  },
+  {
+   "slug": "googleslides",
+   "name": "Google Slides",
+   "group": "Docs and notes"
+  },
+  {
+   "slug": "excel",
+   "name": "Excel",
+   "group": "Docs and notes"
+  },
+  {
+   "slug": "confluence",
+   "name": "Confluence",
+   "group": "Docs and notes"
+  },
+  {
+   "slug": "clickup",
+   "name": "ClickUp",
+   "group": "Work tracking"
+  },
+  {
+   "slug": "monday",
+   "name": "monday.com",
+   "group": "Work tracking"
+  },
+  {
+   "slug": "gitlab",
+   "name": "GitLab",
+   "group": "Code"
+  },
+  {
+   "slug": "instagram",
+   "name": "Instagram",
+   "group": "Social"
+  },
+  {
+   "slug": "salesforce",
+   "name": "Salesforce",
+   "group": "Customers"
+  },
+  {
+   "slug": "zendesk",
+   "name": "Zendesk",
+   "group": "Customers"
+  },
+  {
+   "slug": "intercom",
+   "name": "Intercom",
+   "group": "Customers"
+  },
+  {
+   "slug": "stripe",
+   "name": "Stripe",
+   "group": "Money"
+  },
+  {
+   "slug": "google_maps",
+   "name": "Google Maps",
+   "group": "Places"
   }
  ]
 }

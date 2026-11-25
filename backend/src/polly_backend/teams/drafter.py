@@ -1,5 +1,6 @@
 """Fills in the parts of a team proposal the caller left out. Plain rules, no model call: the
-Chief of Staff (a real agent) is expected to send a full draft; this is the floor under it."""
+Chief of Staff (a real agent) is expected to send a full draft; this is the floor under it. A
+routine is never drafted: only the Chief adds one, when the work really needs it."""
 
 import re
 from collections.abc import Iterable
@@ -18,17 +19,21 @@ ROLES: list[tuple[str, tuple[str, ...]]] = [
     ("Reviewer", ("test", "qa", "verify", "review", "check", "audit")),
 ]
 FALLBACK_TITLES = ("Researcher", "Builder", "Reviewer")
+# What each drafted title does, for the card.
+ABOUT = {
+    "Researcher": "Finds and checks the facts the team works from.",
+    "Designer": "Designs the screens on the UI Studio canvas.",
+    "Video maker": "Makes the videos and posters in the Media Studio.",
+    "Engineer": "Builds and fixes the code.",
+    "Writer": "Writes the copy, docs and messages.",
+    "Marketer": "Plans the launch and the campaign.",
+    "Analyst": "Works through the numbers and reports on them.",
+    "Reviewer": "Checks the work before it goes out.",
+    "Builder": "Makes what the plan calls for.",
+}
+LEAD_ABOUT = "Splits the work, keeps everyone moving, reviews it and reports to the Chief of Staff."
 # The studio whose tools a drafted title needs. Cleared when the office has no such studio.
 STUDIO_OF = {"Designer": "ui-studio", "Video maker": "media-studio"}
-
-# Words that mean something leaves the building or cannot be undone: the user signs off first.
-SIGNOFFS: list[tuple[tuple[str, ...], str]] = [
-    (("publish", "post", "announce", "release", "launch"), "Before anything is published"),
-    (("send", "email", "mail", "message customers"), "Before anything is sent to other people"),
-    (("deploy", "ship", "production"), "Before anything is deployed"),
-    (("spend", "pay", "buy", "purchase", "budget"), "Before any money is spent"),
-    (("delete", "remove", "drop"), "Before anything is deleted"),
-]
 
 LEAD_NAMES = ("Mira", "Jonas", "Priya", "Elan", "Sofia", "Kofi")
 MEMBER_NAMES = (
@@ -66,23 +71,10 @@ def titles_for(goal: str) -> list[str]:
     return titles[:MAX_MEMBERS]
 
 
-def deliverables_for(goal: str) -> list[str]:
-    parts = [p.strip(" .") for p in re.split(r",|;|\band\b|\bthen\b", goal) if p.strip(" .")]
-    parts = [p[0].upper() + p[1:] for p in parts if len(p) > 3]
-    if len(parts) < 2:
-        parts = [goal.strip(" .")]
-    return [*parts[:5], "A short summary of what was done"]
-
-
-def signoffs_for(goal: str) -> list[str]:
-    low = goal.lower()
-    return [text for keys, text in SIGNOFFS if any(re.search(rf"\b{k}", low) for k in keys)]
-
-
 def _free(pool: Iterable[str], taken: set[str]) -> list[str]:
     names = [n for n in pool if n.lower() not in taken]
     # A used-up pool starts again with a number, so a name is always found.
-    return names or [f"{n} {len(taken)}" for n in pool]
+    return names or [f"{n}{len(taken)}" for n in pool]
 
 
 def draft(
@@ -96,12 +88,17 @@ def draft(
         lead = _free(LEAD_NAMES, taken)[0]
         taken.add(lead.lower())
         pool = _free(MEMBER_NAMES, taken)
-        members = [ProposedMember(name=lead, role="lead", title="Team Lead", harness=harness)]
+        members = [
+            ProposedMember(
+                name=lead, role="lead", title="Team Lead", about=LEAD_ABOUT, harness=harness
+            )
+        ]
         for i, title in enumerate(titles_for(goal)):
             members.append(
                 ProposedMember(
                     name=pool[i % len(pool)],
                     title=title,
+                    about=ABOUT.get(title, ""),
                     harness=harness,
                     studio=STUDIO_OF.get(title, ""),
                 )
@@ -110,9 +107,12 @@ def draft(
         goal=goal,
         name=(body.name or "").strip() or team_name(goal),
         members=members,
-        deliverables=body.deliverables if body.deliverables else deliverables_for(goal),
-        signoffs=body.signoffs if body.signoffs is not None else signoffs_for(goal),
+        routine=body.routine,
     )
+
+
+# Words a mention means by itself (@You is the user, @Chief the Chief of Staff).
+RESERVED = {"you", "chief", "everyone", "all", "user", "polly", "routine"}
 
 
 def problems(p: Proposal) -> list[str]:
@@ -133,6 +133,10 @@ def problems(p: Proposal) -> list[str]:
     if any(m.studio for m in leads):
         out.append("The Lead works in the HQ, not in a studio.")
     names = [m.name.strip().lower() for m in p.members]
+    if any(n in RESERVED for n in names):
+        out.append("Nobody on a team can be called You, Chief or Everyone.")
+    if any(" " in n for n in names):
+        out.append("Use one-word names, so teammates can tag each other with @Name.")
     if any(not n for n in names):
         out.append("Everyone on the team needs a name.")
     if len(set(names)) != len(names):

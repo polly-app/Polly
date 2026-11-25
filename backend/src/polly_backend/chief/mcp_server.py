@@ -135,7 +135,15 @@ def _studio_id(value: str) -> str:
     return _find_studio(value)["kindId"]
 
 
-def create_team(goal: str, name: str = "", members: list | None = None, deliverables: list | None = None) -> Any:
+def _apps_list(value: Any) -> list[str]:
+    if not isinstance(value, list):
+        return []
+    return [str(a).strip().lower() for a in value if str(a).strip()]
+
+
+def propose_team(
+    goal: str, name: str = "", members: list | None = None, routine: dict | None = None
+) -> Any:
     people = []
     for m in members or []:
         if not isinstance(m, dict) or not str(m.get("name", "")).strip():
@@ -145,8 +153,10 @@ def create_team(goal: str, name: str = "", members: list | None = None, delivera
                 "name": str(m["name"]).strip(),
                 "role": "lead" if m.get("role") == "lead" else "member",
                 "title": str(m.get("title", "")).strip(),
+                "about": str(m.get("about", "")).strip(),
                 "studio": _studio_id(str(m.get("studio", ""))),
                 "instructions": str(m.get("instructions", "")).strip(),
+                "apps": _apps_list(m.get("apps")),
             }
         )
     draft: dict = {"goal": goal}
@@ -154,19 +164,45 @@ def create_team(goal: str, name: str = "", members: list | None = None, delivera
         draft["name"] = name.strip()
     if people:
         draft["members"] = people
-    if deliverables:
-        draft["deliverables"] = [str(d) for d in deliverables]
+    if isinstance(routine, dict) and routine:
+        draft["routine"] = routine
     proposal = call_backend("POST", "/teams/proposals", draft)
-    team = call_backend("POST", f"/teams/proposals/{proposal['id']}/approve")
     return {
-        "team": team.get("name"),
-        "teamId": team.get("id"),
+        "proposalId": proposal["id"],
+        "team": proposal.get("name"),
         "people": [
-            {"name": p.get("name"), "role": p.get("role"), "title": p.get("title"), "worksIn": p.get("studio") or "HQ"}
-            for p in team.get("people", [])
+            {"name": m.get("name"), "role": m.get("role"), "title": m.get("title")}
+            for m in proposal.get("members", [])
         ],
-        "note": "The lead has the goal and gives out the work. The boss sees it on the team's floor.",
+        "note": (
+            "The boss sees this team as a card in your chat and approves, edits or declines it. "
+            "Tell them in one line; do not propose it again. Once approved, the team starts in "
+            "its own group chat (the Teams tab) and its Lead reports back to you."
+        ),
     }
+
+
+def list_teams() -> Any:
+    teams = call_backend("GET", "/teams") or []
+    return [
+        {
+            "id": t["id"],
+            "name": t["name"],
+            "goal": t["goal"],
+            "status": t.get("status"),
+            "people": [
+                {"name": p["name"], "role": p["role"], "title": p.get("title", "")}
+                for p in t.get("people", [])
+            ],
+            "lastReport": t.get("summary", ""),
+        }
+        for t in teams
+    ]
+
+
+def post_to_team(team_id: str, message: str) -> Any:
+    post = call_backend("POST", f"/teams/{team_id}/chief-posts", {"text": message})
+    return {"posted": True, "postId": post.get("id")}
 
 
 def list_harnesses() -> Any:
@@ -241,6 +277,16 @@ def remove_agent(agent_id: str) -> Any:
     return {"removed": agent_id}
 
 
+def dismiss_team(team_id: str) -> Any:
+    team = call_backend("POST", f"/teams/{team_id}/dismiss")
+    return {"dismissed": team.get("name"), "agentsRemoved": len(team.get("people", []))}
+
+
+def remove_team_member(team_id: str, name: str) -> Any:
+    team = call_backend("POST", f"/teams/{team_id}/members/remove", {"name": name})
+    return {"removed": name, "team": team.get("name"), "left": [p["name"] for p in team.get("people", [])]}
+
+
 def _schema(properties: dict, required: list[str]) -> dict:
     return {"type": "object", "properties": properties, "required": required}
 
@@ -284,13 +330,16 @@ TOOLS: dict[str, tuple[str, dict, Callable[..., Any]]] = {
         ),
         give_studio_work,
     ),
-    "create_team": (
+    "propose_team": (
         (
-            "Make a team for work too big for one person: a lead who plans and gives out the "
-            "work, and members. Set each member's studio to the one whose tools they need "
-            "(\"UI Studio\", \"Media Studio\") or \"HQ\". A team all from one studio works on its "
-            "own floor of that studio, lead included. The team's agents are new; the lead gets "
-            "the goal and starts at once."
+            "Propose a team for work too big for one person. The boss gets a card in your chat to "
+            "approve, edit or decline; nothing is made until they approve. A team works in its "
+            "own group chat: the lead splits the work and tags members, members tag each other "
+            "and report back, and the lead reports to you. Give each member a one-word name, a "
+            "title, one line on what they do, and the connected apps they need (slugs such as "
+            "gmail, googlecalendar, googledrive, slack, notion, linear, github). Set studio to the "
+            "one whose tools they need (\"UI Studio\", \"Media Studio\") or \"HQ\". Add a routine "
+            "only when the work truly has to happen on a schedule; most teams have none."
         ),
         _schema(
             {
@@ -298,24 +347,56 @@ TOOLS: dict[str, tuple[str, dict, Callable[..., Any]]] = {
                 "name": {**_STR, "description": "A short team name, usually the project's name."},
                 "members": {
                     "type": "array",
-                    "description": "The lead first, then the members. Optional: drafted from the goal when left out.",
+                    "description": "The lead first, then 1 to 6 members. Optional: drafted from the goal when left out.",
                     "items": {
                         "type": "object",
                         "properties": {
-                            "name": _STR,
+                            "name": {**_STR, "description": "One word, so teammates can tag them (@Name)."},
                             "role": {"type": "string", "enum": ["lead", "member"]},
-                            "title": _STR,
+                            "title": {**_STR, "description": "Two or three words: 'Researcher', 'Inbox'."},
+                            "about": {**_STR, "description": "One short line: what they do on this team."},
                             "studio": _STR,
+                            "apps": {"type": "array", "items": _STR, "description": "Connected apps they need, by slug."},
                             "instructions": _STR,
                         },
                         "required": ["name"],
                     },
                 },
-                "deliverables": {"type": "array", "items": _STR},
+                "routine": {
+                    "type": "object",
+                    "description": "Only if really needed: one routine for the whole team.",
+                    "properties": {
+                        "name": _STR,
+                        "message": _STR,
+                        "timing": {
+                            "type": "object",
+                            "description": (
+                                'every: "minutes"|"hours"|"day"|"weekdays"|"week"|"month"; '
+                                'interval for minutes/hours; at "HH:MM"; days 0-6 (Mon-Sun) for week; '
+                                "dayOfMonth for month."
+                            ),
+                        },
+                        "who": {"type": "array", "items": _STR, "description": "Member names; default the lead."},
+                    },
+                    "required": ["name", "message", "timing"],
+                },
             },
             ["goal"],
         ),
-        create_team,
+        propose_team,
+    ),
+    "list_teams": (
+        "List the teams: their goal, people, status and the lead's last report.",
+        _schema({}, []),
+        list_teams,
+    ),
+    "post_to_team": (
+        (
+            "Pass something on to an existing team in its group chat (new work or a change from "
+            "the boss). It goes to the lead unless you tag someone with @Name."
+        ),
+        _schema({"team_id": _STR, "message": _STR}, ["team_id", "message"]),
+        post_to_team,
     ),
     "list_harnesses": (
         "List the agent CLIs (harnesses) and whether each is installed on this Mac.",
@@ -386,9 +467,28 @@ TOOLS: dict[str, tuple[str, dict, Callable[..., Any]]] = {
         brief_agent,
     ),
     "remove_agent": (
-        "Let an agent go. This cannot be undone and asks the boss for approval first.",
+        (
+            "Let an agent go, only when the boss asks for it. This cannot be undone and asks the "
+            "boss for approval first. An agent on a team leaves with remove_team_member instead."
+        ),
         _schema({"agent_id": _STR}, ["agent_id"]),
         remove_agent,
+    ),
+    "dismiss_team": (
+        (
+            "Let a whole team go (its agents and its chat), only when the boss asks for it. This "
+            "cannot be undone and asks the boss for approval first. list_teams has the ids."
+        ),
+        _schema({"team_id": _STR}, ["team_id"]),
+        dismiss_team,
+    ),
+    "remove_team_member": (
+        (
+            "Take one member off a team and let them go, only when the boss asks for it. The lead "
+            "cannot be removed this way (dismiss the team, or ask the boss). Asks the boss first."
+        ),
+        _schema({"team_id": _STR, "name": {**_STR, "description": "The member's name."}}, ["team_id", "name"]),
+        remove_team_member,
     ),
 }
 

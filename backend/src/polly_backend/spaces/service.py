@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import json
 import re
+import secrets
 from collections.abc import Callable
 from typing import Any
 
@@ -16,6 +17,7 @@ from .models import (
     HISTORY_KEPT,
     HTML_LIMIT,
     NOTE_LIMIT,
+    SPACES_PER_OWNER,
     STATE_LIMIT,
     TITLE_LIMIT,
     Edit,
@@ -34,6 +36,23 @@ class SpaceError(Exception):
     """A refused change, in words the user or agent can act on."""
 
 
+def _with_main(metas: list[SpaceMeta]) -> list[SpaceMeta]:
+    """Exactly one main space per owner. Records from before an owner could keep several have no
+    mark, and a crash between two saves could leave two: then the oldest marked one is main, else
+    the owner's oldest space."""
+    owners: dict[str, list[SpaceMeta]] = {}
+    for m in metas:
+        owners.setdefault(m.owner_id, []).append(m)
+    for owned in owners.values():
+        marked = [m for m in owned if m.main]
+        if len(marked) == 1:
+            continue
+        keep = min(marked or owned, key=lambda m: (m.created_at, m.id))
+        for m in owned:
+            m.main = m is keep
+    return metas
+
+
 class SpaceService:
     def __init__(self, store: SpaceStore, publish: Callable[[dict], None]) -> None:
         self.store = store
@@ -41,35 +60,58 @@ class SpaceService:
 
     # --- Reading -------------------------------------------------------------------------------
 
+    def _all(self) -> list[SpaceMeta]:
+        return _with_main([m for m in (self.store.meta(i) for i in self.store.ids()) if m is not None])
+
     def list(self) -> list[SpaceMeta]:
-        metas = [m for m in (self.store.meta(i) for i in self.store.ids()) if m is not None]
-        return sorted(metas, key=lambda m: m.updated_at, reverse=True)
+        return sorted(self._all(), key=lambda m: m.updated_at, reverse=True)
 
     def meta(self, space_id: str) -> SpaceMeta | None:
-        return self.store.meta(space_id)
+        found = self.store.meta(space_id)
+        if found is None:
+            return None
+        return next((m for m in self.of_owner(found.owner_id) if m.id == space_id), found)
 
     def get(self, space_id: str) -> Space | None:
-        meta = self.store.meta(space_id)
+        meta = self.meta(space_id)
         if meta is None:
             return None
         return Space(
             **meta.model_dump(), html=self.store.html(space_id), state=self.store.state(space_id)
         )
 
+    def of_owner(self, owner_id: str) -> list[SpaceMeta]:
+        """An owner's spaces: the main one first, then the most recently updated."""
+        owned = [m for m in self._all() if m.owner_id == owner_id]
+        return sorted(owned, key=lambda m: (not m.main, -m.updated_at))
+
+    def main_of(self, owner_id: str) -> SpaceMeta | None:
+        return next((m for m in self.of_owner(owner_id) if m.main), None)
+
     # --- Writing -------------------------------------------------------------------------------
+
+    def _new_id(self, owner_id: str) -> str:
+        prefix = owner_id[: 80 - 7]
+        while True:
+            space_id = f"{prefix}-{secrets.token_hex(3)}"
+            if self.store.meta(space_id) is None:
+                return space_id
 
     def write(
         self,
-        space_id: str,
+        owner_id: str,
         kind: SpaceKind,
         html: str,
         *,
         by: str,
+        space_id: str | None = None,
         title: str | None = None,
         note: str = "",
     ) -> SpaceMeta:
-        """Replaces the page (or makes the space). Raises `SpaceError` for a page it cannot keep."""
-        if not safe_id(space_id):
+        """Replaces the page of `space_id`, or makes a new space for the owner: with no
+        `space_id`, or one that is not taken yet (a meeting's notes keep a fixed id). Raises
+        `SpaceError` for a page it cannot keep."""
+        if not safe_id(owner_id) or (space_id is not None and not safe_id(space_id)):
             raise SpaceError("That is not a space Polly can keep.")
         if not isinstance(html, str) or not html.strip():
             raise SpaceError("The page is empty. Write the HTML of its body.")
@@ -78,15 +120,24 @@ class SpaceService:
                 f"The page is {len(html):,} characters; a space holds at most {HTML_LIMIT:,}. "
                 "Make it shorter (fewer rows, less inline data)."
             )
-        old = self.store.meta(space_id)
+        old = self.meta(space_id) if space_id else None
+        if old is not None and old.owner_id != owner_id:
+            raise SpaceError("That space is kept by someone else.")
+        owned = self.of_owner(owner_id)
+        if old is None and len(owned) >= SPACES_PER_OWNER:
+            raise SpaceError(
+                f"There are already {len(owned)} spaces, the most one keeper may have. Change "
+                "one of them instead, or ask the user to remove one."
+            )
         facts = read_facts(html)
         name = clip(title, TITLE_LIMIT) if title and title.strip() else ""
         version = (old.version if old else 0) + 1
         change = SpaceChange(version=version, by=by, note=clip(note or "", NOTE_LIMIT))
         meta = SpaceMeta(
-            id=space_id,
+            id=old.id if old else space_id or self._new_id(owner_id),
             kind=old.kind if old else kind,
-            owner_id=space_id,
+            owner_id=owner_id,
+            main=old.main if old else not owned,
             title=name or facts.title or (old.title if old else "") or "Space",
             summary=facts.summary,
             highlights=facts.highlights,
@@ -99,6 +150,9 @@ class SpaceService:
         )
         self.store.save(meta, html)
         self.publish({"type": "space.updated", "space": meta.wire()})
+        if old is None:
+            # The owner's main one, if only worked out until now, is kept on disk from here on.
+            self._settle(owner_id)
         return meta
 
     def edit(
@@ -139,7 +193,44 @@ class SpaceService:
         # The title stays unless one is given or the page's own heading changed.
         heading = read_facts(html).title
         keep = old.title if heading == read_facts(before).title or not heading else heading
-        return self.write(space_id, old.kind, html, by=by, title=title or keep, note=note)
+        return self.write(
+            old.owner_id, old.kind, html, by=by, space_id=space_id, title=title or keep, note=note
+        )
+
+    def rename(self, space_id: str, title: str) -> SpaceMeta:
+        meta = self.meta(space_id)
+        if meta is None:
+            raise SpaceError("There is no such space.")
+        name = clip(title, TITLE_LIMIT) if isinstance(title, str) and title.strip() else ""
+        if not name:
+            raise SpaceError("A space needs a title.")
+        if name != meta.title:
+            meta.title = name
+            self.store.save_meta(meta)
+            self.publish({"type": "space.updated", "space": meta.wire()})
+        return meta
+
+    def make_main(self, space_id: str) -> SpaceMeta:
+        """Makes a space its owner's main one; the one that was main is not any more."""
+        meta = self.meta(space_id)
+        if meta is None:
+            raise SpaceError("There is no such space.")
+        self._settle(meta.owner_id, space_id)
+        return self.meta(space_id) or meta
+
+    def _settle(self, owner_id: str, main_id: str | None = None) -> None:
+        """Keeps on disk which of an owner's spaces is main (`main_id`, else the one worked out
+        now), publishing every space whose mark changed."""
+        owned = self.of_owner(owner_id)
+        if main_id is None:
+            main_id = next((m.id for m in owned if m.main), None)
+        for m in owned:
+            saved = self.store.meta(m.id)
+            want = m.id == main_id
+            if saved is not None and saved.main != want:
+                saved.main = want
+                self.store.save_meta(saved)
+                self.publish({"type": "space.updated", "space": saved.wire()})
 
     def set_state(self, space_id: str, state: dict[str, Any]) -> None:
         if self.store.meta(space_id) is None:
@@ -156,7 +247,21 @@ class SpaceService:
         self.publish({"type": "space.state", "id": space_id})
 
     def remove(self, space_id: str) -> bool:
-        if self.store.meta(space_id) is None:
+        """Removes a space. When it was its owner's main one, the owner's most recently updated
+        other space becomes main."""
+        return self._remove(space_id, settle=True)
+
+    def remove_owner(self, owner_id: str) -> list[str]:
+        """Removes every space of an owner that is gone (an agent, a department). Returns their
+        ids."""
+        gone = [m.id for m in self.of_owner(owner_id)]
+        for space_id in gone:
+            self._remove(space_id, settle=False)
+        return gone
+
+    def _remove(self, space_id: str, *, settle: bool) -> bool:
+        meta = self.meta(space_id)
+        if meta is None:
             return False
         self.store.remove(space_id)
         screens = self.store.screens()
@@ -165,13 +270,18 @@ class SpaceService:
             self.store.save_screens(kept)
             self.publish({"type": "space.screens", "screens": kept})
         self.publish({"type": "space.removed", "id": space_id})
+        if settle and meta.main:
+            rest = sorted(self.of_owner(meta.owner_id), key=lambda m: m.updated_at, reverse=True)
+            if rest:
+                self._settle(meta.owner_id, rest[0].id)
         return True
 
     def prune(self, keep: Callable[[SpaceMeta], bool]) -> list[str]:
-        """Removes the spaces whose owner is gone (`keep` says False). Returns their ids."""
+        """Removes the spaces whose owner is gone (`keep` says False, judged by `owner_id`).
+        Returns their ids."""
         gone = [m.id for m in self.list() if not keep(m)]
         for space_id in gone:
-            self.remove(space_id)
+            self._remove(space_id, settle=False)
         return gone
 
     # --- The space screens ---------------------------------------------------------------------

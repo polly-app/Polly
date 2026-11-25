@@ -3,7 +3,6 @@ import { assignDesks, EMPTY_DESK_STATE } from "../../interior/assignment";
 import { floorLabel } from "../../interior/floorLabel";
 import { layoutFor } from "../../interior/layouts";
 import { DEMO_ROSTER } from "../../interior/roster";
-import { boardPlace } from "../boardPlace";
 import { teamDesk, teamFloorNames, teamOnFloor, teamRoster, teamSeats } from "../teamFloors";
 import { team } from "./fixtures";
 
@@ -96,23 +95,5 @@ describe("desk assignment with teams", () => {
 
   it("behaves as before without teams", () => {
     expect(assignDesks(EMPTY_DESK_STATE, DEMO_ROSTER, layoutOf, 0)).toEqual(assignDesks(EMPTY_DESK_STATE, DEMO_ROSTER, layoutOf, 0, {}));
-  });
-});
-
-describe("the wall board's place", () => {
-  it("is on a wall of every office floor, inside the plate and clear of the floor", () => {
-    for (const seed of [1000, 7, 4242])
-      for (let level = 1; level <= 25; level++) {
-        const place = boardPlace(layoutFor(level, seed));
-        expect(place, `level ${level} seed ${seed}`).not.toBeNull();
-        expect(place!.width).toBeGreaterThanOrEqual(1.2);
-        expect(place!.y - place!.height / 2).toBeGreaterThan(0.5);
-        expect(Math.abs(place!.x)).toBeLessThan(17);
-        expect(Math.abs(place!.z)).toBeLessThan(17);
-      }
-  });
-
-  it("is absent on a floor without a display", () => {
-    expect(boardPlace({ ...layoutFor(2, 1000), features: [] })).toBeNull();
   });
 });

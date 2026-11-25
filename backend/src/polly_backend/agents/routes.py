@@ -2,9 +2,10 @@
 
 import re
 
-from fastapi import APIRouter, HTTPException, Response, status
+from fastapi import APIRouter, HTTPException, Request, Response, status
 from fastapi.responses import FileResponse
 
+from .. import attachments
 from .manager import AgentManager, BadRequest, Conflict, NotFound
 from .models import (
     AgentOptions,
@@ -152,9 +153,33 @@ def build_router(manager: AgentManager) -> APIRouter:
     async def send_message(agent_id: str, body: SendMessage) -> dict:
         try:
             manager.require_staff(agent_id)
-            return {"messageId": manager.send(agent_id, body.text)}
+            return {"messageId": manager.send(agent_id, body.text, body.files)}
         except NotFound as e:
             raise missing(e) from e
+        except BadRequest as e:
+            raise HTTPException(status.HTTP_400_BAD_REQUEST, str(e)) from e
+
+    @router.post("/agents/{agent_id}/files", status_code=status.HTTP_201_CREATED)
+    async def upload(agent_id: str, request: Request, name: str = "file") -> dict:
+        """A file the user attaches in the agent's chat: the request's body is the file, `name`
+        its name. A message then names it by the returned id (`SendMessage.files`)."""
+        data = await request.body()
+        try:
+            ref = manager.save_file(agent_id, name, data, request.headers.get("content-type", ""))
+        except NotFound as e:
+            raise missing(e) from e
+        except BadRequest as e:
+            raise HTTPException(status.HTTP_400_BAD_REQUEST, str(e)) from e
+        return ref.model_dump()
+
+    @router.get("/agents/{agent_id}/files/{file_id}")
+    def attached(agent_id: str, file_id: str) -> FileResponse:
+        """A file the user attached in the agent's chat (`Message.files`)."""
+        path = manager.inbox.path(agent_id, file_id) if agent_id in manager.agents else None
+        if path is None:
+            raise HTTPException(status.HTTP_404_NOT_FOUND, "no such file")
+        ref = attachments.ref_of(path)
+        return FileResponse(path, media_type=ref.mime, filename=ref.name)
 
     @router.post("/agents/{agent_id}/cancel", status_code=status.HTTP_202_ACCEPTED)
     async def cancel(agent_id: str) -> dict:

@@ -29,6 +29,8 @@ import { useSpaceDoc, useSpaces } from "../spacesStore";
 import { useOwners } from "../useOwners";
 import { EMPTY_COLOURS, EMPTY_H, EMPTY_W } from "./emptyPicture";
 import { EmptyScreenHtml } from "./EmptyScreenHtml";
+import { EmptyScreenLive } from "./EmptyScreenLive";
+import { drawEmptyScreen, emptyFonts, W as EMPTY_PX } from "./emptyScreen";
 import { CARD_H, CARD_W, cardKey, type CardView, drawCard, SPACE_COLOURS } from "./spaceCard";
 import { hqScreen, type ScreenContext, screenLabel, screenSpace, studioScreen } from "./screenChoice";
 import { spaceScreenUi } from "./spaceScreenUi";
@@ -53,9 +55,9 @@ export function SpaceScreens({ layout, theme, shown }: Props) {
     () =>
       screens.map((s): ScreenContext => {
         const n = Number(/-S(\d+)$/.exec(s.id)?.[1] ?? "1");
-        return b.deptId ? studioScreen(b.deptId, layout.level, places) : hqScreen(layout.level, n, desks.assignment, team?.id ?? null);
+        return b.deptId ? studioScreen(b.deptId, layout.level, places, plan?.floors.find((f) => f.level === layout.level)?.teamId ?? null) : hqScreen(layout.level, n, desks.assignment, team?.id ?? null);
       }),
-    [screens, b.deptId, layout.level, places, desks.assignment, team?.id],
+    [screens, b.deptId, layout.level, places, plan, desks.assignment, team?.id],
   );
   if (screens.length === 0) return null;
   return (
@@ -74,7 +76,7 @@ function Screen({ spot, ctx, spaceId, theme, shown, label }: ScreenProps) {
   const ownerOf = useOwners();
   const avatarOf = useAgentAvatars();
   const meta = spaceId ? spaces[spaceId] : undefined;
-  const owner: Owner | null = useMemo(() => (meta ? ownerOf(meta.id) : null), [meta, ownerOf]);
+  const owner: Owner | null = useMemo(() => (meta ? ownerOf(meta.ownerId) : null), [meta, ownerOf]);
   const group = useRef<Group>(null);
 
   const gfx = useMemo(() => {
@@ -123,6 +125,14 @@ function Screen({ spot, ctx, spaceId, theme, shown, label }: ScreenProps) {
     const draw = () => {
       const c = gfx.canvas.getContext("2d");
       if (!c) return;
+      // An empty screen in the default look: the sticker board's still (emptyScreen.ts).
+      if (!view && theme === "default") {
+        if (last.current === "empty") return;
+        last.current = "empty";
+        drawEmptyStill(c);
+        gfx.texture.needsUpdate = true;
+        return;
+      }
       const colours = view ? SPACE_COLOURS : EMPTY_COLOURS[theme];
       const key = cardKey(view, colours, !!face);
       if (key === last.current) return;
@@ -131,9 +141,9 @@ function Screen({ spot, ctx, spaceId, theme, shown, label }: ScreenProps) {
       gfx.texture.needsUpdate = true;
     };
     draw();
-    // Once the bundled font has loaded, draw again with it.
+    // Once the bundled fonts have loaded, draw again with them.
     let live = true;
-    void document.fonts?.ready.then(() => {
+    void Promise.all([document.fonts?.ready, emptyFonts()]).then(() => {
       if (!live) return;
       last.current = "";
       draw();
@@ -189,6 +199,16 @@ function Screen({ spot, ctx, spaceId, theme, shown, label }: ScreenProps) {
   );
 }
 
+/** The empty screen's still, scaled to the screen's picture. */
+function drawEmptyStill(c: CanvasRenderingContext2D) {
+  c.save();
+  c.clearRect(0, 0, CARD_W, CARD_H);
+  const k = CARD_W / EMPTY_PX;
+  c.scale(k, k);
+  drawEmptyScreen(c, 0);
+  c.restore();
+}
+
 /** The live page up close: the space as it runs, or the empty state. */
 function LivePage({ spaceId, theme }: { spaceId: string | null; theme: Theme }) {
   const { spaces } = useSpaces();
@@ -197,6 +217,7 @@ function LivePage({ spaceId, theme }: { spaceId: string | null; theme: Theme }) 
   if (meta && doc && spaceId) return <SpaceFrame className="sps-live" spaceId={spaceId} doc={doc} title={meta.title} surface="screen" saves={false} />;
   // The page is on its way: its light background, so the swap from the picture shows no flash.
   if (meta) return <div className="sps-live" />;
+  if (theme === "default") return <EmptyScreenLive width={HTML_PX.w} height={HTML_PX.h} />;
   return (
     <div style={{ width: HTML_PX.w, height: HTML_PX.h, overflow: "hidden" }}>
       <div style={{ width: EMPTY_W, height: EMPTY_H, transform: `scale(${HTML_PX.w / EMPTY_W})`, transformOrigin: "0 0" }}>

@@ -1,5 +1,4 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { boardPlace } from "../../teams/boardPlace";
 import { LOTS } from "../../world/city";
 import { departmentBuilding, type Building, towerHasInterior } from "../building";
 import { DEFAULT_STUDIO_FURNITURE, studioSpaceScreen, studioScreen } from "../deptLayouts";
@@ -82,14 +81,6 @@ describe("space screens on the HQ office floors", () => {
       }
   });
 
-  it("leave the team task board on the meeting room's display", () => {
-    for (const seed of [1000, 7, 4242])
-      for (let level = 1; level <= 25; level++) {
-        const layout = layoutFor(level, seed);
-        const place = boardPlace(layout)!;
-        for (const s of layout.spaceScreens ?? []) expect(Math.hypot(place.x - s.x, place.z - s.z), `seed ${seed} level ${level}`).toBeGreaterThan(2);
-      }
-  });
 
   it("are not on the lobby, the Amenity floor or the CEO office", () => {
     for (const level of [0, 26, 27]) expect(layoutFor(level, 1000).spaceScreens ?? []).toEqual([]);

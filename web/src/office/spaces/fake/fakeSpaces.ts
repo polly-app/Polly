@@ -1,11 +1,14 @@
 // The space routes the demo needs (no backend connected), answered from memory with the same
-// shapes and rules as backend/src/polly_backend/spaces/: one space per owner, versions and history,
-// title, summary and highlights read from the page, saved state, the screens' choices. The demo's
-// agents write through `write` when asked for a space.
+// shapes and rules as backend/src/polly_backend/spaces/: several spaces per owner with one main,
+// versions and history, title, summary and highlights read from the page, saved state, renaming
+// and making main, the screens' choices. The demo's agents write through `write` when asked for a
+// space.
 
 import type { HubEvent } from "../../hub/contract";
+import { SPACES_PER_OWNER } from "../byOwner";
 import type { Highlight, ScreenChoices, Space, SpaceKind, SpaceMeta, SpaceState } from "../types";
-import { CHIEF_WEEK, DESIGN_TRACKER, STUDIO_BOARD, VIDEO_CALCULATOR } from "./demoPages";
+import { CHIEF_HIRING, CHIEF_WEEK, VIDEO_CALCULATOR } from "./demoPages";
+import { LAUNCH_CREW_BOARD } from "./teamBoard";
 
 const clip = (text: string, limit: number) => {
   const one = text.replace(/\s+/g, " ").trim();
@@ -39,16 +42,39 @@ export function createFakeSpaces(emit: (e: HubEvent) => void) {
     return meta;
   };
 
-  const write = (id: string, kind: SpaceKind, html: string, by: string, opts: { title?: string; note?: string; at?: number } = {}): SpaceMeta => {
+  const ownedBy = (ownerId: string) => [...spaces.values()].filter((s) => s.ownerId === ownerId);
+  const hex = () => Math.floor(Math.random() * 0x1000000).toString(16).padStart(6, "0");
+  const newId = (ownerId: string) => {
+    for (;;) {
+      const id = `${ownerId.slice(0, 73)}-${hex()}`;
+      if (!spaces.has(id)) return id;
+    }
+  };
+  /** Marks `mainId` as its owner's main space and the rest not, telling the page of each change. */
+  const settle = (ownerId: string, mainId: string) => {
+    for (const s of ownedBy(ownerId)) {
+      if (s.main === (s.id === mainId)) continue;
+      s.main = s.id === mainId;
+      emit({ type: "space.updated", space: metaOf(s) });
+    }
+  };
+
+  /** Replaces the page of `opts.spaceId`, or makes a new space for the owner (with no id, or one
+   *  not taken yet). */
+  const write = (ownerId: string, kind: SpaceKind, html: string, by: string, opts: { spaceId?: string; title?: string; note?: string; at?: number } = {}): SpaceMeta => {
     if (!html.trim()) throw new FakeSpaceError("The page is empty. Write the HTML of its body.");
-    const old = spaces.get(id);
+    const old = opts.spaceId ? spaces.get(opts.spaceId) : undefined;
+    if (old && old.ownerId !== ownerId) throw new FakeSpaceError("That space is kept by someone else.");
+    const owned = ownedBy(ownerId);
+    if (!old && owned.length >= SPACES_PER_OWNER) throw new FakeSpaceError(`There are already ${owned.length} spaces, the most one keeper may have. Change one of them instead, or ask the user to remove one.`);
     const f = facts(html);
     const at = opts.at ?? now();
     const version = (old?.version ?? 0) + 1;
     const space: Space = {
-      id,
+      id: old?.id ?? opts.spaceId ?? newId(ownerId),
       kind: old?.kind ?? kind,
-      ownerId: id,
+      ownerId,
+      main: old?.main ?? owned.length === 0,
       title: clip(opts.title ?? "", 80) || f.title || old?.title || "Space",
       summary: f.summary,
       highlights: f.highlights,
@@ -61,19 +87,38 @@ export function createFakeSpaces(emit: (e: HubEvent) => void) {
       html,
       state: old?.state ?? {},
     };
-    spaces.set(id, space);
+    spaces.set(space.id, space);
     const meta = metaOf(space);
     emit({ type: "space.updated", space: meta });
     return meta;
   };
 
-  // The demo's own spaces, made a while ago.
+  const remove = (id: string) => {
+    const space = spaces.get(id);
+    if (!space) return false;
+    spaces.delete(id);
+    const kept = Object.fromEntries(Object.entries(screens).filter(([, v]) => v !== id));
+    if (Object.keys(kept).length !== Object.keys(screens).length) {
+      screens = kept;
+      emit({ type: "space.screens", screens });
+    }
+    emit({ type: "space.removed", id });
+    if (space.main) {
+      const next = ownedBy(space.ownerId).sort((a, b) => b.updatedAt - a.updatedAt)[0];
+      if (next) settle(space.ownerId, next.id);
+    }
+    return true;
+  };
+
+  // The demo's own spaces, made a while ago. The Chief keeps two (its week is the older, main
+  // one, under the id spaces had before an owner could keep several); the demo team keeps its board.
   const ago = (minutes: number) => now() - minutes * 60;
-  write("chief", "agent", CHIEF_WEEK, "chief", { note: "Started the weekly report.", at: ago(60 * 26) });
-  write("chief", "agent", CHIEF_WEEK, "chief", { note: "Added Friday's numbers.", at: ago(95) });
-  write("dept-demo", "group", STUDIO_BOARD, "agent-theo", { note: "Made the studio board.", at: ago(60 * 5) });
-  write("dept-demo-ui", "group", DESIGN_TRACKER, "agent-nova", { note: "Made the tracker.", at: ago(60 * 3) });
+  write("chief", "agent", CHIEF_WEEK, "chief", { spaceId: "chief", note: "Started the weekly report.", at: ago(60 * 26) });
+  write("chief", "agent", CHIEF_WEEK, "chief", { spaceId: "chief", note: "Added Friday's numbers.", at: ago(95) });
+  write("chief", "agent", CHIEF_HIRING, "chief", { note: "Made the hiring plan you asked for.", at: ago(60 * 2) });
   write("agent-mira", "agent", VIDEO_CALCULATOR, "agent-mira", { note: "Made the budget calculator.", at: ago(40) });
+  // The demo team's board, the space every team starts with.
+  write("fake-team-launch", "group", LAUNCH_CREW_BOARD(), "fake-mira", { title: "Team board", note: "Made the team's board.", at: ago(60 * 3) });
 
   /** Answers `/spaces...` and `/space-screens...`, or returns undefined for any other route. */
   function request(method: string, parts: string[], body: unknown): unknown {
@@ -89,9 +134,21 @@ export function createFakeSpaces(emit: (e: HubEvent) => void) {
         emit({ type: "space.state", id: space.id });
         return { ok: true };
       }
+      if (method === "PATCH" && parts.length === 2) {
+        const patch = (body ?? {}) as { title?: unknown; main?: unknown };
+        if (typeof patch.title === "string") {
+          const title = clip(patch.title, 80);
+          if (!title) throw new FakeSpaceError("A space needs a title.");
+          if (title !== space.title) {
+            space.title = title;
+            emit({ type: "space.updated", space: metaOf(space) });
+          }
+        }
+        if (patch.main === true) settle(space.ownerId, space.id);
+        return metaOf(space);
+      }
       if (method === "DELETE" && parts.length === 2) {
-        spaces.delete(space.id);
-        emit({ type: "space.removed", id: space.id });
+        remove(space.id);
         return { ok: true };
       }
     }
@@ -111,7 +168,15 @@ export function createFakeSpaces(emit: (e: HubEvent) => void) {
     return undefined;
   }
 
-  return { request, write, get: (id: string) => spaces.get(id) };
+  return {
+    request,
+    write,
+    get: (id: string) => spaces.get(id),
+    /** An owner's main space, page included, or undefined when it keeps none. */
+    mainOf: (ownerId: string) => ownedBy(ownerId).find((s) => s.main),
+    /** Removes every space of an owner that is gone, as the backend does. */
+    removeOwner: (ownerId: string) => ownedBy(ownerId).forEach((s) => remove(s.id)),
+  };
 }
 
 export type FakeSpaces = ReturnType<typeof createFakeSpaces>;

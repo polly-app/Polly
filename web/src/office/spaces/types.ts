@@ -9,11 +9,15 @@ export type Highlight = { label: string; value: string };
 
 export type SpaceChange = { version: number; at: number; by: string; note: string };
 
-/** What the office knows about a space without its page. Its id is its owner's id. */
+/** What the office knows about a space without its page. An owner (an agent, a team or a
+ *  department) may keep several; spaces made before that have the owner's id as their own, newer
+ *  ones `<owner id>-<6 hex>`. Find an owner's with `spacesOf` and `mainSpace` (byOwner.ts). */
 export type SpaceMeta = {
   id: string;
   kind: SpaceKind;
   ownerId: string;
+  /** The owner's main space: exactly one per owner, what the screens and the chat show for it. */
+  main: boolean;
   title: string;
   summary: string;
   highlights: Highlight[];

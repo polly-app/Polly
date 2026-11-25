@@ -6,7 +6,7 @@ from collections.abc import Callable
 from fastapi import APIRouter, Depends, HTTPException, status
 
 from ..agents.models import AgentRecord
-from .models import ScreenChoice, StateBody, ToolCall
+from .models import ScreenChoice, SpacePatch, StateBody, ToolCall
 from .service import SpaceError, SpaceService
 from .tools import ToolError, call, tools_list
 
@@ -32,6 +32,24 @@ def make_router(
         if found is None:
             raise missing()
         return found.wire()
+
+    @router.patch("/spaces/{space_id}")
+    def change(space_id: str, body: SpacePatch) -> dict:
+        """Renames a space, or makes it its owner's main one (`main: false` is not a change: make
+        another one main instead)."""
+        if svc.meta(space_id) is None:
+            raise missing()
+        try:
+            if body.title is not None:
+                svc.rename(space_id, body.title)
+            if body.main:
+                svc.make_main(space_id)
+        except SpaceError as e:
+            raise refused(e) from e
+        meta = svc.meta(space_id)
+        if meta is None:
+            raise missing()
+        return meta.wire()
 
     @router.put("/spaces/{space_id}/state")
     def save_state(space_id: str, body: StateBody) -> dict:

@@ -211,11 +211,13 @@ def live(server: str, tmp_path: Path, monkeypatch):
     other = httpx.post(f"{server}/agents", headers=AUTH, json={"name": "Otto"}).json()
     page = "<h1>Pricing notes</h1><p>Team plan is twelve dollars.</p>"
     secret = "<h1>Hidden</h1><p>The unattached secret page.</p>"
+    space_ids = []
     for agent, html in ((made, page), (other, secret)):
         r = httpx.post(f"{server}/space-tools/space_write", headers=AUTH, json={"agentId": agent["id"], "args": {"html": html}})
         assert r.status_code == 200
+        space_ids.append(r.json()["result"]["id"])
     mid = secrets.token_hex(8)
-    yield {"mid": mid, "agent": made, "other": other, "tmp": tmp_path}
+    yield {"mid": mid, "agent": made, "other": other, "tmp": tmp_path, "space": space_ids[0]}
     httpx.post(f"{server}/meetings/{mid}/end", headers=AUTH)
     for agent in (made, other):
         httpx.delete(f"{server}/agents/{agent['id']}", headers=AUTH)
@@ -235,14 +237,14 @@ def test_routes_context_and_asks_end_to_end(server: str, live) -> None:
 
     options = httpx.get(f"{base}/context-options", headers=AUTH).json()
     assert set(options) == {"spaces", "memory", "apps", "folders"}
-    assert {"ref": agent["id"], "label": "Pricing notes", "detail": "Mira's space"} in options["spaces"]
+    assert {"ref": live["space"], "label": "Pricing notes", "detail": "Mira's space"} in options["spaces"]
     assert options["memory"][0]["ref"] == "office" and any(m["label"] == "Mira's memory" for m in options["memory"])
     assert "vault" not in json.dumps(options).lower()
 
     folder = live["tmp"] / "deck"
     folder.mkdir()
     (folder / "plan.md").write_text("the plan")
-    r = httpx.post(f"{base}/attachments", headers=AUTH, json={"kind": "space", "ref": agent["id"]})
+    r = httpx.post(f"{base}/attachments", headers=AUTH, json={"kind": "space", "ref": live["space"]})
     assert r.status_code == 200
     assert httpx.post(f"{base}/attachments", headers=AUTH, json={"kind": "space", "ref": "agent-nope"}).status_code == 400
     assert httpx.post(f"{base}/attachments", headers=AUTH, json={"kind": "vault", "ref": "item-1"}).status_code == 422

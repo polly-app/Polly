@@ -6,7 +6,12 @@ import { defineConfig } from "vite";
 export default defineConfig({
   base: "./",
   plugins: [react()],
-  server: { port: 5173, strictPort: true },
+  server: {
+    port: 5173,
+    strictPort: true,
+    // The team board's page is the backend's (teams/board.html); the demo shows the same file.
+    fs: { allow: [".", "../backend/src/polly_backend/teams/board.html"] },
+  },
   build: {
     outDir: "dist",
     emptyOutDir: true,

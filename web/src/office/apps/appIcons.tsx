@@ -59,7 +59,7 @@ const GLYPHS: Record<string, ReactNode> = {
  * Brand colours for apps with no mark in `public/logos/` yet: their first letters on a tile of
  * that colour, so a row of apps still reads at a glance.
  */
-const BRAND: Record<string, [string, string]> = {
+export const BRAND: Record<string, [string, string]> = {
   outlook: ["#0a64d6", "Ol"],
   googlecalendar: ["#1a73e8", "Ca"],
   calendly: ["#006bff", "Cy"],
@@ -90,6 +90,21 @@ const BRAND: Record<string, [string, string]> = {
   accu_weather: ["#f05514", "Aw"],
   composio_search: [brand.purple, "Ws"],
   exa: ["#1f40ed", "Ex"],
+  microsoft_teams: ["#5059c9", "Te"],
+  dropbox: ["#0061fe", "Db"],
+  one_drive: ["#0364b8", "Od"],
+  googleslides: ["#f4b400", "Sl"],
+  excel: ["#107c41", "Xl"],
+  confluence: ["#1868db", "Cf"],
+  clickup: ["#7b68ee", "Cu"],
+  monday: ["#ff3d57", "Mo"],
+  gitlab: ["#fc6d26", "Gl"],
+  instagram: ["#e1306c", "Ig"],
+  salesforce: ["#00a1e0", "Sf"],
+  zendesk: ["#03363d", "Zd"],
+  intercom: ["#1f8ded", "Ic"],
+  stripe: ["#635bff", "St"],
+  google_maps: ["#34a853", "Ma"],
 };
 
 export function AppIcon({ slug, name, size = "md" }: { slug: string; name: string; size?: "xs" | "sm" | "md" | "lg" }) {

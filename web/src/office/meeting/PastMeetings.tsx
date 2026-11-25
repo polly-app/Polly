@@ -171,7 +171,7 @@ function PastRecord({ id, onBack, onGone }: { id: string; onBack: () => void; on
                 Download Markdown
               </button>
               {rec.notes.spaceId && (
-                <button type="button" className="pf-btn-soft" tabIndex={-1} onClick={() => spaceUi.open(rec.notes!.spaceId!)}>
+                <button type="button" className="pf-btn-soft" tabIndex={-1} onClick={() => spaceUi.openSpace(rec.notes!.spaceId!)}>
                   Open in Spaces
                 </button>
               )}

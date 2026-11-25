@@ -136,11 +136,15 @@
   width: 44px;
   height: 44px;
 }
-.set-main-head > span {
+.set-main-head > .set-main-title {
   display: grid;
   flex: 1;
   gap: 4px;
   min-width: 0;
+}
+/* The status pill keeps its own width, beside the title. */
+.set-main-head > .set-pill {
+  flex: none;
 }
 /* Your face (Profile): the sticker keeps its own size, not the title's. */
 .set-main-head > .hub-face {

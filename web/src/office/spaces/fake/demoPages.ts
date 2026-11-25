@@ -1,5 +1,5 @@
-// The demo's spaces (no backend connected): the Chief's week, each studio's shared space and a
-// producer's calculator. Written as an agent would write them: body HTML on the space kit, charts
+// The demo's spaces (no backend connected): the Chief's week and hiring plan, and a producer's
+// calculator. Written as an agent would write them: body HTML on the space kit, charts
 // from `data-chart`, key numbers marked `data-stat`, and what the user picks kept in Polly.state.
 
 const chart = (spec: unknown) => `<div data-chart='${JSON.stringify(spec).replace(/'/g, "&#39;")}'></div>`;
@@ -54,81 +54,6 @@ export const CHIEF_WEEK = `<h1>This week in the office</h1>
   apply();
 </script>`;
 
-export const STUDIO_BOARD = `<h1>Studio board</h1>
-<p>Everything the Media Studio is making, what waits for your review and what shipped this month.</p>
-<div class="stats">
-  <div class="stat"><span class="label">Being made</span><b data-stat="Being made">3</b></div>
-  <div class="stat"><span class="label">Waiting for review</span><b data-stat="Waiting for review">2</b></div>
-  <div class="stat"><span class="label">Shipped this month</span><b data-stat="Shipped this month">14</b></div>
-  <div class="stat"><span class="label">Sent back</span><b data-stat="Sent back">1</b></div>
-</div>
-<div class="grid">
-  <section class="card"><h2>Shipped by kind</h2>${chart({ type: "bar", labels: ["Video", "Posters", "Audio", "Games"], series: [{ name: "October", values: [3, 5, 2, 1] }, { name: "November", values: [5, 6, 2, 1] }] })}</section>
-  <section class="card">
-    <h2>Next up</h2>
-    <table>
-      <thead><tr><th>Piece</th><th>Maker</th><th>State</th></tr></thead>
-      <tbody>
-        <tr><td>Launch teaser</td><td>Theo</td><td><span class="badge accent">In review</span></td></tr>
-        <tr><td>Event poster, A2</td><td>Mira</td><td><span class="badge">Making</span></td></tr>
-        <tr><td>Podcast intro</td><td>June</td><td><span class="badge good">Nearly done</span></td></tr>
-        <tr><td>Product walkthrough</td><td>Theo</td><td><span class="badge warn">Waiting on copy</span></td></tr>
-      </tbody>
-    </table>
-  </section>
-</div>`;
-
-export const DESIGN_TRACKER = `<h1>Design system tracker</h1>
-<p>The components the UI Studio keeps, how far each one is, and the checks before a release.</p>
-<div class="stats">
-  <div class="stat"><span class="label">Components</span><b data-stat="Components">24</b></div>
-  <div class="stat"><span class="label">Ready</span><b data-stat="Ready">17</b></div>
-  <div class="stat"><span class="label">In review</span><b data-stat="In review">4</b></div>
-  <div class="stat"><span class="label">To do</span><b data-stat="To do">3</b></div>
-</div>
-<div class="grid">
-  <section class="card"><h2>Where they stand</h2>${chart({ type: "donut", labels: ["Ready", "In review", "To do"], series: [{ name: "Components", values: [17, 4, 3] }], center: "71%" })}</section>
-  <section class="card">
-    <h2>Before the release</h2>
-    <label><input type="checkbox" data-check="contrast"> Every text passes contrast</label><br>
-    <label><input type="checkbox" data-check="dark"> Dark versions of the cards</label><br>
-    <label><input type="checkbox" data-check="sizes"> Touch targets 44 px or more</label><br>
-    <label><input type="checkbox" data-check="names"> Layer names cleaned up</label>
-    <p class="muted small" id="checks-left" style="margin-top:10px"></p>
-  </section>
-</div>
-<section class="card">
-  <h2>Components</h2>
-  <table>
-    <thead><tr><th>Component</th><th>Owner</th><th>State</th></tr></thead>
-    <tbody>
-      <tr><td>Button</td><td>Nova</td><td><span class="badge good">Ready</span></td></tr>
-      <tr><td>Text field</td><td>Mira</td><td><span class="badge good">Ready</span></td></tr>
-      <tr><td>Date picker</td><td>Kai</td><td><span class="badge accent">In review</span></td></tr>
-      <tr><td>Toast</td><td>Mira</td><td><span class="badge accent">In review</span></td></tr>
-      <tr><td>Data table</td><td>Nova</td><td><span class="badge">To do</span></td></tr>
-    </tbody>
-  </table>
-</section>
-<script>
-  const ticked = Polly.state.get("checks") || {};
-  const left = document.getElementById("checks-left");
-  const boxes = [...document.querySelectorAll("[data-check]")];
-  const count = () => {
-    const n = boxes.filter((b) => !b.checked).length;
-    left.textContent = n ? n + " left before the release." : "All checks done.";
-  };
-  for (const box of boxes) {
-    box.checked = !!ticked[box.dataset.check];
-    box.addEventListener("change", () => {
-      ticked[box.dataset.check] = box.checked;
-      Polly.state.set("checks", ticked);
-      count();
-    });
-  }
-  count();
-</script>`;
-
 export const VIDEO_CALCULATOR = `<h1>Video budget calculator</h1>
 <p>What a video costs to make here, and how long it takes. Move the sliders; I keep your last numbers.</p>
 <div class="stats">
@@ -174,6 +99,41 @@ export const VIDEO_CALCULATOR = `<h1>Video budget calculator</h1>
   };
   for (const id of ids) input[id].addEventListener("input", update);
   update();
+</script>`;
+
+export const CHIEF_HIRING = `<h1>Hiring plan</h1>
+<p>Who the office needs next, why, and where each hire stands. Tick a role off once they start.</p>
+<div class="stats">
+  <div class="stat"><span class="label">Open roles</span><b data-stat="Open roles" id="open">3</b></div>
+  <div class="stat"><span class="label">Started</span><b data-stat="Started" id="started">1</b></div>
+</div>
+<section class="card">
+  <h2>Roles</h2>
+  <table>
+    <thead><tr><th></th><th>Role</th><th>Why</th><th>Where it stands</th></tr></thead>
+    <tbody>
+      <tr><td><input type="checkbox" data-role="analyst" checked></td><td>Data analyst</td><td>Weekly numbers are pulled by hand</td><td><span class="badge good">Started</span></td></tr>
+      <tr><td><input type="checkbox" data-role="writer"></td><td>Copywriter</td><td>The media studio waits on scripts</td><td><span class="badge warn">Two to compare</span></td></tr>
+      <tr><td><input type="checkbox" data-role="support"></td><td>Support agent</td><td>Replies to customers take two days</td><td><span class="badge">Not started</span></td></tr>
+      <tr><td><input type="checkbox" data-role="finance"></td><td>Bookkeeper</td><td>Invoices are filed at month end</td><td><span class="badge">Not started</span></td></tr>
+    </tbody>
+  </table>
+</section>
+<script>
+  const boxes = [...document.querySelectorAll("[data-role]")];
+  const saved = Polly.state.get("started") || {};
+  for (const box of boxes) if (saved[box.dataset.role] !== undefined) box.checked = saved[box.dataset.role];
+  const count = () => {
+    const on = boxes.filter((b) => b.checked).length;
+    document.getElementById("started").textContent = on;
+    document.getElementById("open").textContent = boxes.length - on;
+  };
+  for (const box of boxes)
+    box.addEventListener("change", () => {
+      Polly.state.set("started", Object.fromEntries(boxes.map((b) => [b.dataset.role, b.checked])));
+      count();
+    });
+  count();
 </script>`;
 
 /** A first space an agent makes in the demo when asked, from what was asked. */

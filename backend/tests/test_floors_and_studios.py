@@ -184,9 +184,9 @@ def test_the_lead_never_works_in_a_studio(tmp_path: Path) -> None:
     asyncio.run(depts.place("media-studio", "plot-west"))
     service, _ = team_with(Studios(depts))
     lead = ProposedMember(name="Ann", role="lead", studio="media-studio")
-    proposal = service.propose(ProposalDraft(goal="g", name="V", members=[lead, MEMBERS[1]]))
+    # Refused when proposed, so the Chief can fix it before the user sees the card.
     with pytest.raises(TeamError, match="Lead works in the HQ"):
-        asyncio.run(service.approve(proposal.id))
+        service.propose(ProposalDraft(goal="g", name="V", members=[lead, MEMBERS[1]]))
 
 
 def test_a_team_all_from_one_studio_works_there_lead_included(tmp_path: Path) -> None:

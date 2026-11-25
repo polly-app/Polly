@@ -6,7 +6,7 @@ import "./spaces.css";
 
 export function SpaceChatCard({ card }: { card: SpaceCardBlock }) {
   return (
-    <button type="button" className="sp-chat-card" tabIndex={-1} onClick={() => spaceUi.open(card.spaceId)} aria-label={`${card.made ? "Made" : "Updated"} ${card.title}. Open it`}>
+    <button type="button" className="sp-chat-card" tabIndex={-1} onClick={() => spaceUi.openSpace(card.spaceId)} aria-label={`${card.made ? "Made" : "Updated"} ${card.title}. Open it`}>
       <span className="sp-chat-icon" aria-hidden>
         <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
           <rect x="3.5" y="4" width="17" height="16" rx="2.5" />

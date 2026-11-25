@@ -1,7 +1,9 @@
 """Space records. Field names are camelCase on the wire, like the agent records.
 
-A space's id is its owner's id: an agent's (`kind: agent`), or a team's or a department's
-(`kind: group`), so every owner has at most one."""
+A space is kept by an owner: an agent (`kind: agent`), or a team or a department (`kind: group`).
+An owner may keep several, one per purpose; one of them is its main space, the one the office
+screens and the chat show for it. Spaces made before an owner could keep several have the owner's
+id as their own id; newer ones are `<owner id>-<6 hex>`."""
 
 from typing import Any, Literal
 
@@ -22,6 +24,7 @@ HIGHLIGHT_LIMIT = 40
 HIGHLIGHTS = 4
 VERSIONS_KEPT = 20
 HISTORY_KEPT = 30
+SPACES_PER_OWNER = 12
 
 
 class Highlight(Wire):
@@ -43,6 +46,9 @@ class SpaceMeta(Wire):
     id: str
     kind: SpaceKind
     owner_id: str
+    # The owner's main space: exactly one of an owner's spaces, the first it made unless the user
+    # picked another.
+    main: bool = False
     title: str = ""
     summary: str = ""
     highlights: list[Highlight] = Field(default_factory=list)
@@ -65,6 +71,13 @@ class Space(SpaceMeta):
 class Edit(Wire):
     find: str = Field(min_length=1)
     replace: str = ""
+
+
+class SpacePatch(Wire):
+    """A change the user makes to a space from the tablet: a new title, or making it the main one."""
+
+    title: str | None = None
+    main: bool | None = None
 
 
 class StateBody(Wire):

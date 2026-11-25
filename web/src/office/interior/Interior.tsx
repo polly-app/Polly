@@ -60,7 +60,6 @@ import type { Theme } from "./themes";
 import { useTheme } from "./themeStore";
 import { WallScreen } from "./WallScreen";
 import { Boardroom } from "../voice/Boardroom";
-import { TeamFloorExtras } from "../teams/TeamFloorExtras";
 import { SpaceScreens } from "../spaces/screens/SpaceScreens";
 import { MeetingScreens } from "../meeting/screens/MeetingScreens";
 import { MeetingAgent } from "../meeting/MeetingAgent";
@@ -219,7 +218,6 @@ function FloorInterior({ level, seed, theme, dollhouse, shown, seenFromOutside =
       {hq && level === MEETING_LEVEL && <MeetingSign level={level} theme={theme} />}
       {hq && level === MEETING_LEVEL && <MeetingAgent layout={layout} />}
       {hq && level === AMENITY_LEVEL && <GameLayer floor={floorY(level, 0)} />}
-      {hq && level >= 1 && !isSpecialLevel(level) && <TeamFloorExtras layout={layout} theme={theme} />}
       {hq && level === 0 && visible && <Directory layout={layout} theme={theme} />}
       <Lift level={level} theme={theme} shown={shown} dollhouse={dollhouse} />
       {/* The space screens: two by the desk pods of an office floor, one on a studio floor. */}

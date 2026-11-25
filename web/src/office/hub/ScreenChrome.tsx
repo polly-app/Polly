@@ -10,6 +10,7 @@ import { Face } from "./Face";
 import { chiefOf, type HubData, sortPeople } from "./hubState";
 import { useHub } from "./hubStore";
 import { HUB_TABS, type HubTab, hubUi, TAB_LABEL, tabKey, useHubUi } from "./hubUi";
+import { TeamStaffRow, useStaffEntries } from "../teams/TeamStaffRow";
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
@@ -32,7 +33,7 @@ export function ScreenTitle() {
   } else if (ui.tab === "map") {
     sub = "Go to any building, floor or person on the island";
   } else if (ui.tab === "teams") {
-    sub = "Who works with whom, and where";
+    sub = "Agents that work together in one chat";
   } else if (ui.tab === "spaces") {
     sub = "Pages your agents keep for you, and what the office's screens show";
   } else if (ui.tab === "market") {
@@ -368,8 +369,9 @@ export function StaffList({ query = "" }: { query?: string }) {
   const [folded, setFolded] = useState(false);
   const searching = query.trim() !== "";
   const staff = searching ? matches(data.agents, query) : sortPeople(data.agents.filter((a) => a.role !== "chief"));
-  if (staff.length === 0) return searching ? <p className="hub-staff-none">Nobody called “{query.trim()}”.</p> : null;
-  const shown = searching ? staff : staff.slice(0, STAFF_SHOWN);
+  // Teams sit with the people, as group chats beside one-to-one chats.
+  const { entries, total, more } = useStaffEntries(staff, query, STAFF_SHOWN);
+  if (entries.length === 0) return searching ? <p className="hub-staff-none">Nobody called “{query.trim()}”.</p> : null;
   return (
     <nav className="hub-staff" aria-label="Staff">
       <button type="button" className="hub-group" tabIndex={-1} aria-expanded={searching || !folded} onClick={() => setFolded((f) => !f)} disabled={searching}>
@@ -377,31 +379,35 @@ export function StaffList({ query = "" }: { query?: string }) {
           <path d="m4 6 4 4 4-4" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
         </svg>
         {searching ? "Results" : "Staff"}
-        <span className="hub-tabs-count">{staff.length}</span>
+        <span className="hub-tabs-count">{total}</span>
       </button>
       {(searching || !folded) &&
-        shown.map((a) => (
-          <button
-            key={a.id}
-            type="button"
-            className="hub-staff-row"
-            data-state={a.state}
-            aria-current={(ui.tab === "people" && ui.chatAgentId === a.id) || (a.role === "chief" && ui.tab === "chief") ? "true" : undefined}
-            tabIndex={-1}
-            onClick={() => hubUi.openChat(a.id, a.role === "chief")}
-            data-tip={STAFF_WORD[a.state] ? `${a.name} · ${STAFF_WORD[a.state]}` : a.name}
-          >
-            <Face avatar={avatarOf(a)} size="sm" banner={bannerOf(a)} seed={a.id} />
-            <span className="hub-staff-who">
-              <span className="hub-staff-name">{a.name}</span>
-              {a.title && <span className="hub-staff-title">{a.title}</span>}
-            </span>
-            {STAFF_WORD[a.state] && <span className="hub-staff-state">{STAFF_WORD[a.state]}</span>}
-          </button>
-        ))}
-      {!searching && !folded && staff.length > shown.length && (
+        entries.map((e) => {
+          if (e.kind !== "agent") return <TeamStaffRow key={e.kind === "team" ? e.team.id : e.proposal.id} entry={e} />;
+          const a = e.agent;
+          return (
+            <button
+              key={a.id}
+              type="button"
+              className="hub-staff-row"
+              data-state={a.state}
+              aria-current={(ui.tab === "people" && ui.chatAgentId === a.id) || (a.role === "chief" && ui.tab === "chief") ? "true" : undefined}
+              tabIndex={-1}
+              onClick={() => hubUi.openChat(a.id, a.role === "chief")}
+              data-tip={STAFF_WORD[a.state] ? `${a.name} · ${STAFF_WORD[a.state]}` : a.name}
+            >
+              <Face avatar={avatarOf(a)} size="sm" banner={bannerOf(a)} seed={a.id} />
+              <span className="hub-staff-who">
+                <span className="hub-staff-name">{a.name}</span>
+                {a.title && <span className="hub-staff-title">{a.title}</span>}
+              </span>
+              {STAFF_WORD[a.state] && <span className="hub-staff-state">{STAFF_WORD[a.state]}</span>}
+            </button>
+          );
+        })}
+      {!searching && !folded && more > 0 && (
         <button type="button" className="hub-staff-more" tabIndex={-1} onClick={() => hubUi.setTab("people")}>
-          See all {staff.length}
+          See all {staff.length} people
         </button>
       )}
     </nav>

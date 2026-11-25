@@ -24,6 +24,7 @@ import { AgentProfileLayer } from "../agents/profile/AgentProfile";
 import { SpacePageLayer } from "../spaces/SpacePage";
 import { spaceScreenKey } from "../spaces/screens/spaceScreenUi";
 import { SpacesTab } from "../spaces/SpacesTab";
+import { TeamScreen } from "../teams/TeamsView";
 import { hubKey } from "./hubKeys";
 import { chiefOf } from "./hubState";
 import { hubStore, useHub } from "./hubStore";
@@ -115,7 +116,7 @@ export function HubOverlay() {
         editable,
         open: now.open,
         tab: now.tab,
-        chatOpen: now.tab === "people" && now.chatAgentId !== null,
+        chatOpen: now.tab === "people" && (now.chatAgentId !== null || now.chatTeamId !== null),
         nearDesk: now.nearDesk,
         inMeetingSeat: meetingStore.get().phase === "seated",
       });
@@ -153,6 +154,7 @@ export function HubOverlay() {
   const chief = chiefOf(data.agents);
   // The chat screens (the Chief's tab, or someone opened from People) bring their own header.
   const chatId = ui.tab === "chief" ? (chief?.id ?? null) : ui.tab === "people" ? ui.chatAgentId : null;
+  const teamId = ui.tab === "people" && !chatId ? ui.chatTeamId : null;
   // Sitting with someone: the tablet beside them holds only their chat.
   const talking = ui.layout === "talk" && chatId !== null;
   const closeButton = (
@@ -190,8 +192,8 @@ export function HubOverlay() {
           ) : (
             <div className="hub-screen pf" ref={screen} tabIndex={-1} data-side={folded ? "folded" : undefined}>
               <Sidebar status={status} collapsed={folded} narrow={narrow} />
-              <section className="hub-main" data-chat={chatId ? "" : undefined} data-home={!chatId && ui.tab === "home" ? "" : undefined}>
-                {!chatId && (
+              <section className="hub-main" data-chat={chatId ? "" : undefined} data-home={!chatId && ui.tab === "home" ? "" : undefined} data-teams={teamId ? "" : undefined}>
+                {!chatId && !teamId && (
                   <header className="hub-bar" data-home={ui.tab === "home" || undefined}>
                     {ui.tab === "home" ? <span /> : <ScreenTitle />}
                     {closeButton}
@@ -202,6 +204,8 @@ export function HubOverlay() {
                     <p className="hub-empty">Connecting…</p>
                   ) : chatId ? (
                     <ChatPane key={chatId} agentId={chatId} onBack={ui.tab === "people" ? () => hubUi.back() : undefined} actions={closeButton} />
+                  ) : teamId ? (
+                    <TeamScreen key={teamId} id={teamId} onBack={() => hubUi.back()} actions={closeButton} />
                   ) : ui.tab === "home" ? (
                     <HomeTab />
                   ) : ui.tab === "people" ? (

@@ -11,6 +11,7 @@ It offers session settings like a real harness: a model and a reasoning level as
 import asyncio
 import json
 import os
+from pathlib import Path
 from typing import Any
 
 import acp
@@ -145,6 +146,14 @@ class FakeAgent(acp.Agent):
             return schema.PromptResponse(stop_reason="end_turn")
         if "Ask from " in text:
             return await self._meeting(session_id, text)
+        if "The user attached th" in text:
+            # attachments: opens each attached file from the path the prompt gives, and counts
+            # the images sent along.
+            paths = [line[2:].rsplit(" (", 1)[0] for line in text.splitlines() if line.startswith("- /")]
+            opened = [f"{Path(p).name}={Path(p).read_text().strip()}" for p in paths if Path(p).suffix == ".txt"]
+            images = sum(1 for b in prompt if getattr(b, "type", "") == "image")
+            await self._say(session_id, f"files {len(paths)} | {' '.join(opened)} | images {images}")
+            return schema.PromptResponse(stop_reason="end_turn")
         if said == "how to answer":
             # What the agent was told about answering, in this prompt: the first line of the block.
             marks = ("- Write for", "- The user is technical", "- Keep replies", "- Make replies", "- Give full")

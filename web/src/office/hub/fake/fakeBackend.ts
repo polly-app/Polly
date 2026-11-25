@@ -2,6 +2,7 @@
 // agents, chat and approvals in memory and plays a few scripted replies. The office starts with
 // only the Chief of Staff; people are hired from the marketplace (`fakeRoutes.ts`).
 
+import type { FileRef } from "../../agents/types";
 import type { Agent, Approval, ChatMessage, HubEvent, HubSource, VoiceSettings } from "../contract";
 import rawCatalog from "../../marketplace/catalog.json";
 import type { Catalog, Hired } from "../../marketplace/types";
@@ -20,13 +21,15 @@ const uid = (p: string) => `${p}-${Date.now().toString(36)}-${++counter}`;
 export function createFakeSource(speed = 1): HubSource {
   const agents = new Map<string, Agent>();
   const messages = new Map<string, ChatMessage[]>();
+  // Files attached in the demo, kept in the page.
+  const kept = new Map<string, { ref: FileRef; blob: Blob }>();
   const approvals = new Map<string, { approval: Approval; done(decision: string, text?: string): void }>();
   let emit: (e: HubEvent) => void = () => undefined;
   let voice: VoiceSettings = { hasKey: false, source: null, model: "gemini-3.1-flash-live-preview", voiceName: "Aoede" };
   const spaces = createFakeSpaces((e) => emit(e));
   /** Asked for a space, a dashboard, a tracker or a report: the demo's agents make or change theirs. */
   const spaceTurn = async (agent: Agent, text: string) => {
-    const mine = spaces.get(agent.id);
+    const mine = spaces.mainOf(agent.id);
     if (!mine) {
       spaces.write(agent.id, "agent", demoBoard(agent.role === "chief" ? "Chief" : agent.name, text, 1), agent.id, { note: "Made my board." });
       await say(agent.id, "I made my space: a board with two numbers and a chart. Open it with the Space button above, and ask me for changes here.");
@@ -36,7 +39,7 @@ export function createFakeSource(speed = 1): HubSource {
     const safe = text.replace(/[<>&"]/g, (c) => ({ "<": "&lt;", ">": "&gt;", "&": "&amp;", '"': "&quot;" })[c] ?? c);
     let html = mine.html.replace(/data-stat="Requests">\d+</, `data-stat="Requests">${count}<`).replace(/<p class="muted" id="last">[^<]*<\/p>/, `<p class="muted" id="last">Last asked: ${safe}</p>`);
     if (html === mine.html) html = mine.html.replace(/<\/h1>/, `</h1>\n<p class="muted" id="last">Last asked: ${safe}</p>`);
-    spaces.write(agent.id, "agent", html, agent.id, { note: `Took in request ${count}.` });
+    spaces.write(agent.id, "agent", html, agent.id, { spaceId: mine.id, note: `Took in request ${count}.` });
     await say(agent.id, "Done. I changed my space with what you asked; it is in the card below.");
   };
 
@@ -141,13 +144,27 @@ export function createFakeSource(speed = 1): HubSource {
       emit = () => undefined;
     },
     history: async (id) => [...(messages.get(id) ?? [])],
-    async send(id, text) {
+    async send(id, text, fileIds = []) {
       const agent = agents.get(id);
       if (!agent) throw new Error("no such agent");
-      const m: ChatMessage = { id: uid("m"), agentId: id, role: "user", text, done: true };
+      const files = fileIds.flatMap((f) => (kept.has(f) ? [kept.get(f)!.ref] : []));
+      if (!text.trim() && !files.length) throw new Error("Write a message or attach a file.");
+      const extra = files.length ? { files } : {};
+      const m: ChatMessage = { id: uid("m"), agentId: id, role: "user", text, done: true, ...extra };
       messages.get(id)?.push(m);
-      emit({ type: "agent.message", agentId: id, messageId: m.id, role: "user", text, done: true });
-      void turn(agent, text);
+      emit({ type: "agent.message", agentId: id, messageId: m.id, role: "user", text, done: true, ...extra });
+      void turn(agent, text.trim() || `Look at ${files.map((f) => f.name).join(", ")}`);
+    },
+    async upload(_id, file) {
+      await new Promise((r) => setTimeout(r, 350));
+      const ref: FileRef = { id: uid("file"), name: file.name, mime: file.type || "application/octet-stream", size: file.size };
+      kept.set(ref.id, { ref, blob: file });
+      return ref;
+    },
+    async file(path) {
+      const f = kept.get(decodeURIComponent(path.split("/").pop() ?? ""));
+      if (!f) throw new Error("The demo has no such file.");
+      return f.blob;
     },
     async cancel(id) {
       patch(id, { state: "idle", currentTask: "" });

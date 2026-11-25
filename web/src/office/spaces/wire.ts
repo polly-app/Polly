@@ -21,10 +21,14 @@ export function readSpaceMeta(raw: unknown): SpaceMeta | null {
     const o = obj(c);
     return o ? [{ version: num(o.version), at: num(o.at), by: str(o.by), note: str(o.note) }] : [];
   });
+  const ownerId = str(m.ownerId, m.id);
   return {
     id: m.id,
     kind: m.kind === "group" ? "group" : "agent",
-    ownerId: str(m.ownerId, m.id),
+    ownerId,
+    // A backend from before an owner could keep several sends no mark: its one space, whose id is
+    // the owner's, is the main one.
+    main: typeof m.main === "boolean" ? m.main : m.id === ownerId,
     title: str(m.title),
     summary: str(m.summary),
     highlights,

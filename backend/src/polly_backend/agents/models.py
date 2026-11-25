@@ -7,6 +7,8 @@ from typing import Any, Literal
 from pydantic import BaseModel, ConfigDict, Field
 from pydantic.alias_generators import to_camel
 
+from ..attachments import FileRef
+
 Role = Literal["chief", "lead", "member"]
 # "companion": the notch companion's hidden brain (`companion/brain.py`). A normal agent in the
 # engine that never shows in the staff list, the snapshot or the office's events.
@@ -227,7 +229,10 @@ class SetOption(Wire):
 
 
 class SendMessage(Wire):
-    text: str = Field(min_length=1, max_length=100000)
+    # Empty only when files are attached.
+    text: str = Field(default="", max_length=100000)
+    # Ids of files uploaded with `POST /agents/{id}/files` (`attachments.FileRef.id`).
+    files: list[str] = Field(default_factory=list)
 
 
 class ImageRef(Wire):
@@ -245,6 +250,8 @@ class Message(Wire):
     streaming: bool = False
     ts: float = Field(default_factory=now)
     images: list[ImageRef] = Field(default_factory=list)
+    # Files the user attached (`GET /agents/{id}/files/{fileId}`).
+    files: list[FileRef] = Field(default_factory=list)
 
 
 class FileDiff(Wire):

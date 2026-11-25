@@ -26,7 +26,7 @@ import type { Agent, Approval } from "../contract";
 import { Face } from "../Face";
 import { STATE_LABEL } from "../hubState";
 import { hubStore, useHub } from "../hubStore";
-import { hubUi } from "../hubUi";
+import { chatDraft, hubUi } from "../hubUi";
 import { MicButton } from "../voice/VoicePill";
 import { findSecret, type SecretHit, withoutSecret } from "../../vault/keyGuard";
 import { isVaultAskId } from "../../vault/types";
@@ -40,10 +40,13 @@ import { type ChatItem, type ChatUnit, chatUnits, clock, elapsed, followAfterScr
 import { ChatKit, useAgentMessages, usePollyAgentReady } from "./copilot";
 import { AgentSettings } from "./AgentSettings";
 import { Markdown } from "./Markdown";
+import { AttachButton, type Attachments, AttachTray, DropVeil, pastedFiles, SentFiles, useAttachments, useFileDrop } from "./attach";
+import { TeamChatNote } from "../../teams/TeamChatNote";
 import { ChoiceCard, FormCard } from "./render/cards";
 import { diffStat } from "./render/steps";
 import { changesBy, type SpaceCardBlock, withSpaceCards } from "../../spaces/chatCards";
 import { SpaceChatCard } from "../../spaces/SpaceChatCard";
+import { spacesOf } from "../../spaces/byOwner";
 import { useSpaces } from "../../spaces/spacesStore";
 import { spaceUi } from "../../spaces/spaceUi";
 import "./chat.css";
@@ -85,14 +88,14 @@ function ChatView({ agentId, onBack, actions, beside = false }: ChatProps) {
   const items: ChatItem[] = useMemo(() => {
     // Files the agent made show in its folder; the chat keeps to what it said and did.
     if (live) return (timeline(conv) as ChatItem[]).filter((it) => it.kind !== "activity" || it.activity.kind !== "file");
-    return (data.messages[agentId] ?? []).map((m, i) => ({ kind: "message" as const, ts: i, message: { id: m.id, role: m.role, text: m.text, streaming: !m.done, ts: 0 } }));
+    return (data.messages[agentId] ?? []).map((m, i) => ({ kind: "message" as const, ts: i, message: { id: m.id, role: m.role, text: m.text, streaming: !m.done, ts: 0, files: m.files } }));
   }, [live, conv, data.messages, agentId]);
   const style = useAnswerStyle();
   // The conversation as AG-UI messages, kept in CopilotKit's agent; the blocks come from there.
   const agUi = useMemo(() => toAgUi(items), [items]);
   const messages = useAgentMessages(agentId, agUi.messages);
   const meta = useMemo(() => metaOf(items), [items]);
-  const list = useMemo(() => chatBlocks(messages, agUi.images, meta, { steps: style.steps, thinking: style.thinking }), [messages, agUi.images, meta, style.steps, style.thinking]);
+  const list = useMemo(() => chatBlocks(messages, agUi.images, meta, { steps: style.steps, thinking: style.thinking }, agUi.files), [messages, agUi.images, agUi.files, meta, style.steps, style.thinking]);
   // A choice or form the agent asked shows as its card in the chat, not again below.
   const approvals = useMemo(() => {
     const inChat = new Set(list.flatMap((b) => (b.kind === "card" && b.step.activity.card && "askId" in b.step.activity.card ? [b.step.activity.card.askId] : [])));
@@ -102,7 +105,7 @@ function ChatView({ agentId, onBack, actions, beside = false }: ChatProps) {
   const { spaces } = useSpaces();
   const teamId = agent?.teamId ?? null;
   const shown = useMemo(() => {
-    const mine = [spaces[agentId], teamId ? spaces[teamId] : undefined].filter((s) => s !== undefined);
+    const mine = [...spacesOf(spaces, agentId), ...(teamId ? spacesOf(spaces, teamId) : [])];
     return withSpaceCards(list, changesBy(agentId, mine), live);
   }, [list, spaces, agentId, teamId, live]);
   const plan = useMemo(() => latestPlan(messages), [messages]);
@@ -124,6 +127,17 @@ function ChatView({ agentId, onBack, actions, beside = false }: ChatProps) {
   const lastSent = [...list].reverse().find((b) => b.kind === "user")?.id ?? "";
   const follow = useFollow(scroller, column, lastSent, !!agent);
 
+  // Files attached to the next message: from the paperclip, a paste, or dropped on the chat.
+  const upload = useCallback(
+    (file: File) => {
+      const send = hubStore.uploader(agentId);
+      return send ? send(file) : Promise.reject(new Error("Attaching needs the office backend."));
+    },
+    [agentId],
+  );
+  const att = useAttachments(upload);
+  const drop = useFileDrop(att.add);
+
   if (!agent) return <p className="hub-empty">This agent no longer works here.</p>;
   const trouble = (agent.state === "stuck" || agent.state === "offline") && agent.stateDetail;
   const noReply = !busy && approvals.length === 0 && unanswered(list);
@@ -135,7 +149,8 @@ function ChatView({ agentId, onBack, actions, beside = false }: ChatProps) {
   const avatar = avatarOf(agent);
 
   return (
-    <section className="ac" data-fresh={fresh || undefined} data-away={(follow.away && !fresh) || undefined} aria-label={`Chat with ${agent.name}`}>
+    <section className="ac" data-fresh={fresh || undefined} data-away={(follow.away && !fresh) || undefined} aria-label={`Chat with ${agent.name}`} {...drop.handlers}>
+      <DropVeil over={drop.over} to={agent.name} />
       <header className="ac-bar" data-banner="">
         <Banner className="ac-bar-banner" banner={bannerOf(agent)} seed={agent.id} cell={4} />
         {onBack && (
@@ -192,7 +207,7 @@ function ChatView({ agentId, onBack, actions, beside = false }: ChatProps) {
         <div className="ac-col" ref={column}>
           {fresh ? (
             <Empty agent={agent} name={agent.name} avatar={avatar} chief={agent.role === "chief"} onPick={(t) => void hubStore.send(agentId, t)}>
-              <Composer agentId={agentId} name={agent.name} busy={busy} />
+              <Composer agentId={agentId} name={agent.name} busy={busy} att={att} />
             </Empty>
           ) : (
             units.map((u, i) => {
@@ -259,7 +274,7 @@ function ChatView({ agentId, onBack, actions, beside = false }: ChatProps) {
           </p>
         )}
         {plan && <PlanStrip plan={plan} />}
-        {!fresh && <Composer agentId={agentId} name={agent.name} busy={busy} />}
+        {!fresh && <Composer agentId={agentId} name={agent.name} busy={busy} att={att} />}
       </div>
     </section>
   );
@@ -279,10 +294,12 @@ function runningStep(items: readonly ChatItem[]): string {
 
 function BlockView({ block, live, agentId }: { block: Exclude<ChatBlock, { kind: "card" }>; live: boolean; agentId: string }) {
   if (block.kind === "user" && block.schedule) return <ScheduleMessage schedule={block.schedule} text={block.text} time={live ? clock(block.ts) : null} />;
+  if (block.kind === "user" && block.team) return <TeamChatNote team={block.team} text={block.text} time={live ? clock(block.ts) : null} />;
   if (block.kind === "user") {
     return (
       <div className="ac-user">
-        <div className="ac-user-bubble">{block.text}</div>
+        {block.files && <SentFiles files={block.files} fetchFile={(id) => hubStore.file(`/agents/${encodeURIComponent(agentId)}/files/${encodeURIComponent(id)}`)} />}
+        {block.text && <div className="ac-user-bubble">{block.text}</div>}
         {live && <span className="ac-time">{clock(block.ts)}</span>}
       </div>
     );
@@ -659,8 +676,8 @@ function PlanStrip({ plan }: { plan: Plan }) {
   );
 }
 
-function Composer({ agentId, name, busy }: { agentId: string; name: string; busy: boolean }) {
-  const [draft, setDraft] = useState("");
+function Composer({ agentId, name, busy, att }: { agentId: string; name: string; busy: boolean; att: Attachments }) {
+  const [draft, setDraft] = useState(() => chatDraft.take());
   const [error, setError] = useState("");
   const [stopping, setStopping] = useState(false);
   const box = useRef<HTMLTextAreaElement>(null);
@@ -678,21 +695,31 @@ function Composer({ agentId, name, busy }: { agentId: string; name: string; busy
   const [guard, setGuard] = useState<SecretHit | null>(null);
   // The Vault is ready before a pasted key needs it.
   useEffect(() => vaultStore.start(), []);
+  const ready = !att.uploading && att.items.every((i) => i.state === "done");
+  const canSend = (!!draft.trim() || att.ids.length > 0) && ready;
   const send = (anyway = false) => {
     const text = draft.trim();
-    if (!text) return;
+    if (!text && !att.ids.length) return;
+    if (!ready) {
+      setError(att.uploading ? "Still attaching. Send once the files are in." : "Remove or retry the files that did not attach.");
+      return;
+    }
     // A key or a password does not go into the chat unless the user says so.
-    const hit = anyway ? null : findSecret(text);
+    const hit = anyway || !text ? null : findSecret(text);
     if (hit) {
       setGuard(hit);
       return;
     }
+    const files = att.ids;
+    const kept = att.items;
     setGuard(null);
     setDraft("");
     setError("");
-    hubStore.send(agentId, text).catch(() => {
+    att.clear();
+    hubStore.send(agentId, text, files).catch((e: unknown) => {
       setDraft(text);
-      setError("That did not go through. Check the connection and send again.");
+      att.restore(kept);
+      setError(e instanceof Error && e.message && !e.message.startsWith("POST ") ? e.message : "That did not go through. Check the connection and send again.");
     });
   };
   return (
@@ -704,6 +731,7 @@ function Composer({ agentId, name, busy }: { agentId: string; name: string; busy
       }}
     >
       {error && <p className="ac-composer-error">{error}</p>}
+      <AttachTray att={att} />
       {guard && (
         <KeyGuard
           hit={guard}
@@ -736,6 +764,12 @@ function Composer({ agentId, name, busy }: { agentId: string; name: string; busy
           setDraft(e.target.value);
           if (guard && !e.target.value.includes(guard.match)) setGuard(null);
         }}
+        onPaste={(e) => {
+          const files = pastedFiles(e);
+          if (!files.length) return;
+          e.preventDefault();
+          att.add(files);
+        }}
         onKeyDown={(e) => {
           if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
             e.preventDefault();
@@ -744,6 +778,7 @@ function Composer({ agentId, name, busy }: { agentId: string; name: string; busy
         }}
       />
       <div className="ac-composer-row">
+        <AttachButton onFiles={att.add} className="att-btn ac-attach" />
         <span className="ac-hint">
           <kbd>↵</kbd> send <kbd>⇧↵</kbd> new line
         </span>
@@ -764,7 +799,7 @@ function Composer({ agentId, name, busy }: { agentId: string; name: string; busy
             {stopping ? <Spinner /> : <span className="ac-stop-glyph" />}
           </button>
         ) : (
-          <button type="submit" className="ac-round is-send" tabIndex={-1} disabled={!draft.trim()} title="Send (Enter)" aria-label="Send">
+          <button type="submit" className="ac-round is-send" tabIndex={-1} disabled={!canSend} title="Send (Enter)" aria-label="Send">
             <Glyph d="M12 19V5M5 12l7-7 7 7" />
           </button>
         )}

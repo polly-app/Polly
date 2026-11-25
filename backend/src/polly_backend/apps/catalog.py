@@ -54,6 +54,22 @@ APPS: tuple[AppSpec, ...] = (
     AppSpec("accu_weather", "AccuWeather", "Places"),
     AppSpec("composio_search", "Web search", "Web"),
     AppSpec("exa", "Exa", "Web"),
+    # More of the most used apps, all with Composio's own sign-in (Nov 26).
+    AppSpec("microsoft_teams", "Microsoft Teams", "Chat"),
+    AppSpec("dropbox", "Dropbox", "Files"),
+    AppSpec("one_drive", "OneDrive", "Files"),
+    AppSpec("googleslides", "Google Slides", "Docs and notes"),
+    AppSpec("excel", "Excel", "Docs and notes"),
+    AppSpec("confluence", "Confluence", "Docs and notes"),
+    AppSpec("clickup", "ClickUp", "Work tracking"),
+    AppSpec("monday", "monday.com", "Work tracking"),
+    AppSpec("gitlab", "GitLab", "Code"),
+    AppSpec("instagram", "Instagram", "Social"),
+    AppSpec("salesforce", "Salesforce", "Customers"),
+    AppSpec("zendesk", "Zendesk", "Customers"),
+    AppSpec("intercom", "Intercom", "Customers"),
+    AppSpec("stripe", "Stripe", "Money"),
+    AppSpec("google_maps", "Google Maps", "Places"),
 )
 
 SLUGS: tuple[str, ...] = tuple(a.slug for a in APPS)

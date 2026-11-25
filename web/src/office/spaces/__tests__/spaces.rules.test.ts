@@ -12,6 +12,7 @@ const meta = (id: string, history: { version: number; at: number; by: string; no
   id,
   kind,
   ownerId: id,
+  main: true,
   title: `${id} board`,
   summary: "",
   highlights: [],
@@ -107,7 +108,7 @@ describe("what a space screen shows", () => {
     expect(screenSpace(hqScreen(3, 2, assignment, null), {}, spaces)).toEqual({ spaceId: null, why: "empty" });
   });
 
-  it("puts the user's choice first, then the team's or the studio's space", () => {
+  it("puts the user's choice first, then the team's space; a studio floor shows only its team's", () => {
     const s1 = hqScreen(3, 1, assignment, "team-1");
     expect(screenSpace(s1, {}, spaces)).toEqual({ spaceId: "team-1", why: "team" });
     expect(screenSpace(s1, { "hq:L3-S1": "bo" }, spaces)).toEqual({ spaceId: "bo", why: "chosen" });
@@ -117,8 +118,10 @@ describe("what a space screen shows", () => {
     const places = new Map([["agent-mira", { level: 1, desk: 1 }], ["agent-theo", { level: 1, desk: 0 }], ["agent-june", { level: 2, desk: 0 }]]);
     const studio = studioScreen("dept-1", 1, places);
     expect(studio).toMatchObject({ key: "dept-1:L1-S1", nearby: ["agent-theo", "agent-mira"] });
-    expect(automatic(studio, spaces)).toEqual({ spaceId: "dept-1", why: "department" });
-    expect(automatic(studio, { ava: spaces.ava })).toEqual({ spaceId: null, why: "empty" });
+    // Not the studio's own space, nor its residents': nothing until the user chooses.
+    expect(automatic(studio, spaces)).toEqual({ spaceId: null, why: "empty" });
+    // A team's floor in the tower: the team's space.
+    expect(automatic(studioScreen("dept-1", 1, places, "team-1"), spaces)).toEqual({ spaceId: "team-1", why: "team" });
   });
 
   it("names its floor and screen, and lists the floors with people", () => {

@@ -17,6 +17,7 @@ from .agents.manager import AgentManager
 from .agents.routes import build_router as build_agent_router
 from .agents.store import StaffStore, default_data_dir
 from .apps import wiring as apps
+from .calls import wiring as calls
 from .companion import wiring as companion
 from .config import Settings, load_settings
 from .departments import wiring as departments
@@ -111,6 +112,8 @@ companion.install(app, require_token, agents, fake=settings.companion_fake)
 marketplace.install(app, require_token, agents)
 # Cards in the chat: tables, charts, choices and forms an agent shows the user (polly-ui).
 ui.install(app, require_token, agents, token=settings.token)
+# Phone calls: a voice assistant calls a business for the user, once they approve (polly-calls).
+calls.install(app, require_token, agents, token=settings.token)
 
 
 @app.websocket("/ws")
