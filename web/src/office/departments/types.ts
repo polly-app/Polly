@@ -3,13 +3,14 @@
 
 export type Look = "studio" | "workshop";
 export type Accent = "purple" | "lilac" | "blue" | "lime" | "yellow";
-/** The kinds of work. Old saved items may still say `image` (read as a poster) until the backend moves them. */
+/** The kinds of work. Old saved items may still say `image` (read as a poster) until the backend moves them,
+ * or `audio` and `game`, which are no longer made and show nowhere. */
 export type ItemKind = "poster" | "video" | "clip" | "audio" | "game" | "design" | "image";
-/** The Media Studio's four editors (and wall screens): video and clips share one. */
-export type MediaGroup = "video" | "posters" | "audio" | "games";
+/** The Media Studio's two editors (and wall screens): video and clips share one. */
+export type MediaGroup = "video" | "posters";
 /** Every group of work: the media groups, and the UI Studio's design files. */
 export type WorkGroup = MediaGroup | "designs";
-/** What a studio floor's wall shows: the 2 x 2 media wall, or the designs screen. */
+/** What a studio floor's wall shows: the media wall (Video and Posters), or the designs screen. */
 export type WallKind = "media" | "designs";
 export type TrayAction = "approve" | "comment" | "redo";
 
@@ -77,6 +78,8 @@ export type Job = {
   plan?: string;
   /** The resident who makes it, start to finish ("" until one is picked). */
   ownerId?: string;
+  /** What it starts from: the user's files, earlier pieces, connected apps' files. */
+  inputs?: { source: "upload" | "item" | "app"; ref: string; name: string }[];
   createdAt: number;
   updatedAt: number;
 };
@@ -104,6 +107,8 @@ export type Item = {
   notes?: string[];
   /** A game's short controls help. */
   help?: string;
+  /** When the user archived the result (every version carries it); absent or null when not. */
+  archivedAt?: number | null;
   createdAt: number;
   updatedAt: number;
 };

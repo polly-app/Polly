@@ -65,68 +65,11 @@ _POSTER_STYLE = """      #root {{ width: 100%; height: 100%; display: flex; alig
       #title {{ color: var(--ink); font-size: {fs}px; font-weight: 800; max-width: 80%; text-align: center; }}
 """
 
-_GAME = """  <body>
-    <canvas id="game" width="{w}" height="{h}"></canvas>
-    <script>
-      // A small game loop. Keep window.__game and the message hooks: the studio uses them to
-      // pause, take a picture, jump and restart (play-tests and the user's notes).
-      const canvas = document.getElementById("game");
-      const ctx = canvas.getContext("2d");
-      const keys = new Set();
-      let state, paused = false, last = 0;
-      function reset() {{ state = {{ t: 0, x: canvas.width / 2, y: canvas.height / 2, score: 0 }}; }}
-      function step(dt) {{
-        state.t += dt;
-        const speed = 420 * dt;
-        if (keys.has("ArrowLeft")) state.x -= speed;
-        if (keys.has("ArrowRight")) state.x += speed;
-        if (keys.has("ArrowUp")) state.y -= speed;
-        if (keys.has("ArrowDown")) state.y += speed;
-        state.x = Math.max(24, Math.min(canvas.width - 24, state.x));
-        state.y = Math.max(24, Math.min(canvas.height - 24, state.y));
-      }}
-      function draw() {{
-        ctx.fillStyle = "#14111f"; ctx.fillRect(0, 0, canvas.width, canvas.height);
-        ctx.fillStyle = "#7717ef"; ctx.beginPath(); ctx.arc(state.x, state.y, 24, 0, Math.PI * 2); ctx.fill();
-        ctx.fillStyle = "#f6f2ff"; ctx.font = "32px system-ui, sans-serif"; ctx.fillText({title_js}, 32, 56);
-      }}
-      function frame(now) {{
-        const dt = Math.min(0.05, (now - last) / 1000 || 0); last = now;
-        if (!paused) step(dt);
-        draw();
-        requestAnimationFrame(frame);
-      }}
-      addEventListener("keydown", (e) => keys.add(e.key === " " ? "Space" : e.key));
-      addEventListener("keyup", (e) => keys.delete(e.key === " " ? "Space" : e.key));
-      window.__game = {{
-        pause() {{ paused = true; }},
-        resume() {{ paused = false; }},
-        restart() {{ reset(); paused = false; }},
-        seek(seconds) {{ reset(); const n = Math.round(seconds * 60); for (let i = 0; i < n; i++) step(1 / 60); draw(); }},
-        picture() {{ draw(); return canvas.toDataURL("image/png"); }},
-      }};
-      addEventListener("message", (e) => {{
-        const m = e.data;
-        if (!m || typeof m.type !== "string") return;
-        if (m.type === "polly.pause") {{ window.__game.pause(); parent.postMessage({{ type: "polly.paused", image: window.__game.picture() }}, "*"); }}
-        if (m.type === "polly.resume") window.__game.resume();
-        if (m.type === "polly.restart") window.__game.restart();
-      }});
-      reset();
-      requestAnimationFrame(frame);
-    </script>
-  </body>
-</html>
-"""
-
-_GAME_STYLE = """      #game {{ display: block; width: 100%; height: 100%; }}
-"""
-
 HYPERFRAMES_JSON = {"paths": {"blocks": "compositions", "components": "compositions/components", "assets": "assets"}, "media": {"autoProxy": True}}
 
 
 def write(kind: str, folder: Path, width: int, height: int, seconds: float | None, title: str, gsap: Path | None) -> Path:
-    """Writes the starting page for `kind` (video, clip, poster or game) into `folder` and
+    """Writes the starting page for `kind` (video, clip or poster) into `folder` and
     returns its path. Leaves an existing page alone."""
     folder.mkdir(parents=True, exist_ok=True)
     (folder / "assets").mkdir(exist_ok=True)
@@ -142,9 +85,7 @@ def write(kind: str, folder: Path, width: int, height: int, seconds: float | Non
         scripts = '    <script src="gsap.min.js"></script>\n'
         (folder / "hyperframes.json").write_text(json.dumps(HYPERFRAMES_JSON, indent=2), encoding="utf-8")
     fmt = {"w": width, "h": height, "s": f"{seconds or 10:g}", "title": safe, "fs": fs}
-    if kind == "game":
-        style, body = _GAME_STYLE.format(), _GAME.format(**fmt, title_js=json.dumps(title.strip()[:60] or "Untitled"))
-    elif kind == "poster":
+    if kind == "poster":
         style, body = _POSTER_STYLE.format(**fmt), _POSTER.format(**fmt)
     else:
         style, body = _VIDEO_STYLE.format(**fmt), _VIDEO.format(**fmt)

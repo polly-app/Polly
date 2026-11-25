@@ -6,7 +6,8 @@ import { latestOf } from "../latest";
 import { freePlots, freeTowers, nearestPlot, OFFERED_PLOTS, PLOTS, plotById } from "../plots";
 import { interiorLook, towerBuildingAt } from "../interior/towerBuilding";
 import { isDeptAskId, type Item, type Job } from "../types";
-import { screenKey, screenSummary } from "../interior/studioScreen";
+import { MEDIA_STATE_WORD, mediaTitle, shownMedia } from "../interior/mediaScreen";
+import { worksOf } from "../work";
 import { LOTS } from "../../world/city";
 import { bannerSpots, buildDressing, buildVacancy, landmarkSpot, PENCIL, pencilParts, totemSpot } from "../world/departmentGeometry";
 
@@ -144,7 +145,7 @@ describe("demo", () => {
     const snap = await demo.snapshot();
     // The Media Studio and the UI Studio.
     expect(snap.departments.map((d) => d.name).sort()).toEqual(["Media Studio", "UI Studio"]);
-    expect(snap.items.filter((i) => i.kind === "design").map((i) => i.id).sort()).toEqual(["demo-design-1", "demo-design-2", "demo-design-3"]);
+    expect(snap.items.filter((i) => i.kind === "design").map((i) => i.id).sort()).toEqual(["demo-design-1", "demo-design-2", "demo-design-3", "demo-design-4"]);
     const dept = snap.departments.find((d) => d.name === "Media Studio")!;
     const made = await demo.newJob(dept.id, "a kite", 2);
     await new Promise((r) => setTimeout(r, 10));
@@ -236,32 +237,34 @@ describe("the kit in the web", () => {
 });
 
 describe("the media wall's screens", () => {
-  it("sum up one kind of work and change their key only when what they show changes", () => {
+  it("show the piece updated last, the studio's own before a team's, and the team's on its floor", () => {
+    const at = (id: string, job: string, over: Partial<Item> = {}) => item(id, job, { group: id, ...over });
     const data = fromSnapshot({
       kinds: [],
       departments: [{ id: "d1", kindId: "k", plotId: "plot-tower-1", name: "Studio", status: "ready", residentIds: [], grantIds: [], settings: { teamsWithoutAsking: false }, createdAt: 1 }],
-      jobs: [job("j1", { status: "making", count: 3 })],
-      items: [item("a", "j1", { updatedAt: 2 }), item("b", "j1", { state: "making", file: "", updatedAt: 3 }), item("v", "j1", { kind: "video", updatedAt: 4 })],
+      jobs: [job("j1", { status: "review" }), job("j2", { status: "review", from: { kind: "team", id: "t1", name: "Launch", agentId: "lead" } })],
+      items: [
+        at("old", "j1", { updatedAt: 2 }),
+        at("new", "j1", { updatedAt: 5 }),
+        at("gone", "j1", { updatedAt: 9, archivedAt: 9 }),
+        at("broke", "j1", { updatedAt: 8, state: "failed", file: "" }),
+        at("team", "j2", { updatedAt: 7 }),
+        at("v", "j1", { kind: "video", updatedAt: 3 }),
+        at("song", "j1", { kind: "audio", updatedAt: 20 }),
+      ],
       images: { ready: true, provider: "fake", model: "m", message: "" },
       motion: false,
-      progress: [{ itemId: "b", done: 0.42, stage: "render" }],
     });
-    const who = () => "Theo, floor 1";
-    const s = screenSummary(data, "d1", "posters", who)!;
-    expect(s.title).toBe("Posters");
-    expect(s.waiting.map((i) => i.id)).toEqual(["a"]);
-    expect(s.making.map((m) => [m.item.id, m.done, m.stage])).toEqual([["b", 0.42, "Rendering"]]);
-    expect(s.newest?.id).toBe("a");
-    // The video is on its own screen.
-    expect(screenSummary(data, "d1", "video")!.waiting.map((i) => i.id)).toEqual(["v"]);
-    const key = screenKey(s);
-    expect(screenKey(screenSummary({ ...data, images: { ...data.images, model: "other" } }, "d1", "posters", who))).toBe(key);
-    // A little more progress inside the same tenth draws nothing new; the next tenth does.
-    const nudged = reduce(data, { type: "render.progress", progress: { itemId: "b", done: 0.44, stage: "render" } });
-    expect(screenKey(screenSummary(nudged, "d1", "posters", who))).toBe(key);
-    const later = reduce(data, { type: "render.progress", progress: { itemId: "b", done: 0.61, stage: "render" } });
-    expect(screenKey(screenSummary(later, "d1", "posters", who))).not.toBe(key);
-    expect(screenSummary(data, "nope", "posters")).toBeNull();
+    // Archived and failed ones are passed over; a team's work only on its own floor.
+    expect(shownMedia(data, "d1", "posters")?.id).toBe("new");
+    expect(shownMedia(data, "d1", "posters", "t1")?.id).toBe("team");
+    expect(shownMedia(data, "d1", "video")?.id).toBe("v");
+    expect(shownMedia(data, "d1", "video", "t1")).toBeNull();
+    expect(shownMedia(data, "nope", "posters")).toBeNull();
+    // An old sound is in no group, so no screen or list shows it.
+    expect(worksOf(data, "d1", "video").map((w) => w.group)).toEqual(["v"]);
+    expect(mediaTitle("Launch poster for the spring release: bold headline, the island at dawn")).toBe("Launch poster for the spring release");
+    expect(MEDIA_STATE_WORD.review).toBe("Waiting for you");
   });
 });
 
@@ -279,6 +282,9 @@ describe("a department's tower inside", () => {
     expect(look.furniture.storage).toBe("bookcase");
     expect(look.furniture.lounge).toBe("sofa");
     expect(interiorLook({ id: "k", look: { model: "studio", accent: "purple", sign: "S" } }).palette).toEqual({});
+    // The wall screens: the Media Studio's unless the kind says Designs (no posters wall then).
+    expect(look.wall).toBe("media");
+    expect(interiorLook({ id: "k", look: { model: "studio", accent: "purple", sign: "S", wall: "designs" } }).wall).toBe("designs");
   });
 
   it("gives a taken tower a building only when it can be walked into, the same one each time", () => {

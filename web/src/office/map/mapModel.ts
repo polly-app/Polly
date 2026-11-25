@@ -329,6 +329,34 @@ export function placeLevel(id: string): number | null {
   return m ? Number(m[1]) : null;
 }
 
+/** The quick spots on the island that are not a building. */
+export type SpotId = "spawn" | "plaza" | "scooter";
+
+/**
+ * What a place id names. Ids: "spawn", "plaza", "scooter"; "entrance:hq" or "entrance:<plotId>"
+ * (outside a building's front doors; "tower:<plotId>" is the older name of a tower's); "floor:<level>"
+ * (an HQ floor); "tower:<plotId>:<level>" (a floor of a studio's tower, 0 its lobby).
+ */
+export type ParsedPlace =
+  | { kind: "spot"; spot: SpotId }
+  | { kind: "entrance"; building: string }
+  | { kind: "floor"; building: string; level: number };
+
+export function parsePlace(id: string): ParsedPlace | null {
+  if (id === "spawn" || id === "plaza" || id === "scooter") return { kind: "spot", spot: id };
+  const entrance = /^entrance:(.+)$/.exec(id);
+  if (entrance) return { kind: "entrance", building: entrance[1] };
+  const hq = placeLevel(id);
+  if (hq !== null) return { kind: "floor", building: "hq", level: hq };
+  const tower = /^tower:([^:]+)(?::(\d+))?$/.exec(id);
+  if (tower) return tower[2] === undefined ? { kind: "entrance", building: tower[1] } : { kind: "floor", building: tower[1], level: Number(tower[2]) };
+  return null;
+}
+
+/** The place id of a floor of a building ("hq" or a plot id). */
+export const floorOf = (building: string, level: number): string => (building === "hq" ? floorPlaceId(level) : `tower:${building}:${level}`);
+export const entranceOf = (building: string): string => `entrance:${building}`;
+
 /** Every dot of the model, floors top to bottom, then the ones with no place. */
 export const allDots = (model: MapModel): Dot[] => [...model.floors.flatMap((f) => f.dots), ...model.unplaced];
 

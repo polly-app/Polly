@@ -150,6 +150,10 @@ class FakeAgent(acp.Agent):
             marks = ("- Write for", "- The user is technical", "- Keep replies", "- Make replies", "- Give full")
             told = [line for line in text.splitlines() if line.startswith(marks)]
             await self._say(session_id, " | ".join(told) or "nothing")
+        elif said == "who am i":
+            # What the agent was told about the user in this prompt (their profile's lines).
+            told = [line for line in text.splitlines() if line.startswith(("- Their name", "- What they", "- Their time", "Never "))]
+            await self._say(session_id, " | ".join(told) or "nothing")
         elif said == "refuse":
             return schema.PromptResponse(stop_reason="refusal")
         elif said == "silent":

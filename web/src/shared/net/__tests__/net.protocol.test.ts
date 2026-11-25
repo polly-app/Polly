@@ -153,6 +153,41 @@ describe("server messages", () => {
   });
 });
 
+describe("office owner messages", () => {
+  const key = "0123456789abcdef0123456789abcdef";
+  const hello = { t: "hello", v: 1, name: "Ada", look: { avatar: "A" } };
+
+  it("keeps a well-formed owner key on a hello and drops a bad one", () => {
+    expect(parseClientMessage(JSON.stringify({ ...hello, owner: key }))).toMatchObject({ owner: key });
+    for (const owner of ["ABCDEF0123456789ABCDEF0123456789", "short", 7]) {
+      const m = parseClientMessage(JSON.stringify({ ...hello, owner }));
+      expect(m?.t).toBe("hello");
+      expect(m && "owner" in m).toBe(false);
+    }
+  });
+
+  it("accepts remove and new-link, and refuses a remove without a good id", () => {
+    expect(parseClientMessage(JSON.stringify({ t: "remove", id: "p1" }))).toEqual({ t: "remove", id: "p1" });
+    expect(parseClientMessage(JSON.stringify({ t: "remove", id: "bad id!" }))).toBeNull();
+    expect(parseClientMessage(JSON.stringify({ t: "new-link", extra: 1 }))).toEqual({ t: "new-link" });
+  });
+
+  it("reads the owner flag on welcome and peers, only when it is true", () => {
+    const peer = { id: "p1", name: "Ada", look: { avatar: "A" }, s: null };
+    const w = parseServerMessage(JSON.stringify({ t: "welcome", selfId: "me", resume: "r", serverTime: 1, owner: true, peers: [{ ...peer, owner: true }, { ...peer, id: "p2", owner: "yes" }] }));
+    expect(w).toMatchObject({ owner: true, peers: [{ id: "p1", owner: true }, { id: "p2" }] });
+    expect(w?.t === "welcome" && "owner" in w.peers[1]).toBe(false);
+    expect(parseServerMessage(JSON.stringify({ t: "welcome", selfId: "me", resume: "r", serverTime: 1, owner: 1, peers: [] }))).not.toHaveProperty("owner");
+  });
+
+  it("takes a moved code only in canonical form, and the new error codes", () => {
+    expect(parseServerMessage(JSON.stringify({ t: "moved", code: "0123456789ABCDEF" }))).toEqual({ t: "moved", code: "0123456789ABCDEF" });
+    expect(parseServerMessage(JSON.stringify({ t: "moved", code: "0123-4567-89AB-CDEF" }))).toBeNull();
+    expect(parseServerMessage(JSON.stringify({ t: "moved", code: "nope" }))).toBeNull();
+    for (const code of ["removed", "moved", "link-limit"]) expect(parseServerMessage(JSON.stringify({ t: "error", code }))).toEqual({ t: "error", code });
+  });
+});
+
 describe("spaces", () => {
   it("compares and keys spaces", () => {
     expect(sameSpace({ k: "island" }, { k: "island" })).toBe(true);

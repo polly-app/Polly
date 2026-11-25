@@ -30,6 +30,11 @@ let phase: IntroPhase = skip() ? "done" : "menu";
  */
 export type IntroSetup = "none" | "needed" | "open";
 let setup: IntroSetup = "none";
+/** The office setup opened again from Settings, over the office: keys go to it, not the world. */
+let modal = false;
+/** The open setup sheet's own keys (Enter goes on, Esc closes): the guard stops every key before
+ *  the page's handlers, so it hands them over here. */
+let sheetKeys: ((e: KeyboardEvent) => void) | null = null;
 /** The scene's materials have been compiled for the GPU (IntroWarmup), so the fly-in won't hitch. */
 let warm = false;
 const listeners = new Set<() => void>();
@@ -73,6 +78,14 @@ export const introStore = {
     if (phase === "menu") set("loading");
     else listeners.forEach((l) => l());
   },
+  /** The setup sheet is open over the office (after the intro): the key guard holds the world's keys. */
+  setModal(on: boolean) {
+    modal = on;
+  },
+  /** The setup sheet takes its keys from the guard while it is open (null when it closes). */
+  setSheetKeys(fn: ((e: KeyboardEvent) => void) | null) {
+    sheetKeys = fn;
+  },
   /** Everything is in: hand the camera to the explore flight. */
   enter() {
     if (phase === "loading") set("entering");
@@ -96,10 +109,13 @@ if (typeof window !== "undefined") {
   window.addEventListener(
     "keydown",
     (e) => {
-      if (phase === "done" || e.metaKey) return;
+      if ((phase === "done" && !modal) || e.metaKey) return;
       e.stopImmediatePropagation();
       // The setup's fields and buttons take their keys as usual.
-      if (setup === "open") return;
+      if (setup === "open" || modal) {
+        sheetKeys?.(e);
+        return;
+      }
       if (e.code === "Tab" || e.code === "Space" || e.code === "Enter" || e.code === "NumpadEnter") {
         if (!editable(e.target)) e.preventDefault();
       }
@@ -108,5 +124,5 @@ if (typeof window !== "undefined") {
     },
     true,
   );
-  window.addEventListener("keyup", (e) => void (phase !== "done" && !e.metaKey && e.stopImmediatePropagation()), true);
+  window.addEventListener("keyup", (e) => void ((phase !== "done" || modal) && !e.metaKey && e.stopImmediatePropagation()), true);
 }

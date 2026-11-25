@@ -2,7 +2,11 @@
 // scene (so the world, the lobby and the top floor are warm before Enter). Hard cuts between
 // moving shots; a dip to black only where the loop starts again:
 //
-//   skyline   a slow push in toward the HQ over the water
+//   flyover   high over the sea, the whole island ahead: the player's helicopter comes in over
+//             the camera and runs on toward the island
+//   landing   low at the helipad's corner: it flares, hovers and sets down
+//   exit      beside the cabin, rotor slowing: the door slides open and the player steps down and
+//             walks out ahead of the tail (heliFilm.ts has the flight and the choreography)
 //   approach  a low hero shot, the player crossing the plaza to the doors
 //   lobby     cut inside: the player walks in through the front doors
 //   arrive    cut to the top floor: out of the lift and round the sitting group toward the desk
@@ -14,7 +18,9 @@
 // that frame); the camera is aimed after it (introAim), so a tracking shot never lags the body.
 //
 // A shot whose floor is not ready yet holds the one before it a little; if it still is not, the
-// loop starts over. The player shots wait for the character; after Enter only the skyline runs.
+// loop starts over. The player shots wait for the character; after Enter only the flyover runs.
+// While the film has the camera it flies the helicopter (heli/heliState.ts: `filmHeli`); after
+// Enter the helicopter stands parked on the pad.
 
 import { useFrame, useThree } from "@react-three/fiber";
 import { useEffect, useMemo, useRef } from "react";
@@ -31,6 +37,23 @@ import { introAim } from "./aim";
 import { introFade } from "./fade";
 import { introStore } from "./introStore";
 import { CEO_CHAIR, ceoRoute, FILM_PACE, LOBBY_ROUTE, type Point } from "./routes";
+import { filmHeli } from "../heli/heliState";
+import { shadowFocus } from "../world/shadows/ShadowSystem";
+import { HELIPAD_AT, helipadTop } from "../world/helipadSite";
+import {
+  EXIT_TIME,
+  exitCamera,
+  exitHeli,
+  exitRoute,
+  FLYOVER_TIME,
+  flyover,
+  LANDING_TIME,
+  overview,
+  landing,
+  type Passenger,
+  passenger,
+  WALK_AT,
+} from "./heliFilm";
 
 type Frame = { pos: Vector3; look: Vector3 };
 type Shot = {
@@ -44,6 +67,11 @@ type Shot = {
   ready?(): boolean;
   /** Called once, at the cut. */
   setup?(): void;
+  /**
+   * Every frame, before the player moves: the helicopter's pose for `t` seconds into the shot (and
+   * anything the shot drives on the player). Without it the helicopter waits on the pad, door open.
+   */
+  heli?(t: number): void;
   /** Every frame, after the player moved: `t` seconds into the shot, `k` the same as 0..1. */
   frame(t: number, k: number, out: Frame): void;
 };
@@ -73,6 +101,7 @@ function walkWorld(pts: { x: number; z: number }[]) {
   const [a, b] = pts;
   playerControl.glide = null;
   playerControl.act = null;
+  playerControl.puppet = null;
   playerControl.place = { x: a.x, z: a.z, yaw: Math.atan2(b.x - a.x, b.z - a.z) };
   playerControl.walk = { points: pts.slice(1), speed: FILM_PACE };
 }
@@ -86,20 +115,33 @@ export function Cinematic() {
     // The HQ's front (out through its doors) and its right, on the ground.
     const F = new Vector3(Math.sin(lot.ry), 0, Math.cos(lot.ry));
     const R = new Vector3(Math.cos(lot.ry), 0, -Math.sin(lot.ry));
-    const base = Math.atan2(F.x, F.z);
     const at = (along: number) => ({ x: spawn.x + F.x * along, z: spawn.z + F.z * along });
     const plaza = [at(3.2), at(-2.4)];
     const p = new Vector3();
 
+    const heli = filmHeli.pose;
+    const who: Passenger = { x: 0, y: 0, z: 0, yaw: 0, clip: "sit" };
+    const scratch = { pos: new Vector3(), look: new Vector3() };
+    const pad = new Vector3(HELIPAD_AT.x, 0, HELIPAD_AT.z);
+    let walking = false;
+    // The player rides in the left rear seat while the helicopter flies (only behind the menu:
+    // after Enter the player waits at the spawn for the fly-in).
+    const seated = () => {
+      if (introStore.get() !== "menu") return;
+      passenger(0, heli, who);
+      playerControl.puppet = { x: who.x, z: who.z, yaw: who.yaw, y: who.y, clip: who.clip };
+    };
+
     return [
       {
-        duration: 5.5,
+        duration: FLYOVER_TIME,
         player: false,
         fadeIn: true,
         setup() {
           // Back outside, standing at the start of the walk; the lobby warms for the cut in.
           playerControl.act = null;
           playerControl.walk = null;
+          playerControl.puppet = null;
           if (interiorStore.get().active) interiorStore.exit();
           if (introStore.get() === "menu") {
             playerControl.glide = null;
@@ -107,12 +149,51 @@ export function Cinematic() {
             interiorStore.prepare(0);
           }
         },
-        frame(_t, k, f) {
-          const e = ease(k);
-          const ang = base + 0.5 - 0.22 * e;
-          const r = 230 - 55 * e;
-          f.pos.set(Math.sin(ang) * r, 84 - 18 * e, Math.cos(ang) * r);
-          f.look.set(0, 70 - 8 * e, 0);
+        heli(t) {
+          flyover(t, heli, scratch);
+          seated();
+        },
+        frame(t, _k, f) {
+          if (introStore.get() === "menu") flyover(t, heli, f);
+          else overview(t, f);
+        },
+      },
+      {
+        duration: LANDING_TIME,
+        player: false,
+        heli(t) {
+          landing(t, heli, scratch);
+          seated();
+          // The near shadow map covers the pad, far from where the player stands.
+          shadowFocus.at = pad.set(HELIPAD_AT.x, helipadTop(), HELIPAD_AT.z);
+        },
+        frame(t, _k, f) {
+          landing(t, heli, f);
+        },
+      },
+      {
+        duration: EXIT_TIME,
+        player: true,
+        setup() {
+          walking = false;
+          playerControl.act = null;
+          playerControl.walk = null;
+          playerControl.glide = null;
+        },
+        heli(t) {
+          exitHeli(t, heli);
+          shadowFocus.at = pad.set(HELIPAD_AT.x, helipadTop(), HELIPAD_AT.z);
+          if (t < WALK_AT) {
+            // Held in the cabin, then turned to the doorway and down onto the pad.
+            passenger(t, heli, who);
+            playerControl.puppet = { x: who.x, z: who.z, yaw: who.yaw, y: who.y, clip: who.clip };
+          } else if (!walking) {
+            walking = true;
+            walkWorld(exitRoute(heli));
+          }
+        },
+        frame(t, _k, f) {
+          exitCamera(t, heli, playerPose, f);
         },
       },
       {
@@ -181,7 +262,35 @@ export function Cinematic() {
     ];
   }, []);
 
-  const s = useRef({ index: 0, t: 0, held: 0, started: false, wanted: { pos: new Vector3(), look: new Vector3() }, look: new Vector3(), snap: 0, black: 0 });
+  const s = useRef({
+    index: 0,
+    t: 0,
+    held: 0,
+    started: false,
+    wanted: { pos: new Vector3(), look: new Vector3() },
+    look: new Vector3(),
+    snap: 0,
+    black: 0,
+    /** Dev only (`__film`): jump to a shot and a time in it, and hold the clock. */
+    seek: null as { index: number; t: number } | null,
+    paused: false,
+    /** Dev only: a camera placed by hand instead of the shot's. */
+    view: null as { pos: [number, number, number]; look: [number, number, number] } | null,
+  });
+
+  // Dev only: lets the console step through the film (checking a shot frame by frame).
+  useEffect(() => {
+    if (!import.meta.env.DEV) return;
+    const film = {
+      seek: (index: number, t = 0) => void (s.current.seek = { index, t }),
+      pause: (on = true) => void (s.current.paused = on),
+      view: (pos: [number, number, number] | null, look?: [number, number, number]) => void (s.current.view = pos && look ? { pos, look } : null),
+      get now() {
+        return { index: s.current.index, t: s.current.t };
+      },
+    };
+    (window as unknown as { __film?: unknown }).__film = film;
+  }, []);
 
   // The camera, aimed once the player has moved this frame.
   const aim = useMemo(
@@ -192,6 +301,11 @@ export function Cinematic() {
       const shot = shots[st.index];
       const k = MathUtils.clamp(st.t / shot.duration, 0, 1.15);
       shot.frame(st.t, k, st.wanted);
+      if (import.meta.env.DEV && st.view) {
+        st.wanted.pos.set(...st.view.pos);
+        st.wanted.look.set(...st.view.look);
+        st.snap = 1;
+      }
       if (st.snap > 0) {
         // A cut: no easing across it.
         camera.position.copy(st.wanted.pos);
@@ -218,7 +332,15 @@ export function Cinematic() {
 
   // The timeline: before the explorer's frame, so a placement made at a cut lands in this frame.
   useFrame((_, rawDt) => {
-    if (!introStore.holdsCamera()) return;
+    if (!introStore.holdsCamera()) {
+      // The film has let go: the helicopter stands parked, the shadows follow the player again.
+      if (filmHeli.active) {
+        filmHeli.active = false;
+        shadowFocus.at = null;
+        playerControl.puppet = null;
+      }
+      return;
+    }
     const st = s.current;
     const playerReady = modeStore.availability() === "ready";
     const loading = introStore.get() === "loading";
@@ -237,11 +359,17 @@ export function Cinematic() {
       st.started = true;
       cut(0);
     }
-    // After Enter (or before the character exists) only the skyline runs: cut to it at once.
-    if (shots[st.index].player && (loading || !playerReady)) cut(0);
+    // After Enter only the overview runs, the helicopter already parked (the cut's black frames
+    // hide the swap); before the character exists, only the shots without it.
+    if (st.index !== 0 && (loading || (shots[st.index].player && !playerReady))) cut(0);
 
     // The shots keep to the clock even when frames are slow.
-    st.t += Math.min(rawDt, 0.5);
+    if (st.seek) {
+      const { index, t } = st.seek;
+      st.seek = null;
+      cut(index);
+      st.t = t;
+    } else if (!st.paused) st.t += Math.min(rawDt, 0.5);
     const shot = shots[st.index];
     if (st.t >= shot.duration) {
       const next = (st.index + 1) % shots.length;
@@ -256,6 +384,17 @@ export function Cinematic() {
     }
 
     const now = shots[st.index];
+    // The helicopter (and what the shot does with the player) for this moment of the shot.
+    filmHeli.active = !loading;
+    shadowFocus.at = null;
+    if (loading) {
+      // Parked on the pad while the bar fills: the camera flies in to the player from the overview.
+    } else if (now.heli) now.heli(st.t);
+    else {
+      // On the pad after the walk out: door open, rotor running down.
+      exitHeli(EXIT_TIME, filmHeli.pose);
+      filmHeli.pose.wash = 0;
+    }
     const into = now.fadeIn ? 1 - st.t / FADE : 0;
     const out = now.fadeOut ? 1 - (now.duration - st.t) / FADE : 0;
     const cutting = st.black > 0 ? 1 : 0;

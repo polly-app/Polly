@@ -32,4 +32,5 @@ pnpm textures --only leather   # one entry
 3. A new surface also goes in `SURFACES` (surfaces.ts), which the prewarm compiles.
 
 Generated textures (`generate`) are drawn in `build.mjs` from other sources, with a fixed seed:
-`slats_oak` (oak slats on black felt, a 44 mm pitch) comes from `oak_veneer_01`.
+`slats_oak` (oak slats on black felt, a 44 mm pitch) comes from `oak_veneer_01`; `carpet_game` (the
+Game Room's slate carpet with a quiet confetti of brand colours) is drawn from nothing.

@@ -1,4 +1,4 @@
-// The tablet's Meetings section (tab 0), filled through `registerHubSlot` (index.ts):
+// The tablet's Meetings section (tab 8), filled through `registerHubSlot` (index.ts):
 //  - not in a shared office: what meetings need, and a way to share the office
 //  - no meeting: Start a meeting (a title, who to invite, the office link for people not here)
 //  - a meeting runs: its card (title, host, how long), Join or Take your seat, the agent with the
@@ -7,7 +7,12 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { formatCode, MEETING_TITLE_MAX, sharesOn } from "../../shared/net";
+import { Banner } from "../agents/banner/Banner";
+import { appsUi } from "../apps/appsUi";
+import { bannerOf } from "../agents/banner/pattern";
+import { useAgentAvatars } from "../hub/avatars";
 import { Face } from "../hub/Face";
+import { useHub } from "../hub/hubStore";
 import { hubUi } from "../hub/hubUi";
 import { teleportTo } from "../map/teleport";
 import { serverUrl } from "../multiplayer/config";
@@ -45,29 +50,58 @@ function CopyLink({ quiet = false }: { quiet?: boolean }) {
   );
 }
 
-/** The round table from above: twelve places, one of them the agent's. Line art in the accent. */
+/** The round table from above with six seats: the office's first six people, empty chairs for the rest. */
+const SEATS = 6;
 function TableArt() {
+  const { data } = useHub();
+  const avatarOf = useAgentAvatars();
+  const seated = data.agents.slice(0, SEATS);
   return (
-    <svg className="mt-art" viewBox="0 0 120 120" aria-hidden>
-      <circle cx="60" cy="60" r="30" className="mt-art-top" />
-      <circle cx="60" cy="60" r="9" className="mt-art-star" />
-      {Array.from({ length: 12 }, (_, i) => {
-        const a = ((i + 0.5) / 12) * Math.PI * 2;
-        return <circle key={i} cx={60 + Math.sin(a) * 44} cy={60 - Math.cos(a) * 44} r="6.5" className={i === 6 ? "mt-art-seat is-agent" : "mt-art-seat"} />;
+    <div className="mt-table" aria-hidden>
+      <span className="mt-table-top" />
+      {Array.from({ length: SEATS }, (_, i) => {
+        const a = seated[i];
+        return (
+          <span key={i} className="mt-table-seat" style={{ ["--a" as string]: `${(i / SEATS) * 360 - 90}deg` }}>
+            {a ? <Face avatar={avatarOf(a)} size="lg" banner={bannerOf(a)} seed={a.id} /> : <span className="mt-table-chair" />}
+          </span>
+        );
       })}
-    </svg>
+    </div>
   );
 }
 
+const INTRO_STEPS: { title: string; body: string }[] = [
+  { title: "Share the office", body: "Turn on sharing in Settings and send the link to the people you work with." },
+  { title: "Start and invite", body: "Give the meeting a title and pick who comes. Each of them gets a card to join." },
+  { title: "Meet at the table", body: "Talk with voice and cameras, put work on the hall's four screens, and let an agent take the notes." },
+];
+
 function NoSharedOffice() {
   return (
-    <div className="mt-empty">
-      <TableArt />
-      <h3>Meetings need a shared office</h3>
-      <p>Share this office first. Then anyone here can start a meeting and gather people at the round table on the Meeting floor, with voice and cameras.</p>
-      <button type="button" className="pf-btn pf-accent" tabIndex={-1} onClick={() => hubUi.setTab("settings")}>
-        Share this office
-      </button>
+    <div className="mt-page mt-intro">
+      <section className="mt-intro-hero">
+        <Banner className="mt-intro-banner" banner={{ color: "lilac", pattern: "dither" }} seed="meetings" cell={6} />
+        <div className="mt-intro-text">
+          <span className="mt-kicker">Meeting floor</span>
+          <h2>Meet at the round table</h2>
+          <p>Meetings happen in a shared office, so the people you invite can walk in and sit down with you.</p>
+          <button type="button" className="pf-btn pf-accent" tabIndex={-1} onClick={() => (hubUi.setTab("settings"), appsUi.openPanel("sharing"))}>
+            Share this office
+          </button>
+        </div>
+        <TableArt />
+      </section>
+
+      <ol className="mt-steps">
+        {INTRO_STEPS.map((step, i) => (
+          <li key={step.title} className="mt-step">
+            <span className="mt-step-num">{i + 1}</span>
+            <b>{step.title}</b>
+            <span>{step.body}</span>
+          </li>
+        ))}
+      </ol>
     </div>
   );
 }

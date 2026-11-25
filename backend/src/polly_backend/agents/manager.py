@@ -106,6 +106,7 @@ class _Runtime:
         self.manager = manager
         self.record = record
         self.transcript = transcript
+        record.last_chat_at = max((m.ts for m in transcript.messages), default=0.0)
         self.session: AcpSession | None = None
         self.lock = asyncio.Lock()
         self.turn: asyncio.Task[None] | None = None
@@ -127,6 +128,7 @@ class _Runtime:
         )
         _upsert(self.transcript.messages, message)
         self.dirty = True
+        self.record.last_chat_at = max(self.record.last_chat_at, message.ts)
         self.manager.emit(self.record,
             {
                 "type": "agent.message",

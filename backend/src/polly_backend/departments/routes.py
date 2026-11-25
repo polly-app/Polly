@@ -1,5 +1,5 @@
 """HTTP routes of the department kit. Every route needs the token, except `/signed/...`: the
-short-lived signed paths a sandboxed frame loads a video or game from (it must never hold the
+short-lived signed paths a sandboxed frame loads a video or poster from (it must never hold the
 token). A signature names one item and expires after ten minutes."""
 
 from collections.abc import Callable
@@ -9,7 +9,7 @@ from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 
-from . import engine, images, inputs, jobs, motion, notes, registry, signing, studio, tools, tray
+from . import archive, engine, images, inputs, jobs, motion, notes, registry, signing, studio, tools, tray
 from .engine.refusal import Refusal
 from .models import (
     CommentBody,
@@ -70,13 +70,13 @@ class ModelBody(BaseModel):
 
 
 class SignedBody(BaseModel):
-    # What the frame opens first: "page" (the composition or game page, the default when the
+    # What the frame opens first: "page" (the composition page, the default when the
     # item has one), or a part ("main", "cover", ...).
     part: str = Field(default="", max_length=40)
 
 
 class NoteRequest(NoteBody):
-    # A PNG or JPEG data URL of the frame, when the editor took it (a game's screenshot).
+    # A PNG or JPEG data URL of the frame, when the editor took it (a screenshot of the page).
     still: str = Field(default="", max_length=9_000_000)
 
 
@@ -270,6 +270,31 @@ def make_router(
         """Stops a render that is waiting or running; the item fails with a Retry."""
         try:
             return wire(studio.cancel(svc, item_id))
+        except KitError as e:
+            raise refuse(e) from e
+
+    @router.post("/items/{item_id}/archive")
+    async def archive_item(item_id: str) -> dict:
+        """Hides the result (every version) from the studio's lists and screens. Refused while
+        it is being made."""
+        try:
+            return wire(archive.archive(svc, item_id))
+        except KitError as e:
+            raise refuse(e) from e
+
+    @router.post("/items/{item_id}/unarchive")
+    async def unarchive_item(item_id: str) -> dict:
+        """Puts an archived result back."""
+        try:
+            return wire(archive.restore(svc, item_id))
+        except KitError as e:
+            raise refuse(e) from e
+
+    @router.delete("/items/{item_id}")
+    async def delete_item(item_id: str) -> dict:
+        """Deletes an archived result for good: every version and its files."""
+        try:
+            return {"ok": True, "removed": archive.delete(svc, item_id)}
         except KitError as e:
             raise refuse(e) from e
 

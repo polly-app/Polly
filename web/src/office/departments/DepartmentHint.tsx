@@ -1,5 +1,5 @@
-// The small prompt at the bottom of the screen when the player stands at a tower's entrance:
-// "E Move a department in" or "E Open the Design Studio". DOM, next to the tablet's own hints;
+// The small prompt at the bottom of the screen when the player stands at the entrance of a tower
+// that can't be walked into: "E Open the Design Studio". DOM, next to the tablet's own hints;
 // only while near one.
 
 import { useEffect } from "react";
@@ -11,6 +11,8 @@ import { StudioFullScreen } from "./StudioFullScreen";
 import { DesignEditorHost } from "./designs/DesignEditorHost";
 import { useTowerVisit } from "../interior/towerVisit";
 import { GROUP_WORD } from "./work";
+import { shownDesign } from "./interior/designScreen";
+import { shownMedia } from "./interior/mediaScreen";
 import { useRideHint } from "../explore/ride/rideController";
 import "./departments.css";
 
@@ -38,14 +40,20 @@ function TowerFade() {
 }
 
 function ScreenHint() {
-  const { nearScreen, nearGroup, fullScreen } = useDeptUi();
+  const { nearScreen, nearGroup, nearTeam, fullScreen, design } = useDeptUi();
+  const { data } = useDepartments();
   const hub = useHubUi();
   const theme = useTheme();
   const riding = useRideHint() === "off";
-  if (!nearScreen || fullScreen || hub.open || riding) return null;
+  if (!nearScreen || fullScreen || design || hub.open || riding) return null;
+  // A screen opens what it shows: the Designs screen its canvas, the Video and Posters screens their
+  // piece. With nothing shown yet, the studio's dashboard.
+  let word = "View the studio full screen";
+  if (nearGroup === "designs") word = shownDesign(data, nearScreen, nearTeam) ? "Open the canvas" : `Open ${GROUP_WORD.designs.title}`;
+  else if (nearGroup) word = shownMedia(data, nearScreen, nearGroup, nearTeam) ? `Open the ${GROUP_WORD[nearGroup].one}` : `Open the ${data.departments[nearScreen]?.name ?? "studio"}`;
   return (
     <div className="pf dpt-hint" data-theme={theme} aria-live="polite">
-      <kbd className="dpt-kbd">F</kbd> {nearGroup ? `Open ${GROUP_WORD[nearGroup].title}` : "View the studio full screen"}
+      <kbd className="dpt-kbd">F</kbd> {word}
     </div>
   );
 }
@@ -58,10 +66,10 @@ function PlotHint() {
   const riding = useRideHint() === "off";
   if (!nearPlot || hub.open || status === "connecting" || riding) return null;
   const dept = Object.values(data.departments).find((d) => d.plotId === nearPlot);
-  const text = dept ? `Open the ${dept.name}` : status === "offline" ? "Free tower (Polly's backend is not running)" : "Move a department into this tower";
+  if (!dept) return null;
   return (
     <div className="pf dpt-hint" data-theme={theme} aria-live="polite">
-      <kbd className="dpt-kbd">E</kbd> {text}
+      <kbd className="dpt-kbd">E</kbd> Open the {dept.name}
     </div>
   );
 }

@@ -6,8 +6,8 @@
   position: absolute;
   left: 50%;
   bottom: 96px;
-  width: min(620px, calc(100vw - 340px));
-  min-width: 420px;
+  width: min(960px, calc(100vw - 120px));
+  min-width: 520px;
   translate: -50% 0;
 }
 .dg-head {
@@ -47,11 +47,11 @@
 
 .dg-body {
   display: flex;
-  gap: 12px;
+  gap: 16px;
 }
 .dg-left {
   flex: 0 0 auto;
-  width: min(360px, 40vh);
+  width: min(600px, 58vh, calc(100vw - 460px));
 }
 .dg-side {
   display: flex;

@@ -19,7 +19,8 @@ const dir = (yaw: number) => [Math.sin(yaw), Math.cos(yaw)] as const;
 describe("Game Room layout", () => {
   it("is the same every call and names every screen", () => {
     expect(gameRoomLayout()).toEqual(g);
-    expect(gameRoomScreens(g).map((s) => s.id).sort()).toEqual(["L26-BOWL", "L26-DARTS", "L26-DRAW", "L26-G1"]);
+    expect(gameRoomScreens(g).map((s) => s.id).sort()).toEqual(["L26-BOWL", "L26-BOWL2", "L26-DARTS", "L26-DRAW", "L26-G1", "L26-MASK"]);
+    expect(g.arcade.map((a) => a.screen.id)).toEqual(["L26-ARC1", "L26-ARC2", "L26-ARC3", "L26-ARC4"]);
     expect(g.chess.map((c) => c.id)).toEqual(["chess1", "chess2"]);
   });
 
@@ -48,12 +49,17 @@ describe("Game Room layout", () => {
   it("hangs the dartboard at regulation height with the oche 2.37 m from its face", () => {
     const [board] = of("dartboard");
     const d = g.darts;
-    expect(d.board.x).toBe(board.x);
-    expect(d.board.z).toBeCloseTo(board.z + DARTBOARD.face, 9);
+    // The board faces the way its piece does; its face is DARTBOARD.face out from the piece's centre.
+    const [nx, nz] = dir(yawOfPlacement(board));
+    expect(Math.cos(d.board.yaw - yawOfPlacement(board))).toBeCloseTo(1, 9);
+    expect(d.board.x).toBeCloseTo(board.x + nx * DARTBOARD.face, 9);
+    expect(d.board.z).toBeCloseTo(board.z + nz * DARTBOARD.face, 9);
     expect(d.board.y).toBe(1.73);
-    expect(d.oche.z - d.board.z).toBeCloseTo(2.37, 6);
+    expect((d.oche.x - d.board.x) * nx + (d.oche.z - d.board.z) * nz).toBeCloseTo(2.37, 6);
+    // The oche's board-side edge is the line.
     const [oche] = of("oche");
-    expect(oche.z - FURNITURE_SIZE.oche.d / 2).toBeCloseTo(d.oche.z, 9);
+    expect(oche.x - nx * FURNITURE_SIZE.oche.d / 2).toBeCloseTo(d.oche.x, 9);
+    expect(oche.z).toBeCloseTo(d.oche.z, 9);
     // The line faces the board.
     const [dx, dz] = dir(d.oche.yaw);
     expect((d.board.x - d.oche.x) * dx + (d.board.z - d.oche.z) * dz).toBeCloseTo(2.37, 6);
@@ -64,7 +70,10 @@ describe("Game Room layout", () => {
     const b = g.bowling;
     expect(b.length).toBe(LANE.length);
     const [lane] = of("bowlingLane");
-    expect(b.foul.x).toBe(lane.x);
+    // Games use lane 1 of the pair; lane 2 stands beside it.
+    expect(b.foul.x).toBeCloseTo(lane.x + BOWLING.lanes[0], 9);
+    expect(b.other.x).toBeCloseTo(lane.x + BOWLING.lanes[1], 9);
+    expect(b.other.z).toBe(b.foul.z);
     expect(b.foul.z).toBeCloseTo(lane.z + BOWLING.foulZ, 9);
     expect(b.down).toEqual({ x: 0, z: -1 });
     expect(b.surfaceY).toBe(BOWLING.surfaceY);
@@ -76,10 +85,11 @@ describe("Game Room layout", () => {
     expect(b.approach.x0).toBeGreaterThanOrEqual(f.x0);
     expect(b.approach.x1).toBeLessThanOrEqual(f.x1);
     const [ret] = of("ballReturn");
-    expect(b.ballReturn.x).toBe(ret.x);
+    expect(b.ballReturn.x).toBeCloseTo(ret.x + BALL_RETURN.settleX, 9);
     expect(b.ballReturn.z).toBeCloseTo(ret.z + BALL_RETURN.settleZ, 9);
-    const [rack] = of("ballRack");
-    expect([b.rack.x, b.rack.z]).toEqual([rack.x, rack.z]);
+    // Behind the approach, between the two lanes.
+    expect(ret.footprint!.z0).toBeGreaterThanOrEqual(f.z1);
+    expect(ret.x).toBeCloseTo(lane.x, 9);
   });
 
   it("re-exports the shared drawing corner, with its screen and seats inside it", () => {
@@ -96,11 +106,13 @@ describe("Game Room layout", () => {
     const pieces: [ScreenPose, FurnitureType, keyof typeof GAME_SCREENS][] = [
       [g.darts.score, "scoreScreen", "score"],
       [g.bowling.score, "overheadScreen", "overhead"],
+      [g.bowling.board, "overheadScreen", "overhead"],
       [g.draw.screen, "screenStand", "stand"],
       [g.board, "gameScreen", "game"],
     ];
     for (const [pose, type, size] of pieces) {
-      const [p] = of(type);
+      // The piece nearest the screen (there are two overhead screens).
+      const p = of(type).sort((a, b) => Math.hypot(a.x - pose.x, a.z - pose.z) - Math.hypot(b.x - pose.x, b.z - pose.z))[0];
       const yaw = yawOfPlacement(p);
       const [fx, fz] = dir(yaw);
       // The face: the piece's centre moved out along its facing by the face's local z.

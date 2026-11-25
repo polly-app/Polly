@@ -7,7 +7,7 @@ import { useAgentAvatars } from "./avatars";
 import type { Agent } from "./contract";
 import { bannerOf } from "../agents/banner/pattern";
 import { Face } from "./Face";
-import { chiefOf, sortPeople } from "./hubState";
+import { chiefOf, type HubData, sortPeople } from "./hubState";
 import { useHub } from "./hubStore";
 import { HUB_TABS, type HubTab, hubUi, TAB_LABEL, tabKey, useHubUi } from "./hubUi";
 
@@ -30,7 +30,7 @@ export function ScreenTitle() {
     title = "Chief of Staff";
     sub = chief && chief.name !== title ? `${chief.name} runs the office for you` : "Runs the office for you";
   } else if (ui.tab === "map") {
-    sub = "The island and every floor of the HQ";
+    sub = "Go to any building, floor or person on the island";
   } else if (ui.tab === "teams") {
     sub = "Who works with whom, and where";
   } else if (ui.tab === "spaces") {
@@ -38,7 +38,7 @@ export function ScreenTitle() {
   } else if (ui.tab === "market") {
     sub = "Ready-made agents set up by Polly. Hire one, change anything later";
   } else if (ui.tab === "settings") {
-    sub = "Connections, voice, computers and keys";
+    sub = "Your agents, apps and office";
   } else if (ui.tab === "meetings") {
     sub = "Gather people at the round table on the Meeting floor";
   }
@@ -110,16 +110,14 @@ const TAB_ICON: Record<HubTab, ReactNode> = {
   ),
   meetings: (
     <>
-      <circle cx="12" cy="12.5" r="4.2" />
-      <circle cx="12" cy="4.6" r="1.6" />
-      <circle cx="19.4" cy="15.6" r="1.6" />
-      <circle cx="4.6" cy="15.6" r="1.6" />
+      <rect x="3" y="6.5" width="12.5" height="11" rx="2.5" />
+      <path d="m15.5 10.6 4.4-2.7a.7.7 0 0 1 1.1.6v7a.7.7 0 0 1-1.1.6l-4.4-2.7" />
     </>
   ),
   settings: (
     <>
+      <path d="M10.3 3.6a1.8 1.8 0 0 1 3.4 0l.3.9a1.8 1.8 0 0 0 2.3 1l.9-.4a1.8 1.8 0 0 1 2.4 2.4l-.4.9a1.8 1.8 0 0 0 1 2.3l.9.3a1.8 1.8 0 0 1 0 3.4l-.9.3a1.8 1.8 0 0 0-1 2.3l.4.9a1.8 1.8 0 0 1-2.4 2.4l-.9-.4a1.8 1.8 0 0 0-2.3 1l-.3.9a1.8 1.8 0 0 1-3.4 0l-.3-.9a1.8 1.8 0 0 0-2.3-1l-.9.4a1.8 1.8 0 0 1-2.4-2.4l.4-.9a1.8 1.8 0 0 0-1-2.3l-.9-.3a1.8 1.8 0 0 1 0-3.4l.9-.3a1.8 1.8 0 0 0 1-2.3l-.4-.9a1.8 1.8 0 0 1 2.4-2.4l.9.4a1.8 1.8 0 0 0 2.3-1z" />
       <circle cx="12" cy="12" r="3" />
-      <path d="M12 3v2.5M12 18.5V21M3 12h2.5M18.5 12H21M5.6 5.6l1.8 1.8M16.6 16.6l1.8 1.8M5.6 18.4l1.8-1.8M16.6 7.4l1.8-1.8" />
     </>
   ),
 };
@@ -133,7 +131,7 @@ export function TabIcon({ tab }: { tab: HubTab }) {
 }
 
 /** The left card (after the owner's Nolito reference): the logo and a fold button, search, the
- *  office's sections, the staff, then Settings and a card with how the office is doing. Folded, it
+ *  office's sections, the staff, then a card with how the office is doing and Settings. Folded, it
  *  is an icon rail; hovering an icon shows its name in a tip. A narrow window is always folded. */
 export function Sidebar({ status, collapsed, narrow }: { status: HubStatus; collapsed: boolean; narrow: boolean }) {
   const [query, setQuery] = useState("");
@@ -207,8 +205,8 @@ export function Sidebar({ status, collapsed, narrow }: { status: HubStatus; coll
           <StaffList query={collapsed ? "" : query} />
         </div>
         <div className="hub-side-foot">
-          <TabDock group="app" />
           {!collapsed && <OfficeCard status={status} />}
+          <TabDock group="app" />
         </div>
       </aside>
       {tip && (
@@ -220,49 +218,72 @@ export function Sidebar({ status, collapsed, narrow }: { status: HubStatus; coll
   );
 }
 
-/** How the office is doing today, and the two things you most often do next. */
+/** The one thing most worth a look: the oldest request waiting on the user, else someone stuck,
+ *  else someone at work and on what. Null when everyone is free. */
+type NextUp = { agent: Agent | undefined; text: string; open(): void };
+function nextUp(data: HubData): NextUp | null {
+  const who = (id: string) => data.agents.find((a) => a.id === id);
+  const ask = data.approvals[0];
+  if (ask) return { agent: who(ask.agentId), text: ask.title, open: () => hubUi.setTab("needs") };
+  const chat = (a: Agent) => () => hubUi.openChat(a.id, a.role === "chief");
+  const stuck = data.agents.find((a) => a.state === "stuck");
+  if (stuck) return { agent: stuck, text: stuck.stateDetail || "Stuck and needs a hand", open: chat(stuck) };
+  const busy = data.agents.find((a) => a.state === "working" && a.currentTask) ?? data.agents.find((a) => a.state === "working");
+  if (busy) return { agent: busy, text: busy.currentTask || "Working", open: chat(busy) };
+  return null;
+}
+
+/** How the office is doing right now, the one thing worth a look, and the two likeliest next steps. */
 function OfficeCard({ status }: { status: HubStatus }) {
   const { data } = useHub();
   const ui = useHubUi();
+  const avatarOf = useAgentAvatars();
   const people = data.agents.length;
   const working = data.agents.filter((a) => a.state === "working").length;
   const needs = data.approvals.length;
   const source =
     status.source === "fake" ? "Demo data" : status.source === "backend" && !status.online ? "Reconnecting…" : status.source === "connecting" ? "Connecting…" : "";
+  const line = [needs ? plural(needs, "request waits", "requests wait") + " for you" : working ? `${working} of ${people} at work` : "Everyone is free", source]
+    .filter(Boolean)
+    .join(" · ");
+  const next = nextUp(data);
   return (
     <div className="hub-office">
       <div className="hub-office-head">
-        <span className="hub-office-icon">
-          <img src="./brand/app-icon.png" alt="" draggable={false} />
-        </span>
+        <img className="hub-office-icon" src="./brand/app-icon.png" alt="" draggable={false} />
         <span>
-          <b>Polly HQ today</b>
+          <b>Polly HQ</b>
           <span className="hub-office-line" data-warn={source === "Reconnecting…" || undefined}>
-            {working}/{people} working{needs ? ` · ${needs} need you` : ""}
-            {source && ` · ${source}`}
+            {line}
           </span>
         </span>
       </div>
-      <span className="hub-office-bar" aria-hidden>
-        <span style={{ width: `${people ? (working / people) * 100 : 0}%` }} />
-      </span>
+      {next ? (
+        <button type="button" className="hub-office-next" tabIndex={-1} onClick={next.open} title={next.text}>
+          {next.agent && <Face avatar={avatarOf(next.agent)} size="xs" />}
+          <span>
+            {next.agent && <b>{next.agent.name}</b>}
+            {next.text}
+          </span>
+        </button>
+      ) : (
+        <p className="hub-office-next is-quiet">Nobody is working right now</p>
+      )}
       <div className="hub-office-actions">
         {needs > 0 ? (
           <button type="button" className="hub-office-btn" tabIndex={-1} onClick={() => hubUi.setTab("needs")}>
             Review {needs}
           </button>
         ) : (
-          <button type="button" className="hub-office-btn" tabIndex={-1} onClick={() => hubUi.setTab("map")}>
-            Map
+          <button type="button" className="hub-office-btn" tabIndex={-1} onClick={() => hubUi.setTab("people")}>
+            People
           </button>
         )}
         <button type="button" className="hub-office-go" tabIndex={-1} aria-current={ui.tab === "chief" || undefined} onClick={() => hubUi.setTab("chief")}>
-          Chief
-          <span aria-hidden>
-            <svg viewBox="0 0 16 16" width="12" height="12">
-              <path d="m6 3.5 4.5 4.5L6 12.5" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" />
-            </svg>
-          </span>
+          Ask Chief
+          <svg viewBox="0 0 16 16" width="12" height="12" aria-hidden>
+            <path d="m6 3.5 4.5 4.5L6 12.5" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" />
+          </svg>
         </button>
       </div>
     </div>
@@ -312,7 +333,7 @@ const matches = (agents: readonly Agent[], query: string): Agent[] => {
   return q ? sortPeople(agents).filter((a) => a.name.toLowerCase().includes(q)) : [];
 };
 
-/** The sidebar's sections: the office ones up top, the app's own (Settings) by the footer. Number keys pick a section too (Settings 9, Meetings 0). */
+/** The sidebar's sections: the office ones up top, the app's own (Settings) by the footer. Number keys pick a section too (Settings 7, Meetings 8). */
 export function TabDock({ group = "office" }: { group?: "office" | "app" }) {
   const ui = useHubUi();
   const { data } = useHub();

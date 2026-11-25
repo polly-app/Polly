@@ -2,10 +2,14 @@
 // the colours and type, and small text helpers. A screen is a dark panel with light type, like the
 // floor's other screens; the drawing corner's paper is white inside it. Content only, no prompts.
 
-export const SCREEN_PX = 1280;
+/** Canvas pixels per metre of screen, and the narrowest and widest canvas. */
+export const SCREEN_PX = { perMetre: 1150, min: 1024, max: 2560 } as const;
 
-/** The canvas size for a screen of w by h metres. */
-export const canvasSize = (w: number, h: number): { w: number; h: number } => ({ w: SCREEN_PX, h: Math.round((SCREEN_PX * h) / w) });
+/** The canvas size for a screen of w by h metres: sharp at reading distance, the big ones widest. */
+export function canvasSize(w: number, h: number): { w: number; h: number } {
+  const cw = Math.round(Math.min(SCREEN_PX.max, Math.max(SCREEN_PX.min, w * SCREEN_PX.perMetre)));
+  return { w: cw, h: Math.round((cw * h) / w) };
+}
 
 export const SCREEN = {
   bg: "#15132a",

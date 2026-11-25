@@ -1,6 +1,7 @@
-// The Game Room's screens (spec game-room-play, part B): the game board by the lift (`L26-G1`,
-// what is on now and today's bests), the darts score (`L26-DARTS`), the bowling sheet over the foul
-// line (`L26-BOWL`) and the drawing corner's big screen (`L26-DRAW`). The bezels are the floor's
+// The Game Room's screens (spec game-room-play, part B): the game board on the Core (`L26-G1`,
+// what is on now and today's bests), the darts score (`L26-DARTS`), the bowling sheet over lane 1
+// (`L26-BOWL`) and the day's board over lane 2 (`L26-BOWL2`), the drawing corner's big screen
+// (`L26-DRAW`), and the fixed pictures: the lanes' masking unit and the arcade cabinets. The bezels are the floor's
 // kit pieces; this hangs a picture on each face: one canvas texture per screen, painted only when
 // its painter's input changes. Nothing runs per frame.
 
@@ -12,6 +13,7 @@ import { useBoard, useGames } from "./gameStore";
 import { GAMES } from "./registry";
 import { canvasSize } from "./screenCanvas";
 import { paintBoard } from "./boardPaint";
+import { paintArcade, paintMarquee, paintMask, paintSign } from "./roomArt";
 import { room } from "./stations";
 import type { Painter } from "./types";
 
@@ -24,7 +26,7 @@ function Screen({ pose, floor, paint, input, extra, version }: { pose: ScreenPos
     canvas.height = size.h;
     const texture = new CanvasTexture(canvas);
     texture.colorSpace = SRGBColorSpace;
-    texture.anisotropy = 8;
+    texture.anisotropy = 16;
     const material = new MeshBasicMaterial({ map: texture, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
     const geometry = new PlaneGeometry(pose.w, pose.h);
     return { canvas, texture, material, geometry };
@@ -56,10 +58,14 @@ function Screen({ pose, floor, paint, input, extra, version }: { pose: ScreenPos
   // 2 mm proud of the face, so it never fights the bezel's glass.
   const fx = Math.sin(pose.yaw) * 0.002;
   const fz = Math.cos(pose.yaw) * 0.002;
-  return <mesh geometry={made.geometry} material={made.material} position={[pose.x + fx, floor + pose.y, pose.z + fz]} rotation-y={pose.yaw} />;
+  return <mesh geometry={made.geometry} material={made.material} position={[pose.x + fx, floor + pose.y, pose.z + fz]} rotation={[-(pose.tilt ?? 0), pose.yaw, 0, "YXZ"]} />;
 }
 
 const boardPainter: Painter = (ctx, w, h, _v, extra) => paintBoard(ctx, w, h, (extra as GameBoard | null) ?? null);
+const maskPainter: Painter = (ctx, w, h) => paintMask(ctx, w, h);
+const arcadePainter: Painter = (ctx, w, h, _v, extra) => paintArcade(ctx, w, h, extra as number);
+const marqueePainter: Painter = (ctx, w, h, _v, extra) => paintMarquee(ctx, w, h, extra as number);
+const signPainter: Painter = (ctx, w, h) => paintSign(ctx, w, h);
 
 export function GameScreens({ floor }: { floor: number }) {
   const g = room();
@@ -68,6 +74,17 @@ export function GameScreens({ floor }: { floor: number }) {
   return (
     <group>
       <Screen pose={g.board} floor={floor} paint={boardPainter} input={null} extra={board} version={board} />
+      <Screen pose={g.bowling.board} floor={floor} paint={boardPainter} input={null} extra={board} version={board} />
+      <Screen pose={g.bowling.mask} floor={floor} paint={maskPainter} input={null} version={0} />
+      {g.signs.map((s) => (
+        <Screen key={s.id} pose={s} floor={floor} paint={signPainter} input={null} version={0} />
+      ))}
+      {g.arcade.map((a, i) => (
+        <group key={a.screen.id}>
+          <Screen pose={a.screen} floor={floor} paint={arcadePainter} input={null} extra={i} version={i} />
+          <Screen pose={a.marquee} floor={floor} paint={marqueePainter} input={null} extra={i} version={i} />
+        </group>
+      ))}
       {GAMES.darts.paint && <Screen pose={g.darts.score} floor={floor} paint={GAMES.darts.paint} input={s.views.darts ?? null} version={s.views.darts} />}
       {GAMES.bowling.paint && <Screen pose={g.bowling.score} floor={floor} paint={GAMES.bowling.paint} input={s.views.bowling ?? null} version={s.views.bowling} />}
       {GAMES.draw.paint && <Screen pose={g.draw.screen} floor={floor} paint={GAMES.draw.paint} input={s.views.draw ?? null} extra={s.strokes} version={s.strokesVersion} />}

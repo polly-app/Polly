@@ -66,22 +66,16 @@ const FAULTS: Fault[] = [
     message: /lift aisle/,
   },
   {
-    name: "a blocker added across a doorway",
-    levels: [26],
-    apply: (l) => addFurniture(l, "plant", -6.5, -2.5),
-    message: /not reachable/,
-  },
-  {
     name: "a partition removed",
-    levels: [26],
+    levels: [27],
     apply: (l) => {
       l.walkable.blockers = l.walkable.blockers.filter((b) => !b.partition);
     },
-    message: /doorway|enclosed/,
+    message: /glass walls/,
   },
   {
     name: "a partition without height",
-    levels: [26],
+    levels: [27],
     apply: (l) => {
       l.walkable.blockers.find((b) => b.partition)!.height = 0;
     },
@@ -106,25 +100,26 @@ const FAULTS: Fault[] = [
     name: "the oche moved off the throw line",
     levels: [26],
     apply: (l) => {
-      l.furniture.find((p) => p.type === "oche")!.z += 0.1;
+      // The board faces west: off the line is along x.
+      l.furniture.find((p) => p.type === "oche")!.x -= 0.1;
     },
     message: /from the board face, not 2\.37 m/,
   },
   {
-    name: "the dartboard's bar stools taken away",
+    name: "the ball return taken away",
     levels: [26],
     apply: (l) => {
-      l.furniture = l.furniture.filter((p) => !(p.type === "barStool" && p.cell === "darts"));
+      l.furniture = l.furniture.filter((p) => p.type !== "ballReturn");
     },
-    message: /2 bar stools/,
+    message: /ball return/,
   },
   {
-    name: "the ball rack taken away",
+    name: "the pool table taken away",
     levels: [26],
     apply: (l) => {
-      l.furniture = l.furniture.filter((p) => p.type !== "ballRack");
+      l.furniture = l.furniture.filter((p) => p.type !== "poolTable");
     },
-    message: /ball rack/,
+    message: /pool table/,
   },
   {
     name: "the drawing screen moved out of the corner",
@@ -139,11 +134,12 @@ const FAULTS: Fault[] = [
     name: "a bowling station walled in",
     levels: [26],
     apply: (l) => {
-      for (const x of [9.6, 10.4, 11.2, 12.0, 12.8]) addFurniture(l, "plant", x, 9.4);
-      addFurniture(l, "plant", 9.9, 5.5);
-      addFurniture(l, "plant", 9.9, 6.3);
-      addFurniture(l, "plant", 12.3, 5.5);
-      addFurniture(l, "plant", 12.3, 6.3);
+      // A ring of plants round lane 1's approach: the lanes close it on the pin side.
+      for (let x = 9.9; x <= 14.15; x += 0.5) addFurniture(l, "plant", x, 10.7);
+      for (let z = 7.6; z <= 10.7; z += 0.5) {
+        addFurniture(l, "plant", 9.9, z);
+        addFurniture(l, "plant", 14.15, z);
+      }
     },
     message: /bowling station .* not reachable/,
   },
@@ -179,7 +175,8 @@ describe("special layouts", () => {
 
   it("make every partition a wall blocker with a positive height", () => {
     const partitions = specialLayout(26).walkable.blockers.filter((b) => b.partition);
-    expect(partitions.length).toBeGreaterThanOrEqual(6);
+    // The Game Room is one open floor.
+    expect(partitions).toHaveLength(0);
     for (const p of partitions) {
       expect(p.kind).toBe("wall");
       expect(p.partition).toBe(true);

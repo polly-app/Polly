@@ -533,7 +533,8 @@ def test_tools_are_offered_by_role_and_residents_act_only_in_their_department(tm
         # Peers: every resident has the same tools, and nobody hands out parts.
         mine = [t["name"] for t in tools.listing(svc, resident)]
         assert all([t["name"] for t in tools.listing(svc, r)] == mine for r in dept.residentIds)
-        assert {"write_plan", "render", "play_test", "voice_over", "generate_image", "start_job"} <= set(mine)
+        assert {"write_plan", "render", "voice_over", "generate_image", "start_job"} <= set(mine)
+        assert "play_test" not in mine
         assert "assign" not in mine and mine[-1] == "start_job"
         assert "render_motion" not in mine
         assert [t["name"] for t in tools.listing(svc, "lead-1")] == ["list_departments", "send_job", "job_status"]

@@ -1,6 +1,6 @@
 import { env, runDurableObjectAlarm, runInDurableObject, SELF } from "cloudflare:test";
 import { describe, expect, it } from "vitest";
-import { CLOSE, formatCode, makeCode, MAX_PEOPLE, PROTOCOL_VERSION, type PeerState, type ServerMessage } from "@polly/net";
+import { CLOSE, formatCode, makeCode, MAX_PEOPLE, NEW_LINKS_PER_HOUR, OWNER_KEY, PROTOCOL_VERSION, type PeerState, type ServerMessage } from "@polly/net";
 
 const ORIGIN = "https://polly.test";
 const worker = () => SELF;
@@ -56,11 +56,16 @@ async function connect(code: string, origin?: string): Promise<Client> {
 const hello = (name: string, resume?: string) => ({ t: "hello", v: PROTOCOL_VERSION, name, look: { avatar: "Business_Male_02" }, ...(resume ? { resume } : {}) });
 const state = (seq: number, x = 1): PeerState => ({ p: [x, 0, 2], yaw: 0, anim: "walk", spd: 1.4, air: 0, sp: { k: "island" }, seq });
 
-async function join(code: string, name: string) {
+async function join(code: string, name: string, owner?: string) {
   const c = await connect(code);
-  c.send(hello(name));
+  c.send({ ...hello(name), ...(owner ? { owner } : {}) });
   const welcome = await c.next("welcome");
   return { c, welcome };
+}
+
+async function makeOwned(): Promise<{ code: string; ownerKey: string }> {
+  const res = await worker().fetch(`${ORIGIN}/api/offices`, { method: "POST" });
+  return (await res.json()) as { code: string; ownerKey: string };
 }
 
 describe("routes", () => {
@@ -203,5 +208,89 @@ describe("office room", () => {
     expect((await mute.closed).code).toBe(CLOSE.helloTimeout);
     expect(await a.c.next("left")).toEqual({ t: "left", id: b.welcome.selfId });
     expect((await b.c.closed).code).toBe(CLOSE.silent);
+  });
+});
+
+describe("office owner", () => {
+  it("hands the maker an owner key and tags the owner for everyone, not a guest with a wrong key", async () => {
+    const { code, ownerKey } = await makeOwned();
+    expect(ownerKey).toMatch(OWNER_KEY);
+    const host = await join(code, "Adithya", ownerKey);
+    expect(host.welcome.owner).toBe(true);
+    const guest = await join(code, "Adithya", "0".repeat(32));
+    expect(guest.welcome.owner).toBeUndefined();
+    expect(guest.welcome.peers).toEqual([expect.objectContaining({ id: host.welcome.selfId, owner: true })]);
+    const joined = await host.c.next("joined");
+    expect(joined.peer.id).toBe(guest.welcome.selfId);
+    expect(joined.peer.owner).toBeUndefined();
+  });
+
+  it("lets only the owner remove a person, never the owner", async () => {
+    const { code, ownerKey } = await makeOwned();
+    const host = await join(code, "Host", ownerKey);
+    const a = await join(code, "A");
+    const b = await join(code, "B");
+    // A guest can't remove anyone, nor anyone the owner.
+    a.c.send({ t: "remove", id: b.welcome.selfId });
+    a.c.send({ t: "remove", id: host.welcome.selfId });
+    host.c.send({ t: "remove", id: a.welcome.selfId });
+    expect(await a.c.next("error")).toEqual({ t: "error", code: "removed" });
+    expect((await a.c.closed).code).toBe(CLOSE.removed);
+    expect(await b.c.next("left")).toEqual({ t: "left", id: a.welcome.selfId });
+    expect(b.c.inbox.some((m) => m.t === "error")).toBe(false);
+    expect(host.c.inbox.some((m) => m.t === "error")).toBe(false);
+  });
+
+  it("moves everyone present to a new link and closes the old one for good", async () => {
+    const { code, ownerKey } = await makeOwned();
+    const host = await join(code, "Host", ownerKey);
+    const guest = await join(code, "Guest");
+    guest.c.send({ t: "new-link" }); // not the owner: nothing happens
+    host.c.send({ t: "new-link" });
+    const [m1, m2] = [await host.c.next("moved"), await guest.c.next("moved")];
+    expect(m1.code).toBe(m2.code);
+    expect(m1.code).not.toBe(code);
+    expect((await host.c.closed).code).toBe(CLOSE.moved);
+    expect((await guest.c.closed).code).toBe(CLOSE.moved);
+
+    // The old link is dead, even with the owner key.
+    const late = await connect(code);
+    expect(await late.next("error")).toEqual({ t: "error", code: "moved" });
+    expect((await late.closed).code).toBe(CLOSE.moved);
+
+    // The new office keeps the same owner.
+    const back = await join(m1.code, "Host", ownerKey);
+    expect(back.welcome.owner).toBe(true);
+    const again = await join(m1.code, "Guest");
+    expect(again.welcome.owner).toBeUndefined();
+  });
+
+  it(`makes at most ${NEW_LINKS_PER_HOUR} new links an hour, counted across moves`, async () => {
+    const made = await makeOwned();
+    const ownerKey = made.ownerKey;
+    let code = made.code;
+    for (let i = 0; i < NEW_LINKS_PER_HOUR; i++) {
+      const host = await join(code, "Host", ownerKey);
+      host.c.send({ t: "new-link" });
+      code = (await host.c.next("moved")).code;
+    }
+    const host = await join(code, "Host", ownerKey);
+    host.c.send({ t: "new-link" });
+    expect(await host.c.next("error")).toEqual({ t: "error", code: "link-limit" });
+  });
+
+  it("gives an office made without an owner nobody to own it", async () => {
+    const code = makeCode();
+    const stub = env.Office.get(env.Office.idFromName(code));
+    await runInDurableObject(stub, async (room) => {
+      await room.ctx.storage.put("created", true);
+    });
+    const a = await join(code, "A", "f".repeat(32));
+    expect(a.welcome.owner).toBeUndefined();
+    a.c.send({ t: "new-link" });
+    const b = await join(code, "B");
+    a.c.send({ t: "remove", id: b.welcome.selfId });
+    await new Promise((r) => setTimeout(r, 200));
+    expect(b.c.inbox.some((m) => m.t === "error" || m.t === "moved")).toBe(false);
   });
 });

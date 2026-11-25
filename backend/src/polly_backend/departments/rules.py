@@ -5,6 +5,7 @@ import re
 
 from .models import (
     ITEM_KINDS,
+    RETIRED_KINDS,
     Department,
     DepartmentKind,
     DepartmentSettings,
@@ -114,10 +115,29 @@ def check_job(kind: DepartmentKind, brief: str, count: int) -> str | None:
     return None
 
 
+# Why a retired kind of work cannot be made, in words the user (or a Lead) can act on.
+_RETIRED_WHY: dict[str, str] = {
+    "audio": (
+        "Audio pieces on their own are no longer made. Ask for a video or clip instead: it can "
+        "have music, a voice-over and captions."
+    ),
+    "game": "Games are no longer made. Ask for a video, clip or poster instead.",
+}
+
+
+def retired(work_kind: str | None) -> str | None:
+    """Why `work_kind` can no longer be made, or None when it can (or none is named)."""
+    if work_kind in RETIRED_KINDS:
+        return _RETIRED_WHY[work_kind]
+    return None
+
+
 def check_work(work_kind: str | None, fmt: Format | None, settings: DepartmentSettings) -> str | None:
     """None when a job's work kind and format may be made, else why not."""
     if work_kind is not None and work_kind not in ITEM_KINDS:
-        return "Ask for a poster, video, clip, audio, game or design."
+        return "Ask for a poster, video, clip or design."
+    if (why := retired(work_kind)) is not None:
+        return why
     if fmt is not None and fmt.seconds is not None and fmt.seconds > settings.maxSeconds:
         return f"Keep it to {settings.maxSeconds:g} seconds or less."
     if fmt is not None and work_kind == "poster" and fmt.seconds is not None:

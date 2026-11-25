@@ -27,7 +27,9 @@ class Grants(Protocol):
 
 
 class Schedules(Protocol):
-    def add(self, agent_id: str, name: str, message: str, timing: dict) -> None: ...
+    def add(
+        self, agent_id: str, name: str, message: str, timing: dict, enabled: bool = True
+    ) -> None: ...
 
 
 class Studios(Protocol):
@@ -135,18 +137,18 @@ class Marketplace:
         schedules = self._schedules()
         if schedules is None or not t.schedules:
             return 0
-        wanted = (
-            set(body.schedules)
-            if body.schedules is not None
-            else {i for i, r in enumerate(t.schedules) if r.on}
-        )
+        # A list picks the schedules to add, on. Without one every schedule is added: the ones the
+        # template marks on run, the rest start paused for the user to switch on from the profile.
+        # The count is the ones that run.
+        picked = set(body.schedules) if body.schedules is not None else None
         count = 0
         for i, r in enumerate(t.schedules):
-            if i not in wanted:
+            if picked is not None and i not in picked:
                 continue
+            enabled = picked is not None or r.on
             try:
-                schedules.add(record.id, r.name, r.message, r.timing)
-                count += 1
+                schedules.add(record.id, r.name, r.message, r.timing, enabled)
+                count += enabled
             except Exception:
                 log.exception("could not add the schedule %r for %s", r.name, record.name)
         return count

@@ -56,7 +56,9 @@ export function applyEvent(data: HubData, e: HubEvent): HubData {
           ? [...list, { id: e.messageId, agentId: e.agentId, role: e.role, text: e.text, done: e.done }]
           : // A chunk carries only the new text.
             list.map((m, k) => (k === i ? { ...m, text: m.text + e.text, done: e.done } : m));
-      return { ...data, messages: { ...data.messages, [e.agentId]: next } };
+      // A new message makes this the most recent chat; its later chunks leave the order alone.
+      const agents = i < 0 ? data.agents.map((a) => (a.id === e.agentId ? { ...a, lastChatAt: Date.now() / 1000 } : a)) : data.agents;
+      return { ...data, agents, messages: { ...data.messages, [e.agentId]: next } };
     }
     case "agent.activity":
       return { ...data, activity: { ...data.activity, [e.agentId]: e.text } };
@@ -72,12 +74,16 @@ export function applyEvent(data: HubData, e: HubEvent): HubData {
 
 const STATE_ORDER: Record<AgentState, number> = { needs_you: 0, stuck: 1, working: 2, idle: 3, offline: 4 };
 
-/** People, those who need the user first; then stuck, working, idle, offline. The Chief leads its group. */
+/**
+ * People, those who need the user first; then stuck, working, idle, offline. The Chief leads its
+ * group; then whoever the user talked with most recently, then by name.
+ */
 export function sortPeople(agents: readonly Agent[]): Agent[] {
   return [...agents].sort(
     (a, b) =>
       STATE_ORDER[a.state] - STATE_ORDER[b.state] ||
       Number(b.role === "chief") - Number(a.role === "chief") ||
+      (b.lastChatAt ?? 0) - (a.lastChatAt ?? 0) ||
       a.name.localeCompare(b.name),
   );
 }

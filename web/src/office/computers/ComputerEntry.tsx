@@ -51,7 +51,7 @@ export function ComputerButton({ agentId }: { agentId: string }) {
   return (
     <button type="button" className="hub-mic cmp-open" tabIndex={-1} aria-label={`Open computer (${word})`} onClick={() => computerUi.open(agentId, isChief(agentId))}>
       <ComputerGlyph />
-      Computer
+      <span>Computer</span>
       {asking && <span className="cmp-open-note">· Needs you</span>}
     </button>
   );

@@ -7,10 +7,10 @@
 // What moves is not here: the chess pieces, the darts in the board, the bowled ball and the pins
 // are drawn by the games (spec game-room-play). The rack balls are static and drawn here.
 
-import { type BufferGeometry, CircleGeometry, type Color, CylinderGeometry, LatheGeometry, Matrix4, Quaternion, RingGeometry, SphereGeometry, TorusGeometry, Vector2, Vector3 } from "three";
+import { BoxGeometry, type BufferGeometry, Color, CylinderGeometry, ExtrudeGeometry, LatheGeometry, Matrix4, Quaternion, Shape, SphereGeometry, TorusGeometry, Vector2, Vector3 } from "three";
 import { LANE, PIN_SPOTS } from "../../shared/net/games/bowling/lane";
 import type { Builder } from "./furnitureKit";
-import { BALL_RETURN, BOWLING, CHESS_TABLE, DARTBOARD, GAME_SCREENS } from "./furniture";
+import { ARCADE, BALL_RETURN, BOWLING, CHESS_TABLE, DARTBOARD, GAME_SCREENS, NEON_SIGN } from "./furniture";
 import { cube, flat, paint, slab, sweep } from "./kitParts";
 import type { Palette } from "./palette";
 import type { FurnitureType } from "./types";
@@ -112,61 +112,13 @@ function highTable(p: Palette, w: number, _d: number, h: number): BufferGeometry
 
 // --- Darts ------------------------------------------------------------------------------------
 
-/** Clockwise from the top, as on every board. */
-const DART_NUMBERS = [20, 1, 18, 4, 13, 6, 10, 15, 2, 17, 3, 19, 7, 16, 8, 11, 14, 9, 12, 5] as const;
-/** The regulation radii (metres): bull, outer bull, treble in and out, double in and out. */
-const R = { bull: 0.00635, outerBull: 0.0159, trebleIn: 0.099, trebleOut: 0.107, doubleIn: 0.162, doubleOut: DARTBOARD.double } as const;
-
 /**
- * A sisal dartboard: 20 segments in black and cream, the treble and double rings in red and
- * green, the bulls, a thin steel spider and a number ring, on a round walnut cabinet back. Hung by
- * its back face (local -z), the bull at `DARTBOARD.bullY`.
+ * The dartboard's surround: a round black foam ring the board (a model, see modelKit.ts) hangs in
+ * the middle of, catching wild darts. Hung by its back face (local -z), centred on the bull.
  */
 function dartboard(p: Palette, _w: number, d: number): BufferGeometry[] {
-  const y = DARTBOARD.bullY;
-  const face = DARTBOARD.face;
   const back = -d / 2;
-  const at = (g: BufferGeometry, z: number) => g.translate(0, y, z);
-  const out: BufferGeometry[] = [
-    // The cabinet back, and the board's black rim.
-    zCylinder(p.cabinet, 0.31, 0, y, back, back + 0.03, 40),
-    zCylinder(p.dartBlack, DARTBOARD.radius, 0, y, back + 0.03, face - 0.0005, 40),
-  ];
-  const seg = (Math.PI * 2) / 20;
-  DART_NUMBERS.forEach((_, i) => {
-    const start = Math.PI / 2 - i * seg - seg / 2;
-    const even = i % 2 === 0;
-    const single = even ? p.dartBlack : p.dartCream;
-    const ring = even ? p.dartRed : p.dartGreen;
-    const band = (r0: number, r1: number, c: Color) => out.push(paint(at(new RingGeometry(r0, r1, 3, 1, start, seg), face), c));
-    band(R.outerBull, R.trebleIn, single);
-    band(R.trebleIn, R.trebleOut, ring);
-    band(R.trebleOut, R.doubleIn, single);
-    band(R.doubleIn, R.doubleOut, ring);
-    // The spider's radial wire on this segment's edge, and the segment's number plate.
-    const a = start;
-    const len = R.doubleOut - R.outerBull;
-    const mid = R.outerBull + len / 2;
-    out.push(
-      slab(p.doorLeaf, [-len / 2, len / 2], [-0.0007, 0.0007], [0, 0.003])
-        .rotateZ(a)
-        .translate(Math.cos(a) * mid, y + Math.sin(a) * mid, face),
-    );
-    const c = a + seg / 2;
-    const rn = 0.2;
-    out.push(
-      slab(p.doorLeaf, [-0.011, 0.011], [-0.007, 0.007], [0, 0.002])
-        .rotateZ(c - Math.PI / 2)
-        .translate(Math.cos(c) * rn, y + Math.sin(c) * rn, face),
-    );
-  });
-  // The bulls, and the spider's round wires.
-  out.push(paint(at(new RingGeometry(R.bull, R.outerBull, 20, 1), face), p.dartGreen));
-  out.push(paint(at(new CircleGeometry(R.bull, 12), face + 0.0002), p.dartRed));
-  for (const r of [R.outerBull, R.trebleIn, R.trebleOut, R.doubleIn, R.doubleOut]) out.push(paint(at(new RingGeometry(r - 0.0007, r + 0.0007, 60, 1), face + 0.003), p.doorLeaf));
-  // The number ring: a thin steel band round the double ring's edge.
-  out.push(paint(at(new RingGeometry(0.183, 0.186, 60, 1), face + 0.002), p.doorLeaf));
-  return out;
+  return [zCylinder(p.dartBlack, DARTBOARD.surround, 0, DARTBOARD.bullY, back, back + DARTBOARD.surroundDepth, 48)];
 }
 
 /** The oche: a slim brushed steel strip set in the floor. */
@@ -180,106 +132,111 @@ const BOARD = LANE.width / 39;
 const boardX = (b: number): number => LANE.width / 2 - (b - 0.5) * BOARD;
 
 /**
- * The bowling lane, one piece from the front of the approach (+z) to the back of the pit (-z):
- * the matte maple approach with two rows of inlaid dots, the foul line and its light posts, the
- * gloss lane in 39 boards (maple heads, a pine middle, a maple pin deck with ten spot marks), the
- * guide dots and the seven arrows, rounded gutters, raised capping, kickbacks, the dark pit and
- * its black curtain, and the masking unit across the end, lit from below, with the pinsetter's
- * housing behind it.
+ * The bowling lanes, a pair in one piece from the front of the approach (+z) to the back of the
+ * pits (-z): one matte maple approach across both, with two rows of inlaid dots and the foul line;
+ * each lane gloss in 39 boards (maple heads, a pine middle, a maple pin deck with ten spot marks),
+ * its guide dots and seven arrows, black rounded gutters edged with a cyan LED strip, its pit with
+ * a black curtain; black capping each side and the wider division capping between the lanes, the
+ * kickbacks beside the pin decks with an LED line, one masking unit across both lane ends (its
+ * picture is a game screen, L26-MASK) lit from below, the pinsetter housing and the back wall.
  */
 function bowlingLane(p: Palette, w: number, d: number, h: number): BufferGeometry[] {
   const S = BOWLING.surfaceY;
   const front = d / 2;
   const foul = BOWLING.foulZ;
   const head = foul - LANE.length;
-  const deckFrom = head + 0.2;
+  const deckFrom = head + 0.9;
   const deckEnd = head - BOWLING.deck;
   const pitEnd = deckEnd - BOWLING.pit;
   const back = -d / 2;
   const lane = LANE.width / 2;
   const gutter = lane + LANE.gutter;
-  const cap = w / 2;
-  const heads = foul - 3.0;
+  const heads = foul - 4.57;
   const kick = head + 0.3;
   const mask = head - BOWLING.masking.behindHeadPin;
   const { y0: my0, y1: my1 } = BOWLING.masking;
+  const half = w / 2;
   const out: BufferGeometry[] = [];
 
-  // The approach: maple boards across the lane and the gutters, satin, a dark trim each side.
-  const nApproach = Math.round((2 * gutter) / BOARD);
-  const aw = (2 * gutter) / nApproach;
+  // The approach: maple boards across the pair, satin, with the foul line across it all.
+  const nApproach = Math.round(w / (BOARD * 2));
+  const aw = w / nApproach;
   for (let i = 0; i < nApproach; i++) {
-    const x0 = -gutter + i * aw;
+    const x0 = -half + i * aw;
     out.push(slab(board(p.laneMaple, i + 101, 0.07), [x0, x0 + aw], [0, S], [foul, front], "powder"));
   }
-  for (const s of [-1, 1]) out.push(slab(p.laneGutter, s < 0 ? [-cap, -gutter] : [gutter, cap], [0, S], [foul, front]));
-
-  // The lane: 39 boards in three runs (heads, pine, pin deck), under a clear gloss.
-  for (let b = 1; b <= 39; b++) {
-    const x = boardX(b);
-    const xs = [x - BOARD / 2, x + BOARD / 2] as const;
-    out.push(slab(board(p.laneMaple, b, 0.08), xs, [0, S], [heads, foul], "lacquer"));
-    out.push(slab(board(p.lanePine, b + 40, 0.09), xs, [0, S], [deckFrom, heads], "lacquer"));
-    out.push(slab(board(p.laneDeck, b + 80, 0.06), xs, [0, S], [deckEnd, deckFrom], "lacquer"));
-  }
-
-  // The fine seams between the boards, under the same finish (a hair proud, so they never fight it).
   const seam = (x: number, z0: number, z1: number, c: Color, surface: "lacquer" | "powder") =>
     out.push(flat(c, [[x - 0.0008, z0], [x + 0.0008, z0], [x + 0.0008, z1], [x - 0.0008, z1]], S + 0.0006, surface));
   const laneSeam = p.laneMaple.clone().multiplyScalar(0.7);
-  for (let b = 1; b < 39; b++) seam(LANE.width / 2 - b * BOARD, deckEnd, foul, laneSeam, "lacquer");
-  for (let i = 1; i < nApproach; i++) seam(-gutter + i * aw, foul + 0.006, front, laneSeam, "powder");
-
-  // Markings, a millimetre proud: the foul line, the dots, the arrows, the pin spots.
-  out.push(slab(p.laneMark, [-gutter, gutter], [0, S + 0.0015], [foul - 0.006, foul + 0.006]));
+  for (let i = 1; i < nApproach; i++) seam(-half + i * aw, foul + 0.006, front, laneSeam, "powder");
+  out.push(slab(p.laneMark, [-half, half], [0, S + 0.0015], [foul - 0.006, foul + 0.006]));
   const dot = (x: number, z: number, r = 0.011) => out.push(paint(new CylinderGeometry(r, r, 0.002, 8, 1).translate(x, S + 0.0005, z), p.laneMark));
-  const DOTS = [3, 5, 8, 11, 14, 20, 26, 29, 32, 35, 37];
-  for (const z of [foul + 2.3, foul + 3.4]) for (const b of DOTS) dot(boardX(b), z);
-  for (const b of [3, 5, 8, 11, 14, 26, 29, 32, 35, 37]) dot(boardX(b), foul - 2.0, 0.009);
-  // Seven arrows in a V, the middle one farthest down the lane.
-  for (const b of [5, 10, 15, 20, 25, 30, 35]) {
-    const dist = 4.5 - (Math.abs(b - 20) / 5) * 0.2;
-    const x = boardX(b);
-    const z = foul - dist;
-    out.push(flat(p.laneMark, [[x - 0.016, z + 0.08], [x + 0.016, z + 0.08], [x, z - 0.08]], S + 0.001));
-  }
-  for (const [x, y] of PIN_SPOTS) dot(x, foul - y, 0.019);
 
-  // Gutters: shallow rounded troughs in a dark composite, from the foul line into the pit.
-  const arc = (c: number) => Array.from({ length: 9 }, (_, k) => [c - (LANE.gutter / 2) * Math.cos((k * Math.PI) / 8), S - 0.026 * Math.sin((k * Math.PI) / 8)] as const);
-  for (const s of [-1, 1]) out.push(sweep(p.laneGutter, arc(s * (lane + LANE.gutter / 2)), deckEnd, foul));
-
-  // Capping along the lane, then the kickbacks beside the pin deck and the pit.
-  for (const s of [-1, 1]) {
-    const xs = (s < 0 ? [-cap, -gutter] : [gutter, cap]) as [number, number];
-    out.push(cube(p.metal, xs, [0, S + 0.045], [kick, foul]));
-    out.push(cube(p.cabinet, xs, [0, my0], [back, kick]));
-    // The foul-light posts on the capping at the foul line.
-    out.push(slab(p.monitor, xs, [S + 0.045, 0.16], [foul - 0.05, foul + 0.05]));
-  }
-
-  // The pit: a dark floor, the black curtain in pleats, the back wall.
-  out.push(slab(p.panelDark, [-gutter, gutter], [0, 0.004], [pitEnd, deckEnd]));
-  const pleats = 14;
-  const pw = (2 * gutter) / pleats;
-  for (let i = 0; i < pleats; i++) {
-    const x0 = -gutter + i * pw;
-    const z0 = pitEnd + (i % 2 ? 0.015 : 0);
-    out.push(slab(p.curtain, [x0, x0 + pw], [0.004, my0], [z0, z0 + 0.025], "fabric"));
-  }
-  out.push(slab(p.monitor, [-cap, cap], [0, h], [back, pitEnd]));
-
-  // The masking unit: a charcoal panel across the lane end with a quiet band of brand colours,
-  // a light strip under its front edge (it lights the deck), and the pinsetter's housing behind.
-  out.push(cube(p.panelDark, [-cap, cap], [my0, my1], [mask - 0.06, mask]));
-  out.push(slab(p.ballLilac, [-cap + 0.05, cap - 0.05], [my1 - 0.14, my1 - 0.1], [mask, mask + 0.003]));
-  out.push(slab(p.ballBlue, [-cap + 0.05, cap - 0.05], [my1 - 0.17, my1 - 0.16], [mask, mask + 0.003]));
-  [p.ballPurple, p.ballBlue, p.ballLime, p.ballYellow, p.ballLilac].forEach((c, i) => {
-    const x = cap - 0.12 - (4 - i) * 0.07;
-    out.push(slab(c, [x - 0.025, x + 0.025], [my0 + 0.08, my0 + 0.13], [mask, mask + 0.003]));
+  BOWLING.lanes.forEach((cx, k) => {
+    const bx = (b: number) => cx + boardX(b);
+    // The lane: 39 boards in three runs (heads, pine, pin deck), under a clear gloss.
+    for (let b = 1; b <= 39; b++) {
+      const x = bx(b);
+      const xs = [x - BOARD / 2, x + BOARD / 2] as const;
+      out.push(slab(board(p.laneMaple, b + k * 200, 0.08), xs, [0, S], [heads, foul], "lacquer"));
+      out.push(slab(board(p.lanePine, b + 40 + k * 200, 0.09), xs, [0, S], [deckFrom, heads], "lacquer"));
+      out.push(slab(board(p.laneDeck, b + 80 + k * 200, 0.06), xs, [0, S], [deckEnd, deckFrom], "lacquer"));
+    }
+    for (let b = 1; b < 39; b++) seam(cx + lane - b * BOARD, deckEnd, foul, laneSeam, "lacquer");
+    // Markings: the approach dots, the guide dots, seven arrows in a V, the pin spots.
+    const DOTS = [3, 5, 8, 11, 14, 20, 26, 29, 32, 35, 37];
+    for (const z of [foul + 2.3, foul + 3.7]) for (const b of DOTS) dot(bx(b), z);
+    for (const b of [3, 5, 8, 11, 14, 26, 29, 32, 35, 37]) dot(bx(b), foul - 2.13, 0.009);
+    for (const b of [5, 10, 15, 20, 25, 30, 35]) {
+      const dist = 4.88 - (Math.abs(b - 20) / 5) * 0.3;
+      const x = bx(b);
+      const z = foul - dist;
+      out.push(flat(p.laneMark, [[x - 0.016, z + 0.09], [x + 0.016, z + 0.09], [x, z - 0.09]], S + 0.001));
+    }
+    for (const [x, y] of PIN_SPOTS) dot(cx + x, foul - y, 0.019);
+    // Gutters: rounded troughs in black composite, from the foul line into the pit, a cyan LED
+    // strip along each outer lip.
+    const arc = (c: number) => Array.from({ length: 9 }, (_, i) => [c - (LANE.gutter / 2) * Math.cos((i * Math.PI) / 8), S - 0.026 * Math.sin((i * Math.PI) / 8)] as const);
+    for (const s of [-1, 1]) {
+      out.push(sweep(p.laneGutter, arc(cx + s * (lane + LANE.gutter / 2)), deckEnd, foul));
+      const lip = cx + s * gutter;
+      out.push(slab(p.neon, [lip - 0.006, lip + 0.006], [S, S + 0.05], [deckEnd, foul]));
+    }
+    // The pit: a dark floor and the black curtain in pleats.
+    out.push(slab(p.panelDark, [cx - gutter, cx + gutter], [0, 0.004], [pitEnd, deckEnd]));
+    const pleats = 14;
+    const pw = (2 * gutter) / pleats;
+    for (let i = 0; i < pleats; i++) {
+      const x0 = cx - gutter + i * pw;
+      const z0 = pitEnd + (i % 2 ? 0.015 : 0);
+      out.push(slab(p.curtain, [x0, x0 + pw], [0.004, my0], [z0, z0 + 0.025], "fabric"));
+    }
   });
-  out.push(slab(p.lamp, [-gutter, gutter], [my0 - 0.015, my0], [mask - 0.05, mask + 0.01]));
-  out.push(slab(p.monitor, [-cap, cap], [my0 + 0.02, h], [pitEnd, mask - 0.06]));
+
+  // Capping: black, a little raised, outside each pair edge and between the lanes (wider), from the
+  // foul line to the kickbacks; then the kickbacks up to the masking unit, an LED line along each.
+  const cappings: [number, number][] = [
+    [-half, -half + BOWLING.capping],
+    [-BOWLING.division / 2, BOWLING.division / 2],
+    [half - BOWLING.capping, half],
+  ];
+  for (const xs of cappings) {
+    out.push(cube(p.metal, xs, [0, S + 0.05], [kick, foul]));
+    out.push(cube(p.panelDark, xs, [0, my0], [back, kick]));
+    const mid = (xs[0] + xs[1]) / 2;
+    out.push(slab(p.neon, [mid - 0.008, mid + 0.008], [my0 - 0.12, my0 - 0.1], [mask, kick + 0.002]));
+    // The foul-light posts on the capping at the foul line.
+    out.push(slab(p.monitor, [mid - 0.04, mid + 0.04], [S + 0.05, 0.16], [foul - 0.05, foul + 0.05]));
+  }
+
+  // The back wall behind the pits.
+  out.push(slab(p.monitor, [-half, half], [0, h], [back, pitEnd]));
+  // The masking unit across both lane ends (its picture is drawn on its face), a light strip under
+  // its front edge (it lights the decks), and the pinsetter housing behind it up to the top.
+  out.push(cube(p.panelDark, [-half, half], [my0, my1], [mask - 0.08, mask]));
+  out.push(slab(p.lamp, [-half + 0.04, half - 0.04], [my0 - 0.02, my0], [mask - 0.06, mask + 0.01]));
+  out.push(slab(p.neon, [-half, half], [my1, my1 + 0.02], [mask - 0.02, mask + 0.004]));
+  out.push(slab(p.monitor, [-half, half], [my0 + 0.02, h], [pitEnd, mask - 0.08]));
   return out;
 }
 
@@ -287,7 +244,7 @@ function bowlingLane(p: Palette, w: number, d: number, h: number): BufferGeometr
 function ballReturn(p: Palette, w: number, d: number, h: number): BufferGeometry[] {
   const z0 = -d / 2;
   const z1 = d / 2;
-  const top = BALL_RETURN.trackY;
+  const top = BALL_RETURN.ballY + 0.13;
   const hood = z0 + 0.25;
   const out: BufferGeometry[] = [
     slab(p.metal, [-w / 2 + 0.03, w / 2 - 0.03], [0, 0.06], [z0 + 0.04, z1 - 0.04]),
@@ -336,6 +293,237 @@ function ballRack(p: Palette, w: number, d: number): BufferGeometry[] {
   return out;
 }
 
+// --- Games for fun ----------------------------------------------------------------------------
+
+
+/**
+ * An upright arcade cabinet facing +z: purple lacquered side panels cut to the classic profile, a
+ * black body, a control panel with a joystick and six buttons, the screen (dark until its game is
+ * drawn on it, see GameScreens.tsx) and the lit marquee over it, an LED line along the kick plate.
+ */
+function arcade(p: Palette, w: number, _d: number, h: number): BufferGeometry[] {
+  const t = 0.028;
+  const shape = new Shape(ARCADE.profile.map(([z, y]) => new Vector2(z, y)));
+  const side = (x: number) => {
+    const g = new ExtrudeGeometry(shape, { depth: t, bevelEnabled: false, curveSegments: 1 });
+    // The shape is drawn in (x = z, y): turn it so its x runs along +z, its depth along x.
+    return paint(g.rotateY(-Math.PI / 2).translate(x + t, 0, 0), p.ballPurple);
+  };
+  const inner = w / 2 - t;
+  const out: BufferGeometry[] = [side(-w / 2), side(w / 2 - t)];
+  // The body between the panels: lower cabinet, the back, the top, the bezel round the screen.
+  out.push(cube(p.monitor, [-inner, inner], [0.02, 0.84], [-0.44, 0.27]));
+  out.push(slab(p.monitor, [-inner, inner], [0.84, h - 0.01], [-0.45, -0.4]));
+  out.push(slab(p.monitor, [-inner, inner], [h - 0.03, h - 0.01], [-0.45, 0.2]));
+  out.push(slab(p.neon, [-inner, inner], [0.05, 0.07], [0.28, 0.285]));
+  // The control panel, tilted toward the player.
+  const panel = slab(p.monitor, [-inner, inner], [-0.02, 0.02], [-0.12, 0.12]).rotateX(0.2).translate(0, 0.95, 0.32);
+  out.push(panel);
+  out.push(paint(new CylinderGeometry(0.008, 0.008, 0.07, 6, 1).translate(-0.16, 1.0, 0.33), p.metal));
+  out.push(paint(new SphereGeometry(0.022, 10, 8).translate(-0.16, 1.04, 0.33), p.dartRed));
+  const buttons = [p.ballBlue, p.ballYellow, p.ballLime, p.ballBlue, p.ballYellow, p.ballLime];
+  buttons.forEach((c, i) => {
+    const x = 0.02 + (i % 3) * 0.07;
+    const z = 0.36 - Math.floor(i / 3) * 0.07;
+    out.push(paint(new CylinderGeometry(0.014, 0.014, 0.02, 10, 1).translate(x, 0.99 - (0.36 - z) * 0.2, z), c));
+  });
+  // The screen's frame: a dark glass panel along the slope, the picture drawn just in front of it.
+  const [b0, b1] = [ARCADE.screen.bottom, ARCADE.screen.top];
+  const len = Math.hypot(b1[0] - b0[0], b1[1] - b0[1]) + 0.06;
+  const tilt = Math.atan2(b0[0] - b1[0], b1[1] - b0[1]);
+  out.push(slab(p.screenOff, [-inner, inner], [-len / 2, len / 2], [-0.03, -0.004]).rotateX(-tilt).translate(0, (b0[1] + b1[1]) / 2, (b0[0] + b1[0]) / 2));
+  // The marquee box: lit from inside, its picture on its face.
+  const m = ARCADE.marquee;
+  out.push(slab(p.lamp, [-inner, inner], [m.cy - m.h / 2 - 0.02, m.cy + m.h / 2 + 0.02], [m.z - 0.02, m.z - 0.002]));
+  return out;
+}
+
+/** The pool table's playing bed and pockets (the balls are racked on it). */
+export const POOL = { bed: { w: 1.27, d: 2.54 }, y: 0.79, ball: 0.0286 } as const;
+
+/**
+ * An 8 ft pool table, long along z: green cloth bed with cushions, walnut rails with brass sights,
+ * six black pockets, a walnut body on six square legs; fifteen balls racked at the foot, the cue
+ * ball at the head and a cue lying across the head rail.
+ */
+function poolTable(p: Palette, w: number, d: number): BufferGeometry[] {
+  // The rails' top: the balls on the bed stand a little above it.
+  const h = POOL.y + 0.035;
+  const bx = POOL.bed.w / 2;
+  const bz = POOL.bed.d / 2;
+  const y = POOL.y;
+  const rail = 0.1;
+  const out: BufferGeometry[] = [
+    // The body and the bed.
+    cube(p.cabinet, [-w / 2 + 0.04, w / 2 - 0.04], [0.55, y - 0.01], [-d / 2 + 0.04, d / 2 - 0.04]),
+    slab(p.felt, [-bx, bx], [y - 0.02, y], [-bz, bz]),
+  ];
+  // Rails round the bed, cushions inside them.
+  out.push(cube(p.cabinet, [-w / 2, -bx], [y - 0.06, h], [-d / 2, d / 2]));
+  out.push(cube(p.cabinet, [bx, w / 2], [y - 0.06, h], [-d / 2, d / 2]));
+  out.push(cube(p.cabinet, [-bx, bx], [y - 0.06, h], [-d / 2, -bz]));
+  out.push(cube(p.cabinet, [-bx, bx], [y - 0.06, h], [bz, d / 2]));
+  const c = 0.045;
+  out.push(slab(p.felt, [-bx, -bx + c], [y, h - 0.005], [-bz + 0.08, -0.07]), slab(p.felt, [-bx, -bx + c], [y, h - 0.005], [0.07, bz - 0.08]));
+  out.push(slab(p.felt, [bx - c, bx], [y, h - 0.005], [-bz + 0.08, -0.07]), slab(p.felt, [bx - c, bx], [y, h - 0.005], [0.07, bz - 0.08]));
+  out.push(slab(p.felt, [-bx + 0.08, bx - 0.08], [y, h - 0.005], [-bz, -bz + c]), slab(p.felt, [-bx + 0.08, bx - 0.08], [y, h - 0.005], [bz - c, bz]));
+  // Pockets: black cups at the corners and the middle of each long side.
+  for (const [x, z] of [[-bx, -bz], [bx, -bz], [-bx, 0], [bx, 0], [-bx, bz], [bx, bz]] as const)
+    out.push(paint(new CylinderGeometry(0.065, 0.06, 0.08, 14, 1).translate(x, h - 0.035, z), p.curtain));
+  // Sights on the rails.
+  for (const z of [-0.95, -0.32, 0.32, 0.95]) for (const s of [-1, 1]) out.push(slab(p.liftTrim, [s * (bx + rail / 2) - 0.008, s * (bx + rail / 2) + 0.008], [h, h + 0.002], [z - 0.008, z + 0.008]));
+  // Six legs.
+  for (const s of [-1, 1]) for (const z of [-d / 2 + 0.2, 0, d / 2 - 0.2]) out.push(cube(p.cabinet, [s * (w / 2 - 0.18) - 0.07, s * (w / 2 - 0.18) + 0.07], [0, 0.56], [z - 0.07, z + 0.07]));
+  // The rack at the foot: five rows, the 8 in the middle; the cue ball at the head.
+  const colours = ["#f2c230", "#2a5bd7", "#d8342c", "#6b2fa0", "#ef7d22", "#1f8a4c", "#7a1f2b", "#111114", "#f2c230", "#2a5bd7", "#d8342c", "#6b2fa0", "#ef7d22", "#1f8a4c", "#7a1f2b"].map((h) => new Color(h));
+  const order = [0, 9, 3, 10, 7, 12, 4, 13, 1, 5, 11, 6, 14, 2, 8];
+  const r = POOL.ball;
+  let n = 0;
+  for (let row = 0; row < 5; row++)
+    for (let i = 0; i <= row; i++) {
+      const x = (i - row / 2) * 2 * r * 1.01;
+      const z = -0.635 - row * r * Math.sqrt(3) * 1.01;
+      out.push(paint(new SphereGeometry(r, 10, 8).translate(x, y + r, z), colours[order[n++]], "lacquer"));
+    }
+  out.push(paint(new SphereGeometry(r, 10, 8).translate(0.05, y + r, 0.64), new Color("#f4f1e8"), "lacquer"));
+  // The cue, across the head end.
+  out.push(paint(new CylinderGeometry(0.0065, 0.014, 1.45, 8, 1).rotateZ(Math.PI / 2).rotateY(0.25).translate(-0.02, y + 0.016, 0.95), p.wood));
+  return out;
+}
+
+/**
+ * A foosball table, long along z: a black cabinet on four legs, green field with white lines and
+ * a goal at each end, eight steel rods across it with black handles, and the little players
+ * (red and blue, 1-2-5-3 a side) hanging from them.
+ */
+function foosball(p: Palette, w: number, _d: number, h: number): BufferGeometry[] {
+  const cx = 0.36;
+  const cz = 0.62;
+  const field = 0.66;
+  const t = 0.03;
+  const out: BufferGeometry[] = [
+    cube(p.monitor, [-cx, cx], [0.58, field], [-cz, cz]),
+    slab(p.felt, [-cx + t, cx - t], [field, field + 0.004], [-cz + t, cz - t]),
+    slab(p.counter, [-cx + t, cx - t], [field + 0.004, field + 0.006], [-0.003, 0.003], "lacquer"),
+    // Walls round the field.
+    cube(p.monitor, [-cx, -cx + t], [field, h], [-cz, cz]),
+    cube(p.monitor, [cx - t, cx], [field, h], [-cz, cz]),
+    cube(p.monitor, [-cx + t, cx - t], [field, h], [-cz, -cz + t]),
+    cube(p.monitor, [-cx + t, cx - t], [field, h], [cz - t, cz]),
+  ];
+  // Goals: dark mouths in the end walls.
+  for (const s of [-1, 1]) out.push(slab(p.curtain, [-0.1, 0.1], [field + 0.005, field + 0.08], [s * (cz - t) - 0.002, s * (cz - t) + 0.002]));
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) out.push(cube(p.monitor, [sx * (cx - 0.08) - 0.04, sx * (cx - 0.08) + 0.04], [0, 0.58], [sz * (cz - 0.08) - 0.04, sz * (cz - 0.08) + 0.04]));
+  const red = new Color("#c8282e");
+  const blue = new Color("#2457c9");
+  // Rods from one goal to the other: [count, team (0 red keeps the -z goal)].
+  const rods: [number, 0 | 1][] = [[1, 0], [2, 0], [3, 1], [5, 0], [5, 1], [3, 0], [2, 1], [1, 1]];
+  const rodY = h - 0.07;
+  rods.forEach(([count, team], i) => {
+    const z = -cz + 0.1 + (i * (2 * cz - 0.2)) / (rods.length - 1);
+    out.push(paint(new CylinderGeometry(0.008, 0.008, w - 0.12, 8, 1).rotateZ(Math.PI / 2).translate(0, rodY, z), p.doorLeaf));
+    // The handle on the team's own side.
+    const hx = (team === 0 ? -1 : 1) * (w / 2 - 0.05);
+    out.push(paint(new CylinderGeometry(0.018, 0.018, 0.1, 10, 1).rotateZ(Math.PI / 2).translate(hx, rodY, z), p.monitor));
+    const shirt = team === 0 ? red : blue;
+    const shorts = shirt.clone().multiplyScalar(0.45);
+    for (let k = 0; k < count; k++) {
+      const x = (k - (count - 1) / 2) * ((2 * cx - 0.12) / Math.max(count, 2));
+      // A little player on the rod: head above it, shirt round it, legs down to the field.
+      out.push(paint(new SphereGeometry(0.013, 8, 6).translate(x, rodY + 0.026, z), new Color("#e8c9a8"), "lacquer"));
+      out.push(paint(new BoxGeometry(0.032, 0.06, 0.02).translate(x, rodY - 0.01, z), shirt, "lacquer"));
+      out.push(paint(new BoxGeometry(0.024, rodY - 0.04 - (field + 0.012), 0.016).translate(x, (rodY - 0.04 + field + 0.012) / 2, z), shorts, "lacquer"));
+    }
+  });
+  return out;
+}
+
+/**
+ * A table tennis table, long along z: a satin blue top with white edge and centre lines, the net
+ * on its posts across the middle, two folding steel frames on castors, and a bat at each end.
+ */
+function pingPong(p: Palette, _w: number, d: number): BufferGeometry[] {
+  const w = 1.525;
+  const top = 0.76;
+  const blue = new Color("#1f4f86");
+  const white = new Color("#f2f1ec");
+  const out: BufferGeometry[] = [slab(blue, [-w / 2, w / 2], [top - 0.025, top], [-d / 2, d / 2], "powder")];
+  const line = (x0: number, x1: number, z0: number, z1: number) => out.push(slab(white, [x0, x1], [top, top + 0.001], [z0, z1], "powder"));
+  line(-w / 2, -w / 2 + 0.02, -d / 2, d / 2);
+  line(w / 2 - 0.02, w / 2, -d / 2, d / 2);
+  line(-w / 2, w / 2, -d / 2, -d / 2 + 0.02);
+  line(-w / 2, w / 2, d / 2 - 0.02, d / 2);
+  line(-0.0015, 0.0015, -d / 2, d / 2);
+  // The net: a dark mesh band with a white tape on top, on two clamp posts just outside the sides.
+  out.push(slab(p.monitor, [-w / 2 - 0.15, w / 2 + 0.15], [top, top + 0.15], [-0.003, 0.003]));
+  out.push(slab(white, [-w / 2 - 0.15, w / 2 + 0.15], [top + 0.135, top + 0.15], [-0.004, 0.004], "powder"));
+  for (const s of [-1, 1]) out.push(cube(p.metal, [s * (w / 2 + 0.15) - 0.02, s * (w / 2 + 0.15) + 0.02], [top - 0.04, top + 0.155], [-0.02, 0.02]));
+  // Two steel frames under the halves, and castors.
+  for (const z of [-0.7, 0.7]) {
+    for (const s of [-1, 1]) out.push(cube(p.metal, [s * 0.55 - 0.025, s * 0.55 + 0.025], [0.06, top - 0.025], [z - 0.025, z + 0.025]));
+    out.push(cube(p.metal, [-0.55, 0.55], [0.3, 0.35], [z - 0.02, z + 0.02]));
+    for (const s of [-1, 1]) out.push(paint(new CylinderGeometry(0.03, 0.03, 0.03, 10, 1).rotateZ(Math.PI / 2).translate(s * 0.55, 0.03, z), p.monitor));
+  }
+  // A bat at each end: a red blade on a light wooden handle.
+  for (const s of [-1, 1]) {
+    const z = s * (d / 2 - 0.25);
+    out.push(paint(new CylinderGeometry(0.075, 0.075, 0.008, 16, 1).scale(1, 1, 1.1).translate(s * 0.35, top + 0.004, z), p.dartRed));
+    out.push(slab(p.wood, [s * 0.35 - 0.014, s * 0.35 + 0.014], [top + 0.001, top + 0.02], [z + s * 0.07, z + s * 0.17]));
+  }
+  return out;
+}
+
+/**
+ * An air hockey table, long along z: a black body with a cyan LED line under the rails, a white
+ * playing field with the red centre line and blue face-off circles, a goal slot at each end, two
+ * mallets (red and blue) and the puck.
+ */
+function airHockey(p: Palette, w: number, d: number, h0: number): BufferGeometry[] {
+  // The rails' top; the mallets' knobs stand a little above it.
+  const h = h0 - 0.03;
+  const field = h - 0.05;
+  const rail = 0.07;
+  const white = new Color("#f4f5f7");
+  const red = new Color("#d22b33");
+  const blue = new Color("#2b63d6");
+  const out: BufferGeometry[] = [
+    cube(p.monitor, [-w / 2 + 0.04, w / 2 - 0.04], [0.12, field - 0.01], [-d / 2 + 0.04, d / 2 - 0.04]),
+    slab(white, [-w / 2 + rail, w / 2 - rail], [field - 0.01, field], [-d / 2 + rail, d / 2 - rail], "lacquer"),
+    slab(red, [-w / 2 + rail, w / 2 - rail], [field, field + 0.001], [-0.01, 0.01], "lacquer"),
+  ];
+  for (const s of [-1, 1]) out.push(slab(blue, [-w / 2 + rail, w / 2 - rail], [field, field + 0.001], [s * d * 0.25 - 0.006, s * d * 0.25 + 0.006], "lacquer"));
+  out.push(paint(new CylinderGeometry(0.16, 0.16, 0.001, 32, 1, true).translate(0, field + 0.0006, 0), red, "lacquer"));
+  // Rails round the field, an LED line under them, the goal slots.
+  out.push(cube(p.monitor, [-w / 2, -w / 2 + rail], [field - 0.06, h], [-d / 2, d / 2]));
+  out.push(cube(p.monitor, [w / 2 - rail, w / 2], [field - 0.06, h], [-d / 2, d / 2]));
+  for (const s of [-1, 1]) {
+    out.push(cube(p.monitor, [-w / 2 + rail, -0.15], [field - 0.06, h], s < 0 ? [-d / 2, -d / 2 + rail] : [d / 2 - rail, d / 2]));
+    out.push(cube(p.monitor, [0.15, w / 2 - rail], [field - 0.06, h], s < 0 ? [-d / 2, -d / 2 + rail] : [d / 2 - rail, d / 2]));
+    out.push(slab(p.curtain, [-0.15, 0.15], [field - 0.05, field + 0.002], s < 0 ? [-d / 2 + 0.005, -d / 2 + rail] : [d / 2 - rail, d / 2 - 0.005]));
+  }
+  out.push(slab(p.neon, [-w / 2, w / 2], [field - 0.075, field - 0.065], [-d / 2, d / 2]));
+  // Legs.
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) out.push(cube(p.monitor, [sx * (w / 2 - 0.15) - 0.05, sx * (w / 2 - 0.15) + 0.05], [0, 0.12], [sz * (d / 2 - 0.2) - 0.05, sz * (d / 2 - 0.2) + 0.05]));
+  // Mallets and the puck.
+  for (const [z, c] of [[-0.62, red], [0.62, blue]] as const) {
+    out.push(paint(new CylinderGeometry(0.048, 0.05, 0.022, 18, 1).translate(0.08, field + 0.011, z), c, "lacquer"));
+    out.push(paint(new CylinderGeometry(0.018, 0.022, 0.05, 12, 1).translate(0.08, field + 0.047, z), c, "lacquer"));
+  }
+  out.push(paint(new CylinderGeometry(0.032, 0.032, 0.006, 16, 1).translate(-0.12, field + 0.003, 0.2), p.monitor));
+  return out;
+}
+
+/** The neon sign's backing: a dark acrylic panel on two steel rods from the ceiling (the lit lettering is drawn on both faces). */
+function neonSign(p: Palette, _w: number, _d: number, h: number): BufferGeometry[] {
+  const s = NEON_SIGN;
+  const top = s.cy + s.h / 2;
+  return [
+    cube(p.monitor, [-s.w / 2 - 0.03, s.w / 2 + 0.03], [s.cy - s.h / 2 - 0.03, top + 0.03], [-s.t / 2, s.t / 2]),
+    ...[-1, 1].map((k) => paint(new CylinderGeometry(0.006, 0.006, h - top - 0.03, 6, 1).translate(k * s.w * 0.38, (top + 0.03 + h) / 2, 0), p.doorLeaf)),
+    ...[-1, 1].map((k) => paint(new CylinderGeometry(0.03, 0.03, 0.012, 12, 1).translate(k * s.w * 0.38, h - 0.006, 0), p.metal)),
+  ];
+}
+
 // --- Screens ----------------------------------------------------------------------------------
 
 /** A screen face (dark until a game draws on it) in a slim black bezel, at `cy`, its face at `face`. */
@@ -358,21 +546,21 @@ function overheadScreen(p: Palette, _w: number, _d: number, h: number): BufferGe
   const topY = s.cy + s.h / 2 + 0.02;
   return [
     ...screenFace(p, s, 0.02, 0.07),
-    slab(p.metal, [-0.42, 0.42], [topY, topY + 0.03], [-0.03, 0.01]),
-    ...[-0.36, 0.36].map((x) => paint(new CylinderGeometry(0.008, 0.008, h - topY - 0.03, 6, 1).translate(x, (topY + 0.03 + h) / 2, -0.01), p.doorLeaf)),
-    ...[-0.36, 0.36].map((x) => paint(new CylinderGeometry(0.03, 0.03, 0.01, 12, 1).translate(x, h - 0.005, -0.01), p.metal)),
+    slab(p.metal, [-0.6, 0.6], [topY, topY + 0.03], [-0.03, 0.01]),
+    ...[-0.52, 0.52].map((x) => paint(new CylinderGeometry(0.008, 0.008, h - topY - 0.03, 6, 1).translate(x, (topY + 0.03 + h) / 2, -0.01), p.doorLeaf)),
+    ...[-0.52, 0.52].map((x) => paint(new CylinderGeometry(0.03, 0.03, 0.01, 12, 1).translate(x, h - 0.005, -0.01), p.metal)),
   ];
 }
 
 /**
- * The drawing corner's screen: a big 16:9 panel in a thin black edge on a free-standing white
- * panel (like the Meeting floor's S4), on a black plinth, a slim oak ledge under the picture.
+ * The drawing corner's screen: a big 16:9 panel in a thin black edge on a free-standing black
+ * panel, on a black plinth, a slim oak ledge under the picture.
  */
 function screenStand(p: Palette, w: number, d: number, h: number): BufferGeometry[] {
   const s = GAME_SCREENS.stand;
   return [
     cube(p.metal, [-w / 2 + 0.1, w / 2 - 0.1], [0, 0.08], [-d / 2, d / 2]),
-    cube(p.counter, [-w / 2, w / 2], [0.08, h], [-0.06, 0.06]),
+    cube(p.monitor, [-w / 2, w / 2], [0.08, h], [-0.06, 0.06]),
     ...screenFace(p, s, 0.012, s.face - 0.06),
     cube(p.deskTop, [-0.7, 0.7], [s.cy - s.h / 2 - 0.08, s.cy - s.h / 2 - 0.05], [0.06, 0.15]),
   ];
@@ -381,7 +569,25 @@ function screenStand(p: Palette, w: number, d: number, h: number): BufferGeometr
 /** The Game Room's kit pieces. */
 export type GameRoomPiece = Extract<
   FurnitureType,
-  "chessTable" | "floorLamp" | "barStool" | "highTable" | "oche" | "dartboard" | "bowlingLane" | "ballReturn" | "ballRack" | "screenStand" | "gameScreen" | "scoreScreen" | "overheadScreen"
+  | "chessTable"
+  | "floorLamp"
+  | "barStool"
+  | "highTable"
+  | "oche"
+  | "dartboard"
+  | "bowlingLane"
+  | "ballReturn"
+  | "ballRack"
+  | "screenStand"
+  | "gameScreen"
+  | "scoreScreen"
+  | "overheadScreen"
+  | "arcade"
+  | "poolTable"
+  | "foosball"
+  | "pingPong"
+  | "airHockey"
+  | "neonSign"
 >;
 
 export const GAME_ROOM_BUILDERS: Record<GameRoomPiece, Builder> = {
@@ -398,4 +604,10 @@ export const GAME_ROOM_BUILDERS: Record<GameRoomPiece, Builder> = {
   gameScreen: wallScreen(GAME_SCREENS.game),
   scoreScreen: wallScreen(GAME_SCREENS.score),
   overheadScreen,
+  arcade,
+  poolTable,
+  foosball,
+  pingPong,
+  airHockey,
+  neonSign,
 };

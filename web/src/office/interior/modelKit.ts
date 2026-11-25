@@ -10,7 +10,7 @@ import { type ArtName, LANDSCAPE_PHOTOS, PORTRAIT_PHOTOS } from "./artPhotos";
 import { lookKey } from "./building";
 import { Box3, BufferGeometry, Color, Float32BufferAttribute, Matrix4, type Material, type Mesh, type MeshPhysicalMaterial, type MeshStandardMaterial, type Object3D, type Texture, Vector3 } from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
-import { FURNITURE_SIZE } from "./furniture";
+import { DARTBOARD, FURNITURE_SIZE } from "./furniture";
 import { interiorTexture } from "./interiorTextures";
 import { MONITOR_BASE_Y } from "./furnitureKit";
 import { paletteFor } from "./palette";
@@ -134,6 +134,18 @@ export const MODEL_SPECS: Partial<Record<FurnitureType, ModelSpec>> = {
     },
   },
   roundCoffeeTable: { file: "coffee_table_round", fit: "box" },
+  // The Game Room's realistic pieces, from Sketchfab downloads (see scripts/agents/convert_game_room.py):
+  // the dartboard (its face repainted to regulation by paint_dartboard.mjs) in the kit's black
+  // surround, and the ball return with its rack of balls.
+  dartboard: {
+    file: "dartboard",
+    fit: "width",
+    size: { w: 2 * DARTBOARD.radius },
+    mount: "wall",
+    keepKit: true,
+    copies: [{ x: 0, z: -FURNITURE_SIZE.dartboard.d / 2 + DARTBOARD.surroundDepth, y: DARTBOARD.bullY - DARTBOARD.radius }],
+  },
+  ballReturn: { file: "ball_return", fit: "box" },
   planter: {
     file: "plant_calathea",
     fit: "height",

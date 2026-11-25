@@ -24,6 +24,7 @@ import type {
   HarnessSetupPatch,
   HarnessStatus,
   NewAgent,
+  Profile,
   Transcript,
 } from "./types";
 
@@ -74,6 +75,17 @@ export function createAgentStore() {
     }
   };
 
+  const loadProfile = async (): Promise<Profile | null> => {
+    if (!info) return null;
+    try {
+      const profile = await api<Profile>(info, "GET", "/settings/profile");
+      set({ ...state, profile });
+      return profile;
+    } catch {
+      return null;
+    }
+  };
+
   const loadFolders = async (): Promise<FolderSettings | null> => {
     if (!info) return null;
     try {
@@ -107,6 +119,7 @@ export function createAgentStore() {
         void loadFolders();
         void loadSetup();
         void loadAnswers();
+        void loadProfile();
         // Conversations already on screen may have missed events while the socket was down.
         for (const [id, c] of Object.entries(state.conversations)) if (c.loaded) loadConversation(id, true);
       },
@@ -167,6 +180,16 @@ export function createAgentStore() {
       set({ ...state, answers });
       return answers;
     },
+    /** The owner's profile, told to every agent. */
+    loadProfile,
+    saveProfile: async (patch: Partial<Profile>): Promise<Profile> => {
+      if (state.profile) set({ ...state, profile: { ...state.profile, ...patch } });
+      const profile = await api<Profile>(need(), "PUT", "/settings/profile", patch);
+      set({ ...state, profile });
+      return profile;
+    },
+    /** Any other call to the backend, for screens that need one (the office setup's hires). */
+    request: <T>(method: string, path: string, body?: unknown): Promise<T> => api<T>(need(), method, path, body),
     loadAccount: () => api<HarnessAccount>(need(), "GET", "/settings/harness/account"),
     setDefaultFolder: async (folder: string): Promise<FolderSettings> => {
       const folders = await api<FolderSettings>(need(), "PUT", "/settings/folders", { defaultFolder: folder });

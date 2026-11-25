@@ -7,11 +7,12 @@ import { inFlow } from "../../../shared/design/style";
 import type { DesignNode, Effect, FrameNode, LineNode, Paint, Radius, Stroke, TextNode } from "../../../shared/design/types";
 import type { Controller } from "../controller";
 import type { ExportFormat } from "../designApi";
+import { union } from "../geom";
 import { mergeKey } from "../history";
 import { useCtl, useEditor } from "../store";
 import { ColorPicker, PaintEditor, paintCss } from "./ColorPicker";
 import { IconButton, NumberField, Section, Segmented, Select, useDismiss } from "./fields";
-import { Icon, TYPE_ICON } from "./icons";
+import { FigmaLogo, Icon, layerKind, TYPE_ICON } from "./icons";
 
 type AnyNode = DesignNode & Record<string, unknown>;
 
@@ -30,11 +31,23 @@ export function Inspector() {
   const selection = useEditor((s) => s.selection);
   const doc = useEditor((s) => s.doc);
   const readOnly = useEditor((s) => s.readOnly);
+  const tool = useEditor((s) => s.tool);
+  // Places and sizes that layout decides (hug, fill, auto layout) are read from the canvas, which
+  // is drawn in the same commit as this panel: read them again once it is, or they lag a change.
+  const [, remeasure] = useState(0);
+  const measured = useRef("");
+  useLayoutEffect(() => {
+    const key = selection.map((id) => Object.values(ctl.boxOf(id)).join(",")).join(";");
+    if (key === measured.current) return;
+    measured.current = key;
+    remeasure((n) => n + 1);
+  });
   const nodes = selection.map((id) => doc.nodes[id]).filter(Boolean);
   if (!nodes.length) return <PageInspector />;
   return (
     <div className="de-inspector" data-readonly={readOnly || undefined}>
       <Header nodes={nodes} />
+      {tool === "scale" && !readOnly && <ScaleSection nodes={nodes} />}
       {nodes.every((n) => n.type === "frame" && !doc.nodes[n.parent]) && <FrameSection nodes={nodes as FrameNode[]} />}
       <PositionSection nodes={nodes} />
       {nodes.every((n) => n.type === "frame") && <LayoutSection nodes={nodes as FrameNode[]} />}
@@ -54,8 +67,8 @@ export function Inspector() {
 function Header({ nodes }: { nodes: DesignNode[] }) {
   const one = nodes.length === 1 ? nodes[0] : null;
   return (
-    <div className="de-insp-head">
-      <Icon name={one ? TYPE_ICON[one.type] : "layers"} />
+    <div className="de-insp-head" data-kind={one ? layerKind(one) : undefined}>
+      <Icon name={one ? TYPE_ICON[one.type] : "layers"} className="de-kind-icon" />
       <span className="de-insp-title">{one ? one.name : `${nodes.length} layers`}</span>
       {one && <span className="de-quiet">{TYPE_WORD[one.type]}</span>}
     </div>
@@ -63,6 +76,52 @@ function Header({ nodes }: { nodes: DesignNode[] }) {
 }
 
 const TYPE_WORD: Record<DesignNode["type"], string> = { frame: "Frame", group: "Group", rect: "Rectangle", ellipse: "Ellipse", line: "Line", text: "Text", image: "Picture", vector: "Vector" };
+
+// --- Scale (the K tool) --------------------------------------------------------------------------
+
+const ANCHOR_WORD = [
+  ["Top left", "Top", "Top right"],
+  ["Left", "Centre", "Right"],
+  ["Bottom left", "Bottom", "Bottom right"],
+];
+
+/**
+ * With the Scale tool: scale the selection by a percentage or to a width or height, from a
+ * chosen point. Everything inside scales with it, as dragging a handle with the tool does.
+ */
+function ScaleSection({ nodes }: { nodes: DesignNode[] }) {
+  const ctl = useCtl();
+  const [anchor, setAnchor] = useState({ x: 0, y: 0 });
+  const ids = nodes.map((n) => n.id);
+  const box = ids.length === 1 ? ctl.boxOf(ids[0]) : union(ids.map((id) => ctl.worldBox(id)));
+  const line = nodes.every((n) => n.type === "line");
+  const round = (v: number) => Math.round(v * 100) / 100;
+  const go = (k: number) => ctl.scaleSelection(k, anchor);
+  return (
+    <Section title="Scale">
+      <div className="de-al">
+        <div className="de-al-left">
+          <div className="de-al-grid" role="grid" aria-label="Scale from" data-anchor="">
+            {[0, 0.5, 1].map((gy, row) =>
+              [0, 0.5, 1].map((gx, col) => (
+                <button key={`${gx}${gy}`} type="button" className="de-al-cell" aria-pressed={anchor.x === gx && anchor.y === gy} title={`Scale from ${ANCHOR_WORD[row][col].toLowerCase()}`} onClick={() => setAnchor({ x: gx, y: gy })}>
+                  <i />
+                </button>
+              )),
+            )}
+          </div>
+        </div>
+        <div className="de-al-right">
+          <NumberField label={<Icon name="scale" size={13} />} title="Scale by (type 50 for half, 200 for double)" value={100} suffix="%" min={1} max={10000} scrubbable={false} onChange={(v) => go(v / 100)} />
+          <div className="de-grid2">
+            <NumberField label="W" title="Scale to this width" value={round(box.w)} min={0.01} onChange={(v) => box.w && go(v / box.w)} />
+            <NumberField label="H" title={line ? "A line has no height" : "Scale to this height"} value={line ? 0 : round(box.h)} min={0.01} disabled={line || !box.h} onChange={(v) => box.h && go(v / box.h)} />
+          </div>
+        </div>
+      </div>
+    </Section>
+  );
+}
 
 // --- Frame ---------------------------------------------------------------------------------------
 
@@ -92,16 +151,24 @@ function PositionSection({ nodes }: { nodes: DesignNode[] }) {
   const same = (k: "x" | "y") => (boxes.every((b) => b[k] === boxes[0][k]) ? Math.round(boxes[0][k] * 100) / 100 : null);
   const rotation = common(nodes, (n) => n.rotation);
   const canTurn = nodes.every((n) => n.type !== "group");
+  // What the align buttons can move: layers placed by X and Y; one layer aligns in its frame,
+  // several to each other.
+  const free = nodes.filter((n) => !inFlow(n, doc.nodes[n.parent]));
+  const alignWhy =
+    free.length === 0 ? "Placed by auto layout; change the alignment on its frame" : free.length === 1 && !doc.nodes[free[0].parent] ? "Select two or more layers, or a layer inside a frame" : null;
   const align = (edge: Parameters<Controller["align"]>[0]) => () => ctl.align(edge);
+  const alignButton = (icon: string, title: string, edge: Parameters<Controller["align"]>[0]) => (
+    <IconButton icon={icon} title={alignWhy ? `${title}: ${alignWhy}` : title} disabled={!!alignWhy} onClick={align(edge)} />
+  );
   return (
     <Section title="Position">
       <div className="de-align-row">
-        <IconButton icon="alignLeft" title="Align left" onClick={align("left")} />
-        <IconButton icon="alignHCenter" title="Align centres horizontally" onClick={align("hcenter")} />
-        <IconButton icon="alignRight" title="Align right" onClick={align("right")} />
-        <IconButton icon="alignTop" title="Align top" onClick={align("top")} />
-        <IconButton icon="alignVCenter" title="Align centres vertically" onClick={align("vcenter")} />
-        <IconButton icon="alignBottom" title="Align bottom" onClick={align("bottom")} />
+        {alignButton("alignLeft", "Align left", "left")}
+        {alignButton("alignHCenter", "Align centres horizontally", "hcenter")}
+        {alignButton("alignRight", "Align right", "right")}
+        {alignButton("alignTop", "Align top", "top")}
+        {alignButton("alignVCenter", "Align centres vertically", "vcenter")}
+        {alignButton("alignBottom", "Align bottom", "bottom")}
         {nodes.length >= 3 && (
           <>
             <IconButton icon="distH" title="Space evenly across" onClick={() => ctl.distribute("h")} />
@@ -234,6 +301,7 @@ function LayoutSection({ nodes }: { nodes: FrameNode[] }) {
             </div>
           )}
           <button type="button" className="de-textbtn" onClick={() => setSplit(!four)}>
+            <Icon name={four ? "link" : "split"} size={13} />
             {four ? "Link opposite sides" : "Each side"}
           </button>
         </div>
@@ -633,7 +701,7 @@ function ImageSection({ nodes }: { nodes: DesignNode[] }) {
           onChange={(v) => ctl.updateSelection({ fit: v })}
         />
         <button type="button" className="de-btn" onClick={() => file.current?.click()}>
-          Replace
+          <Icon name="image" /> Replace
         </button>
       </div>
       <input
@@ -847,7 +915,7 @@ function ExportSection({ label, ctl }: { label: string; ctl: Controller }) {
         <Icon name="download" /> <span className="de-ellipsis">Export {label}</span>
       </button>
       <button type="button" className="de-btn is-full" title="Puts SVG on the clipboard; Cmd+V in Figma makes editable layers" onClick={() => void ctl.copySvg()}>
-        <Icon name="copy" /> Copy for Figma
+        <FigmaLogo /> Copy for Figma
       </button>
     </Section>
   );
@@ -876,7 +944,7 @@ function PageInspector() {
   return (
     <div className="de-inspector">
       <div className="de-insp-head">
-        <Icon name="page" />
+        <Icon name="page" className="de-kind-icon" />
         <span className="de-insp-title" title={page.name}>
           {page.name}
         </span>
@@ -933,13 +1001,13 @@ function PageInspector() {
       </Section>
       <Section title="Export">
         <button type="button" className="de-btn is-full" onClick={() => void ctl.copySvg()} title="The first frame as SVG on the clipboard, for Figma" disabled={!frames.length}>
-          <Icon name="copy" /> Copy first frame for Figma
+          <FigmaLogo /> Copy first frame for Figma
         </button>
         <button type="button" className="de-btn is-full" onClick={() => void ctl.exportAs("png", 2)} disabled={!frames.length}>
           <Icon name="image" /> First frame as PNG
         </button>
         <button type="button" className="de-btn is-full" onClick={() => void ctl.exportAs("json")}>
-          <Icon name="download" /> Design file (JSON)
+          <Icon name="braces" /> Design file (JSON)
         </button>
       </Section>
     </div>

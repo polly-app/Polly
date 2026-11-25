@@ -13,7 +13,7 @@ from typing import Any
 from . import jobs, motion, notes, registry, rules, studio
 from .design.tools import TOOLS as _DESIGN_TOOLS
 from .engine.refusal import Refusal
-from .models import ITEM_KINDS, Format, Item, wire
+from .models import MADE_KINDS, Format, Item, wire
 from .service import DepartmentService, KitError, NotFound
 from .tool_table import Run, Tool, _schema
 
@@ -23,9 +23,8 @@ _STR = {"type": "string"}
 _INT = {"type": "integer", "minimum": 1}
 _NUM = {"type": "number", "minimum": 0}
 _BOOL = {"type": "boolean"}
-_KIND = {"type": "string", "enum": list(ITEM_KINDS)}
+_KIND = {"type": "string", "enum": list(MADE_KINDS)}
 _MOMENTS = {"type": "array", "items": {"type": "number", "minimum": 0}, "minItems": 1, "maxItems": 8}
-_STEPS = {"type": "array", "items": {"type": "object"}, "minItems": 1, "maxItems": 200}
 
 
 
@@ -155,15 +154,10 @@ async def _stills(svc: DepartmentService, agent_id: str, args: dict) -> dict:
 async def _render(svc: DepartmentService, agent_id: str, args: dict) -> dict:
     _, item = studio.own_item(svc, agent_id, str(args["item_id"]))
     studio.being_made(svc, item)
-    await studio.render(svc, item, pdf=bool(args.get("pdf")), help_text=str(args.get("help") or ""), by=agent_id)
+    await studio.render(svc, item, pdf=bool(args.get("pdf")), by=agent_id)
     row = _item_row(svc, item)
     row["note"] = "On the canvas for review."
     return row
-
-
-async def _play_test(svc: DepartmentService, agent_id: str, args: dict) -> dict:
-    _, item = studio.own_item(svc, agent_id, str(args["item_id"]))
-    return await studio.play_test(svc, item, args["steps"])
 
 
 async def _voice_over(svc: DepartmentService, agent_id: str, args: dict) -> dict:
@@ -172,7 +166,6 @@ async def _voice_over(svc: DepartmentService, agent_id: str, args: dict) -> dict
         agent_id,
         str(args["text"]),
         item_id=str(args.get("item_id") or ""),
-        job_id=str(args.get("job_id") or ""),
         voice=str(args.get("voice") or ""),
     )
 
@@ -281,7 +274,7 @@ TOOLS: dict[str, Tool] = {
             "send_job",
             "lead",
             "Send a job to a department by name (for example \"Media Studio\"): a brief and a "
-            "count, and optionally the kind of work (poster, video, clip, audio, game) and its "
+            "count, and optionally the kind of work (poster, video, clip or design) and its "
             "size and length. Returns a job id. The user may have to say yes first. You are told "
             "when it is done, with the approved files' paths.",
             _schema(
@@ -358,7 +351,7 @@ TOOLS: dict[str, Tool] = {
         Tool(
             "new_composition",
             "resident",
-            "Start a result for a job as a composition (kind video, clip, poster or game) from the "
+            "Start a result for a job as a composition (kind video, clip or poster) from the "
             "studio's template. Format is a name (Square, Story, Landscape) or WIDTHxHEIGHT; "
             "seconds is the length of a video or clip. Returns the item_id, its folder and its "
             "page to write.",
@@ -385,28 +378,18 @@ TOOLS: dict[str, Tool] = {
         Tool(
             "render",
             "resident",
-            "Render the result: checks, the render (mp4 and webm for video, png for a poster and "
-            "pdf when asked, the playable page for a game), file checks and the render report. "
-            "It lands on the canvas for review. A game needs help: short controls help.",
-            _schema(["item_id"], item_id=_STR, pdf=_BOOL, help=_STR),
+            "Render the result: checks, the render (mp4 and webm for a video or clip, png for a "
+            "poster and pdf when asked), file checks and the render report. It lands on the "
+            "canvas for review.",
+            _schema(["item_id"], item_id=_STR, pdf=_BOOL),
             _render,
-        ),
-        Tool(
-            "play_test",
-            "resident",
-            "Play a game without a screen: steps of {\"press\": key, \"ms\": hold}, "
-            "{\"click\": [x, y]} (0 to 1), {\"type\": text}, {\"wait\": ms}, {\"seek\": "
-            "seconds} and {\"snap\": name}. Returns the snapshots and any errors.",
-            _schema(["item_id", "steps"], item_id=_STR, steps=_STEPS),
-            _play_test,
         ),
         Tool(
             "voice_over",
             "resident",
-            "Speech from text. With item_id of a video or clip being made: a voice file in its "
-            "folder to use in the composition. With job_id (or item_id of an audio result being "
-            "remade): an audio result for review.",
-            _schema(["text"], text=_STR, item_id=_STR, job_id=_STR, voice=_STR),
+            "A voice-over for a video or clip being made (its item_id): a voice file in its "
+            "folder to use in the composition. Returns the file, its length and loudness.",
+            _schema(["text", "item_id"], text=_STR, item_id=_STR, voice=_STR),
             _voice_over,
         ),
         Tool(
@@ -420,21 +403,22 @@ TOOLS: dict[str, Tool] = {
         Tool(
             "audio_check",
             "resident",
-            "Loudness (in LUFS and plain words) and beats of a result's sound.",
+            "Loudness (in LUFS and plain words) and beats of a video's or clip's sound (its "
+            "render, else its newest voice-over).",
             _schema(["item_id"], item_id=_STR),
             _audio_check,
         ),
         Tool(
             "make_music",
             "resident",
-            "Make a music track. Not set up yet: it says so.",
+            "Make a music bed for a video. Not set up yet: it says so.",
             _schema([], brief=_STR, seconds=_NUM),
             _make_music,
         ),
         Tool(
             "sound_effect",
             "resident",
-            "Make a sound effect. Not set up yet: it says so.",
+            "Make a sound effect for a video. Not set up yet: it says so.",
             _schema([], brief=_STR),
             _sound_effect,
         ),

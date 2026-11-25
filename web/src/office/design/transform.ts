@@ -47,9 +47,11 @@ export function resizeBox(start: Box, rotation: number, handle: Handle, from: Po
   if (mods.shift && start.w > 0 && start.h > 0) {
     const ratio = start.w / start.h;
     if (hx && hy) {
-      // Corners follow whichever side changed more, relatively.
-      if (Math.abs(w / start.w) >= Math.abs(h / start.h)) h = w / ratio;
-      else w = h * ratio;
+      // Corners follow the pointer along the box's diagonal, so a wide, short box (a line of
+      // type) does not jump when the pointer drifts a little up or down.
+      const k = (w * start.w + h * start.h) / (start.w * start.w + start.h * start.h);
+      w = start.w * k;
+      h = start.h * k;
     } else if (hx) h = w / ratio;
     else if (hy) w = h * ratio;
   }
@@ -170,6 +172,16 @@ export function scaledProps(n: DesignNode, s: number): Record<string, unknown> {
   }
   if (n.type === "frame" && (n.layout.gap || n.layout.padding.some((p) => p))) set.layout = { gap: k2(n.layout.gap * s), padding: n.layout.padding.map((p) => k2(p * s)) };
   return set;
+}
+
+/**
+ * A scaled layer that fills its auto-layout parent gets a fixed size on that side, or its box
+ * would stay as wide as the parent while everything in it shrinks. Hug sides stay: they follow
+ * the scaled contents.
+ */
+export function fillToFixed(n: DesignNode): { sizing?: DesignNode["sizing"] } {
+  if (n.sizing.h !== "fill" && n.sizing.v !== "fill") return {};
+  return { sizing: { h: n.sizing.h === "fill" ? "fixed" : n.sizing.h, v: n.sizing.v === "fill" ? "fixed" : n.sizing.v } };
 }
 
 /** Ops that scale everything inside a layer by `s` about its top-left (its own place untouched). */

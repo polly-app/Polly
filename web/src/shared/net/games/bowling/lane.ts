@@ -2,18 +2,18 @@
 // line, + to the bowler's right), y down the lane from the foul line (metres). Pure numbers, read
 // by the shared roll and by the Game Room floor (interior/gameRoom.ts), which places the frame.
 //
-// The lane is two thirds of a real one (18.29 m) so the roll stays short and fits on Plate_1; the
-// width, gutters, pins and ball are regulation.
+// Regulation throughout: 60 ft (18.29 m) from the foul line to the head pin, the width, gutters,
+// pins and ball, and a 15 ft approach (the Game Room is on the HQ's widest plate, Plate_0).
 
 export const LANE = {
-  /** Foul line to the head pin's centre. */
-  length: 12,
+  /** Foul line to the head pin's centre (60 ft). */
+  length: 18.29,
   /** Lane surface between the gutters. */
   width: 1.05,
   /** Each gutter's width. */
   gutter: 0.24,
-  /** The approach in front of the foul line. */
-  approach: 4,
+  /** The approach in front of the foul line (15 ft). */
+  approach: 4.57,
   /** Centre to centre between neighbouring pins (12 in). */
   pinSpacing: 0.3048,
   pinHeight: 0.38,

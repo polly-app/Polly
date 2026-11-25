@@ -813,3 +813,67 @@ def test_materialize_keeps_real_ids_and_leaves_bad_ones_for_apply_to_refuse() ->
     real, ids = ops.materialize(taken, [{"op": "create", "parent": "page-1", "node": {"type": "rect"}}], ops.sequential_ids())
     assert real[0]["node"]["id"] == "n2"
     assert ops.materialize(doc, "not a list") == ("not a list", {})
+
+
+def test_designs_are_archived_restored_and_deleted_for_good(tmp_path) -> None:
+    svc, events = make(tmp_path)
+    app = FastAPI()
+    app.include_router(kit_routes.make_router(svc, lambda: None, lambda s: None))
+
+    with TestClient(app) as client:
+        dept = client.post("/departments", json={"kindId": "ui-studio", "plotId": "plot-north"}).json()
+        svc.residents.offline = set(dept["residentIds"])
+        job = client.post(f"/departments/{dept['id']}/jobs", json={"brief": "Checkout, iOS", "count": 2}).json()
+        for _ in range(100):
+            items = client.get(f"/departments/{dept['id']}/items").json()
+            if len(items) == 2 and all(i["state"] == "review" for i in items):
+                break
+            asyncio.run(asyncio.sleep(0.02))
+        first, second = (i["id"] for i in items)
+        assert all(i["archivedAt"] is None for i in items)
+        folder = svc.folder_of(svc.department(dept["id"]))
+        assert (folder / "items" / first / "design.json").is_file()
+        made = client.post(f"/designs/{first}/comments", json={"pageId": "page-1", "x": 1, "y": 1, "text": "Tighter"})
+        assert made.status_code == 200
+        # Sent back with nobody free: version 2 fails, and the result has two versions.
+        v2 = client.post(f"/items/{first}/comment", json={"text": "More contrast"}).json()["id"]
+        assert svc.item(v2).state == "failed"
+
+        # Something still being made is not archived.
+        svc.item(second).state = "making"
+        refused = client.post(f"/items/{second}/archive")
+        assert refused.status_code == 400 and "still being made" in refused.json()["detail"]
+        svc.item(second).state = "review"
+        assert any(a["id"].endswith(job["id"]) for a in svc.pending())
+
+        # Archiving the result archives every version and takes it out of Needs you.
+        assert client.post(f"/items/{v2}/archive").status_code == 200
+        assert svc.item(first).archivedAt is not None and svc.item(v2).archivedAt == svc.item(first).archivedAt
+        assert {e["item"]["id"] for e in events if e["type"] == "item.state" and e["item"]["archivedAt"]} >= {first, v2}
+        assert client.post(f"/items/{second}/archive").status_code == 200
+        assert not any(a["id"].endswith(job["id"]) for a in svc.pending())
+        # Restore puts it back.
+        assert client.post(f"/items/{second}/unarchive").json()["archivedAt"] is None
+        assert any(a["id"].endswith(job["id"]) for a in svc.pending())
+
+        # Only archived work is deleted.
+        assert client.delete(f"/items/{second}").status_code == 400
+        gone = client.delete(f"/items/{first}")
+        assert gone.status_code == 200, gone.text
+        assert set(gone.json()["removed"]) == {first, v2}
+        assert first not in svc.store.items and v2 not in svc.store.items
+        assert not (folder / "items" / first).exists() and not (folder / "items" / v2).exists()
+        assert client.get(f"/designs/{first}/comments").status_code == 404
+        assert not any(c.itemId in (first, v2) for c in svc.design_comments.all.values())
+        assert {e["itemId"] for e in events if e["type"] == "item.removed"} == {first, v2}
+        # The job no longer waits for the deleted result.
+        assert svc.job(job["id"]).count == 1 and svc.job(job["id"]).status == "review"
+        assert client.get(f"/departments/{dept['id']}/items").json()[0]["id"] == second
+
+        # Deleting its last result cancels the job.
+        client.post(f"/items/{second}/archive")
+        assert client.delete(f"/items/{second}").status_code == 200
+        assert svc.job(job["id"]).status == "cancelled"
+        assert not any(a["id"].endswith(job["id"]) for a in svc.pending())
+        assert client.delete(f"/items/{second}").status_code == 404
+        assert client.post("/items/item-nope/archive").status_code == 404

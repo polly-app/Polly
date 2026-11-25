@@ -44,7 +44,7 @@ def _report(svc: "DepartmentService", item: Item) -> dict:
 
 
 def _picture(data_url: str) -> bytes | None:
-    """A PNG or JPEG sent as a data URL (the game editor's screenshot)."""
+    """A PNG or JPEG sent as a data URL (the editor's screenshot of the page)."""
     head, _, body = data_url.partition(",")
     if head not in ("data:image/png;base64", "data:image/jpeg;base64"):
         return None

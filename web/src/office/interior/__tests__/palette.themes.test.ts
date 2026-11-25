@@ -17,7 +17,7 @@ const ROLE_SET: Record<SurfaceRole, true> = {
   accentMeeting: true, accentKitchen: true, accentLobby: true, screenOff: true,
   chessLight: true, chessDark: true, dartBlack: true, dartCream: true, dartRed: true, dartGreen: true,
   laneMaple: true, lanePine: true, laneDeck: true, laneMark: true, laneGutter: true, curtain: true,
-  ballPurple: true, ballBlue: true, ballLime: true, ballYellow: true, ballLilac: true,
+  ballPurple: true, ballBlue: true, ballLime: true, ballYellow: true, ballLilac: true, neon: true,
 };
 const ROLES = Object.keys(ROLE_SET) as SurfaceRole[];
 const SHELL: SurfaceRole[] = ["floor", "wall", "ceiling", "core"];

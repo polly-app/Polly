@@ -3,9 +3,9 @@
 import { useSyncExternalStore } from "react";
 
 export type HubTab = "home" | "people" | "needs" | "chief" | "map" | "teams" | "spaces" | "market" | "settings" | "meetings";
-/** In key order: 1 to 9, then 0 (Meetings, spec meetings). The sidebar lists Settings at its foot. */
-export const HUB_TABS: readonly HubTab[] = ["home", "people", "needs", "chief", "map", "teams", "spaces", "market", "settings", "meetings"];
-/** The number key of a tab: "1" to "9", and "0" for the tenth. */
+/** The sidebar's tabs in key order, from 1. The sidebar lists Settings at its foot. */
+export const HUB_TABS: readonly HubTab[] = ["home", "people", "needs", "chief", "map", "market", "settings", "meetings"];
+/** The number key of a tab: "1" upward, and "0" for a tenth. */
 export const tabKey = (tab: HubTab): string => String((HUB_TABS.indexOf(tab) + 1) % 10);
 export const TAB_LABEL: Record<HubTab, string> = {
   home: "Home",

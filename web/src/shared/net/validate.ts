@@ -9,6 +9,7 @@ import {
   type HelloMsg,
   type Look,
   MAX_MESSAGE_BYTES,
+  OWNER_KEY,
   NAME_MAX,
   PEER_ANIMS,
   type PeerAnim,
@@ -18,6 +19,7 @@ import {
   type Space,
 } from "./protocol";
 import { parseVoiceClient, parseVoiceServer } from "./voice";
+import { parseCode } from "./codes";
 
 /** Positions further out than this (metres, any axis) are clamped: the island is ~640 m across. */
 export const WORLD_LIMIT = 1000;
@@ -25,7 +27,7 @@ const BUILDING_ID = /^[a-z0-9][a-z0-9_-]{0,31}$/;
 const AVATAR_ID = /^[A-Za-z0-9_]{1,48}$/;
 const PEER_ID = /^[A-Za-z0-9_-]{1,40}$/;
 const RESUME = /^[A-Za-z0-9_-]{16,64}$/;
-const ERROR_CODES: readonly ErrorCode[] = ["full", "no-office", "bad-version", "bad-hello", "too-big", "too-fast", "replaced"];
+const ERROR_CODES: readonly ErrorCode[] = ["full", "no-office", "bad-version", "bad-hello", "too-big", "too-fast", "replaced", "removed", "moved", "link-limit"];
 const MAX_LEVEL = 99;
 const MAX_SEQ = Number.MAX_SAFE_INTEGER;
 
@@ -115,7 +117,7 @@ function cleanPeer(v: unknown): Peer | null {
   if (!name || !look) return null;
   const s = v.s === null ? null : cleanState(v.s);
   if (v.s !== null && !s) return null;
-  return { id: v.id, name, look, s };
+  return v.owner === true ? { id: v.id, name, look, s, owner: true } : { id: v.id, name, look, s };
 }
 
 function parseJson(raw: unknown): Obj | null {
@@ -139,8 +141,11 @@ export function parseClientMessage(raw: unknown): ClientMessage | null {
     if (!name || !look) return null;
     const hello: HelloMsg = { t: "hello", v: Math.floor(m.v), name, look };
     if (typeof m.resume === "string" && RESUME.test(m.resume)) hello.resume = m.resume;
+    if (typeof m.owner === "string" && OWNER_KEY.test(m.owner)) hello.owner = m.owner;
     return hello;
   }
+  if (m.t === "remove") return typeof m.id === "string" && PEER_ID.test(m.id) ? { t: "remove", id: m.id } : null;
+  if (m.t === "new-link") return { t: "new-link" };
   if (m.t === "state") {
     const s = cleanState(m.s);
     return s ? { t: "state", s } : null;
@@ -163,7 +168,11 @@ export function parseServerMessage(raw: unknown): ServerMessage | null {
     case "welcome": {
       if (typeof m.selfId !== "string" || typeof m.resume !== "string" || !isNum(m.serverTime) || !Array.isArray(m.peers)) return null;
       const peers = m.peers.map(cleanPeer).filter((p): p is Peer => p !== null);
-      return { t: "welcome", selfId: m.selfId, resume: m.resume, peers, serverTime: m.serverTime };
+      return { t: "welcome", selfId: m.selfId, resume: m.resume, peers, serverTime: m.serverTime, ...(m.owner === true ? { owner: true as const } : {}) };
+    }
+    case "moved": {
+      const code = typeof m.code === "string" ? parseCode(m.code) : null;
+      return code && code === m.code ? { t: "moved", code } : null;
     }
     case "joined": {
       const peer = cleanPeer(m.peer);

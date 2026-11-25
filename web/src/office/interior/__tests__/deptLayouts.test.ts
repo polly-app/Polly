@@ -1,13 +1,14 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { LOTS } from "../../world/city";
 import { departmentBuilding, towerHasInterior, type Building } from "../building";
-import { DEFAULT_STUDIO_FURNITURE, lobbyDoor, STUDIO_DESKS, studioScreen } from "../deptLayouts";
+import { DEFAULT_STUDIO_FURNITURE, lobbyDoor, STUDIO_DESKS, studioPosterScreen, studioScreen } from "../deptLayouts";
 import { insideOctagon, rectContains, rectInsideOctagon, rectsOverlap } from "../geom";
 import { interiorStore } from "../interiorStore";
 import { isWalkableIn } from "../interiorWalkable";
 import { layoutFor } from "../layouts";
 import { liftFrame, centreOf } from "../liftFrame";
 import { findPath } from "../nav";
+import { ringLow } from "../RingPendants";
 import { clearHeight } from "../shell";
 
 const buildings: Building[] = LOTS.slice(1)
@@ -69,9 +70,47 @@ describe("department tower layouts", () => {
             expect(s.y - s.h / 2).toBeGreaterThan(0.2);
             expect(insideOctagon(s.x, s.z + s.w / 2, 0, plate)).toBe(true);
             expect(findPath(layout, from, [s.x + 3.0, s.z + 3.0]), `${where}: in front of the screen`).not.toBeNull();
+            // A studio's height: a loft's, in every tower, the screen with wall to spare over it.
+            expect(clearHeight(level), `${where}: ceiling`).toBeGreaterThan(4.4);
+            expect(clearHeight(level) - (s.y + s.h / 2), `${where}: wall over the screen`).toBeGreaterThan(0.5);
+            // The posters screen: the review wall's screen's size, on its own full-height wall in
+            // front of the front glass, facing the lift, level with the review wall's screen, clear
+            // of the furniture and walked up to from the lift.
+            const p = studioPosterScreen(b, level)!;
+            expect(p.w / p.h).toBeCloseTo(16 / 9);
+            expect(p.w).toBeCloseTo(s.w);
+            expect(p.yaw).toBeCloseTo(Math.PI);
+            expect(p.h).toBeCloseTo(s.h);
+            expect(p.y).toBeCloseTo(s.y);
+            expect(p.z - lift.liftLobby.z1, `${where}: posters wall across the floor from the lift`).toBeGreaterThan(8);
+            const walls = layout.features!.filter((f) => f.finish === "accentLobby");
+            const pw = walls.find((f) => f.rect.x0 < 0 && f.rect.x1 > 0 && f.rect.z0 > p.z);
+            expect(pw, `${where}: the posters wall`).toBeDefined();
+            expect(pw!.rect.z0 - p.z).toBeLessThan(0.1);
+            expect(pw!.rect.x1 - pw!.rect.x0).toBeGreaterThan(p.w + 0.3);
+            expect(pw!.y1, `${where}: posters wall full height`).toBeCloseTo(clearHeight(level));
+            // The ring over the shared table hangs clear over the screen's top, never across it.
+            expect(ringLow(clearHeight(level)), `${where}: ring over the posters screen`).toBeGreaterThan(p.y + p.h / 2);
+            expect(rectInsideOctagon(pw!.rect, 0.1, plate)).toBe(true);
+            for (const piece of solid) expect(rectsOverlap(piece.footprint!, { x0: pw!.rect.x0 - 0.6, z0: pw!.rect.z0 - 0.6, x1: pw!.rect.x1 + 0.6, z1: pw!.rect.z1 + 0.6 }), `${where}: ${piece.type} by the posters wall`).toBe(false);
+            const front = p.z - 1.6;
+            expect(isWalkableIn(layout, 0, front), `${where}: in front of the posters screen`).toBe(true);
+            expect(findPath(layout, from, [0, front]), `${where}: walk to the posters screen`).not.toBeNull();
           }
         }
       }
     });
   }
+
+  it("leaves the posters wall out of the UI Studio's floors", () => {
+    const base = buildings[0];
+    const media: Building = { ...base, id: `${base.id}:media`, look: { key: "media", palette: {}, halloween: {}, furniture: DEFAULT_STUDIO_FURNITURE, wall: "media" } };
+    const designs: Building = { ...base, id: `${base.id}:designs`, look: { ...media.look!, key: "designs", wall: "designs" } };
+    expect(studioPosterScreen(media, 1)).not.toBeNull();
+    expect(studioPosterScreen(designs, 1)).toBeNull();
+    interiorStore.setBuilding(media);
+    const withPosters = layoutFor(1, 1000).features!.length;
+    interiorStore.setBuilding(designs);
+    expect(layoutFor(1, 1000).features!.length).toBe(withPosters - 2);
+  });
 });

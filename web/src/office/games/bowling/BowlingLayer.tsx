@@ -54,11 +54,14 @@ function placePin(mesh: InstancedMesh, i: number, floor: number, pose: ReturnTyp
   mesh.setMatrixAt(i, m4.compose(v, q, one));
 }
 
-/** Pins standing on their spots from a mask. */
-function rack(mesh: InstancedMesh, floor: number, standing: number, lift = 0) {
-  PIN_SPOTS.forEach(([x, y], i) => placePin(mesh, i, floor, standing & (1 << i) ? pinPose(x, y, 0, 0, 1, room().bowling, lift) : null));
+/** Pins standing on their spots from a mask (on lane 1, or on the lane given). */
+function rack(mesh: InstancedMesh, floor: number, standing: number, lift = 0, lane = room().bowling) {
+  PIN_SPOTS.forEach(([x, y], i) => placePin(mesh, i, floor, standing & (1 << i) ? pinPose(x, y, 0, 0, 1, lane, lift) : null));
   mesh.instanceMatrix.needsUpdate = true;
 }
+
+/** Lane 2, beside the lane games use: it stands racked. */
+const otherLane = () => ({ ...room().bowling, foul: room().bowling.other });
 
 /** The ball's lane (x, y, roll) at `t` seconds into a roll, between frames. */
 function ballAt(r: RollResult, t: number): [number, number, number] {
@@ -329,6 +332,7 @@ export function BowlingLayer({ view, me, floor }: LayerProps) {
   return (
     <group>
       <instancedMesh ref={pins} args={[geo.pin, mats.pin, 10]} castShadow frustumCulled={false} onUpdate={(m) => rack(m, floor, standing)} />
+      <instancedMesh args={[geo.pin, mats.pin, 10]} castShadow frustumCulled={false} onUpdate={(m) => rack(m, floor, FULL_RACK, 0, otherLane())} />
       <group ref={ball} visible={false}>
         <mesh geometry={geo.ball} material={mats.rolled} castShadow />
         <mesh geometry={geo.holes} material={mats.holes} />

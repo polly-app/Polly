@@ -265,8 +265,8 @@ def _text_css(node: dict) -> Css:
 
 
 def text_color(node: dict) -> dict | None:
-    """A text node's colour: its first visible solid fill, or None."""
-    return next((p for p in node.get("fills", []) if p["visible"] and p["type"] == "solid"), None)
+    """A text node's colour: its top visible solid fill (the last in the list), or None."""
+    return next((p for p in reversed(node.get("fills", [])) if p["visible"] and p["type"] == "solid"), None)
 
 
 def style_attr(css: Css) -> str:

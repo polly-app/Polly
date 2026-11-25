@@ -40,6 +40,9 @@ export const SCANNED: Record<FloorFinish, Scan> = {
   terrazzo: { name: "terrazzo_white", tile: 0.8, roughness: 1.2, env: 0.7, ext: "webp", color: [0.74, 0.74, 0.74], halloween: 0.3 },
   // Polished concrete: about 0.3 (map mean 0.54), lifted to a light warm grey.
   concrete: { name: "concrete_polished", tile: 2.4, roughness: 0.55, env: 0.75, ext: "webp", color: [2.1, 2.1, 2.1], halloween: 0.5 },
+  // The Game Room's carpet (generated, scripts/textures): deep slate cut pile, fully matte, with a
+  // sparse confetti in the brand's colours.
+  carpet: { name: "carpet_game", tile: 3.2, roughness: 1, env: 0.12, ext: "webp", color: [0.95, 0.95, 0.95], halloween: 0.45 },
 };
 
 const materials = new Map<string, MeshStandardMaterial>();

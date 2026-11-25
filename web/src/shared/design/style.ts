@@ -204,7 +204,8 @@ function textCss(node: TextNode): Css {
   if (node.letterSpacing) css["letter-spacing"] = px(node.letterSpacing);
   if (node.decoration !== "none") css["text-decoration"] = node.decoration === "strike" ? "line-through" : "underline";
   if (node.case !== "none") css["text-transform"] = node.case === "upper" ? "uppercase" : node.case === "lower" ? "lowercase" : "capitalize";
-  const fill = node.fills.find((p) => p.visible && p.type === "solid");
+  // The top visible colour shows, as the fill list reads (top first) and as shapes stack them.
+  const fill = [...node.fills].reverse().find((p) => p.visible && p.type === "solid");
   css.color = fill && fill.type === "solid" ? rgba(fill.color, fill.opacity) : "transparent";
   return css;
 }

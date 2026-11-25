@@ -5,7 +5,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useCtl } from "../store";
 import { useDismiss } from "./fields";
-import { Icon } from "./icons";
+import { FigmaLogo, Icon } from "./icons";
 
 const FIGMA_LINK = /^https:\/\/([\w-]+\.)?figma\.com\/(file|design|proto|board)\/[A-Za-z0-9]+/;
 
@@ -58,7 +58,12 @@ export function FigmaDialog() {
   return (
     <div className="de-modal-back">
       <div ref={ref} className="de-pop de-modal" role="dialog" aria-label="Import from Figma">
-        <h3>Import from Figma</h3>
+        <h3 className="de-modal-title">
+          <span className="de-modal-mark">
+            <FigmaLogo size={20} />
+          </span>
+          Import from Figma
+        </h3>
         {notes ? (
           <>
             <p className="de-quiet">The layers are in. Some things came across differently:</p>
@@ -70,6 +75,7 @@ export function FigmaDialog() {
             <div className="de-modal-foot">
               <span className="de-spacer" />
               <button type="button" className="de-btn is-dark" onClick={close}>
+                <Icon name="check" size={14} />
                 Done
               </button>
             </div>
@@ -83,14 +89,18 @@ export function FigmaDialog() {
             }}
           >
             <label className="de-field">
-              <span>Figma link</span>
+              <span className="de-field-label">
+                <FigmaLogo size={13} /> Figma link
+              </span>
               <input className="de-input" autoFocus placeholder="https://www.figma.com/design/…" value={url} onChange={(e) => setUrl(e.target.value)} spellCheck={false} />
               <small className="de-quiet">A link to a file, or to one frame (right-click it in Figma, Copy link to selection).</small>
             </label>
             {needToken && (
               <>
                 <label className="de-field">
-                  <span>Personal access token</span>
+                  <span className="de-field-label">
+                    <Icon name="lock" size={13} /> Personal access token
+                  </span>
                   <input className="de-input" type="password" autoComplete="off" placeholder="figd_…" value={token} onChange={(e) => setToken(e.target.value)} spellCheck={false} />
                   <small className="de-quiet">Make one at figma.com → Settings → Security → Personal access tokens, with read-only access to file content.</small>
                 </label>
@@ -113,7 +123,7 @@ export function FigmaDialog() {
                       .catch((e: unknown) => setError(e instanceof Error ? e.message : "It could not be forgotten."))
                   }
                 >
-                  Forget it
+                  <Icon name="trash" size={12} /> Forget it
                 </button>
               </p>
             )}
@@ -124,13 +134,14 @@ export function FigmaDialog() {
             )}
             <div className="de-modal-foot">
               <span className="de-quiet">
-                <Icon name="download" size={14} /> Frames come in as layers on this page
+                <Icon name="layers" size={14} /> Frames come in as layers on this page
               </span>
               <span className="de-spacer" />
               <button type="button" className="de-btn" onClick={close} disabled={busy}>
                 Cancel
               </button>
               <button type="submit" className="de-btn is-dark" disabled={!ready}>
+                <Icon name="upload" size={14} />
                 {busy ? "Importing…" : "Import"}
               </button>
             </div>

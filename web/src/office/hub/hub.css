@@ -203,8 +203,11 @@
 }
 
 /* Faces: sticker portraits (Face.tsx). A soft round tile; the cut-out portrait sits in it with a
-   white sticker edge and a soft shadow, and its head pops out over the tile's top edge. The clip
-   keeps the bottom of the portrait (the shoulders) inside the circle. */
+   white sticker edge and a soft shadow, and its head pops out over the tile's top edge.
+   The cut (.hub-face-cut) is a still box from 40% above the tile down to its bottom edge, rounded
+   like the tile there: it clips the portrait and draws the sticker outline. The portrait inside
+   reaches a little below the tile, so when it breathes or hops there is always more body under
+   it, never the cut-off end of the picture. */
 .hub-face {
   --face: 36px;
   --edge: 1.5px;
@@ -224,22 +227,38 @@
   background: radial-gradient(circle at 50% 30%, #ffffff 0%, #eceaf4 70%, #e2dfee 100%);
   box-shadow: inset 0 0 0 1px var(--pf-line);
 }
+.hub-face-cut {
+  position: absolute;
+  top: -40%;
+  left: 0;
+  width: 100%;
+  height: 140%;
+  /* The bottom corners match the tile's: a circle (50% of the face) here, 30% on a banner tile. */
+  clip-path: inset(0 round 0 0 50% 50% / 0 0 35.7% 35.7%);
+  filter: drop-shadow(var(--edge) 0 0 #fff) drop-shadow(calc(var(--edge) * -1) 0 0 #fff) drop-shadow(0 var(--edge) 0 #fff)
+    drop-shadow(0 calc(var(--edge) * -1) 0 #fff) drop-shadow(0 2px 3px rgb(30 24 70 / 0.28));
+  pointer-events: none;
+}
 .hub-face img {
   position: absolute;
   left: 0;
-  /* The portrait is square: lifted so the head clears the tile's top, the face on the centre line. */
-  top: -16%;
+  /* The square portrait at 122% of the face: its top 13% above the tile (the head pops out), its
+     bottom 9% below it (body to spare). In the cut's box, which starts 40% above the tile. */
+  top: 19.29%;
   width: 100%;
-  height: 116%;
+  height: 87.14%;
   object-fit: cover;
   object-position: 50% 0;
-  clip-path: inset(-40% 0 0 0 round 0 0 50% 50%);
-  filter: drop-shadow(var(--edge) 0 0 #fff) drop-shadow(calc(var(--edge) * -1) 0 0 #fff) drop-shadow(0 var(--edge) 0 #fff)
-    drop-shadow(0 calc(var(--edge) * -1) 0 #fff) drop-shadow(0 2px 3px rgb(30 24 70 / 0.28));
   user-select: none;
   -webkit-user-drag: none;
 }
 /* No portrait yet: the old thumbnail (a render on black), shown as a plain round crop. */
+.hub-face[data-fallback] .hub-face-cut {
+  top: 0;
+  height: 100%;
+  clip-path: none;
+  filter: none;
+}
 .hub-face[data-fallback] img {
   top: 0;
   left: 50%;
@@ -280,10 +299,11 @@
   border-radius: 30%;
   box-shadow: inset 0 0 0 1px rgb(23 21 31 / 0.08), 0 1px 2px rgb(16 14 30 / 0.1);
 }
-.hub-face[data-tile="banner"] img {
-  clip-path: inset(-40% 0 0 0 round 0 0 30% 30%);
+.hub-face[data-tile="banner"] .hub-face-cut {
+  clip-path: inset(0 round 0 0 30% 30% / 0 0 21.4% 21.4%);
 }
-/* Alive: a slow breath, and a small hop when pointed at. Off for reduced motion. */
+/* Alive: a slow breath, and a small hop when pointed at. Only the portrait moves; the cut stays.
+   Off for reduced motion. */
 @media (prefers-reduced-motion: no-preference) {
   .hub-face[data-alive] img {
     animation: hub-face-breathe 4.6s var(--pf-ease) infinite;
@@ -301,18 +321,19 @@
     transform: translateY(0) rotate(0deg);
   }
   50% {
-    transform: translateY(-2.5%) rotate(-1.2deg);
+    transform: translateY(-2%) rotate(-1deg);
   }
 }
+/* At most 6% of the portrait up (about 7% of the face): the 9% below the tile covers it. */
 @keyframes hub-face-hop {
   0% {
     transform: translateY(0) rotate(0deg);
   }
   35% {
-    transform: translateY(-9%) rotate(-4deg);
+    transform: translateY(-6%) rotate(-3deg);
   }
   70% {
-    transform: translateY(1%) rotate(2deg);
+    transform: translateY(1%) rotate(1.5deg);
   }
   100% {
     transform: translateY(0) rotate(0deg);

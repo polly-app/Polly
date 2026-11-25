@@ -44,7 +44,7 @@ function useMySpace(): Space {
   }, [key]);
 }
 
-function PersonTag({ id, name }: { id: string; name: string }) {
+function PersonTag({ id, name, owner }: { id: string; name: string; owner: boolean }) {
   // On the Meeting floor a camera disc carries the name instead (spec meetings).
   const disc = useDiscShows(id);
   if (disc) return null;
@@ -52,6 +52,7 @@ function PersonTag({ id, name }: { id: string; name: string }) {
     <div className="person-tag">
       <span className="person-tag-dot" />
       {name}
+      {owner && <span className="person-tag-owner">Owner</span>}
       <VoiceTagMark id={id} />
     </div>
   );
@@ -62,7 +63,7 @@ function RemotePerson({ peer }: { peer: LivePeer }) {
   const motion = useRef(createMotion());
   const [clip, setClip] = useState<ReturnType<typeof animFor>>("idle");
   const appearance = useMemo(() => ({ avatar: avatarById(peer.look.avatar).id, badge: null }), [peer.look.avatar]);
-  const label = useMemo(() => <PersonTag id={peer.id} name={peer.name} />, [peer.id, peer.name]);
+  const label = useMemo(() => <PersonTag id={peer.id} name={peer.name} owner={peer.owner} />, [peer.id, peer.name, peer.owner]);
   // Their scooter, when they have one out, and their place on it.
   const scooter = useMemo(() => ({ pose: scooterPose(0, 0, 0), shown: false, x: 0, z: 0 }), []);
   const riderPose = useMemo(() => createRiderPose(), []);

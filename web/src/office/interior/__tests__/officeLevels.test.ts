@@ -35,8 +35,9 @@ describe("office levels without a top", () => {
     expect(slabRow(28)).toBe(0);
     expect(floorY(28, 0)).toBeCloseTo(floorY(1, 0), 9);
     expect(plateFor(28)).toBe(PLATES[0]);
-    // The named floors keep their own tiers.
-    expect(slabRow(26)).toBe(26);
+    // The Game Room (26) is drawn in storey 25, the office plate's top storey; the CEO office keeps its tier.
+    expect(slabRow(26)).toBe(24);
+    expect(plateFor(26)).toBe(PLATES[0]);
     expect(slabRow(27)).toBe(38);
   });
 

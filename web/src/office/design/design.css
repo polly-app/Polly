@@ -2241,3 +2241,270 @@
 .de-work-chip.is-compact {
   padding: 2px;
 }
+
+/* --- A little colour ------------------------------------------------------------------------------
+   A faintly tinted page and canvas, a muted hue per layer type, the accent on what is selected,
+   and icons on every command. Flat colour only, no dots. */
+.de-root {
+  --de-page: #e7e8f1;
+  --de-accent-ink: color-mix(in srgb, var(--de-accent) 78%, #17151f);
+  --de-accent-tint: color-mix(in srgb, var(--de-accent) 9%, var(--de-panel));
+  --de-accent-tint-strong: color-mix(in srgb, var(--de-accent) 14%, var(--de-panel));
+  --de-canvas-wash: rgb(104 84 224 / 0.045);
+  --de-dot: rgb(86 70 180 / 0.17);
+  --de-info-bg: #e8f0fe;
+  --de-info-fg: #1d4fb8;
+  --de-k-frame: #6a52d4;
+  --de-k-group: #58667e;
+  --de-k-shape: #0d8475;
+  --de-k-text: #2a66c9;
+  --de-k-image: #bb4a78;
+}
+[data-kind="frame"] { --kind: var(--de-k-frame); }
+[data-kind="group"] { --kind: var(--de-k-group); }
+[data-kind="shape"] { --kind: var(--de-k-shape); }
+[data-kind="text"] { --kind: var(--de-k-text); }
+[data-kind="image"] { --kind: var(--de-k-image); }
+
+/* Canvas: a soft lavender wash over the page colour, under the frames, and a tinted dot grid. */
+.de-canvas {
+  background-image:
+    radial-gradient(circle at center, var(--de-dot) 1px, transparent 1.5px),
+    linear-gradient(var(--de-canvas-wash), var(--de-canvas-wash));
+}
+.de-stage {
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--de-accent) 10%, var(--de-line));
+}
+
+/* Menus: an icon on every row, the accent tint on hover. */
+.de-menu-ico {
+  color: var(--de-muted);
+}
+.de-menu-text {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.de-menu-item:hover:not(:disabled) {
+  background: var(--de-accent-tint);
+}
+.de-menu-item:hover:not(:disabled) .de-ico:not(.de-figma) {
+  color: var(--de-accent-ink);
+}
+.de-menu-item[aria-selected="true"] {
+  color: var(--de-accent-ink);
+}
+.de-menu-item[aria-selected="true"] .de-menu-ico {
+  color: var(--de-accent);
+}
+.de-menu-item > .de-quiet {
+  font-size: 11px;
+}
+.de-menu-item:disabled .de-menu-ico {
+  color: var(--de-faint);
+  opacity: 0.7;
+}
+.de-menu-item:disabled .de-figma {
+  filter: grayscale(1);
+  opacity: 0.45;
+}
+.de-context .de-menu-item {
+  gap: 9px;
+}
+.de-menu .de-kbd {
+  margin-left: 12px;
+}
+
+/* Left panel: tabs, pages, layer type hues, selection. */
+.de-tab .de-ico {
+  color: var(--de-faint);
+}
+.de-tab[aria-selected="true"] {
+  background: var(--de-accent-tint);
+  color: var(--de-accent-ink);
+}
+.de-tab[aria-selected="true"] .de-ico {
+  color: var(--de-accent);
+}
+.de-tab[aria-selected="true"] .de-count.is-quiet {
+  background: color-mix(in srgb, var(--de-accent) 16%, var(--de-panel));
+  color: var(--de-accent-ink);
+}
+.de-panel-title,
+.de-fold {
+  color: var(--de-ink);
+  opacity: 0.72;
+}
+.de-page[aria-selected="true"] {
+  background: var(--de-accent-tint);
+  color: var(--de-accent-ink);
+}
+.de-page[aria-selected="true"] .de-ico {
+  color: var(--de-accent);
+}
+.de-filter {
+  margin: 0 6px 6px;
+}
+.de-layer-icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 16px;
+  height: 16px;
+  color: var(--kind, var(--de-muted));
+}
+.de-layer[aria-selected="true"] .de-layer-icon {
+  color: var(--kind, var(--de-accent));
+}
+.de-layer[aria-selected="true"] {
+  background: var(--de-accent-tint-strong);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--de-accent) 20%, transparent);
+  color: var(--de-accent-ink);
+}
+.de-layer[aria-selected="true"]:hover {
+  background: color-mix(in srgb, var(--de-accent) 18%, var(--de-panel));
+}
+.de-layer[aria-selected="true"] .de-row-name {
+  font-weight: 500;
+}
+.de-frame-link .de-ico {
+  color: var(--de-k-frame);
+}
+.de-frame-link:hover {
+  background: var(--de-accent-tint);
+}
+
+/* References */
+.de-ref-mark {
+  color: var(--de-accent);
+  background: var(--de-accent-tint);
+}
+
+/* Inspector: a tinted head in the layer's hue, section titles with more presence. */
+.de-insp-head:not([data-kind]) {
+  --kind: var(--de-accent);
+}
+.de-insp-head {
+  background: color-mix(in srgb, var(--kind) 6%, var(--de-panel));
+}
+.de-insp-head .de-kind-icon {
+  box-sizing: content-box;
+  padding: 5px;
+  border-radius: 7px;
+  background: color-mix(in srgb, var(--kind) 14%, var(--de-panel));
+  color: var(--kind);
+}
+.de-section-head h4,
+.de-subhead {
+  color: var(--de-ink);
+  font-size: 12px;
+  font-weight: 600;
+}
+.de-subhead {
+  font-size: 11px;
+  opacity: 0.8;
+}
+.de-textbtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.de-btn.is-full .de-figma {
+  margin-right: 1px;
+}
+
+/* Top bar: state pills in clear colours, Approve's tick in green. */
+.de-state {
+  padding: 3px 9px;
+  border-radius: 999px;
+  box-shadow: inset 0 0 0 1px rgb(23 21 31 / 0.06);
+}
+.de-state[data-tone="accent"] {
+  background: var(--de-accent-tint-strong);
+  color: var(--de-accent-ink);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--de-accent) 22%, transparent);
+}
+.de-state[data-tone="info"] {
+  background: var(--de-info-bg);
+  color: var(--de-info-fg);
+  box-shadow: inset 0 0 0 1px rgb(29 79 184 / 0.16);
+}
+.de-state[data-tone="warn"] {
+  box-shadow: inset 0 0 0 1px rgb(146 64 14 / 0.16);
+}
+.de-state[data-tone="good"] {
+  box-shadow: inset 0 0 0 1px rgb(21 128 61 / 0.18);
+}
+.de-state[data-tone="bad"] {
+  box-shadow: inset 0 0 0 1px rgb(165 29 29 / 0.16);
+}
+.de-btn.is-approve .de-ico {
+  color: var(--de-good);
+}
+
+/* Toolbar: the active tool in a soft accent tint instead of a solid block. */
+.de-tool[aria-pressed="true"] {
+  background: var(--de-accent-tint-strong);
+  color: var(--de-accent-ink);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--de-accent) 24%, transparent);
+}
+.de-tool[aria-pressed="true"]:hover {
+  background: color-mix(in srgb, var(--de-accent) 18%, var(--de-panel));
+}
+
+/* Dialogs */
+.de-modal-title {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.de-modal-mark {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  background: var(--de-well);
+  box-shadow: inset 0 0 0 1px var(--de-line);
+}
+.de-field-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.de-field-label .de-ico:not(.de-figma) {
+  color: var(--de-muted);
+}
+.de-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  vertical-align: bottom;
+}
+
+/* Fit: the three add buttons share the panel's width; section titles line up with "Pages" after its chevron. */
+.de-ref-add {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.de-ref-add .de-btn {
+  min-width: 0;
+  padding: 0 8px;
+}
+.de-panel-head > .de-panel-title {
+  padding-left: 16px;
+}
+.de-ref-mark .de-ico {
+  color: var(--de-accent);
+}
+
+/* The Scale tool's "scale from" point: one filled square. */
+.de-al-grid[data-anchor] .de-al-cell[aria-pressed="true"] i {
+  width: 7px;
+  height: 7px;
+  border-radius: 2px;
+  box-shadow: none;
+  transform: none;
+}

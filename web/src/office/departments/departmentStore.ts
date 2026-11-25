@@ -167,6 +167,18 @@ const put = {
   item: (item: Item | null) => item && set({ data: reduce(state.data, { type: "item.state", item }) }),
 };
 
+/** Marks every version of `item`'s result archived (`at`, seconds) or not (null) at once; the events follow. */
+function markGroup(item: Item, at: number | null) {
+  const group = item.group || item.id;
+  let data = state.data;
+  for (const i of Object.values(data.items)) {
+    if ((i.group || i.id) !== group || i.jobId !== item.jobId) continue;
+    const archivedAt = at === null ? null : (i.archivedAt ?? item.archivedAt ?? at);
+    data = reduce(data, { type: "item.state", item: { ...i, archivedAt } });
+  }
+  set({ data });
+}
+
 export const departmentStore = {
   get: (): DepartmentsState => state,
   subscribe(l: () => void) {
@@ -199,6 +211,8 @@ export const departmentStore = {
   /** The backend the store talks to, once it answers (null in the demo and while offline). */
   backend: (): BackendInfo | null => (state.status === "ready" ? backendInfo : null),
   clearNotice: () => set({ notice: "" }),
+  /** Shows a short line to the user (the studio views' notice). */
+  say: (notice: string) => set({ notice }),
   demo: () => state.status === "demo",
 
   place: (kindId: string, plotId: string) => change("place", "The building could not be placed. Try again.", (a) => a.place(kindId, plotId)),
@@ -230,6 +244,24 @@ export const departmentStore = {
     const made = await change(`${noteId}:note`, "The note could not be reopened.", (a) => a.reopenNote(itemId, noteId));
     if (made) set({ data: reduce(state.data, { type: "note.added", note: made }) });
     return made;
+  },
+  /** Archives the result `itemId` belongs to (every version). */
+  archive: async (itemId: string): Promise<boolean> => {
+    const done = await change(itemId, "That could not be archived.", (a) => a.archive(itemId));
+    if (done) markGroup(done, Date.now() / 1000);
+    return !!done;
+  },
+  /** Puts an archived result back. */
+  unarchive: async (itemId: string): Promise<boolean> => {
+    const done = await change(itemId, "That could not be restored.", (a) => a.unarchive(itemId));
+    if (done) markGroup(done, null);
+    return !!done;
+  },
+  /** Deletes an archived result for good. */
+  deleteItem: async (itemId: string): Promise<boolean> => {
+    const removed = await change(itemId, "That could not be deleted.", (a) => a.deleteItem(itemId));
+    if (removed) set({ data: removed.reduce((d, id) => reduce(d, { type: "item.removed", itemId: id }), state.data) });
+    return !!removed;
   },
   cancel: async (itemId: string) => put.item(await change(itemId, "The render could not be stopped.", (a) => a.cancel(itemId))),
   retryItem: async (itemId: string) => put.item(await change(itemId, "That could not be tried again.", (a) => a.retry(itemId))),

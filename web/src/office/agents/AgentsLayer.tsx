@@ -12,6 +12,7 @@ import { useNearTablet } from "./tabletAnchors";
 import { tabletFocus, useTabletFocus } from "./tabletFocus";
 import "../ui/puffy.css";
 import "./agentsUi.css";
+import { syncAvatar } from "../onboarding/avatarSync";
 
 const isEditable = (el: EventTarget | null): boolean => {
   const e = el as HTMLElement | null;
@@ -36,9 +37,11 @@ export function AgentsLayer() {
   // The store follows the backend for as long as the office is open.
   useEffect(() => {
     const offStore = agentStore.connect();
+    const offAvatar = syncAvatar();
     const offRoster = connectRoster();
     return () => {
       offRoster();
+      offAvatar();
       offStore();
     };
   }, []);

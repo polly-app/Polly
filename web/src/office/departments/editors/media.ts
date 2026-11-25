@@ -10,6 +10,10 @@ export interface Media {
   play(): void;
   pause(): void;
   seek(t: number): void;
+  /** Playback speed (1 is normal). */
+  rate: number;
+  /** Whether the sound is off. */
+  muted: boolean;
   /** Called on play, pause, seek, end and when the length is known. */
   subscribe(cb: () => void): () => void;
 }
@@ -31,8 +35,20 @@ export function elementMedia(el: HTMLMediaElement): Media {
     seek: (t) => {
       el.currentTime = Math.max(0, Math.min(Number.isFinite(el.duration) ? el.duration : t, t));
     },
+    get rate() {
+      return el.playbackRate;
+    },
+    set rate(r: number) {
+      el.playbackRate = r;
+    },
+    get muted() {
+      return el.muted;
+    },
+    set muted(m: boolean) {
+      el.muted = m;
+    },
     subscribe(cb) {
-      const events = ["play", "pause", "seeked", "ended", "loadedmetadata", "durationchange"];
+      const events = ["play", "pause", "seeked", "ended", "loadedmetadata", "durationchange", "ratechange", "volumechange"];
       events.forEach((e) => el.addEventListener(e, cb));
       return () => events.forEach((e) => el.removeEventListener(e, cb));
     },
@@ -46,10 +62,23 @@ export class Clock implements Media {
   private running = false;
   private listeners = new Set<() => void>();
   private endTimer: ReturnType<typeof setTimeout> | null = null;
+  private speed = 1;
+  /** The drawn video has no sound; the switch is kept so the controls behave the same. */
+  muted = false;
   constructor(readonly duration: number) {}
   get currentTime() {
     if (!this.running) return this.at;
-    return Math.min(this.duration, this.at + (performance.now() - this.start) / 1000);
+    return Math.min(this.duration, this.at + ((performance.now() - this.start) / 1000) * this.speed);
+  }
+  get rate() {
+    return this.speed;
+  }
+  set rate(r: number) {
+    this.at = this.currentTime;
+    this.start = performance.now();
+    this.speed = r > 0 ? r : 1;
+    if (this.running) this.arm();
+    this.emit();
   }
   get paused() {
     return !this.running;
@@ -85,7 +114,7 @@ export class Clock implements Media {
       this.at = this.duration;
       this.running = false;
       this.emit();
-    }, (this.duration - this.at) * 1000);
+    }, ((this.duration - this.at) * 1000) / this.speed);
   }
   private disarm() {
     if (this.endTimer) clearTimeout(this.endTimer);

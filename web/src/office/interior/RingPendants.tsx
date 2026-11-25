@@ -10,6 +10,7 @@ import { useMemo } from "react";
 import { BoxGeometry, type BufferGeometry, CatmullRomCurve3, Path, Shape, ShapeGeometry, TubeGeometry, Vector3 } from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { floorY } from "./dimensions";
+import { isHq } from "./building";
 import { clearHeight } from "./shell";
 import { shellMaterial } from "./shellMaterials";
 import type { Theme } from "./themes";
@@ -57,6 +58,16 @@ const soup = (parts: BufferGeometry[]): BufferGeometry | null => {
   return out;
 };
 
+/** How far under a studio's ceiling its rings hang. */
+const STUDIO_RING_DROP = 1.1;
+
+/**
+ * Height of a ring's underside under a ceiling `ceiling` high: `RING.low` in the HQ; in a studio's
+ * tall storey, higher, clear over the tops of the wall screens (so a ring over the shared table
+ * never crosses the posters screen behind it).
+ */
+export const ringLow = (ceiling: number): number => (isHq() ? RING.low : Math.max(RING.low, ceiling - STUDIO_RING_DROP));
+
 /** The pendants of a layout's meeting tables, in HQ-local x, z, resting on the floor (y = 0). */
 export function ringPendantGeometry(layout: FloorLayout): Parts {
   const hit = cache.get(layout);
@@ -64,7 +75,7 @@ export function ringPendantGeometry(layout: FloorLayout): Parts {
   const ceiling = clearHeight(layout.level);
   const body: BufferGeometry[] = [];
   const glow: BufferGeometry[] = [];
-  const y = RING.low + RING.tube;
+  const y = ringLow(ceiling) + RING.tube;
   for (const p of layout.furniture) {
     if (p.type !== "meetingTable") continue;
     const yaw = (p.rot * Math.PI) / 2;

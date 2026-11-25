@@ -1,15 +1,15 @@
 """The Media Studio's work on top of the kit: compositions, quick checks, stills, renders (one at
-a time per department, with progress and cancel), voice-over, captions, loudness and game
-play-tests. The engine does the running (`engine/`); this decides which item, which folder and
+a time per department, with progress and cancel), and a video's sound: voice-over, captions and
+loudness. The engine does the running (`engine/`); this decides which item, which folder and
 what lands on the canvas.
 
 Each result has its own folder inside the department's folder:
 
-    items/<item id>/index.html      the composition the agent writes (video, clip, poster, game)
+    items/<item id>/index.html      the composition the agent writes (video, clip, poster)
     items/<item id>/assets/         pictures, voice-over and other files it uses
     items/<item id>/inputs/         copies of the job's inputs
     items/<item id>/stills/         stills the agent asked for
-    items/<item id>/<name>-v1.mp4   the render (and .webm, .png, .pdf, .wav)
+    items/<item id>/<name>-v1.mp4   the render (and .webm, .png, .pdf)
     items/<item id>/cover.png       the still for lists and screens
     items/<item id>/report.json     the render report
 """
@@ -23,7 +23,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 from . import engine, inputs, rules
-from .engine import checks, play, report, templates
+from .engine import checks, report, templates
 from .engine.port import Cancelled, Finding
 from .engine.refusal import Refusal, drift, first, from_finding, remember_good
 from .errors import KitError, NotFound
@@ -37,11 +37,13 @@ ITEMS = "items"
 ENTRY = templates.ENTRY
 PAGE_LIMIT = 2_000_000
 EDITABLE = {".html", ".js", ".mjs", ".css", ".json", ".svg", ".txt", ".glsl"}
-COMPOSED = ("video", "clip", "poster", "game")
+COMPOSED = ("video", "clip", "poster")
+# The kinds with sound of their own (a voice-over goes into one of these).
+SOUNDED = ("video", "clip")
 # Default lengths when the job says none.
 SECONDS = {"video": 15.0, "clip": 6.0}
 # Default format names per kind.
-FORMAT_FOR = {"video": "Landscape", "clip": "Story", "poster": "Square", "game": "Landscape", "audio": ""}
+FORMAT_FOR = {"video": "Landscape", "clip": "Story", "poster": "Square"}
 # At most this many progress events a second per item.
 PROGRESS_PER_SECOND = 4
 MAX_STILLS = 8
@@ -174,8 +176,10 @@ def new_composition(
     kind = kind or job.workKind or "video"
     if kind == "image":
         kind = "poster"
+    if (why := rules.retired(kind)) is not None:
+        raise KitError(why)
     if kind not in COMPOSED:
-        raise KitError("A composition is a video, clip, poster or game. Audio is made with voice_over.")
+        raise KitError("A composition is a video, clip or poster.")
     left = job.count - rules.first_versions(svc.store.items_of_job(job.id))
     if left <= 0:
         raise KitError("This job already has all its results. Stop here; the user reviews them.")
@@ -316,7 +320,7 @@ def copy_for_version(svc: "DepartmentService", old: Item, new: Item) -> bool:
 
 
 async def render(
-    svc: "DepartmentService", item: Item, *, pdf: bool = False, help_text: str = "", by: str | None = None
+    svc: "DepartmentService", item: Item, *, pdf: bool = False, by: str | None = None
 ) -> Item:
     """Checks, renders, checks the file, writes the report and the cover, and puts the item up
     for review. One render at a time per department; others wait their turn.
@@ -324,13 +328,12 @@ async def render(
     Raises `Refusal` when a check or the render refuses (the item stays `making`, for the maker
     to fix), and `KitError` when cancelled (the item is failed, with a Retry)."""
     need_engine()
+    if item.kind not in COMPOSED:
+        raise KitError(rules.retired(item.kind) or "Only a video, clip or poster is rendered.")
     dept = svc.department(item.departmentId)
     base = folder(svc, item)
     if not (base / ENTRY).is_file():
         raise KitError("This result has no composition. Start one with new_composition.")
-    help_text = help_text.strip()[:600]
-    if item.kind == "game" and not (help_text or item.help):
-        raise Refusal("game", "it has no controls help", "send help: one or two short lines on the keys and the goal")
     if item.id in svc.making:
         raise KitError("This result is being rendered already.")
     eng = engine.get()
@@ -353,13 +356,13 @@ async def render(
             found = _page_findings(svc, item, html)
             if not any(f.severity == "error" for f in found):
                 found += await eng.check(base, ENTRY)
-            if item.kind != "game" and not any(f.severity == "error" for f in found):
+            if not any(f.severity == "error" for f in found):
                 found += await eng.full_check(base)
             refusal = first(found)
             if refusal is not None:
                 raise refusal.with_drift(drift(base, ENTRY))
             remember_good(base, ENTRY)
-            await _outputs(svc, eng, item, base, pdf, help_text, made)
+            await _outputs(svc, eng, item, base, pdf, made)
         finally:
             lock.release()
     except Refusal:
@@ -388,7 +391,7 @@ async def render(
 
 
 async def _outputs(
-    svc: "DepartmentService", eng, item: Item, base: Path, pdf: bool, help_text: str, made: list[Path]
+    svc: "DepartmentService", eng, item: Item, base: Path, pdf: bool, made: list[Path]
 ) -> None:
     """Renders what the kind needs and fills in the item. Adds each file it makes to `made`, so
     they are removed again if a later step refuses."""
@@ -426,20 +429,8 @@ async def _outputs(
         cover = base / "cover.png"
         shutil.copyfile(png, cover)
         file = png
-    elif item.kind == "game":
-        set_progress(svc, item, 0.1, "render", force=True)
-        result = await eng.play_test(item.id, base, ENTRY, [{"wait": 600}, {"snap": "cover"}], base / "play")
-        if result.errors:
-            raise Refusal("game", f"the page fails: {result.errors[0]}", "fix the script error, check again, then render")
-        shot = result.snapshots.get("cover")
-        if shot is None or not shot.is_file():
-            raise Refusal("game", "no cover picture could be taken", "make sure the game draws on load")
-        cover = base / "cover.png"
-        shutil.copyfile(shot, cover)
-        file = base / ENTRY
-        item.help = help_text or item.help
     else:
-        raise Refusal(item.kind, "it is not rendered from a composition", "make audio with voice_over")
+        raise Refusal(item.kind, "it is not rendered from a composition", "make a video, clip or poster")
     made.append(cover)
     set_progress(svc, item, 0.96, "file_checks", force=True)
     layout = None
@@ -496,79 +487,32 @@ def _sound_of(svc: "DepartmentService", item: Item) -> Path:
     raise KitError("This result has no sound yet: render it or make its voice-over first.")
 
 
-async def voice_over(
-    svc: "DepartmentService", agent_id: str, text: str, item_id: str = "", job_id: str = "", voice: str = ""
-) -> dict:
-    """Speech from text. With `item_id` of a video or clip being made: a voice file in its
-    folder for the composition to use. With `item_id` of an audio result being made, or with
-    `job_id`: the result itself, up for review."""
+async def voice_over(svc: "DepartmentService", agent_id: str, text: str, item_id: str, voice: str = "") -> dict:
+    """Speech from text for a video or clip being made: a voice file in its folder for the
+    composition to use. Sound on its own is not a result."""
     need_engine()
     text = text.strip()
     if not text or len(text) > TEXT_LIMIT:
         raise KitError(f"Send the words to speak (at most {TEXT_LIMIT} characters).")
+    if not item_id:
+        raise KitError("Give item_id: the video or clip being made that the voice-over goes into.")
+    _, item = own_item(svc, agent_id, item_id)
+    being_made(svc, item)
+    if item.kind not in SOUNDED:
+        raise KitError("A voice-over goes into a video or clip. Give the item_id of one being made.")
     eng = engine.get()
-    voice = voice.strip() or VOICES
-    if item_id:
-        _, item = own_item(svc, agent_id, item_id)
-        being_made(svc, item)
-        base = folder(svc, item)
-        if item.kind != "audio":
-            n = len(list((base / "assets").glob("voice-*.wav"))) + 1
-            out = base / "assets" / f"voice-{n}.wav"
-            await eng.tts(text, voice, out)
-            facts = await eng.analyse_audio(out)
-            return {
-                "file": f"assets/{out.name}",
-                "path": str(out),
-                "seconds": facts.seconds,
-                "loudness": checks.loudness_words(facts.lufs),
-                "next": f'Use it in the composition: <audio id="voice" src="assets/{out.name}" data-start="0" data-track-index="9"></audio>.',
-            }
-    elif job_id:
-        dept = svc.department_of(agent_id)
-        job = svc.store.jobs.get(job_id)
-        if dept is None or job is None or job.departmentId != dept.id:
-            raise NotFound("There is no job with that id in your department.")
-        if job.status != "making":
-            raise KitError("This job is not being made now.")
-        if job.count - rules.first_versions(svc.store.items_of_job(job.id)) <= 0:
-            raise KitError("This job already has all its results. Stop here; the user reviews them.")
-        [item] = svc.new_items(job, text[:200], 1, by=agent_id, kind="audio")
-    else:
-        raise KitError("Give item_id (a result being made) or job_id (a new audio result).")
-    return await _audio_result(svc, eng, item, text, voice)
-
-
-async def _audio_result(svc: "DepartmentService", eng, item: Item, text: str, voice: str) -> dict:
-    if item.id in svc.making:
-        raise KitError("This result is being made already.")
-    svc.making.add(item.id)
     base = folder(svc, item)
-    out = base / f"{slug(item.brief)}-v{item.version}.wav"
-    try:
-        set_progress(svc, item, 0.1, "render", force=True)
-        await eng.tts(text, voice, out)
-        facts = await eng.analyse_audio(out)
-        found = [f for f in checks.file_findings([], [], facts.lufs, expects_sound=True)]
-        data = report.build("", "audio", 0, 0, facts.seconds, None, found, facts)
-        (base / "report.json").write_text(json.dumps(data, indent=1), encoding="utf-8")
-        (base / "words.txt").write_text(text, encoding="utf-8")
-        item.file = relative(svc, item, out)
-        item.report = relative(svc, item, base / "report.json")
-        item.state, item.reason = "review", ""
-    except Refusal as r:
-        item.state, item.reason = "failed", r.line
-        raise
-    finally:
-        svc.making.discard(item.id)
-        clear_progress(svc, item)
-        item.updatedAt = now()
-        svc.store.save()
-        svc._item_changed(item)
-        job = svc.store.jobs.get(item.jobId)
-        if job is not None:
-            svc.refresh_job(job)
-    return {"itemId": item.id, "state": item.state, "file": str(out), "seconds": facts.seconds, "loudness": checks.loudness_words(facts.lufs)}
+    n = len(list((base / "assets").glob("voice-*.wav"))) + 1
+    out = base / "assets" / f"voice-{n}.wav"
+    await eng.tts(text, voice.strip() or VOICES, out)
+    facts = await eng.analyse_audio(out)
+    return {
+        "file": f"assets/{out.name}",
+        "path": str(out),
+        "seconds": facts.seconds,
+        "loudness": checks.loudness_words(facts.lufs),
+        "next": f'Use it in the composition: <audio id="voice" src="assets/{out.name}" data-start="0" data-track-index="9"></audio>.',
+    }
 
 
 async def captions(svc: "DepartmentService", item: Item, kind: str = "srt") -> dict:
@@ -601,24 +545,3 @@ def not_set_up(what: str) -> str:
         f"{what} are not set up: Polly has no {what.lower()} provider yet. Make the work without "
         "them, or use a voice-over."
     )
-
-
-# --- Games --------------------------------------------------------------------------------------
-
-
-async def play_test(svc: "DepartmentService", item: Item, raw_steps: object) -> dict:
-    need_engine()
-    if item.kind != "game":
-        raise KitError("Play-tests are for games.")
-    base = folder(svc, item)
-    if not (base / ENTRY).is_file():
-        raise KitError("This game has no page yet. Start it with new_composition.")
-    steps = play.steps(raw_steps)
-    out = base / "play"
-    result = await engine.get().play_test(item.id, base, ENTRY, steps, out)
-    return {
-        "snapshots": {name: str(path) for name, path in result.snapshots.items()},
-        "errors": result.errors[:10],
-        "seconds": round(result.seconds, 2),
-        "next": "Look at the snapshots. Fix any error, then render with short controls help.",
-    }

@@ -11,7 +11,7 @@ import { r2 } from "../controller";
 import { roots } from "../hit";
 import { useCtl, useEditor } from "../store";
 import { IconButton } from "./fields";
-import { Icon, layerIcon } from "./icons";
+import { Icon, layerIcon, layerKind } from "./icons";
 
 const LAYER_MIME = "application/x-polly-design-layers";
 const PAGE_MIME = "application/x-polly-design-page";
@@ -395,7 +395,9 @@ const LayerRow = memo(function LayerRow({
       >
         <Icon name={open ? "down" : "right"} size={12} />
       </button>
-      <Icon name={layerIcon(node as { type: string; layout?: { mode: string } })} size={14} className="de-layer-icon" />
+      <span className="de-layer-icon" data-kind={layerKind(node)}>
+        <Icon name={layerIcon(node as { type: string; layout?: { mode: string } })} size={14} />
+      </span>
       {renaming ? (
         <RenameInput
           value={node.name}

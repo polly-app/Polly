@@ -2,7 +2,7 @@
 // world's (main.tsx installs them after the meeting's), and only while the tablet is closed and no
 // text field has focus:
 //
-//   at a station   E joins (chess sits you at the table; a shared office for the others)
+//   at a station   E joins (chess sits you at the table; darts and bowling alone or with others)
 //   in a game      Esc asks "Leave the game?" (Esc again keeps playing); in a lobby it leaves;
 //                  on a finished game it closes the end card
 //   draw & guess   Enter puts the cursor in the guess bar
@@ -25,7 +25,7 @@ const isEditable = (t: EventTarget | null): boolean => {
 export type GameKey = { kind: "join" } | { kind: "confirm" } | { kind: "stay" } | { kind: "leave" } | { kind: "close" } | { kind: "guess" } | null;
 
 /** What a key does in the Game Room now (pure on the store's state; exported for the tests). */
-export function gameKeyAction(code: string, s = gameStore.get(), id = me(), isShared = shared(), onFloor = onGameFloorNow()): GameKey {
+export function gameKeyAction(code: string, s = gameStore.get(), id = me(), _isShared = shared(), onFloor = onGameFloorNow()): GameKey {
   const mine = myStation(s, id);
   if (code === "Escape") {
     if (s.confirmLeave) return { kind: "stay" };
@@ -39,7 +39,6 @@ export function gameKeyAction(code: string, s = gameStore.get(), id = me(), isSh
   if (code === "KeyE") {
     if (!onFloor || mine || !s.near) return null;
     const v = s.views[s.near];
-    if (kindOf(s.near) !== "chess" && !isShared) return null;
     if (v?.phase === "playing") return null;
     return { kind: "join" };
   }

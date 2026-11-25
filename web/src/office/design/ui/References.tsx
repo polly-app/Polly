@@ -95,7 +95,7 @@ function RefCard({ r, editing, onEdit, readOnly }: { r: Reference; editing: bool
       </div>
       {!readOnly && (
         <span className="de-ref-acts">
-          <IconButton icon="more" title="Edit" size={14} onClick={onEdit} />
+          <IconButton icon="edit" title="Edit" size={14} onClick={onEdit} />
           <IconButton icon="trash" title="Remove" size={14} onClick={() => ctl.commit([{ op: "ref.remove", id: r.id }])} />
         </span>
       )}
@@ -133,6 +133,7 @@ function LinkForm({ onDone }: { onDone(): void }) {
           Cancel
         </button>
         <button type="submit" className="de-btn is-dark is-small" disabled={!ok}>
+          <Icon name="plus" size={13} />
           Add link
         </button>
       </div>
@@ -178,6 +179,7 @@ function DesignForm({ designs, onDone }: { designs: DesignChoice[]; onDone(): vo
           Cancel
         </button>
         <button type="submit" className="de-btn is-dark is-small" disabled={!typed}>
+          <Icon name="plus" size={13} />
           Add design
         </button>
       </div>

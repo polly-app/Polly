@@ -22,8 +22,9 @@ describe("plate and height constants", () => {
   });
 
   it("puts the Amenity floor and the CEO office where the design says", () => {
-    expect(floorY(AMENITY_LEVEL, 0)).toBeCloseTo(112.71, 2);
-    expect(ceilingY(AMENITY_LEVEL, 0)).toBeCloseTo(116.28, 2);
+    // The Game Room is drawn in storey 25, the office plate's top storey.
+    expect(floorY(AMENITY_LEVEL, 0)).toBeCloseTo(floorY(25, 0), 9);
+    expect(ceilingY(AMENITY_LEVEL, 0)).toBeCloseTo(ceilingY(25, 0), 9);
     expect(floorY(CEO_LEVEL, 0)).toBeCloseTo(161.28, 2);
     expect(ceilingY(CEO_LEVEL, 0)).toBeCloseTo(164.84, 2);
   });

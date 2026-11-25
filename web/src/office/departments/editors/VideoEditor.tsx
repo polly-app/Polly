@@ -1,15 +1,15 @@
-// The Video editor's stage (videos and clips): the preview with notes pinned on the picture and the
-// transport under it, and below, full width, the timeline. Comparing plays the version before side
-// by side at the same moment.
+// The Video editor's stage (videos and clips): the preview on a dark stage with comments pinned on
+// the picture, a scrub bar and the transport under it, and below, full width, the timeline.
+// Comparing plays the version before side by side at the same moment.
 //
-// Under the picture, three tools for notes, as in a review: Select (V) outlines the element under
-// the cursor and pins the note to it, Draw (D) circles what should change (the frame goes to the
-// maker with the drawing on it), Comment (C) pins a note to a spot. On the timeline, dragging on
-// the ruler marks a stretch for a note, and clips can be moved, trimmed, split, deleted or given a
-// speed or volume: each hand edit becomes a note for the maker, sent back with the rest.
+// Under the picture, three tools for comments, as in a review: Select (V) outlines the element under
+// the cursor and pins the comment to it, Draw (D) circles what should change (the frame goes to the
+// maker with the drawing on it), Comment (C) pins one to a spot. On the timeline, dragging on the
+// ruler marks a stretch, and clips can be moved, trimmed, split, deleted or given a speed or
+// volume: each hand edit becomes a comment for the maker, sent back with the rest.
 //
 // Keys: Space play and pause · ← → one frame (with Shift, one second) · L loop this scene · Home start
-//       V select · D draw · C comment
+//       V select · D draw · C comment · M sound · F full screen
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { reportOf, useDepartments } from "../departmentStore";
@@ -40,17 +40,19 @@ export function useReport(item: Item | null): RenderReport | null {
   return report;
 }
 
-const TOOLS: { id: Tool; icon: "pointer" | "pen" | "note"; word: string; key: string }[] = [
-  { id: "select", icon: "pointer", word: "Select", key: "V" },
-  { id: "draw", icon: "pen", word: "Draw", key: "D" },
-  { id: "comment", icon: "note", word: "Comment", key: "C" },
+const TOOLS: { id: Tool; icon: "pointer" | "pen" | "note"; word: string; key: string; hint: string }[] = [
+  { id: "select", icon: "pointer", word: "Select", key: "V", hint: "Click an element" },
+  { id: "draw", icon: "pen", word: "Draw", key: "D", hint: "Circle what to change" },
+  { id: "comment", icon: "note", word: "Comment", key: "C", hint: "Click a spot" },
 ];
+const RATES = [0.5, 1, 1.5, 2];
 
-export function VideoStage({ item, other, notes, pending, canNote, onPick, onPickNote, register, compare, onEdit }: StageProps) {
+export function VideoStage({ item, other, notes, pending, canNote, onPick, onPickNote, register, compare, onEdit, report: given }: StageProps) {
   const { data } = useDepartments();
   const [media, setMedia] = useState<Media | null>(null);
   const [otherMedia, setOtherMedia] = useState<Media | null>(null);
-  const report = useReport(item);
+  const own = useReport(given === undefined ? item : null);
+  const report = given === undefined ? own : given;
   const format = data.jobs[item.jobId]?.format;
   const [size, setSize] = useState({ width: format?.width || 1920, height: format?.height || 1080 });
   useEffect(() => {
@@ -60,6 +62,27 @@ export function VideoStage({ item, other, notes, pending, canNote, onPick, onPic
   const [tool, setTool] = useState<Tool>("select");
   const [picked, setPicked] = useState<string | null>(null);
   const boxRef = useRef<HTMLDivElement>(null);
+  const stageRef = useRef<HTMLElement>(null);
+  const [rate, setRate] = useState(1);
+  const [muted, setMuted] = useState(false);
+  const [full, setFull] = useState(false);
+  useEffect(() => {
+    const changed = () => setFull(document.fullscreenElement === stageRef.current);
+    document.addEventListener("fullscreenchange", changed);
+    return () => document.removeEventListener("fullscreenchange", changed);
+  }, []);
+  // A new player keeps the speed and sound the user chose.
+  useEffect(() => {
+    if (!media) return;
+    media.rate = rate;
+    media.muted = muted;
+  }, [media, rate, muted]);
+  const toggleFull = () => {
+    const el = stageRef.current;
+    if (!el) return;
+    if (document.fullscreenElement) void document.exitFullscreen?.().catch(() => undefined);
+    else void el.requestFullscreen?.().catch(() => undefined);
+  };
   const tracks = useMemo(() => tracksOf(report), [report]);
   const labels = useMemo(() => {
     const out = new Map<string, string>();
@@ -131,6 +154,9 @@ export function VideoStage({ item, other, notes, pending, canNote, onPick, onPic
       jump(note: Note) {
         if (note.at !== null) seek(note.at);
       },
+      seek,
+      pickElement: (id) => setPicked(id),
+      still: () => frameWithMarks(boxRef.current, [], 3840) ?? null,
       keys(e) {
         if (e.code === "Space") !e.repeat && toggle();
         else if (e.code === "ArrowLeft") step(e.shiftKey ? -1 : -1 / fps);
@@ -140,6 +166,8 @@ export function VideoStage({ item, other, notes, pending, canNote, onPick, onPic
         else if (e.code === "KeyD" && !e.metaKey && !e.ctrlKey) setTool("draw");
         else if (e.code === "KeyC" && !e.metaKey && !e.ctrlKey) setTool("comment");
         else if (e.code === "Home") media?.seek(0);
+        else if (e.code === "KeyM") setMuted((m) => !m);
+        else if (e.code === "KeyF") !e.repeat && toggleFull();
         else return false;
         return true;
       },
@@ -171,20 +199,21 @@ export function VideoStage({ item, other, notes, pending, canNote, onPick, onPic
     if (n.at !== null) seek(n.at);
   };
 
+  const toolNow = TOOLS.find((t) => t.id === tool) ?? TOOLS[0];
   return (
     <>
-      <section className="med-card med-preview" aria-label="Preview">
-        <div className="med-screens" data-two={other ? true : undefined}>
+      <section className="mse-stage mse-card" data-dark ref={stageRef} data-full={full || undefined} aria-label="Preview">
+        <div className="mse-screens" data-two={other ? true : undefined}>
           {other && (
-            <figure className="med-screen">
-              <div className="med-screen-box">
+            <figure className="mse-screen">
+              <div className="mse-screen-box">
                 <Screen item={other} onMedia={setOtherMedia} muted />
               </div>
-              <figcaption>v{other.version}</figcaption>
+              <figcaption>v{other.version} · before</figcaption>
             </figure>
           )}
-          <figure className="med-screen">
-            <div className="med-screen-box" ref={boxRef}>
+          <figure className="mse-screen">
+            <div className="mse-screen-box" ref={boxRef}>
               <NotesLayer
                 media={size}
                 all={notes}
@@ -201,40 +230,51 @@ export function VideoStage({ item, other, notes, pending, canNote, onPick, onPic
               >
                 <Screen item={item} onMedia={setMedia} onSize={setSize} />
               </NotesLayer>
-              {scene && !other && <span className="med-caption">{scene.title}</span>}
+              {scene && !other && <span className="mse-caption">{scene.title}</span>}
             </div>
-            {other && <figcaption>v{item.version}</figcaption>}
+            {other && <figcaption>v{item.version} · this version</figcaption>}
           </figure>
         </div>
-        <div className="med-transport">
-          <span className="med-tools" role="group" aria-label="Note tools">
+        <Scrub time={time} duration={duration} notes={notes} loop={loopRange} onSeek={seek} onPickNote={goTo} />
+        <div className="mse-transport">
+          <span className="mse-tools" role="group" aria-label="Comment tools">
             {TOOLS.map((t) => (
-              <button key={t.id} type="button" tabIndex={-1} aria-pressed={tool === t.id} aria-label={t.word} title={`${t.word} (${t.key})`} onClick={() => setTool(t.id)} disabled={!canNote || !!other}>
+              <button key={t.id} type="button" tabIndex={-1} aria-pressed={tool === t.id} aria-label={t.word} title={`${t.word} (${t.key}): ${t.hint.toLowerCase()} to comment`} onClick={() => setTool(t.id)} disabled={!canNote || !!other}>
                 <Icon name={t.icon} />
-                {tool === t.id && <span>{t.word}</span>}
               </button>
             ))}
+            {canNote && !other && <span className="mse-tool-hint">{toolNow.hint}</span>}
           </span>
-          <div className="med-transport-mid">
-            <button type="button" tabIndex={-1} className="med-iconbtn" aria-label="One frame back" title="One frame back (←)" onClick={() => step(-1 / fps)} disabled={!media}>
+          <div className="mse-transport-mid">
+            <button type="button" tabIndex={-1} className="mse-icon" aria-label="One frame back" title="One frame back (←)" onClick={() => step(-1 / fps)} disabled={!media}>
               <Icon name="stepBack" />
             </button>
-            <button type="button" tabIndex={-1} className="med-play" aria-label={paused ? "Play" : "Pause"} title="Play and pause (Space)" onClick={toggle} disabled={!media}>
+            <button type="button" tabIndex={-1} className="mse-play" aria-label={paused ? "Play" : "Pause"} title="Play and pause (Space)" onClick={toggle} disabled={!media}>
               <Icon name={paused ? "play" : "pause"} size={18} />
             </button>
-            <button type="button" tabIndex={-1} className="med-iconbtn" aria-label="One frame on" title="One frame on (→)" onClick={() => step(1 / fps)} disabled={!media}>
+            <button type="button" tabIndex={-1} className="mse-icon" aria-label="One frame on" title="One frame on (→)" onClick={() => step(1 / fps)} disabled={!media}>
               <Icon name="stepOn" />
             </button>
-          </div>
-          <div className="med-transport-end">
-            <span className="med-timecode">
-              {timecode(time, fps)} <span>/ {timecode(duration, fps)}</span>
+            <span className="mse-timecode">
+              {timecode(time, fps)}
+              <span> / {timecode(duration, fps)}</span>
             </span>
-            <button type="button" tabIndex={-1} className="med-iconbtn" aria-pressed={loop} aria-label="Loop this scene" title="Loop this scene (L)" onClick={() => setLoop(!loop)}>
+          </div>
+          <div className="mse-transport-end">
+            <button type="button" tabIndex={-1} className="mse-icon" aria-pressed={muted} aria-label={muted ? "Sound on" : "Sound off"} title={muted ? "Sound on (M)" : "Sound off (M)"} onClick={() => setMuted(!muted)}>
+              <Icon name={muted ? "mute" : "volume"} />
+            </button>
+            <button type="button" tabIndex={-1} className="mse-icon mse-rate" aria-label={`Speed ${rate}×`} title="Playback speed" onClick={() => setRate(RATES[(RATES.indexOf(rate) + 1) % RATES.length])}>
+              {rate}×
+            </button>
+            <button type="button" tabIndex={-1} className="mse-icon" aria-pressed={loop} aria-label="Loop this scene" title="Loop this scene (L)" onClick={() => setLoop(!loop)}>
               <Icon name="loop" />
             </button>
-            <button type="button" tabIndex={-1} className="med-iconbtn" aria-pressed={compare.on} aria-label="Compare with the version before" title="Compare with the version before (B)" onClick={compare.toggle} disabled={!compare.can}>
+            <button type="button" tabIndex={-1} className="mse-icon" aria-pressed={compare.on} aria-label="Compare with the version before" title={compare.can ? "Compare with the version before (B)" : "No version before this one"} onClick={compare.toggle} disabled={!compare.can}>
               <Icon name="compare" />
+            </button>
+            <button type="button" tabIndex={-1} className="mse-icon" aria-pressed={full} aria-label={full ? "Leave full screen" : "Full screen"} title="Full screen (F)" onClick={toggleFull}>
+              <Icon name="expand" />
             </button>
           </div>
         </div>
@@ -273,5 +313,48 @@ export function VideoStage({ item, other, notes, pending, canNote, onPick, onPic
         pendingRange={pending && pending.at !== null && pending.to != null ? { from: pending.at, to: pending.to } : null}
       />
     </>
+  );
+}
+
+/** The scrub bar over the transport: played so far, the loop, and each comment's moment. */
+function Scrub({ time, duration, notes, loop, onSeek, onPickNote }: { time: number; duration: number; notes: readonly Note[]; loop: { from: number; to: number } | null; onSeek(t: number): void; onPickNote(n: Note): void }) {
+  const bar = useRef<HTMLDivElement>(null);
+  const dragging = useRef(false);
+  const at = (x: number) => {
+    const r = bar.current?.getBoundingClientRect();
+    if (!r || !(duration > 0)) return 0;
+    return Math.max(0, Math.min(duration, ((x - r.left) / r.width) * duration));
+  };
+  const pct = (t: number) => `${duration > 0 ? (t / duration) * 100 : 0}%`;
+  return (
+    <div
+      className="mse-scrub"
+      ref={bar}
+      role="slider"
+      aria-label="Position"
+      aria-valuemin={0}
+      aria-valuemax={Math.round(duration * 100) / 100}
+      aria-valuenow={Math.round(time * 100) / 100}
+      onPointerDown={(e) => {
+        if ((e.target as HTMLElement).closest(".mse-scrub-note")) return;
+        dragging.current = true;
+        (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+        onSeek(at(e.clientX));
+      }}
+      onPointerMove={(e) => dragging.current && onSeek(at(e.clientX))}
+      onPointerUp={() => (dragging.current = false)}
+      onPointerCancel={() => (dragging.current = false)}
+    >
+      <span className="mse-scrub-track">
+        {loop && <i className="mse-scrub-loop" style={{ left: pct(loop.from), width: pct(loop.to - loop.from) }} />}
+        <i className="mse-scrub-done" style={{ width: pct(time) }} />
+      </span>
+      {notes
+        .filter((n) => n.at !== null)
+        .map((n) => (
+          <button key={n.id} type="button" tabIndex={-1} className="mse-scrub-note" data-state={n.state} style={{ left: pct(n.at as number) }} title={n.text} aria-label={`Comment at ${timecode(n.at as number, 30)}`} onClick={() => onPickNote(n)} />
+        ))}
+      <span className="mse-scrub-head" style={{ left: pct(time) }} aria-hidden />
+    </div>
   );
 }

@@ -14,6 +14,7 @@ from typing import Literal
 
 from fastapi import APIRouter, Depends
 
+from . import profile
 from .agents.models import AgentRecord, Wire
 
 Words = Literal["simple", "technical"]
@@ -86,9 +87,10 @@ _LENGTH: dict[str, str] = {
 
 
 def instructions(current: AnswerStyle | None = None) -> str:
-    """What every agent is told about answering, as a block of the session's first prompt."""
+    """What every agent is told about answering, and about the user (their profile), as a block
+    of the session's first prompt."""
     s = current or style()
-    return "\n".join(
+    text = "\n".join(
         [
             "How to answer the user (their choice, for every agent):",
             f"- {_WORDS[s.words]}",
@@ -96,18 +98,19 @@ def instructions(current: AnswerStyle | None = None) -> str:
             "- Reply in the language the user writes in.",
         ]
     )
+    about = profile.instructions()
+    return f"{about}\n\n{text}" if about else text
 
 
 def stamp(current: AnswerStyle | None = None) -> str:
     """Changes when what agents are told changes (steps and thinking are the chat's alone)."""
-    s = current or style()
-    return hashlib.sha256(f"{s.words}:{s.length}".encode()).hexdigest()[:12]
+    return hashlib.sha256(instructions(current).encode()).hexdigest()[:12]
 
 
 def changed_note(current: AnswerStyle | None = None) -> str:
     """Put before the next message of a session that started under other choices."""
     return (
-        "The user changed how agents answer. From now on:\n"
+        "The user changed their profile or how agents answer. From now on:\n"
         f"{instructions(current)}\n\nThe user says:\n\n"
     )
 

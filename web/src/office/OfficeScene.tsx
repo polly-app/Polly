@@ -29,6 +29,8 @@ import { TeamsPanel } from "./teams/TeamsPanel";
 import { DepartmentHint } from "./departments/DepartmentHint";
 import { RideHint } from "./explore/ride/RideHint";
 import { Scooters } from "./explore/ride/Scooters";
+import { Helicopter } from "./heli/Helicopter";
+import { Helipad } from "./world/Helipad";
 import { SpaceScreenHint } from "./spaces/screens/SpaceScreenHint";
 import { DepartmentsWorld } from "./departments/world/DepartmentsWorld";
 import { useAdaptiveDpr } from "./perf/dprStore";
@@ -53,6 +55,7 @@ import { PresenceSender, RemotePeople } from "./multiplayer/RemotePeople";
 import { MicControls, VoiceRuntime } from "./voice/MicControls";
 import { Cinematic } from "./intro/Cinematic";
 import { IntroOverlay } from "./intro/IntroOverlay";
+import { SetupAgain } from "./onboarding/SetupAgain";
 import { IntroWarmup } from "./intro/IntroWarmup";
 import { useIntro } from "./intro/introStore";
 
@@ -159,6 +162,8 @@ function IslandWorld() {
       <Suspense fallback={null}>
         <Scooters />
       </Suspense>
+      <Helipad />
+      <Helicopter />
       <PresenceSender />
       <MeetingDirector />
       <GameDirector />
@@ -257,6 +262,7 @@ export function OfficeScene() {
         )}
       </div>
       <IntroOverlay />
+      <SetupAgain />
       <PerfRoot />
     </div>
   );

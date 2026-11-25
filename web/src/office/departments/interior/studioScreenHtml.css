@@ -1,188 +1,105 @@
-/* A studio wall screen as live HTML (StudioScreenHtml.tsx). Sizes and places are the canvas
-   texture's (studioScreen.ts), on its 1024 x 576 grid, so near and far look the same. Colours
-   are the screen's, passed in as --ssh-* variables. */
+/* The UI Studio's Designs wall screen (DesignScreenBody.tsx), on its 1024 x 576 grid: a slim white
+   header, the layers and the live canvas. */
 
-.ssh {
+.dsh {
   position: relative;
-  overflow: hidden;
-  box-sizing: border-box;
-  background: var(--ssh-bg);
-  color: var(--ssh-text);
-  font: 500 20px/1.2 "Urbanist", -apple-system, system-ui, sans-serif;
-}
-.ssh *,
-.ssh *::before {
-  box-sizing: border-box;
-}
-.ssh p,
-.ssh h2,
-.ssh h3 {
-  margin: 0;
-}
-
-.ssh-connecting {
-  position: absolute;
-  left: 40px;
-  top: 264px;
-  color: var(--ssh-muted);
-  font-size: 30px;
-  font-weight: 600;
-}
-
-/* Header: the kind of work, and what waits or is being made. */
-.ssh-head {
-  position: absolute;
-  top: 40px;
-  left: 40px;
-  right: 40px;
   display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 24px;
-}
-.ssh-head h2 {
-  font-size: 40px;
-  font-weight: 700;
-  line-height: 40px;
-}
-.ssh-head span {
-  color: var(--ssh-muted);
-  font-size: 24px;
-  font-weight: 600;
-  white-space: pre;
-}
-.ssh-head span[data-warn] {
-  color: var(--ssh-warn);
-}
-
-/* Left: the newest piece large, its brief under it. */
-.ssh-newest {
-  position: absolute;
-  top: 104px;
-  left: 40px;
-  width: 560px;
-}
-.ssh-hero {
-  position: relative;
-  height: 330px;
-}
-.ssh-pic {
-  position: relative;
-  display: block;
+  flex-direction: column;
+  gap: 8px;
+  padding: 8px;
   overflow: hidden;
-  border-radius: 16px;
-  background: var(--ssh-panel);
+  box-sizing: border-box;
+  background: #e9eaee;
+  color: #17151f;
+  font: 400 12px/1.3 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
 }
-.ssh-hero .ssh-pic {
-  height: 100%;
+.dsh *,
+.dsh *::before {
+  box-sizing: border-box;
 }
-.ssh-pic img,
-.ssh-video {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-}
-.ssh-video {
-  border-radius: 16px;
-  object-fit: cover;
-  background: var(--ssh-panel);
-}
-.ssh-none {
-  position: absolute;
-  left: 28px;
-  top: 50%;
-  transform: translateY(-50%);
-  color: var(--ssh-muted);
-  font-size: 24px;
-  font-weight: 600;
-}
-.ssh-brief,
-.ssh-meta,
-.ssh-making b,
-.ssh-making small {
-  display: block;
-  overflow: hidden;
+.dsh-head {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  padding: 0 14px;
+  border-radius: 10px;
+  background: #ffffff;
   white-space: nowrap;
+}
+.dsh-head h2 {
+  overflow: hidden;
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
   text-overflow: ellipsis;
 }
-.ssh-brief {
-  margin-top: 18px !important;
-  font-size: 24px;
+.dsh-version {
+  color: #6c6979;
+  font-size: 12px;
+  font-weight: 500;
+}
+.dsh-gap {
+  flex: 1;
+}
+.dsh-state {
+  padding: 3px 8px;
+  border-radius: 6px;
+  background: #f0f0f4;
+  color: #4b4859;
+  font-size: 11px;
   font-weight: 600;
 }
-.ssh-meta {
-  margin-top: 8px !important;
-  color: var(--ssh-muted);
-  font-size: 20px;
+.dsh-state[data-tone="waiting"] {
+  background: #fff4e0;
+  color: #92400e;
 }
-
-/* Right: what is being made, then what waits. */
-.ssh-side {
-  position: absolute;
-  top: 103px;
-  left: 636px;
-  width: 348px;
+.dsh-state[data-tone="done"] {
+  background: #e7f6ec;
+  color: #15803d;
 }
-.ssh-making-block {
-  min-height: 200px;
+.dsh-who {
+  color: #4b4859;
+  font-size: 12px;
+  font-weight: 500;
 }
-.ssh-side h3 {
-  color: var(--ssh-muted);
-  font-size: 19px;
-  font-weight: 700;
-  line-height: 19px;
+.dsh-body {
+  display: flex;
+  gap: 8px;
+  min-height: 0;
 }
-.ssh-making {
-  margin-top: 16px;
-}
-.ssh-making b {
-  font-size: 22px;
-  font-weight: 600;
-  line-height: 26px;
-}
-.ssh-bar {
-  display: block;
-  height: 6px;
-  margin-top: 6px;
-  border-radius: 3px;
-  background: var(--ssh-panel);
-}
-.ssh-bar i {
-  display: block;
+.dsh-panel {
+  flex: none;
   height: 100%;
-  border-radius: 3px;
-  background: var(--ssh-accent);
-}
-.ssh-making small {
-  margin-top: 8px;
-  color: var(--ssh-muted);
-  font-size: 19px;
-}
-.ssh-quiet {
-  margin-top: 14px !important;
-  color: var(--ssh-muted);
-  font-size: 21px;
-}
-.ssh-thumbs {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 12px;
-  margin-top: 12px;
-}
-.ssh-thumbs .ssh-pic {
-  aspect-ratio: 4 / 3;
+  overflow: hidden;
   border-radius: 10px;
+  background: #ffffff;
 }
-.ssh-caught-up {
-  font-size: 20px;
+.dsh-stage {
+  background: #eceff3;
 }
-
-/* The picked screen is framed in the accent (the F hint is the HUD's, not the screen's). */
-.ssh[data-targeted]::after {
-  content: "";
+.dsh-empty {
   position: absolute;
   inset: 0;
-  border: 12px solid var(--ssh-accent);
+  display: grid;
+  place-items: center;
+  padding: 28px;
+  background-image: radial-gradient(circle at center, rgb(23 21 31 / 0.13) 1px, transparent 1.5px);
+  background-size: 20px 20px;
+}
+.dsh-stage {
+  position: relative;
+}
+.dsh-empty img {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+  box-shadow: 0 1px 2px rgb(16 14 30 / 0.06), 0 8px 28px rgb(16 14 30 / 0.1);
+}
+.dsh-target {
+  position: absolute;
+  inset: 0;
+  border: 12px solid;
   pointer-events: none;
 }

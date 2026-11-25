@@ -1,8 +1,8 @@
 // Where each floor finish goes: the base finish of a level and the zone patches laid over it.
 // The office floors are light white oak, with smoked oak under the lounges, the libraries, the
 // commons and the arrival in front of the lift, and polished concrete under the kitchens. The
-// lobby is Carrara with a terrazzo walkway and light oak under its lounges; the Amenity floor
-// polished concrete with light oak under the cafeteria; the CEO office smoked oak herringbone
+// lobby is Carrara with a terrazzo walkway and light oak under its lounges; the Game Room the game
+// carpet with light oak under its lounges and the snack bar; the CEO office smoked oak herringbone
 // throughout; the Meeting floor light oak throughout. Pure: no React, Three.js or DOM imports.
 
 import { growRect, clipRectToOctagon } from "./geom";
@@ -11,14 +11,14 @@ import { liftFrame } from "./liftFrame";
 import { AMENITY_LEVEL, CEO_LEVEL, MEETING_LEVEL, plateFor } from "./specialFloors";
 import type { CellId, FloorLayout, Rect, ZoneType } from "./types";
 
-export type Finish = "stone" | "oak" | "smoked" | "herringbone" | "terrazzo" | "concrete";
+export type Finish = "stone" | "oak" | "smoked" | "herringbone" | "terrazzo" | "concrete" | "carpet";
 
 /** The finish of the floor cap of a level. */
 export const baseFinish = (level: number): Finish =>
-  level === 0 ? "stone" : level === AMENITY_LEVEL ? "concrete" : level === CEO_LEVEL ? "herringbone" : "oak";
+  level === 0 ? "stone" : level === AMENITY_LEVEL ? "carpet" : level === CEO_LEVEL ? "herringbone" : "oak";
 
 /** The finishes of the floor caps, and of the patches laid over them (for the prewarm). */
-export const BASE_FINISHES: readonly Finish[] = ["stone", "oak", "concrete", "herringbone"];
+export const BASE_FINISHES: readonly Finish[] = ["stone", "oak", "carpet", "herringbone"];
 export const PATCH_FINISHES: readonly Finish[] = ["terrazzo", "oak", "smoked", "concrete"];
 
 /** Office-floor zones with their own finish: the social ones. Work zones keep the light oak. */
@@ -80,8 +80,11 @@ export function floorPatches(layout: FloorLayout): Patch[] {
     return out;
   }
   if (layout.level === AMENITY_LEVEL) {
-    // The Game Room: light oak under the snack bar, the chess room and the drawing corner.
-    for (const z of layout.zones) if (z.type === "cafeteria" || z.cell === "chess" || z.cell === "drawing") add("oak", z.rect);
+    // The Game Room: the game carpet throughout, light oak under the snack bar, the chess lounge,
+    // the drawing corner and the lounge in the middle.
+    for (const z of layout.zones) {
+      if (z.type === "cafeteria" || z.cell === "chess" || z.cell === "drawing" || z.cell === "common") add("oak", z.rect);
+    }
     return out;
   }
   if (layout.level === CEO_LEVEL) return out;

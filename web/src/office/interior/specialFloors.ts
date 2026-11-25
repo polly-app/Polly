@@ -1,6 +1,6 @@
-// The three plate shells of the HQ and its three special floors: the Game Room (level 26,
-// Plate_1) and the CEO office (level 27, Plate_2) in its upper tiers, and the Meeting floor (level
-// 28, Plate_0), drawn in an office storey the way virtual floors are. Also the per-level row lookup
+// The three plate shells of the HQ and its three special floors: the CEO office (level 27,
+// Plate_2) in its top tier, and the Game Room (level 26) and the Meeting floor (level 28) on
+// Plate_0, the widest, each drawn in an office storey the way virtual floors are. Also the per-level row lookup
 // that `floorY` and `ceilingY` use (in the current building, see building.ts). Pure.
 
 import { currentBuilding, floorNumber, isHq, type Plate, PLATES } from "./building";
@@ -11,6 +11,8 @@ export const AMENITY_LEVEL = 26;
 export const CEO_LEVEL = 27;
 /** The Meeting floor: a named floor on the office plate, drawn in storey 1. */
 export const MEETING_LEVEL = MEETING;
+/** The storey the Game Room is drawn in: the top storey of the office plate (Plate_0, 34 m across). */
+const GAME_ROOM_STOREY = HQ_STOREYS;
 export type SpecialLevel = typeof AMENITY_LEVEL | typeof CEO_LEVEL | typeof MEETING_LEVEL;
 export const isSpecialLevel = (l: number): l is SpecialLevel => l === AMENITY_LEVEL || l === CEO_LEVEL || l === MEETING_LEVEL;
 /** The storey the Meeting floor is drawn in (it was the first virtual office floor's). */
@@ -24,7 +26,7 @@ const isLevel = (level: number): boolean => level === 0 || isOfficeLevel(level) 
 
 /**
  * The plate shell of a level: Plate_0 for the lobby, every office level and the Meeting floor (28),
- * Plate_1 for 26, Plate_2 for 27. In a department's tower (see building.ts), its one compact plate for every level.
+ * the Game Room (26), Plate_2 for 27. In a department's tower (see building.ts), its one compact plate for every level.
  */
 export function plateFor(level: number): Plate {
   const b = currentBuilding();
@@ -33,15 +35,16 @@ export function plateFor(level: number): Plate {
     return b.plates[0];
   }
   if (!isLevel(level)) throw new RangeError(`plateFor: level ${level} is not a level of the HQ`);
-  return level === AMENITY_LEVEL ? PLATES[1] : level === CEO_LEVEL ? PLATES[2] : PLATES[0];
+  return level === CEO_LEVEL ? PLATES[2] : PLATES[0];
 }
 
 /**
  * The facade grid row (counted from the top of the lobby band) whose slab is the floor of a
  * level. Office levels are drawn in storeys 1 to 25, rows 0 to 24: levels 1 to 25 in their own,
- * the ones past the named floors round again (officeLevels.ts). Levels 26 and 27 are labels on
- * rows 26 and 38, the lowest rows that start at or above their plate's lower tier boundary. Level
- * 28, the Meeting floor, is drawn in storey 1 (row 0). A tower's floors go round its own storeys
+ * the ones past the named floors round again (officeLevels.ts). Level 27 is a label on row 38,
+ * the lowest row that starts at or above Plate_2's lower tier boundary. Level 26, the Game Room,
+ * is drawn in storey 25 (row 24), the office plate's top storey, and level 28, the Meeting floor,
+ * in storey 1 (row 0). A tower's floors go round its own storeys
  * the same way.
  */
 export function slabRow(level: number): number {
@@ -52,7 +55,8 @@ export function slabRow(level: number): number {
   }
   if (!isLevel(level) || level < 1) throw new RangeError(`slabRow: level ${level} is not a floor of the HQ`);
   if (level === MEETING_LEVEL) return MEETING_STOREY - 1;
-  return level === AMENITY_LEVEL ? 26 : level === CEO_LEVEL ? 38 : storeyOf(officeOrdinal(level), HQ_STOREYS) - 1;
+  if (level === AMENITY_LEVEL) return GAME_ROOM_STOREY - 1;
+  return level === CEO_LEVEL ? 38 : storeyOf(officeOrdinal(level), HQ_STOREYS) - 1;
 }
 
 /** Height above `baseY` where the facade row of a level starts. */

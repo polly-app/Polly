@@ -5,10 +5,10 @@ import { PLATES, plateFor } from "../specialFloors";
 
 // Feature: hq-ceo-office-dollhouse-amenity, Property 2: plateFor returns the right plate
 describe("plateFor", () => {
-  it("returns Plate_0 for 0 to 25, Plate_1 for 26 and Plate_2 for 27", () => {
+  it("returns Plate_0 for 0 to 26 (the Game Room is on the widest plate) and Plate_2 for 27", () => {
     fc.assert(
       fc.property(fc.integer({ min: 0, max: 27 }), (L) => {
-        const expected = L === 26 ? PLATES[1] : L === 27 ? PLATES[2] : PLATES[0];
+        const expected = L === 27 ? PLATES[2] : PLATES[0];
         expect(plateFor(L)).toBe(expected);
       }),
       { numRuns: 100 },

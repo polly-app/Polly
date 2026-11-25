@@ -38,16 +38,22 @@ type Props = {
   locate?: MapPoint | null;
   /** A new value puts the view back to the whole drawing (another floor). */
   resetKey?: string | number;
+  /** Where the view glides to when `key` changes: a point and a zoom, or the whole drawing (null). */
+  focus?: { key: string; at: MapPoint | null; zoom: number } | null;
   /** Called when a drag or a zoom starts (the caller hides what floats over a pin). */
   onMove?(): void;
-  /** More things in the window's bottom-right corner (the legend). */
+  /** Room kept free along the bottom (a bar floats there), px: the drawing centres above it. */
+  inset?: number;
+  /** More tools under the zoom ones (the legend). */
   corner?: ReactNode;
   className?: string;
 };
 
-export function MapViewport({ label, fit = 1, maxZoom = 4, metres, art, pins, locate = null, resetKey, onMove, corner, className }: Props) {
+export function MapViewport({ label, fit = 1, maxZoom = 4, metres, art, pins, locate = null, resetKey, focus = null, inset = 0, onMove, corner, className }: Props) {
   const box = useRef<HTMLDivElement>(null);
-  const [size, setSize] = useState({ w: 0, h: 0 });
+  const [full, setSize] = useState({ w: 0, h: 0 });
+  // The part of the window the drawing is laid out in: all of it but the inset along the bottom.
+  const size = { w: full.w, h: Math.max(0, full.h - inset) };
   const [cam, setCam] = useState<Cam>(HOME);
   const [glide, setGlide] = useState(false);
   const [dragging, setDragging] = useState(false);
@@ -90,6 +96,16 @@ export function MapViewport({ label, fit = 1, maxZoom = 4, metres, art, pins, lo
     setCam((c) => fix(update(c)));
   }, [fix]);
   useEffect(() => () => void (glideTimer.current && clearTimeout(glideTimer.current)), []);
+
+  // A new focus glides there (once the window has a size).
+  const focusKey = focus && side > 0 ? focus.key : null;
+  useEffect(() => {
+    if (!focusKey || !focus) return;
+    const { at, zoom } = focus;
+    smoothly(() => (at ? { k: zoom, cx: at.x, cy: at.y } : HOME));
+    // Only a new key moves the view; the same focus again leaves the user's pan alone.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [focusKey]);
 
   /** A pointer position in the window's layout pixels. */
   const local = useCallback((e: { clientX: number; clientY: number }) => {
@@ -198,44 +214,40 @@ export function MapViewport({ label, fit = 1, maxZoom = 4, metres, art, pins, lo
       )}
 
       <div className="mv-tools" data-no-pan>
-        <span className="mv-compass" role="img" aria-label="North is up" title="North is up">
-          <svg viewBox="0 0 20 20" width="20" height="20" aria-hidden>
-            <path d="M10 2.5 13.4 10H6.6z" className="mv-compass-n" />
-            <path d="M10 17.5 6.6 10h6.8z" className="mv-compass-s" />
-          </svg>
-          <span>N</span>
-        </span>
-        <div className="mv-zoom">
+        <div className="mv-group">
           <button type="button" tabIndex={-1} onClick={() => smoothly((c) => zoomAt(size.w / 2, size.h / 2, 1.6)(c))} disabled={cam.k >= maxZoom - 0.001} aria-label="Zoom in" title="Zoom in">
-            <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden>
-              <path d="M8 3v10M3 8h10" />
+            <svg viewBox="0 0 16 16" width="15" height="15" aria-hidden>
+              <path d="M8 3.5v9M3.5 8h9" />
             </svg>
           </button>
           <button type="button" tabIndex={-1} onClick={() => smoothly((c) => zoomAt(size.w / 2, size.h / 2, 1 / 1.6)(c))} disabled={cam.k <= 1.001} aria-label="Zoom out" title="Zoom out">
-            <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden>
-              <path d="M3 8h10" />
+            <svg viewBox="0 0 16 16" width="15" height="15" aria-hidden>
+              <path d="M3.5 8h9" />
             </svg>
           </button>
         </div>
-        <button type="button" className="mv-tool" tabIndex={-1} onClick={() => smoothly(() => HOME)} disabled={!zoomed} aria-label="Show the whole map" title="Show the whole map">
-          <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden>
-            <path d="M2.5 6V2.5H6M10 2.5h3.5V6M13.5 10v3.5H10M6 13.5H2.5V10" />
-          </svg>
-        </button>
-        {locate && (
-          <button type="button" className="mv-tool" tabIndex={-1} onClick={() => smoothly((c) => ({ k: Math.max(c.k, 2.2), cx: locate.x, cy: locate.y }))} aria-label="Show where you are" title="Show where you are">
-            <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden>
-              <path d="M13.6 2.4 2.4 7.2l4.9 1.5 1.5 4.9z" />
+        <div className="mv-group">
+          <button type="button" tabIndex={-1} onClick={() => smoothly(() => HOME)} disabled={!zoomed} aria-label="Show the whole map" title="Show the whole map">
+            <svg viewBox="0 0 16 16" width="15" height="15" aria-hidden>
+              <path d="M2.5 6V2.5H6M10 2.5h3.5V6M13.5 10v3.5H10M6 13.5H2.5V10" />
             </svg>
           </button>
-        )}
+          {locate && (
+            <button type="button" tabIndex={-1} onClick={() => smoothly((c) => ({ k: Math.max(c.k, 2.2), cx: locate.x, cy: locate.y }))} aria-label="Show where you are" title="Show where you are">
+              <svg viewBox="0 0 16 16" width="15" height="15" aria-hidden>
+                <circle cx="8" cy="8" r="4.2" />
+                <path d="M8 1.5v2.3M8 12.2v2.3M1.5 8h2.3M12.2 8h2.3" />
+              </svg>
+            </button>
+          )}
+        </div>
+        {corner}
       </div>
 
       <div className="mv-scale" aria-hidden>
         <span className="mv-scale-bar" style={{ width: `${(bar * perMetre).toFixed(1)}px` }} />
         <span>{bar} m</span>
       </div>
-      {corner}
     </div>
   );
 }

@@ -87,6 +87,39 @@
     ],
     "bytes": 681152
   },
+  "carpet_game_diff": {
+    "hash": "cfe6cd435cda",
+    "ext": "webp",
+    "size": 1024,
+    "mean": [
+      43,
+      48,
+      65
+    ],
+    "bytes": 962926
+  },
+  "carpet_game_nor": {
+    "hash": "0a62e832f09c",
+    "ext": "webp",
+    "size": 512,
+    "mean": [
+      128,
+      127,
+      252
+    ],
+    "bytes": 287980
+  },
+  "carpet_game_rough": {
+    "hash": "745eafe2d7f7",
+    "ext": "webp",
+    "size": 512,
+    "mean": [
+      240,
+      240,
+      240
+    ],
+    "bytes": 78760
+  },
   "concrete_polished_diff": {
     "hash": "6289c51f7197",
     "ext": "webp",

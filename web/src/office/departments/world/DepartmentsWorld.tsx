@@ -1,7 +1,7 @@
 // The department kit in the 3D world: the towers departments moved into (with their dressing) and
 // the free towers' signs, from the department store. Mounted once in the island scene
 // (`OfficeScene.tsx`). It also tells the tablet which tower's entrance the player stands at, checked
-// 5 times a second on a timer (never per frame), outdoors on foot only. The residents are not
+// 5 times a second on a timer (never per frame), outdoors on foot only, except at walk-in towers. The residents are not
 // drawn out here: they sit at their desks on the studio floors (interior/DeptFloor.tsx). It tells
 // the interior which towers can be walked into (`setWalkInTowers`): InteriorRuntime moves the
 // interior into the one the camera comes near.
@@ -42,8 +42,12 @@ export function DepartmentsWorld() {
     setWalkInTowers([...walkIn.values()]);
     return () => setWalkInTowers([]);
   }, [walkIn]);
-  // E works at a free tower a department can move into, and at every taken one.
-  const reachable = useMemo(() => PLOTS.filter((p) => p.interior || depts.some((d) => d.plotId === p.id)), [depts]);
+  // E works only at a taken tower that can't be walked into. A walk-in studio is entered through
+  // its doorway and a free tower has nothing to open, so neither has an E prompt.
+  const reachable = useMemo(() => {
+    const taken = new Set(depts.filter((d) => !walkIn.has(d.id)).map((d) => d.plotId));
+    return PLOTS.filter((p) => taken.has(p.id));
+  }, [depts, walkIn]);
   const reachableRef = useRef(reachable);
   reachableRef.current = reachable;
   // Departments that were already there when the office loaded stand still; new ones move in.

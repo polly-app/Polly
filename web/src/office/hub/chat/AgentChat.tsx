@@ -12,7 +12,7 @@
 // to its diff, a command to its output, and cards the agent made (tables, charts, choices,
 // forms) stand on their own.
 
-import { type ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { type ReactNode, type RefObject, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { agentStore, useAgentStore, useConversation } from "../../agents/agentStore";
 import { timeline } from "../../agents/agentEvents";
 import type { Activity } from "../../agents/types";
@@ -36,13 +36,13 @@ import { useAnswerStyle } from "../../harness/AnswerForm";
 import { useRenderToolCall } from "@copilotkit/react-core/v2/headless";
 import type { ImageRef } from "../../agents/types";
 import { type ChatBlock, chatBlocks, latestPlan, metaOf, type Plan, type Step, toAgUi } from "./agui";
-import { type ChatItem, clock, elapsed, stepsLabel, toMs, unanswered } from "./chatModel";
+import { type ChatItem, type ChatUnit, chatUnits, clock, elapsed, followAfterScroll, progressLabel, stepsLabel, toMs, unanswered } from "./chatModel";
 import { ChatKit, useAgentMessages, usePollyAgentReady } from "./copilot";
 import { AgentSettings } from "./AgentSettings";
 import { Markdown } from "./Markdown";
 import { ChoiceCard, FormCard } from "./render/cards";
 import { diffStat } from "./render/steps";
-import { changesBy, withSpaceCards } from "../../spaces/chatCards";
+import { changesBy, type SpaceCardBlock, withSpaceCards } from "../../spaces/chatCards";
 import { SpaceChatCard } from "../../spaces/SpaceChatCard";
 import { useSpaces } from "../../spaces/spacesStore";
 import { spaceUi } from "../../spaces/spaceUi";
@@ -116,23 +116,26 @@ function ChatView({ agentId, onBack, actions, beside = false }: ChatProps) {
   }
   if (!busy) busySince.current = null;
 
+  // Each turn's progress (steps and the updates between them) as one timeline; answers alone.
+  const units = useMemo(() => chatUnits(shown, busy), [shown, busy]);
+
   const scroller = useRef<HTMLDivElement>(null);
-  const [pinned, setPinned] = useState(true);
-  const lastSize = list.length + (list[list.length - 1]?.kind === "reply" ? (list[list.length - 1] as { text: string }).text.length : 0);
-  useLayoutEffect(() => {
-    const el = scroller.current;
-    if (el && pinned) el.scrollTop = el.scrollHeight;
-  }, [lastSize, approvals.length, busy, pinned]);
+  const column = useRef<HTMLDivElement>(null);
+  const lastSent = [...list].reverse().find((b) => b.kind === "user")?.id ?? "";
+  const follow = useFollow(scroller, column, lastSent, !!agent);
 
   if (!agent) return <p className="hub-empty">This agent no longer works here.</p>;
   const trouble = (agent.state === "stuck" || agent.state === "offline") && agent.stateDetail;
   const noReply = !busy && approvals.length === 0 && unanswered(list);
+  // The live "what it is doing" line, while nothing else shows that it is working.
+  const lastBlock = list[list.length - 1];
+  const working = busy && !list.some((b) => b.kind === "steps" && b.running) && !(lastBlock?.kind === "reply" && lastBlock.streaming) ? runningStep(items) || "Thinking" : null;
   // A new chat: the greeting, the composer and suggestions sit together in the middle.
   const fresh = list.length === 0 && !busy && approvals.length === 0;
   const avatar = avatarOf(agent);
 
   return (
-    <section className="ac" data-fresh={fresh || undefined} aria-label={`Chat with ${agent.name}`}>
+    <section className="ac" data-fresh={fresh || undefined} data-away={(follow.away && !fresh) || undefined} aria-label={`Chat with ${agent.name}`}>
       <header className="ac-bar" data-banner="">
         <Banner className="ac-bar-banner" banner={bannerOf(agent)} seed={agent.id} cell={4} />
         {onBack && (
@@ -145,67 +148,77 @@ function ChatView({ agentId, onBack, actions, beside = false }: ChatProps) {
         </button>
         <div className="ac-who">
           <span className="ac-name">
-            {agent.name}
+            <b>{agent.name}</b>
             {agent.title ? (
               <span className="ac-role">{agent.title}</span>
             ) : (
               agent.role !== "member" && !(agent.role === "chief" && agent.name === "Chief of Staff") && <span className="ac-role">{agent.role === "chief" ? "Chief of Staff" : "Lead"}</span>
             )}
           </span>
-          <span className="ac-status" data-state={agent.state}>
+          <span className="ac-status" data-state={agent.state} title={busy && agent.currentTask ? agent.currentTask : undefined}>
             {busy ? <Working since={busySince.current ?? Date.now()} /> : STATE_LABEL[agent.state]}
+            {busy && agent.currentTask && <span className="ac-status-task">{agent.currentTask}</span>}
           </span>
         </div>
-        <button type="button" className="ac-profile-btn" tabIndex={-1} onClick={() => hubUi.openProfile(agentId)} title="Profile: instructions, memory, apps, schedules and computer">
-          <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden>
-            <circle cx="8" cy="5.5" r="2.6" fill="none" stroke="currentColor" strokeWidth="1.4" />
-            <path d="M3 13.5c.6-2.4 2.6-3.7 5-3.7s4.4 1.3 5 3.7" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
-          </svg>
-          Profile
-        </button>
-        <button type="button" className="ac-profile-btn" tabIndex={-1} onClick={() => spaceUi.open(agentId)} title="Space: the page this agent keeps for you">
-          <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden>
-            <rect x="2.2" y="2.5" width="11.6" height="11" rx="2" fill="none" stroke="currentColor" strokeWidth="1.4" />
-            <path d="M2.2 6h11.6M6 6v7.5" fill="none" stroke="currentColor" strokeWidth="1.4" />
-          </svg>
-          Space
-        </button>
-        <AgentSettings agentId={agentId} name={agent.name} harness={agent.harness} busy={busy} folder={agent.folder} workFolder={agent.workFolder} />
-        <div className="ac-bar-actions">
-          {!fresh && <ClearChat agentId={agentId} name={agent.name} busy={busy} empty={false} />}
-          {!beside && <GoTo agentId={agentId} name={agent.name} />}
+        {/* What you open about this agent, as one frosted dock: its profile, its space, its
+            computer, and how it runs. */}
+        <nav className="ac-dock" aria-label={`${agent.name}'s pages`}>
+          <button type="button" className="ac-dock-btn" tabIndex={-1} onClick={() => hubUi.openProfile(agentId)} title="Instructions, memory, apps and schedules">
+            <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden>
+              <circle cx="8" cy="5.5" r="2.6" fill="none" stroke="currentColor" strokeWidth="1.5" />
+              <path d="M3 13.5c.6-2.4 2.6-3.7 5-3.7s4.4 1.3 5 3.7" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+            </svg>
+            <span>Profile</span>
+          </button>
+          <button type="button" className="ac-dock-btn" tabIndex={-1} onClick={() => spaceUi.open(agentId)} title="The page this agent keeps for you">
+            <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden>
+              <rect x="2.2" y="2.5" width="11.6" height="11" rx="2" fill="none" stroke="currentColor" strokeWidth="1.5" />
+              <path d="M2.2 6h11.6M6 6v7.5" fill="none" stroke="currentColor" strokeWidth="1.5" />
+            </svg>
+            <span>Space</span>
+          </button>
           <ComputerButton agentId={agentId} />
+          <span className="ac-dock-sep" aria-hidden />
+          <AgentSettings agentId={agentId} name={agent.name} harness={agent.harness} busy={busy} folder={agent.folder} workFolder={agent.workFolder} />
+        </nav>
+        <div className="ac-bar-actions">
+          {!beside && <GoTo agentId={agentId} name={agent.name} />}
+          {!fresh && <ClearChat agentId={agentId} name={agent.name} busy={busy} empty={false} />}
           {actions}
         </div>
       </header>
 
-      <div
-        className="ac-scroll"
-        ref={scroller}
-        onScroll={(e) => {
-          const el = e.currentTarget;
-          setPinned(el.scrollHeight - el.scrollTop - el.clientHeight < 40);
-        }}
-        aria-live="polite"
-      >
-        <div className="ac-col">
+      <div className="ac-scroll" ref={scroller} onScroll={follow.onScroll} aria-live="polite">
+        <div className="ac-col" ref={column}>
           {fresh ? (
             <Empty agent={agent} name={agent.name} avatar={avatar} chief={agent.role === "chief"} onPick={(t) => void hubStore.send(agentId, t)}>
               <Composer agentId={agentId} name={agent.name} busy={busy} />
             </Empty>
           ) : (
-            shown.map((b, i) => (
-              <div key={b.id} className="ac-turn" data-kind={b.kind}>
-                {/* Who is talking, once at the start of each of the agent's turns. */}
-                {b.kind !== "user" && (i === 0 || shown[i - 1].kind === "user") && (
-                  <span className="ac-turn-who">
-                    <Face avatar={avatar} size="xs" />
-                    {agent.name}
-                  </span>
-                )}
-                {b.kind === "space" ? <SpaceChatCard card={b} /> : b.kind === "card" ? <CardView step={b.step} /> : <BlockView block={b} live={live} agentId={agentId} />}
-              </div>
-            ))
+            units.map((u, i) => {
+              const b = u.kind === "block" ? u.block : null;
+              const kind = b ? b.kind : "progress";
+              return (
+                <div key={u.kind === "progress" ? `${u.id}${u.live ? ":live" : ""}` : u.id} className="ac-turn" data-kind={kind}>
+                  {/* Who is talking, once at the start of each of the agent's turns. */}
+                  {kind !== "user" && (i === 0 || isUser(units[i - 1])) && (
+                    <span className="ac-turn-who">
+                      <Face avatar={avatar} size="xs" />
+                      {agent.name}
+                    </span>
+                  )}
+                  {u.kind === "progress" ? (
+                    <Progress unit={u} agentId={agentId} working={working && i === units.length - 1 && u.live ? working : null} />
+                  ) : b?.kind === "space" ? (
+                    <SpaceChatCard card={b} />
+                  ) : b?.kind === "card" ? (
+                    <CardView step={b.step} />
+                  ) : (
+                    b && <BlockView block={b} live={live} agentId={agentId} />
+                  )}
+                </div>
+              );
+            })
           )}
           {approvals.length > 0 && (list.length === 0 || list[list.length - 1].kind === "user") && (
             <span className="ac-turn-who">
@@ -216,12 +229,12 @@ function ChatView({ agentId, onBack, actions, beside = false }: ChatProps) {
           {approvals.map((a) => (
             <Ask key={a.id} approval={a} />
           ))}
-          {busy && !list.some((b) => b.kind === "steps" && b.running) && !(list[list.length - 1]?.kind === "reply" && (list[list.length - 1] as { streaming: boolean }).streaming) && (
+          {working && !(units.length > 0 && units[units.length - 1].kind === "progress" && (units[units.length - 1] as { live: boolean }).live) && (
             <div className="ac-working" role="status">
               <span className="ac-working-mark" aria-hidden>
                 <Spinner />
               </span>
-              <span className="ac-shimmer">{runningStep(items) || "Thinking"}</span>
+              <span className="ac-shimmer">{working}</span>
             </div>
           )}
           {noReply && (
@@ -232,22 +245,13 @@ function ChatView({ agentId, onBack, actions, beside = false }: ChatProps) {
         </div>
       </div>
 
-      {!pinned && (
-        <button
-          type="button"
-          className="ac-jump"
-          tabIndex={-1}
-          onClick={() => {
-            const el = scroller.current;
-            if (el) el.scrollTop = el.scrollHeight;
-            setPinned(true);
-          }}
-        >
-          <Glyph d="M12 5v14M6 13l6 6 6-6" /> Latest
-        </button>
-      )}
-
       <div className="ac-foot">
+        {/* Shown once you scroll back; sits just above the composer, out of the reading column's way. */}
+        {follow.away && !fresh && (
+          <button type="button" className="ac-jump" tabIndex={-1} onClick={follow.jump}>
+            <Glyph d="M12 5v14M6 13l6 6 6-6" /> Latest
+          </button>
+        )}
         {trouble && (
           <p className="ac-banner" role="status">
             <Glyph d="M12 9v4M12 17h.01M10.3 3.9 2.4 18a2 2 0 0 0 1.7 3h15.8a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z" />
@@ -369,7 +373,7 @@ function Steps({ block }: { block: Extract<ChatBlock, { kind: "steps" }> }) {
   return (
     <div className="ac-steps" data-running={block.running || undefined}>
       <button type="button" className="ac-steps-head" tabIndex={-1} onClick={() => setOpen(!shown)} aria-expanded={shown}>
-        {block.running ? <Spinner /> : block.failed ? <StatusIcon status="failed" /> : <Glyph d="M4 7h16M4 12h10M4 17h7" />}
+        {block.running ? <Spinner /> : <Glyph d="M4 7h16M4 12h10M4 17h7" />}
         <span className={block.running ? "ac-shimmer" : undefined}>{stepsLabel(block)}</span>
         <Chevron open={shown} />
       </button>
@@ -382,6 +386,131 @@ function Steps({ block }: { block: Extract<ChatBlock, { kind: "steps" }> }) {
       )}
     </div>
   );
+}
+
+type Shown = ChatBlock | SpaceCardBlock;
+type ProgressUnit = Extract<ChatUnit<Shown>, { kind: "progress" }>;
+
+const isUser = (u: ChatUnit<Shown>) => u.kind === "block" && u.block.kind === "user";
+
+/** Updates of a live run shown at once; earlier ones fold into one row. */
+const KEEP = 3;
+
+/**
+ * A turn's progress as one timeline: each step group with the short update the agent gave after
+ * it. While it runs, the newest few show and earlier ones fold away; once the answer is in, the
+ * whole run folds to one line above it.
+ */
+function Progress({ unit, agentId, working }: { unit: ProgressUnit; agentId: string; working: string | null }) {
+  const [open, setOpen] = useState(false);
+  const only = unit.entries[0];
+  if (!unit.live && unit.entries.length === 1 && only.steps && !only.note) return <Steps block={only.steps} />;
+  const hidden = unit.live && !open ? Math.max(0, unit.entries.length - KEEP) : 0;
+  const entries = (
+    <div className="ac-tl" data-live={unit.live || undefined}>
+      {hidden > 0 && (
+        <button type="button" className="ac-steps-head ac-tl-more" tabIndex={-1} onClick={() => setOpen(true)}>
+          <Glyph d="M12 5v14M6 11l6-6 6 6" />
+          <span>
+            {hidden} earlier {hidden === 1 ? "update" : "updates"}
+          </span>
+        </button>
+      )}
+      {unit.entries.slice(hidden).map((e) => (
+        <div key={e.id} className="ac-tl-entry">
+          {e.steps && <Steps block={e.steps} />}
+          {e.note && <Note reply={e.note} agentId={agentId} bare={!e.steps} />}
+        </div>
+      ))}
+      {working && (
+        <div className="ac-tl-entry">
+          <div className="ac-steps-head ac-tl-working" role="status">
+            <Spinner />
+            <span className="ac-shimmer">{working}</span>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+  if (unit.live) return entries;
+  return (
+    <div className="ac-steps">
+      <button type="button" className="ac-steps-head" tabIndex={-1} onClick={() => setOpen(!open)} aria-expanded={open}>
+        <Glyph d="M4 7h16M4 12h10M4 17h7" />
+        <span>{progressLabel(unit)}</span>
+        <Chevron open={open} />
+      </button>
+      {open && <div className="ac-tl-sub">{entries}</div>}
+    </div>
+  );
+}
+
+/** An update on the way: the agent's words under the steps they follow, set as part of the run. */
+function Note({ reply, agentId, bare }: { reply: Extract<ChatBlock, { kind: "reply" }>; agentId: string; bare: boolean }) {
+  return (
+    <div className="ac-tl-note" data-streaming={reply.streaming || undefined} data-bare={bare || undefined}>
+      {reply.text && (
+        <div className="ac-md">
+          <Markdown text={reply.text} />
+        </div>
+      )}
+      {reply.images.length > 0 && (
+        <div className="ac-images">
+          {reply.images.map((img) => (
+            <ChatImage key={img.name} agentId={agentId} image={img} />
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/**
+ * Keeps the chat on its newest output while you are there. A ResizeObserver on the column (and
+ * the scroll area) catches every change in height: streamed words, new steps, a group opening, an
+ * image arriving, the composer growing. Only scrolling up stops it (followAfterScroll); scrolling
+ * back to the bottom, "Latest" or sending a message starts it again.
+ */
+function useFollow(scroller: RefObject<HTMLDivElement | null>, column: RefObject<HTMLDivElement | null>, sent: string, ready: boolean) {
+  const follow = useRef(true);
+  const lastTop = useRef(0);
+  const [away, setAway] = useState(false);
+  const toBottom = useCallback(() => {
+    const el = scroller.current;
+    if (!el) return;
+    el.scrollTop = el.scrollHeight;
+    lastTop.current = el.scrollTop;
+  }, [scroller]);
+  useLayoutEffect(() => {
+    const el = scroller.current;
+    if (!el || !ready) return;
+    const grew = new ResizeObserver(() => {
+      if (follow.current) toBottom();
+    });
+    grew.observe(el);
+    if (column.current) grew.observe(column.current);
+    return () => grew.disconnect();
+  }, [scroller, column, toBottom, ready]);
+  // A new message of yours (or the conversation arriving) goes to the bottom.
+  useLayoutEffect(() => {
+    follow.current = true;
+    setAway(false);
+    toBottom();
+  }, [sent, toBottom, ready]);
+  const onScroll = useCallback(() => {
+    const el = scroller.current;
+    if (!el) return;
+    const next = followAfterScroll({ follow: follow.current, lastTop: lastTop.current, top: el.scrollTop, scrollHeight: el.scrollHeight, clientHeight: el.clientHeight });
+    lastTop.current = el.scrollTop;
+    follow.current = next;
+    setAway(!next);
+  }, [scroller]);
+  const jump = useCallback(() => {
+    follow.current = true;
+    setAway(false);
+    toBottom();
+  }, [toBottom]);
+  return { away, onScroll, jump };
 }
 
 /** True when an opened step has something to show. */
@@ -399,6 +528,7 @@ function StepRow({ step }: { step: Step }) {
     <>
       <StatusIcon status={a.status} kind={a.kind} tool={a.tool} />
       <span className="ac-step-title">{title}</span>
+      {a.status === "failed" && <span className="ac-step-flag">Failed</span>}
       {stat && (
         <span className="ac-step-stat">
           <b className="is-add">+{stat.added}</b> <b className="is-del">−{stat.removed}</b>
@@ -708,10 +838,10 @@ function GoTo({ agentId, name }: { agentId: string; name: string }) {
   return (
     <button
       type="button"
-      className="hub-mic ac-goto"
+      className="hub-mic ac-round-btn"
       tabIndex={-1}
       disabled={going}
-      title={`Teleport to ${name}'s desk`}
+      title={`Go to ${name}'s desk`}
       aria-label={`Go to ${name}`}
       onClick={() => {
         setGoing(true);
@@ -719,7 +849,6 @@ function GoTo({ agentId, name }: { agentId: string; name: string }) {
       }}
     >
       {going ? <Spinner /> : <Glyph d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11zM12 12.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z" />}
-      Go to
     </button>
   );
 }
@@ -759,15 +888,15 @@ function ClearChat({ agentId, name, busy, empty }: { agentId: string; name: stri
     <div className="ac-clear" ref={box}>
       <button
         type="button"
-        className="hub-mic"
+        className="hub-mic ac-round-btn"
         tabIndex={-1}
         disabled={empty}
         aria-expanded={asking}
+        aria-label="Clear this chat"
         title={empty ? "Nothing to clear" : "Clear this chat"}
         onClick={() => setAsking((a) => !a)}
       >
         <Glyph d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 002 2h6a2 2 0 002-2l1-12M9 7V4h6v3" />
-        Clear
       </button>
       {asking && (
         <div className="ac-clear-ask" role="dialog" aria-label="Clear this chat">
@@ -827,9 +956,9 @@ const TOOL_ICON: Record<string, string> = {
   fetch: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM3 12h18M12 3c2.5 2.6 3.7 5.6 3.7 9s-1.2 6.4-3.7 9c-2.5-2.6-3.7-5.6-3.7-9s1.2-6.4 3.7-9z",
 };
 
+/** A failed step keeps its own icon; the row says "Failed" in words instead of a red cross. */
 function StatusIcon({ status, kind, tool }: { status: Activity["status"]; kind?: Activity["kind"]; tool?: string }) {
   if (status === "running") return <Spinner />;
-  if (status === "failed") return <Glyph d="M6 6l12 12M18 6 6 18" />;
   if (status === "pending") return <Glyph d="M12 7v5l3 2M12 21a9 9 0 1 1 0-18 9 9 0 0 1 0 18z" />;
   if (kind === "tool" && tool && TOOL_ICON[tool]) return <Glyph d={TOOL_ICON[tool]} />;
   return <Glyph d={kind ? KIND_ICON[kind] : "M5 12l4 4 10-10"} />;

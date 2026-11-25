@@ -33,6 +33,12 @@ Sketchfab (CC Attribution 4.0):
   https://sketchfab.com/3d-models/cd5ef0305d8545dd8cd934ebb99cf7d5
 - desk_sitstand: "(CS) Ascend - Sit-stand, Workstation, Black" by chairsolutions,
   https://sketchfab.com/3d-models/b7341ee22ddd43efaef9ad3016a224f3
+- ball_return: the ball return hood, rack and eight balls from "Bowling Club" by tiunov.se,
+  https://sketchfab.com/3d-models/bowling-club-0b8fae45fcda4fe78f93bb2a899401a6 (cut out of the
+  room and scaled to regulation balls by `web/scripts/agents/convert_game_room.py`).
+- dartboard: the board from "Dart Board" by Friendly Ninja 27,
+  https://sketchfab.com/3d-models/dart-board-01c7918e11c646b4886d43c45dc323a3 (its darts left
+  out; its face repainted to a regulation board by `web/scripts/agents/paint_dartboard.mjs`).
 
 ambientCG (CC0, no attribution required), https://ambientcg.com, converted to WebP (≤ 1024 px)
 in `public/textures/interior/`:

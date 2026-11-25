@@ -20,7 +20,7 @@ import { enterTarget, pick, pickable, roots } from "./hit";
 import { hitHandle, selectionGeometry } from "./selection";
 import { snapMove, snapResize, SNAP_PX } from "./snap";
 import { selects, type Tool } from "./store";
-import { drawBox, handleDir, type Handle, lineFromPoints, scaledProps, scaleInsideOps, lockAxis, resizeBox, rotateAbout, rotateAngle, snapDirection } from "./transform";
+import { drawBox, fillToFixed, handleDir, type Handle, lineFromPoints, scaledProps, scaleInsideOps, lockAxis, resizeBox, rotateAbout, rotateAngle, snapDirection } from "./transform";
 
 type Mods = { shift: boolean; alt: boolean; meta: boolean };
 
@@ -444,7 +444,7 @@ export class Gestures {
       const round = (v: number) => (exact ? r2(v) : px(v));
       if (d.scale) {
         const k = start.w ? nb.w / start.w : start.h ? nb.h / start.h : 1;
-        const set: Record<string, unknown> = { ...scaledProps({ ...n, w: s.w, h: s.h } as typeof n, k), w: r2(nb.w) };
+        const set: Record<string, unknown> = { ...scaledProps({ ...n, w: s.w, h: s.h } as typeof n, k), w: r2(nb.w), ...fillToFixed(n) };
         if (n.type !== "line") set.h = r2(nb.h);
         if (!s.flow) Object.assign(set, { x: r2(nb.x), y: r2(nb.y) });
         ctl.preview([{ op: "update", id: s.id, set }, ...scaleInsideOps(d.doc0, s.id, k)]);
@@ -487,6 +487,7 @@ export class Gestures {
       Object.assign(set, { w: r2(w), x: r2(local.x - w / 2), y: r2(local.y - h / 2) });
       if (d.types[s.id] !== "line") set.h = r2(h);
       if (n && !d.scale && (n.sizing.h !== "fixed" || n.sizing.v !== "fixed")) set.sizing = { h: "fixed", v: "fixed" };
+      if (n && d.scale) Object.assign(set, fillToFixed(n));
       ops.push({ op: "update", id: s.id, set });
       if (d.scale) ops.push(...scaleInsideOps(d.doc0, s.id, sx));
     }
@@ -570,9 +571,9 @@ export class Gestures {
       const at = apply(d.parentInv, d.p0);
       if (d.tool === "frame") {
         const device = deviceById(ctl.state.framePreset) ?? deviceById("iphone-16")!;
-        node = { id: d.id, type: "frame", name: device.name, x: r2(at.x), y: r2(at.y), w: device.w, h: device.h };
-      } else if (d.tool === "line") node = { id: d.id, type: "line", x: r2(at.x), y: r2(at.y), w: 120 };
-      else node = { id: d.id, type: d.tool, x: r2(at.x - 50), y: r2(at.y - 50), w: 100, h: 100 };
+        node = { id: d.id, type: "frame", name: device.name, x: px(at.x), y: px(at.y), w: device.w, h: device.h };
+      } else if (d.tool === "line") node = { id: d.id, type: "line", x: px(at.x), y: px(at.y), w: 120 };
+      else node = { id: d.id, type: d.tool, x: px(at.x - 50), y: px(at.y - 50), w: 100, h: 100 };
     }
     ctl.store.set({ sizeLabel: null });
     if (!node) return ctl.preview(null);

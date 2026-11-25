@@ -9,6 +9,7 @@ import { AgentFace } from "./Agents";
 import type { DesignComment } from "../designApi";
 import { useCtl, useEditor } from "../store";
 import { IconButton, useDismiss } from "./fields";
+import { Icon } from "./icons";
 
 export function Face({ by, size = 24 }: { by: Author; size?: number }) {
   return <AgentFace by={by} size={size} />;
@@ -113,6 +114,7 @@ function Composer({ at }: { at: { x: number; y: number } }) {
         <div className="de-thread-actions">
           <span className="de-quiet">{draft?.nodeId ? `On ${ctl.doc.nodes[draft.nodeId]?.name ?? "a layer"}` : "On the page"}</span>
           <button type="button" className="de-btn is-dark is-small" disabled={!text.trim()} onClick={send}>
+            <Icon name="send" size={13} />
             Comment
           </button>
         </div>
@@ -208,6 +210,7 @@ export function CommentsPanel() {
       <div className="de-tabs is-small">
         {(["open", "resolved"] as const).map((f) => (
           <button key={f} type="button" className="de-tab" aria-selected={filter === f} onClick={() => setFilter(f)}>
+            <Icon name={f === "open" ? "comment" : "check"} size={13} />
             {f === "open" ? "Open" : "Resolved"} <span className="de-count">{counts[f]}</span>
           </button>
         ))}

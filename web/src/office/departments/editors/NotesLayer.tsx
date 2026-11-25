@@ -270,10 +270,10 @@ export function NotesPanel(props: {
     if (await props.onChange?.(note, editing.text.trim())) setEditing(null);
   };
   return (
-    <section className="med-notes-panel" aria-label="Notes">
+    <section className="med-notes-panel" aria-label="Comments">
       <header className="med-side-head">
-        <h3>Notes</h3>
-        <span className="med-quiet">{props.notes.length ? `${props.notes.length} ${props.notes.length === 1 ? "note" : "notes"}${drafts ? `, ${drafts} to send` : ""}` : "No notes yet"}</span>
+        <h3>Comments</h3>
+        <span className="med-quiet">{props.notes.length ? `${props.notes.length} ${props.notes.length === 1 ? "comment" : "comments"}${drafts ? `, ${drafts} to send` : ""}` : "None yet"}</span>
       </header>
       {pending ? (
         <form
@@ -403,7 +403,7 @@ export function NotesPanel(props: {
       )}
       {drafts > 0 && props.onSend && props.canEdit && (
         <button type="button" tabIndex={-1} className="med-btn is-dark med-send-all" onClick={props.onSend}>
-          <Icon name="sendBack" /> Send {drafts} {drafts === 1 ? "note" : "notes"} back
+          <Icon name="sendBack" /> Send {drafts} {drafts === 1 ? "comment" : "comments"} back
         </button>
       )}
     </section>

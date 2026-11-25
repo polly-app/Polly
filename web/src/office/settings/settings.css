@@ -1,33 +1,15 @@
-/* Settings as a connections page (hub/SettingsTab.tsx): filters and search, cards grouped by what
-   they are for, and a side panel for one connection. Borderless like the rest of the tablet:
-   cards stand off the page with soft shadows, wells and fields are fills. Tokens only. */
+/* Settings (hub/SettingsTab.tsx) in two columns: a list of sections, each with what it is set to
+   now, and the chosen section's page with its controls in place. Light, hairlines, one accent; a
+   warm word only where something needs the user. Tokens only. */
 
 .hub-settings.set-page {
   display: grid;
-  gap: 22px;
-  max-width: 1040px;
-  padding: 2px 2px 16px;
-}
-.set-page section.set-group {
-  display: grid;
-  gap: 12px;
-  padding: 0;
-  background: none;
-  box-shadow: none;
-}
-.set-page .set-group > h3 {
-  display: flex;
-  align-items: baseline;
-  gap: 8px;
-  margin: 0;
-  font: 650 15.5px/1.2 var(--pf-display);
-  letter-spacing: -0.015em;
-}
-.set-group > h3 > span {
-  font-size: 12.5px;
-  font-weight: 500;
-  color: var(--pf-faint, var(--pf-muted));
-  font-variant-numeric: tabular-nums;
+  grid-template-columns: 248px minmax(0, 1fr);
+  align-items: start;
+  gap: 28px;
+  max-width: 1080px;
+  margin: 0 auto;
+  padding: 4px 2px 28px;
 }
 .set-ico,
 .set-ico-fill {
@@ -39,246 +21,333 @@
   stroke-linejoin: round;
 }
 
-/* --- Filters and search ------------------------------------------------------------------------ */
-.set-toolbar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  flex-wrap: wrap;
+
+
+/* --- The section list -------------------------------------------------------------------------- */
+.set-nav {
+  position: sticky;
+  top: 0;
+  display: grid;
+  gap: 18px;
 }
-.set-filters {
-  display: flex;
+.set-nav-group {
+  display: grid;
   gap: 2px;
-  padding: 3px;
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--pf-ink) 5%, transparent);
 }
-.set-filters button {
-  display: inline-flex;
+.set-nav-label {
+  padding: 0 10px 6px;
+  color: var(--pf-faint, var(--pf-muted));
+  font: 600 11px/1 var(--pf-font);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.set-nav-item {
+  display: flex;
   align-items: center;
-  gap: 6px;
-  height: 28px;
-  padding: 0 12px;
+  gap: 11px;
+  min-height: 48px;
+  padding: 6px 10px;
   border: 0;
-  border-radius: 999px;
+  border-radius: 12px;
   background: transparent;
-  font-size: 12.5px;
-  font-weight: 550;
+  text-align: left;
   cursor: pointer;
-  transition: background-color 0.15s, color 0.15s, box-shadow 0.15s;
+  transition: background-color 0.12s;
 }
-.hub-root .set-filters button {
-  color: var(--pf-muted);
+.set-nav-item:hover {
+  background: var(--hub-hover, color-mix(in srgb, var(--pf-ink) 4%, transparent));
 }
-.hub-root .set-filters button:hover {
-  color: var(--pf-ink);
-}
-.hub-root .set-filters button[aria-checked="true"] {
+.set-nav-item[aria-current="page"] {
   background: var(--pf-card);
-  box-shadow: 0 1px 2px rgb(16 14 30 / 0.08), 0 2px 6px -2px rgb(16 14 30 / 0.1);
+  box-shadow: 0 0 0 1px var(--hub-edge, rgb(23 21 31 / 0.08)), 0 1px 2px rgb(16 14 30 / 0.05), 0 8px 20px -14px rgb(16 14 30 / 0.3);
+}
+.set-nav-item .apps-icon,
+.set-nav-item .harness-logo,
+.set-nav-item .set-glyph {
+  flex: none;
+  width: 30px;
+  height: 30px;
+}
+.set-nav-text {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.set-nav-text b {
+  overflow: hidden;
   color: var(--pf-ink);
+  font: 600 13.5px/1.25 var(--pf-font);
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
-.set-filters button > span {
-  font-size: 11.5px;
-  font-weight: 500;
-  font-variant-numeric: tabular-nums;
-  opacity: 0.6;
+.set-nav-text small {
+  overflow: hidden;
+  color: var(--pf-muted);
+  font: 400 12px/1.3 var(--pf-font);
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
-.set-search {
+.set-nav-text small[data-warn] {
+  color: color-mix(in srgb, var(--pf-warn) 85%, var(--pf-ink));
+  font-weight: 600;
+}
+.set-glyph {
+  display: grid;
+  place-items: center;
+  border-radius: 9px;
+  background: var(--pf-accent-soft);
+  color: var(--pf-accent);
+}
+.set-glyph .set-ico {
+  width: 15px;
+  height: 15px;
+}
+.set-glyph[data-size="lg"] {
+  width: 44px;
+  height: 44px;
+  border-radius: 13px;
+}
+.set-glyph[data-size="lg"] .set-ico {
+  width: 21px;
+  height: 21px;
+}
+
+/* --- The section's page ------------------------------------------------------------------------ */
+.set-page section.set-main {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+  max-width: 720px;
+  padding: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+}
+.set-main-head {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 4px 2px 6px;
+}
+.set-main-head > .apps-icon,
+.set-main-head > .harness-logo,
+.set-main-head > .set-glyph {
+  flex: none;
+  width: 44px;
+  height: 44px;
+}
+.set-main-head > span {
+  display: grid;
+  flex: 1;
+  gap: 4px;
+  min-width: 0;
+}
+/* Your face (Profile): the sticker keeps its own size, not the title's. */
+.set-main-head > .hub-face {
+  display: inline-block;
+  flex: none;
+  margin-top: 8px;
+}
+.set-page .set-main-head h2 {
+  margin: 0;
+  color: var(--pf-ink);
+  font: 700 21px/1.15 var(--pf-display);
+  letter-spacing: -0.02em;
+}
+.set-page .set-main-head p {
+  max-width: 60ch;
+  margin: 0;
+  color: var(--pf-muted);
+  font: 400 13.5px/1.5 var(--pf-font);
+}
+.set-main .set-panel {
+  padding: 18px;
+  border-radius: 16px;
+  box-shadow: 0 0 0 1px var(--hub-edge, rgb(23 21 31 / 0.08)), 0 1px 2px rgb(16 14 30 / 0.04);
+}
+.set-main .set-panel h4 {
+  font-size: 14px;
+}
+.set-main .set-help {
+  font-size: 13px;
+}
+
+/* The demo: one quiet line instead of a "Demo" everywhere. */
+.set-page .set-demo {
   display: flex;
   align-items: center;
   gap: 8px;
-  width: 250px;
-  height: 36px;
-  padding: 0 12px;
-  border-radius: 10px;
-  background: var(--pf-card);
-  box-shadow: var(--pf-btn-shadow);
+  margin: 0;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: var(--hub-well, color-mix(in srgb, var(--pf-ink) 4%, transparent));
   color: var(--pf-muted);
+  font: 400 13px/1.4 var(--pf-font);
 }
-.set-search:focus-within {
-  box-shadow: 0 0 0 1px var(--pf-accent), 0 0 0 4px color-mix(in srgb, var(--pf-accent) 14%, transparent);
-}
-.hub-screen .set-search input {
-  flex: 1;
-  min-width: 0;
-  height: 100%;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  box-shadow: none;
-  font-size: 13px;
-}
-.hub-screen .set-search input:focus {
-  box-shadow: none;
-}
-
-/* --- The key banner ------------------------------------------------------------------------------ */
-.set-banner {
+.set-service {
   display: flex;
-  align-items: center;
-  gap: 14px;
-  padding: 14px 16px;
-  border-radius: 14px;
-  background: color-mix(in srgb, var(--pf-warn) 9%, var(--pf-card));
+  align-items: flex-start;
+  gap: 12px;
 }
-.set-banner-ico {
-  display: grid;
-  place-items: center;
+.set-service .apps-icon {
   flex: none;
-  width: 34px;
-  height: 34px;
-  border-radius: 10px;
-  background: var(--pf-card);
-  color: var(--pf-warn);
-  box-shadow: 0 1px 2px rgb(16 14 30 / 0.06);
-}
-.set-banner-text {
-  display: grid;
-  gap: 2px;
-  flex: 1;
-  min-width: 0;
-}
-.set-banner-text b {
-  font-size: 13.5px;
-  font-weight: 600;
-}
-.set-banner-text span {
-  font-size: 12.5px;
-  color: var(--pf-muted);
 }
 
-/* --- Cards --------------------------------------------------------------------------------------- */
-.set-grid {
+/* --- Apps: a heading, then a card each that opens --------------------------------------------- */
+.set-sub {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  margin: 8px 2px -4px;
+}
+.set-sub h4 {
+  margin: 0;
+  color: var(--pf-ink);
+  font: 650 15px/1.2 var(--pf-display);
+}
+.set-sub > span {
+  flex: 1;
+  color: var(--pf-muted);
+  font: 400 12.5px/1.2 var(--pf-font);
+}
+.set-apps {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
-  gap: 12px;
+  gap: 8px;
   margin: 0;
   padding: 0;
   list-style: none;
 }
-.set-card {
-  position: relative;
-  display: grid;
-  gap: 12px;
-  padding: 16px 16px 13px;
-  border-radius: 16px;
+.set-app {
+  overflow: hidden;
+  border-radius: 14px;
   background: var(--pf-card);
-  box-shadow: var(--pf-card-shadow);
-  transition: box-shadow 0.18s var(--pf-ease), translate 0.18s var(--pf-ease);
+  box-shadow: 0 0 0 1px var(--hub-edge, rgb(23 21 31 / 0.08)), 0 1px 2px rgb(16 14 30 / 0.04);
+  transition: box-shadow 0.15s;
 }
-.set-card:hover,
-.set-card:focus-within {
-  translate: 0 -1px;
-  box-shadow: 0 2px 4px rgb(16 14 30 / 0.05), 0 12px 28px -10px rgb(16 14 30 / 0.2);
+.set-app[data-open] {
+  box-shadow: 0 0 0 1px var(--pf-line-strong), 0 10px 28px -18px rgb(16 14 30 / 0.35);
 }
-.set-card-hit {
+.set-app-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 62px;
+  padding: 0 14px;
+}
+.set-app-hit {
   position: absolute;
   inset: 0;
-  z-index: 0;
   border: 0;
-  border-radius: inherit;
   background: transparent;
   cursor: pointer;
 }
-.set-card > :not(.set-card-hit) {
+.set-app-row > :not(.set-app-hit) {
   position: relative;
   pointer-events: none;
 }
-.set-card-action > * {
+.set-app-row > button.set-connect {
   pointer-events: auto;
 }
-.set-card-top {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
-.set-card .apps-icon {
-  width: 40px;
-  height: 40px;
-  border-radius: 11px;
-}
-.set-card-name {
-  display: grid;
-  gap: 2px;
-  flex: 1;
-  min-width: 0;
-}
-.set-card-name b {
-  font-size: 14px;
-  font-weight: 600;
-  letter-spacing: -0.01em;
-}
-.set-card-name span {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: 12px;
-  color: var(--pf-faint, var(--pf-muted));
-}
-.set-card-action {
+.set-app-row .apps-icon {
   flex: none;
 }
-.set-page .set-card-blurb {
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-  min-height: 2.8em;
-  margin: 0;
-  font-size: 13px;
-  line-height: 1.4;
-  color: var(--pf-muted);
+.set-app-text {
+  display: grid;
+  flex: 1;
+  gap: 2px;
+  min-width: 0;
 }
-.set-card-foot {
+.set-app-text b {
+  color: var(--pf-ink);
+  font: 600 14px/1.25 var(--pf-font);
+}
+.set-app-text small {
+  overflow: hidden;
+  color: var(--pf-muted);
+  font: 400 12.5px/1.35 var(--pf-font);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.set-app-go {
+  display: grid;
+  flex: none;
+  place-items: center;
+  color: var(--pf-faint, var(--pf-muted));
+}
+.set-app-go .set-ico {
+  width: 13px;
+  height: 13px;
+  stroke-width: 1.8;
+  transform: rotate(90deg);
+  transition: transform 0.15s var(--pf-ease);
+}
+.set-app[data-open] .set-app-go .set-ico {
+  transform: rotate(-90deg);
+}
+.set-app-body {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 20px;
+  padding: 4px 16px 18px 62px;
+}
+.set-app-col {
+  display: grid;
+  align-content: start;
+  gap: 10px;
+}
+.set-app-col h5 {
+  margin: 0;
+  color: var(--pf-muted);
+  font: 600 11px/1 var(--pf-font);
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+.set-app-col p {
+  margin: 0;
+}
+.set-app-col .apps-row-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.set-page .set-foot {
   display: flex;
   align-items: center;
   gap: 8px;
-  margin: 0 -16px -13px;
-  padding: 9px 16px 10px;
-  border-radius: 0 0 16px 16px;
-  background: color-mix(in srgb, var(--pf-ink) 2.5%, transparent);
-  font-size: 12px;
+  margin: 0;
+  padding: 0 2px;
   color: var(--pf-faint, var(--pf-muted));
+  font: 400 12px/1.4 var(--pf-font);
 }
-.set-card-care {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  flex: 1;
-  min-width: 0;
-}
-.set-card-more {
-  display: grid;
-  opacity: 0;
-  translate: -3px 3px;
-  transition: opacity 0.15s, translate 0.15s;
-}
-.set-card:hover .set-card-more {
-  opacity: 1;
-  translate: 0 0;
+.hub-root .set-page .set-link {
+  color: var(--pf-accent);
 }
 
-/* The one thing to click on a card: quiet, and solid once the card is hovered. */
 .set-connect {
+  display: inline-grid;
+  place-items: center;
   height: 28px;
   padding: 0 13px;
   border: 0;
   border-radius: 999px;
   background: color-mix(in srgb, var(--pf-ink) 6%, transparent);
-  font-size: 12.5px;
-  font-weight: 550;
+  font: 550 12.5px/1 var(--pf-font);
   cursor: pointer;
   transition: background-color 0.15s, color 0.15s;
 }
 .hub-root .set-connect {
   color: var(--pf-ink);
 }
-.hub-root .set-card:hover .set-connect {
+.hub-root .set-connect:hover:not(:disabled) {
   background: var(--pf-accent);
-  color: var(--pf-cta-ink);
+  color: var(--pf-cta-ink, #fff);
 }
+.hub-root .set-connect.is-warn {
+  background: color-mix(in srgb, var(--pf-warn) 14%, var(--pf-card));
+  color: color-mix(in srgb, var(--pf-warn) 85%, var(--pf-ink));
+}
+
 .set-pill {
   display: inline-flex;
   align-items: center;
@@ -305,26 +374,12 @@
   background: color-mix(in srgb, var(--pf-warn) 12%, var(--pf-card));
   color: color-mix(in srgb, var(--pf-warn) 88%, var(--pf-ink));
 }
-.set-none {
-  padding: 28px 0;
-  text-align: center;
-  color: var(--pf-muted);
-}
 
-/* --- Office: sharing and keys ------------------------------------------------------------------- */
-.set-two-cards {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
-  gap: 12px;
-  align-items: start;
-}
-.set-two-cards > section {
-  border-radius: 16px;
-}
-.set-keys ul {
+/* --- Shortcuts, and sections that hold another page's section ---------------------------------- */
+.set-keys {
   display: grid;
   gap: 2px;
-  margin: 4px 0 0;
+  margin: 0;
   padding: 0;
   list-style: none;
 }
@@ -333,12 +388,13 @@
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  min-height: 32px;
+  min-height: 34px;
   font-size: 13px;
   color: var(--pf-muted);
 }
 .set-keys-caps {
   display: inline-flex;
+  flex: none;
   align-items: center;
   gap: 4px;
 }
@@ -346,86 +402,52 @@
   font-size: 11.5px;
   color: var(--pf-faint, var(--pf-muted));
 }
-.set-page .set-foot {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin: 0;
-  font-size: 12px;
-  color: var(--pf-faint, var(--pf-muted));
+.set-embed > section > h3:first-child {
+  display: none;
+}
+.set-embed > .set-group {
+  display: grid;
+  gap: 12px;
+}
+.set-embed .mp-section {
+  padding: 0;
+  background: none;
+  box-shadow: none;
 }
 
-/* --- The side panel -------------------------------------------------------------------------- */
+
+/* Narrow: the section list becomes a row of chips above the page. */
+@media (max-width: 960px) {
+  .hub-settings.set-page {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+  }
+  .set-nav {
+    position: static;
+    display: flex;
+    gap: 6px;
+    overflow-x: auto;
+    padding-bottom: 4px;
+  }
+  .set-nav-group {
+    display: contents;
+  }
+  .set-nav-label,
+  .set-nav-text small {
+    display: none;
+  }
+  .set-nav-item {
+    flex: none;
+    min-height: 40px;
+  }
+  .set-app-body {
+    padding-left: 16px;
+  }
+}
+
+/* --- Panels inside a section, and the forms in them --------------------------------------------- */
 .hub-main {
   position: relative;
-}
-.set-layer {
-  position: absolute;
-  inset: 0;
-  z-index: 30;
-  display: flex;
-  justify-content: flex-end;
-}
-.set-scrim {
-  position: absolute;
-  inset: 0;
-  border: 0;
-  background: color-mix(in srgb, var(--polly-ink) 14%, transparent);
-  cursor: default;
-  animation: set-fade 0.2s var(--pf-ease);
-}
-.set-detail {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-  width: min(440px, 92%);
-  height: 100%;
-  box-sizing: border-box;
-  padding: 28px 22px 22px;
-  overflow-y: auto;
-  background: var(--pf-sky);
-  box-shadow: -16px 0 40px -18px rgb(16 14 30 / 0.3);
-  animation: set-slide 0.26s var(--pf-ease);
-}
-.set-close {
-  position: absolute;
-  top: 16px;
-  right: 16px;
-  display: grid;
-  place-items: center;
-  height: 28px;
-  padding: 0 6px;
-  border: 0;
-  border-radius: 8px;
-  background: var(--pf-card);
-  box-shadow: var(--pf-btn-shadow);
-  cursor: pointer;
-}
-.set-detail-head {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  padding-right: 48px;
-}
-.set-detail-head > span {
-  display: grid;
-  gap: 3px;
-  min-width: 0;
-}
-.set-detail-head h3 {
-  margin: 0;
-  font: 700 20px/1.15 var(--pf-display);
-  letter-spacing: -0.02em;
-}
-.set-detail-head > span > span {
-  font-size: 12.5px;
-  color: var(--pf-muted);
-}
-.set-detail-blurb {
-  margin: 0;
-  font-size: 13.5px;
-  color: var(--pf-muted);
 }
 .set-panel {
   display: grid;
@@ -566,21 +588,21 @@
   gap: 10px;
 }
 .set-actions,
-.set-detail .apps-row-actions,
-.set-detail .apps-key-actions {
+.set-main .apps-row-actions,
+.set-main .apps-key-actions {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
 }
-.set-detail .hub-field label {
+.set-main .hub-field label {
   display: grid;
   gap: 6px;
   font-size: 12px;
   font-weight: 600;
   color: var(--pf-muted);
 }
-.set-detail input {
+.set-main input {
   height: 36px;
   padding: 0 11px;
   border: 0;
@@ -590,16 +612,16 @@
   font-size: 13px;
   color: var(--pf-ink);
 }
-.set-detail .apps-btn {
+.set-main .apps-btn {
   height: 32px;
   font-size: 12.5px;
 }
-.set-detail .dt-key p {
+.set-main .dt-key p {
   margin: 0 0 10px;
   font-size: 12.5px;
   color: var(--pf-muted);
 }
-.set-detail .hub-options {
+.set-main .hub-options {
   display: flex;
   gap: 8px;
 }
@@ -617,19 +639,11 @@
     opacity: 0;
   }
 }
-@keyframes set-slide {
-  from {
-    translate: 24px 0;
-    opacity: 0;
-  }
-}
 @media (prefers-reduced-motion: reduce) {
-  .set-scrim,
-  .set-detail {
-    animation: none;
-  }
-  .set-card,
-  .set-card-more {
+  .set-nav-item,
+  .set-app,
+  .set-app-go .set-ico,
+  .set-connect {
     transition: none;
   }
 }

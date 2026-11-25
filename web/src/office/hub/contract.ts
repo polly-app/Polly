@@ -36,6 +36,8 @@ export type Agent = {
   folder?: string;
   /** The folder it works in now. */
   workFolder?: string;
+  /** When the last message in its chat was written (epoch seconds); 0 or missing for none. */
+  lastChatAt?: number;
   /** What it is ("QA Engineer"). Older backends leave the rest of these out. */
   title?: string;
   profile?: AgentProfile;

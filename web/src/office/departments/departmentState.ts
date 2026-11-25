@@ -51,12 +51,13 @@ export type DepartmentEvent =
   | { type: "department.removed"; id: string }
   | { type: "job.state"; job: Job }
   | { type: "item.state"; item: Item }
+  | { type: "item.removed"; itemId: string }
   | { type: "note.added" | "note.updated"; note: Note }
   | { type: "note.removed"; noteId: string; itemId: string }
   | { type: "render.progress"; progress: RenderProgress }
   | { type: "render.done"; itemId: string };
 
-const TYPES = new Set(["department.state", "department.removed", "job.state", "item.state", "note.added", "note.updated", "note.removed", "render.progress", "render.done"]);
+const TYPES = new Set(["department.state", "department.removed", "job.state", "item.state", "item.removed", "note.added", "note.updated", "note.removed", "render.progress", "render.done"]);
 
 /** The event, when it is one of the kit's and well formed; else null. */
 export function readDepartmentEvent(raw: { type: string } & Record<string, unknown>): DepartmentEvent | null {
@@ -67,6 +68,7 @@ export function readDepartmentEvent(raw: { type: string } & Record<string, unkno
   if (raw.type === "job.state") return has("job") ? (raw as unknown as DepartmentEvent) : null;
   if (raw.type === "note.added" || raw.type === "note.updated") return has("note") ? (raw as unknown as DepartmentEvent) : null;
   if (raw.type === "note.removed") return typeof raw.noteId === "string" ? (raw as unknown as DepartmentEvent) : null;
+  if (raw.type === "item.removed") return typeof raw.itemId === "string" ? (raw as unknown as DepartmentEvent) : null;
   if (raw.type === "render.done") return typeof raw.itemId === "string" ? (raw as unknown as DepartmentEvent) : null;
   if (raw.type === "render.progress") {
     const p = raw.progress as { itemId?: unknown; done?: unknown } | null;
@@ -97,6 +99,14 @@ export function reduce(data: DepartmentsData, e: DepartmentEvent): DepartmentsDa
       }
       return { ...data, items };
     }
+    case "item.removed": {
+      // Deleted for good: the item, its notes and any progress go.
+      if (!(e.itemId in data.items)) return data;
+      const { [e.itemId]: _gone, ...items } = data.items;
+      const notes = Object.fromEntries(Object.entries(data.notes).filter(([, n]) => n.itemId !== e.itemId));
+      const { [e.itemId]: _left, ...progress } = data.progress;
+      return { ...data, items, notes, progress };
+    }
     case "note.added":
     case "note.updated":
       return { ...data, notes: { ...data.notes, [e.note.id]: e.note } };
@@ -121,7 +131,7 @@ export function departmentParts(data: DepartmentsData, deptId: string, teamId: s
   return { jobs, items: Object.values(data.items).filter((i) => i.departmentId === deptId && ids.has(i.jobId)) };
 }
 
-/** How many results wait for the user in a department. */
+/** How many results wait for the user in a department (archived ones never do). */
 export function waitingCount(data: DepartmentsData, deptId: string): number {
   const newest = new Map<string, Item>();
   for (const item of Object.values(data.items)) {
@@ -131,7 +141,7 @@ export function waitingCount(data: DepartmentsData, deptId: string): number {
     if (!seen || item.version > seen.version) newest.set(key, item);
   }
   const open = new Set(Object.values(data.jobs).filter((j) => j.departmentId === deptId && j.status !== "done" && j.status !== "cancelled").map((j) => j.id));
-  return [...newest.values()].filter((i) => i.state === "review" && open.has(i.jobId)).length;
+  return [...newest.values()].filter((i) => i.state === "review" && !i.archivedAt && open.has(i.jobId)).length;
 }
 
 export const kindOf = (data: DepartmentsData, dept: Department): DepartmentKind | undefined => data.kinds.find((k) => k.id === dept.kindId);

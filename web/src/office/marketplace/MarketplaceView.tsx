@@ -20,8 +20,8 @@ const GROUPS: { id: Group | "all"; label: string }[] = [
   { id: "life", label: "Life" },
 ];
 const GROUP_LINE: Record<Group, string> = {
-  work: "People who build, design, make and grow things with you.",
-  life: "Everyday help with time, mail, health, money, travel and home.",
+  work: "Engineers, designers, writers and marketers for what you're building.",
+  life: "Help with your calendar, inbox, health, money, travel and home.",
 };
 const APPS_SHOWN = 3;
 
@@ -92,8 +92,11 @@ export function MarketplaceView() {
           <section key={section.id} className="mk-section" aria-label={section.title ?? "Results"}>
             {section.title && (
               <header className="mk-section-head">
-                <h2>{section.title}</h2>
-                <p>{section.line}</p>
+                <div className="mk-section-text">
+                  <h2>{section.title}</h2>
+                  <p>{section.line}</p>
+                </div>
+                <span className="mk-section-count">{plural(section.items.length, "agent", "agents")}</span>
               </header>
             )}
             <ul className="mk-grid">

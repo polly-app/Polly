@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { LOTS } from "../../world/city";
 import { HQ_GRID } from "../../world/hqGrid";
 import { towerGrid } from "../../world/towerGrid";
-import { compactPlate, currentBuilding, departmentBuilding, HQ_BUILDING, isHq, MIN_COMPACT_HALF, towerFloors, towerHasInterior } from "../building";
+import { compactPlate, currentBuilding, departmentBuilding, HQ_BUILDING, isHq, MIN_COMPACT_HALF, STUDIO_STOREY, towerFloors, towerHasInterior } from "../building";
 import { ceilingY, floorY } from "../dimensions";
 import { cachedFloors, EMPTY_CACHE, levelOfKey } from "../floorCache";
 import { floorKey } from "../floorKey";
@@ -101,6 +101,10 @@ describe("the current building", () => {
     expect(liftFrame(0)).not.toBe(hqLift);
     expect(floorY(1, 0)).toBeCloseTo(b.grid.lobbyH + b.grid.slab, 9);
     expect(ceilingY(1, 0) - floorY(1, 0)).toBeCloseTo(b.grid.floorH - b.grid.slab, 9);
+    // Studio storeys of their own: a loft's height, whatever the tower's facade rows are.
+    expect(b.grid.floorH).toBe(STUDIO_STOREY.floorH);
+    expect(ceilingY(1, 0) - floorY(1, 0)).toBeCloseTo(STUDIO_STOREY.floorH - STUDIO_STOREY.slab, 9);
+    expect(b.grid.lobbyH).toBe(towerGrid(b.lot).lobbyH);
     // Keys never collide with the HQ's.
     expect(floorKey(1, 1000, "default")).not.toBe(hqKey);
     expect(levelOfKey(floorKey(2, 1000, "default"))).toBe(2);

@@ -1,0 +1,217 @@
+<!doctype html>
+<!--
+  The Media Studio's sample art: what a studio floor's Video and Posters wall screens show before
+  the floor has any work of its own. Polly's own look: a dithered skyline of the office towers in
+  the brand palette, the puffy wordmark, the app icon and the agents' 3D portraits as stickers.
+  `?kind=portrait|story|square` draws a poster, `?kind=video&scene=1|2|3` a frame of the teaser.
+  Rendered to web/public/media-samples/ by render.sh (headless Chrome).
+-->
+<html>
+<head>
+<meta charset="utf-8" />
+<style>
+  @font-face { font-family: "Urbanist"; src: url("../../public/fonts/Urbanist.ttf"); font-weight: 100 900; }
+  :root { --purple: #5b4bff; --lilac: #cfc6ff; --blue: #5aa2ff; --lime: #d8ff3a; --yellow: #ffd23f; --ink: #1a1446; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { width: 100%; height: 100%; background: #1a1446; }
+  body { font-family: "Urbanist", system-ui, sans-serif; color: var(--ink); overflow: hidden; -webkit-font-smoothing: antialiased; }
+  .art { position: relative; width: 100vw; height: 100vh; overflow: hidden; }
+  canvas.scene { position: absolute; inset: 0; width: 100%; height: 100%; image-rendering: pixelated; }
+
+  .wordmark { display: block; }
+  .chip { display: inline-flex; align-items: center; gap: .5em; padding: .42em .95em; border-radius: 999px; background: var(--ink); color: var(--lime); font-weight: 800; letter-spacing: .04em; text-transform: uppercase; box-shadow: 0 0 0 .14em #fff; }
+  .chip i { width: .5em; height: .5em; background: var(--lime); }
+
+  h1 { font-weight: 900; line-height: .9; letter-spacing: -.04em; color: var(--ink); }
+  h1 .hl { display: inline-block; white-space: nowrap; padding: 0 .12em; margin-left: -.06em; background: var(--lime); box-shadow: .07em .07em 0 var(--ink); transform: rotate(-1.5deg); }
+  .sub { display: inline-block; color: var(--ink); font-weight: 750; line-height: 1.3; background: #fff; padding: .45em .8em; border-radius: .6em; border: .08em solid var(--ink); box-shadow: .14em .16em 0 var(--ink); }
+  .sub.on-dark { color: #fff; }
+
+  /* Agent stickers: a 3D portrait cut out with a thick white edge on a coloured tile, like the app's faces. */
+  .sticker { position: absolute; width: var(--s); height: var(--s); }
+  .sticker .tile { position: absolute; inset: 0; border-radius: 28%; background: var(--c); border: calc(var(--s) * .05) solid #fff; box-shadow: calc(var(--s) * .05) calc(var(--s) * .06) 0 var(--ink); overflow: hidden; }
+  .sticker .tile::before { content: ""; position: absolute; inset: 0; background-image: radial-gradient(rgba(26,20,70,.16) 22%, transparent 24%); background-size: calc(var(--s) * .07) calc(var(--s) * .07); }
+  .sticker .cut { position: absolute; left: calc(var(--s) * .05); right: calc(var(--s) * .05); bottom: calc(var(--s) * .05); height: 140%; overflow: hidden; border-radius: 0 0 23% 23%; }
+  .sticker .cut img { position: absolute; left: 50%; bottom: -4%; width: 112%; transform: translateX(-50%); filter: drop-shadow(0 0 calc(var(--s) * .018) #fff) drop-shadow(0 0 calc(var(--s) * .018) #fff) drop-shadow(0 calc(var(--s) * .02) calc(var(--s) * .03) rgba(26,20,70,.35)); }
+  .sticker .tag { position: absolute; left: 50%; bottom: calc(var(--s) * -.16); transform: translateX(-50%) rotate(var(--tr, -2deg)); z-index: 2; white-space: nowrap; padding: .34em .85em; border-radius: 999px; background: #fff; color: var(--ink); font-weight: 800; font-size: calc(var(--s) * .11); box-shadow: .12em .14em 0 var(--ink); }
+  .sticker .tag b { color: var(--purple); }
+
+  .icon { position: absolute; border-radius: 23%; border: 6px solid #fff; box-shadow: 10px 12px 0 var(--ink); }
+
+  .card { position: absolute; border-radius: 22px; background: #fff; color: var(--ink); border: 3px solid var(--ink); box-shadow: 10px 12px 0 var(--ink); }
+  .card small { color: #6d6890; font-weight: 700; }
+  .bar { border-radius: 99px; background: #ece9ff; overflow: hidden; border: 2px solid var(--ink); }
+  .bar i { display: block; height: 100%; background: repeating-linear-gradient(90deg, var(--purple) 0 10px, #7a6dff 10px 20px); }
+  .pill { display: inline-block; border-radius: 999px; font-weight: 800; border: 2px solid var(--ink); }
+
+  .cta { display: inline-flex; align-items: center; gap: .55em; padding: .62em 1.3em; border-radius: 999px; background: var(--lime); color: var(--ink); font-weight: 900; border: .09em solid var(--ink); box-shadow: .14em .16em 0 var(--ink); }
+  .cta span { display: inline-grid; place-items: center; width: 1.4em; height: 1.4em; border-radius: 50%; background: var(--ink); color: var(--lime); font-size: .78em; }
+  .url { color: #fff; font-weight: 800; letter-spacing: .02em; }
+  .abs { position: absolute; }
+</style>
+</head>
+<body>
+<div class="art" id="art"><canvas class="scene" id="scene"></canvas><div id="ui"></div></div>
+<script>
+const A = "../../public/";
+const P = (n) => `${A}models/characters/portraits/${n}.webp`;
+const q = new URLSearchParams(location.search);
+const kind = q.get("kind") || "portrait";
+const W = innerWidth, H = innerHeight;
+
+// ---- The dithered scene: sky, sun, the office towers, the bay -------------------------------------
+// Drawn smooth into a small buffer, then ordered-dithered (8x8 Bayer) to the brand palette and blown
+// up with hard pixels.
+const PALETTE = ["#1a1446", "#2d2380", "#5b4bff", "#5aa2ff", "#cfc6ff", "#ffffff", "#ffd23f", "#d8ff3a"].map((h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)));
+const BAYER = [0,32,8,40,2,34,10,42,48,16,56,24,50,18,58,26,12,44,4,36,14,46,6,38,60,28,52,20,62,30,54,22,3,35,11,43,1,33,9,41,51,19,59,27,49,17,57,25,15,47,7,39,13,45,5,37,63,31,55,23,61,29,53,21].map((v) => v / 64 - 0.5);
+
+function scene(opts) {
+  const px = opts.px; // size of one dither pixel on the poster
+  const bw = Math.ceil(W / px), bh = Math.ceil(H / px);
+  const c = document.createElement("canvas");
+  c.width = bw; c.height = bh;
+  const g = c.getContext("2d");
+  // Sky: lilac up top into sky blue, warm at the horizon.
+  const hz = bh * opts.horizon;
+  const sky = g.createLinearGradient(0, 0, 0, hz);
+  sky.addColorStop(0, opts.skyTop || "#cfc6ff");
+  sky.addColorStop(opts.calm ?? 0.42, opts.skyTop || "#cfc6ff");
+  sky.addColorStop(0.78, "#8fb6ff");
+  sky.addColorStop(1, "#fff1c4");
+  g.fillStyle = sky; g.fillRect(0, 0, bw, hz);
+  // Sun with a soft glow.
+  const sx = bw * opts.sun[0], sy = bh * opts.sun[1], sr = bw * opts.sun[2];
+  const glow = g.createRadialGradient(sx, sy, sr * 0.6, sx, sy, sr * 3.2);
+  glow.addColorStop(0, "rgba(255,226,120,0.85)"); glow.addColorStop(1, "rgba(255,226,120,0)");
+  g.fillStyle = glow; g.fillRect(0, 0, bw, hz);
+  g.fillStyle = "#ffd23f"; g.beginPath(); g.arc(sx, sy, sr, 0, Math.PI * 2); g.fill();
+  // Water below the horizon.
+  const sea = g.createLinearGradient(0, hz, 0, bh);
+  sea.addColorStop(0, "#6f8dff"); sea.addColorStop(1, "#2d2380");
+  g.fillStyle = sea; g.fillRect(0, hz, bw, bh - hz);
+  // Towers: glass in purples and blues, lit from the sun's side, with floor bands.
+  const tower = (x, w, h, tone, crown) => {
+    const top = hz - h;
+    const lit = g.createLinearGradient(x, 0, x + w, 0);
+    lit.addColorStop(0, tone[0]); lit.addColorStop(1, tone[1]);
+    g.fillStyle = lit; g.fillRect(x, top, w, h + 2);
+    g.fillStyle = "rgba(255,255,255,0.28)";
+    for (let y = top + 3; y < hz - 1; y += 4) for (let wx = x + 1.5; wx < x + w - 1.5; wx += 3) g.fillRect(wx, y, 1.4, 1.6);
+    g.fillStyle = "rgba(26,20,70,0.25)";
+    g.fillRect(x + w * 0.62, top, w * 0.38, h + 2);
+    if (crown) { g.fillStyle = tone[1]; g.fillRect(x + w * 0.42, top - h * 0.08, w * 0.16, h * 0.08); }
+  };
+  for (const t of opts.towers) tower(bw * t[0], bw * t[1], bh * t[2], t[3], t[4]);
+  // The island in front: a lime-green bank with the shore.
+  g.fillStyle = "#7fe08a";
+  g.beginPath(); g.moveTo(0, hz + 2);
+  for (let x = 0; x <= bw; x += 2) g.lineTo(x, hz + 2 + Math.sin(x / bw * 6) * 1.5);
+  g.lineTo(bw, hz + bh * 0.03); g.lineTo(0, hz + bh * 0.03); g.fill();
+  // Reflection streak of the sun.
+  g.fillStyle = "rgba(255,230,150,0.55)";
+  for (let k = 0; k < 9; k++) g.fillRect(sx - sr * (1 - k / 12), hz + bh * 0.04 + k * 2.2, sr * 2 * (1 - k / 12), 1);
+  if (opts.darkBottom) {
+    const fade = g.createLinearGradient(0, bh * opts.darkBottom, 0, bh);
+    fade.addColorStop(0, "rgba(26,20,70,0)"); fade.addColorStop(1, "rgba(26,20,70,0.95)");
+    g.fillStyle = fade; g.fillRect(0, 0, bw, bh);
+  }
+  // Ordered dither to the palette.
+  const img = g.getImageData(0, 0, bw, bh); const d = img.data;
+  for (let y = 0; y < bh; y++) for (let x = 0; x < bw; x++) {
+    const i = (y * bw + x) * 4; const t = BAYER[(y & 7) * 8 + (x & 7)] * 72;
+    const r = d[i] + t, gg = d[i + 1] + t, b = d[i + 2] + t;
+    let best = 0, bd = 1e9;
+    for (let k = 0; k < PALETTE.length; k++) { const p = PALETTE[k]; const dd = (r - p[0]) ** 2 * 0.9 + (gg - p[1]) ** 2 * 1.2 + (b - p[2]) ** 2; if (dd < bd) { bd = dd; best = k; } }
+    d[i] = PALETTE[best][0]; d[i + 1] = PALETTE[best][1]; d[i + 2] = PALETTE[best][2];
+  }
+  g.putImageData(img, 0, 0);
+  const out = document.getElementById("scene");
+  out.width = bw; out.height = bh;
+  out.getContext("2d").drawImage(c, 0, 0);
+}
+
+const sticker = (x, y, s, c, face, name, role, rot = 0, tr = -2) =>
+  `<div class="sticker" style="left:${x}px;top:${y}px;--s:${s}px;--c:${c};--tr:${tr}deg;transform:rotate(${rot}deg)"><div class="tile"></div><div class="cut"><img src="${P(face)}"></div><div class="tag">${name} <b>· ${role}</b></div></div>`;
+const ui = document.getElementById("ui");
+const PURP = ["#7a6dff", "#3a2fb8"], BLUE = ["#9cc4ff", "#4a7fe0"], INK = ["#4b3fd6", "#1f1863"], LIL = ["#e3ddff", "#9d90ff"];
+
+if (kind === "story" || kind === "portrait" || kind === "square") {
+  const u = W / 1080;
+  const sq = kind === "square", tall = kind === "story";
+  const pad = 78 * u;
+  const horizon = sq ? 0.8 : tall ? 0.8 : 0.79;
+  scene({ px: 6 * u, horizon, sun: [0.76, sq ? 0.3 : tall ? 0.36 : 0.34, 0.09], darkBottom: horizon - 0.02,
+    calm: sq ? 0.5 : 0.55, towers: [[0.03, 0.11, 0.16, LIL], [0.13, 0.1, 0.24, BLUE], [0.25, 0.15, sq ? 0.3 : 0.34, PURP, true], [0.42, 0.1, 0.2, BLUE], [0.55, 0.15, sq ? 0.27 : 0.3, INK, true], [0.72, 0.1, 0.18, LIL], [0.84, 0.13, 0.25, PURP]] });
+  const s = (sq ? 168 : tall ? 220 : 190) * u;
+  const headSize = (sq ? 108 : tall ? 140 : 124) * u;
+  const crewTop = H * horizon - s * (sq ? 1.75 : 1.9);
+  ui.innerHTML = `
+    <div class="abs" style="left:${pad}px;right:${pad}px;top:${pad}px;display:flex;align-items:center;justify-content:space-between">
+      <img class="wordmark" src="${A}brand/wordmark-purple.svg" style="height:${54 * u}px;filter:drop-shadow(0 0 2px #fff) drop-shadow(0 0 2px #fff) drop-shadow(0 0 2px #fff) drop-shadow(4px 5px 0 #1a1446)">
+      <span class="chip" style="font-size:${24 * u}px"><i></i>Spring launch</span>
+    </div>
+    <div class="abs" style="left:${pad}px;right:${pad}px;top:${(sq ? 168 : tall ? 250 : 190) * u}px">
+      <h1 style="font-size:${headSize}px">Your agents.<br>Your office.<br><span class="hl">You're the boss.</span></h1>
+      ${sq ? "" : `<p class="sub" style="font-size:${34 * u}px;margin-top:${34 * u}px;max-width:${700 * u}px">A 3D office where AI agents do the work.</p>`}
+    </div>
+    <img class="icon" src="${A}brand/app-icon.png" style="left:${W / 2 - s * 0.58}px;top:${crewTop + s * 0.22}px;width:${s * 1.16}px;height:${s * 1.16}px;transform:rotate(-4deg)">
+    ${sticker(pad - 4 * u, crewTop + s * 0.2, s, "var(--lilac)", "Female_Adult_08", "Mira", "Posters", -7, -3)}
+    ${sticker(W - pad - s + 4 * u, crewTop - s * 0.05, s, "var(--blue)", "Business_Male_03", "Theo", "Video", 6, 3)}
+    ${tall ? sticker(W * 0.5 - s * 1.42, crewTop + s * 1.35, s * 0.82, "var(--lime)", "Male_Adult_05", "Kai", "Research", 5, 2) + sticker(W * 0.5 + s * 0.6, crewTop + s * 1.42, s * 0.82, "var(--yellow)", "Business_Female_02", "Rhea", "Finance", -5, -2) : ""}
+    <div class="abs" style="left:${pad}px;right:${pad}px;bottom:${pad * 0.95}px;display:flex;align-items:center;justify-content:space-between">
+      <span class="cta" style="font-size:${(sq ? 30 : 34) * u}px">Try Polly free <span>→</span></span>
+      <span class="url" style="font-size:${28 * u}px">polly.app</span>
+    </div>`;
+} else {
+  const u = W / 1920;
+  const n = Number(q.get("scene") || 1);
+  const pad = 110 * u;
+  if (n === 1) {
+    scene({ px: 8 * u, horizon: 0.72, sun: [0.68, 0.3, 0.06], darkBottom: 0.7,
+      towers: [[0.02, 0.07, 0.24, LIL], [0.1, 0.06, 0.34, BLUE], [0.47, 0.09, 0.52, PURP, true], [0.58, 0.06, 0.3, BLUE], [0.78, 0.08, 0.44, INK, true], [0.88, 0.07, 0.26, LIL]] });
+    ui.innerHTML = `
+      <img class="wordmark abs" src="${A}brand/wordmark-purple.svg" style="left:${pad}px;top:${pad * 0.8}px;height:${58 * u}px;filter:drop-shadow(0 0 2px #fff) drop-shadow(0 0 2px #fff) drop-shadow(0 0 2px #fff) drop-shadow(4px 5px 0 #1a1446)">
+      <div class="abs" style="left:${pad}px;top:${250 * u}px">
+        <h1 style="font-size:${150 * u}px">Meet your<br><span class="hl">new office.</span></h1>
+        <p class="sub" style="font-size:${40 * u}px;margin-top:${40 * u}px">AI agents at work, in 3D</p>
+      </div>
+      <img class="icon" src="${A}brand/app-icon.png" style="left:${1240 * u}px;top:${330 * u}px;width:${260 * u}px;height:${260 * u}px;transform:rotate(-6deg)">`;
+  } else if (n === 2) {
+    scene({ px: 8 * u, horizon: 0.78, sun: [0.2, 0.36, 0.05], darkBottom: 0.76, skyTop: "#d7d0ff",
+      towers: [[0.03, 0.06, 0.28, BLUE], [0.1, 0.08, 0.42, PURP, true], [0.2, 0.06, 0.24, LIL], [0.62, 0.07, 0.36, INK, true], [0.71, 0.06, 0.26, BLUE], [0.8, 0.09, 0.48, PURP, true], [0.91, 0.07, 0.3, LIL]] });
+    const s = 250 * u;
+    ui.innerHTML = `
+      <div class="abs" style="left:${pad}px;top:${130 * u}px;width:${900 * u}px">
+        <h1 style="font-size:${104 * u}px">Hire agents.<br><span class="hl">Watch them work.</span></h1>
+      </div>
+      ${sticker(1050 * u, 110 * u, s, "var(--blue)", "Business_Male_03", "Theo", "Video", -5, -3)}
+      ${sticker(1420 * u, 80 * u, s, "var(--lilac)", "Female_Adult_08", "Mira", "Posters", 6, 3)}
+      <div class="card" style="left:${pad}px;top:${520 * u}px;width:${760 * u}px;padding:${30 * u}px ${36 * u}px">
+        <div style="display:flex;justify-content:space-between;align-items:baseline;font-size:${32 * u}px;font-weight:900">Launch teaser, 15 s <small style="font-size:${24 * u}px">Rendering · 64%</small></div>
+        <div class="bar" style="margin:${20 * u}px 0 ${22 * u}px;height:${18 * u}px"><i style="width:64%"></i></div>
+        <div style="display:flex;gap:${14 * u}px;font-size:${22 * u}px">
+          <span class="pill" style="padding:${7 * u}px ${16 * u}px;background:#ece9ff;color:#5b4bff">3 scenes</span>
+          <span class="pill" style="padding:${7 * u}px ${16 * u}px;background:var(--lime)">Captions</span>
+          <span class="pill" style="padding:${7 * u}px ${16 * u}px;background:#dbeaff;color:#1f5fbf">Music</span>
+        </div>
+      </div>
+      <div class="card" style="left:${1080 * u}px;top:${500 * u}px;width:${560 * u}px;padding:${22 * u}px ${28 * u}px;font-size:${28 * u}px;font-weight:800;transform:rotate(1.5deg)">
+        <small style="font-size:${22 * u}px">Mira</small><br>Three poster sizes are ready for you.
+      </div>`;
+  } else {
+    scene({ px: 8 * u, horizon: 0.74, sun: [0.5, 0.5, 0.09], darkBottom: 0.6,
+      towers: [[0.05, 0.08, 0.3, LIL], [0.14, 0.07, 0.44, BLUE], [0.23, 0.08, 0.26, PURP], [0.68, 0.08, 0.34, PURP, true], [0.78, 0.07, 0.48, INK, true], [0.87, 0.08, 0.28, BLUE]] });
+    ui.innerHTML = `
+      <div class="abs" style="left:0;right:0;top:${120 * u}px;display:flex;flex-direction:column;align-items:center;text-align:center">
+        <img src="${A}brand/app-icon.png" style="width:${260 * u}px;height:${260 * u}px;border-radius:23%;border:${8 * u}px solid #fff;box-shadow:${14 * u}px ${16 * u}px 0 #1a1446">
+        <h1 style="font-size:${118 * u}px;margin-top:${54 * u}px"><span class="hl">You're the boss.</span></h1>
+      </div>
+      <div class="abs" style="left:0;right:0;bottom:${110 * u}px;display:flex;gap:${36 * u}px;align-items:center;justify-content:center">
+        <span class="cta" style="font-size:${42 * u}px">Try Polly free <span>→</span></span>
+        <span class="url" style="font-size:${34 * u}px">polly.app</span>
+      </div>`;
+  }
+}
+</script>
+</body>
+</html>

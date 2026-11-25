@@ -1,5 +1,5 @@
 // The Game Room's HUD (spec game-room-play, part B): the one prompt at a station ("E  Join chess"),
-// the lobby card (who is in, Start with two or more, Leave), the leave confirm, the phone pad card,
+// the lobby card (who is in, Start, Leave), the leave confirm, the phone pad card,
 // short callouts, a station's notice ("Sam left"), and the active game's own HUD. White cards, the
 // system font, the purple accent, state in words; nothing on the world screens.
 
@@ -39,11 +39,13 @@ function LobbyCard({ view, id }: { view: StationView; id: string }) {
   const [clock, setClock] = useState(false);
   const [frames, setFrames] = useState<5 | 10>(10);
   const n = view.seats.length;
-  const ready = kind === "chess" ? n === 2 : n >= 2;
+  // Chess needs two (a person, or one of my agents); draw & guess two in the corner; darts and
+  // bowling start with whoever is in, alone too.
+  const ready = kind === "chess" ? n === 2 : kind === "draw" ? n >= 2 : n >= 1;
   const isDraw = kind === "draw";
   const send = (a: Parameters<typeof sendGame>[0]) => void sendGame(a);
   const start = () => send({ t: "g-start", st: view.st, opts: kind === "chess" ? { clock } : kind === "bowling" ? { frames } : {} });
-  const waiting = kind === "chess" ? "Waiting for a second player" : isDraw ? "Waiting for one more in the corner" : "Start with two or more";
+  const waiting = kind === "chess" ? "Waiting for a second player, or pick an agent" : "Waiting for one more in the corner";
   return (
     <div className="gm-card" role="dialog" aria-label={`${STATION_NAMES[view.st]} lobby`}>
       <span className="gm-kicker">{isDraw ? `Draw & guess · ${n} here` : `${STATION_NAMES[view.st]} · Lobby`}</span>
@@ -65,6 +67,7 @@ function LobbyCard({ view, id }: { view: StationView; id: string }) {
         </div>
       )}
       {!ready && <p className="gm-quiet">{waiting}</p>}
+      {ready && !isDraw && kind !== "chess" && n === 1 && <p className="gm-quiet">Play on your own, or wait for others to join.</p>}
       <div className="gm-row">
         {!isDraw && (
           <button type="button" className="gm-btn" tabIndex={-1} onClick={() => leaveStation(view.st)}>

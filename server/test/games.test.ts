@@ -204,7 +204,27 @@ describe("stations", () => {
     expect(aims).toEqual([{ t: "g-aim", st: "bowling", who: a.id, v: [0.2, 0] }]);
   });
 
-  it("lobby members off the floor for 10 s leave the lobby", { timeout: 20_000 }, async () => {
+  it("darts and bowling start with one player too", async () => {
+    const code = await makeOffice();
+    const a = await join(code, "Ada");
+    toFloor(a);
+    await sleep(150);
+    a.s.send({ t: "g-join", st: "darts" });
+    await viewOf(a, "darts", (v) => v.phase === "lobby" && v.seats.length === 1);
+    a.s.send({ t: "g-start", st: "darts" });
+    const v = await viewOf(a, "darts", (x) => x.phase === "playing");
+    expect(v.seats.map((x) => x.name)).toEqual(["Ada"]);
+    a.s.send({ t: "g-act", st: "darts", a: { k: "throw", aim: [0, 0.1], power: 0.5, wobble: 0 } });
+    expect(((await a.s.next("g-event")).ev as { k: string }).k).toBe("dart");
+    // Chess still needs a second seat (a person, or one of my agents).
+    a.s.send({ t: "g-leave", st: "darts" });
+    a.s.send({ t: "g-join", st: "chess1" });
+    await viewOf(a, "chess1", (x) => x.phase === "lobby");
+    a.s.send({ t: "g-start", st: "chess1" });
+    expect(await a.s.collect("g-view", 250).then((vs) => vs.some((m) => (m as { v: StationView }).v.st === "chess1" && (m as { v: StationView }).v.phase === "playing"))).toBe(false);
+  });
+
+    it("lobby members off the floor for 10 s leave the lobby", { timeout: 20_000 }, async () => {
     const code = await makeOffice();
     const a = await join(code, "Ada");
     toFloor(a);

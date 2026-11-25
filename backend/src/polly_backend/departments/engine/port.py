@@ -61,16 +61,6 @@ class AudioFacts:
     bpm: float | None = None
 
 
-@dataclass
-class PlayResult:
-    # Snapshot name -> path of the picture.
-    snapshots: dict[str, Path] = field(default_factory=dict)
-    # Errors the page printed or threw, in order.
-    errors: list[str] = field(default_factory=list)
-    # Seconds the play-test took.
-    seconds: float = 0.0
-
-
 class Engine(Protocol):
     name: str
 
@@ -107,10 +97,6 @@ class Engine(Protocol):
     async def file_checks(self, file: Path) -> list[Finding]:
         """Checks on a rendered file: frozen frames, flashing, loudness."""
         ...
-
-    async def play_test(
-        self, key: str, folder: Path, entry: str, steps: list[dict], out: Path
-    ) -> PlayResult: ...
 
     async def tts(self, text: str, voice: str, out: Path) -> None: ...
 

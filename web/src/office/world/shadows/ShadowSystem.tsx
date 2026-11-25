@@ -33,6 +33,12 @@ import { consumeSceneChange, initialStaticState, markSceneChange, stepStatic } f
 import "./shadowChunks";
 import { SUN_LIGHT } from "./sun";
 
+/**
+ * Where the cascade centres instead of the player, while set: the title screen's film points it at
+ * the helipad while the helicopter lands there, far from where the player stands.
+ */
+export const shadowFocus: { at: Vector3 | null } = { at: null };
+
 /** Beyond this camera-to-focus distance the cascade parks and the static map shades everything. */
 const PARK_DISTANCE = 140;
 /** Hook order: before culling (10), which reads the cascade volume. */
@@ -112,7 +118,8 @@ export function ShadowSystem() {
       if (interiorSession.active) return; // the sun's maps are frozen inside (InteriorRuntime)
       camera.getWorldPosition(camPos);
       const controls = state.controls as unknown as { target?: Vector3 } | null;
-      if (modeStore.get() === "explore") focus.set(playerPose.x, playerPose.y, playerPose.z);
+      if (shadowFocus.at) focus.copy(shadowFocus.at);
+      else if (modeStore.get() === "explore") focus.set(playerPose.x, playerPose.y, playerPose.z);
       else if (controls?.target) focus.copy(controls.target);
       else focus.copy(camPos);
       const moved = consumeDynamicMoved();

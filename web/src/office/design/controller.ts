@@ -13,7 +13,7 @@ import { copyPayload, nodeInput, parsePayload, pasteOps, payloadBox, serialize, 
 import type { DesignApi, DesignComment, DesignEvent, ExportFormat } from "./designApi";
 import { DesignError } from "./designError";
 import { flipOps } from "./flip";
-import { apply, type Box, type BoxOf, boundsOf, invert, type Mat, type Point, union, worldCorners, worldMatrix as worldMatrixOf } from "./geom";
+import { apply, type Box, type BoxOf, boundsOf, invert, type Mat, type Point, rotate, union, worldCorners, worldMatrix as worldMatrixOf } from "./geom";
 import { History, mergeKey } from "./history";
 import { isContainer, pickable, roots } from "./hit";
 import { exportName, fileKind, fitSize, importDocOps, readDesignJson, svgSize, svgToVector } from "./importExport";
@@ -21,6 +21,7 @@ import { insidePolygon } from "./selection";
 import { exportSvg } from "./svgExport";
 import { svgToLayers, withAssets } from "./svgImport";
 import { initialState, Store, type DraftPin, type Tool } from "./store";
+import { fillToFixed, localToParent, scaledProps, scaleInsideOps } from "./transform";
 import { materialize, SyncState, type Outcome } from "./sync";
 
 const ZERO: Box = { x: 0, y: 0, w: 0, h: 0 };
@@ -910,6 +911,46 @@ export class Controller {
     if (ids.length) this.commit(flipOps(this.doc, ids, axis, this.boxOf));
   }
 
+  /**
+   * The Scale tool's numbers: the selection scaled by `k` (type, strokes, radii, effects and
+   * spacing with it), keeping the point `anchor` (0 to 1 across and down its box) where it is.
+   * Several layers scale as one box about that point.
+   */
+  scaleSelection(k: number, anchor: Point) {
+    if (!(k > 0) || Math.abs(k - 1) < 1e-6) return;
+    if (this.state.readOnly) return this.notice("This version is read only.");
+    const doc = this.doc;
+    const ids = this.selRoots().filter((id) => !doc.nodes[id].locked);
+    if (!ids.length) return;
+    const many = ids.length > 1;
+    const all = many ? union(ids.map((id) => this.worldBox(id))) : null;
+    const pivot = all ? { x: all.x + anchor.x * all.w, y: all.y + anchor.y * all.h } : null;
+    const ops: Op[] = [];
+    for (const id of ids) {
+      const n = doc.nodes[id];
+      const b = this.boxOf(id);
+      const w = b.w * k;
+      const h = n.type === "line" ? 0 : b.h * k;
+      const set: Record<string, unknown> = { ...scaledProps({ ...n, w: b.w, h: b.h } as DesignNode, k), ...fillToFixed(n) };
+      if (!inFlow(n, doc.nodes[n.parent])) {
+        let c: Point;
+        if (pivot) {
+          const wc = this.worldCentre(id);
+          c = apply(invert(this.parentMatrix(id)), { x: pivot.x + (wc.x - pivot.x) * k, y: pivot.y + (wc.y - pivot.y) * k });
+        } else {
+          // The anchor stays put on screen, the box turned with the layer.
+          const a = localToParent(b, n.rotation, { x: anchor.x * b.w, y: anchor.y * b.h });
+          const off = apply(rotate(n.rotation), { x: anchor.x * w - w / 2, y: anchor.y * h - h / 2 });
+          c = { x: a.x - off.x, y: a.y - off.y };
+        }
+        set.x = r2(c.x - w / 2);
+        set.y = r2(c.y - h / 2);
+      }
+      ops.push({ op: "update", id, set }, ...scaleInsideOps(doc, id, k));
+    }
+    this.commit(ops);
+  }
+
   selectAll() {
     const sel = this.state.selection;
     const parent = sel.length ? this.doc.nodes[sel[0]]?.parent : this.state.pageId;
@@ -922,7 +963,8 @@ export class Controller {
     const s = this.state;
     if (s.draftPin || s.openComment) return this.store.set({ draftPin: null, openComment: null });
     if (s.tool !== "move" && s.tool !== "scale") return this.setTool("move");
-    if (!s.selection.length) return;
+    // Scale keeps its selection steps, then hands back to Move once nothing is selected.
+    if (!s.selection.length) return s.tool === "scale" ? this.setTool("move") : undefined;
     const parent = this.doc.nodes[s.selection[0]]?.parent;
     if (parent && this.doc.nodes[parent]) this.select([parent]);
     else this.select([]);

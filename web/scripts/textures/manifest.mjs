@@ -67,6 +67,8 @@ export const TEXTURES = [
   // Slatted oak wall panel: oak slats on black acoustic felt, drawn from oak_veneer_01.
   { name: "slats_oak", maps: { diff: "webp", nor: "webp", rough: "webp" }, size: { diff: 1024, nor: 1024, rough: 512 }, generate: "slats" },
   // Floors (floorTextures.ts).
+  // The Game Room's carpet: deep slate pile with a quiet confetti of brand colours, drawn here.
+  { name: "carpet_game", maps: { diff: "webp", nor: "webp", rough: "webp" }, size: { diff: 1024, nor: 512, rough: 512 }, generate: "carpet" },
   { name: "marble_carrara", maps: { diff: "webp", nor: "webp", rough: "webp" } },
   { name: "terrazzo_white", maps: { diff: "webp", nor: "webp", rough: "webp" } },
   // Light white oak, wide planks with micro-bevelled joints: Poly Haven laminate_floor_02 (1.7 m

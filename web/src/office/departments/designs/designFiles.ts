@@ -28,7 +28,7 @@ export function makerOf(dept: Department, kind: DepartmentKind | undefined, item
   return "the designer";
 }
 
-/** The platform a brief names ("Platform: iPhone app…" as the New design form writes it), or "". */
+/** The platform a brief names (a "Platform: iPhone app…" line), or "". */
 export function platformOf(brief: string): string {
   const line = /^Platform:\s*(.+)$/im.exec(brief)?.[1] ?? "";
   if (/iphone|ios/i.test(line)) return "iPhone";
@@ -38,11 +38,12 @@ export function platformOf(brief: string): string {
   return "";
 }
 
-/** The brief without the platform line the form adds, for showing. */
+/** The brief without its platform line, for showing. */
 export const briefText = (brief: string): string => brief.replace(/\n*^Platform:.*$/im, "").trim();
 
-/** Which designs a filter keeps. */
-export type DesignFilter = "all" | "waiting" | "making" | "approved";
+/** Which designs a filter keeps. "archived" is applied to the archived results only (`worksOf`'s
+ * "only"), so here it keeps whatever the search matches. */
+export type DesignFilter = "all" | "waiting" | "making" | "approved" | "archived";
 export function keeps(filter: DesignFilter, item: Item, query: string): boolean {
   const q = query.trim().toLowerCase();
   if (q && !item.brief.toLowerCase().includes(q)) return false;

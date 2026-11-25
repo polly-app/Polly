@@ -11,7 +11,7 @@ import uvicorn
 from fastapi import Depends, FastAPI, Header, HTTPException, WebSocket, WebSocketDisconnect, status
 from fastapi.middleware.cors import CORSMiddleware
 
-from . import __version__, answers, chief, harness_setup, harnesses
+from . import __version__, answers, chief, harness_setup, harnesses, profile
 from .agents.events import EventHub
 from .agents.manager import AgentManager
 from .agents.routes import build_router as build_agent_router
@@ -83,6 +83,8 @@ app.include_router(build_agent_router(agents), dependencies=[Depends(require_tok
 app.include_router(harness_setup.build_router(require_token, agents.setup_changed))
 # How agents answer: simple or technical, short or detailed, and what the chat shows.
 app.include_router(answers.build_router(require_token))
+# The owner's profile: their name, what they do and their rules, told to every agent.
+app.include_router(profile.build_router(require_token))
 
 # The Chief of Staff and voice, then teams. Both run on the agent engine above and send their
 # events on its hub, so `/ws` carries one stream.

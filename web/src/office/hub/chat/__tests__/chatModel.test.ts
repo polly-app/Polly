@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Activity } from "../../../agents/types";
 import { blocks, latestPlan, toAgUi } from "../agui";
-import { type ChatItem, clock, elapsed, stepsLabel, unanswered } from "../chatModel";
+import { type ChatItem, chatUnits, clock, elapsed, followAfterScroll, NEAR_BOTTOM, progressLabel, stepsLabel, unanswered } from "../chatModel";
 
 const msg = (id: string, role: "user" | "agent", text: string, ts: number, streaming = false): ChatItem => ({
   kind: "message",
@@ -103,5 +103,85 @@ describe("clock", () => {
     const at = new Date(2026, 10, 24, 13, 5).getTime();
     expect(clock(at / 1000, now)).toBe(clock(at, now));
     expect(clock(at / 1000, now)).not.toMatch(/^[A-Z][a-z]{2} /);
+  });
+});
+
+describe("progress timeline", () => {
+  const turn: ChatItem[] = [
+    msg("u1", "user", "build it", 1),
+    act("a", 2),
+    msg("r1", "agent", "Overview built.", 3),
+    act("b", 4, { status: "failed" }),
+    act("c", 5),
+    msg("r2", "agent", "Transactions done.", 6),
+    act("d", 7),
+    msg("r3", "agent", "All four screens are ready.", 8),
+  ];
+  const shape = (busy: boolean, items = turn) =>
+    chatUnits(blocks(items), busy).map((u) =>
+      u.kind === "block" ? `${u.block.kind}:${u.id}` : `run${u.live ? "*" : ""}[${u.entries.map((e) => `${e.steps ? e.steps.steps.length : 0}${e.note ? `+${e.note.id}` : ""}`).join(",")}]`,
+    );
+
+  it("sets each update under the steps before it and keeps the answer on its own", () => {
+    expect(shape(false)).toEqual(["user:u1", "run[1+r1,2+r2,1]", "reply:r3"]);
+  });
+
+  it("treats every reply of the turn still being worked on as an update", () => {
+    expect(shape(true)).toEqual(["user:u1", "run*[1+r1,2+r2,1+r3]"]);
+  });
+
+  it("keeps older turns' answers on their own while a new turn runs", () => {
+    const next = [...turn, msg("u2", "user", "and the settings page", 9), act("e", 10, { status: "running" })];
+    expect(shape(true, next)).toEqual(["user:u1", "run[1+r1,2+r2,1]", "reply:r3", "user:u2", "run*[1]"]);
+  });
+
+  it("leaves replies alone when no steps show", () => {
+    const chat = [msg("u", "user", "hi", 1), msg("r1", "agent", "one", 2), msg("r2", "agent", "two", 3)];
+    expect(shape(false, chat)).toEqual(["user:u", "reply:r1", "reply:r2"]);
+    expect(shape(true, chat)).toEqual(["user:u", "reply:r1", "reply:r2"]);
+  });
+
+  it("starts a run with a lead-in reply and breaks it at a card", () => {
+    const items = [
+      msg("u", "user", "go", 1),
+      msg("r0", "agent", "On it.", 2),
+      act("a", 3),
+      act("t", 4, { kind: "card", card: { type: "table", title: "t", columns: [], rows: [] } as never }),
+      act("b", 5),
+      msg("r1", "agent", "Done.", 6),
+    ];
+    expect(shape(false, items)).toEqual(["user:u", "run[0+r0,1]", "card:t", "run[1]", "reply:r1"]);
+  });
+
+  it("counts a run's steps, updates and failures", () => {
+    const run = chatUnits(blocks(turn), false)[1];
+    expect(run.kind === "progress" && { steps: run.steps, notes: run.notes, failed: run.failed }).toEqual({ steps: 4, notes: 2, failed: 1 });
+    expect(run.kind === "progress" && progressLabel(run)).toBe("Worked through 4 steps · 2 updates · 1 failed");
+    expect(progressLabel({ steps: 1, notes: 1, failed: 0 })).toBe("Worked through 1 step · 1 update");
+  });
+});
+
+describe("following new output", () => {
+  // A list 1000px tall in a 400px view: the bottom is at 600.
+  const at = (top: number, lastTop: number, follow: boolean, scrollHeight = 1000) => followAfterScroll({ follow, lastTop, top, scrollHeight, clientHeight: 400 });
+
+  it("follows at the bottom, including where a shrinking list puts it", () => {
+    expect(at(600, 600, false)).toBe(true);
+    expect(at(500, 700, false, 900)).toBe(true);
+  });
+
+  it("stops as soon as the user scrolls up, even a little", () => {
+    expect(at(590, 600, true)).toBe(false);
+    expect(at(200, 600, true)).toBe(false);
+  });
+
+  it("keeps following when the content grew under its own scroll", () => {
+    // The chat put the list at 600; streamed words made it 1200 tall before the scroll event.
+    expect(at(600, 600, true, 1200)).toBe(true);
+  });
+
+  it("follows again once the user scrolls back near the bottom", () => {
+    expect(at(600 - NEAR_BOTTOM + 8, 300, false)).toBe(true);
+    expect(at(400, 300, false)).toBe(false);
   });
 });

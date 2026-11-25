@@ -1,8 +1,11 @@
 import { describe, expect, it } from "vitest";
+import { createDemoApi } from "../demo";
 import { briefText, designTitle, keeps, makerOf, platformOf, versionsOf } from "../designs/designFiles";
+import { type DepartmentsData, fromSnapshot, readDepartmentEvent, reduce, waitingCount } from "../departmentState";
 import { designWall, mediaWall } from "../interior/screenLayout";
+import { shownDesign } from "../interior/designScreen";
 import type { Department, DepartmentKind, Item } from "../types";
-import { GROUP_KIND, GROUP_WORD, GROUPS, groupOf, KIND_WORD } from "../work";
+import { GROUP_KIND, GROUP_WORD, GROUPS, groupOf, KIND_WORD, worksOf } from "../work";
 
 const item = (over: Partial<Item>): Item => ({
   id: "i1",
@@ -40,7 +43,7 @@ describe("UI Studio work", () => {
     const [low] = designWall(4.8, 2);
     expect(low.h).toBeCloseTo(2);
     expect(low.w).toBeLessThan(4.8);
-    expect(mediaWall(4.8, 2.7)).toHaveLength(4);
+    expect(mediaWall(4.8, 2.7)).toHaveLength(1);
   });
 
   it("titles a design by its brief's first line", () => {
@@ -79,5 +82,65 @@ describe("UI Studio work", () => {
     expect(keeps("all", one, "check")).toBe(true);
     expect(keeps("all", one, "pricing")).toBe(false);
     expect(keeps("making", item({ state: "commented" }), "")).toBe(true);
+  });
+});
+
+describe("archived designs", () => {
+  const dataOf = async () => {
+    const demo = createDemoApi(0);
+    let data: DepartmentsData = fromSnapshot(await demo.snapshot());
+    demo.subscribe(
+      (raw) => {
+        const e = readDepartmentEvent(raw);
+        if (e) data = reduce(data, e);
+      },
+      () => {},
+      () => {},
+    );
+    const ui = Object.values(data.departments).find((d) => d.name === "UI Studio")!;
+    return { demo, ui, data: () => data };
+  };
+
+  it("leaves archived results out of the lists and the wall, and lists them on their own", async () => {
+    const { demo, ui, data } = await dataOf();
+    const waiting = () => worksOf(data(), ui.id, "designs").filter((w) => w.newest.state === "review").map((w) => w.newest.id);
+    expect(waiting().sort()).toEqual(["demo-design-1", "demo-design-2"]);
+    const waitingBefore = waitingCount(data(), ui.id);
+    // A sent-back design has two versions: archiving one archives the result.
+    const v2 = await demo.comment("demo-design-1", "darker");
+    expect(v2.state).toBe("making");
+    await expect(demo.archive(v2.id)).rejects.toThrow(/still being made/);
+    await new Promise((r) => setTimeout(r, 10));
+    await demo.archive("demo-design-1");
+    expect(Object.values(data().items).filter((i) => i.group === "demo-design-1").every((i) => i.archivedAt != null)).toBe(true);
+    expect(worksOf(data(), ui.id, "designs").map((w) => w.group)).not.toContain("demo-design-1");
+    expect(worksOf(data(), ui.id, "designs", null, "only").map((w) => w.group)).toEqual(["demo-design-1"]);
+    expect(worksOf(data(), ui.id, "designs", null, "all")).toHaveLength(4);
+    expect(waiting()).not.toContain("demo-design-1");
+    expect(shownDesign(data(), ui.id)?.group).not.toBe("demo-design-1");
+    expect(waitingCount(data(), ui.id)).toBeLessThanOrEqual(waitingBefore);
+
+    await demo.unarchive("demo-design-1");
+    expect(worksOf(data(), ui.id, "designs").map((w) => w.group)).toContain("demo-design-1");
+  });
+
+  it("deletes only archived results, every version, for good", async () => {
+    const { demo, ui, data } = await dataOf();
+    await expect(demo.deleteItem("demo-design-2")).rejects.toThrow(/Archive this first/);
+    await demo.archive("demo-design-2");
+    expect(await demo.deleteItem("demo-design-2")).toEqual(["demo-design-2"]);
+    expect(data().items["demo-design-2"]).toBeUndefined();
+    expect(worksOf(data(), ui.id, "designs", null, "all").map((w) => w.group)).not.toContain("demo-design-2");
+    // Its job had nothing else, so it is cancelled.
+    expect(Object.values(data().jobs).find((j) => j.brief.startsWith("A dashboard for a small SaaS"))?.status).toBe("cancelled");
+  });
+
+  it("reads and applies the removal event", () => {
+    expect(readDepartmentEvent({ type: "item.removed", itemId: "i1" })).toEqual({ type: "item.removed", itemId: "i1" });
+    expect(readDepartmentEvent({ type: "item.removed" })).toBeNull();
+    const base = reduce(reduce(fromSnapshot({ kinds: [], departments: [], jobs: [], items: [item({})], images: { ready: true, provider: "", model: "", message: "" }, motion: false }), { type: "note.added", note: { id: "n1", itemId: "i1", at: null, x: 0, y: 0, element: null, still: "", text: "x", state: "open", createdAt: 0 } }), { type: "item.removed", itemId: "i1" });
+    expect(base.items).toEqual({});
+    expect(base.notes).toEqual({});
+    expect(keeps("archived", item({ archivedAt: 5 }), "onb")).toBe(true);
   });
 });

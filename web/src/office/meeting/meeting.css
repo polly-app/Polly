@@ -253,43 +253,133 @@
 }
 
 /* Not in a shared office. */
-.mt-empty {
+/* --- Not in a shared office: a hero with the table, then three steps ---------------------------- */
+.mt-intro {
+  gap: 16px;
+  max-width: 52rem;
+  padding-top: 4px;
+}
+.mt-intro-hero {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 28px;
+  min-height: 236px;
+  padding: 28px 40px 28px 28px;
+  border-radius: var(--pf-r-lg);
+  overflow: hidden;
+  box-shadow: var(--pf-card-shadow);
+  isolation: isolate;
+}
+.mt-intro-banner {
+  position: absolute !important;
+  inset: 0;
+  z-index: -1;
+}
+.mt-intro-text {
+  max-width: 340px;
+  padding: 18px 20px 20px;
+  border-radius: 14px;
+  background: rgb(255 255 255 / 0.88);
+  backdrop-filter: blur(10px);
+  box-shadow: 0 1px 2px rgb(16 14 30 / 0.06), 0 12px 30px -18px rgb(16 14 30 / 0.4);
+}
+.mt-kicker {
+  color: var(--pf-accent);
+  font: 700 11px/1 var(--pf-font);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.mt-intro-text h2 {
+  margin: 8px 0 6px;
+  font: 700 22px/1.15 var(--pf-display);
+  letter-spacing: -0.02em;
+}
+.mt-intro-text p {
+  margin: 0 0 16px;
+  color: var(--pf-muted);
+  font: 400 13.5px/1.45 var(--pf-font);
+}
+
+/* The table from above with faces around it; each seat turns out to its angle and back upright. */
+.mt-table {
+  position: relative;
+  width: 180px;
+  height: 180px;
+}
+.mt-table-top {
+  position: absolute;
+  inset: 48px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #fff, #f1eefc);
+  box-shadow: 0 0 0 6px rgb(255 255 255 / 0.45), 0 14px 30px -12px rgb(16 14 30 / 0.4);
+}
+.mt-table-seat {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  translate: -50% -50%;
+  transform: rotate(var(--a)) translateX(68px) rotate(calc(var(--a) * -1));
+  filter: drop-shadow(0 6px 10px rgb(16 14 30 / 0.2));
+}
+.mt-table-chair {
+  display: block;
+  width: 34px;
+  height: 34px;
+  border-radius: 11px;
+  background: rgb(255 255 255 / 0.55);
+  box-shadow: inset 0 0 0 1.5px rgb(255 255 255 / 0.9);
+}
+
+.mt-steps {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.mt-step {
   display: flex;
   flex-direction: column;
-  align-items: center;
-  max-width: 26rem;
-  margin: 40px auto;
-  text-align: center;
+  gap: 4px;
+  padding: 16px;
+  border-radius: 12px;
+  background: var(--pf-card);
+  box-shadow: 0 0 0 1px var(--hub-edge, rgb(23 21 31 / 0.1)), 0 1px 2px rgb(16 14 30 / 0.04);
 }
-.mt-empty h3 {
-  margin: 14px 0 6px;
-  font: 600 18px/1.25 var(--pf-display);
+.mt-step-num {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  margin-bottom: 8px;
+  border-radius: 7px;
+  background: var(--pf-accent-soft);
+  color: var(--pf-accent);
+  font: 700 12px/1 var(--pf-font);
+  font-variant-numeric: tabular-nums;
 }
-.mt-empty p {
-  margin: 0 0 18px;
+.mt-step b {
+  color: var(--pf-ink);
+  font: 600 13.5px/1.3 var(--pf-font);
+}
+.mt-step span:last-child {
   color: var(--pf-muted);
-  font-size: 13px;
+  font: 400 12.5px/1.45 var(--pf-font);
 }
-.mt-art {
-  width: 120px;
-  height: 120px;
-}
-.mt-art-top {
-  fill: var(--pf-accent-soft);
-  stroke: var(--pf-accent);
-  stroke-width: 1.6;
-}
-.mt-art-star {
-  fill: var(--pf-accent);
-  opacity: 0.85;
-}
-.mt-art-seat {
-  fill: var(--pf-card);
-  stroke: var(--pf-accent);
-  stroke-width: 1.6;
-}
-.mt-art-seat.is-agent {
-  fill: var(--pf-accent);
+@media (max-width: 760px) {
+  .mt-intro-hero {
+    grid-template-columns: 1fr;
+    padding: 20px;
+  }
+  .mt-table {
+    display: none;
+  }
+  .mt-steps {
+    grid-template-columns: 1fr;
+  }
 }
 
 /* --- HUD ---------------------------------------------------------------------------------------- */

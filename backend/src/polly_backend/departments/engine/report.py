@@ -97,7 +97,7 @@ def build(
             if not t["scene"] and t["from"] < max(scene["to"], scene["from"] + 1e-6) and t["to"] > scene["from"]
         ]
         if not elements and not timed:
-            # A poster or game: every element with a box is in the one scene.
+            # A poster: every element with a box is in the one scene.
             elements = [_element(eid, 0.0, length, b, width, height) for eid, b in boxes.items()]
         out_scenes.append(
             {"id": scene["id"], "title": scene["title"], "from": scene["from"], "to": scene["to"], "elements": elements}

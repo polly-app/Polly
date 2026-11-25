@@ -2,10 +2,9 @@ import { describe, expect, it } from "vitest";
 import { fromSnapshot, notesOf, readDepartmentEvent, reduce } from "../departmentState";
 import { analyse, loudnessWord } from "../editors/media";
 import { editedClip, editLabel, elementAt, elementsAt, elementsUnder, fitted, isDraft, markers, marksBox, notesLine, notesNow, noteStateWord, orderNotes, pinAt, sceneAt, snapTime, spotAt, thin, tracksOf } from "../editors/notes";
-import { frameSrcAllowed, readSnapshot } from "../editors/sandboxFrame";
-import { mediaWall, screenAt } from "../interior/screenLayout";
+import { mediaPx, mediaWall, posterWall, screenAt } from "../interior/screenLayout";
 import type { Item, Note, RenderReport } from "../types";
-import { clock, groupOf, groupSummary, normalKind, timecode, waitingByGroup, worksOf } from "../work";
+import { clock, GROUPS, groupOf, normalKind, timecode, waitingByGroup, worksOf } from "../work";
 
 const note = (id: string, patch: Partial<Note> = {}): Note => ({ id, itemId: "i1", at: 1, x: 0.5, y: 0.5, element: null, still: "", text: id, state: "open", createdAt: 1, ...patch });
 
@@ -76,12 +75,13 @@ describe("notes on a picture", () => {
 });
 
 describe("kinds of work", () => {
-  it("groups kinds into the four editors and reads an old picture as a poster", () => {
+  it("groups kinds into the two editors, reads an old picture as a poster and drops old sounds and games", () => {
     expect(normalKind("image")).toBe("poster");
     expect(groupOf("image")).toBe("posters");
     expect(groupOf("clip")).toBe("video");
-    expect(groupOf("audio")).toBe("audio");
-    expect(groupOf("game")).toBe("games");
+    expect(groupOf("audio")).toBeNull();
+    expect(groupOf("game")).toBeNull();
+    expect(GROUPS).toEqual(["video", "posters"]);
     expect(clock(75)).toBe("1:15");
     expect(clock(3.25, true)).toBe("0:03.3");
     expect(timecode(61.5, 30)).toBe("00:01:01:15");
@@ -109,11 +109,8 @@ describe("kinds of work", () => {
       ["c", "c", 1],
       ["a", "a", 1],
     ]);
-    const s = groupSummary(data, "d1", "video");
-    expect(s.waiting.map((i) => i.id)).toEqual(["b2"]);
-    expect(s.making.map((m) => [m.item.id, m.progress?.done])).toEqual([["c", 0.5]]);
-    expect(s.newest?.id).toBe("a");
-    expect(waitingByGroup(data, "d1")).toEqual({ video: 1, posters: 1, audio: 0, games: 0 });
+    expect(data.progress.c?.done).toBe(0.5);
+    expect(waitingByGroup(data, "d1")).toEqual({ video: 1, posters: 1 });
   });
 });
 
@@ -232,43 +229,19 @@ describe("notes and renders in the page's data", () => {
 });
 
 describe("the media wall", () => {
-  it("fits four 16:9 screens in the one wall spot, Video and Posters on top", () => {
+  it("fills the review wall's spot with one Video screen, and the posters wall's with one Posters screen", () => {
     const wall = mediaWall(4.8, 2.7);
-    expect(wall.map((s) => s.group)).toEqual(["video", "posters", "audio", "games"]);
-    for (const s of wall) {
-      expect(s.w / s.h).toBeCloseTo(16 / 9, 5);
-      expect(Math.abs(s.dx) + s.w / 2).toBeLessThanOrEqual(2.4 + 1e-9);
-      expect(Math.abs(s.dy) + s.h / 2).toBeLessThanOrEqual(1.35 + 1e-9);
-    }
-    expect(wall[0].dx).toBeLessThan(0);
-    expect(wall[0].dy).toBeGreaterThan(0);
+    expect(wall).toEqual([{ group: "video", dx: 0, dy: 0, w: 4.8, h: 2.7 }]);
+    const posters = posterWall(1.68, 2.1);
+    expect(posters).toEqual([{ group: "posters", dx: 0, dy: 0, w: 1.68, h: 2.1 }]);
+    // The markup is 1024 px wide and as tall as the screen's shape.
+    expect(mediaPx(wall[0])).toEqual({ w: 1024, h: 576 });
+    expect(mediaPx(posters[0])).toEqual({ w: 1024, h: 1280 });
     // The same on every floor: it depends on the spot's size only.
     expect(mediaWall(4.8, 2.7)).toEqual(wall);
-    expect(screenAt(wall, -1, 0.5)).toBe("video");
-    expect(screenAt(wall, 1, -0.5)).toBe("games");
-    expect(screenAt(wall, 9, 0.1)).toBe("posters");
-  });
-});
-
-describe("frames for agent-made pages", () => {
-  it("opens only signed local addresses and the demo's pages", () => {
-    expect(frameSrcAllowed("http://127.0.0.1:8765/signed/abc/index.html")).toBe(true);
-    expect(frameSrcAllowed("data:text/html;charset=utf-8,x")).toBe(true);
-    expect(frameSrcAllowed("http://127.0.0.1:8765/items/x/file")).toBe(false);
-    expect(frameSrcAllowed("https://example.com/signed/abc")).toBe(false);
-    expect(frameSrcAllowed("javascript:alert(1)")).toBe(false);
-  });
-
-  it("trusts a snapshot only from its own frame and only as a picture", () => {
-    const win = {} as Window;
-    const frame = { contentWindow: win } as HTMLIFrameElement;
-    const msg = (source: unknown, data: unknown) => ({ source, data }) as MessageEvent;
-    expect(readSnapshot(msg(win, { type: "polly.paused", image: "data:image/png;base64,AAAA" }), frame)).toEqual({ type: "polly.paused", image: "data:image/png;base64,AAAA" });
-    expect(readSnapshot(msg({}, { type: "polly.paused", image: "data:image/png;base64,AAAA" }), frame)).toBeNull();
-    expect(readSnapshot(msg(win, { type: "snapshot", image: "data:image/png;base64,AAAA" }), frame)).toBeNull();
-    expect(readSnapshot(msg(win, { type: "polly.paused", image: "data:," }), frame)).toBeNull();
-    expect(readSnapshot(msg(win, { type: "polly.paused", image: "javascript:alert(1)" }), frame)).toBeNull();
-    expect(readSnapshot(msg(win, "snapshot"), frame)).toBeNull();
+    // Each wall's one screen is the one looked at wherever the view lands.
+    expect(screenAt(wall, -9, 0.5)).toBe("video");
+    expect(screenAt(posters, 9, 0.1)).toBe("posters");
   });
 });
 

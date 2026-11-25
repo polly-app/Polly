@@ -7,13 +7,13 @@ const MAX_WIDTH = 1280;
 
 /** A PNG data URL of the paused frame in `box` (its video or canvas) with the strokes drawn in the
  * accent colour, or undefined when the frame cannot be read. */
-export function frameWithMarks(box: HTMLElement | null, marks: Marks): string | undefined {
+export function frameWithMarks(box: HTMLElement | null, marks: Marks, maxWidth = MAX_WIDTH): string | undefined {
   const media = box?.querySelector<HTMLVideoElement | HTMLCanvasElement>("video.med-screen-media, canvas.med-screen-media");
   if (!media) return undefined;
   const w = media instanceof HTMLVideoElement ? media.videoWidth : media.width;
   const h = media instanceof HTMLVideoElement ? media.videoHeight : media.height;
   if (!w || !h) return undefined;
-  const scale = Math.min(1, MAX_WIDTH / w);
+  const scale = Math.min(1, maxWidth / w);
   const canvas = document.createElement("canvas");
   canvas.width = Math.round(w * scale);
   canvas.height = Math.round(h * scale);

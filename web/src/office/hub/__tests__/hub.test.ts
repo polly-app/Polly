@@ -50,13 +50,14 @@ describe("tablet keys", () => {
   it("numbers switch tabs, but not while typing; Option+number always does", () => {
     expect(key("Digit1", { open: true }).action).toEqual({ kind: "tab", tab: "home" });
     expect(key("Digit3", { open: true }).action).toEqual({ kind: "tab", tab: "needs" });
-    expect(key("Digit7", { open: true }).action).toEqual({ kind: "tab", tab: "spaces" });
-    expect(key("Digit8", { open: true }).action).toEqual({ kind: "tab", tab: "market" });
-    expect(key("Digit9", { open: true }).action).toEqual({ kind: "tab", tab: "settings" });
+    expect(key("Digit6", { open: true }).action).toEqual({ kind: "tab", tab: "market" });
+    expect(key("Digit7", { open: true }).action).toEqual({ kind: "tab", tab: "settings" });
     expect(key("Digit2", { open: true, editable: true }).handled).toBe(false);
     expect(key("Digit4", { open: true, editable: true, alt: true }).action).toEqual({ kind: "tab", tab: "chief" });
-    // 0 is the tenth tab, Meetings (spec meetings).
-    expect(key("Digit0", { open: true }).action).toEqual({ kind: "tab", tab: "meetings" });
+    expect(key("Digit8", { open: true }).action).toEqual({ kind: "tab", tab: "meetings" });
+    // Digits past the last tab do nothing.
+    expect(key("Digit9", { open: true })).toEqual({ handled: false, action: null });
+    expect(key("Digit0", { open: true, alt: true })).toEqual({ handled: false, action: null });
   });
 
   it("Needs you is answerable with the keyboard alone", () => {
@@ -92,6 +93,20 @@ describe("tablet data", () => {
       agent("idle-a"),
     ]);
     expect(people.map((a) => a.id)).toEqual(["needs", "stuck", "work", "chief", "idle-a", "idle-b", "off"]);
+  });
+
+  it("puts whoever the user talked with last first within a state, and a new message moves them up", () => {
+    let d = applySnapshot(EMPTY_HUB, {
+      agents: [agent("ann"), agent("bo", { lastChatAt: 100 }), agent("cy", { lastChatAt: 200 }), agent("dee", { state: "working" })],
+      approvals: [],
+    });
+    expect(sortPeople(d.agents).map((a) => a.id)).toEqual(["dee", "cy", "bo", "ann"]);
+    d = applyEvent(d, { type: "agent.message", agentId: "ann", messageId: "m1", role: "user", text: "hi", done: true });
+    expect(sortPeople(d.agents).map((a) => a.id)).toEqual(["dee", "ann", "cy", "bo"]);
+    // Later chunks of the same message leave the time alone.
+    const at = d.agents.find((a) => a.id === "ann")!.lastChatAt;
+    d = applyEvent(d, { type: "agent.message", agentId: "ann", messageId: "m1", role: "user", text: "!", done: true });
+    expect(d.agents.find((a) => a.id === "ann")!.lastChatAt).toBe(at);
   });
 
   it("follows agent events", () => {

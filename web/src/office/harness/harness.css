@@ -495,17 +495,17 @@
 }
 
 /* In Settings' side panel, labels sit above their controls. */
-.set-detail .hs-ways {
+.set-main .hs-ways {
   grid-template-columns: 1fr;
 }
-.set-detail .hs-field {
+.set-main .hs-field {
   flex-wrap: wrap;
   gap: 8px;
 }
-.set-detail .hs-field > span:first-child {
+.set-main .hs-field > span:first-child {
   flex-basis: 100%;
 }
-.set-detail .hs-field select {
+.set-main .hs-field select {
   width: 100%;
 }
 

@@ -84,7 +84,8 @@ class Hire(Wire):
     folder: str | None = None
     # The apps ticked (slugs). None: every app the template lists.
     apps: list[str] | None = None
-    # The schedules ticked (by position in the template). None: the ones marked `on`.
+    # The schedules to add, on (by position in the template). None: all of them, the ones marked
+    # `on` running and the rest paused.
     schedules: list[int] | None = None
 
 

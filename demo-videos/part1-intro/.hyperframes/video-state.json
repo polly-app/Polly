@@ -1,0 +1,432 @@
+{
+  "version": 1,
+  "historyId": "58f07b27-5d7c-45fe-bb92-5b7bdbdbbe92",
+  "currentRevision": "d237929d-956b-4e55-a4c4-0bee5f485f76",
+  "pendingChanges": false,
+  "files": {
+    "assets/app-icon.png": {
+      "hash": "ea818ae701a3bba529c14bd9f93459db2c79c74e678f6a254469b0f87edb24c7",
+      "content": "/Users/maduriadithyavardhanreddy/.cache/hyperframes/history/58f07b27-5d7c-45fe-bb92-5b7bdbdbbe92/blobs/ea/ea818ae701a3bba529c14bd9f93459db2c79c74e678f6a254469b0f87edb24c7"
+    },
+    "assets/fonts/OFL-Urbanist.txt": {
+      "hash": "ee1221b1c2d08920e5f9ca764eb228dafa5c8090df9cf665373c2287b9cb8f49",
+      "content": "/Users/maduriadithyavardhanreddy/.cache/hyperframes/history/58f07b27-5d7c-45fe-bb92-5b7bdbdbbe92/blobs/ee/ee1221b1c2d08920e5f9ca764eb228dafa5c8090df9cf665373c2287b9cb8f49"
+    },
+    "assets/fonts/Urbanist.ttf": {
+      "hash": "748362d51eb276840e9f0023cd2d98299bf709a95fb3a5ae4ffcb624c638ebb9",
+      "content": "/Users/maduriadithyavardhanreddy/.cache/hyperframes/history/58f07b27-5d7c-45fe-bb92-5b7bdbdbbe92/blobs/74/748362d51eb276840e9f0023cd2d98299bf709a95fb3a5ae4ffcb624c638ebb9"
+    },
+    "assets/glyph.png": {
+      "hash": "d40b2890955b49b40b185881613ba358fea80e3eb2a94b5f19a0ec3e5555424b",
+      "content": "/Users/maduriadithyavardhanreddy/.cache/hyperframes/history/58f07b27-5d7c-45fe-bb92-5b7bdbdbbe92/blobs/d4/d40b2890955b49b40b185881613ba358fea80e3eb2a94b5f19a0ec3e5555424b"
+    },
+    "assets/wordmark-gradient.svg": {
+      "hash": "7e3be210fc751aff8690a2c44b9685166ab3a625a21cea9d822278688b5aed15",
+      "content": "/Users/maduriadithyavardhanreddy/.cache/hyperframes/history/58f07b27-5d7c-45fe-bb92-5b7bdbdbbe92/blobs/7e/7e3be210fc751aff8690a2c44b9685166ab3a625a21cea9d822278688b5aed15"
+    },
+    "index.html": {
+      "hash": "bdb25a92963e3bad2b4580e4faa9101e4a5f4ac83e1722b6627eeca3e1714b1f",
+      "content": "/Users/maduriadithyavardhanreddy/.cache/hyperframes/history/58f07b27-5d7c-45fe-bb92-5b7bdbdbbe92/blobs/bd/bdb25a92963e3bad2b4580e4faa9101e4a5f4ac83e1722b6627eeca3e1714b1f"
+    },
+    "assets/music.wav": {
+      "hash": "ee840e62b03671951e4e3f1672c54bba74e20d110f4ca437b87448b76909fe82",
+      "content": "/Users/maduriadithyavardhanreddy/.cache/hyperframes/history/58f07b27-5d7c-45fe-bb92-5b7bdbdbbe92/blobs/ee/ee840e62b03671951e4e3f1672c54bba74e20d110f4ca437b87448b76909fe82"
+    }
+  },
+  "revisions": {
+    "b4543d37-08ee-4f36-bda3-21d0c5754672": {
+      "actor": {
+        "kind": "outside",
+        "name": "Outside"
+      },
+      "label": "Changed outside the app",
+      "startedAt": 1795603517958,
+      "endedAt": 1795603517959,
+      "files": {
+        "index.html": {
+          "before": "/Users/maduriadithyavardhanreddy/.cache/hyperframes/history/58f07b27-5d7c-45fe-bb92-5b7bdbdbbe92/blobs/ce/ce98ad7f902a79851296d16a578a05381e516e6c2ffbe4d6064235269fe63cce",
+          "after": "/Users/maduriadithyavardhanreddy/.cache/hyperframes/history/58f07b27-5d7c-45fe-bb92-5b7bdbdbbe92/blobs/a2/a2224c46e617fe5199d6a900c52e3414acf66212c0ca518c38aeb7b18fa1bcb7"
+        }
+      }
+    },
+    "49974698-b324-42af-b679-b84bf640f88b": {
+      "actor": {
+        "kind": "outside",
+        "name": "Outside"
+      },
+      "label": "Changed outside the app",
+      "startedAt": 1795603544225,
+      "endedAt": 1795603544226,
+      "files": {
+        "index.html": {
+          "before": "/Users/maduriadithyavardhanreddy/.cache/hyperframes/history/58f07b27-5d7c-45fe-bb92-5b7bdbdbbe92/blobs/a2/a2224c46e617fe5199d6a900c52e3414acf66212c0ca518c38aeb7b18fa1bcb7",
+          "after": "/Users/maduriadithyavardhanreddy/.cache/hyperframes/history/58f07b27-5d7c-45fe-bb92-5b7bdbdbbe92/blobs/3e/3eb7276c9b9d53d226026f4b1f39247dc6768f1d6749ea04dad06d5ed3d5b289"
+        }
+      }
+    },
+    "d237929d-956b-4e55-a4c4-0bee5f485f76": {
+      "actor": {
+        "kind": "outside",
+        "name": "Outside"
+      },
+      "label": "Changed outside the app",
+      "startedAt": 1795604216839,
+      "endedAt": 1795604216841,
+      "files": {
+        "assets/music.wav": {
+          "before": "/Users/maduriadithyavardhanreddy/.cache/hyperframes/history/58f07b27-5d7c-45fe-bb92-5b7bdbdbbe92/blobs/35/355e84de85d293ed5a294632feb08c5f19fe58bc25eec37e0de72d81670224ad",
+          "after": "/Users/maduriadithyavardhanreddy/.cache/hyperframes/history/58f07b27-5d7c-45fe-bb92-5b7bdbdbbe92/blobs/ee/ee840e62b03671951e4e3f1672c54bba74e20d110f4ca437b87448b76909fe82"
+        },
+        "index.html": {
+          "before": "/Users/maduriadithyavardhanreddy/.cache/hyperframes/history/58f07b27-5d7c-45fe-bb92-5b7bdbdbbe92/blobs/3e/3eb7276c9b9d53d226026f4b1f39247dc6768f1d6749ea04dad06d5ed3d5b289",
+          "after": "/Users/maduriadithyavardhanreddy/.cache/hyperframes/history/58f07b27-5d7c-45fe-bb92-5b7bdbdbbe92/blobs/bd/bdb25a92963e3bad2b4580e4faa9101e4a5f4ac83e1722b6627eeca3e1714b1f"
+        }
+      }
+    }
+  },
+  "checks": {
+    "latest": {
+      "revision": null,
+      "id": "2534be7b-d406-45d1-9c49-3dac308f371b"
+    },
+    "revisions": {},
+    "unversioned": [
+      {
+        "id": "0e960942-699d-488f-9d29-0829513e03c8",
+        "scope": "project",
+        "report": "/Users/maduriadithyavardhanreddy/Developer/polly-app/demo-videos/part1-intro/.hyperframes/artifacts/checks/0e960942-699d-488f-9d29-0829513e03c8.json",
+        "metadata": {
+          "ok": false,
+          "browserSkipped": false,
+          "options": {
+            "samples": 9,
+            "atTransitions": false,
+            "maxIssues": 80,
+            "collapseStatic": true,
+            "tolerance": 2,
+            "timeout": 45000,
+            "cache": true,
+            "contrast": true,
+            "craft": true,
+            "strict": false,
+            "snapshots": false,
+            "safeZones": [
+              "tiktok",
+              "reels",
+              "shorts"
+            ],
+            "browserGpuMode": "auto",
+            "includeUnmounted": false
+          }
+        },
+        "createdAt": 1795603500076,
+        "contentHash": "24731343e8db29c2e78135b16164c0aa3f9a4436aa0560ba3003530f8011de64",
+        "revision": null,
+        "inputFingerprint": "ec352f1ea88ece4d289c6a3e1b67b04f8fa7194707293dd7793d0b2249df55fe",
+        "inputScope": "local-project-files",
+        "attribution": "unversioned"
+      },
+      {
+        "id": "2534be7b-d406-45d1-9c49-3dac308f371b",
+        "scope": "project",
+        "report": "/Users/maduriadithyavardhanreddy/Developer/polly-app/demo-videos/part1-intro/.hyperframes/artifacts/checks/2534be7b-d406-45d1-9c49-3dac308f371b.json",
+        "metadata": {
+          "ok": false,
+          "browserSkipped": false,
+          "options": {
+            "samples": 9,
+            "atTransitions": false,
+            "maxIssues": 80,
+            "collapseStatic": true,
+            "tolerance": 2,
+            "timeout": 45000,
+            "cache": true,
+            "contrast": true,
+            "craft": true,
+            "strict": false,
+            "snapshots": false,
+            "safeZones": [
+              "tiktok",
+              "reels",
+              "shorts"
+            ],
+            "browserGpuMode": "auto",
+            "includeUnmounted": false
+          }
+        },
+        "createdAt": 1795603505013,
+        "contentHash": "24731343e8db29c2e78135b16164c0aa3f9a4436aa0560ba3003530f8011de64",
+        "revision": null,
+        "inputFingerprint": "ec352f1ea88ece4d289c6a3e1b67b04f8fa7194707293dd7793d0b2249df55fe",
+        "inputScope": "local-project-files",
+        "attribution": "unversioned"
+      }
+    ]
+  },
+  "snapshots": {
+    "latest": {
+      "revision": "d237929d-956b-4e55-a4c4-0bee5f485f76",
+      "id": "b78d6ec3-9b99-4bfd-9666-0c7577c1e997-11"
+    },
+    "revisions": {
+      "b4543d37-08ee-4f36-bda3-21d0c5754672": [],
+      "d237929d-956b-4e55-a4c4-0bee5f485f76": [
+        {
+          "scope": "full",
+          "id": "b78d6ec3-9b99-4bfd-9666-0c7577c1e997-0",
+          "image": "/Users/maduriadithyavardhanreddy/Developer/polly-app/demo-videos/snaps/frame-00-at-2.6s.png",
+          "time": 2.6,
+          "metadata": {
+            "width": 1920,
+            "height": 1080,
+            "zoomScale": 1,
+            "browserGpuMode": "auto",
+            "warnings": [],
+            "partial": false
+          },
+          "createdAt": 1795604220255,
+          "contentHash": "dcb401f3f8b22063a6c89f9997e54b0480c356e4c1098a9ad92373be4f3dae37",
+          "revision": "d237929d-956b-4e55-a4c4-0bee5f485f76",
+          "inputFingerprint": "3c99cfb7070928c95c99274abdc4821e7bcdf3751e493d8df2b45306633c8b45",
+          "inputScope": "local-project-files",
+          "attribution": "recorded-revision"
+        },
+        {
+          "scope": "full",
+          "id": "b78d6ec3-9b99-4bfd-9666-0c7577c1e997-1",
+          "image": "/Users/maduriadithyavardhanreddy/Developer/polly-app/demo-videos/snaps/frame-01-at-3.95s.png",
+          "time": 3.95,
+          "metadata": {
+            "width": 1920,
+            "height": 1080,
+            "zoomScale": 1,
+            "browserGpuMode": "auto",
+            "warnings": [],
+            "partial": false
+          },
+          "createdAt": 1795604220256,
+          "contentHash": "d16c80f2d4ff21265d83db4fd112c494f010a495e3a40486ca0bd76792571b22",
+          "revision": "d237929d-956b-4e55-a4c4-0bee5f485f76",
+          "inputFingerprint": "3c99cfb7070928c95c99274abdc4821e7bcdf3751e493d8df2b45306633c8b45",
+          "inputScope": "local-project-files",
+          "attribution": "recorded-revision"
+        },
+        {
+          "scope": "full",
+          "id": "b78d6ec3-9b99-4bfd-9666-0c7577c1e997-2",
+          "image": "/Users/maduriadithyavardhanreddy/Developer/polly-app/demo-videos/snaps/frame-02-at-4s.png",
+          "time": 4,
+          "metadata": {
+            "width": 1920,
+            "height": 1080,
+            "zoomScale": 1,
+            "browserGpuMode": "auto",
+            "warnings": [],
+            "partial": false
+          },
+          "createdAt": 1795604220256,
+          "contentHash": "a1c69b697c0459520d3ef2bb04ccf08da6ce57eba170bd464979fc7612c7f671",
+          "revision": "d237929d-956b-4e55-a4c4-0bee5f485f76",
+          "inputFingerprint": "3c99cfb7070928c95c99274abdc4821e7bcdf3751e493d8df2b45306633c8b45",
+          "inputScope": "local-project-files",
+          "attribution": "recorded-revision"
+        },
+        {
+          "scope": "full",
+          "id": "b78d6ec3-9b99-4bfd-9666-0c7577c1e997-3",
+          "image": "/Users/maduriadithyavardhanreddy/Developer/polly-app/demo-videos/snaps/frame-03-at-4.08s.png",
+          "time": 4.08,
+          "metadata": {
+            "width": 1920,
+            "height": 1080,
+            "zoomScale": 1,
+            "browserGpuMode": "auto",
+            "warnings": [],
+            "partial": false
+          },
+          "createdAt": 1795604220256,
+          "contentHash": "88f454125eb21561fdf48caeaf736a074822ad31eb10db7794781ff2c8d6c7ce",
+          "revision": "d237929d-956b-4e55-a4c4-0bee5f485f76",
+          "inputFingerprint": "3c99cfb7070928c95c99274abdc4821e7bcdf3751e493d8df2b45306633c8b45",
+          "inputScope": "local-project-files",
+          "attribution": "recorded-revision"
+        },
+        {
+          "scope": "full",
+          "id": "b78d6ec3-9b99-4bfd-9666-0c7577c1e997-4",
+          "image": "/Users/maduriadithyavardhanreddy/Developer/polly-app/demo-videos/snaps/frame-04-at-4.16s.png",
+          "time": 4.16,
+          "metadata": {
+            "width": 1920,
+            "height": 1080,
+            "zoomScale": 1,
+            "browserGpuMode": "auto",
+            "warnings": [],
+            "partial": false
+          },
+          "createdAt": 1795604220256,
+          "contentHash": "e5566cc0ae544acbf2266a148abd396f8ae6df0ea2a72b1105acd694bc7e7bf8",
+          "revision": "d237929d-956b-4e55-a4c4-0bee5f485f76",
+          "inputFingerprint": "3c99cfb7070928c95c99274abdc4821e7bcdf3751e493d8df2b45306633c8b45",
+          "inputScope": "local-project-files",
+          "attribution": "recorded-revision"
+        },
+        {
+          "scope": "full",
+          "id": "b78d6ec3-9b99-4bfd-9666-0c7577c1e997-5",
+          "image": "/Users/maduriadithyavardhanreddy/Developer/polly-app/demo-videos/snaps/frame-05-at-4.24s.png",
+          "time": 4.24,
+          "metadata": {
+            "width": 1920,
+            "height": 1080,
+            "zoomScale": 1,
+            "browserGpuMode": "auto",
+            "warnings": [],
+            "partial": false
+          },
+          "createdAt": 1795604220256,
+          "contentHash": "fb7e2198c9005e9ed37f674335020efc9ffeb887693c60eb5479fe0f89de78b8",
+          "revision": "d237929d-956b-4e55-a4c4-0bee5f485f76",
+          "inputFingerprint": "3c99cfb7070928c95c99274abdc4821e7bcdf3751e493d8df2b45306633c8b45",
+          "inputScope": "local-project-files",
+          "attribution": "recorded-revision"
+        },
+        {
+          "scope": "full",
+          "id": "b78d6ec3-9b99-4bfd-9666-0c7577c1e997-6",
+          "image": "/Users/maduriadithyavardhanreddy/Developer/polly-app/demo-videos/snaps/frame-06-at-4.32s.png",
+          "time": 4.32,
+          "metadata": {
+            "width": 1920,
+            "height": 1080,
+            "zoomScale": 1,
+            "browserGpuMode": "auto",
+            "warnings": [],
+            "partial": false
+          },
+          "createdAt": 1795604220256,
+          "contentHash": "916a75f02f49bde3266b283905d0c5a382022cd669d6045ffedb7d176325a4cb",
+          "revision": "d237929d-956b-4e55-a4c4-0bee5f485f76",
+          "inputFingerprint": "3c99cfb7070928c95c99274abdc4821e7bcdf3751e493d8df2b45306633c8b45",
+          "inputScope": "local-project-files",
+          "attribution": "recorded-revision"
+        },
+        {
+          "scope": "full",
+          "id": "b78d6ec3-9b99-4bfd-9666-0c7577c1e997-7",
+          "image": "/Users/maduriadithyavardhanreddy/Developer/polly-app/demo-videos/snaps/frame-07-at-4.45s.png",
+          "time": 4.45,
+          "metadata": {
+            "width": 1920,
+            "height": 1080,
+            "zoomScale": 1,
+            "browserGpuMode": "auto",
+            "warnings": [],
+            "partial": false
+          },
+          "createdAt": 1795604220256,
+          "contentHash": "c8a6d7d52e4c1d777f95cc920345ff769ea113f10a3383603638e0e288f6f3a4",
+          "revision": "d237929d-956b-4e55-a4c4-0bee5f485f76",
+          "inputFingerprint": "3c99cfb7070928c95c99274abdc4821e7bcdf3751e493d8df2b45306633c8b45",
+          "inputScope": "local-project-files",
+          "attribution": "recorded-revision"
+        },
+        {
+          "scope": "full",
+          "id": "b78d6ec3-9b99-4bfd-9666-0c7577c1e997-8",
+          "image": "/Users/maduriadithyavardhanreddy/Developer/polly-app/demo-videos/snaps/frame-08-at-4.6s.png",
+          "time": 4.6,
+          "metadata": {
+            "width": 1920,
+            "height": 1080,
+            "zoomScale": 1,
+            "browserGpuMode": "auto",
+            "warnings": [],
+            "partial": false
+          },
+          "createdAt": 1795604220256,
+          "contentHash": "f37662e8ab20d2189e7ffcf128e355b72819c580874a99c560c45e86d522076e",
+          "revision": "d237929d-956b-4e55-a4c4-0bee5f485f76",
+          "inputFingerprint": "3c99cfb7070928c95c99274abdc4821e7bcdf3751e493d8df2b45306633c8b45",
+          "inputScope": "local-project-files",
+          "attribution": "recorded-revision"
+        },
+        {
+          "scope": "full",
+          "id": "b78d6ec3-9b99-4bfd-9666-0c7577c1e997-9",
+          "image": "/Users/maduriadithyavardhanreddy/Developer/polly-app/demo-videos/snaps/frame-09-at-4.9s.png",
+          "time": 4.9,
+          "metadata": {
+            "width": 1920,
+            "height": 1080,
+            "zoomScale": 1,
+            "browserGpuMode": "auto",
+            "warnings": [],
+            "partial": false
+          },
+          "createdAt": 1795604220256,
+          "contentHash": "db183b56126d97a45210d1b88c6b81148b6371b6f477ef0fa7f9be2c737ccbca",
+          "revision": "d237929d-956b-4e55-a4c4-0bee5f485f76",
+          "inputFingerprint": "3c99cfb7070928c95c99274abdc4821e7bcdf3751e493d8df2b45306633c8b45",
+          "inputScope": "local-project-files",
+          "attribution": "recorded-revision"
+        },
+        {
+          "scope": "full",
+          "id": "b78d6ec3-9b99-4bfd-9666-0c7577c1e997-10",
+          "image": "/Users/maduriadithyavardhanreddy/Developer/polly-app/demo-videos/snaps/frame-10-at-5.5s.png",
+          "time": 5.5,
+          "metadata": {
+            "width": 1920,
+            "height": 1080,
+            "zoomScale": 1,
+            "browserGpuMode": "auto",
+            "warnings": [],
+            "partial": false
+          },
+          "createdAt": 1795604220256,
+          "contentHash": "8e6d6834fe6b051ce11c8ef4dfbfb9dfcc474e63912069b3d66796fe11a723d8",
+          "revision": "d237929d-956b-4e55-a4c4-0bee5f485f76",
+          "inputFingerprint": "3c99cfb7070928c95c99274abdc4821e7bcdf3751e493d8df2b45306633c8b45",
+          "inputScope": "local-project-files",
+          "attribution": "recorded-revision"
+        },
+        {
+          "scope": "full",
+          "id": "b78d6ec3-9b99-4bfd-9666-0c7577c1e997-11",
+          "image": "/Users/maduriadithyavardhanreddy/Developer/polly-app/demo-videos/snaps/frame-11-at-5.85s.png",
+          "time": 5.85,
+          "metadata": {
+            "width": 1920,
+            "height": 1080,
+            "zoomScale": 1,
+            "browserGpuMode": "auto",
+            "warnings": [],
+            "partial": false
+          },
+          "createdAt": 1795604220256,
+          "contentHash": "8e6d6834fe6b051ce11c8ef4dfbfb9dfcc474e63912069b3d66796fe11a723d8",
+          "revision": "d237929d-956b-4e55-a4c4-0bee5f485f76",
+          "inputFingerprint": "3c99cfb7070928c95c99274abdc4821e7bcdf3751e493d8df2b45306633c8b45",
+          "inputScope": "local-project-files",
+          "attribution": "recorded-revision"
+        }
+      ]
+    },
+    "unversioned": []
+  },
+  "renders": {
+    "latest": {
+      "id": "98fbd16d-3183-44cd-9cd5-39fcf6f7df8b",
+      "completedAt": 1795604237239,
+      "output": "/Users/maduriadithyavardhanreddy/Developer/polly-app/demo-videos/out/part1-intro.mp4",
+      "status": "completed",
+      "revision": "d237929d-956b-4e55-a4c4-0bee5f485f76"
+    },
+    "retainedRevisions": [
+      "d237929d-956b-4e55-a4c4-0bee5f485f76",
+      "49974698-b324-42af-b679-b84bf640f88b"
+    ]
+  },
+  "pendingArtifactCleanup": []
+}

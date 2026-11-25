@@ -320,6 +320,12 @@
         "fills": [
           {
             "type": "solid",
+            "color": "#8a8796",
+            "opacity": 1,
+            "visible": true
+          },
+          {
+            "type": "solid",
             "color": "#17151f",
             "opacity": 1,
             "visible": true

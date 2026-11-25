@@ -1,0 +1,430 @@
+/* The Media Studio's wall screens (MediaScreenBody.tsx), 1024 px wide and a little taller: a slim
+   white header, then the video's dark stage over its timeline, or the poster on its dotted canvas
+   over the other sizes. Painted into a texture by domPaint too, so it keeps to boxes, colours, pictures
+   and words (no SVG). */
+
+.msh {
+  --msh-accent: #7717ef;
+  --msh-text: #d9603f;
+  --msh-image: #1f9b8d;
+  --msh-footage: #3c6fd6;
+  --msh-sound: #3f9a5a;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 8px;
+  overflow: hidden;
+  box-sizing: border-box;
+  background: #e8e8ed;
+  color: #17151f;
+  font: 400 13px/1.3 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+.msh *,
+.msh *::before {
+  box-sizing: border-box;
+}
+.msh-head {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 10px;
+  padding: 0 14px 0 8px;
+  border-radius: 10px;
+  background: #ffffff;
+  white-space: nowrap;
+}
+.msh-kind {
+  flex: none;
+  padding: 4px 9px;
+  border-radius: 7px;
+  background: color-mix(in srgb, var(--msh-accent) 12%, #fff);
+  color: var(--msh-accent);
+  font-size: 12px;
+  font-weight: 700;
+}
+.msh-head h2 {
+  overflow: hidden;
+  margin: 0;
+  font-size: 16px;
+  font-weight: 650;
+  text-overflow: ellipsis;
+}
+.msh-version {
+  color: #6c6979;
+  font-size: 13px;
+  font-weight: 500;
+}
+.msh-gap {
+  flex: 1;
+}
+.msh-state {
+  padding: 4px 9px;
+  border-radius: 7px;
+  background: #f0f0f4;
+  color: #4b4859;
+  font-size: 12px;
+  font-weight: 600;
+}
+.msh-state[data-tone="waiting"] {
+  background: var(--msh-accent);
+  color: #fff;
+}
+.msh-state[data-tone="done"] {
+  background: #e7f6ec;
+  color: #15803d;
+}
+.msh-state[data-tone="making"] {
+  background: #e8f0fd;
+  color: #2160c4;
+}
+.msh-state[data-tone="failed"] {
+  background: #fdecea;
+  color: #b42318;
+}
+.msh-who {
+  color: #4b4859;
+  font-size: 13px;
+  font-weight: 500;
+}
+.msh-none {
+  margin: 0;
+  color: #8d8b99;
+  font-size: 15px;
+  font-weight: 500;
+}
+.msh-none.is-small {
+  position: absolute;
+  left: 12px;
+  top: 40px;
+  font-size: 13px;
+}
+.msh-target {
+  position: absolute;
+  inset: 0;
+  border: 12px solid;
+  pointer-events: none;
+}
+
+/* --- Video ----------------------------------------------------------------------------------------- */
+.msh-stage {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: 8px;
+  padding: 14px 16px 10px;
+  border-radius: 12px;
+  background: #121216;
+}
+.msh-frame {
+  position: relative;
+  display: grid;
+  flex: 1;
+  place-items: center;
+  min-height: 0;
+  overflow: hidden;
+  border-radius: 6px;
+  background: #0b0b0e;
+}
+.msh-still {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.msh-live {
+  position: absolute;
+  inset: 0;
+}
+.msh-live video,
+.msh-live canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.msh-caption {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  padding: 5px 10px;
+  border-radius: 7px;
+  background: rgb(10 10 14 / 66%);
+  color: #fff;
+  font-size: 13px;
+  font-weight: 600;
+}
+.msh-transport {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 14px;
+  height: 36px;
+}
+.msh-play {
+  flex: none;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: #ffffff;
+}
+.msh-time {
+  flex: none;
+  color: #ffffff;
+  font-size: 14px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.msh-time span {
+  color: #8c8c9a;
+  font-weight: 500;
+}
+.msh-scrub {
+  position: relative;
+  flex: 1;
+  height: 5px;
+  overflow: hidden;
+  border-radius: 3px;
+  background: #2d2d35;
+}
+.msh-scrub i {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  background: var(--msh-accent);
+}
+.msh-timeline {
+  display: flex;
+  flex: none;
+  gap: 10px;
+  padding: 8px 12px 10px 0;
+  border-radius: 12px;
+  background: #ffffff;
+}
+.msh-names {
+  display: grid;
+  flex: none;
+  grid-auto-rows: 28px;
+  grid-template-rows: 18px 72px;
+  row-gap: 6px;
+  padding-left: 14px;
+  border-right: 1px solid #ececf1;
+}
+.msh-name {
+  display: flex;
+  align-items: center;
+  color: #26232f;
+  font-size: 14px;
+  font-weight: 650;
+}
+.msh-name[data-kind="text"] {
+  color: var(--msh-text);
+}
+.msh-name[data-kind="image"] {
+  color: var(--msh-image);
+}
+.msh-name[data-kind="footage"] {
+  color: var(--msh-footage);
+}
+.msh-name[data-kind="sound"] {
+  color: var(--msh-sound);
+}
+.msh-lanes {
+  position: relative;
+  display: grid;
+  flex: 1;
+  grid-auto-rows: 28px;
+  grid-template-rows: 18px 72px;
+  row-gap: 6px;
+  min-width: 0;
+}
+.msh-ruler {
+  position: relative;
+  border-bottom: 1px solid #ececf1;
+}
+.msh-ruler span {
+  position: absolute;
+  top: 0;
+  padding-left: 4px;
+  border-left: 1px solid #dddde4;
+  color: #8d8b99;
+  font-size: 12px;
+  line-height: 14px;
+}
+.msh-lane {
+  position: relative;
+  border-radius: 7px;
+  background: #f3f3f6;
+}
+.msh-lane.is-scenes {
+  background: transparent;
+}
+.msh-scene {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border: 2px solid #ffffff;
+  border-radius: 8px;
+  background: #1c1c22;
+  color: #ffffff;
+  font-size: 13.5px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.msh-scene-name {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  overflow: hidden;
+  padding: 0 10px;
+}
+.msh-scene-still {
+  position: relative;
+  flex: 1;
+  margin: 0 2px 2px;
+  overflow: hidden;
+  border-radius: 4px;
+}
+.msh-scene-still img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.msh-scene b {
+  color: #9a9aa8;
+  font-weight: 700;
+}
+.msh-scene[data-on] {
+  background: color-mix(in srgb, var(--msh-accent) 70%, #1c1c22);
+}
+.msh-clip {
+  position: absolute;
+  top: 2px;
+  bottom: 2px;
+  display: flex;
+  align-items: center;
+  overflow: hidden;
+  padding: 0 8px;
+  border-radius: 7px;
+  background: var(--msh-text);
+  color: #ffffff;
+  font-size: 13.5px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.msh-clip[data-kind="image"] {
+  background: var(--msh-image);
+}
+.msh-clip[data-kind="footage"] {
+  background: var(--msh-footage);
+}
+.msh-clip[data-kind="sound"] {
+  background: var(--msh-sound);
+}
+.msh-head-line {
+  position: absolute;
+  top: 0;
+  bottom: -4px;
+  width: 2px;
+  margin-left: -1px;
+  background: var(--msh-accent);
+}
+
+/* --- Posters --------------------------------------------------------------------------------------- */
+.msh-canvas {
+  position: relative;
+  display: grid;
+  flex: none;
+  place-items: center;
+  border-radius: 12px;
+  background-color: #eeeef3;
+  background-image: radial-gradient(circle at center, rgb(23 21 31 / 0.14) 1px, transparent 1.5px);
+  background-size: 20px 20px;
+}
+.msh-canvas img {
+  object-fit: contain;
+  border-radius: 3px;
+  box-shadow: 0 1px 2px rgb(16 14 30 / 0.08), 0 16px 36px rgb(16 14 30 / 0.2);
+}
+.msh-strip {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: #ffffff;
+}
+/* On a wide screen: the canvas and, right of it, the sizes in a column. */
+.msh-poster-row {
+  display: flex;
+  flex: none;
+  gap: 8px;
+}
+.msh-strip.is-column .msh-thumbs {
+  flex-direction: column;
+}
+.msh-strip.is-column .msh-thumb {
+  flex: 1;
+  width: auto;
+  min-height: 0;
+}
+.msh-side-label {
+  margin: 0;
+  color: #6c6979;
+  font-size: 12px;
+  font-weight: 600;
+}
+.msh-thumbs {
+  display: flex;
+  flex: 1;
+  gap: 10px;
+  min-height: 0;
+}
+.msh-thumb {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  width: 104px;
+  padding: 5px;
+  border-radius: 9px;
+}
+.msh-thumb[data-current] {
+  background: color-mix(in srgb, var(--msh-accent) 10%, #fff);
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--msh-accent) 45%, transparent);
+}
+.msh-thumb-pic {
+  position: relative;
+  display: grid;
+  flex: 1;
+  place-items: center;
+  width: 100%;
+  min-height: 0;
+  overflow: hidden;
+  border-radius: 6px;
+  background: #f1f1f5;
+}
+.msh-thumb-pic img {
+  position: absolute;
+  inset: 3px;
+  width: calc(100% - 6px);
+  height: calc(100% - 6px);
+  object-fit: contain;
+}
+.msh-thumb-word {
+  color: #3b3846;
+  font-size: 11.5px;
+  font-weight: 600;
+}

@@ -166,23 +166,20 @@ export function pinsetterAt(t: number, reset: "full" | "standing"): Setter {
 /** The ball comes back this long after the roll starts, and takes this long to roll to rest. */
 export const RETURN_AFTER = 3;
 export const RETURN_ROLL = 1.3;
-/** The ball's centre on the return's rails, above the floor. */
-export const RETURN_BALL_Y = 0.62 + Math.sqrt(LANE.ballRadius * LANE.ballRadius - 0.065 * 0.065);
-
-/** The returning ball at `t` seconds after it shows (null before): up out of the hood, then rolling to its rest. */
+/** The returning ball at `t` seconds after it shows (null before): out of the hood's mouth, then rolling to its slot on the rack. */
 export function returnAt(t: number, b: Lane = room().bowling): { pos: V3; turned: number } | null {
   if (t < 0) return null;
   const rest = b.ballReturn;
-  // The hood's mouth: 0.8 m along the track from the resting point, toward the pins.
-  const mouth: [number, number] = [rest.x + b.down.x * 0.8, rest.z + b.down.z * 0.8];
+  const mouth: [number, number] = [rest.x, rest.mouthZ];
+  const run = Math.hypot(rest.x - mouth[0], rest.z - mouth[1]);
   const rise = 0.35;
   if (t < rise) {
     const u = ease(t / rise);
-    return { pos: [mouth[0], RETURN_BALL_Y - 0.2 * (1 - u), mouth[1]], turned: 0 };
+    return { pos: [mouth[0], rest.y - 0.12 * (1 - u), mouth[1]], turned: 0 };
   }
   const u = Math.min(1, (t - rise) / RETURN_ROLL);
   const k = 1 - (1 - u) * (1 - u);
   const x = mouth[0] + (rest.x - mouth[0]) * k;
   const z = mouth[1] + (rest.z - mouth[1]) * k;
-  return { pos: [x, RETURN_BALL_Y, z], turned: (0.8 * k) / LANE.ballRadius };
+  return { pos: [x, rest.y, z], turned: (run * k) / LANE.ballRadius };
 }

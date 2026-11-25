@@ -1,0 +1,206 @@
+/* The Media Studio's dashboard, over the UI Studio's file browser (designs.css): the Videos / Posters
+   switch in the top bar, and covers made for media. A video's still fills its frame on a dark well
+   with its length and a play mark; a poster stands whole on the soft well with a paper shadow. */
+
+/* --- The kind switch ----------------------------------------------------------------------------- */
+.mdb-kinds {
+  display: inline-flex;
+  flex: none;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 11px;
+  background: var(--dsg-well-2);
+}
+.mdb-kinds button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 30px;
+  padding: 0 11px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--dsg-muted);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+}
+.mdb-kinds button:hover {
+  color: var(--dsg-ink);
+}
+.mdb-kinds button[aria-pressed="true"] {
+  background: var(--dsg-panel);
+  box-shadow: 0 0 0 1px var(--dsg-line), 0 1px 3px color-mix(in srgb, var(--pf-ink) 10%, transparent);
+  color: var(--dsg-ink);
+}
+.mdb-kinds button span {
+  color: var(--dsg-muted);
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+}
+.mdb-kinds .dsg-glyph {
+  width: 15px;
+  height: 15px;
+}
+
+/* --- Covers -------------------------------------------------------------------------------------- */
+.mdb-cover[data-group="video"] {
+  background: radial-gradient(120% 90% at 50% 0%, #2a2a33 0%, #16161b 70%);
+}
+.mdb-cover[data-group="video"][data-state="failed"] {
+  background: linear-gradient(155deg, color-mix(in srgb, var(--dsg-red) 7%, #f6f3f2), #f1efef);
+}
+.mdb-cover[data-group="video"][data-state="archived"] {
+  background: #2b2b30;
+}
+.mdb-thumb {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+.mdb-thumb img {
+  display: block;
+  opacity: 0;
+  transition: transform 0.35s cubic-bezier(0.2, 0.7, 0.2, 1), opacity 0.25s ease;
+}
+.mdb-thumb[data-loaded] img {
+  opacity: 1;
+}
+.mdb-thumb[data-group="video"] img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.dsg-card:hover .mdb-thumb[data-group="video"] img {
+  transform: scale(1.035);
+}
+/* A poster stands whole, with room around it, like a print on a table. */
+.mdb-thumb[data-group="posters"] {
+  padding: 18px 18px 16px;
+}
+.mdb-thumb[data-group="posters"] img {
+  max-width: 100%;
+  max-height: 100%;
+  border-radius: 4px;
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--pf-ink) 7%, transparent), 0 2px 4px color-mix(in srgb, var(--pf-ink) 8%, transparent), 0 14px 26px -10px color-mix(in srgb, var(--pf-ink) 34%, transparent);
+}
+.dsg-card:hover .mdb-thumb[data-group="posters"] img {
+  transform: translateY(-3px) rotate(-0.6deg);
+}
+.mdb-thumb.is-blank {
+  flex-direction: column;
+  gap: 8px;
+  padding: 30px 16px 18px;
+}
+.mdb-cover[data-group="video"] .mdb-thumb.is-blank .b-frame {
+  fill: #24242b;
+  stroke: #3a3a44;
+}
+.mdb-cover[data-group="video"] .mdb-thumb.is-blank .b-fill,
+.mdb-cover[data-group="video"] .mdb-thumb.is-blank .b-line {
+  fill: #3a3a44;
+}
+.mdb-cover[data-group="video"] .mdb-thumb.is-blank[data-state="making"] .b-fill {
+  fill: color-mix(in srgb, var(--dsg-accent) 60%, #3a3a44);
+}
+.mdb-cover[data-group="video"] .dsg-blank-word {
+  color: #a4a4b2;
+}
+.mdb-cover[data-group="video"][data-state="failed"] .mdb-thumb.is-blank .b-frame {
+  fill: var(--dsg-panel);
+  stroke: var(--dsg-line-strong);
+}
+.mdb-cover[data-group="video"][data-state="failed"] .mdb-thumb.is-blank .b-fill,
+.mdb-cover[data-group="video"][data-state="failed"] .mdb-thumb.is-blank .b-line {
+  fill: var(--dsg-well-2);
+}
+
+/* The length, on the still's corner, as video sites show it. */
+.mdb-time {
+  position: absolute;
+  right: 10px;
+  bottom: 10px;
+  padding: 3px 7px;
+  border-radius: 6px;
+  background: rgb(10 10 14 / 72%);
+  color: #fff;
+  font-size: 11.5px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  backdrop-filter: blur(4px);
+}
+.mdb-play {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  margin: -23px 0 0 -23px;
+  border-radius: 50%;
+  background: rgb(255 255 255 / 92%);
+  box-shadow: 0 8px 24px -6px rgb(0 0 0 / 45%);
+  color: #16161b;
+  opacity: 0;
+  transform: scale(0.86);
+  transition: opacity 0.18s ease, transform 0.18s ease;
+  pointer-events: none;
+}
+.mdb-play .dsg-glyph {
+  width: 20px;
+  height: 20px;
+  margin-left: 2px;
+}
+.dsg-card:hover .mdb-play,
+.dsg-card[aria-current="true"] .mdb-play {
+  opacity: 1;
+  transform: none;
+}
+/* A render's progress, filled along the cover's foot. */
+.mdb-progress {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 3px;
+  background: color-mix(in srgb, var(--dsg-blue) 18%, transparent);
+}
+.mdb-progress::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: var(--dsg-blue);
+  transform: scaleX(var(--p, 0));
+  transform-origin: left;
+  transition: transform 0.4s ease;
+}
+.mdb-cover[data-group="video"] .dsg-state:not([data-state="review"]) {
+  background: rgb(20 20 26 / 66%);
+  box-shadow: 0 0 0 1px rgb(255 255 255 / 10%);
+  color: #e4e4ea;
+}
+.mdb-cover[data-group="video"] .dsg-state[data-state="approved"] {
+  color: #7fe0ad;
+}
+.mdb-cover[data-group="video"] .dsg-state[data-state="making"] {
+  color: #9cc0ff;
+}
+.mdb-cover[data-group="video"] .dsg-state[data-state="commented"],
+.mdb-cover[data-group="video"] .dsg-state[data-state="redo"] {
+  color: #ffc879;
+}
+
+/* Narrow: the switch keeps its icons only. */
+@container (max-width: 860px) {
+  .mdb-kinds button {
+    padding: 0 9px;
+  }
+  .mdb-kinds button span {
+    display: none;
+  }
+}

@@ -34,7 +34,7 @@ export const bakeTypeFor = (level: number): BakeType =>
 /** The level whose shell stands for its type (every office floor has the same shell). */
 const LEVEL: Record<BakeType, number> = { lobby: 0, office: 1, amenity: AMENITY_LEVEL, ceo: CEO_LEVEL, meeting: MEETING_LEVEL };
 /** Atlas size per type, in texels: about 4 to 5 cm per texel on every plate. */
-export const ATLAS: Record<BakeType, [number, number]> = { lobby: [2048, 1024], office: [2048, 1024], amenity: [1536, 768], ceo: [1536, 768], meeting: [2048, 1024] };
+export const ATLAS: Record<BakeType, [number, number]> = { lobby: [2048, 1024], office: [2048, 1024], amenity: [2048, 1024], ceo: [1536, 768], meeting: [2048, 1024] };
 
 /** Must equal `LEAF_H` in Lift.tsx (a test checks): the Core cladding's door head. */
 export const DOOR_TOP = 2.6;
@@ -156,8 +156,8 @@ const lin = (c: { r: number; g: number; b: number }, k = 1): Rgb => [c.r * k, c.
 
 /** Average linear albedo of each finish's texture as the app draws it (measured from the scans). */
 const FLOOR_ALBEDO: Record<Theme, Record<Finish, Rgb>> = {
-  default: { stone: [0.52, 0.49, 0.45], oak: [0.55, 0.43, 0.3], smoked: [0.13, 0.1, 0.07], herringbone: [0.15, 0.11, 0.08], terrazzo: [0.5, 0.49, 0.46], concrete: [0.24, 0.235, 0.22] },
-  halloween: { stone: [0.18, 0.17, 0.16], oak: [0.18, 0.14, 0.1], smoked: [0.07, 0.05, 0.04], herringbone: [0.08, 0.06, 0.04], terrazzo: [0.2, 0.2, 0.19], concrete: [0.056, 0.055, 0.052] },
+  default: { stone: [0.52, 0.49, 0.45], oak: [0.55, 0.43, 0.3], smoked: [0.13, 0.1, 0.07], herringbone: [0.15, 0.11, 0.08], terrazzo: [0.5, 0.49, 0.46], concrete: [0.24, 0.235, 0.22], carpet: [0.032, 0.033, 0.05] },
+  halloween: { stone: [0.18, 0.17, 0.16], oak: [0.18, 0.14, 0.1], smoked: [0.07, 0.05, 0.04], herringbone: [0.08, 0.06, 0.04], terrazzo: [0.2, 0.2, 0.19], concrete: [0.056, 0.055, 0.052], carpet: [0.014, 0.015, 0.022] },
 };
 
 /** The bake's diffuse colour of each part (linear), so light bounces with the right tint. */

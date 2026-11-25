@@ -147,8 +147,24 @@
 .dpt-link .hub-kbd {
   text-decoration: none;
 }
-.dpt-back {
+/* The way back out: a soft button with its key, not an underlined link. */
+.dpt-link.dpt-back {
+  height: 34px;
   margin-left: 8px;
+  padding: 0 8px 0 12px;
+  border-radius: 10px;
+  background: var(--pf-card);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--pf-ink) 7%, transparent), 0 1px 2px color-mix(in srgb, var(--pf-ink) 6%, transparent);
+  text-decoration: none;
+  transition: background 0.12s ease;
+}
+.dpt-link.dpt-back::before {
+  content: "←";
+  margin-right: 2px;
+  font-size: 14px;
+}
+.dpt-link.dpt-back:hover {
+  background: color-mix(in srgb, var(--pf-ink) 4%, var(--pf-card));
 }
 .dpt-main {
   min-height: 0;
@@ -1185,6 +1201,12 @@
   padding: 24px 28px 18px;
   border-radius: var(--pf-r-lg);
   box-shadow: var(--pf-card-shadow);
+}
+/* The studios' own views (designs, media) bring their own header and sidebar: they fill the window edge to edge. */
+.dpt-layer.dpt-full.is-designs,
+.dpt-layer.dpt-full.is-media {
+  grid-template-rows: minmax(0, 1fr);
+  padding: 0;
 }
 @media (prefers-reduced-motion: reduce) {
   .dpt-full-root {

@@ -1,8 +1,8 @@
 """How an item of each kind is made from a brief, when the kit makes one itself (no resident
 there to do it, or a Retry). A kind's `itemKind` (or the job's work kind) picks the maker; the
-kit never names one. A poster without a composition is a picture; videos, clips, audio and games
-are made by the studio's residents from compositions (`studio.py`), so the kit has none to make
-here."""
+kit never names one. A poster without a composition is a picture; videos and clips are made by
+the studio's residents from compositions (`studio.py`), so the kit has none to make here. Audio
+pieces and games are no longer made; their entries only keep results saved before readable."""
 
 from collections.abc import Awaitable, Callable
 

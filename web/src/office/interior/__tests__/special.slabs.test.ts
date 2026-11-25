@@ -50,9 +50,14 @@ describe("special slabs", () => {
     );
   });
 
-  it("puts levels 26 and 27 on the lowest row start at or above their plate", () => {
+  it("draws the Game Room in the office plate's top storey", () => {
+    expect(slabRow(26)).toBe(slabRow(25));
+    expect(rowStart(26)).toBe(rowStart(25));
+  });
+
+  it("puts level 27 on the lowest row start at or above its plate", () => {
     fc.assert(
-      fc.property(fc.constantFrom(26, 27), (L) => {
+      fc.property(fc.constantFrom(27), (L) => {
         const { y0 } = plateFor(L);
         const lowest = Math.ceil((y0 - lobbyH) / floorH - 1e-6);
         expect(slabRow(L)).toBe(lowest);

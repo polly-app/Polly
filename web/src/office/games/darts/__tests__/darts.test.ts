@@ -22,10 +22,14 @@ describe("the board in the floor's frame", () => {
   });
 
   it("puts the thrower's right on the board's +x", () => {
-    // The board faces +z (yaw 0): someone looking at it from the oche has +x on their right.
-    expect(d.board.yaw).toBe(0);
+    // Someone looking at the board from the oche has the board's +x on their right: the face's
+    // normal (sin yaw, cos yaw) turned a quarter, (cos yaw, -sin yaw).
+    const [rx, rz] = [Math.cos(d.board.yaw), -Math.sin(d.board.yaw)];
     const six = boardToLocal(d.board, segmentCentre(6, 1));
-    expect(six[0]).toBeGreaterThan(d.board.x + 0.1);
+    expect((six[0] - d.board.x) * rx + (six[2] - d.board.z) * rz).toBeGreaterThan(0.1);
+    // And the thrower at the oche faces the board.
+    const [fx, fz] = [Math.sin(d.oche.yaw), Math.cos(d.oche.yaw)];
+    expect((d.board.x - d.oche.x) * fx + (d.board.z - d.oche.z) * fz).toBeCloseTo(2.37, 6);
   });
 
   it("goes there and back", () => {
@@ -59,11 +63,14 @@ describe("a throw", () => {
     end.forEach((x, i) => expect(x).toBeCloseTo(to[i], 9));
     const mid = flightAt(hand, to, 0.5);
     expect(mid.p[1]).toBeGreaterThan((hand[1] + to[1]) / 2);
-    // Toward the board (-z here), and the hand is behind the line on the thrower's right.
-    expect(mid.dir[2]).toBeLessThan(0);
-    expect(hand[2]).toBeGreaterThan(d.oche.z);
-    expect(hand[0]).toBeGreaterThan(d.oche.x);
-    expect(throwSpot(d.oche)[1]).toBeGreaterThan(d.oche.z);
+    // Toward the board, and the hand is behind the line on the thrower's right.
+    const [fx, fz] = [Math.sin(d.oche.yaw), Math.cos(d.oche.yaw)];
+    const [rx, rz] = [-Math.cos(d.oche.yaw), Math.sin(d.oche.yaw)];
+    const along = (p: readonly number[]) => (p[0] - d.oche.x) * fx + (p[p.length - 1] - d.oche.z) * fz;
+    expect(mid.dir[0] * fx + mid.dir[2] * fz).toBeGreaterThan(0);
+    expect(along(hand)).toBeLessThan(0);
+    expect((hand[0] - d.oche.x) * rx + (hand[2] - d.oche.z) * rz).toBeGreaterThan(0);
+    expect(along(throwSpot(d.oche))).toBeLessThan(0);
   });
 
   it("sticks, then the turn's darts are pulled", () => {
@@ -75,8 +82,9 @@ describe("a throw", () => {
     expect(r.slots).toHaveLength(3);
     r.step(FLIGHT_S + 0.2);
     const stuck = r.poses(d)[0];
-    expect(stuck.p[2]).toBeCloseTo(d.board.z - STICK_DEPTH, 6);
-    expect(stuck.tail[2]).toBeGreaterThan(0.9);
+    const [nx, nz] = [Math.sin(d.board.yaw), Math.cos(d.board.yaw)];
+    expect((stuck.p[0] - d.board.x) * nx + (stuck.p[2] - d.board.z) * nz).toBeCloseTo(-STICK_DEPTH, 6);
+    expect(stuck.tail[0] * nx + stuck.tail[2] * nz).toBeGreaterThan(0.9);
     // The dropped one lies on the floor.
     r.step(0.5);
     expect(r.poses(d)[2].p[1]).toBeLessThan(0.05);

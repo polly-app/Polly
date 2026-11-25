@@ -108,9 +108,12 @@ describe("the store", () => {
     expect(fake.sent).toEqual([{ t: "g-join", st: "darts" }]);
     fake.presenceState.status = "idle";
     fake.sent.length = 0;
-    expect(sendGame({ t: "g-join", st: "darts" })).toBe(false);
+    expect(sendGame({ t: "g-join", st: "darts" })).toBe(true);
+    expect(gameStore.get().views.darts?.phase).toBe("lobby");
     expect(sendGame({ t: "g-join", st: "chess2" })).toBe(true);
     expect(fake.sent).toEqual([]);
+    // One lobby at a time: joining chess left the darts lobby.
+    expect(gameStore.get().views.darts?.phase).toBe("idle");
     expect(gameStore.get().views.chess2?.phase).toBe("lobby");
     expect(myStation(gameStore.get(), "me")).toBe("chess2");
   });
@@ -163,16 +166,27 @@ describe("the page's chess host", () => {
     host.stop();
   });
 
-  it("has nothing for darts, bowling or draw & guess", () => {
-    const host = new LocalHost(() => {}, () => ({ id: "me", name: "Ada" }));
-    expect(host.handle({ t: "g-join", st: "darts" })).toBe(false);
+  it("plays darts and bowling alone, and has nothing for draw & guess", () => {
+    const out: GameServerMessage[] = [];
+    const host = new LocalHost((m) => out.push(m), () => ({ id: "me", name: "Ada" }));
+    expect(host.handle({ t: "g-join", st: "darts" })).toBe(true);
+    host.handle({ t: "g-start", st: "darts" });
+    expect(host.soloStation("darts").phase).toBe("playing");
+    host.handle({ t: "g-act", st: "darts", a: { k: "throw", aim: [0, 0.1], power: 0.5, wobble: 0 } });
+    expect(out.some((m) => m.t === "g-event" && m.st === "darts")).toBe(true);
+    // Bowling, five frames, after leaving darts.
+    host.handle({ t: "g-leave", st: "darts" });
+    host.handle({ t: "g-join", st: "bowling" });
+    host.handle({ t: "g-start", st: "bowling", opts: { frames: 5 } });
+    expect(host.soloStation("bowling").phase).toBe("playing");
+    expect(host.handle({ t: "g-join", st: "draw" })).toBe(false);
     expect(host.handle({ t: "g-pad-code" })).toBe(false);
   });
 });
 
 describe("prompt and keys", () => {
   it("says what a station offers", () => {
-    expect(promptFor("darts", null, false, "me")).toEqual({ key: false, text: "Needs friends in a shared office" });
+    expect(promptFor("darts", null, false, "me")).toEqual({ key: true, text: "Join darts" });
     expect(promptFor("chess1", null, false, "me")).toEqual({ key: true, text: "Join chess" });
     expect(promptFor("bowling", view({ st: "bowling", phase: "playing", seats: [bo] }), true, "ada")).toBe(null);
     expect(promptFor("chess2", view({ st: "chess2", phase: "lobby", seats: [bo, ada] }), true, "cy")).toEqual({ key: false, text: "Chess is full" });
@@ -182,7 +196,8 @@ describe("prompt and keys", () => {
   it("maps E, Esc and Enter to what they do now", () => {
     let s: GameState = { ...gameStore.get(), near: "darts" };
     expect(gameKeyAction("KeyE", s, "ada", true, true)).toEqual({ kind: "join" });
-    expect(gameKeyAction("KeyE", s, "ada", false, true)).toBe(null);
+    // Alone in my office too: darts and bowling are played solo.
+    expect(gameKeyAction("KeyE", s, "ada", false, true)).toEqual({ kind: "join" });
     expect(gameKeyAction("KeyE", s, "ada", true, false)).toBe(null);
     s = { ...s, views: { darts: view({ st: "darts", phase: "playing", seats: [ada, bo] }) } };
     expect(gameKeyAction("KeyE", s, "ada", true, true)).toBe(null);

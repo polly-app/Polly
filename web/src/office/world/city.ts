@@ -23,6 +23,7 @@ import {
   roadTangent,
   SIDEWALK,
 } from "./island";
+import { HELIPAD_AT, HELIPAD_RADIUS, setHelipadLevel } from "./helipadSite";
 import { HQ_SEED } from "./hqGrid";
 import { lerp, mulberry32 } from "./noise";
 import { plazaLayout, type TreeSpecies } from "./plaza/layout";
@@ -216,6 +217,12 @@ function planSites(lots: Lot[]): Road[] {
 
 const placed = placeLots();
 addRoads(planSites(placed));
+// The helipad's site (world/helipadSite.ts), graded flat at the ground's level at its centre.
+{
+  const h = groundHeight(HELIPAD_AT.x, HELIPAD_AT.z);
+  setHelipadLevel(h);
+  addPads([{ x: HELIPAD_AT.x, z: HELIPAD_AT.z, r: HELIPAD_RADIUS + 1.5, h }]);
+}
 
 export const LOTS = [HQ, ...placed];
 

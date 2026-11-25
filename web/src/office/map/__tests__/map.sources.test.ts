@@ -139,9 +139,9 @@ describe("reading the stores", () => {
     // The Meeting floor is on the office plate, under its name.
     expect(floors[4].label).toBe("Meeting floor");
     expect(floors[4].half).toBe(floors[1].half);
-    // The plates narrow toward the top of the tower.
+    // The Game Room is on the office plate too; the CEO office's top plate is narrower.
+    expect(floors[5].half).toBe(floors[1].half);
     expect(floors[6].half).toBeLessThan(floors[5].half);
-    expect(floors[5].half).toBeLessThan(floors[1].half);
     expect(collectFloors(upTo(1), false, roster, assignment, EMPTY_TEAMS).map((f) => f.level)).toEqual([0, 1, 28, 27]);
   });
 

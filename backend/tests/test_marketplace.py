@@ -175,3 +175,18 @@ def test_the_web_demo_catalog_is_up_to_date() -> None:
     assert json.loads(export.OUT.read_text(encoding="utf-8")) == json.loads(
         json.dumps(export.data())
     ), "Run `uv run python -m polly_backend.marketplace.export`."
+
+
+def test_hiring_as_is_adds_the_schedules_marked_off_paused(server: str) -> None:
+    made = httpx.post(f"{server}/marketplace/qa-engineer/hire", headers=AUTH, json={})
+    assert made.status_code == 201, made.text
+    hired = made.json()
+    agent = hired["agent"]
+    try:
+        assert agent["name"] == "Thia" and hired["schedules"] == 0
+        schedules = httpx.get(
+            f"{server}/schedules", headers=AUTH, params={"agentId": agent["id"]}
+        ).json()
+        assert [(r["name"], r["enabled"]) for r in schedules] == [("Re-test today's fixes", False)]
+    finally:
+        httpx.delete(f"{server}/agents/{agent['id']}", headers=AUTH)

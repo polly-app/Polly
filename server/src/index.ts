@@ -1,7 +1,7 @@
 // The Polly multiplayer Worker.
 //
 // | Route                    | What it does                                                     |
-// | POST /api/offices        | Makes an office: a fresh invite code, marked created on its room |
+// | POST /api/offices        | Makes an office: a fresh invite code and owner key (officeRoom.ts) |
 // | GET  /join/<code>        | 302 to /office.html?join=<code> (the page is built with base ./) |
 // | /parties/office/<code>   | WebSocket into that office's OfficeRoom                          |
 // | POST /livekit/token      | A LiveKit token for someone in the office (voice.ts)              |
@@ -12,6 +12,7 @@ import { getServerByName, routePartykitRequest } from "partyserver";
 import { formatCode, makeCode, PAD_CODE, parseCode } from "@polly/net";
 import { corsHeaders, originAllowed } from "./origin";
 import { handleLiveKitToken } from "./voice";
+import { makeOwnerKey, sha256Hex } from "./owner";
 
 export { OfficeRoom } from "./officeRoom";
 export { CreateLimit } from "./createLimit";
@@ -32,10 +33,13 @@ export default {
       const limit = env.CreateLimit.get(env.CreateLimit.idFromName(ip));
       if (!(await limit.take(Date.now()))) return json({ error: "too-many" }, 429, cors);
       const code = makeCode();
+      const ownerKey = makeOwnerKey();
       const room = await getServerByName(env.Office, code);
-      const made = await room.fetch(new Request(`${url.origin}/parties/office/${code}/create`, { method: "POST" }));
+      const made = await room.fetch(
+        new Request(`${url.origin}/parties/office/${code}/create`, { method: "POST", body: JSON.stringify({ owner: await sha256Hex(ownerKey) }) }),
+      );
       if (!made.ok) return json({ error: "create-failed" }, 500, cors);
-      return json({ code, link: `${url.origin}/join/${formatCode(code)}` }, 200, cors);
+      return json({ code, link: `${url.origin}/join/${formatCode(code)}`, ownerKey }, 200, cors);
     }
 
     if (url.pathname === "/livekit/token") return handleLiveKitToken(request, env, cors);

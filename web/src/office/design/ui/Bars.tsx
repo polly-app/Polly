@@ -10,7 +10,7 @@ import type { ExportFormat } from "../designApi";
 import { type Tool, useCtl, useEditor } from "../store";
 import { Face } from "./Comments";
 import { IconButton, useDismiss } from "./fields";
-import { Icon } from "./icons";
+import { FigmaLogo, Icon } from "./icons";
 
 const isMac = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform);
 export const CMD = isMac ? "⌘" : "Ctrl+";
@@ -62,7 +62,7 @@ export function TopBar({
   return (
     <header className="de-topbar">
       <div className="de-top-left">
-        <button type="button" className="de-back" onClick={onClose} title="Back to the office">
+        <button type="button" className="de-back" onClick={onClose} title="Back">
           <Icon name="back" />
         </button>
         <PanelToggle side="left" />
@@ -124,7 +124,7 @@ export function TopBar({
           {exporting && <ExportMenu onClose={() => setExporting(false)} />}
         </div>
         {canApprove && (
-          <button type="button" className="de-btn" onClick={onApprove} title="Approve this version">
+          <button type="button" className="de-btn is-approve" onClick={onApprove} title="Approve this version">
             <Icon name="check" /> <span className="de-btn-label">Approve</span>
           </button>
         )}
@@ -138,12 +138,12 @@ export function TopBar({
 }
 
 /** The design's state, as a word. */
-const STATE_WORD: Record<string, [string, "warn" | "good" | "quiet" | "bad"]> = {
-  making: ["Being made", "quiet"],
-  review: ["Waiting for you", "warn"],
+const STATE_WORD: Record<string, [string, "accent" | "info" | "warn" | "good" | "quiet" | "bad"]> = {
+  making: ["Being made", "info"],
+  review: ["Waiting for you", "accent"],
   approved: ["Approved", "good"],
-  commented: ["Sent back", "quiet"],
-  redo: ["Being redone", "quiet"],
+  commented: ["Sent back", "warn"],
+  redo: ["Being redone", "info"],
   failed: ["Failed", "bad"],
 };
 
@@ -186,7 +186,8 @@ function VersionPicker({ item, versions, onOpen }: { item: Item; versions: Item[
                 if (v.id !== item.id) onOpen(v.id);
               }}
             >
-              <span>Version {v.version}</span>
+              <Icon name="version" className="de-menu-ico" />
+              <span className="de-menu-text">Version {v.version}</span>
               <span className="de-quiet">{i === 0 ? "Newest" : new Date(v.createdAt * 1000).toLocaleDateString(undefined, { month: "short", day: "numeric" })}</span>
               {v.id === item.id && <Icon name="check" size={14} />}
             </button>
@@ -217,7 +218,9 @@ function ImportMenu({ onFiles }: { onFiles(): void }) {
               onFiles();
             }}
           >
-            Pictures, SVG or a design file…
+            <Icon name="files" className="de-menu-ico" />
+            <span className="de-menu-text">Pictures, SVG or a design file…</span>
+            <kbd className="de-kbd">⇧{CMD}K</kbd>
           </button>
           <button
             type="button"
@@ -227,7 +230,8 @@ function ImportMenu({ onFiles }: { onFiles(): void }) {
               ctl.store.set({ figmaOpen: true });
             }}
           >
-            From Figma…
+            <FigmaLogo className="de-menu-ico" />
+            <span className="de-menu-text">From Figma…</span>
           </button>
         </div>
       )}
@@ -249,19 +253,27 @@ function ExportMenu({ onClose }: { onClose(): void }) {
     <div ref={ref} className="de-pop de-menu">
       <div className="de-menu-label">{what}</div>
       <button type="button" className="de-menu-item" onClick={() => go("png", 1)}>
-        PNG <span className="de-quiet">1x</span>
+        <Icon name="image" className="de-menu-ico" />
+        <span className="de-menu-text">PNG</span>
+        <span className="de-quiet">1x</span>
       </button>
       <button type="button" className="de-menu-item" onClick={() => go("png", 2)}>
-        PNG <span className="de-quiet">2x</span>
+        <Icon name="image" className="de-menu-ico" />
+        <span className="de-menu-text">PNG</span>
+        <span className="de-quiet">2x</span>
       </button>
       <button type="button" className="de-menu-item" onClick={() => go("png", 3)}>
-        PNG <span className="de-quiet">3x</span>
+        <Icon name="image" className="de-menu-ico" />
+        <span className="de-menu-text">PNG</span>
+        <span className="de-quiet">3x</span>
       </button>
       <button type="button" className="de-menu-item" onClick={() => go("pdf")}>
-        PDF
+        <Icon name="pdf" className="de-menu-ico" />
+        <span className="de-menu-text">PDF</span>
       </button>
       <button type="button" className="de-menu-item" onClick={() => go("html")}>
-        HTML with CSS
+        <Icon name="code" className="de-menu-ico" />
+        <span className="de-menu-text">HTML with CSS</span>
       </button>
       <div className="de-menu-sep" />
       <button
@@ -273,7 +285,9 @@ function ExportMenu({ onClose }: { onClose(): void }) {
           void ctl.copySvg();
         }}
       >
-        Copy for Figma <span className="de-quiet">SVG</span>
+        <FigmaLogo className="de-menu-ico" />
+        <span className="de-menu-text">Copy for Figma</span>
+        <span className="de-quiet">SVG</span>
       </button>
       <button
         type="button"
@@ -283,12 +297,15 @@ function ExportMenu({ onClose }: { onClose(): void }) {
           void ctl.downloadSvg();
         }}
       >
-        Download SVG
+        <Icon name="vector" className="de-menu-ico" />
+        <span className="de-menu-text">Download SVG</span>
       </button>
       <div className="de-menu-sep" />
       <div className="de-menu-label">The whole file</div>
       <button type="button" className="de-menu-item" onClick={() => go("json")}>
-        Design file <span className="de-quiet">JSON</span>
+        <Icon name="braces" className="de-menu-ico" />
+        <span className="de-menu-text">Design file</span>
+        <span className="de-quiet">JSON</span>
       </button>
     </div>
   );
@@ -302,6 +319,7 @@ export function ReadOnlyStrip({ item, versions, onRestore }: { item: Item; versi
       <Icon name="lock" size={14} />
       <span>{newest ? "This design is approved, so it is read only." : `Version ${item.version} of ${versions[0]?.version ?? item.version} is read only.`}</span>
       <button type="button" className="de-btn is-small" onClick={onRestore}>
+        <Icon name={newest ? "edit" : "restore"} size={14} />
         {newest ? "Edit as a new version" : "Restore as new version"}
       </button>
     </div>
@@ -387,7 +405,8 @@ export function Toolbar({ onImage }: { onImage(): void }) {
                     setMenu(null);
                   }}
                 >
-                  <span>{d.name}</span>
+                  <Icon name={g === "Phone" ? "phone" : g === "Tablet" ? "tablet" : "desktop"} className="de-menu-ico" />
+                  <span className="de-menu-text">{d.name}</span>
                   <span className="de-quiet">
                     {d.w} × {d.h}
                   </span>
@@ -400,12 +419,12 @@ export function Toolbar({ onImage }: { onImage(): void }) {
       {menu === "zoom" && (
         <div className="de-pop de-menu is-up is-zoom">
           {[
-            ["Zoom in", `${CMD}+`, () => ctl.zoomStep(1)],
-            ["Zoom out", `${CMD}-`, () => ctl.zoomStep(-1)],
-            ["Zoom to 100%", "Shift 0", () => ctl.zoomTo(1)],
-            ["Zoom to fit", "Shift 1", () => ctl.fitAll()],
-            ["Zoom to selection", "Shift 2", () => ctl.fitSelection()],
-          ].map(([label, key, fn]) => (
+            ["Zoom in", `${CMD}+`, () => ctl.zoomStep(1), "zoomIn"],
+            ["Zoom out", `${CMD}-`, () => ctl.zoomStep(-1), "zoomOut"],
+            ["Zoom to 100%", "⇧0", () => ctl.zoomTo(1), "actualSize"],
+            ["Zoom to fit", "⇧1", () => ctl.fitAll(), "fit"],
+            ["Zoom to selection", "⇧2", () => ctl.fitSelection(), "fitSelection"],
+          ].map(([label, key, fn, icon]) => (
             <button
               key={label as string}
               type="button"
@@ -415,8 +434,9 @@ export function Toolbar({ onImage }: { onImage(): void }) {
                 setMenu(null);
               }}
             >
-              <span>{label as string}</span>
-              <span className="de-quiet">{key as string}</span>
+              <Icon name={icon as string} className="de-menu-ico" />
+              <span className="de-menu-text">{label as string}</span>
+              <kbd className="de-kbd">{key as string}</kbd>
             </button>
           ))}
         </div>
@@ -479,6 +499,7 @@ export function SendDialog({ makerName, onSend }: { makerName: string; onSend(te
             Cancel
           </button>
           <button type="button" className="de-btn is-dark" disabled={busy || (!text.trim() && !open)} onClick={() => void send()}>
+            <Icon name="send" size={14} />
             {busy ? "Sending…" : "Send"}
           </button>
         </div>

@@ -64,7 +64,8 @@ describe("plate-aware walkability", () => {
 
   it("lets Plate_0 reach farther than the upper plates", () => {
     expect(isInteriorWalkable(12, 10, 5, 0)).toBe(true);
-    expect(isInteriorWalkable(12, 10, 26, 0)).toBe(false);
+    // The Game Room is on Plate_0 too (its bowling lanes stand there); the CEO office is not.
+    expect(isInteriorWalkable(-12, 10, 26, 0)).toBe(true);
     expect(isInteriorWalkable(12, 10, 27, 0)).toBe(false);
   });
 });

@@ -6,8 +6,10 @@ import { isContainer } from "../hit";
 import { useCtl, useEditor } from "../store";
 import { CMD } from "./Bars";
 import { useDismiss } from "./fields";
+import { FigmaLogo, Icon } from "./icons";
 
-type Item = { label: string; keys?: string; run(): void; enabled: boolean } | "sep";
+/** icon: a name from the icon set, or "figma" for the Figma mark. */
+type Item = { label: string; icon: string; keys?: string; run(): void; enabled: boolean } | "sep";
 
 export function ContextMenu() {
   const ctl = useCtl();
@@ -42,36 +44,36 @@ export function ContextMenu() {
   const locked = !!first && first.locked;
   const container = selection.some((id) => isContainer(doc, id));
   const items: Item[] = [
-    { label: "Copy", keys: `${CMD}C`, enabled: has, run: () => {
+    { label: "Copy", icon: "copy", keys: `${CMD}C`, enabled: has, run: () => {
       const text = ctl.copyText();
       if (text) void navigator.clipboard?.writeText(text).catch(() => undefined);
     } },
-    { label: "Paste", keys: `${CMD}V`, enabled: edit && !!ctl.clip, run: () => void ctl.paste(null) },
-    { label: "Paste here", enabled: edit && !!ctl.clip && !!menu.at, run: () => menu.at && ctl.pasteHere(menu.at, menu.parent ?? ctl.state.pageId) },
-    { label: "Duplicate", keys: `${CMD}D`, enabled: edit && has, run: () => ctl.duplicate() },
-    { label: "Delete", keys: "⌫", enabled: edit && has, run: () => ctl.deleteSelection() },
+    { label: "Paste", icon: "paste", keys: `${CMD}V`, enabled: edit && !!ctl.clip, run: () => void ctl.paste(null) },
+    { label: "Paste here", icon: "pasteHere", enabled: edit && !!ctl.clip && !!menu.at, run: () => menu.at && ctl.pasteHere(menu.at, menu.parent ?? ctl.state.pageId) },
+    { label: "Duplicate", icon: "duplicate", keys: `${CMD}D`, enabled: edit && has, run: () => ctl.duplicate() },
+    { label: "Delete", icon: "trash", keys: "⌫", enabled: edit && has, run: () => ctl.deleteSelection() },
     "sep",
-    { label: "Group", keys: `${CMD}G`, enabled: edit && has, run: () => ctl.group() },
-    { label: "Ungroup", keys: `⇧${CMD}G`, enabled: edit && container, run: () => ctl.ungroup() },
-    { label: "Frame selection", keys: `⌥${CMD}G`, enabled: edit && has, run: () => ctl.frameSelection() },
-    { label: first?.type === "frame" && first.layout.mode !== "none" && selection.length === 1 ? "Remove auto layout" : "Add auto layout", keys: "⇧A", enabled: edit && has, run: () => ctl.autoLayout() },
+    { label: "Group", icon: "group", keys: `${CMD}G`, enabled: edit && has, run: () => ctl.group() },
+    { label: "Ungroup", icon: "ungroup", keys: `⇧${CMD}G`, enabled: edit && container, run: () => ctl.ungroup() },
+    { label: "Frame selection", icon: "frameSelection", keys: `⌥${CMD}G`, enabled: edit && has, run: () => ctl.frameSelection() },
+    { label: first?.type === "frame" && first.layout.mode !== "none" && selection.length === 1 ? "Remove auto layout" : "Add auto layout", icon: "auto", keys: "⇧A", enabled: edit && has, run: () => ctl.autoLayout() },
     "sep",
-    { label: "Bring to front", keys: `⌥${CMD}]`, enabled: edit && has, run: () => ctl.arrange("front") },
-    { label: "Bring forward", keys: `${CMD}]`, enabled: edit && has, run: () => ctl.arrange("forward") },
-    { label: "Send backward", keys: `${CMD}[`, enabled: edit && has, run: () => ctl.arrange("backward") },
-    { label: "Send to back", keys: `⌥${CMD}[`, enabled: edit && has, run: () => ctl.arrange("back") },
+    { label: "Bring to front", icon: "toFront", keys: `⌥${CMD}]`, enabled: edit && has, run: () => ctl.arrange("front") },
+    { label: "Bring forward", icon: "forward", keys: `${CMD}]`, enabled: edit && has, run: () => ctl.arrange("forward") },
+    { label: "Send backward", icon: "backward", keys: `${CMD}[`, enabled: edit && has, run: () => ctl.arrange("backward") },
+    { label: "Send to back", icon: "toBack", keys: `⌥${CMD}[`, enabled: edit && has, run: () => ctl.arrange("back") },
     "sep",
-    { label: "Flip horizontal", keys: "⇧H", enabled: edit && has, run: () => ctl.flip("h") },
-    { label: "Flip vertical", keys: "⇧V", enabled: edit && has, run: () => ctl.flip("v") },
+    { label: "Flip horizontal", icon: "flipH", keys: "⇧H", enabled: edit && has, run: () => ctl.flip("h") },
+    { label: "Flip vertical", icon: "flipV", keys: "⇧V", enabled: edit && has, run: () => ctl.flip("v") },
     "sep",
-    { label: hidden ? "Show" : "Hide", keys: `⇧${CMD}H`, enabled: edit && has, run: () => ctl.toggle("visible") },
-    { label: locked ? "Unlock" : "Lock", keys: `⇧${CMD}L`, enabled: edit && has, run: () => ctl.toggle("locked") },
+    { label: hidden ? "Show" : "Hide", icon: hidden ? "eye" : "eyeOff", keys: `⇧${CMD}H`, enabled: edit && has, run: () => ctl.toggle("visible") },
+    { label: locked ? "Unlock" : "Lock", icon: locked ? "unlock" : "lock", keys: `⇧${CMD}L`, enabled: edit && has, run: () => ctl.toggle("locked") },
     "sep",
-    { label: "Copy for Figma", enabled: true, run: () => void ctl.copySvg() },
-    { label: "Copy as SVG", enabled: true, run: () => void ctl.copySvg() },
-    { label: "Copy reference", enabled: true, run: () => void ctl.copyReference() },
+    { label: "Copy for Figma", icon: "figma", enabled: true, run: () => void ctl.copySvg() },
+    { label: "Copy as SVG", icon: "vector", enabled: true, run: () => void ctl.copySvg() },
+    { label: "Copy reference", icon: "link", enabled: true, run: () => void ctl.copyReference() },
     "sep",
-    { label: "Comment here", keys: "C", enabled: !!menu.at, run: () => menu.at && ctl.commentAt(menu.at) },
+    { label: "Comment here", icon: "comment", keys: "C", enabled: !!menu.at, run: () => menu.at && ctl.commentAt(menu.at) },
   ];
   return (
     <div
@@ -97,7 +99,8 @@ export function ContextMenu() {
               it.run();
             }}
           >
-            <span>{it.label}</span>
+            {it.icon === "figma" ? <FigmaLogo size={14} className="de-menu-ico" /> : <Icon name={it.icon} size={14} className="de-menu-ico" />}
+            <span className="de-menu-text">{it.label}</span>
             {it.keys && <kbd className="de-kbd">{it.keys}</kbd>}
           </button>
         ),

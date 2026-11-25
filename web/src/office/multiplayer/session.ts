@@ -7,7 +7,11 @@
 // The socket is a PartySocket: it reconnects with backoff on its own. Each open sends `hello`
 // with the resume token from the last welcome (sessionStorage, per office), so the server gives
 // back the same id and a reconnect never shows a person twice. Closes the server marks final
-// (full, no such office, wrong version, replaced) stop the reconnecting.
+// (full, no such office, wrong version, replaced, removed, moved) stop the reconnecting.
+//
+// Owner: making an office hands back an owner key, kept in localStorage per office code and sent
+// with every hello, so the maker is the owner again after a restart. The owner may remove a person
+// or replace the link; on `moved` everyone present (owner or not) rejoins under the new code.
 
 import { PartySocket } from "partysocket";
 import { useSyncExternalStore } from "react";
@@ -31,26 +35,31 @@ import { createClock, createTrack, observe, push, serverNow, type Track } from "
 import { serverUrl } from "./config";
 
 export type Status = "idle" | "creating" | "connecting" | "live" | "reconnecting" | "refused";
-export type Person = { id: string; name: string; avatar: string };
+export type Person = { id: string; name: string; avatar: string; owner: boolean };
 export type PresenceState = {
   status: Status;
   /** Canonical invite code of the office, while in one. */
   code: string | null;
   selfId: string | null;
+  /** I joined with the office's owner key. */
+  owner: boolean;
   /** Everyone else in the office, by join order. */
   people: Person[];
   /** Plain words for the last problem, or null. */
   error: string | null;
   /** When the current reconnect started (ms), for fading peers out after a while. */
   reconnectingSince: number | null;
+  /** A plain line after an owner action ("Removed Sam."), or null. */
+  note: string | null;
 };
 
-export type LivePeer = { id: string; name: string; look: Look; track: Track };
+export type LivePeer = { id: string; name: string; look: Look; track: Track; owner: boolean };
 
 const NAME_KEY = "polly.mp.name";
 const resumeKey = (code: string) => `polly.mp.resume.${code}`;
+const ownerKeyFor = (code: string) => `polly.mp.owner.${code}`;
 
-let state: PresenceState = { status: "idle", code: null, selfId: null, people: [], error: null, reconnectingSince: null };
+let state: PresenceState = { status: "idle", code: null, selfId: null, owner: false, people: [], error: null, reconnectingSince: null, note: null };
 const listeners = new Set<() => void>();
 const set = (patch: Partial<PresenceState>) => {
   state = { ...state, ...patch };
@@ -74,6 +83,9 @@ export const ERROR_TEXT: Record<ErrorCode | "unreachable" | "bad-code" | "too-ma
   "too-big": "The connection was closed for sending too much.",
   "too-fast": "The connection was closed for sending too fast.",
   replaced: "You joined this office from another window.",
+  removed: "The office owner took you out of this office.",
+  moved: "This invite link no longer works. Ask the office owner for the new one.",
+  "link-limit": "That's the most new links for this hour. Try again later.",
   unreachable: "Can't reach the Polly server right now.",
   "bad-code": "That doesn't look like an invite code.",
   "too-many": "Too many new offices from here. Wait a bit and try again.",
@@ -90,7 +102,7 @@ const store = {
 export const presence = store;
 export const usePresence = (): PresenceState => useSyncExternalStore(store.subscribe, store.get);
 
-const peopleList = (): Person[] => [...peers.values()].map((p) => ({ id: p.id, name: p.name, avatar: p.look.avatar }));
+const peopleList = (): Person[] => [...peers.values()].map((p) => ({ id: p.id, name: p.name, avatar: p.look.avatar, owner: p.owner }));
 
 function read(key: string, storage: () => Storage): string | null {
   try {
@@ -113,7 +125,8 @@ export const savedName = (): string => read(NAME_KEY, () => localStorage) ?? "";
 function upsert(p: Peer, serverTime: number) {
   if (p.id === state.selfId) return;
   const existing = peers.get(p.id);
-  const live: LivePeer = existing ? { ...existing, name: p.name, look: p.look } : { id: p.id, name: p.name, look: p.look, track: createTrack() };
+  const owner = p.owner === true;
+  const live: LivePeer = existing ? { ...existing, name: p.name, look: p.look, owner } : { id: p.id, name: p.name, look: p.look, track: createTrack(), owner };
   if (p.s) push(live.track, serverTime, p.s);
   peers.set(p.id, live);
 }
@@ -124,7 +137,7 @@ function onMessage(msg: ServerMessage) {
     case "welcome":
       observe(clock, msg.serverTime, now);
       peers.clear();
-      set({ selfId: msg.selfId });
+      set({ selfId: msg.selfId, owner: msg.owner === true });
       for (const p of msg.peers) upsert(p, msg.serverTime);
       if (state.code) write(resumeKey(state.code), msg.resume, () => sessionStorage);
       set({ status: "live", people: peopleList(), error: null, reconnectingSince: null });
@@ -150,6 +163,9 @@ function onMessage(msg: ServerMessage) {
     case "error":
       set({ error: ERROR_TEXT[msg.code] });
       return;
+    case "moved":
+      moveTo(msg.code);
+      return;
     case "lk-ticket":
     case "screen":
       voiceListeners.forEach((l) => l(msg));
@@ -173,14 +189,15 @@ export function join(code: string, name: string, look: Look): void {
   peers.clear();
   me = { name: clean, look };
   write(NAME_KEY, clean, () => localStorage);
-  set({ status: "connecting", code, selfId: null, people: [], error: null, reconnectingSince: null });
+  set({ status: "connecting", code, selfId: null, owner: false, people: [], error: null, reconnectingSince: null, note: null });
 
   const s = new PartySocket({ host: serverUrl(), party: "office", room: code, maxRetries: Infinity, minReconnectionDelay: 500, maxReconnectionDelay: 8000 });
   socket = s;
   s.addEventListener("open", () => {
     if (socket !== s) return;
     const resume = read(resumeKey(code), () => sessionStorage) ?? undefined;
-    s.send(JSON.stringify({ t: "hello", v: PROTOCOL_VERSION, name: me.name, look: me.look, ...(resume ? { resume } : {}) }));
+    const owner = read(ownerKeyFor(code), () => localStorage) ?? undefined;
+    s.send(JSON.stringify({ t: "hello", v: PROTOCOL_VERSION, name: me.name, look: me.look, ...(resume ? { resume } : {}), ...(owner ? { owner } : {}) }));
   });
   s.addEventListener("message", (e: MessageEvent) => {
     if (socket !== s || e.data === "pong") return;
@@ -191,7 +208,8 @@ export function join(code: string, name: string, look: Look): void {
   s.addEventListener("close", (e: CloseEvent) => {
     if (socket !== s) return;
     if (FINAL_CLOSES.has(e.code)) {
-      if (e.code === CLOSE.replaced) write(resumeKey(code), null, () => sessionStorage);
+      if (e.code === CLOSE.replaced || e.code === CLOSE.removed) write(resumeKey(code), null, () => sessionStorage);
+      if (e.code === CLOSE.moved) write(ownerKeyFor(code), null, () => localStorage);
       stopSocket();
       peers.clear();
       set({ status: "refused", people: [], error: state.error ?? ERROR_TEXT.unreachable, reconnectingSince: null });
@@ -220,7 +238,8 @@ export async function createOffice(name: string, look: Look): Promise<string | n
       return null;
     }
     if (!res.ok) throw new Error(String(res.status));
-    const { code } = (await res.json()) as { code: string };
+    const { code, ownerKey } = (await res.json()) as { code: string; ownerKey?: string };
+    if (typeof ownerKey === "string") write(ownerKeyFor(code), ownerKey, () => localStorage);
     join(code, name, look);
     return code;
   } catch {
@@ -234,7 +253,34 @@ export function leave(): void {
   if (state.code) write(resumeKey(state.code), null, () => sessionStorage);
   stopSocket();
   peers.clear();
-  set({ status: "idle", code: null, selfId: null, people: [], error: null, reconnectingSince: null });
+  set({ status: "idle", code: null, selfId: null, owner: false, people: [], error: null, reconnectingSince: null, note: null });
+}
+
+/** The office moved to a new link: the owner key comes along, and we rejoin there as we are. */
+function moveTo(code: string) {
+  const old = state.code;
+  if (!old || code === old) return;
+  const key = read(ownerKeyFor(old), () => localStorage);
+  if (key) write(ownerKeyFor(code), key, () => localStorage);
+  write(ownerKeyFor(old), null, () => localStorage);
+  write(resumeKey(old), null, () => sessionStorage);
+  const wasOwner = state.owner;
+  join(code, me.name, me.look);
+  set({ note: wasOwner ? "New link made. The old one no longer works." : "The owner made a new invite link. You moved along with everyone here." });
+}
+
+/** Owner only: takes a person out of the office. They can come back with the link until it's replaced. */
+export function removePerson(id: string): boolean {
+  const name = state.people.find((p) => p.id === id)?.name;
+  if (!state.owner || !name || !sendExtra({ t: "remove", id })) return false;
+  set({ note: `Took ${name} out of the office. The link still works for them until you make a new one.` });
+  return true;
+}
+
+/** Owner only: replaces the invite link; everyone here moves along, the old link stops working. */
+export function newLink(): boolean {
+  if (!state.owner) return false;
+  return sendExtra({ t: "new-link" });
 }
 
 /** Sends the player's state; the caller rate-limits. False when not connected. */
@@ -256,8 +302,8 @@ export function sendExtra(msg: object): boolean {
 }
 // -------------------------------------------------------------------------------------------------
 
-/** Dismisses the error text. */
-export const clearError = () => set({ error: null, ...(state.status === "refused" ? { status: "idle" as Status, code: null } : {}) });
+/** Dismisses the error text (and an owner note). */
+export const clearError = () => set({ error: null, note: null, ...(state.status === "refused" ? { status: "idle" as Status, code: null } : {}) });
 
 // --- voice and boardroom (spec voice-and-boardroom) ---------------------------------------------
 

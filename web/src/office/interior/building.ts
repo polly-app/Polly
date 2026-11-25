@@ -1,9 +1,12 @@
 // The building the interior is in. The HQ is the default and is built from the same constants as
 // before this file existed, so everything keyed to it behaves as it did. A department's tower is
-// the other kind: one compact plate for all its levels (derived from the tower's lot), its own
-// facade grid (replayed from the tower's seed), a few floors capped by its first tier, and its own
-// look over the theme. Both are walked into through a doorway: the HQ's is cut in its meshes, a
-// tower's is opened through its vestibule while its lobby shows (`towerEntrance`).
+// the other kind: one compact plate for all its levels (derived from the tower's lot), its lobby
+// in its facade's glazed band (replayed from the tower's seed, seen from outside through the
+// doorway), studio storeys over it of their own height (`STUDIO_STOREY`: nothing outside lines up
+// with them, as the facade glass is one-sided and the tower has its own curtain glass), a few
+// floors capped by its first tier, and its own look over the theme. Both are walked into through a
+// doorway: the HQ's is cut in its meshes, a tower's is opened through its vestibule while its
+// lobby shows (`towerEntrance`).
 //
 // Exactly one building is current; the interior, its frame, its caches and the per-frame code all
 // read `currentBuilding()`. It changes only through `interiorStore.setBuilding`, which also clears
@@ -53,8 +56,8 @@ export const PLATES: readonly [Plate, Plate, Plate] = [
 
 /**
  * A department's look inside its tower, from the kind's config (`look.interior`): surface colours
- * over the theme's palette (role name to hex, per theme) and its furniture choices. `key` names the
- * look in every palette, material and kit cache.
+ * over the theme's palette (role name to hex, per theme), its furniture choices and its wall screens.
+ * `key` names the look in every palette, material and kit cache.
  */
 export type InteriorLook = {
   key: string;
@@ -63,6 +66,11 @@ export type InteriorLook = {
   /** Role colours over the Halloween palette (fewer: the theme keeps its mood). */
   halloween: Readonly<Record<string, string>>;
   furniture: StudioFurniture;
+  /**
+   * The studio floors' screens: the Media Studio's ("media", the default: Video on the review wall,
+   * Posters on a wall of its own facing the lift) or the UI Studio's one Designs screen ("designs").
+   */
+  wall?: "media" | "designs";
 };
 
 /** The pieces a department's studio floor and lobby are furnished with (FurnitureType names). */
@@ -132,6 +140,19 @@ export const DEPT_FLOOR_CAP = 4;
 /** The tower's granite base course is 0.55 m tall and capped: the lobby floor sits just over it. */
 export const TOWER_LOBBY_LIFT = 0.57;
 
+/**
+ * A studio floor's storey: floor to floor and the slab, in metres. The tower's facade rows (3.7 to
+ * 4.2 m, with a spandrel up to 1.5 m deep) left some studios 2.5 m under the ceiling; a studio
+ * storey gives every one 4.6 m, a loft's height, whatever tower it is in.
+ */
+export const STUDIO_STOREY = { floorH: 5.1, slab: 0.5 } as const;
+
+/** The interior grid of a tower: the facade's lobby band, then studio storeys (`STUDIO_STOREY`). */
+export function studioGrid(lot: Lot): FacadeGrid {
+  const { lobbyH } = towerGrid(lot);
+  return { lobbyH, floorH: STUDIO_STOREY.floorH, spandrel: STUDIO_STOREY.slab / STUDIO_STOREY.floorH, slab: STUDIO_STOREY.slab };
+}
+
 /** The chamfer of a tower's lowest tier (`tiersFor` in Buildings.tsx), or 0 for a rectangle. */
 const towerChamfer = (lot: Lot): number => (lot.style === "chamfer" ? Math.min(lot.w, lot.d) * 0.22 : 0);
 
@@ -152,10 +173,11 @@ export function compactPlate(id: string, lot: Lot): Plate | null {
   return makePlate(id, 2, half, 2 * half - chamfer, chamfer, 0, grid.firstTierTop);
 }
 
-/** Levels above the lobby that fit under the tower's first tier, capped at `DEPT_FLOOR_CAP`. */
+/** Studio storeys above the lobby that fit under the tower's first tier, capped at `DEPT_FLOOR_CAP`. */
 export function towerFloors(lot: Lot): number {
-  const g = towerGrid(lot);
-  return Math.max(0, Math.min(DEPT_FLOOR_CAP, Math.floor((g.firstTierTop - g.lobbyH) / g.floorH)));
+  const top = towerGrid(lot).firstTierTop;
+  const g = studioGrid(lot);
+  return Math.max(0, Math.min(DEPT_FLOOR_CAP, Math.floor((top - g.lobbyH) / g.floorH)));
 }
 
 /** Whether a department moving into this tower can be walked into. */
@@ -170,7 +192,7 @@ export function departmentBuilding(plotId: string, lot: Lot, dept: { id: string;
     id: `${plotId}:${dept.id}`,
     lot,
     plates: [plate],
-    grid: towerGrid(lot),
+    grid: studioGrid(lot),
     maxLevel: floors,
     look,
     special: false,
@@ -288,8 +310,13 @@ export const lookKey = <T extends string>(theme: T, b: Building = current): T | 
  * the HQ (who sits at which HQ desk, the map's floors), so it never reads a tower's floors.
  */
 export function inHq<T>(fn: () => T): T {
+  return inBuilding(HQ_BUILDING, fn);
+}
+
+/** Runs `fn` with `b` as the building, whatever is current: the map drawing a studio tower's floor. */
+export function inBuilding<T>(b: Building, fn: () => T): T {
   const prev = current;
-  current = HQ_BUILDING;
+  current = b;
   try {
     return fn();
   } finally {

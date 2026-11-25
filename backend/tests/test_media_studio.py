@@ -1,8 +1,8 @@
 """The Media Studio on the department kit, with the stand-in engine (`POLLY_ENGINE_FAKE=1`) and
 stand-in pictures: the move from the Design Studio, the pure checks, refusal lines and the
 render report, the full loop (plan, assign, write, check, look, render), notes to a new version,
-one render per department with progress and cancel, restart, job inputs, signed paths, audio,
-games and the new routes. No Chrome, no HyperFrames, no network, no keys."""
+one render per department with progress and cancel, restart, job inputs, signed paths, a video's
+sound, audio pieces and games no longer made, and the new routes. No Chrome, no HyperFrames, no network, no keys."""
 
 import asyncio
 import json
@@ -32,7 +32,7 @@ from polly_backend.departments import (
     tools,
     tray,
 )
-from polly_backend.departments.engine import checks, fake, play, report
+from polly_backend.departments.engine import checks, fake, report
 from polly_backend.departments.engine.hyperframes import HyperFrames
 from polly_backend.departments.engine.port import Box, Cancelled, Finding, Layout
 from polly_backend.departments.engine.refusal import (
@@ -136,7 +136,6 @@ def test_page_checks_refuse_the_internet_a_wrong_size_and_a_bad_length() -> None
     length = checks.page(_page(), "video", 1920, 1080, 15, 60)
     assert [(f.code, f.severity) for f in length] == [("length", "warning")]
     assert [f.code for f in checks.page("<html><body></body></html>", "poster", 1080, 1080, None, 60)] == ["no_root"]
-    assert [f.code for f in checks.page("<html><body>hi</body></html>", "game", 1920, 1080, None, 60)] == ["no_canvas"]
 
 
 def test_layout_checks_find_cut_off_text_safe_areas_contrast_and_size() -> None:
@@ -203,21 +202,6 @@ def test_the_render_report_knows_scenes_elements_and_what_is_under_a_spot() -> N
     assert rows["logo"]["tag"] == "img" and rows["logo"]["from"] == 4 and rows["logo"]["to"] == 10
     assert rows["intro"]["scene"] is True and rows["title"]["scene"] is False
     assert data["scenes"][0]["elements"][0]["tag"] == "h1"
-
-
-def test_play_test_steps_are_checked_before_anything_runs() -> None:
-    ok = play.steps([{"press": "ArrowRight", "ms": 300}, {"click": [0.5, 0.5]}, {"wait": 200}, {"seek": 3}, {"type": "hi"}, {"snap": "after-jump"}])
-    assert ok[0] == {"press": "ArrowRight", "ms": 300} and ok[-1] == {"snap": "after-jump"}
-    for bad, words in (
-        ([], "not a list"),
-        ([{"press": "rm -rf"}], "unknown key"),
-        ([{"click": [2, 0]}], "outside the frame"),
-        ([{"snap": "../x"}], "bad snapshot name"),
-        ([{"wait": 70_000}], "more than a minute"),
-        ([{"press": "a", "snap": "b"}], "not one action"),
-    ):
-        with pytest.raises(Refusal, match=words):
-            play.steps(bad)
 
 
 def test_signed_paths_name_one_item_and_expire() -> None:
@@ -625,60 +609,98 @@ def test_job_inputs_are_copied_into_the_job_folder_and_escapes_are_refused(tmp_p
     run(go())
 
 
-# --- Audio and games -----------------------------------------------------------------------------
+# --- A video's sound, and kinds no longer made ---------------------------------------------------
 
 
-def test_the_sound_designer_makes_voice_over_captions_and_measures_loudness(tmp_path) -> None:
+def test_a_videos_sound_gets_a_voice_over_captions_and_a_loudness_check(tmp_path) -> None:
     async def go() -> None:
         svc, _ = make(tmp_path)
         dept = await svc.place("media-studio", "plot-west")
-        sound = dept.residentIds[2]
-        job = jobs.create(svc, dept.id, JobFrom(kind="user"), "a welcome message", 1, work_kind="audio")
-        row = await tools.call(svc, sound, "voice_over", {"job_id": job.id, "text": "Welcome to the island."})
-        item = svc.item(row["itemId"])
-        assert item.kind == "audio" and item.state == "review" and item.file.endswith(".wav") and row["loudness"] == "good"
-        assert svc.file_of(item).read_bytes()[:4] == b"RIFF"
-        assert json.loads((studio.folder(svc, item) / "report.json").read_text())["sound"]["words"] == "good"
-        caps = await tools.call(svc, sound, "captions", {"item_id": item.id, "format": "vtt"})
+        maker = dept.residentIds[2]
+        video = jobs.create(svc, dept.id, JobFrom(kind="user"), "a welcome video", 1, work_kind="video")
+        made = await tools.call(svc, maker, "new_composition", {"job_id": video.id})
+        # A voice-over for a video goes into the video's folder, for its page to use.
+        voice = await tools.call(svc, maker, "voice_over", {"item_id": made["itemId"], "text": "Welcome to the island."})
+        assert voice["file"] == "assets/voice-1.wav" and (Path(made["folder"]) / "assets" / "voice-1.wav").is_file()
+        assert voice["loudness"] == "good" and '<audio id="voice"' in voice["next"]
+        # Captions and the loudness check read the video's sound (here its newest voice-over).
+        caps = await tools.call(svc, maker, "captions", {"item_id": made["itemId"], "format": "vtt"})
         assert Path(caps["file"]).read_text().startswith("WEBVTT") and caps["words"]
-        check = await tools.call(svc, sound, "audio_check", {"item_id": item.id})
+        check = await tools.call(svc, maker, "audio_check", {"item_id": made["itemId"]})
         assert check["loudness"] == "good" and check["bpm"] == 120
         for tool in ("make_music", "sound_effect"):
             with pytest.raises(KitError, match="not set up"):
-                await tools.call(svc, sound, tool, {})
-        # A voice-over for a video goes into the video's folder.
-        video = jobs.create(svc, dept.id, JobFrom(kind="user"), "a video", 1, work_kind="video")
-        made = await tools.call(svc, dept.residentIds[1], "new_composition", {"job_id": video.id})
-        voice = await tools.call(svc, sound, "voice_over", {"item_id": made["itemId"], "text": "Hello."})
-        assert voice["file"] == "assets/voice-1.wav" and (Path(made["folder"]) / "assets" / "voice-1.wav").is_file()
+                await tools.call(svc, maker, tool, {})
+        # A voice-over is never a result of its own: it needs a video or clip being made.
+        with pytest.raises(KitError, match="Missing arguments: item_id"):
+            await tools.call(svc, maker, "voice_over", {"text": "Hello."})
+        with pytest.raises(KitError, match="Unknown arguments: job_id"):
+            await tools.call(svc, maker, "voice_over", {"job_id": video.id, "item_id": made["itemId"], "text": "Hello."})
+        poster = jobs.create(svc, dept.id, JobFrom(kind="user"), "a poster", 1, work_kind="poster")
+        still = await tools.call(svc, dept.residentIds[1], "new_composition", {"job_id": poster.id})
+        with pytest.raises(KitError, match="A voice-over goes into a video or clip"):
+            await tools.call(svc, dept.residentIds[1], "voice_over", {"item_id": still["itemId"], "text": "Hello."})
+        assert not any(i.kind == "audio" for i in svc.store.items.values())
         await settle(svc)
 
     run(go())
 
 
-def test_a_game_is_play_tested_and_lands_with_a_cover_and_controls_help(tmp_path) -> None:
+def test_audio_pieces_and_games_are_no_longer_made_in_the_media_studio(tmp_path) -> None:
     async def go() -> None:
         svc, _ = make(tmp_path)
         dept = await svc.place("media-studio", "plot-west")
-        gamer = dept.residentIds[2]
-        job = jobs.create(svc, dept.id, JobFrom(kind="user"), "a tiny dodge game", 1, work_kind="game")
-        made = await tools.call(svc, gamer, "new_composition", {"job_id": job.id, "kind": "game", "title": "Dodge"})
-        page = Path(made["page"]).read_text()
-        assert "<canvas" in page and "window.__game" in page and "polly.pause" in page and "http" not in page
-        await tools.call(svc, gamer, "check", {"item_id": made["itemId"]})
-        played = await tools.call(svc, gamer, "play_test", {"item_id": made["itemId"], "steps": [{"press": "ArrowRight", "ms": 200}, {"snap": "moved"}]})
-        assert Path(played["snapshots"]["moved"]).is_file() and played["errors"] == []
-        with pytest.raises(KitError, match="REFUSED play test: step 1 presses an unknown key"):
-            await tools.call(svc, gamer, "play_test", {"item_id": made["itemId"], "steps": [{"press": "rm"}]})
-        with pytest.raises(KitError, match="REFUSED game: it has no controls help"):
-            await tools.call(svc, gamer, "render", {"item_id": made["itemId"]})
-        engine.get().refuse["play"] = Finding("x", "ReferenceError: player is not defined")
-        with pytest.raises(KitError, match="REFUSED game: the page fails: ReferenceError"):
-            await tools.call(svc, gamer, "render", {"item_id": made["itemId"], "help": "Arrows move. Dodge the red."})
-        row = await tools.call(svc, gamer, "render", {"item_id": made["itemId"], "help": "Arrows move. Dodge the red."})
-        item = svc.item(made["itemId"])
-        assert row["state"] == "review" and item.help == "Arrows move. Dodge the red."
-        assert item.file == f"items/{item.id}/index.html" and svc.file_of(item.model_copy(update={"file": item.cover})).is_file()
+        maker = dept.residentIds[0]
+        assert registry.find("media-studio").workKinds == ["poster", "video", "clip"]
+        # Nobody can start one: the user, a resident's start_job or a Lead's send_job.
+        with pytest.raises(KitError, match="Audio pieces on their own are no longer made"):
+            jobs.create(svc, dept.id, JobFrom(kind="user"), "a jingle", 1, work_kind="audio")
+        with pytest.raises(KitError, match="Games are no longer made"):
+            jobs.create(svc, dept.id, JobFrom(kind="user"), "a tiny dodge game", 1, work_kind="game")
+        with pytest.raises(KitError, match="Audio pieces on their own are no longer made"):
+            await tools.call(svc, maker, "start_job", {"brief": "a jingle", "kind": "audio"})
+        with pytest.raises(KitError, match="Games are no longer made"):
+            await tools.call(svc, maker, "start_job", {"brief": "a tiny game", "kind": "game"})
+        assert not svc.store.jobs
+        # The tools offer neither: no play-tests, and no audio or game kind to ask for.
+        listed = {t["name"]: t for t in tools.listing(svc, maker)}
+        assert "play_test" not in listed
+        assert listed["start_job"]["inputSchema"]["properties"]["kind"]["enum"] == ["poster", "video", "clip", "design"]
+        # A composition cannot be a game either.
+        video = jobs.create(svc, dept.id, JobFrom(kind="user"), "a video", 1, work_kind="video")
+        with pytest.raises(KitError, match="Games are no longer made"):
+            await tools.call(svc, maker, "new_composition", {"job_id": video.id, "kind": "game"})
+        with pytest.raises(KitError, match="Audio pieces on their own are no longer made"):
+            await tools.call(svc, maker, "new_composition", {"job_id": video.id, "kind": "audio"})
+        await settle(svc)
+
+    run(go())
+
+
+def test_audio_pieces_and_games_saved_before_still_load_and_can_only_be_approved(tmp_path) -> None:
+    async def go() -> None:
+        svc, _ = make(tmp_path)
+        dept = await svc.place("media-studio", "plot-west")
+        jobs_by_kind = {}
+        for kind in ("audio", "game"):
+            job = Job(departmentId=dept.id, brief=f"an old {kind}", count=1, status="review", workKind=kind)
+            item = Item(jobId=job.id, departmentId=dept.id, kind=kind, brief=job.brief, state="review", help="Arrows move." if kind == "game" else "")
+            item.group = item.id
+            svc.store.jobs[job.id], svc.store.items[item.id] = job, item
+            jobs_by_kind[kind] = (job, item)
+        svc.store.save()
+        again = DepartmentStore(tmp_path)
+        audio, game = (again.items[jobs_by_kind[k][1].id] for k in ("audio", "game"))
+        assert audio.kind == "audio" and game.kind == "game" and game.help == "Arrows move."
+        assert again.jobs[jobs_by_kind["game"][0].id].workKind == "game"
+        _, item = jobs_by_kind["audio"]
+        with pytest.raises(KitError, match="This audio cannot be made again"):
+            tray.redo(svc, item.id)
+        _, item = jobs_by_kind["game"]
+        with pytest.raises(KitError, match="This game cannot be made again. Games are no longer made"):
+            tray.comment(svc, item.id, "faster")
+        assert tray.approve(svc, item.id).state == "approved"
+        assert len(svc.store.items) == 2
         await settle(svc)
 
     run(go())
@@ -741,7 +763,7 @@ def test_notes_cancel_inputs_files_and_signed_paths_over_http(tmp_path) -> None:
         assert http.get(f"/items/{row['id']}/file", headers=auth).content.startswith(b"\x00\x00\x00\x18ftyp")
         assert http.get(f"/items/{row['id']}/file?part=report", headers=auth).json()["scenes"][0]["elements"][0]["box"]
         snap_kind = snap["kinds"][0]
-        assert snap_kind["workKinds"] == ["poster", "video", "clip", "audio", "game"]
+        assert snap_kind["workKinds"] == ["poster", "video", "clip"]
         assert [(f["id"], f["width"], f["height"]) for f in snap_kind["formats"]] == [("square", 1080, 1080), ("story", 1080, 1920), ("landscape", 1920, 1080)]
         assert snap["departments"][0]["settings"]["maxSeconds"] == 60
         for part, start in (("main", b"\x00\x00\x00\x18ftyp"), ("webm", b"\x1a\x45\xdf\xa3"), ("cover", b"\x89PNG"), ("report", b"{")):

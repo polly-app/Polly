@@ -7,7 +7,7 @@
 // piece faces its local +z (rot 0 faces +z, 1 faces +x, 2 faces -z, 3 faces -x). Sizes come from
 // `FURNITURE_SIZE`, the single source of footprints.
 
-import { displayOn, featureBlockers, featureWall } from "./featureWalls";
+import { displayOn, FEATURE_T, featureBlockers, featureWall } from "./featureWalls";
 import { boundsOf } from "./footprint";
 import { DARTBOARD, FURNITURE_SIZE, furnitureBlockers, GAME_SCREENS, OCHE, place, type Rot } from "./furniture";
 import { DRAW_CORNER_RECT, GAME_ROOM_PLAN, gameRoomLayout, gameRoomPieces, gameRoomPrompts, gameRoomScreens } from "./gameRoom";
@@ -138,6 +138,15 @@ const BOARD_Z = 1.1;
 /** The CEO meeting room's feature wall: its north glass wall clad deep green, the display on it. */
 const ceoFeatures = (): Feature[] => [featureWall(5.05, -1.8, 9.9, -1.8, PARTITION_HEIGHT + 0.02, "accentMeeting"), displayOn(7.45, -1.8, 0, 1)];
 
+/** A glass partition wall of the special floors, as a blocker. */
+const wall = (x0: number, z0: number, x1: number, z1: number): Blocker => ({
+  rect: rect(x0, z0, x1, z1),
+  height: PARTITION_HEIGHT,
+  kind: "wall",
+  partition: true,
+  glass: true,
+});
+
 /** The glass meeting room: north and south walls to the facade, a west wall with a 1.6 m door. */
 function ceoPartitions(): Blocker[] {
   const t = PARTITION_THICKNESS / 2;
@@ -161,39 +170,18 @@ const ceoZones = (): Zone[] => [
 
 // --- The Game Room (level 26) ---------------------------------------------------------------
 
-const wall = (x0: number, z0: number, x1: number, z1: number): Blocker => ({
-  rect: rect(x0, z0, x1, z1),
-  height: PARTITION_HEIGHT,
-  kind: "wall",
-  partition: true,
-  glass: true,
-});
+/** The Game Room is one open floor: no partitions. */
+const amenityPartitions = (): Blocker[] => [];
 
 /**
- * Two glass rooms on the west side (chess north, darts south): end walls, a cross wall and a door
- * wall with two 1.6 m doorways. Every wall is glass; the cross wall between the rooms is clad as
- * their shared deep green feature wall (amenityFeatures), the dartboard on its south face.
- */
-function amenityPartitions(): Blocker[] {
-  const t = PARTITION_THICKNESS / 2;
-  const west = -13.4;
-  const east = DOOR_LINE_X + t;
-  return [
-    wall(west, -5 - t, east, -5 + t),
-    wall(west, 5 - t, east, 5 + t),
-    wall(west, -t, east, t),
-    wall(DOOR_LINE_X - t, -5 - t, DOOR_LINE_X + t, -3.3),
-    wall(DOOR_LINE_X - t, -1.7, DOOR_LINE_X + t, 1.7),
-    wall(DOOR_LINE_X - t, 3.3, DOOR_LINE_X + t, 5 + t),
-  ];
-}
-
-/**
- * The Game Room: four game areas round the snack bar. Out of the lift: the game board on the
- * Core beside the lift, the drawing corner ahead and to the left, the snack bar at the front by
- * the windows, the bowling lane along the east glass, and through the glass doors on the west the
- * chess room (north) and the darts room (south), either side of the green wall. Every number a
- * game reads comes from `GAME_ROOM_PLAN` (gameRoom.ts).
+ * The Game Room, open plan on Plate_0. Out of the lift: the bowling lanes along the east glass,
+ * their pins at the back by the Core and their approach toward the front, the bowlers' settees
+ * beside it and the ball return behind it; the game board on the Core's east face, the arcade
+ * cabinets along the back glass beside it, the pool table and the foosball table between the
+ * Core and the lanes; the darts board on the Core's west face with a high table for whoever waits;
+ * the chess lounge and the drawing corner's big screen along the west glass; a lounge in the
+ * middle; the snack bar at the front by the windows. Two plants, in the front corners. Every
+ * number a game reads comes from `GAME_ROOM_PLAN` (gameRoom.ts).
  */
 function amenityFurniture(): Placement[] {
   const out: Placement[] = [];
@@ -201,101 +189,104 @@ function amenityFurniture(): Placement[] {
   const P = GAME_ROOM_PLAN;
   const at = gameRoomPieces();
 
-  // Snack bar, at the front by the windows: a servery of three counters facing the windows, and
-  // three tables with four chairs each.
-  for (const x of [-2.6, 0, 2.6]) add("kitchenCounter", x, 5.9, 0, "cafeteria");
-  add("fridge", 4.2, 5.92, 0, "cafeteria");
-  for (const x of [-5.2, 0, 5.2]) {
-    add("diningTable", x, 9.6, 0, "cafeteria");
-    add("chair", x - 0.45, 9.6 - 0.85, 0, "cafeteria"); // north side, faces the table (+z)
-    add("chair", x + 0.45, 9.6 - 0.85, 0, "cafeteria");
-    add("chair", x - 0.45, 9.6 + 0.85, 2, "cafeteria"); // south side, faces -z
-    add("chair", x + 0.45, 9.6 + 0.85, 2, "cafeteria");
-  }
-  add("tallPlant", -7.6, 6.2, 0, "cafeteria");
-  add("tallPlant", 7.6, 6.2, 0, "cafeteria");
+  // Bowling: the lane pair, a score screen over each approach, the ball return behind the pair,
+  // two settees facing the lanes with a side table between them.
+  add("bowlingLane", at.lane.x, at.lane.z, 0, "bowling");
+  for (const s of at.overheadScreens) add("overheadScreen", s.x, s.z, 0, "bowling");
+  add("ballReturn", at.ballReturn.x, at.ballReturn.z, 0, "bowling");
+  add("sofa", 8.35, 9.3, 1, "bowling");
+  add("sofa", 8.35, 12.1, 1, "bowling");
+  add("sideTable", 8.35, 10.7, 0, "bowling");
 
-  // The chess room (north): two tables on a rug each, black's armchair north and white's south
-  // across the board, a floor lamp and a side table by each; standing room by the door.
-  at.chessTables.forEach(({ x, z }, i) => {
+  // Darts: the board on the Core's west face, its score screen beside it, the oche in the floor,
+  // and a high table with two bar stools for whoever is waiting.
+  add("dartboard", at.dartboard.x, at.dartboard.z, 3, "darts");
+  add("scoreScreen", at.scoreScreen.x, at.scoreScreen.z, 3, "darts");
+  add("oche", at.oche.x, at.oche.z, 1, "darts");
+  add("highTable", -9.1, -14.2, 0, "darts");
+  add("barStool", -9.75, -14.2, 0, "darts");
+  add("barStool", -8.45, -14.2, 0, "darts");
+
+  // The chess lounge along the west glass: two tables on a rug each, black's armchair north and
+  // white's south across the board; a floor lamp and a side table by the glass.
+  at.chessTables.forEach(({ x, z }) => {
     add("rugAlt", x, z, 1, "chess");
     add("chessTable", x, z, 0, "chess");
     add("armchair", x, z - P.chess.seat, 0, "chess"); // black, faces +z
     add("armchair", x, z + P.chess.seat, 2, "chess"); // white, faces -z
-    // The west table's lamp and side table stand by the glass; the east table's by the door's
-    // north jamb, so the walk along the green wall to the far table stays open.
-    if (i === 0) {
-      add("floorLamp", x - 1.15, z - 0.9, 0, "chess");
-      add("sideTable", x - 1.15, z + 0.9, 0, "chess");
-    } else {
-      add("floorLamp", -7.35, -4.45, 0, "chess");
-      add("sideTable", -7.6, -3.6, 0, "chess");
-    }
   });
-  add("tallPlant", -12.85, -4.45, 0, "chess");
+  add("floorLamp", -15.9, -7.1, 0, "chess");
+  add("sideTable", -15.9, -4.1, 0, "chess");
 
-  // The darts room (south): the board on the green wall, its score screen beside it, the oche in
-  // the floor, and behind the line a high table with two bar stools; a lamp and a plant by the door.
-  add("dartboard", at.dartboard.x, at.dartboard.z, 0, "darts");
-  add("scoreScreen", at.scoreScreen.x, at.scoreScreen.z, 0, "darts");
-  add("oche", at.oche.x, at.oche.z, 0, "darts");
-  add("highTable", -9.2, 3.75, 0, "darts");
-  add("barStool", -9.85, 3.75, 0, "darts");
-  add("barStool", -8.55, 3.75, 0, "darts");
-  add("credenza", -11.3, 4.68, 2, "darts");
-  add("floorLamp", -7.25, 0.6, 0, "darts");
-  add("tallPlant", -12.85, 4.4, 0, "darts");
-  add("tallPlant", -7.3, 4.25, 0, "darts");
-
-  // Bowling: the lane along the east glass, the score overhead at the foul line, the ball return
-  // and the rack west of the approach, a settee and a small table beside them.
-  add("bowlingLane", at.lane.x, at.lane.z, 0, "bowling");
-  add("overheadScreen", at.overheadScreen.x, at.overheadScreen.z, 0, "bowling");
-  add("ballReturn", at.ballReturn.x, at.ballReturn.z, 0, "bowling");
-  add("ballRack", at.ballRack.x, at.ballRack.z, 1, "bowling");
-  add("sofa", 8.55, 7.6, 1, "bowling");
-  add("sideTable", 8.55, 9.1, 0, "bowling");
-  add("tallPlant", 12.8, 6.5, 0, "bowling");
-
-  // The drawing corner: the screen on its stand facing east, a sofa and two armchairs facing it
-  // on a big rug round a coffee table, a floor lamp by the sofa.
+  // The drawing corner: the big screen on its stand facing east, a sofa facing it across a coffee
+  // table and two armchairs turned to it, on a big rug; a floor lamp by the sofa.
   const sx = at.screenStand.x;
   const sz = at.screenStand.z;
-  add("rugLarge", -3.05, sz, 1, "drawing");
+  add("rugLarge", -12.6, sz, 1, "drawing");
   add("screenStand", sx, sz, 1, "drawing");
-  add("sofa", -1.6, sz, 3, "drawing");
-  add("coffeeTable", -2.85, sz, 1, "drawing");
+  add("sofa", -10.3, sz, 3, "drawing");
+  add("coffeeTable", -11.55, sz, 1, "drawing");
   const face = sx + GAME_SCREENS.stand.face;
-  for (const dz of [-1.7, 1.7]) {
-    const [x, z] = [-3.15, sz + dz];
+  for (const dz of [-2.0, 2.0]) {
+    const [x, z] = [-12.7, sz + dz];
     add("armchair", x, z, 3, "drawing", Math.atan2(face - x, sz - z));
   }
-  add("floorLamp", -1.35, sz + 1.75, 0, "drawing");
+  add("floorLamp", -10.1, sz + 1.6, 0, "drawing");
 
-  // The game board on the Core's east flank, beside the lift.
-  add("gameScreen", at.gameScreen.x, at.gameScreen.z, 0, "common");
-  // The concourse between the lift and the lane: two high tables with stools, a plant.
-  for (const z of [-0.4, 2.4]) {
-    add("highTable", 5.4, z, 0, "common");
-    add("barStool", 4.75, z, 0, "common");
-    add("barStool", 6.05, z, 0, "common");
+  // Games for fun: the game board on the Core's east face, four arcade cabinets along the back
+  // glass beside it, the pool table and the foosball table between the Core and the lanes.
+  add("gameScreen", at.gameScreen.x, at.gameScreen.z, 1, "gameRoom");
+  for (const x of P.arcade.x) add("arcade", x, P.arcade.z, 0, "gameRoom");
+  add("poolTable", 7.0, -6.6, 0, "gameRoom");
+  add("foosball", 6.9, -0.8, 0, "gameRoom");
+  // West of the walk from the lift: the table tennis table and the air hockey table, and the neon
+  // sign hung over the walk.
+  add("pingPong", -5.0, -5.6, 0, "gameRoom");
+  add("airHockey", -5.0, 1.4, 0, "gameRoom");
+  add("neonSign", P.sign.x, P.sign.z, 0, "common");
+
+  // The lounge in the middle: two sofas face to face over a coffee table on a big rug.
+  add("rugLarge", 0, 6.6, 0, "common");
+  add("sofa", 0, 5.2, 0, "common");
+  add("sofa", 0, 8.0, 2, "common");
+  add("coffeeTable", 0, 6.6, 0, "common");
+
+  // The snack bar by the front glass: a servery of three counters and a fridge backed onto the
+  // glass, five bar stools at it, and two tables with four chairs each.
+  for (const x of [-2.4, 0, 2.4]) add("kitchenCounter", x, 15.95, 2, "cafeteria");
+  add("fridge", 4.05, 15.95, 2, "cafeteria");
+  for (const x of [-2.6, -1.3, 0, 1.3, 2.6]) add("barStool", x, 15.05, 0, "cafeteria");
+  for (const x of [-5.6, 5.6]) {
+    const z = 12.9;
+    add("diningTable", x, z, 0, "cafeteria");
+    add("chair", x - 0.45, z - 0.85, 0, "cafeteria"); // north side, faces the table (+z)
+    add("chair", x + 0.45, z - 0.85, 0, "cafeteria");
+    add("chair", x - 0.45, z + 0.85, 2, "cafeteria"); // south side, faces -z
+    add("chair", x + 0.45, z + 0.85, 2, "cafeteria");
   }
-  add("tallPlant", 7.3, 4.3, 0, "common");
-  // Either side of the Core: a tall plant by the glass.
-  for (const s of [-1, 1]) add("tallPlant", s * 7.2, -11.6, 0, "common");
+
+  // Two plants, in the front corners.
+  add("tallPlant", -13.0, 12.6, 0, "cafeteria");
+  add("tallPlant", 8.7, 15.3, 0, "cafeteria");
   return out;
 }
 
-/** The cross wall between the chess and darts rooms, clad deep green (the dartboard hangs on it). */
-const amenityFeatures = (): Feature[] => [featureWall(-13.4, 0, DOOR_LINE_X - PARTITION_THICKNESS / 2, 0, PARTITION_HEIGHT + 0.02, "accentMeeting")];
+/** The Core's side faces clad as feature walls: deep green behind the darts, slate blue behind the game board. */
+const amenityFeatures = (): Feature[] => {
+  const { core } = liftFrame(AMENITY_LEVEL);
+  const h = PARTITION_HEIGHT + 0.02;
+  const t = FEATURE_T / 2;
+  return [featureWall(core.x0 - t, core.z0, core.x0 - t, core.z1, h, "accentMeeting"), featureWall(core.x1 + t, core.z0, core.x1 + t, core.z1, h, "accentLobby")];
+};
 
 const amenityZones = (): Zone[] => [
-  { cell: "cafeteria", type: "cafeteria", rect: rect(-8, 5.3, 8, 12.6), approach: [0, 7.4] },
-  { cell: "chess", type: "chessRoom", rect: rect(-13.3, -4.85, -6.65, -0.15), approach: [-7.4, -2.5] },
-  { cell: "darts", type: "dartsRoom", rect: rect(-13.3, 0.15, -6.65, 4.85), approach: [-7.4, 2.5] },
-  { cell: "bowling", type: "bowling", rect: rect(8.1, -9.4, 13.3, 10.4), approach: [11.0, 7.0] },
-  { cell: "drawing", type: "drawingCorner", rect: { ...DRAW_CORNER_RECT }, approach: [-1.0, -2.4] },
-  { cell: "common", type: "open", rect: rect(1.6, -3.4, 7.9, 4.9) },
+  { cell: "cafeteria", type: "cafeteria", rect: rect(-9.6, 11.6, 7.4, 16.6), approach: [0, 12.2] },
+  { cell: "chess", type: "chessRoom", rect: rect(-16.4, -8.2, -9.0, -3.0), approach: [-12.4, -3.6] },
+  { cell: "darts", type: "dartsRoom", rect: rect(-12.0, -16.6, -4.1, -12.6), approach: [-7.4, -13.4] },
+  { cell: "bowling", type: "bowling", rect: rect(7.6, -12.9, 14.2, 14.4), approach: [11.2, 12.4] },
+  { cell: "drawing", type: "drawingCorner", rect: { ...DRAW_CORNER_RECT }, approach: [-10.0, 2.2] },
+  { cell: "gameRoom", type: "gameRoom", rect: rect(4.2, -16.6, 7.5, 0.4), approach: [5.0, -3.0] },
+  { cell: "common", type: "open", rect: rect(-3.2, 4.0, 3.2, 9.2) },
 ];
 
 // --- Layouts ---------------------------------------------------------------------------------
@@ -501,10 +492,10 @@ export function validateSpecialLayout(layout: FloorLayout): string[] {
   return out;
 }
 
-/** The Game Room's own rules: one per game area, the snack bar, the stations and the screens. */
+/** The Game Room's own rules: one area per game, the snack bar, the stations and the screens. */
 function validateGameRoom(
   layout: FloorLayout,
-  partitions: readonly Blocker[],
+  _partitions: readonly Blocker[],
   count: (type: Placement["type"], cell?: SpecialZoneId) => number,
   reachable: (targets: [number, number][]) => boolean[],
 ): string[] {
@@ -515,55 +506,47 @@ function validateGameRoom(
   const plate = plateFor(layout.level);
   const lift = liftFrame(layout.level);
   const of = (type: Placement["type"]) => layout.furniture.filter((f) => f.type === type);
+  for (const cell of ["cafeteria", "chess", "darts", "bowling", "drawing", "gameRoom"] as const) need(layout.zones.some((z) => z.cell === cell), `the Game Room needs the ${cell} area`);
 
   // The snack bar.
-  need(count("diningTable", "cafeteria") >= 3, "the snack bar needs at least 3 dining tables");
-  need(count("chair", "cafeteria") >= 12, "the snack bar needs at least 12 chairs");
+  need(count("kitchenCounter", "cafeteria") >= 2, "the snack bar needs its counters");
+  need(count("diningTable", "cafeteria") >= 2, "the snack bar needs at least 2 tables");
+  need(count("chair", "cafeteria") >= 8, "the snack bar needs at least 8 chairs");
 
-  // The chess and darts rooms: glass rooms with a doorway each.
-  for (const cell of ["chess", "darts"] as const) {
-    const room = layout.zones.find((z) => z.cell === cell);
-    if (!room) {
-      out.push(`the Game Room needs the ${cell} room`);
-      continue;
-    }
-    const door = doorwayWidth(partitions, room.rect);
-    need(door >= MIN_DOORWAY, `the ${cell} room doorway is ${door.toFixed(2)} m, under ${MIN_DOORWAY} m`);
-    const walls = partitions.filter((p) => rectsOverlap(p.rect, growRect(room.rect, 0.3))).length;
-    need(walls >= 3, `the ${cell} room is not enclosed by partitions`);
-  }
+  // Chess: two tables and four armchairs in the chess lounge.
+  need(count("chessTable", "chess") === 2, "the chess lounge needs 2 chess tables");
+  need(count("armchair", "chess") === 4, "the chess lounge needs 4 armchairs");
 
-  // Chess: two tables and four armchairs in the chess room.
-  need(count("chessTable", "chess") === 2, "the chess room needs 2 chess tables");
-  need(count("armchair", "chess") === 4, "the chess room needs 4 armchairs");
-
-  // Darts: one board, the oche 2.37 m (2 cm either way) from its face, two bar stools at least.
+  // Darts: one board, the oche 2.37 m (2 cm either way) from its face.
   const boards = of("dartboard");
   const oches = of("oche");
-  need(boards.length === 1, "the darts room needs 1 dartboard");
-  need(oches.length === 1, "the darts room needs 1 oche");
+  need(boards.length === 1, "the Game Room needs 1 dartboard");
+  need(oches.length === 1, "the Game Room needs 1 oche");
   if (boards.length === 1 && oches.length === 1) {
-    // The board hangs by its back face on the green wall's south face; the line is the oche's board-side edge.
-    const back = boards[0].z - FURNITURE_SIZE.dartboard.d / 2;
-    const boardFace = boards[0].z + DARTBOARD.face;
-    const line = oches[0].z - OCHE.depth / 2;
-    need(Math.abs(back - GAME_ROOM_PLAN.darts.wallZ) < 1e-6, "the dartboard does not hang on the green wall");
-    need(Math.abs(line - boardFace - 2.37) <= 0.02, `the oche is ${(line - boardFace).toFixed(3)} m from the board face, not 2.37 m`);
-    need(gameRoomLayout().darts.board.z === boardFace, "the darts station does not match the board");
+    const d = gameRoomLayout().darts;
+    const [fx, fz] = [Math.sin(d.board.yaw), Math.cos(d.board.yaw)];
+    // The line is the oche's board-side edge; the board's face is DARTBOARD.face in front of its centre.
+    const face = [boards[0].x + fx * DARTBOARD.face, boards[0].z + fz * DARTBOARD.face];
+    const line = [oches[0].x - fx * OCHE.depth / 2, oches[0].z - fz * OCHE.depth / 2];
+    const gap = (line[0] - face[0]) * fx + (line[1] - face[1]) * fz;
+    need(Math.abs(gap - 2.37) <= 0.02, `the oche is ${gap.toFixed(3)} m from the board face, not 2.37 m`);
+    need(Math.hypot(d.board.x - face[0], d.board.z - face[1]) < 1e-6, "the darts station does not match the board");
   }
-  need(count("barStool", "darts") >= 2, "the darts room needs at least 2 bar stools");
 
-  // Bowling: the lane inside the octagon with its pit clear of the Core, a return, a rack, a settee.
+  // Bowling: the lane pair inside the octagon with its pits clear of the Core, a return, a settee.
   const lanes = of("bowlingLane");
-  need(lanes.length === 1, "the Game Room needs 1 bowling lane");
+  need(lanes.length === 1, "the Game Room needs 1 bowling lane pair");
   for (const l of lanes) {
     const f = l.footprint as Rect;
-    need(rectInsideOctagon(f, 0, plate), `the bowling lane ${fmt(f)} leaves the plate octagon`);
-    need(!rectsOverlap(f, growRect(lift.core, 0.3)), "the bowling lane's pit is not clear of the Core");
+    need(rectInsideOctagon(f, 0, plate), `the bowling lanes ${fmt(f)} leave the plate octagon`);
+    need(!rectsOverlap(f, growRect(lift.core, 0.3)), "the bowling lanes' pits are not clear of the Core");
   }
-  need(count("ballReturn", "bowling") === 1, "the bowling lane needs 1 ball return");
-  need(count("ballRack", "bowling") === 1, "the bowling lane needs 1 ball rack");
-  need(count("sofa", "bowling") >= 1, "the bowling lane needs a settee");
+  need(count("ballReturn", "bowling") === 1, "the bowling lanes need 1 ball return");
+  need(count("sofa", "bowling") >= 1, "the bowling lanes need a settee");
+
+  // The games for fun.
+  need(count("arcade") >= 2, "the Game Room needs its arcade cabinets");
+  need(count("poolTable") === 1, "the Game Room needs a pool table");
 
   // Drawing: one screen on its stand and its seats, all inside the drawing corner.
   const R = DRAW_CORNER_RECT;

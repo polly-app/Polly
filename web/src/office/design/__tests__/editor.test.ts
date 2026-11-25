@@ -10,7 +10,7 @@ import { enterTarget, pick, pickable, roots } from "../hit";
 import { exportName, fileKind, frameHtmlPage, importDocOps, readDesignJson, svgPaint, svgToVector } from "../importExport";
 import { gapsFor, snapMove, snapResize } from "../snap";
 import { materialize, SyncState } from "../sync";
-import { drawBox, lineEnds, lineFromPoints, localToParent, resizeBox, rotateAngle, scaleInto } from "../transform";
+import { drawBox, fillToFixed, lineEnds, lineFromPoints, localToParent, resizeBox, rotateAngle, scaleInto } from "../transform";
 
 const seq = (prefix = "n") => {
   let n = 0;
@@ -146,8 +146,25 @@ describe("transform", () => {
   it("Option resizes from the centre, Shift keeps the ratio", () => {
     const c = resizeBox({ x: 0, y: 0, w: 100, h: 50 }, 0, "se", { x: 100, y: 50 }, { x: 120, y: 50 }, { shift: false, alt: true });
     expect(c).toEqual({ x: -20, y: 0, w: 140, h: 50 });
-    const s = resizeBox({ x: 0, y: 0, w: 100, h: 50 }, 0, "se", { x: 100, y: 50 }, { x: 200, y: 60 }, { shift: true, alt: false });
+    // Along the diagonal: the pointer's move projected onto it, the ratio kept.
+    const s = resizeBox({ x: 0, y: 0, w: 100, h: 50 }, 0, "se", { x: 100, y: 50 }, { x: 200, y: 100 }, { shift: true, alt: false });
     expect(s).toEqual({ x: 0, y: 0, w: 200, h: 100 });
+    const off = resizeBox({ x: 0, y: 0, w: 100, h: 50 }, 0, "se", { x: 100, y: 50 }, { x: 200, y: 60 }, { shift: true, alt: false });
+    near(off.w, 184);
+    near(off.h, 92);
+  });
+  it("a ratio-locked corner on a wide, short box follows the pointer, not the small side", () => {
+    // A 220 x 28 line of type; the pointer goes 30 right and 20 down.
+    const b = resizeBox({ x: 0, y: 0, w: 220, h: 28 }, 0, "se", { x: 220, y: 28 }, { x: 250, y: 48 }, { shift: true, alt: false });
+    expect(b.w / b.h).toBeCloseTo(220 / 28, 6);
+    expect(b.w).toBeGreaterThan(240);
+    expect(b.w).toBeLessThan(260);
+  });
+  it("the Scale tool fixes a side that filled its parent and leaves hug sides", () => {
+    const n = (h: string, v: string) => ({ sizing: { h, v } }) as unknown as Parameters<typeof fillToFixed>[0];
+    expect(fillToFixed(n("fill", "hug"))).toEqual({ sizing: { h: "fixed", v: "hug" } });
+    expect(fillToFixed(n("hug", "fill"))).toEqual({ sizing: { h: "hug", v: "fixed" } });
+    expect(fillToFixed(n("fixed", "hug"))).toEqual({});
   });
   it("a rotated resize keeps the opposite corner where it was", () => {
     const start = { x: 50, y: 80, w: 120, h: 60 };

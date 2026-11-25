@@ -108,7 +108,15 @@ export type FurnitureType =
   | "screenStand"
   | "gameScreen"
   | "scoreScreen"
-  | "overheadScreen";
+  | "overheadScreen"
+  // The Game Room's games for fun (code-built, gameRoomKit.ts).
+  | "arcade"
+  | "poolTable"
+  | "foosball"
+  | "pingPong"
+  | "airHockey"
+  // The neon sign hung over the walk from the lift (its pictures are game screens).
+  | "neonSign";
 
 /** `L{level}-D{ordinal padded to two digits}`, for example "L3-D07". */
 export type DeskId = `L${number}-D${string}`;

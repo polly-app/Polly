@@ -25,7 +25,11 @@ export function Face({ avatar, size = "md", banner, seed, alive = false }: Props
   return (
     <span className="hub-face" data-size={size} data-fallback={fallback || undefined} data-tile={banner ? "banner" : undefined} data-alive={alive || undefined} aria-hidden>
       {banner && <Banner className="hub-face-tile" banner={banner} seed={seed} cell={size === "xxl" || size === "xl" ? 3 : 2} animate={false} />}
-      <img src={fallback ? thumbUrl(avatar) : portraitUrl(avatar)} alt="" draggable={false} onError={() => setFallback(true)} />
+      {/* The cut stays put (the tile's bottom edge and the sticker outline); only the portrait
+          inside it breathes and hops, so its body never lifts off the tile. */}
+      <span className="hub-face-cut">
+        <img src={fallback ? thumbUrl(avatar) : portraitUrl(avatar)} alt="" draggable={false} onError={() => setFallback(true)} />
+      </span>
     </span>
   );
 }

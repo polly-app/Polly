@@ -2,6 +2,7 @@
 import type { Vector3 } from "three";
 import { TOWER_MARGIN, WATER_MARGIN } from "./constants";
 import { LOTS, type Lot, lotPoint } from "../world/city";
+import { helipadSurface } from "../world/helipadSite";
 import { groundHeight, nearestRoad, PLAZA_HEIGHT, PLAZA_RADIUS, SIDEWALK } from "../world/island";
 
 // Heights the paved surfaces are drawn at, above the terrain they sit on (see Roads.tsx and the
@@ -42,7 +43,8 @@ export function surfaceHeight(x: number, z: number): number {
     const [lx, lz] = toLocal(lot, x, z);
     if (onForecourt(lot, lx, lz)) h = Math.max(h, lot.baseY);
   }
-  return h;
+  // The helipad and its path to the sidewalk.
+  return Math.max(h, helipadSurface(x, z));
 }
 
 /** What the ground at (x, z) is made of, for how fast wheels roll on it: paving (plaza, roads,

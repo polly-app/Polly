@@ -89,7 +89,8 @@ export function HubOverlay() {
       const editable = isEditable(e.target) || isEditable(document.activeElement);
       // "/" finds someone: it focuses the sidebar's search.
       if (now.open && !editable && e.code === "Slash" && !e.metaKey && !e.ctrlKey && !e.altKey) {
-        const search = document.querySelector<HTMLInputElement>(".hub-search input");
+        // On the Map tab, the map's own search (places and people).
+        const search = document.querySelector<HTMLInputElement>(".map-search input") ?? document.querySelector<HTMLInputElement>(".hub-search input");
         if (search) {
           e.preventDefault();
           e.stopImmediatePropagation();

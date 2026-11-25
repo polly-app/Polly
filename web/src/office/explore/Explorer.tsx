@@ -213,10 +213,11 @@ export function Explorer() {
       const phase = introStore.get();
       if (phase === "loading") {
         // Back to the start for the fly-in, wherever the title screen's shots left the player
-        // (on the plaza, in the lobby, or seated on the top floor).
+        // (on the plaza, at the helipad, in the lobby, or seated on the top floor).
         playerControl.glide = null;
         playerControl.walk = null;
         playerControl.act = null;
+        playerControl.puppet = null;
         interiorStore.prepare(null);
         if (interiorStore.get().active) interiorStore.exit();
         playerControl.place = { x: spawn.x, z: spawn.z, yaw: spawn.yaw };

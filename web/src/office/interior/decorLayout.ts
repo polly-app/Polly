@@ -35,6 +35,9 @@ const PENDANTS: Partial<Record<FurnitureType, [number, number][]>> = {
   receptionDesk: [[-0.8, 0], [0.8, 0]],
   // Over the main run of the L-desk.
   executiveDesk: [[-0.7, 0.62], [0.7, 0.62]],
+  // Three over the pool table's length, one over each chess board.
+  poolTable: [[0, -0.85], [0, 0], [0, 0.85]],
+  chessTable: [[0, 0]],
 };
 
 const COS = [1, 0, -1, 0] as const;
@@ -255,8 +258,4 @@ function gameRoomDecor(layout: FloorLayout, props: DecorProp[]): void {
         break;
     }
   }
-  const { core } = liftFrame(layout.level);
-  const sideZ = (core.z0 + core.z1) / 2;
-  props.push({ name: "art_2", x: core.x1 + WALL_GAP, y: 1.5, z: sideZ, yaw: Math.PI / 2 });
-  props.push({ name: "art_2", x: core.x0 - WALL_GAP, y: 1.5, z: sideZ, yaw: -Math.PI / 2 });
 }

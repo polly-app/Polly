@@ -124,6 +124,9 @@ class AgentRecord(Wire):
     folder: str = ""
     # Additive, live (not saved): the folder the agent works in now, whichever it is.
     work_folder: str = ""
+    # Additive, live (not saved): when the last message in its chat was written (epoch seconds),
+    # 0 for none. Clients put the people talked to most recently first.
+    last_chat_at: float = 0.0
     # Additive: what it is ("QA Engineer"), how it works, and its first-message ideas.
     title: str = ""
     profile: AgentProfile = Field(default_factory=AgentProfile)

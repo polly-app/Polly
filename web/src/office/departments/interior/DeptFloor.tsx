@@ -1,6 +1,7 @@
 // What a department adds to the floors of its tower (the interior draws the shell, the furniture
-// and the lift as for any floor): on every floor the same media wall (four screens: Video,
-// Posters, Audio, Games), so any floor shows the whole studio, and the people at their places.
+// and the lift as for any floor): on every floor the same screens, so any floor shows the whole
+// studio (a team's floor, the team's work): the Media Studio's Video on the review wall and Posters
+// on the wall facing the lift, or the UI Studio's Designs screen; and the people at their places.
 // The studio's residents fill its first floors; then each team with members here has floors of
 // its own, under the team's name (teamPlaces.ts). Each person is driven by an `AgentBrain`, as in
 // the HQ: they work at their desk, and the user can sit down with them in the floor's talk nook
@@ -19,7 +20,7 @@ import { mulberry32 } from "../../world/noise";
 import { AgentBrain, type AgentClip, createClaims, type FloorContext } from "../../interior/agentBehavior";
 import { towerAgents } from "../../interior/agentPoses";
 import { currentBuilding } from "../../interior/building";
-import { studioScreen } from "../../interior/deptLayouts";
+import { studioPosterScreen, studioScreen } from "../../interior/deptLayouts";
 import { floorY } from "../../interior/dimensions";
 import type { Theme } from "../../interior/themes";
 import type { Desk, FloorLayout } from "../../interior/types";
@@ -108,6 +109,10 @@ export function DeptFloorExtras({ layout, theme, shown }: { layout: FloorLayout;
   const floor = floorY(level, 0);
   const scr = studioScreen(b, level);
   const [wx, wz] = lotPoint(b.lot, scr.x, scr.z);
+  // The posters wall: the Media Studio's floors have it (the layout's own spot), the UI Studio's not.
+  const wallKind = kind?.look.wall ?? "media";
+  const poster = studioPosterScreen(b, level);
+  const [px, pz] = poster ? lotPoint(b.lot, poster.x, poster.z) : [0, 0];
   const here = [...places].filter(([, p]) => p.level === level);
   // A team's floor shows the team's work: its canvas. The studio's own floors show everything.
   const floorTeam = plan?.floors.find((f) => f.level === level)?.teamId ?? null;
@@ -131,7 +136,20 @@ export function DeptFloorExtras({ layout, theme, shown }: { layout: FloorLayout;
           theme={theme}
           size={{ w: scr.w, h: scr.h }}
           who={who}
-          wall={kind?.look.wall ?? "media"}
+          wall={wallKind}
+          teamId={floorTeam}
+        />
+      )}
+      {shown && poster && (
+        <MediaWall
+          deptId={b.deptId}
+          position={[poster.x, floor + poster.y, poster.z]}
+          rotationY={poster.yaw}
+          world={{ x: px, y: b.lot.baseY + floor, z: pz }}
+          theme={theme}
+          size={{ w: poster.w, h: poster.h }}
+          who={who}
+          wall="posters"
           teamId={floorTeam}
         />
       )}

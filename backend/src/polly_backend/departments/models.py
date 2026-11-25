@@ -18,9 +18,14 @@ Look = Literal["studio", "workshop"]
 # Brand token names the web knows (`brand.ts`). The web maps a name to a colour per theme.
 Accent = Literal["purple", "lilac", "blue", "lime", "yellow"]
 # What a result is. A plain picture is a poster with one frame; the old "image" reads as "poster".
-# A design is a file of screens on the UI Studio's design canvas (`design/`).
+# A design is a file of screens on the UI Studio's design canvas (`design/`). "audio" (a piece of
+# sound on its own) and "game" are no longer made: they stay readable so results saved before
+# still load, but no job, composition or new version may be of them.
 ItemKind = Literal["poster", "video", "clip", "audio", "game", "design"]
 ITEM_KINDS: tuple[str, ...] = ("poster", "video", "clip", "audio", "game", "design")
+RETIRED_KINDS: tuple[str, ...] = ("audio", "game")
+# The kinds new work may be.
+MADE_KINDS: tuple[str, ...] = tuple(k for k in ITEM_KINDS if k not in RETIRED_KINDS)
 # How many of a kind are called, in a sentence ("3 videos").
 PLURAL: dict[str, str] = {
     "poster": "posters",
@@ -346,12 +351,15 @@ class Item(BaseModel):
     cover: str = ""
     # The ids of the notes on this item, oldest first.
     notes: list[str] = Field(default_factory=list)
-    # A game's short controls help, written by its maker.
+    # A game's short controls help (games made before they were retired).
     help: str = ""
     # The maker's few words about the result when it was put up for review (a design's summary).
     summary: str = ""
     # The size and length it is made at.
     format: Format | None = None
+    # When the user archived the result this version belongs to (every version carries it), or
+    # None. An archived result is hidden from the studio's lists and screens until restored.
+    archivedAt: float | None = None
     createdAt: float = Field(default_factory=now)
     updatedAt: float = Field(default_factory=now)
 

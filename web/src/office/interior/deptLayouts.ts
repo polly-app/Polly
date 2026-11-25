@@ -3,10 +3,12 @@
 // lobby reaches out through the front doorway to the vestibule (`towerEntrance`), as the HQ's does.
 //
 // Every floor has the lift in its Core against the back face, as in the HQ. Out of the lift on a
-// studio floor: the review corner on the left, a lounge facing the media wall (four screens,
-// placed by `studioScreen`); the residents' workplaces on the right, and past them the space
-// wall, the review wall's twin facing it across the floor (`studioSpaceScreen`); a shared table
-// toward the front glass with storage either side of it, plants in the corners. The lobby: a doormat inside
+// studio floor: the review corner on the left, a lounge facing the review wall's screen (placed by
+// `studioScreen`); the residents' workplaces on the right, and past them the space wall, the review
+// wall's twin facing it across the floor (`studioSpaceScreen`); ahead, a layout table in the middle,
+// then a shared table toward the front glass with storage either side of it, and (in the Media
+// Studio) the posters wall in front of the glass behind it, facing the lift (`studioPosterScreen`);
+// plants in the corners. The three walls are alike: full height, in the accent, a screen on each. The lobby: a doormat inside
 // the front doors, planters along the walk to the lift, a reception desk on the left before the
 // department's accent wall, a lounge on the right.
 //
@@ -56,15 +58,41 @@ export function lobbyDoor(b: Building): LobbyDoor {
   return { exit: rect(-1.3, front - 0.85, 1.3, front + 0.2), arrive: { x: 0, z: front - 2.6, yaw: Math.PI } };
 }
 
+/** The studio walls' screens: their height at most, their bottom edge, and the wall kept clear over them. */
+const WALL_SCREEN = { maxH: 2.9, y0: 0.45, over: 0.6 } as const;
+
+/** How far a studio's screen walls (review, space, posters) stand inside the glass line. */
+const WALL_INSET_FROM_EDGE = 1.0;
+
 /** Where the studio floor's wall screen hangs, in front of its review wall, facing the lounge (+x). */
 export function studioScreen(b: Building, level: number): StudioScreenSpot {
-  const wallX = -(halfOf(b) - 1.0);
-  const h = Math.min(2.7, clearHeight(level) - 0.55);
-  return { x: wallX + REVIEW_WALL_T / 2 + 0.04, y: 0.32 + h / 2, z: 0, w: (h * 16) / 9, h, yaw: Math.PI / 2 };
+  const wallX = -(halfOf(b) - WALL_INSET_FROM_EDGE);
+  const h = Math.min(WALL_SCREEN.maxH, clearHeight(level) - WALL_SCREEN.y0 - WALL_SCREEN.over);
+  return { x: wallX + REVIEW_WALL_T / 2 + 0.04, y: WALL_SCREEN.y0 + h / 2, z: 0, w: (h * 16) / 9, h, yaw: Math.PI / 2 };
 }
 
 /** Thickness of the review wall. */
 const REVIEW_WALL_T = 0.16;
+
+/** The middle layout table's centre (z), and its rug's depth. */
+const LAYOUT_TABLE_Z = 0.3;
+/** The shared table's centre (z) toward the front glass. */
+const sharedTableZ = (b: Building): number => 5.6 + (halfOf(b) - 10.25) * 0.5;
+/** Half the length of each screen wall (review, space, posters). */
+const SCREEN_WALL_HALF = 3.0;
+
+/**
+ * Where a Media Studio floor's posters screen hangs: on the posters wall, a full-height wall in front
+ * of the front glass behind the shared table, the review wall's like, facing the lift (-z) across
+ * the floor so it is the first thing seen on stepping out. The review wall's screen's size and shape
+ * (16:9), level with it. Null on the UI Studio's floors, which have no posters wall.
+ */
+export function studioPosterScreen(b: Building, level: number): StudioScreenSpot | null {
+  if (b.look?.wall === "designs") return null;
+  const wallZ = halfOf(b) - WALL_INSET_FROM_EDGE;
+  const v = studioScreen(b, level);
+  return { x: 0, y: v.y, z: wallZ - REVIEW_WALL_T / 2 - 0.04, w: v.w, h: v.h, yaw: Math.PI };
+}
 
 type Seat = Omit<Spot, "approach">;
 type Builder = { items: Placement[]; desks: Omit<Desk, "id" | "ordinal">[]; seats: Seat[] };
@@ -103,7 +131,7 @@ function studioFurniture(b: Building, level: number): { items: Placement[]; desk
   const o: Builder = { items: [], desks: [], seats: [] };
 
   // The review corner: the screen wall, a rug, the lounge facing it, two armchairs, a low table.
-  const wallX = -(h - 1.0);
+  const wallX = -(h - WALL_INSET_FROM_EDGE);
   const loungeX = wallX + 5.0;
   put(o, f.rug, wallX + 3.1, 0, 1, "review");
   put(o, f.lounge, loungeX, 0, 3, "review");
@@ -122,7 +150,7 @@ function studioFurniture(b: Building, level: number): { items: Placement[]; desk
   }
 
   // The shared table toward the front glass, chairs round it, storage either side.
-  const tableZ = 5.6 + s * 0.5;
+  const tableZ = sharedTableZ(b);
   put(o, f.rug, 0, tableZ, 0, "worktable");
   put(o, f.table, 0, tableZ, 0, "worktable");
   const half = f.table === "meetingTable" ? 0.62 : 0.47;
@@ -142,11 +170,11 @@ function studioFurniture(b: Building, level: number): { items: Placement[]; desk
 
   // The middle of the floor, between the lift and the shared table: a layout table to spread
   // prints on, stools round it, on a large rug. Walkways stay open on both sides.
-  put(o, "rugLarge", 0, 0.3, 0, "common");
-  put(o, "diningTable", 0, 0.3, 0, "common");
+  put(o, "rugLarge", 0, LAYOUT_TABLE_Z, 0, "common");
+  put(o, "diningTable", 0, LAYOUT_TABLE_Z, 0, "common");
   for (const dx of [-0.45, 0.45]) {
-    put(o, "stool", dx, -0.5, 0, "common");
-    put(o, "stool", dx, 1.1, 2, "common");
+    put(o, "stool", dx, LAYOUT_TABLE_Z - 0.8, 0, "common");
+    put(o, "stool", dx, LAYOUT_TABLE_Z + 0.8, 2, "common");
   }
 
   // Back left, behind the review corner: a coffee point (counter, fridge, two stools).
@@ -168,16 +196,24 @@ function studioFurniture(b: Building, level: number): { items: Placement[]; desk
   }
 
   // The review wall: a free-standing wall in the department's accent, the screen hung on it.
-  const wall = featureWall(wallX, -3.0, wallX, 3.0, clearHeight(level), "accentLobby");
+  const wall = featureWall(wallX, -SCREEN_WALL_HALF, wallX, SCREEN_WALL_HALF, clearHeight(level), "accentLobby");
   const scr = studioScreen(b, level);
   const bezel: Feature = { rect: rect(wallX + REVIEW_WALL_T / 2, -scr.w / 2 - 0.06, wallX + REVIEW_WALL_T / 2 + 0.035, scr.w / 2 + 0.06), y0: scr.y - scr.h / 2 - 0.06, y1: scr.y + scr.h / 2 + 0.06, finish: "display" };
   // The space wall: the review wall's twin on the other side, facing it across the floor (and the
   // pod's back), the same size, its screen as large as the wall screen's spot.
   const spot = studioSpaceScreen(b, level);
-  const screenWall = featureWall(-wallX, -3.0, -wallX, 3.0, clearHeight(level), "accentLobby");
+  const screenWall = featureWall(-wallX, -SCREEN_WALL_HALF, -wallX, SCREEN_WALL_HALF, clearHeight(level), "accentLobby");
   const hung = hangScreen({ x: -wallX - REVIEW_WALL_T / 2, z: 0 }, [-1, 0], spot.w, spot.h, spot.y);
+  // The posters wall (the Media Studio's): in front of the front glass, its screen facing the lift.
+  const features: Feature[] = [wall, bezel, screenWall, hung.bezel];
+  const poster = studioPosterScreen(b, level);
+  if (poster) {
+    const wallZ = poster.z + REVIEW_WALL_T / 2 + 0.04;
+    features.push(featureWall(-SCREEN_WALL_HALF, wallZ, SCREEN_WALL_HALF, wallZ, clearHeight(level), "accentLobby"));
+    features.push({ rect: rect(-poster.w / 2 - 0.06, wallZ - REVIEW_WALL_T / 2 - 0.035, poster.w / 2 + 0.06, wallZ - REVIEW_WALL_T / 2), y0: poster.y - poster.h / 2 - 0.06, y1: poster.y + poster.h / 2 + 0.06, finish: "display" });
+  }
   const desks = o.desks.slice(0, STUDIO_DESKS).map((d, i) => ({ ...d, ordinal: i + 1, id: `L${level}-DS${String(i + 1).padStart(2, "0")}` as DeskId }));
-  return { items: o.items, desks, features: [wall, bezel, screenWall, hung.bezel], seats: o.seats, spaceScreens: [{ ...hung.screen, id: spaceScreenId(level, 1) }] };
+  return { items: o.items, desks, features, seats: o.seats, spaceScreens: [{ ...hung.screen, id: spaceScreenId(level, 1) }] };
 }
 
 /**

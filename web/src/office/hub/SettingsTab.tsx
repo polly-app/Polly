@@ -1,10 +1,11 @@
-// Settings, laid out as a connections page: search and filters, a card per connection grouped by
-// what it is for (the apps agents work in, the services Polly runs on), and a side panel for one
-// of them with its state, what agents can do there, and its setup. Sharing the office and the
-// keys follow. Keys never come back to this page: the backend keeps them.
+// Settings in two columns: on the left every section with what it is set to now (a warning in
+// amber when something needs the user), on the right the chosen section with its real controls,
+// in place. Sections: the agents (harness, answers, Vault), connections (apps, voice, computers)
+// and the office (sharing, companion, shortcuts). Apps show as cards that open to what agents can
+// do there and who may use them. A link from elsewhere (`appsUi.openPanel(id)`) picks the section,
+// and for an app opens its card. Keys never come back to this page: the backend keeps them.
 
 import { type ReactNode, useEffect, useMemo, useState } from "react";
-import { createPortal } from "react-dom";
 import { peopleWithAccess } from "../apps/accessRows";
 import { AppIcon } from "../apps/appIcons";
 import { appsStore, useApps } from "../apps/appsStore";
@@ -19,26 +20,29 @@ import { computerStore, useComputers } from "../computers/computerStore";
 import { DaytonaKeyField } from "../computers/DaytonaKeyField";
 import type { DaytonaKeyStatus } from "../computers/types";
 import { TogetherSection } from "../multiplayer/InvitePane";
-import { ABILITY_LABEL, AGENT_SETTINGS, ALL_SERVICES, APP_INFO, APP_NAMES, type Ability, type ServiceId, SERVICES } from "../settings/connections";
+import { usePresence } from "../multiplayer/session";
+import { ABILITY_LABEL, APP_INFO, APP_NAMES, type Ability } from "../settings/connections";
 import { CompanionGroup } from "../settings/CompanionGroup";
 import { useVoiceSettings, VoiceForm, voiceStatus } from "../settings/VoiceForm";
 import { AnswerForm, useAnswerStyle } from "../harness/AnswerForm";
-import { HarnessChoices, ModelEffort, SignIn, setupLine, useOfficeHarness } from "../harness/HarnessForm";
+import { HarnessChoices, ModelEffort, SignIn, useOfficeHarness } from "../harness/HarnessForm";
 import { useVault, vaultStore } from "../vault/vaultStore";
 import { VaultPanel } from "../vault/VaultPanel";
+import { ProfileSettings } from "../onboarding/ProfileSettings";
+import { Face } from "./Face";
+import { useCharacterState } from "../characters/store";
 import { useHub } from "./hubStore";
 import "../apps/apps.css";
 import "../settings/settings.css";
 
-type Filter = "all" | "connected" | "apps" | "services";
 type Tone = "good" | "warn" | "muted";
 type Status = { word: string; tone: Tone; ready: boolean };
 
 const KEYS: [string[], string][] = [
   [["Tab"], "Open and close the tablet"],
   [["Esc"], "Close"],
-  [["0", "to", "9"], "Switch tabs"],
-  [["⌥", "0", "to", "9"], "Switch tabs while typing"],
+  [["1", "to", "8"], "Switch tabs"],
+  [["⌥", "1", "to", "8"], "Switch tabs while typing"],
   [["T"], "Talk to the agent nearby or the Chief"],
   [["Hold", "T"], "Ask the meeting's agent out loud, while seated"],
   [["G"], "Go to who needs you next"],
@@ -59,7 +63,11 @@ const ICON = {
   check: "M3.5 8.5l3 3 6-7",
   arrow: "M5 11l6-6M6 5h5v5",
   lock: "M4.5 7V5.5a3.5 3.5 0 017 0V7M3.5 7h9v6.5h-9z",
-  search: "M7 12A5 5 0 107 2a5 5 0 000 10zM10.6 10.6L14 14",
+  chevron: "M6 3.5L10.5 8 6 12.5",
+  apps: "M2.5 2.5h4.25v4.25H2.5zM9.25 2.5h4.25v4.25H9.25zM2.5 9.25h4.25v4.25H2.5zM9.25 9.25h4.25v4.25H9.25z",
+  share: "M5.5 7a2.25 2.25 0 100-4.5 2.25 2.25 0 000 4.5zM1.5 13c.4-2.3 2-3.7 4-3.7s3.6 1.4 4 3.7M10.5 3a2 2 0 010 4M11.8 9.6c1.4.4 2.4 1.6 2.7 3.4",
+  companion: "M8 1.8l1.4 3.5 3.6 1.4-3.6 1.4L8 11.6 6.6 8.1 3 6.7l3.6-1.4zM12.8 10.5l.6 1.5 1.5.6-1.5.6-.6 1.5-.6-1.5-1.5-.6 1.5-.6z",
+  keyboard: "M1.75 4.25h12.5v7.5H1.75zM4.25 6.75h.01M6.75 6.75h.01M9.25 6.75h.01M11.75 6.75h.01M5 9.25h6",
 };
 
 /** A letter tile for a service whose mark is not in `public/logos/` yet; the real mark when it is. */
@@ -73,46 +81,6 @@ function Pill({ status }: { status: Status }) {
       {status.ready && <Icon d={ICON.check} />}
       {status.word}
     </span>
-  );
-}
-
-/** One card: the mark, the name and who it signs in with, the one thing to click, a line on what it is for, and how careful it is. */
-function Card({
-  logo,
-  name,
-  sub,
-  blurb,
-  foot,
-  action,
-  onOpen,
-}: {
-  logo: ReactNode;
-  name: string;
-  sub: string;
-  blurb: string;
-  foot: ReactNode;
-  action: ReactNode;
-  onOpen(): void;
-}) {
-  return (
-    <li className="set-card">
-      <button type="button" className="set-card-hit" tabIndex={-1} onClick={onOpen} aria-label={`${name}: details`} />
-      <div className="set-card-top">
-        {logo}
-        <span className="set-card-name">
-          <b>{name}</b>
-          <span>{sub}</span>
-        </span>
-        <span className="set-card-action">{action}</span>
-      </div>
-      <p className="set-card-blurb">{blurb}</p>
-      <div className="set-card-foot">
-        {foot}
-        <span className="set-card-more" aria-hidden>
-          <Icon d={ICON.arrow} />
-        </span>
-      </div>
-    </li>
   );
 }
 
@@ -144,38 +112,109 @@ function Panel({ title, trailing, children }: { title: string; trailing?: ReactN
   );
 }
 
+/** A tile for a section without a brand mark: a line glyph on a soft well. */
+function Glyph({ d, size = "md" }: { d: string; size?: "md" | "lg" }) {
+  return (
+    <span className="set-glyph" data-size={size} aria-hidden>
+      <Icon d={d} />
+    </span>
+  );
+}
+
+type SectionId = "you" | "harnesses" | "answers" | "vault" | "apps" | "voice" | "computers" | "sharing" | "companion" | "shortcuts";
+const SECTION_GROUPS: { title: string; ids: SectionId[] }[] = [
+  { title: "You", ids: ["you"] },
+  { title: "Agents", ids: ["harnesses", "answers", "vault"] },
+  { title: "Connections", ids: ["apps", "voice", "computers"] },
+  { title: "Office", ids: ["sharing", "companion", "shortcuts"] },
+];
+const SECTION_NAME: Record<SectionId, string> = {
+  you: "Profile",
+  harnesses: "Agent harness",
+  answers: "How agents answer",
+  vault: "Vault",
+  apps: "Apps",
+  voice: "Voice",
+  computers: "Computers",
+  sharing: "Sharing",
+  companion: "Companion",
+  shortcuts: "Keyboard shortcuts",
+};
+const SECTION_ABOUT: Record<SectionId, string> = {
+  you: "Who your agents work for: your name, what they call you, what you do, and the rules every agent follows.",
+  harnesses: "The coding agent every agent in the office runs on, how it signs in, its model and effort, and where new agents work.",
+  answers: "How every agent talks to you: simple or technical words, short or detailed replies, and what the chat shows while they work.",
+  vault: "Keys, website logins and details agents can use on their computers without ever seeing the values.",
+  apps: "The apps agents work in. You sign in on each app's own page; Polly never sees a password or token.",
+  voice: "Talk with your agents out loud, in real time, from anywhere in the office.",
+  computers: "A private cloud computer for each agent, with a browser you can watch and take over.",
+  sharing: "Invite people to walk around this office with you, with voice and cameras.",
+  companion: "Polly on your Mac, outside the office: hotkeys, what it may read, and your data.",
+  shortcuts: "Keys that work in the office and on the tablet.",
+};
+const SECTION_KEY = "polly.settings.section";
+const isSection = (id: string): id is SectionId => id in SECTION_NAME;
+/** A link's id to the section it lands on: an app's slug and the sign-in key land on Apps. */
+const sectionFor = (id: string): SectionId => (isSection(id) ? id : "apps");
+function savedSection(): SectionId {
+  try {
+    const v = localStorage.getItem(SECTION_KEY);
+    return v && isSection(v) ? v : "harnesses";
+  } catch {
+    return "harnesses";
+  }
+}
+
 export function SettingsTab() {
   const { status, data } = useHub();
   const apps = useApps();
   const { link, online } = useComputers();
   const accessOpen = useAccessOpen();
-  const open = useOpenPanel();
+  const asked = useOpenPanel();
+  const presence = usePresence();
   const [root, setRoot] = useState<HTMLElement | null>(null);
-  const [query, setQuery] = useState("");
-  const [filter, setFilter] = useState<Filter>("all");
+  const [section, setSection] = useState<SectionId>(() => sectionFor(appsUi.panel() ?? savedSection()));
+  const [openApp, setOpenApp] = useState<string | null>(() => {
+    const p = appsUi.panel();
+    return p && !isSection(p) && p !== "signins" ? p : null;
+  });
   const demo = status.source === "fake";
   const voice = useVoiceSettings();
   const agentsLive = useAgentStore();
   const office = useOfficeHarness();
   const answers = useAnswerStyle();
+  const { profile } = useAgentStore();
+  const { user: me } = useCharacterState();
   const vault = useVault();
   useEffect(() => vaultStore.start(), []);
 
-  // The panel belongs to this page: it goes when the page does.
-  useEffect(() => () => appsUi.closePanel(), []);
+  // A link from elsewhere picks the section (and an app's card), then the request is spent.
+  useEffect(() => {
+    if (!asked) return;
+    setSection(sectionFor(asked));
+    if (!isSection(asked) && asked !== "signins") setOpenApp(asked);
+    appsUi.closePanel();
+  }, [asked]);
+  const pick = (id: SectionId) => {
+    setSection(id);
+    try {
+      localStorage.setItem(SECTION_KEY, id);
+    } catch {
+      // Remembering the section is a convenience only.
+    }
+  };
 
-  // The computers key: read here too, for its card.
+  // The computers key, for its section and its line in the list.
   const computersDemo = demo || link === "demo";
   const [daytona, setDaytona] = useState<DaytonaKeyStatus | null>(null);
   useEffect(() => computerStore.start(), []);
   useEffect(() => {
     if (computersDemo || link !== "backend") return;
     computerStore.api()?.keyStatus().then(setDaytona, () => setDaytona(null));
-  }, [computersDemo, link, online, open]);
+  }, [computersDemo, link, online, section]);
 
   // --- Apps --------------------------------------------------------------------------------
   const appsOffline = demo || apps.status === "offline";
-  const appsLoading = !appsOffline && (apps.status === "idle" || apps.status === "loading");
   const canLink = !appsOffline && !!apps.settings?.hasKey;
   const list: App[] = useMemo(
     () =>
@@ -191,444 +230,358 @@ export function SettingsTab() {
     if (app.state === "error") return { word: "Needs attention", tone: "warn", ready: false };
     return { word: STATE_LABEL.not_linked, tone: "muted", ready: false };
   };
+  const linkedCount = list.filter((a) => a.state === "linked").length;
+  const keyMissing = !appsOffline && !!apps.settings && !apps.settings.hasKey && !apps.settings.fake;
+  const signins: Status = appsOffline
+    ? { word: demo ? "Demo" : "Offline", tone: "muted", ready: false }
+    : !apps.settings
+      ? { word: "Checking", tone: "muted", ready: false }
+      : apps.settings.fake
+        ? { word: "Stand-in", tone: "good", ready: true }
+        : apps.settings.hasKey
+          ? { word: "Ready", tone: "good", ready: true }
+          : { word: "Needs a key", tone: "warn", ready: false };
 
-  // --- Services ----------------------------------------------------------------------------
-  const serviceStatus = (id: ServiceId): Status => {
-    if (id === "harnesses") {
-      if (agentsLive.connection !== "connected") return { word: demo ? "Demo" : "Offline", tone: "muted", ready: false };
-      if (!office.setup) return { word: "Checking", tone: "muted", ready: false };
-      if (office.setup.ready) return { word: "Ready", tone: "good", ready: true };
-      return { word: office.setup.installed ? "Needs a key" : "Not installed", tone: "warn", ready: false };
+  // --- Each section's state ----------------------------------------------------------------
+  const harness: Status =
+    agentsLive.connection !== "connected"
+      ? { word: demo ? "Demo" : "Offline", tone: "muted", ready: false }
+      : !office.setup
+        ? { word: "Checking", tone: "muted", ready: false }
+        : office.setup.ready
+          ? { word: "Ready", tone: "good", ready: true }
+          : { word: office.setup.installed ? "Needs a key" : "Not installed", tone: "warn", ready: false };
+  const vaultSt: Status =
+    demo || vault.link === "demo"
+      ? { word: "Demo", tone: "muted", ready: false }
+      : { word: vault.items.length === 0 ? "Empty" : vault.items.length === 1 ? "1 item" : `${vault.items.length} items`, tone: "muted", ready: vault.items.length > 0 };
+  const voiceSt: Status = (() => {
+    if (demo) return { word: "Demo", tone: "muted", ready: false };
+    const v = voiceStatus(voice.voice);
+    return { word: voice.failed ? "Unavailable" : v.word, tone: v.ready ? "good" : voice.voice ? "warn" : "muted", ready: v.ready };
+  })();
+  const computersSt: Status = computersDemo
+    ? { word: "Demo", tone: "muted", ready: false }
+    : !daytona
+      ? { word: "Checking", tone: "muted", ready: false }
+      : daytona.source === "fake"
+        ? { word: "Stand-in", tone: "good", ready: true }
+        : daytona.hasKey
+          ? { word: "Ready", tone: "good", ready: true }
+          : { word: "Needs a key", tone: "warn", ready: false };
+  const voiceProvider = voice.voice?.provider === "vertex" ? "Google Cloud" : "Gemini Live";
+
+  /** What each section is set to now, for the list: a value, or a warning when it needs the user. */
+  const line = (id: SectionId): { text: string; warn?: boolean } => {
+    const quiet = (st: Status, value: string) => (st.tone === "warn" ? { text: st.word, warn: true } : { text: st.word === "Demo" ? "Demo" : value });
+    switch (id) {
+      case "you":
+        return { text: profile?.name ? profile.callMe || profile.name : "Not set" };
+      case "harnesses":
+        return quiet(harness, office.harness?.name ?? "Not chosen");
+      case "answers":
+        return { text: `${answers.words === "simple" ? "Simple" : "Technical"} · ${answers.length[0].toUpperCase()}${answers.length.slice(1)}` };
+      case "vault":
+        return { text: vaultSt.word };
+      case "apps":
+        return keyMissing ? { text: "Needs a key", warn: true } : appsOffline ? { text: demo ? "Demo" : "Offline" } : { text: `${linkedCount} of ${list.length} connected` };
+      case "voice":
+        return quiet(voiceSt, voiceSt.ready ? voiceProvider : voiceSt.word);
+      case "computers":
+        return quiet(computersSt, computersSt.ready ? "Daytona" : computersSt.word);
+      case "sharing":
+        return { text: presence.status === "live" ? (presence.people.length ? `${presence.people.length} here with you` : "Shared") : presence.status === "reconnecting" ? "Reconnecting…" : "Only you" };
+      case "companion":
+        return { text: "On your Mac" };
+      case "shortcuts":
+        return { text: `${KEYS.length} keys` };
     }
-    if (id === "vault") {
-      if (demo || vault.link === "demo") return { word: "Demo", tone: "muted", ready: false };
-      const n = vault.items.length;
-      return { word: n === 0 ? "Empty" : n === 1 ? "1 item" : `${n} items`, tone: "muted", ready: n > 0 };
-    }
-    if (id === "answers") {
-      return { word: `${answers.words === "simple" ? "Simple" : "Technical"} words · ${answers.length[0].toUpperCase()}${answers.length.slice(1)} replies`, tone: "muted", ready: false };
-    }
-    if (id === "voice") {
-      if (demo) return { word: "Demo", tone: "muted", ready: false };
-      const v = voiceStatus(voice.voice);
-      return { word: voice.failed ? "Unavailable" : v.word, tone: v.ready ? "good" : voice.voice ? "warn" : "muted", ready: v.ready };
-    }
-    if (id === "computers") {
-      if (computersDemo) return { word: "Demo", tone: "muted", ready: false };
-      if (!daytona) return { word: "Checking", tone: "muted", ready: false };
-      if (daytona.source === "fake") return { word: "Stand-in", tone: "good", ready: true };
-      return daytona.hasKey ? { word: "Ready", tone: "good", ready: true } : { word: "Needs a key", tone: "warn", ready: false };
-    }
-    if (appsOffline) return { word: demo ? "Demo" : "Offline", tone: "muted", ready: false };
-    if (!apps.settings) return { word: "Checking", tone: "muted", ready: false };
-    if (apps.settings.fake) return { word: "Stand-in", tone: "good", ready: true };
-    return apps.settings.hasKey ? { word: "Ready", tone: "good", ready: true } : { word: "Needs a key", tone: "warn", ready: false };
   };
-  const provider = (id: ServiceId) =>
-    id === "harnesses" ? (office.harness?.name ?? "Agent Client Protocol") : id === "answers" ? "Every agent" : id === "vault" ? "Keychain on this Mac" : id === "voice" ? (voice.voice?.provider === "vertex" ? "Google Cloud" : "Gemini Live") : id === "computers" ? "Daytona" : "Composio";
-  const markOf = (id: ServiceId) =>
-    id === "harnesses" || id === "answers" || id === "vault" ? id : id === "voice" ? (voice.voice?.provider === "vertex" ? "googlecloud" : "gemini") : id === "computers" ? "daytona" : "composio";
+  const statusOf: Partial<Record<SectionId, Status>> = { harnesses: harness, vault: vaultSt, voice: voiceSt, computers: computersSt, apps: signins };
 
-  // --- What shows --------------------------------------------------------------------------
-  const q = query.trim().toLowerCase();
-  const match = (text: string) => !q || text.toLowerCase().includes(q);
-  const shownApps = list.filter(
-    (a) => (filter === "all" || filter === "apps" || (filter === "connected" && a.state === "linked")) && match(`${a.name} ${a.slug} ${APP_INFO[a.slug]?.blurb ?? ""} ${APP_INFO[a.slug]?.provider ?? ""}`),
-  );
-  const shownServices = SERVICES.filter(
-    (s) => (filter === "all" || filter === "services" || (filter === "connected" && serviceStatus(s.id).ready)) && match(`${s.name} ${s.blurb} ${provider(s.id)}`),
-  );
-  const shownAgentSettings = AGENT_SETTINGS.filter(
-    (s) => (filter === "all" || filter === "services" || (filter === "connected" && serviceStatus(s.id).ready)) && match(`${s.name} ${s.blurb} ${provider(s.id)} harness model effort`),
-  );
-  const connected = list.filter((a) => a.state === "linked").length + ALL_SERVICES.filter((s) => serviceStatus(s.id).ready).length;
-  const plain = filter === "all" && !q;
-  const FILTERS: [Filter, string, number | null][] = [
-    ["all", "All", list.length + ALL_SERVICES.length],
-    ["connected", "Connected", connected],
-    ["apps", "Apps", list.length],
-    ["services", "Services", ALL_SERVICES.length],
-  ];
-
-  const openApp = (slug: string) => appsUi.openPanel(slug);
-  const appAction = (app: App) => {
-    if (appsOffline) return null;
-    if (app.state === "linked") return <Pill status={appStatus(app)} />;
-    if (app.state === "linking") return <Pill status={appStatus(app)} />;
-    return (
-      <button
-        type="button"
-        className="set-connect"
-        tabIndex={-1}
-        onClick={() => (canLink && app.state === "not_linked" ? void appsStore.link(app.slug) : openApp(app.slug))}
-        title={canLink ? undefined : "Add a Composio key first"}
-      >
-        {app.state === "error" ? "Try again" : "Connect"}
-      </button>
-    );
+  const iconFor = (id: SectionId, size: "md" | "lg" = "md"): ReactNode => {
+    const px = size === "lg" ? 40 : 28;
+    switch (id) {
+      case "you":
+        return <Face avatar={me.avatar} size={size === "lg" ? "lg" : "sm"} />;
+      case "harnesses":
+        return office.harness ? <HarnessLogo id={office.harness.id} name={office.harness.name} size={px} /> : <ServiceLogo id="harnesses" provider="Agent harness" size={size} />;
+      case "answers":
+        return <ServiceLogo id="answers" provider="Every agent" size={size} />;
+      case "vault":
+        return <ServiceLogo id="vault" provider="Vault" size={size} />;
+      case "apps":
+        return <Glyph d={ICON.apps} size={size} />;
+      case "voice":
+        return <ServiceLogo id={voice.voice?.provider === "vertex" ? "googlecloud" : "gemini"} provider={voiceProvider} size={size} />;
+      case "computers":
+        return <ServiceLogo id="daytona" provider="Daytona" size={size} />;
+      case "sharing":
+        return <Glyph d={ICON.share} size={size} />;
+      case "companion":
+        return <Glyph d={ICON.companion} size={size} />;
+      case "shortcuts":
+        return <Glyph d={ICON.keyboard} size={size} />;
+    }
   };
 
+  const noBackend = (what: string) =>
+    demo ? `This is the built-in demo: there is no backend here to ${what}. Open Polly's app to do it.` : "Polly's backend is not answering. This fills in by itself when it is back.";
+
+  const body = (() => {
+    switch (section) {
+      case "you":
+        return <ProfileSettings />;
+      case "harnesses":
+        return (
+          <>
+            <HarnessPanels status={statusOf.harnesses ?? null} />
+            <Panel title="Where new agents work">
+              <NewAgentFolder />
+            </Panel>
+          </>
+        );
+      case "answers":
+        return (
+          <Panel title="Answer style">
+            <AnswerForm />
+          </Panel>
+        );
+      case "vault":
+        return (
+          <Panel title="In the Vault" trailing={<Pill status={vaultSt} />}>
+            <VaultPanel demo={demo} />
+          </Panel>
+        );
+      case "apps":
+        return (
+          <>
+            {apps.status === "error" && !appsOffline && (
+              <div className="apps-note is-bad" role="alert">
+                <span>{apps.error}</span>
+                <button type="button" className="apps-btn" onClick={() => appsStore.retry()}>
+                  Try again
+                </button>
+              </div>
+            )}
+            <Panel title="Sign-in service" trailing={<Pill status={signins} />}>
+              <div className="set-service">
+                <ServiceLogo id="composio" provider="Composio" />
+                <p className="set-help">
+                  {appsOffline
+                    ? noBackend("keep a key")
+                    : "Composio runs each app's sign-in and keeps its tokens. Polly asks it to act for an agent once you allow it."}
+                </p>
+              </div>
+              {!appsOffline && (
+                <>
+                  <KeyField apps={apps} />
+                  {apps.settings?.hasKey && <p className="set-state">{keyLine(apps.settings)}</p>}
+                </>
+              )}
+            </Panel>
+            <div className="set-sub">
+              <h4>Apps</h4>
+              <span>{appsOffline ? `${list.length} apps` : `${linkedCount} of ${list.length} connected`}</span>
+              {!appsOffline && (
+                <button type="button" className="set-link" onClick={() => appsUi.openAccess()}>
+                  Who can use what
+                </button>
+              )}
+            </div>
+            <ul className="set-apps">
+              {list.map((app) => (
+                <AppCard
+                  key={app.slug}
+                  app={app}
+                  status={appStatus(app)}
+                  open={openApp === app.slug}
+                  onToggle={() => setOpenApp((o) => (o === app.slug ? null : app.slug))}
+                  appsOffline={appsOffline}
+                  demo={demo}
+                  canLink={canLink}
+                  busy={!!apps.busy[app.slug]}
+                  people={peopleWithAccess(data.agents, apps.grants, app.slug)}
+                />
+              ))}
+            </ul>
+            <p className="set-foot">
+              <Icon d={ICON.lock} />
+              Sign-ins happen on each app's own page, so Polly never sees your passwords or tokens. Disconnect an app at any time.
+            </p>
+          </>
+        );
+      case "voice":
+        return (
+          <Panel title="Setup" trailing={<Pill status={voiceSt} />}>
+            <p className="set-help">Talking with your agents uses Google's Gemini Live. Run it with a Gemini API key, or on your own Google Cloud project.</p>
+            <VoiceForm state={voice} demo={demo} />
+          </Panel>
+        );
+      case "computers":
+        return (
+          <Panel title="Setup" trailing={<Pill status={computersSt} />}>
+            <p className="set-help">Each agent can have its own computer: a private Daytona sandbox with a browser you can watch and take over.</p>
+            <DaytonaKeyField bare />
+          </Panel>
+        );
+      case "sharing":
+        return (
+          <div className="set-panel set-embed">
+            <TogetherSection />
+          </div>
+        );
+      case "companion":
+        return (
+          <div className="set-embed">
+            <CompanionGroup />
+          </div>
+        );
+      case "shortcuts":
+        return (
+          <Panel title="Keys">
+            <ul className="set-keys">
+              {KEYS.map(([keys, what]) => (
+                <li key={what}>
+                  <span>{what}</span>
+                  <span className="set-keys-caps">
+                    {keys.map((k, i) =>
+                      k === "to" || k === "Hold" ? (
+                        <span key={i} className="set-keys-to">
+                          {k === "to" ? "to" : "hold"}
+                        </span>
+                      ) : (
+                        <kbd key={i} className="hub-kbd">
+                          {k}
+                        </kbd>
+                      ),
+                    )}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </Panel>
+        );
+    }
+  })();
+
+  const head = statusOf[section];
   return (
     <div className="hub-settings set-page" ref={setRoot} data-apps-keys="settings">
       {accessOpen && <AccessLayer anchor={root} />}
 
-      <div className="set-toolbar">
-        <div className="set-filters" role="radiogroup" aria-label="Show">
-          {FILTERS.map(([id, label, n]) => (
-            <button key={id} type="button" role="radio" aria-checked={filter === id} onClick={() => setFilter(id)}>
-              {label}
-              {n !== null && <span>{n}</span>}
-            </button>
-          ))}
-        </div>
-        <label className="set-search">
-          <Icon d={ICON.search} />
-          <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search connections" aria-label="Search connections" />
-        </label>
-      </div>
-
-      {!appsOffline && !appsLoading && apps.settings && !apps.settings.hasKey && !apps.settings.fake && (
-        <div className="set-banner">
-          <span className="set-banner-ico">
-            <Icon d={ICON.lock} />
-          </span>
-          <span className="set-banner-text">
-            <b>Add a Composio key to connect apps</b>
-            <span>Composio runs the sign-ins and keeps the tokens, so nothing sensitive is stored in Polly. Everything else works without it.</span>
-          </span>
-          <button type="button" className="apps-btn is-go" onClick={() => appsUi.openPanel("signins")}>
-            Add key
-          </button>
-        </div>
-      )}
-      {apps.status === "error" && !appsOffline && (
-        <div className="apps-note is-bad" role="alert">
-          <span>{apps.error}</span>
-          <button type="button" className="apps-btn" onClick={() => appsStore.retry()}>
-            Try again
-          </button>
-        </div>
-      )}
-
-      {shownAgentSettings.length > 0 && (
-        <section className="set-group" aria-label="Your agents">
-          <h3>Your agents</h3>
-          <ul className="set-grid">
-            {shownAgentSettings.map((s) => {
-              const st = serviceStatus(s.id);
-              const isHarness = s.id === "harnesses";
+      <nav className="set-nav" aria-label="Settings sections">
+        {SECTION_GROUPS.map((g) => (
+          <div key={g.title} className="set-nav-group">
+            <span className="set-nav-label">{g.title}</span>
+            {g.ids.map((id) => {
+              const l = line(id);
               return (
-                <Card
-                  key={s.id}
-                  logo={isHarness && office.harness ? <HarnessLogo id={office.harness.id} name={office.harness.name} size={36} /> : <ServiceLogo id={markOf(s.id)} provider={provider(s.id)} />}
-                  name={isHarness && office.harness ? office.harness.name : s.name}
-                  sub={isHarness ? (office.setup ? setupLine(office.setup, office.harness) : "Agent harness") : st.word}
-                  blurb={isHarness ? (office.setup && !office.setup.ready ? office.setup.problem : "The coding agent every agent in your office runs on. One for all of them.") : s.blurb}
-                  foot={
-                    <span className="set-card-care">
-                      <Icon d={isHarness ? ICON.lock : ICON.read} />
-                      {isHarness ? "Keys kept on this Mac, never shown again" : s.id === "vault" ? "Agents never see the values" : answers.steps ? "Steps shown under replies" : "Steps hidden once done"}
-                    </span>
-                  }
-                  action={
-                    !isHarness ? null : st.ready || st.tone === "muted" ? (
-                      <Pill status={st} />
-                    ) : (
-                      <button type="button" className="set-connect" tabIndex={-1} onClick={() => appsUi.openPanel(s.id)}>
-                        Set up
-                      </button>
-                    )
-                  }
-                  onOpen={() => appsUi.openPanel(s.id)}
-                />
+                <button key={id} type="button" className="set-nav-item" aria-current={section === id ? "page" : undefined} tabIndex={-1} onClick={() => pick(id)}>
+                  {iconFor(id)}
+                  <span className="set-nav-text">
+                    <b>{SECTION_NAME[id]}</b>
+                    <small data-warn={l.warn || undefined}>{l.text}</small>
+                  </span>
+                </button>
               );
             })}
-          </ul>
-        </section>
-      )}
-
-      {shownApps.length > 0 && (
-        <section className="set-group" aria-label="Apps your agents use">
-          <h3>
-            Apps your agents use <span>{shownApps.length}</span>
-          </h3>
-          <ul className="set-grid" aria-busy={appsLoading || undefined}>
-            {shownApps.map((app) => {
-              const info = APP_INFO[app.slug];
-              const asks = info?.can.some((c) => c.kind === "ask") ?? true;
-              return (
-                <Card
-                  key={app.slug}
-                  logo={<AppIcon slug={app.slug} name={app.name} />}
-                  name={app.name}
-                  sub={app.state === "linked" && app.account ? app.account : `${info?.provider ?? app.name} sign-in`}
-                  blurb={info?.blurb ?? "An app your agents can work in"}
-                  foot={
-                    <span className="set-card-care">
-                      <Icon d={asks ? ICON.ask : ICON.read} />
-                      {asks ? "Asks before it sends or deletes" : "Only reads"}
-                    </span>
-                  }
-                  action={appAction(app)}
-                  onOpen={() => openApp(app.slug)}
-                />
-              );
-            })}
-          </ul>
-        </section>
-      )}
-
-      {shownServices.length > 0 && (
-        <section className="set-group" aria-label="Services Polly runs on">
-          <h3>
-            Services Polly runs on <span>{shownServices.length}</span>
-          </h3>
-          <ul className="set-grid">
-            {shownServices.map((s) => {
-              const st = serviceStatus(s.id);
-              return (
-                <Card
-                  key={s.id}
-                  logo={<ServiceLogo id={markOf(s.id)} provider={provider(s.id)} />}
-                  name={s.name}
-                  sub={provider(s.id)}
-                  blurb={s.blurb}
-                  foot={
-                    <span className="set-card-care">
-                      <Icon d={ICON.lock} />
-                      {s.id === "voice" && voice.voice?.provider === "vertex"
-                          ? "Signs in with gcloud, no key stored"
-                          : "Key kept on this Mac, never shown again"}
-                    </span>
-                  }
-                  action={
-                    st.ready || st.tone === "muted" ? (
-                      <Pill status={st} />
-                    ) : (
-                      <button type="button" className="set-connect" tabIndex={-1} onClick={() => appsUi.openPanel(s.id)}>
-                        Set up
-                      </button>
-                    )
-                  }
-                  onOpen={() => appsUi.openPanel(s.id)}
-                />
-              );
-            })}
-          </ul>
-        </section>
-      )}
-
-      {shownApps.length === 0 && shownServices.length === 0 && shownAgentSettings.length === 0 && (
-        <p className="set-none">{filter === "connected" && !q ? "Nothing connected yet. Pick an app to get started." : "Nothing matches that."}</p>
-      )}
-
-      {plain && <CompanionGroup />}
-
-      {plain && (
-        <section className="set-group" aria-label="Office">
-          <h3>Office</h3>
-          <div className="set-two-cards">
-            <TogetherSection />
-            <section className="set-keys">
-              <h3>Keys</h3>
-              <ul>
-                {KEYS.map(([keys, what]) => (
-                  <li key={what}>
-                    <span>{what}</span>
-                    <span className="set-keys-caps">
-                      {keys.map((k, i) =>
-                        k === "to" || k === "Hold" ? (
-                          <span key={i} className="set-keys-to">
-                            {k === "to" ? "to" : "hold"}
-                          </span>
-                        ) : (
-                          <kbd key={i} className="hub-kbd">
-                            {k}
-                          </kbd>
-                        ),
-                      )}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            </section>
           </div>
-        </section>
-      )}
+        ))}
+      </nav>
 
-      <p className="set-foot">
-        <Icon d={ICON.lock} />
-        Sign-ins happen on each app's own page and run through Composio, so Polly never sees your passwords or tokens. You can disconnect an app at any time.
-      </p>
-
-      {open && root && (
-        <ConnectionPanel
-          id={open}
-          anchor={root}
-          app={list.find((a) => a.slug === open) ?? null}
-          appsOffline={appsOffline}
-          canLink={canLink}
-          busy={!!apps.busy[open]}
-          people={peopleWithAccess(data.agents, apps.grants, open)}
-          demo={demo}
-          voice={voice}
-          provider={ALL_SERVICES.some((s) => s.id === open) ? provider(open as ServiceId) : ""}
-          mark={ALL_SERVICES.some((s) => s.id === open) ? markOf(open as ServiceId) : open}
-          status={ALL_SERVICES.some((s) => s.id === open) ? serviceStatus(open as ServiceId) : null}
-          appState={(a) => appStatus(a)}
-        />
-      )}
+      <section className="set-main" aria-label={SECTION_NAME[section]}>
+        {demo && (
+          <p className="set-demo">
+            <Icon d={ICON.lock} />
+            This is the demo office. Open the Polly app to connect apps and add keys.
+          </p>
+        )}
+        <header className="set-main-head">
+          {iconFor(section, "lg")}
+          <span>
+            <h2>{section === "harnesses" && office.harness ? office.harness.name : section === "you" && profile?.name ? profile.name : SECTION_NAME[section]}</h2>
+            <p>{SECTION_ABOUT[section]}</p>
+          </span>
+          {head && head.word !== "Demo" && head.word !== "Checking" && section !== "apps" && <Pill status={head} />}
+        </header>
+                {body}
+      </section>
     </div>
   );
 }
 
-type PanelProps = {
-  id: string;
-  anchor: HTMLElement;
-  app: App | null;
+/** One app: a line with its mark, account and the one thing to click; open, what agents can do
+ *  there, its connection's controls, and who may use it. */
+function AppCard({
+  app,
+  status,
+  open,
+  onToggle,
+  appsOffline,
+  demo,
+  canLink,
+  busy,
+  people,
+}: {
+  app: App;
+  status: Status;
+  open: boolean;
+  onToggle(): void;
   appsOffline: boolean;
+  demo: boolean;
   canLink: boolean;
   busy: boolean;
   people: number;
-  demo: boolean;
-  voice: ReturnType<typeof useVoiceSettings>;
-  provider: string;
-  mark: string;
-  status: Status | null;
-  appState(app: App): Status;
-};
-
-/** The side panel for one connection, over the tablet's main column. */
-function ConnectionPanel({ id, anchor, app, appsOffline, canLink, busy, people, demo, voice, provider, mark, status, appState }: PanelProps) {
-  const apps = useApps();
-  const host = anchor.closest(".hub-main");
-  const service = ALL_SERVICES.find((s) => s.id === id);
-  const office = useOfficeHarness();
-  const forAgents = AGENT_SETTINGS.some((s) => s.id === id);
-  const info = app ? APP_INFO[app.slug] : undefined;
-  if (!host || (!service && !app)) return null;
-  const name = service ? service.name : app!.name;
-
-  const body = service ? (
-    <>
-      <p className="set-detail-blurb">{service.blurb}.</p>
-      {service.id === "harnesses" ? (
-        <HarnessPanels status={status} />
-      ) : service.id === "answers" ? (
-        <Panel title="How agents answer">
-          <AnswerForm />
-        </Panel>
-      ) : service.id === "vault" ? (
-        <Panel title="In the Vault">
-          <VaultPanel demo={demo} />
-        </Panel>
-      ) : (
-      <Panel title="Setup" trailing={status && <Pill status={status} />}>
-        {service.id === "voice" && (
-          <>
-            <p className="set-help">Talking with your agents uses Google's Gemini Live. Run it with a Gemini API key, or on your own Google Cloud project.</p>
-            <VoiceForm state={voice} demo={demo} />
-          </>
+}) {
+  const info = APP_INFO[app.slug];
+  const sub = app.state === "linked" ? (app.account ?? "Connected") : app.state === "linking" ? "Waiting for sign-in" : (info?.blurb ?? "An app your agents can work in");
+  return (
+    <li className="set-app" data-open={open || undefined}>
+      <div className="set-app-row">
+        <button type="button" className="set-app-hit" tabIndex={-1} onClick={onToggle} aria-expanded={open} aria-label={`${app.name}: ${status.word}`} />
+        <AppIcon slug={app.slug} name={app.name} />
+        <span className="set-app-text">
+          <b>{app.name}</b>
+          <small>{sub}</small>
+        </span>
+        {!appsOffline && (app.state === "linked" || app.state === "error") && <Pill status={status} />}
+        {!appsOffline && canLink && app.state === "not_linked" && (
+          <button type="button" className="set-connect" tabIndex={-1} disabled={busy} onClick={() => void appsStore.link(app.slug)}>
+            Connect
+          </button>
         )}
-        {service.id === "computers" && (
-          <>
-            <p className="set-help">Each agent can have its own computer: a private Daytona sandbox with a browser you can watch and take over.</p>
-            <DaytonaKeyField bare />
-          </>
-        )}
-        {service.id === "signins" &&
-          (appsOffline ? (
-            <p className="set-help">{demo ? "This is the built-in demo: there is no backend here to keep a key. Open Polly's app to connect your apps." : "Polly's backend is not answering. This fills in by itself when it is back."}</p>
-          ) : (
-            <>
-              <p className="set-help">Composio runs each app's sign-in and keeps its tokens. Polly asks Composio to act for an agent once you allow it.</p>
-              <KeyField apps={apps} />
-              {apps.settings?.hasKey && <p className="set-state">{keyLine(apps.settings)}</p>}
-            </>
-          ))}
-      </Panel>
-      )}
-      {service.id === "harnesses" && (
-        <Panel title="Where new agents work">
-          <NewAgentFolder />
-        </Panel>
-      )}
-    </>
-  ) : (
-    <>
-      <p className="set-detail-blurb">{info?.blurb ?? "An app your agents can work in"}.</p>
-      <Panel title="Connection" trailing={<Pill status={appState(app!)} />}>
-        <p className="set-help">
-          {appsOffline
-            ? demo
-              ? "This is the built-in demo: there is no backend here to link an app. Open Polly's app to connect it."
-              : "Polly's backend is not answering. This fills in by itself when it is back."
-            : app!.state === "not_linked"
-              ? `You sign in with ${info?.provider ?? app!.name} on its own page in your browser. Polly never sees your password, and you can disconnect at any time.`
-              : appLine(app!)}
-        </p>
-        {!appsOffline && !canLink && app!.state !== "linked" && (
-          <p className="set-help is-warn">
-            Add a Composio key first.{" "}
-            <button type="button" className="set-link" onClick={() => appsUi.openPanel("signins")}>
-              Add the key
-            </button>
-          </p>
-        )}
-        {!appsOffline && <AppActions app={app!} people={people} canLink={canLink} busy={busy} />}
-      </Panel>
-      {info && (
-        <Panel title="What agents can do">
-          <Abilities can={info.can} />
-          <p className="set-state">An agent asks you the first time it wants to use {app!.name}. You choose once, for a project, or always.</p>
-        </Panel>
-      )}
-      {!appsOffline && (
-        <Panel title="Who can use it">
-          <div className="set-row">
-            <p className="set-help">{people === 0 ? "Nobody has access yet." : people === 1 ? "One person has access." : `${people} people have access.`}</p>
-            <button
-              type="button"
-              className="apps-btn"
-              onClick={() => {
-                appsUi.closePanel();
-                appsUi.openAccess();
-              }}
-            >
-              Who can use what
-            </button>
-          </div>
-        </Panel>
-      )}
-    </>
-  );
-
-  return createPortal(
-    <div className="set-layer">
-      <button type="button" className="set-scrim" tabIndex={-1} aria-label="Close" onClick={() => appsUi.closePanel()} />
-      <aside className="set-detail" role="dialog" aria-label={name} data-apps-keys="panel">
-        <button type="button" className="set-close" onClick={() => appsUi.closePanel()} aria-label="Close">
-          <kbd className="hub-kbd">Esc</kbd>
-        </button>
-        <header className="set-detail-head">
-          {service?.id === "harnesses" && office.harness ? (
-            <HarnessLogo id={office.harness.id} name={office.harness.name} size={40} />
-          ) : service ? (
-            <ServiceLogo id={mark} provider={provider} size="lg" />
-          ) : (
-            <AppIcon slug={app!.slug} name={app!.name} size="lg" />
+        <span className="set-app-go" aria-hidden>
+          <Icon d={ICON.chevron} />
+        </span>
+      </div>
+      {open && (
+        <div className="set-app-body">
+          {info && (
+            <div className="set-app-col">
+              <h5>What agents can do</h5>
+              <Abilities can={info.can} />
+              <p className="set-state">An agent asks you the first time it wants to use {app.name}: once, for a project, or always.</p>
+            </div>
           )}
-          <span>
-            <h3>{name}</h3>
-            <span>
-              {forAgents ? `${provider} · For every agent` : service ? `${provider} · Service Polly runs on` : `${info?.provider ?? app!.name} sign-in · App your agents use`}
-            </span>
-          </span>
-        </header>
-        {body}
-      </aside>
-    </div>,
-    host,
+          <div className="set-app-col">
+            <h5>Connection</h5>
+            <p className="set-help">
+              {appsOffline
+                ? demo
+                  ? "This is the built-in demo: there is no backend here to link an app. Open Polly's app to connect it."
+                  : "Polly's backend is not answering. This fills in by itself when it is back."
+                : app.state === "not_linked"
+                  ? `You sign in with ${info?.provider ?? app.name} on its own page in your browser.`
+                  : appLine(app)}
+            </p>
+            {!appsOffline && !canLink && app.state !== "linked" && <p className="set-help is-warn">Add a Composio key above first.</p>}
+            {!appsOffline && <AppActions app={app} people={people} canLink={canLink} busy={busy} />}
+            {!appsOffline && <p className="set-state">{people === 0 ? "Nobody has access yet." : people === 1 ? "One person has access." : `${people} people have access.`}</p>}
+          </div>
+        </div>
+      )}
+    </li>
   );
 }
 

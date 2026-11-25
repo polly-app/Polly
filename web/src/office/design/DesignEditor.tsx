@@ -15,6 +15,7 @@ import { ContextMenu } from "./ui/ContextMenu";
 import { FigmaDialog } from "./ui/FigmaDialog";
 import { Inspector } from "./ui/Inspector";
 import { Layers, Pages } from "./ui/Layers";
+import { Icon } from "./ui/icons";
 import { References, type DesignChoice } from "./ui/References";
 import "./design.css";
 
@@ -266,9 +267,11 @@ function Shell({ ctl, item, versions, makerName, actions, onClose, designs, read
         <aside className="de-panel de-left" hidden={!leftOpen}>
           <div className="de-tabs">
             <button type="button" className="de-tab" aria-selected={leftTab === "layers"} onClick={() => ctl.store.set({ leftTab: "layers" })}>
+              <Icon name="layers" size={14} />
               Layers
             </button>
             <button type="button" className="de-tab" aria-selected={leftTab === "references"} onClick={() => ctl.store.set({ leftTab: "references" })}>
+              <Icon name="reference" size={14} />
               References {refCount > 0 && <span className="de-count is-quiet">{refCount}</span>}
             </button>
           </div>
@@ -295,6 +298,7 @@ function Shell({ ctl, item, versions, makerName, actions, onClose, designs, read
               <b>The design could not be opened.</b>
               <span>{failure}</span>
               <button type="button" className="de-btn" onClick={() => location.reload()}>
+                <Icon name="refresh" />
                 Try again
               </button>
             </div>

@@ -7,6 +7,8 @@
   notes. A composition's new version starts as a copy of the old one.
 - Redo: the same without text.
 - Retry: a failed item is made again (a composition is rendered again as it is).
+An item of a kind that is no longer made (an audio piece or a game saved before) can still be
+approved, but not sent back or retried.
 When the resident's turn ends and a picture's new version is still not made, the kit makes it,
 so a comment always gets an answer. A composition's new version needs its maker: without one it
 fails with a reason and a Redo."""
@@ -26,6 +28,8 @@ def check_move(svc: DepartmentService, item: Item, action: str) -> str:
     kind = svc.kind_of(dept)
     if action in ("approve", "comment", "redo") and action not in kind.trayActions:
         raise KitError(f"The {dept.name} does not offer that.")
+    if action != "approve" and (why := rules.retired(item.kind)) is not None:
+        raise KitError(f"This {item.kind} cannot be made again. {why}")
     newest = rules.latest(svc.store.items_of_job(item.jobId))
     if action != "retry" and item not in newest:
         raise KitError("A newer version of this is on the canvas. Review that one.")
@@ -94,8 +98,6 @@ def _message(svc: DepartmentService, item: Item, version: Item, comment: str, no
                 + (" Then mark each note with `mark_note`." if notes else "")
             ),
         ]
-    elif item.kind == "audio":
-        lines.append(f"Make the new version with `voice_over`, item_id {version.id}.")
     else:
         lines.append(f"Make the new version with `remake_image`, item_id {version.id}.")
     return "\n".join(lines)

@@ -1619,31 +1619,324 @@ button.ac-set-row:disabled {
   -webkit-mask-image: linear-gradient(to right, transparent 0%, rgb(0 0 0 / 0.18) 34%, rgb(0 0 0 / 0.9) 78%, #000 100%);
   mask-image: linear-gradient(to right, transparent 0%, rgb(0 0 0 / 0.18) 34%, rgb(0 0 0 / 0.9) 78%, #000 100%);
 }
-.ac-bar[data-banner] .ac-bar-actions > *,
-.ac-bar[data-banner] .ac-set-btn,
-.ac-profile-btn {
-  backdrop-filter: blur(8px);
-}
 .ac-face-btn {
   padding: 0;
   border: 0;
   background: transparent;
   cursor: pointer;
 }
-.ac-profile-btn {
+
+/* =============================================================================================
+   Progress as one timeline (2026-11-24): a turn's step groups and the short updates between them
+   read as one list: tight, even rows, each update set under the steps it follows, a quiet rail
+   down the icons. Failures are said in words, not a red cross. Your messages sit in a tinted
+   bubble with an edge, so they stand out on the washed page. Last, so it wins.
+   ============================================================================================= */
+.ac-steps {
+  gap: 1px;
+}
+/* A group's head is as wide as its words, the chevron right after them. */
+.ac-steps-head {
+  width: auto;
+  max-width: 100%;
+  justify-self: start;
+}
+.ac-steps-head .ac-chev {
+  margin-left: 2px;
+}
+.ac-tl {
+  display: grid;
+  gap: 2px;
+}
+.ac-tl-entry {
+  position: relative;
+  display: grid;
+}
+/* The rail: from under one entry's icon down to the next one's. */
+.ac-tl-entry:not(:last-child)::before {
+  content: "";
+  position: absolute;
+  left: 15px;
+  top: 25px;
+  bottom: -1px;
+  width: 1.5px;
+  border-radius: 1px;
+  background: var(--hub-edge, rgb(23 21 31 / 0.1));
+  pointer-events: none;
+}
+.ac-tl-entry:has(> .ac-tl-note[data-bare]):not(:last-child)::before {
+  top: 0;
+}
+/* An update: the agent's words under the steps they follow, in line with the label. */
+.ac-tl-note {
+  padding: 0 8px 6px 31px;
+}
+.ac-tl-note[data-bare] {
+  padding-top: 2px;
+}
+.ac-tl-note .ac-md {
+  font-size: 14px;
+  line-height: 1.55;
+}
+.ac-tl-note .ac-md p,
+.ac-tl-note .ac-md ul,
+.ac-tl-note .ac-md ol {
+  margin-bottom: 6px;
+}
+.ac-tl-note .ac-images {
+  margin-top: 6px;
+}
+.ac-tl-note[data-streaming] .ac-md > :last-child::after {
+  content: "";
+  display: inline-block;
+  width: 2px;
+  height: 1.05em;
+  margin-left: 2px;
+  vertical-align: -0.15em;
+  background: var(--pf-accent);
+  animation: ac-caret 1s steps(2) infinite;
+}
+/* An open group in the timeline: its rows past the rail, no second rail. */
+.ac-tl .ac-steps-list {
+  margin-left: 23px;
+  padding-left: 0;
+  background: none;
+}
+.ac-tl-more {
+  font-size: 12.5px;
+}
+.ac-tl-working {
+  cursor: default;
+}
+/* A finished run, opened from its summary line. */
+.ac-tl-sub {
+  padding: 2px 0 2px 12px;
+}
+
+/* A failed step: its own icon, and "Failed" in words. */
+.ac-step[data-status="failed"] > .ac-step-head {
+  color: var(--ac-dim);
+}
+.ac-step-flag {
+  flex: none;
+  font-size: 12px;
+  font-weight: 500;
+  color: color-mix(in srgb, var(--pf-bad) 78%, var(--ac-dim));
+}
+
+/* Latest: just above the composer, centred on the column. */
+.ac-foot {
+  position: relative;
+}
+.ac-foot > .ac-jump {
+  bottom: calc(100% + 10px);
+}
+/* Read back from the newest output: the list's lower edge fades so "Latest" floats on clear space. */
+.ac[data-away] .ac-scroll {
+  -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 72px), transparent);
+  mask-image: linear-gradient(to bottom, #000 calc(100% - 72px), transparent);
+}
+
+/* Your messages: a tinted bubble with an accent edge, clear on the white and washed page alike. */
+.ac .ac-turn .ac-user-bubble {
+  background: color-mix(in srgb, var(--pf-accent) 12%, var(--pf-card));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--pf-accent) 20%, transparent), 0 1px 2px rgb(16 14 30 / 0.06);
+  color: var(--pf-ink);
+}
+[data-theme="halloween"] .ac .ac-turn .ac-user-bubble {
+  background: color-mix(in srgb, var(--pf-accent) 16%, var(--pf-card-2));
+}
+
+/* =============================================================================================
+   Header, redesigned (2026-11-25): the agent's banner as a cover; who they are in two clean lines
+   (the name, the title in a quieter ink, then the state and what they're on); what you open about
+   them in one frosted dock (Profile, Space, Computer | Setup); Go to and Clear as round icon
+   buttons beside Close. Glass on the pattern, no pills. Last, so it wins.
+   ============================================================================================= */
+.ac-bar {
+  position: relative;
+  z-index: 2;
+  gap: 14px;
+  min-height: 76px;
+  padding: 14px 16px 14px 20px;
+}
+.ac-bar-banner.ag-banner {
+  -webkit-mask-image: linear-gradient(to right, rgb(0 0 0 / 0.06) 0%, rgb(0 0 0 / 0.22) 30%, rgb(0 0 0 / 0.85) 70%, #000 100%), linear-gradient(to bottom, #000 55%, transparent 100%);
+  -webkit-mask-composite: source-in;
+  mask-image: linear-gradient(to right, rgb(0 0 0 / 0.06) 0%, rgb(0 0 0 / 0.22) 30%, rgb(0 0 0 / 0.85) 70%, #000 100%), linear-gradient(to bottom, #000 55%, transparent 100%);
+  mask-composite: intersect;
+}
+.ac-bar .ac-back {
+  margin-right: -4px;
+}
+.ac-bar .ac-face-btn .hub-face {
+  --face: 46px;
+  width: 46px;
+  height: 46px;
+  transition: transform 0.18s var(--pf-ease);
+}
+.ac-bar .ac-face-btn:hover .hub-face {
+  transform: translateY(-1px) scale(1.03);
+}
+
+/* Who: the name and title on one line, the state and the current task under it. */
+.ac-bar .ac-who {
+  display: grid;
+  flex: 0 1 auto;
+  gap: 4px;
+  min-width: 0;
+}
+.ac-bar .ac-name {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+  font: inherit;
+}
+.ac-bar .ac-name b {
+  flex: none;
+  color: var(--pf-ink);
+  font: 650 18px/1.15 var(--pf-display);
+  letter-spacing: -0.02em;
+}
+.ac-bar .ac-role {
+  min-width: 0;
+  overflow: hidden;
+  padding: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  color: var(--ac-dim);
+  font: 500 13px/1.15 var(--pf-font);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ac-bar .ac-status {
+  display: flex;
+  align-items: baseline;
+  gap: 0;
+  min-width: 0;
+  color: var(--ac-dim);
+  font: 500 12.5px/1.2 var(--pf-font);
+  white-space: nowrap;
+}
+.ac-bar .ac-status[data-state="working"] {
+  color: color-mix(in srgb, var(--pf-good) 80%, var(--pf-ink));
+}
+.ac-status-task {
+  min-width: 0;
+  max-width: 28ch;
+  overflow: hidden;
+  color: var(--ac-dim);
+  font-weight: 400;
+  text-overflow: ellipsis;
+}
+.ac-status-task::before {
+  content: "·";
+  margin: 0 6px;
+}
+
+/* The dock: one frosted bar, its buttons flat inside it. */
+.ac-dock {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 2px;
+  margin-left: auto;
+  padding: 3px;
+  border-radius: 13px;
+  background: rgb(255 255 255 / 0.74);
+  -webkit-backdrop-filter: blur(14px) saturate(1.4);
+  backdrop-filter: blur(14px) saturate(1.4);
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.7), 0 0 0 1px rgb(16 14 30 / 0.06), 0 10px 28px -14px rgb(16 14 30 / 0.35);
+}
+.ac-bar .ac-dock :is(.ac-dock-btn, .hub-mic, .ac-set-btn) {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  height: 30px;
-  padding: 0 11px;
+  gap: 7px;
+  height: 32px;
+  max-width: 220px;
+  padding: 0 12px;
   border: 0;
-  border-radius: 9px;
-  background: rgb(255 255 255 / 0.86);
-  box-shadow: var(--pf-btn-shadow);
+  border-radius: 10px;
+  background: transparent;
+  box-shadow: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
   color: var(--pf-ink);
-  font: 600 12.5px/1 var(--pf-font);
+  font: 550 13px/1 var(--pf-font);
   cursor: pointer;
+  transition: background-color 0.12s, color 0.12s;
 }
-.ac-profile-btn:hover {
+.ac-bar .ac-dock :is(.ac-dock-btn, .hub-mic, .ac-set-btn):hover,
+.ac-bar .ac-dock .ac-set-btn[aria-expanded="true"] {
+  background: rgb(16 14 30 / 0.06);
+}
+.ac-bar .ac-dock :is(.ac-dock-btn, .hub-mic) svg,
+.ac-bar .ac-dock .ac-set-btn > svg {
+  color: var(--ac-dim);
+  stroke: currentColor;
+}
+.ac-bar .ac-dock .ac-set-btn-m {
+  color: var(--pf-ink);
+  font-weight: 550;
+}
+.ac-dock-sep {
+  flex: none;
+  width: 1px;
+  height: 18px;
+  margin: 0 3px;
+  background: rgb(16 14 30 / 0.1);
+}
+
+/* Go to, Clear and Close: glass, the first two round and icon-only. */
+.ac-bar .ac-bar-actions {
+  flex: none;
+  gap: 6px;
+  margin-left: 0;
+}
+.ac-bar .ac-bar-actions :is(.hub-mic, .hub-close) {
+  height: 38px;
+  border-radius: 12px;
+  background: rgb(255 255 255 / 0.74);
+  -webkit-backdrop-filter: blur(14px) saturate(1.4);
+  backdrop-filter: blur(14px) saturate(1.4);
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.7), 0 0 0 1px rgb(16 14 30 / 0.06), 0 10px 28px -14px rgb(16 14 30 / 0.35);
+}
+.ac-bar .ac-bar-actions .ac-round-btn {
+  justify-content: center;
+  width: 38px;
+  padding: 0;
+  color: var(--ac-dim);
+}
+.ac-bar .ac-bar-actions :is(.hub-mic, .hub-close):hover {
   background: #fff;
+  color: var(--pf-ink);
+}
+
+/* Narrow (beside someone, or a small tablet): the dock keeps its icons, Setup keeps its folder. */
+@container talk-screen (max-width: 760px) {
+  .ac-bar .ac-dock :is(.ac-dock-btn, .hub-mic) > span {
+    display: none;
+  }
+  .ac-bar .ac-dock :is(.ac-dock-btn, .hub-mic) {
+    padding: 0 9px;
+  }
+  .ac-status-task {
+    display: none;
+  }
+}
+@media (max-width: 1100px) {
+  .ac-bar .ac-dock :is(.ac-dock-btn, .hub-mic) > span {
+    display: none;
+  }
+  .ac-bar .ac-dock :is(.ac-dock-btn, .hub-mic) {
+    padding: 0 9px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ac-bar .ac-face-btn .hub-face,
+  .ac-bar .ac-dock :is(.ac-dock-btn, .hub-mic, .ac-set-btn) {
+    transition: none;
+  }
 }

@@ -39,9 +39,10 @@ export function hubKey(i: HubKeyInput): { handled: boolean; action: HubKeyAction
   const act = (action: HubKeyAction) => ({ handled: true, action });
   if (i.modified) return none;
   const digit = /^Digit([0-9])$/.exec(i.code);
-  // 1 to 9 are the first nine tabs, 0 the tenth.
-  const tabAt = (d: string): HubTab => HUB_TABS[(Number(d) + 9) % 10];
-  if (i.alt) return i.open && digit ? act({ kind: "tab", tab: tabAt(digit[1]) }) : none;
+  // 1 upward are the sidebar's tabs in order, 0 a tenth; a digit past the last tab does nothing.
+  const tabAt = (d: string): HubTab | undefined => HUB_TABS[(Number(d) + 9) % 10];
+  const digitTab = digit ? tabAt(digit[1]) : undefined;
+  if (i.alt) return i.open && digitTab ? act({ kind: "tab", tab: digitTab }) : none;
   if (i.code === "KeyT" && i.inMeetingSeat) return none;
 
   if (!i.open) {
@@ -70,6 +71,6 @@ export function hubKey(i: HubKeyInput): { handled: boolean; action: HubKeyAction
 
   if (i.editable) return none;
   if (i.code === "KeyT") return act({ kind: "talk" });
-  if (digit) return act({ kind: "tab", tab: tabAt(digit[1]) });
+  if (digitTab) return act({ kind: "tab", tab: digitTab });
   return none;
 }

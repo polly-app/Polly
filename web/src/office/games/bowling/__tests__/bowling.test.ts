@@ -12,7 +12,7 @@ import { ballXFor } from "../BowlingHud";
 import { laneDir, laneToLocal, rightOf } from "../lane";
 import { pinGeometry } from "../models";
 import { paintBowling } from "../paint";
-import { BAR, cameraPlan, DECK, FOLLOW_SHARE, HOLD_AFTER, pinPose, pinsetterAt, pinTop, RETURN_BALL_Y, returnAt, setterTime } from "../plan";
+import { BAR, cameraPlan, DECK, FOLLOW_SHARE, HOLD_AFTER, pinPose, pinsetterAt, pinTop, returnAt, setterTime } from "../plan";
 
 const b = gameRoomLayout().bowling;
 const close = (a: number, x: number, d = 1e-9) => expect(Math.abs(a - x)).toBeLessThan(d);
@@ -151,9 +151,10 @@ describe("the ball return", () => {
     const end = returnAt(5)!;
     close(end.pos[0], b.ballReturn.x, 1e-9);
     close(end.pos[2], b.ballReturn.z, 1e-9);
-    close(end.pos[1], RETURN_BALL_Y, 1e-9);
-    // It starts toward the pins (the hood) from its rest.
-    expect(returnAt(0)!.pos[2]).toBeLessThan(b.ballReturn.z);
+    close(end.pos[1], b.ballReturn.y, 1e-9);
+    // It comes out of the hood's mouth, toward the pins from its rest.
+    expect(returnAt(0)!.pos[2]).toBeCloseTo(b.ballReturn.mouthZ, 9);
+    expect(b.ballReturn.mouthZ).toBeLessThan(b.ballReturn.z);
   });
 });
 

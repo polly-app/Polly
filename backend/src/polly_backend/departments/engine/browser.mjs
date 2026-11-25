@@ -1,10 +1,10 @@
-// Headless Chrome for the studio: measure where elements are at some moments (`layout`) and
-// play-test a game (`play`). Run by the backend as `node browser.mjs <args.json>`; prints one
-// JSON line. Uses puppeteer-core from the HyperFrames install. The page may load only files
-// inside its own folder: every other request is blocked.
-import { readFileSync, mkdirSync } from "node:fs";
+// Headless Chrome for the studio: measure where elements are at some moments (`layout`). Run by
+// the backend as `node browser.mjs <args.json>`; prints one JSON line. Uses puppeteer-core from
+// the HyperFrames install. The page may load only files inside its own folder: every other
+// request is blocked.
+import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
-import { join, resolve, sep } from "node:path";
+import { resolve, sep } from "node:path";
 import { pathToFileURL, fileURLToPath } from "node:url";
 
 const args = JSON.parse(readFileSync(process.argv[2], "utf8"));
@@ -17,7 +17,7 @@ const browser = await puppeteer.launch({
   headless: true,
   args: ["--no-first-run", "--no-default-browser-check", "--disable-extensions", "--mute-audio"],
 });
-const out = { errors: [], snapshots: {}, at: {} };
+const out = { errors: [], at: {} };
 const started = Date.now();
 try {
   const page = await browser.newPage();
@@ -95,29 +95,6 @@ try {
         }
         return rows;
       }, t);
-    }
-  } else if (args.mode === "play") {
-    mkdirSync(args.out, { recursive: true });
-    await new Promise((r) => setTimeout(r, 300));
-    for (const step of args.steps) {
-      if (step.press) {
-        const key = step.press === "Space" ? " " : step.press.replace(/^Key/, "").replace(/^Digit/, "");
-        await page.keyboard.down(key.length === 1 ? key : step.press);
-        await new Promise((r) => setTimeout(r, step.ms));
-        await page.keyboard.up(key.length === 1 ? key : step.press);
-      } else if (step.click) {
-        await page.mouse.click(step.click[0] * args.width, step.click[1] * args.height);
-      } else if (step.type) {
-        await page.keyboard.type(step.type);
-      } else if (step.wait !== undefined) {
-        await new Promise((r) => setTimeout(r, step.wait));
-      } else if (step.seek !== undefined) {
-        await page.evaluate((s) => window.__game && window.__game.seek && window.__game.seek(s), step.seek);
-      } else if (step.snap) {
-        const file = join(args.out, step.snap + ".png");
-        await page.screenshot({ path: file });
-        out.snapshots[step.snap] = file;
-      }
     }
   }
 } catch (e) {

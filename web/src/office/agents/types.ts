@@ -165,6 +165,18 @@ export type HarnessSetupPatch = Partial<Pick<HarnessSetup, "harness" | "auth" | 
 /** How agents answer (told to every agent), and what the chat shows under a reply once it is done. */
 export type AnswerStyle = { words: "simple" | "technical"; length: "short" | "balanced" | "detailed"; steps: boolean; thinking: boolean };
 
+/** The owner: their name, what agents call them, what they do and their rules for every agent. */
+export type Profile = {
+  name: string;
+  callMe: string;
+  work: string;
+  focus: string[];
+  about: string;
+  timezone: string;
+  rules: string;
+  avatar: string;
+};
+
 export type HarnessAccount = { known: boolean; signedIn: boolean; plan: string };
 export type HarnessCheck = { ok: boolean; problem: string; setup: HarnessSetup; account: HarnessAccount };
 
@@ -201,4 +213,6 @@ export type AgentStoreState = {
   setup?: HarnessSetup | null;
   /** How agents answer, once read. */
   answers?: AnswerStyle | null;
+  /** The owner's profile (told to every agent), once read. */
+  profile?: Profile | null;
 };

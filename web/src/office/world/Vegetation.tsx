@@ -18,6 +18,7 @@ import {
 } from "three";
 import { mergeGeometries, mergeVertices } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { nearLot } from "./city";
+import { nearHelipad } from "./helipadSite";
 import { buildChunks } from "./cull/chunks";
 import { type CullModelBuild, CullModelView } from "./cull/CullModelView";
 import { type LodBands, NEAR_ZONE } from "./cull/lodSelect";
@@ -143,6 +144,8 @@ function placeVegetation(): Record<Species, Instance[][]> {
     const density = 0.02 + smoothstep(0.0, 0.4, forest) * 0.08 + (road < ROAD_WIDTH / 2 + 10 ? 0.08 : 0);
     if (p < density) add("bush", x, z, 0.9 + r() * 0.5, 0.1);
   }
+  // Clear of the helipad and its path, after the draw (the rest keep their seeded places).
+  for (const sp of Object.keys(out) as Species[]) out[sp] = out[sp].map((list) => list.filter((it) => !nearHelipad(it.x, it.z, 1)));
   return out;
 }
 

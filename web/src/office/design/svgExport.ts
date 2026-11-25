@@ -391,7 +391,7 @@ function cased(s: string, c: TextNode["case"]) {
 function textSvg(ctx: Ctx, n: TextNode, w: number, h: number, common: string): string {
   const el = ctx.ctl.elements.get(n.id);
   const lines = el ? measureTextLines(el, w, h) : [{ text: n.text, x: 0, top: 0, height: n.size * 1.19 }];
-  const fill = n.fills.find((p) => p.visible && p.type === "solid");
+  const fill = [...n.fills].reverse().find((p) => p.visible && p.type === "solid");
   const c = fill && fill.type === "solid" ? colorParts(fill.color, fill.opacity) : { color: "#000000", opacity: 1 };
   const family = fontCss(n.font).split(",")[0].replace(/"/g, "").trim();
   const fam = family.startsWith("-apple-system") || family.startsWith("ui-") ? n.font : family;

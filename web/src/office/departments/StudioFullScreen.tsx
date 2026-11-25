@@ -10,7 +10,7 @@ import { useTheme } from "../interior/themeStore";
 import { departmentStore, useDepartments } from "./departmentStore";
 import { kindOf, waitingCount } from "./departmentState";
 import { deptUi, useDeptUi } from "./deptUi";
-import { StudioKeys, StudioViews } from "./editors/StudioViews";
+import { makesDesigns, makesMedia, StudioKeys, StudioViews } from "./editors/StudioViews";
 import { useTeams } from "../teams/teamsStore";
 import "../hub/hub.css";
 import "../ui/puffy.css";
@@ -42,16 +42,42 @@ export function StudioFullScreen() {
 
   if (!dept || !kind) return null;
   const waiting = waitingCount(data, dept.id);
+  const sub = `${team ? `The team's canvas in the ${dept.name}` : `${kind.residents.length} ${kind.residents[0]?.title.toLowerCase() ?? "maker"}s, each on their own jobs`}${waiting ? ` · ${waiting} waiting for you` : ""}`;
+  // The studios' own views (the UI Studio's designs, the Media Studio's dashboard and editors) bring
+  // their own header (the studio in their sidebar, the way back beside the search) and key hints, so
+  // they fill the whole window.
+  const designs = makesDesigns(kind.workKinds);
+  if (designs || makesMedia(kind.workKinds))
+    return (
+      <div className="hub-root dpt-full-root" data-theme={theme}>
+        <section className={`pf hub-screen dpt-layer dpt-full ${designs ? "is-designs" : "is-media"}`} ref={root} tabIndex={-1} aria-label={`${dept.name}, full screen`} data-accent={kind.look.accent}>
+          <StudioViews
+            dept={dept}
+            teamId={team ? team.id : null}
+            heading={{
+              title: team ? team.name : dept.name,
+              sub: team ? `The team's ${designs ? "designs" : "videos and posters"} in the ${dept.name}` : `${kind.residents.length} ${designs ? "product designers" : "media makers"}`,
+            }}
+            onLeave={() => deptUi.closeFullScreen()}
+          />
+          {notice && (
+            <div className="dpt-notice" role="alert">
+              {notice}
+              <button type="button" className="dpt-link" tabIndex={-1} onClick={() => departmentStore.clearNotice()}>
+                OK
+              </button>
+            </div>
+          )}
+        </section>
+      </div>
+    );
   return (
     <div className="hub-root dpt-full-root" data-theme={theme}>
       <section className="pf hub-screen dpt-layer dpt-full" ref={root} tabIndex={-1} aria-label={`${dept.name}, full screen`} data-accent={kind.look.accent}>
         <header className="dpt-head">
           <div className="dpt-title">
             <h2 className="pf-title">{team ? team.name : dept.name}</h2>
-            <p className="dpt-sub">
-              {team ? `The team's canvas in the ${dept.name}` : `${kind.residents.length} ${kind.residents[0]?.title.toLowerCase() ?? "maker"}s, each on their own jobs`}
-              {waiting ? ` · ${waiting} waiting for you` : ""}
-            </p>
+            <p className="dpt-sub">{sub}</p>
           </div>
           <nav className="dpt-switch-bar" aria-label="Full screen">
             <button type="button" tabIndex={-1} className="dpt-link dpt-back" onClick={() => deptUi.closeFullScreen()}>

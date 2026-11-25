@@ -7,7 +7,7 @@ import { useProgress } from "@react-three/drei";
 import { useEffect, useRef, useState } from "react";
 import { useAgentStore } from "../agents/agentStore";
 import { useAvailability } from "../explore/mode";
-import { Onboarding } from "../harness/Onboarding";
+import { Onboarding } from "../onboarding/Onboarding";
 import { introFade } from "./fade";
 import { introStore, useIntro, useIntroSetup, useIntroWarm } from "./introStore";
 import "./intro.css";

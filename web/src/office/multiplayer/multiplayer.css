@@ -16,6 +16,15 @@
   user-select: none;
   -webkit-user-select: none;
 }
+.person-tag-owner {
+  margin-left: 1px;
+  padding: 2px 6px;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--polly-purple) 12%, transparent);
+  color: var(--polly-purple);
+  font-size: 10px;
+  font-weight: 700;
+}
 .person-tag-dot {
   width: 8px;
   height: 8px;
@@ -50,18 +59,73 @@
 }
 .mp-people {
   display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin: 4px 0 12px;
+  flex-direction: column;
+  gap: 4px;
+  margin: 12px 0;
   padding: 0;
   list-style: none;
 }
-.mp-people li {
-  padding: 4px 10px;
-  border-radius: 999px;
+.mp-person {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 34px;
+  padding: 0 6px 0 12px;
+  border-radius: 10px;
   background: var(--pf-card-2);
   font-size: 13px;
   font-weight: 600;
+}
+.mp-person-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* The office owner: a quiet word, the same in the list and over their head. */
+.mp-owner-tag {
+  flex: none;
+  padding: 2px 7px;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--polly-purple) 12%, transparent);
+  color: var(--polly-purple);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+}
+.mp-person-remove {
+  margin-left: auto;
+  padding: 5px 10px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--pf-muted);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+.mp-person-remove:hover {
+  background: var(--pf-card);
+  color: var(--pf-ink);
+}
+.mp-person-remove[data-armed] {
+  background: color-mix(in srgb, var(--pf-bad) 12%, transparent);
+  color: color-mix(in srgb, var(--pf-bad) 85%, var(--pf-ink));
+}
+.mp-confirm {
+  margin: 4px 0 8px;
+  padding: 12px;
+  border-radius: 12px;
+  background: var(--pf-card-2);
+}
+.mp-confirm p {
+  margin: 0 0 10px;
+  font-size: 13px;
+}
+.mp-section .mp-note {
+  font-size: 13px;
+  color: var(--pf-muted);
+  cursor: default;
 }
 .mp-section .mp-small {
   margin-top: 12px;

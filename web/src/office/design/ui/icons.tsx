@@ -162,7 +162,118 @@ const P: Record<string, ReactNode> = {
   design: <path d="M4 4h7v7H4zM13 4h7v4h-7zM13 10h7v10h-7zM4 13h7v7H4z" />,
   zoomIn: <path d="M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM20 20l-4-4M11 8v6M8 11h6" />,
   zoomOut: <path d="M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM20 20l-4-4M8 11h6" />,
+  // Menus: edit, arrange, export formats, devices, zoom.
+  paste: (
+    <>
+      <path d="M9 4.5H7A1.5 1.5 0 0 0 5.5 6v13A1.5 1.5 0 0 0 7 20.5h10a1.5 1.5 0 0 0 1.5-1.5V6A1.5 1.5 0 0 0 17 4.5h-2" />
+      <rect x="9" y="3" width="6" height="3.5" rx="1" />
+    </>
+  ),
+  pasteHere: <path d="M4 4l6.5 16 2.2-6.8L19.5 11 4 4ZM15 15l5 5" />,
+  duplicate: (
+    <>
+      <rect x="8" y="8" width="12" height="12" rx="2" />
+      <path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2M14 11v6M11 14h6" />
+    </>
+  ),
+  ungroup: (
+    <>
+      <rect x="3.5" y="3.5" width="9" height="9" rx="1.5" />
+      <rect x="11.5" y="11.5" width="9" height="9" rx="1.5" strokeDasharray="3 2.4" />
+    </>
+  ),
+  frameSelection: (
+    <>
+      <path d="M7 3v4M17 3v4M7 17v4M17 17v4M3 7h4M17 7h4M3 17h4M17 17h4" />
+      <rect x="9.5" y="9.5" width="5" height="5" rx="1" />
+    </>
+  ),
+  toFront: (
+    <>
+      <rect x="9" y="9" width="11" height="11" rx="1.5" fill="currentColor" fillOpacity="0.18" />
+      <path d="M15 4H5.5A1.5 1.5 0 0 0 4 5.5V15" />
+    </>
+  ),
+  forward: (
+    <>
+      <rect x="7" y="9" width="12" height="11" rx="1.5" />
+      <path d="M12 15V3.5M8.5 7 12 3.5 15.5 7" />
+    </>
+  ),
+  backward: (
+    <>
+      <rect x="7" y="4" width="12" height="11" rx="1.5" />
+      <path d="M12 9v11.5M8.5 17l3.5 3.5 3.5-3.5" />
+    </>
+  ),
+  toBack: (
+    <>
+      <rect x="4" y="4" width="11" height="11" rx="1.5" fill="currentColor" fillOpacity="0.18" />
+      <path d="M9 20h9.5a1.5 1.5 0 0 0 1.5-1.5V9" />
+    </>
+  ),
+  pdf: (
+    <>
+      <path d="M6 3h8l4 4v14H6zM14 3v4h4" />
+      <path d="M9 13h6M9 16.5h4" />
+    </>
+  ),
+  code: <path d="m8.5 8-4 4 4 4M15.5 8l4 4-4 4M13.5 5.5l-3 13" />,
+  braces: <path d="M8.5 4C6.5 4 6 5 6 6.5V10c0 1-.7 2-2 2 1.3 0 2 1 2 2v3.5C6 19 6.5 20 8.5 20M15.5 4c2 0 2.5 1 2.5 2.5V10c0 1 .7 2 2 2-1.3 0-2 1-2 2v3.5c0 1.5-.5 2.5-2.5 2.5" />,
+  phone: (
+    <>
+      <rect x="7" y="3" width="10" height="18" rx="2.5" />
+      <path d="M11 18h2" />
+    </>
+  ),
+  tablet: (
+    <>
+      <rect x="4.5" y="3" width="15" height="18" rx="2.5" />
+      <path d="M11 18h2" />
+    </>
+  ),
+  desktop: (
+    <>
+      <rect x="3" y="4" width="18" height="12.5" rx="2" />
+      <path d="M9 20.5h6M12 16.5v4" />
+    </>
+  ),
+  actualSize: (
+    <>
+      <rect x="3.5" y="5" width="17" height="14" rx="2" />
+      <path d="M8 10l1.5-1v6M14.5 10l1.5-1v6M12 10.5v.01M12 13.5v.01" />
+    </>
+  ),
+  fitSelection: (
+    <>
+      <path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5" />
+      <rect x="8.5" y="8.5" width="7" height="7" rx="1" strokeDasharray="2.4 2" />
+    </>
+  ),
+  version: <path d="M12 7v5l3 2M4.5 12a7.5 7.5 0 1 0 2.2-5.3M4 4v4h4" />,
+  files: (
+    <>
+      <path d="M8 3h7l4 4v11H8zM15 3v4h4" />
+      <path d="M5 7v13.5h10" />
+    </>
+  ),
+  edit: <path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16v4ZM13.5 6.5l4 4" />,
+  refresh: <path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7" />,
+  split: <path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z" />,
 };
+
+/** The Figma mark in its five brand colours, drawn square so it sits in line with the icons. */
+export function FigmaLogo({ size = 16, className }: { size?: number; className?: string }) {
+  return (
+    <svg className={className ? `de-ico de-figma ${className}` : "de-ico de-figma"} width={size} height={size} viewBox="-11 -1.5 60 60" aria-hidden>
+      <path fill="#0acf83" d="M9.5 57A9.5 9.5 0 0 0 19 47.5V38H9.5a9.5 9.5 0 0 0 0 19Z" />
+      <path fill="#a259ff" d="M0 28.5A9.5 9.5 0 0 1 9.5 19H19v19H9.5A9.5 9.5 0 0 1 0 28.5Z" />
+      <path fill="#f24e1e" d="M0 9.5A9.5 9.5 0 0 1 9.5 0H19v19H9.5A9.5 9.5 0 0 1 0 9.5Z" />
+      <path fill="#ff7262" d="M19 0h9.5a9.5 9.5 0 0 1 0 19H19V0Z" />
+      <path fill="#1abcfe" d="M38 28.5a9.5 9.5 0 1 1-19 0 9.5 9.5 0 0 1 19 0Z" />
+    </svg>
+  );
+}
 
 export type IconName = keyof typeof P;
 
@@ -174,12 +285,17 @@ export function Icon({ name, size = 16, className }: { name: string; size?: numb
   );
 }
 
-/** The icon for a layer type. */
 /** A layer's icon: its type, and an auto-layout frame's direction. */
 export function layerIcon(n: { type: string; layout?: { mode: string } }): string {
   if (n.type === "frame" && n.layout?.mode === "row") return "row";
   if (n.type === "frame" && n.layout?.mode === "column") return "column";
   return TYPE_ICON[n.type] ?? "rect";
+}
+
+/** A layer's colour family in the tree: frames, groups, shapes, text and pictures each get a muted hue. */
+export function layerKind(n: { type: string }): "frame" | "group" | "shape" | "text" | "image" {
+  if (n.type === "frame" || n.type === "group" || n.type === "text" || n.type === "image") return n.type;
+  return "shape";
 }
 
 export const TYPE_ICON: Record<string, string> = {

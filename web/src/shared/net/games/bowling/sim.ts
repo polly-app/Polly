@@ -65,6 +65,12 @@ const E_WALL = 0.35;
 /** Sideways pull at full hook, m/s^2. */
 const HOOK = 5.2;
 const HOOK_START = 0.55;
+/**
+ * The roll was tuned on a 12 m lane. On a longer one the same aim and hook would drift farther by
+ * the pins (aim with the length, hook with its square), so both are scaled back: a throw lands
+ * where it would have, it just takes longer to get there.
+ */
+const TUNED = 12 / LANE.length;
 const HOOK_FULL = 0.85;
 const BALL_FRICTION = 0.12;
 const PIN_FRICTION = 2.6;
@@ -114,7 +120,7 @@ export function simulate(input: RollInput, standing: number, seed: number): Roll
 
   let bx = clamp(inp.stand + noiseX, -HALF + LANE.ballRadius, HALF - LANE.ballRadius);
   let by = 0;
-  const slope = inp.aim + noiseAim;
+  const slope = (inp.aim + noiseAim) * TUNED;
   const norm = Math.sqrt(1 + slope * slope);
   let bvy = inp.speed / norm;
   let bvx = (inp.speed * slope) / norm;
@@ -124,7 +130,7 @@ export function simulate(input: RollInput, standing: number, seed: number): Roll
   let inPit = false;
   let hitX: number | null = null;
   // Slower balls have longer to grip: a little more hook.
-  const hookGain = HOOK * hookScale * Math.sqrt(7 / inp.speed) * inp.curve;
+  const hookGain = HOOK * TUNED * TUNED * hookScale * Math.sqrt(7 / inp.speed) * inp.curve;
 
   const pins: Pin[] = PIN_SPOTS.map(([x, y], i) => {
     const present = (standing & (1 << i)) !== 0;

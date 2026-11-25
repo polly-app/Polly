@@ -24,6 +24,7 @@ import {
 } from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { nearLot, STREET_TREES } from "./city";
+import { nearHelipad } from "./helipadSite";
 import { singleUnits } from "./cull/chunks";
 import { type LodBands, NEAR_ZONE } from "./cull/lodSelect";
 import { type CullModelBuild, CullModelView } from "./cull/CullModelView";
@@ -121,6 +122,9 @@ function placeTrees(): Record<ModelId, Instance[]> {
     if (nearLot(x, z, MODELS[id].radius * s * 0.6)) continue;
     add(id, x, z, s);
   }
+  // Clear of the helipad and its path. Filtered after the draw, so the rest of the island's trees
+  // keep the places the seed gives them.
+  for (const id of IDS) out[id] = out[id].filter((t) => !nearHelipad(t.x, t.z, MODELS[id].radius * t.s * 0.6));
   // Street trees in the towers' planters, and the HQ plaza's trees (species and size from its layout).
   STREET_TREES.forEach((t, i) => {
     const id: ModelId = t.species ?? (["gleditsia_5", "gleditsia_1", "leafy"] as const)[i % 3];

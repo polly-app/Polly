@@ -1,12 +1,12 @@
 // The Game Room's host inside the page, for a solo office (spec game-room-play, part B): chess
-// against one of my agents, with the same shared rules and the same message shapes as the office
-// room (server/src/games.ts), so the chess code never asks where its moves go. Darts, bowling and
-// draw & guess need friends, so their messages go nowhere here.
+// against one of my agents, and darts and bowling on my own, with the same shared rules and the
+// same message shapes as the office room (server/src/games.ts), so the games never ask where their
+// moves go. Draw & guess needs friends, so its messages go nowhere here.
 //
 // Nothing is stored: a reload starts the tables over. One timer, only while a clock runs or a
 // notice shows.
 
-import { chess } from "../../shared/net/games";
+import { bowling, chess, darts } from "../../shared/net/games";
 import { type GameBoard, type GameClientMessage, type GameEvent, type GameServerMessage, type Seat, type Station, type StationView } from "../../shared/net";
 
 type ChessStation = "chess1" | "chess2";
@@ -15,6 +15,14 @@ type Live = { phase: StationView["phase"]; seats: Seat[]; opts: { clock?: boolea
 const NOTICE_MS = 4000;
 const blank = (): Live => ({ phase: "idle", seats: [], opts: {}, state: null, notice: null, noticeUntil: null, idleAfter: false });
 const isChess = (st: Station): st is ChessStation => st === "chess1" || st === "chess2";
+
+/** Darts and bowling, played alone here. */
+type SoloStation = "darts" | "bowling";
+type SoloLive = { phase: StationView["phase"]; seats: Seat[]; opts: { frames?: 5 | 10 }; state: darts.State | bowling.State | null };
+const blankSolo = (): SoloLive => ({ phase: "idle", seats: [], opts: {}, state: null });
+const isSolo = (st: Station): st is SoloStation => st === "darts" || st === "bowling";
+/** A new game's seed (the bowling roll and the darts' wobble read it). */
+const newSeed = (): number => Math.floor(Math.random() * 0x7fffffff);
 const day = (now: number) => new Date(now).toISOString().slice(0, 10);
 
 export class LocalHost {
@@ -22,8 +30,14 @@ export class LocalHost {
     ["chess1", blank()],
     ["chess2", blank()],
   ]);
+  private solo = new Map<SoloStation, SoloLive>([
+    ["darts", blankSolo()],
+    ["bowling", blankSolo()],
+  ]);
   private wins = new Map<string, number>();
   private best: GameBoard["bests"]["chessWins"] = null;
+  private bowlingHigh: GameBoard["bests"]["bowlingHigh"] = null;
+  private dartsCheckout: GameBoard["bests"]["dartsCheckout"] = null;
   private timer: ReturnType<typeof setTimeout> | null = null;
 
   constructor(
@@ -34,7 +48,12 @@ export class LocalHost {
 
   /** Handles one message as the room would. False when this host has nothing for it. */
   handle(msg: GameClientMessage): boolean {
-    if (msg.t === "g-pad-code" || msg.t === "g-aim" || !isChess(msg.st)) return false;
+    if (msg.t === "g-pad-code") return false;
+    if (isSolo(msg.st)) {
+      this.handleSolo(msg.st, msg);
+      return true;
+    }
+    if (msg.t === "g-aim" || !isChess(msg.st)) return false;
     const st = msg.st;
     const t = this.now();
     switch (msg.t) {
@@ -60,6 +79,7 @@ export class LocalHost {
   /** Sends every station again (the store was reset). */
   replay(): void {
     for (const st of this.stations.keys()) this.deliver({ t: "g-view", v: this.view(st) });
+    for (const st of this.solo.keys()) this.deliver({ t: "g-view", v: this.soloView(st) });
     this.deliver({ t: "g-board", b: this.board() });
   }
 
@@ -82,7 +102,95 @@ export class LocalHost {
     const now = [...this.stations]
       .filter(([, l]) => l.phase === "playing")
       .map(([st, l]) => ({ st: st as Station, line: `Chess: ${l.seats[0]?.name ?? "?"} vs ${l.seats[1]?.name ?? "?"}` }));
-    return { day: day(this.now()), now, bests: { chessWins: this.best, bowlingHigh: null, dartsCheckout: null, drawTop: null } };
+    for (const [st, l] of this.solo) if (l.phase === "playing") now.push({ st, line: `${st === "darts" ? "Darts" : "Bowling"}: ${l.seats[0]?.name ?? "?"}` });
+    return { day: day(this.now()), now, bests: { chessWins: this.best, bowlingHigh: this.bowlingHigh, dartsCheckout: this.dartsCheckout, drawTop: null } };
+  }
+
+  // --- darts and bowling, alone -----------------------------------------------------------------
+
+  /** For tests: a darts or bowling station as held. */
+  soloStation(st: SoloStation): SoloLive {
+    return this.solo.get(st)!;
+  }
+
+  private soloView(st: SoloStation): StationView {
+    const l = this.solo.get(st)!;
+    const game = l.state ? (st === "darts" ? darts.view(l.state as darts.State) : bowling.view(l.state as bowling.State)) : null;
+    return { st, phase: l.phase, seats: l.seats, game, notice: null, pads: [], opts: l.opts };
+  }
+
+  private soloChanged(st: SoloStation): void {
+    this.deliver({ t: "g-view", v: this.soloView(st) });
+    this.deliver({ t: "g-board", b: this.board() });
+  }
+
+  private handleSolo(st: SoloStation, msg: GameClientMessage): void {
+    const l = this.solo.get(st)!;
+    const me = this.self();
+    switch (msg.t) {
+      case "g-join": {
+        if (l.phase === "playing" || this.inGame(me.id)) return;
+        if (l.phase === "lobby" && l.seats.length) return;
+        this.leaveLobbies(me.id);
+        this.solo.set(st, { ...blankSolo(), phase: "lobby", seats: [{ kind: "person", id: me.id, name: me.name }] });
+        return this.soloChanged(st);
+      }
+      case "g-leave":
+        if (l.phase === "idle") return;
+        this.solo.set(st, blankSolo());
+        return this.soloChanged(st);
+      case "g-start": {
+        if (l.phase !== "lobby" || l.seats.length < 1) return;
+        const opts = st === "bowling" ? { frames: msg.opts?.frames === 5 ? (5 as const) : (10 as const) } : {};
+        const state = st === "darts" ? darts.init(l.seats, opts, newSeed()) : bowling.init(l.seats, opts, newSeed());
+        this.solo.set(st, { phase: "playing", seats: l.seats, opts, state });
+        return this.soloChanged(st);
+      }
+      case "g-act": {
+        if (l.phase !== "playing" || !l.state || msg.asAgent) return;
+        const r = st === "darts" ? darts.apply(l.state as darts.State, 0, msg.a as darts.Action) : bowling.apply(l.state as bowling.State, 0, msg.a as bowling.Action);
+        if (!r) return;
+        const over = st === "darts" ? (r.s as darts.State).winner !== null : (r.s as bowling.State).done;
+        this.solo.set(st, { ...l, state: r.s, phase: over ? "over" : "playing" });
+        for (const ev of r.events) this.deliver({ t: "g-event", st, ev: ev as GameEvent });
+        if (over) this.soloFinish(st);
+        return this.soloChanged(st);
+      }
+    }
+  }
+
+  private soloFinish(st: SoloStation): void {
+    const l = this.solo.get(st)!;
+    const name = l.seats[0]?.name;
+    if (!name || !l.state) return;
+    if (st === "darts") {
+      const s = l.state as darts.State;
+      if (s.winner !== null && s.best !== null && (!this.dartsCheckout || s.best > this.dartsCheckout.n)) this.dartsCheckout = { name, n: s.best };
+    } else {
+      const n = bowling.totals(l.state as bowling.State)[0] ?? 0;
+      if (n > 0 && (!this.bowlingHigh || n > this.bowlingHigh.n)) this.bowlingHigh = { name, n };
+    }
+  }
+
+  /** I am playing a game at some station. */
+  private inGame(id: string): boolean {
+    const mine = (x: { phase: StationView["phase"]; seats: Seat[] }) => x.phase === "playing" && x.seats.some((s) => s.kind === "person" && s.id === id);
+    return [...this.stations.values()].some(mine) || [...this.solo.values()].some(mine);
+  }
+
+  /** One lobby at a time: leaves every lobby I am waiting in. */
+  private leaveLobbies(id: string): void {
+    const waiting = (x: { phase: StationView["phase"]; seats: Seat[] }) => x.phase === "lobby" && x.seats.some((s) => s.kind === "person" && s.id === id);
+    for (const [st, x] of this.stations)
+      if (waiting(x)) {
+        this.stations.set(st, blank());
+        this.changed(st);
+      }
+    for (const [st, x] of this.solo)
+      if (waiting(x)) {
+        this.solo.set(st, blankSolo());
+        this.soloChanged(st);
+      }
   }
 
   private changed(st: ChessStation): void {
@@ -98,15 +206,9 @@ export class LocalHost {
   private join(st: ChessStation): void {
     const l = this.stations.get(st)!;
     const me = this.self();
-    if (l.phase === "playing" || [...this.stations.values()].some((x) => x.phase === "playing" && x.seats.some((s) => s.kind === "person" && s.id === me.id))) return;
+    if (l.phase === "playing" || this.inGame(me.id)) return;
     if (l.phase === "lobby" && l.seats.some((s) => s.kind === "person" && s.id === me.id)) return;
-    // One lobby at a time.
-    for (const [other, x] of this.stations) {
-      if (other !== st && x.phase === "lobby" && x.seats.some((s) => s.kind === "person" && s.id === me.id)) {
-        this.stations.set(other, blank());
-        this.changed(other);
-      }
-    }
+    this.leaveLobbies(me.id);
     this.stations.set(st, { ...blank(), phase: "lobby", seats: [{ kind: "person", id: me.id, name: me.name }] });
     this.changed(st);
   }

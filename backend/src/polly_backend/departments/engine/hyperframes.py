@@ -11,8 +11,7 @@ PATH) and never installs it. Every run:
 
 Commands used (HyperFrames 0.9.70): `check --json`, `snapshot --at ... --json`,
 `render -o OUT --format mp4|webm`, `tts`, `transcribe --to srt|vtt`, `audio --json`. Element
-boxes and game play-tests run in headless Chrome through `browser.mjs` with HyperFrames'
-puppeteer-core."""
+boxes are measured in headless Chrome through `browser.mjs` with HyperFrames' puppeteer-core."""
 
 import asyncio
 import contextlib
@@ -25,13 +24,16 @@ import tempfile
 from collections.abc import Callable
 from pathlib import Path
 
-from . import checks, play
-from .port import AudioFacts, Box, Cancelled, Finding, Layout, OnProgress, PlayResult
+from . import checks
+from .port import AudioFacts, Box, Cancelled, Finding, Layout, OnProgress
 from .refusal import Refusal
 
+# The headless Chrome helper that measures where elements are (`layout`).
+HELPER = Path(__file__).with_name("browser.mjs")
+
 NOT_INSTALLED = (
-    "HyperFrames is not installed on this Mac, so videos, clips, rendered posters, audio and "
-    "games cannot be made. Pictures still work. To add it: npm install -g hyperframes "
+    "HyperFrames is not installed on this Mac, so videos, clips and rendered posters "
+    "cannot be made. Pictures still work. To add it: npm install -g hyperframes "
     "(it needs Node 22 or newer, Chrome and FFmpeg)."
 )
 CHROME_PATHS = (
@@ -256,7 +258,7 @@ class HyperFrames:
                 ),
                 encoding="utf-8",
             )
-            _, text = await self._run(key, [node, str(play.HELPER), str(args_file)], folder, TOOL_SECONDS)
+            _, text = await self._run(key, [node, str(HELPER), str(args_file)], folder, TOOL_SECONDS)
         result = last_json(text)
         if not result:
             raise Refusal("engine", f"headless Chrome gave no answer ({_tail(text)})", "try again; if it keeps failing, run hyperframes doctor")
@@ -310,14 +312,6 @@ class HyperFrames:
 
     async def stills(self, folder: Path, entry: str, times: list[float], out: Path) -> list[Path]:
         out.mkdir(parents=True, exist_ok=True)
-        if not (folder / entry).read_text(errors="replace").count("data-composition-id"):
-            # A game: snapshots from a play-test that jumps to each moment.
-            steps: list[dict] = []
-            for t in times:
-                steps += [{"seek": t}, {"snap": f"at-{t:g}s".replace(".", "-")}]
-            width, height = self._size(folder, entry)
-            result = await self._browser("stills:" + folder.name, "play", folder, entry, {"width": width, "height": height, "steps": steps, "out": str(out)})
-            return [Path(p) for p in result.get("snapshots", {}).values()]
         code, text = await self._run(
             "stills:" + folder.name,
             [self._need(), "snapshot", str(folder), "--at", ",".join(f"{t:g}" for t in times), "--no-end", "--keep", "-o", str(out), "--json"],
@@ -389,15 +383,6 @@ class HyperFrames:
         fps = float(fps_match.group(1)) if fps_match else 30.0
         sound = await self.analyse_audio(file)
         return checks.file_findings(checks.freezes(text), checks.flash_times(luma, fps), sound.lufs, expects_sound=False)
-
-    async def play_test(self, key: str, folder: Path, entry: str, steps: list[dict], out: Path) -> PlayResult:
-        width, height = self._size(folder, entry)
-        result = await self._browser(key, "play", folder, entry, {"width": width, "height": height, "steps": steps, "out": str(out)})
-        return PlayResult(
-            snapshots={k: Path(v) for k, v in (result.get("snapshots") or {}).items()},
-            errors=[str(e) for e in result.get("errors") or []],
-            seconds=float(result.get("seconds") or 0),
-        )
 
     async def tts(self, text: str, voice: str, out: Path) -> None:
         out.parent.mkdir(parents=True, exist_ok=True)

@@ -78,7 +78,9 @@ export type SurfaceRole =
   | "ballBlue"
   | "ballLime"
   | "ballYellow"
-  | "ballLilac";
+  | "ballLilac"
+  // The Game Room's LED strips (gutter edges, kickbacks, arcade trim).
+  | "neon";
 
 export type Palette = Record<SurfaceRole, Color>;
 
@@ -162,6 +164,7 @@ export function buildPalette(theme: Theme): Palette {
       ballLime: new Color(brand.lime).multiplyScalar(0.5),
       ballYellow: pumpkin().multiplyScalar(0.8),
       ballLilac: new Color(brand.lilac).multiplyScalar(0.55),
+      neon: pumpkin(),
     };
   }
   return {
@@ -230,6 +233,7 @@ export function buildPalette(theme: Theme): Palette {
     ballLime: new Color(brand.lime),
     ballYellow: new Color(brand.yellow),
     ballLilac: new Color(brand.lilac),
+    neon: hex("#5fe3ff"), // cool cyan LED
   };
 }
 

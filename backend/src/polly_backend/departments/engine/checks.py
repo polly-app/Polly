@@ -107,12 +107,6 @@ def page(
     """Checks on the page itself: it loads nothing from the internet, its size is the format's,
     and its length fits."""
     found = network(html)
-    if kind == "game":
-        if "<canvas" not in html.lower() and "three" not in html.lower():
-            found.append(
-                Finding("no_canvas", "the game has no canvas", "draw the game on a <canvas> element")
-            )
-        return found
     top = root(html)
     if top is None:
         found.append(

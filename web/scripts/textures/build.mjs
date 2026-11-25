@@ -191,6 +191,67 @@ const generators = {
     const img = (buf, channels, size) => sharp(buf, { raw: { width: N, height: N, channels } }).resize(size, size);
     return { diff: img(diff, 3, N), nor: img(nor, 3, entry.size.nor), rough: img(rough, 1, entry.size.rough) };
   },
+  /**
+   * The Game Room's carpet: a deep slate cut pile, mottled and flecked, with a sparse confetti of
+   * small shapes in the brand's colours (rings, dots, triangles, squiggles, bars), as in any
+   * bowling alley or arcade, kept quiet. Seamless: a shape near an edge is drawn again across it.
+   */
+  async carpet(entry) {
+    const N = entry.size.diff;
+    const rand = rng(260);
+    const colours = ["#3aa6bb", "#7d66cf", "#bd5288", "#c4a64e", "#7fae55"];
+    const shapes = [];
+    for (let i = 0; i < 80; i++) {
+      const x = rand() * N;
+      const y = rand() * N;
+      const c = colours[Math.floor(rand() * colours.length)];
+      const s = N * (0.009 + rand() * 0.009);
+      const turn = rand() * 360;
+      const kind = Math.floor(rand() * 5);
+      const w = s * 0.32;
+      const shape =
+        kind === 0
+          ? `<circle r="${s * 0.6}" fill="none" stroke="${c}" stroke-width="${w}"/>`
+          : kind === 1
+            ? `<circle r="${s * 0.38}" fill="${c}"/>`
+            : kind === 2
+              ? `<path d="M 0 ${-s * 0.7} L ${s * 0.62} ${s * 0.4} L ${-s * 0.62} ${s * 0.4} Z" fill="none" stroke="${c}" stroke-width="${w}" stroke-linejoin="round"/>`
+              : kind === 3
+                ? `<path d="M ${-s} 0 q ${s * 0.5} ${-s * 0.6} ${s} 0 t ${s} 0" fill="none" stroke="${c}" stroke-width="${w}" stroke-linecap="round"/>`
+                : `<rect x="${-s * 0.7}" y="${-w / 2}" width="${s * 1.4}" height="${w}" rx="${w / 2}" fill="${c}"/>`;
+      for (const dx of [-N, 0, N]) for (const dy of [-N, 0, N]) shapes.push(`<g transform="translate(${(x + dx).toFixed(1)} ${(y + dy).toFixed(1)}) rotate(${turn.toFixed(0)})">${shape}</g>`);
+    }
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${N}" height="${N}"><rect width="${N}" height="${N}" fill="rgb(42,47,64)"/>${shapes.join("")}</svg>`;
+    const flat = await sharp(Buffer.from(svg)).removeAlpha().raw().toBuffer();
+    // Mottling: a few soft blobs of lighter and darker pile, wrapped.
+    const blobs = Array.from({ length: 40 }, () => [rand() * N, rand() * N, N * (0.04 + rand() * 0.08), (rand() - 0.5) * 0.12]);
+    const diff = Buffer.alloc(N * N * 3);
+    const nor = Buffer.alloc(N * N * 3);
+    const rough = Buffer.alloc(N * N);
+    for (let y = 0; y < N; y++)
+      for (let x = 0; x < N; x++) {
+        const i = y * N + x;
+        let m = 1;
+        for (const [bx, by, r, k] of blobs) {
+          const dx = Math.min(Math.abs(x - bx), N - Math.abs(x - bx));
+          const dy = Math.min(Math.abs(y - by), N - Math.abs(y - by));
+          const d2 = (dx * dx + dy * dy) / (r * r);
+          if (d2 < 4) m += k * Math.exp(-d2);
+        }
+        // The pile: every tuft a little lighter or darker, so the confetti reads woven in.
+        const tuft = 0.84 + rand() * 0.3;
+        for (let c = 0; c < 3; c++) diff[i * 3 + c] = Math.min(255, Math.round(flat[i * 3 + c] * m * tuft));
+        const nx = (rand() - 0.5) * 0.5;
+        const ny = (rand() - 0.5) * 0.5;
+        const len = Math.hypot(nx, ny, 1);
+        nor[i * 3] = Math.round(((nx / len) * 0.5 + 0.5) * 255);
+        nor[i * 3 + 1] = Math.round(((ny / len) * 0.5 + 0.5) * 255);
+        nor[i * 3 + 2] = Math.round(((1 / len) * 0.5 + 0.5) * 255);
+        rough[i] = 225 + Math.floor(rand() * 30);
+      }
+    const img = (buf, channels, size) => sharp(buf, { raw: { width: N, height: N, channels } }).resize(size, size);
+    return { diff: img(diff, 3, N), nor: img(nor, 3, entry.size.nor), rough: img(rough, 1, entry.size.rough) };
+  },
 };
 
 /** Writes a source image as WebP: lossless for generated normal maps, lossy (q95 normals, q92 others) otherwise. */

@@ -65,22 +65,52 @@ export type PeerState = {
 /** How a person looks: an avatar id from the character catalog. Never a URL. */
 export type Look = { avatar: string };
 
-export type Peer = { id: string; name: string; look: Look; s: PeerState | null };
+/** `owner`: joined with the office's owner key (the person who made it). */
+export type Peer = { id: string; name: string; look: Look; s: PeerState | null; owner?: true };
 
-export type ErrorCode = "full" | "no-office" | "bad-version" | "bad-hello" | "too-big" | "too-fast" | "replaced";
+export type ErrorCode =
+  | "full"
+  | "no-office"
+  | "bad-version"
+  | "bad-hello"
+  | "too-big"
+  | "too-fast"
+  | "replaced"
+  // office-owner: the owner removed this person; this link was replaced; too many new links.
+  | "removed"
+  | "moved"
+  | "link-limit";
+
+// --- office owner ---------------------------------------------------------------------------------
+// `POST /api/offices` answers an owner key next to the code. The room keeps only its SHA-256. A hello
+// carrying the key joins as the owner: tagged `owner` for everyone, and alone allowed to remove a
+// person (`remove`) or replace the invite link (`new-link`). A new link makes a fresh office with
+// the same owner key, sends everyone present `moved { code }` and closes the old office for good, so
+// whoever holds the old link (and isn't here) can't get in again.
+
+/** The owner key: 32 lower-case hex characters (16 random bytes). */
+export const OWNER_KEY = /^[0-9a-f]{32}$/;
+/** New links one office (and the offices it moved to) may make per hour. */
+export const NEW_LINKS_PER_HOUR = 5;
 
 // --- client -> server ----------------------------------------------------------------------------
-export type HelloMsg = { t: "hello"; v: number; name: string; look: Look; resume?: string };
+export type HelloMsg = { t: "hello"; v: number; name: string; look: Look; resume?: string; owner?: string };
 export type StateMsg = { t: "state"; s: PeerState };
-export type ClientMessage = HelloMsg | StateMsg | VoiceClientMessage;
+/** Owner only: take a person out of the office. */
+export type RemoveMsg = { t: "remove"; id: string };
+/** Owner only: replace the invite link (everyone here moves along). */
+export type NewLinkMsg = { t: "new-link" };
+export type ClientMessage = HelloMsg | StateMsg | RemoveMsg | NewLinkMsg | VoiceClientMessage;
 
 // --- server -> client ----------------------------------------------------------------------------
-export type WelcomeMsg = { t: "welcome"; selfId: string; resume: string; peers: Peer[]; serverTime: number };
+export type WelcomeMsg = { t: "welcome"; selfId: string; resume: string; peers: Peer[]; serverTime: number; owner?: true };
 export type JoinedMsg = { t: "joined"; peer: Peer };
 export type LeftMsg = { t: "left"; id: string };
 export type BatchMsg = { t: "batch"; serverTime: number; states: [string, PeerState][] };
 export type ErrorMsg = { t: "error"; code: ErrorCode };
-export type ServerMessage = WelcomeMsg | JoinedMsg | LeftMsg | BatchMsg | ErrorMsg | VoiceServerMessage;
+/** The office got a new invite code; everyone present rejoins there (the old one is closed). */
+export type MovedMsg = { t: "moved"; code: string };
+export type ServerMessage = WelcomeMsg | JoinedMsg | LeftMsg | BatchMsg | ErrorMsg | MovedMsg | VoiceServerMessage;
 
 /** WebSocket close codes the server uses (4000-4999 is the application range). */
 export const CLOSE = {
@@ -93,10 +123,19 @@ export const CLOSE = {
   tooFast: 4006,
   badHello: 4007,
   silent: 4008,
+  removed: 4009,
+  moved: 4011,
 } as const;
 
 /** Codes after which the client must not reconnect on its own. */
-export const FINAL_CLOSES: ReadonlySet<number> = new Set([CLOSE.replaced, CLOSE.badVersion, CLOSE.full, CLOSE.noOffice]);
+export const FINAL_CLOSES: ReadonlySet<number> = new Set([
+  CLOSE.replaced,
+  CLOSE.badVersion,
+  CLOSE.full,
+  CLOSE.noOffice,
+  CLOSE.removed,
+  CLOSE.moved,
+]);
 
 export const ISLAND: Space = { k: "island" };
 

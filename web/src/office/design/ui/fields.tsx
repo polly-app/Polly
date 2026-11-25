@@ -31,6 +31,7 @@ export function NumberField({
   title,
   disabled,
   wide,
+  scrubbable = true,
 }: {
   label?: ReactNode;
   value: number | null;
@@ -43,14 +44,24 @@ export function NumberField({
   title?: string;
   disabled?: boolean;
   wide?: boolean;
+  /** Drag the label to change the value (off for a relative field, where it would compound). */
+  scrubbable?: boolean;
 }) {
-  const [draft, setDraft] = useState<string | null>(null);
+  const [draft, setDraftState] = useState<string | null>(null);
+  // The draft as typed, read by commit: Enter commits and then blurs, and the blur must not
+  // commit the same text again (a relative field, such as Scale, would apply it twice).
+  const typed = useRef<string | null>(null);
+  const setDraft = (v: string | null) => {
+    typed.current = v;
+    setDraftState(v);
+  };
   const scrub = useRef<{ x: number; v: number } | null>(null);
   const clamp = (v: number) => Math.min(max, Math.max(min, v));
   const text = draft ?? (value === null ? "" : show(value, decimals));
   const commit = () => {
-    if (draft === null) return;
-    const v = parseNumber(draft);
+    const t = typed.current;
+    if (t === null) return;
+    const v = parseNumber(t);
     setDraft(null);
     if (v !== null && v !== value) onChange(clamp(v));
   };
@@ -60,7 +71,7 @@ export function NumberField({
         <span
           className="de-num-label"
           onPointerDown={(e) => {
-            if (disabled || value === null) return;
+            if (disabled || value === null || !scrubbable) return;
             e.preventDefault();
             (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
             scrub.current = { x: e.clientX, v: value };

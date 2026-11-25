@@ -5,7 +5,7 @@ told to refuse.
 Its quick check reads a layout dump from `layout.json` in the composition's folder when there
 is one (the same shape `checks.layout` takes), so tests can make text overflow or contrast fail.
 `refuse[stage] = Finding(...)` makes the next call at that stage ("check", "render",
-"file_checks", "play", "tts") find it once."""
+"file_checks", "tts") find it once."""
 
 import asyncio
 import json
@@ -15,7 +15,7 @@ from pathlib import Path
 
 from .. import fake_images
 from . import checks
-from .port import AudioFacts, Box, Cancelled, Finding, Layout, OnProgress, PlayResult
+from .port import AudioFacts, Box, Cancelled, Finding, Layout, OnProgress
 from .refusal import Refusal
 
 # Seconds between progress steps of a render. Tests set 0.
@@ -121,20 +121,6 @@ class FakeEngine:
         self.calls.append("file_checks")
         finding = self.refuse.pop("file_checks", None)
         return [finding] if finding else []
-
-    async def play_test(self, key: str, folder: Path, entry: str, steps: list[dict], out: Path) -> PlayResult:
-        self.calls.append("play")
-        result = PlayResult()
-        finding = self.refuse.pop("play", None)
-        if finding is not None:
-            result.errors.append(finding.why)
-        out.mkdir(parents=True, exist_ok=True)
-        for step in steps:
-            if "snap" in step:
-                path = out / f"{step['snap']}.png"
-                path.write_bytes(fake_images.draw(f"{folder.name}-{step['snap']}", 0, size=48))
-                result.snapshots[step["snap"]] = path
-        return result
 
     async def tts(self, text: str, voice: str, out: Path) -> None:
         self.calls.append("tts")

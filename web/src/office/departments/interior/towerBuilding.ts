@@ -35,8 +35,9 @@ export function interiorLook(kind: Pick<DepartmentKind, "id" | "look">): Interio
   const palette = colours(spec.palette);
   const halloween = colours(spec.halloween);
   // The key names the look in every cache: the kind and what it sets, so a changed config is a new look.
-  const key = `${kind.id}:${JSON.stringify([palette, halloween, furniture])}`;
-  return { key, palette, halloween, furniture };
+  const wall = kind.look.wall === "designs" ? "designs" : "media";
+  const key = `${kind.id}:${JSON.stringify([palette, halloween, furniture, wall])}`;
+  return { key, palette, halloween, furniture, wall };
 }
 
 const cache = new Map<string, Building | null>();

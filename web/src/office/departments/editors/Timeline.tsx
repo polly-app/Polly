@@ -1,7 +1,8 @@
-// The Video editor's timeline, full width under the preview: the scenes (from the render report),
-// one track per layer of the composition's elements, the picture (a strip of frames), the sound
-// (its waveform), and on the ruler the notes (numbered markers, a band for a stretch) and the
-// engine's check findings. Click or drag to move the playhead; zoom to see more of each second.
+// The Video editor's timeline, full width under the preview: the scenes (from the render report)
+// with the frames of each, one track per layer of the composition's elements (named and coloured by
+// what they hold: words, images, footage, sound), the video's sound as a waveform, and on the ruler
+// the comments (numbered markers, a band for a stretch) and the engine's check findings. Click or
+// drag to move the playhead; zoom to see more of each second.
 //
 // Nothing here changes the video itself. Dragging on the ruler marks a stretch for a note;
 // dragging a clip moves it (or, by its ends, trims it), and the selected clip's bar offers Note,
@@ -16,7 +17,7 @@ import { clock } from "../work";
 import { Icon, type IconName } from "./icons";
 import { type Clip, editedClip, markers, orderNotes, snapTime, type Track } from "./notes";
 
-const FRAMES = 12;
+const FRAMES = 24;
 
 /** A strip of frames across the video, made once per file (the demo draws them; a real file is
  * seeked in a hidden player and drawn small). */
@@ -62,7 +63,33 @@ function useFilmstrip(url: string | null, duration: number): string[] {
   return frames;
 }
 
-const TAG_ICON: Record<string, IconName> = { video: "film", audio: "volume", img: "poster", picture: "poster", canvas: "poster", svg: "poster" };
+const TAG_ICON: Record<string, IconName> = { video: "film", audio: "volume", img: "image", picture: "image", canvas: "image", svg: "image" };
+
+/** What an element is, for its clip's colour and its track's name. */
+export type ClipKind = "text" | "image" | "footage" | "sound";
+export const clipKind = (tag: string): ClipKind => (tag === "video" ? "footage" : tag === "audio" ? "sound" : /^(img|picture|canvas|svg|image)$/.test(tag) ? "image" : "text");
+const KIND_WORD: Record<ClipKind, string> = { text: "Text", image: "Images", footage: "Footage", sound: "Sound" };
+const KIND_ICON: Record<ClipKind, IconName> = { text: "text", image: "image", footage: "film", sound: "volume" };
+
+/** A track's name: what all its clips are ("Text", "Images"), else "Layer n". */
+function trackName(t: Track, i: number, all: Track[]): { word: string; icon: IconName } {
+  const kinds = new Set(t.clips.map((c) => clipKind(c.tag)));
+  if (kinds.size !== 1) return { word: `Layer ${i + 1}`, icon: "layers" };
+  const kind = [...kinds][0];
+  const same = all.filter((o) => o.clips.length && o.clips.every((c) => clipKind(c.tag) === kind));
+  return { word: same.length > 1 ? `${KIND_WORD[kind]} ${same.indexOf(t) + 1}` : KIND_WORD[kind], icon: KIND_ICON[kind] };
+}
+
+/** Soft made-up peaks for the demo's drawn video, which has no real sound. */
+function demoPeaks(seed: string, n = 400): number[] {
+  let h = 0;
+  for (let i = 0; i < seed.length; i++) h = (h * 31 + seed.charCodeAt(i)) >>> 0;
+  return Array.from({ length: n }, (_, i) => {
+    const beat = 0.55 + 0.45 * Math.abs(Math.sin((i / n) * Math.PI * 16 + (h % 7)));
+    const noise = 0.5 + 0.5 * Math.abs(Math.sin(i * 12.9898 + h) * 43758.5453 % 1);
+    return Math.min(1, 0.18 + 0.6 * beat * noise) * Math.min(1, i / 12, (n - i) / 18);
+  });
+}
 const SPEEDS = [0.5, 0.75, 1.25, 1.5, 2];
 const VOLUMES = [0, 0.25, 0.5, 0.75, 1.5];
 /** How close (px) a dragged edge comes to a target before it snaps. */
@@ -101,7 +128,9 @@ export function Timeline(props: {
   /** The stretch of the note being written, drawn on the ruler. */
   pendingRange?: { from: number; to: number } | null;
 }) {
-  const { duration, time, report, peaks, notes } = props;
+  const { duration, time, report, notes } = props;
+  const demo = !!props.url && props.url.startsWith("demo-");
+  const peaks = props.peaks ?? (demo && report?.elements?.some((e) => e.tag === "audio") ? demoPeaks(props.item.id) : null);
   const tracks = props.tracks ?? [];
   const edits = props.edits ?? [];
   const [zoom, setZoom] = useState(1);
@@ -125,7 +154,11 @@ export function Timeline(props: {
   const clips = tracks.flatMap((t) => t.clips);
   const picked = clips.find((c) => c.id === props.picked) ?? null;
   const checks = (report?.checks ?? []).filter((c) => c.at != null && c.severity !== "info");
-  const rows = ["22px", "30px", ...tracks.map(() => "28px"), "40px", "30px"].join(" ");
+  const rows = ["24px", "52px", ...tracks.map(() => "30px"), "36px"].join(" ");
+  const framesIn = (from: number, to: number) => frames.filter((_, i) => {
+    const t = ((i + 0.5) / FRAMES) * duration;
+    return t >= from && t < to;
+  });
 
   useEffect(() => setMenu(null), [props.picked]);
   // Keep the playhead in view while zoomed.
@@ -244,10 +277,12 @@ export function Timeline(props: {
             </button>
           </span>
         ) : (
-          <span className="med-quiet">
-            {scenes.length} {scenes.length === 1 ? "scene" : "scenes"} · {clock(duration)}
-            {notes.length > 0 && ` · ${notes.length} ${notes.length === 1 ? "note" : "notes"}`}
-            {props.canNote && " · drag on the ruler to mark a stretch, drag a clip to move or trim it"}
+          <span className="mse-tl-hint">
+            <b>
+              {scenes.length} {scenes.length === 1 ? "scene" : "scenes"} · {clock(duration)}
+            </b>
+            {notes.length > 0 && <span> · {notes.length} {notes.length === 1 ? "comment" : "comments"}</span>}
+            {props.canNote && <span className="mse-tl-how"> · Drag across the ruler to talk about a stretch, drag a clip to move or trim it</span>}
           </span>
         )}
         <span className="med-spacer" />
@@ -258,27 +293,29 @@ export function Timeline(props: {
         <button type="button" tabIndex={-1} className="med-iconbtn" aria-label="Zoom in" onClick={() => setZoom((z) => Math.min(6, z * 1.5))} disabled={zoom >= 6}>
           <Icon name="zoomIn" />
         </button>
+        <button type="button" tabIndex={-1} className="mse-tl-fit" onClick={() => setZoom(1)} disabled={zoom === 1} title="Fit the whole video">
+          {zoom === 1 ? "Fit" : `${Math.round(zoom * 100)}%`}
+        </button>
       </header>
       <div className="med-tl-body">
         <div className="med-tl-names" style={{ gridTemplateRows: rows }}>
           <div className="med-tl-name is-ruler" />
-          <div className="med-tl-name">
+          <div className="med-tl-name is-scenes">
             <Icon name="scene" />
             <span>Scenes</span>
           </div>
-          {tracks.map((t, i) => (
-            <div key={t.track} className="med-tl-name is-track">
-              <Icon name={TAG_ICON[t.clips[0]?.tag ?? ""] ?? "layers"} />
-              <span>Track {i + 1}</span>
-            </div>
-          ))}
-          <div className="med-tl-name">
-            <Icon name="film" />
-            <span>Picture</span>
-          </div>
-          <div className="med-tl-name">
+          {tracks.map((t, i) => {
+            const name = trackName(t, i, tracks);
+            return (
+              <div key={t.track} className="med-tl-name is-track" data-kind={clipKind(t.clips[0]?.tag ?? "")}>
+                <Icon name={name.icon} />
+                <span>{name.word}</span>
+              </div>
+            );
+          })}
+          <div className="med-tl-name is-sound">
             <Icon name="volume" />
-            <span>Sound</span>
+            <span>Mix</span>
           </div>
         </div>
         <div className="med-tl-scroll">
@@ -357,9 +394,16 @@ export function Timeline(props: {
             </div>
             <div className="med-tl-lane is-scenes">
               {scenes.map((s, i) => (
-                <span key={`${s.from}-${i}`} className="med-tl-clip" data-on={time >= s.from && time < s.to ? true : undefined} style={{ left: pct(s.from), width: pct(s.to - s.from) }} title={`${s.title}, ${clock(s.from)} to ${clock(s.to)}`}>
-                  <Icon name="scene" size={14} />
-                  <span>{s.title}</span>
+                <span key={`${s.from}-${i}`} className="med-tl-clip mse-scene" data-on={time >= s.from && time < s.to ? true : undefined} style={{ left: pct(s.from), width: pct(s.to - s.from) }} title={`${s.title}, ${clock(s.from)} to ${clock(s.to)}`}>
+                  <span className="mse-scene-name">
+                    <b>{String(i + 1).padStart(2, "0")}</b>
+                    {s.title}
+                  </span>
+                  <span className="mse-scene-frames" aria-hidden>
+                    {framesIn(s.from, s.to).map((f, k) => (
+                      <img key={k} src={f} alt="" draggable={false} />
+                    ))}
+                  </span>
                 </span>
               ))}
             </div>
@@ -374,6 +418,7 @@ export function Timeline(props: {
                       {changed && <span className="med-tl-was" style={{ left: pct(clip.from), width: pct(clip.to - clip.from) }} aria-hidden />}
                       <span
                         className="med-tl-el"
+                        data-kind={clipKind(clip.tag)}
                         data-picked={props.picked === clip.id || undefined}
                         data-edited={changed || shown.badge || shown.cuts.length ? true : undefined}
                         data-deleted={shown.deleted || undefined}
@@ -399,13 +444,6 @@ export function Timeline(props: {
                 })}
               </div>
             ))}
-            <div className="med-tl-lane is-picture">
-              <span className="med-tl-strip">
-                {frames.map((f, i) => (
-                  <img key={i} src={f} alt="" draggable={false} />
-                ))}
-              </span>
-            </div>
             <div className="med-tl-lane is-sound">
               {peaks ? (
                 <span className="med-tl-audio">

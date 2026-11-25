@@ -201,20 +201,44 @@
 }
 
 /* --- Sections and cards -------------------------------------------------------------------- */
+.mk-section {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.mk-section + .mk-section {
+  margin-top: 10px;
+  padding-top: 22px;
+  box-shadow: inset 0 1px 0 var(--pf-line);
+}
 .mk-section-head {
   display: flex;
-  align-items: baseline;
-  gap: 12px;
-  margin: 6px 0 10px;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+}
+.mk-section-text {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
 }
 .mk-section-head h2 {
   margin: 0;
-  font: 700 16px/1.2 var(--pf-display);
+  color: var(--pf-ink);
+  font: 700 20px/1.15 var(--pf-display);
+  letter-spacing: -0.01em;
 }
 .mk-section-head p {
   margin: 0;
   color: var(--pf-muted);
-  font: 400 12.5px/1.3 var(--pf-font);
+  font: 400 13px/1.4 var(--pf-font);
+}
+.mk-section-count {
+  flex: none;
+  color: var(--pf-faint);
+  font: 500 12.5px/1.4 var(--pf-font);
+  font-variant-numeric: tabular-nums;
 }
 .mk-grid {
   display: grid;
@@ -377,7 +401,8 @@
   font: 600 15px/1.3 var(--pf-display);
 }
 
-/* --- The hire sheet ------------------------------------------------------------------------ */
+/* --- The hire sheet: a read-only preview ------------------------------------------------------
+   Hairlines use --hub-edge: the tablet makes --pf-line transparent. */
 .mk-sheet-wrap {
   position: absolute;
   inset: 0;
@@ -385,18 +410,20 @@
   display: grid;
   place-items: center;
   padding: 28px;
-  background: rgb(23 21 31 / 0.28);
-  backdrop-filter: blur(3px);
+  background: rgb(23 21 31 / 0.32);
+  backdrop-filter: blur(4px);
   animation: mk-fade 0.16s var(--pf-ease);
 }
 .mk-sheet {
+  --mk-pad: 36px;
+  --mk-edge: var(--hub-edge, rgb(23 21 31 / 0.1));
   display: grid;
-  grid-template-columns: 320px minmax(0, 1fr);
-  width: min(960px, 100%);
-  height: min(680px, 100%);
-  border-radius: 20px;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  width: min(940px, 100%);
+  height: min(780px, 100%);
+  border-radius: 24px;
   background: var(--pf-card);
-  box-shadow: 0 0 0 1px var(--pf-line), 0 30px 80px -30px rgb(16 14 30 / 0.55);
+  box-shadow: 0 0 0 1px rgb(16 14 30 / 0.06), 0 40px 90px -30px rgb(16 14 30 / 0.5);
   overflow: hidden;
   animation: mk-rise 0.22s var(--pf-ease);
 }
@@ -411,226 +438,133 @@
     transform: translateY(10px) scale(0.985);
   }
 }
-.mk-sheet-card {
-  display: flex;
-  flex-direction: column;
-  min-height: 0;
-  overflow: auto;
-  border-right: 1px solid var(--pf-line);
-  background: color-mix(in srgb, var(--pf-card-2) 55%, var(--pf-card));
+
+/* The cover: banner, the face over its edge, name and Hire on one line, then what it does. */
+.mk-hire-hero {
+  display: grid;
+  padding-bottom: 22px;
+  box-shadow: inset 0 -1px 0 var(--mk-edge);
 }
-.mk-sheet-banner {
+.mk-hire-banner {
   position: relative;
-  flex: none;
-  height: 120px;
+  height: 104px;
 }
-.mk-sheet-banner .ag-banner {
+.mk-hire-banner .ag-banner {
   position: absolute;
   inset: 0;
 }
 .mk-x {
   position: absolute;
-  top: 12px;
-  left: 12px;
+  top: 14px;
+  right: 14px;
   display: grid;
   place-items: center;
-  width: 30px;
-  height: 30px;
+  width: 32px;
+  height: 32px;
   border: 0;
-  border-radius: 9px;
-  background: rgb(255 255 255 / 0.88);
+  border-radius: 10px;
+  background: rgb(255 255 255 / 0.86);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
   color: var(--pf-ink);
   box-shadow: 0 1px 2px rgb(16 14 30 / 0.14);
   cursor: pointer;
 }
-.mk-sheet-who {
+.mk-x:hover {
+  background: #fff;
+}
+.mk-hire-id {
   display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 8px;
-  padding: 0 22px 18px;
-  margin-top: -54px;
+  align-items: flex-end;
+  gap: 20px;
+  margin-top: -40px;
+  padding: 0 var(--mk-pad);
 }
-.mk-face-btn {
-  position: relative;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  cursor: pointer;
-  filter: drop-shadow(0 8px 14px rgb(16 14 30 / 0.2));
+.mk-hire-face {
+  flex: none;
+  filter: drop-shadow(0 10px 18px rgb(16 14 30 / 0.2));
 }
-.mk-face-btn .hub-face-tile {
+.mk-hire-face .hub-face-tile {
   box-shadow: 0 0 0 4px var(--pf-card) !important;
 }
-.mk-face-edit {
-  position: absolute;
-  right: -6px;
-  bottom: -2px;
-  height: 22px;
-  padding: 0 8px;
-  border-radius: 7px;
-  background: var(--pf-ink);
-  color: #fff;
-  font: 600 11px/22px var(--pf-font);
-  opacity: 0;
-  transform: translateY(3px);
-  transition: opacity 0.15s, transform 0.15s;
+.mk-hire-name {
+  display: grid;
+  flex: 1;
+  gap: 5px;
+  min-width: 0;
+  padding-bottom: 4px;
 }
-.mk-face-btn:hover .mk-face-edit,
-.mk-face-btn[aria-expanded="true"] .mk-face-edit {
-  opacity: 1;
-  transform: none;
-}
-.mk-name {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  width: 100%;
-  margin-top: 6px;
-}
-.mk-hi {
-  color: var(--pf-muted);
-  font: 500 12px/1 var(--pf-font);
-}
-.mk-name input {
-  width: 100%;
-  margin: 0 0 0 -6px;
-  padding: 2px 6px;
-  border: 0 !important;
-  border-radius: 8px;
-  background: transparent !important;
-  box-shadow: none !important;
+.mk-hire-name h2 {
+  margin: 0;
+  overflow: hidden;
   color: var(--pf-ink);
-  font: 700 26px/1.15 var(--pf-display) !important;
-  letter-spacing: -0.02em;
+  font: 700 30px/1.1 var(--pf-display);
+  letter-spacing: -0.025em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
-.mk-name input:hover,
-.mk-name input:focus {
-  background: var(--pf-card) !important;
-  box-shadow: inset 0 0 0 1px var(--pf-line-strong) !important;
-  outline: none;
-}
-.mk-role.is-big {
-  height: 24px;
-  font-size: 12px;
-}
-.mk-sheet-summary {
-  margin: 4px 0 0;
-  color: var(--pf-ink);
-  font: 400 13.5px/1.5 var(--pf-font);
-}
-.mk-where {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  color: var(--pf-muted);
-  font: 500 12px/1 var(--pf-font);
-}
-.mk-looks {
-  padding: 4px 22px 22px;
-  border-top: 1px solid var(--pf-line);
-}
-.mk-looks h4 {
-  margin: 14px 0 8px;
-  color: var(--pf-muted);
-  font: 600 11px/1 var(--pf-font);
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-}
-.mk-look-row {
-  display: flex;
-  gap: 6px;
-  overflow-x: auto;
-  padding: 10px 2px 4px;
-  scrollbar-width: thin;
-}
-.mk-look {
-  flex: none;
-  padding: 2px;
-  border: 0;
-  border-radius: 50%;
-  background: transparent;
-  cursor: pointer;
-}
-.mk-look[aria-checked="true"] {
-  box-shadow: 0 0 0 2px var(--pf-ink);
-}
-.mk-swatches {
+.mk-hire-meta {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
-}
-.mk-swatches button {
-  width: 26px;
-  height: 26px;
-  border: 0;
-  border-radius: 8px;
-  box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.1);
-  cursor: pointer;
-}
-.mk-swatches button[aria-checked="true"] {
-  box-shadow: 0 0 0 2px var(--pf-card), 0 0 0 4px var(--pf-ink);
-}
-.mk-patterns {
-  display: grid;
-  grid-template-columns: repeat(5, 1fr);
-  gap: 6px;
-}
-.mk-patterns button {
-  display: grid;
-  gap: 4px;
-  padding: 0;
-  border: 0;
-  background: transparent;
+  gap: 0 8px;
   color: var(--pf-muted);
-  font: 500 10.5px/1 var(--pf-font);
-  cursor: pointer;
+  font: 500 14px/1.35 var(--pf-font);
 }
-.mk-patterns .ag-banner {
-  height: 30px;
-  border-radius: 7px;
-  box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.06);
-}
-.mk-patterns button[aria-checked="true"] {
+.mk-hire-meta b {
   color: var(--pf-ink);
+  font-weight: 600;
 }
-.mk-patterns button[aria-checked="true"] .ag-banner {
-  box-shadow: 0 0 0 2px var(--pf-ink);
+.mk-hire-meta > span {
+  color: var(--pf-faint);
+}
+.mk-btn.mk-hire-go {
+  flex: none;
+  height: 42px;
+  margin-bottom: 4px;
+  padding: 0 22px;
+  border-radius: 12px;
+  font-size: 14px;
+}
+.mk-hire-summary {
+  max-width: 64ch;
+  margin: 16px 0 0;
+  padding: 0 var(--mk-pad);
+  color: var(--pf-ink);
+  font: 400 16px/1.55 var(--pf-font);
+  text-wrap: pretty;
 }
 
-.mk-sheet-main {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-  min-height: 0;
-}
+/* The page: the main column and, beside it, a column of panels. */
 .mk-sheet-scroll {
-  flex: 1;
   min-height: 0;
   overflow: auto;
-  padding: 8px 26px 20px;
+  padding: 28px var(--mk-pad) 30px;
+  overscroll-behavior: contain;
 }
-.mk-block {
-  padding: 18px 0;
-  border-bottom: 1px solid var(--pf-line);
+.mk-cols {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 32px;
+  align-items: start;
 }
-.mk-block:last-child {
-  border-bottom: 0;
+.mk-cols[data-side] {
+  grid-template-columns: minmax(0, 1fr) 300px;
+}
+.mk-main {
+  display: grid;
+  gap: 32px;
+  min-width: 0;
 }
 .mk-block h3 {
-  display: flex;
-  align-items: baseline;
-  gap: 8px;
-  margin: 0 0 12px;
-  font: 700 15px/1.2 var(--pf-display);
+  margin: 0 0 16px;
+  color: var(--pf-ink);
+  font: 650 17px/1.25 var(--pf-display);
+  letter-spacing: -0.01em;
 }
-.mk-count {
-  color: var(--pf-faint);
-  font: 500 12px/1 var(--pf-font);
-}
+
+/* How it works: numbered steps on a thin rail. */
 .mk-steps {
   display: grid;
-  gap: 8px;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -638,192 +572,245 @@
 }
 .mk-steps li {
   position: relative;
-  padding-left: 32px;
+  padding: 3px 0 18px 44px;
   color: var(--pf-ink);
-  font: 400 13.5px/1.45 var(--pf-font);
+  font: 400 15px/1.55 var(--pf-font);
   counter-increment: step;
+  text-wrap: pretty;
+}
+.mk-steps li:last-child {
+  padding-bottom: 0;
 }
 .mk-steps li::before {
   content: counter(step);
   position: absolute;
-  left: 0;
   top: 0;
+  left: 0;
+  z-index: 1;
   display: grid;
   place-items: center;
-  width: 22px;
-  height: 22px;
-  border-radius: 7px;
-  background: var(--pf-card-2);
-  box-shadow: inset 0 0 0 1px var(--pf-line);
-  color: var(--pf-muted);
-  font: 700 11px/1 var(--pf-font);
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--pf-card);
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--pf-accent) 30%, var(--pf-card));
+  color: var(--pf-accent);
+  font: 700 13px/1 var(--pf-font);
+  font-variant-numeric: tabular-nums;
 }
+.mk-steps li:not(:last-child)::after {
+  content: "";
+  position: absolute;
+  top: 30px;
+  bottom: 2px;
+  left: 13.5px;
+  width: 1px;
+  background: color-mix(in srgb, var(--pf-accent) 22%, var(--pf-card));
+}
+
+/* Ground rules: two tinted cards, one above the other so each rule reads on a line. */
 .mk-rules {
   display: grid;
-  grid-template-columns: 1fr 1fr;
   gap: 12px;
-  margin-top: 14px;
 }
-.mk-rules > div {
-  padding: 12px 14px;
-  border-radius: 12px;
+.mk-rule {
+  padding: 16px 18px 18px;
+  border-radius: 16px;
+}
+.mk-rule.is-always {
   background: color-mix(in srgb, var(--pf-good) 6%, var(--pf-card));
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--pf-good) 18%, transparent);
+  --mk-tone: var(--pf-good);
 }
-.mk-rules > div.is-never {
+.mk-rule.is-never {
   background: color-mix(in srgb, var(--pf-bad) 5%, var(--pf-card));
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--pf-bad) 16%, transparent);
+  --mk-tone: var(--pf-bad);
 }
-.mk-rules h4 {
-  margin: 0 0 6px;
-  font: 700 12px/1 var(--pf-font);
-  color: color-mix(in srgb, var(--pf-good) 80%, var(--pf-ink));
+.mk-rule h4 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 12px;
+  color: color-mix(in srgb, var(--mk-tone) 70%, var(--pf-ink));
+  font: 650 14px/1 var(--pf-font);
 }
-.mk-rules .is-never h4 {
-  color: color-mix(in srgb, var(--pf-bad) 80%, var(--pf-ink));
-}
-.mk-rules ul {
+.mk-rule-icon {
   display: grid;
-  gap: 5px;
-  margin: 0;
-  padding-left: 16px;
-  color: var(--pf-ink);
-  font: 400 12.5px/1.4 var(--pf-font);
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--mk-tone);
+  color: #fff;
 }
-.mk-helpers {
-  margin: 14px 0 0;
-  color: var(--pf-ink);
-  font: 400 13px/1.5 var(--pf-font);
+.mk-rule-icon .mk-mark {
+  stroke-width: 2.6;
 }
-.mk-fine {
-  margin: 10px 0 0;
-  color: var(--pf-faint);
-  font: 400 12px/1.45 var(--pf-font);
-}
-.mk-list {
+.mk-rule ul {
   display: grid;
-  gap: 6px;
+  gap: 10px;
   margin: 0;
   padding: 0;
   list-style: none;
 }
-.mk-row {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 10px 12px;
-  border-radius: 12px;
-  background: var(--pf-card);
-  box-shadow: 0 0 0 1px var(--pf-line);
-  cursor: pointer;
-  transition: box-shadow 0.12s;
+.mk-rule li {
+  position: relative;
+  padding-left: 28px;
+  color: var(--pf-ink);
+  font: 400 14.5px/1.5 var(--pf-font);
+  text-wrap: pretty;
 }
-.mk-row:hover {
-  box-shadow: 0 0 0 1px var(--pf-line-strong);
+.mk-rule li::before {
+  content: "";
+  position: absolute;
+  top: 0.68em;
+  left: 8px;
+  width: 5px;
+  height: 5px;
+  border-radius: 1.5px;
+  background: color-mix(in srgb, var(--mk-tone) 55%, var(--pf-card));
 }
-.mk-row input[type="checkbox"] {
+.mk-mark {
   flex: none;
-  width: 16px;
-  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* Things to ask: the starters as quiet prompts. */
+.mk-starters {
+  display: grid;
+  gap: 8px;
   margin: 0;
-  accent-color: var(--pf-ink);
+  padding: 0;
+  list-style: none;
 }
-.mk-row:has(input:not(:checked)) {
-  background: transparent;
+.mk-starters li {
+  padding: 12px 16px;
+  border-radius: 12px;
+  background: var(--pf-card-2);
+  color: var(--pf-ink);
+  font: 400 14.5px/1.45 var(--pf-font);
 }
-.mk-row:has(input:not(:checked)) :is(.apps-icon, .mk-row-text) {
-  opacity: 0.55;
+.mk-starters li::before {
+  content: "\201C";
 }
-.mk-row-text {
+.mk-starters li::after {
+  content: "\201D";
+}
+
+/* The side column: grey panels, each a short list. */
+.mk-side {
+  display: grid;
+  gap: 12px;
+}
+.mk-panel {
+  padding: 18px;
+  border-radius: 16px;
+  background: var(--pf-card-2);
+}
+.mk-panel h4 {
+  margin: 0 0 14px;
+  color: var(--pf-ink);
+  font: 650 14px/1 var(--pf-font);
+}
+.mk-panel-note {
+  margin: 14px 0 0;
+  color: var(--pf-muted);
+  font: 400 12.5px/1.45 var(--pf-font);
+}
+.mk-side-apps,
+.mk-side-sched,
+.mk-side-helpers {
+  display: grid;
+  gap: 14px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.mk-side-apps li {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+.mk-side-apps .apps-icon {
+  flex: none;
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  background: var(--pf-card);
+  box-shadow: 0 1px 2px rgb(16 14 30 / 0.08);
+}
+.mk-side-apps .apps-icon :is(img, svg) {
+  width: 20px;
+  height: 20px;
+}
+.mk-side-apps li > span {
   display: grid;
   gap: 2px;
-  flex: 1;
   min-width: 0;
 }
-.mk-row-text b {
-  font: 600 13.5px/1.25 var(--pf-font);
-}
-.mk-row-text small {
-  color: var(--pf-muted);
-  font: 400 12px/1.35 var(--pf-font);
-}
-.mk-row-text q {
-  margin-top: 4px;
+.mk-side-apps b,
+.mk-side-sched b,
+.mk-side-helpers b {
   color: var(--pf-ink);
-  font: 400 12.5px/1.45 var(--pf-font);
+  font: 600 14px/1.3 var(--pf-font);
+}
+.mk-side-apps small,
+.mk-side-helpers span {
+  color: var(--pf-muted);
+  font: 400 13px/1.45 var(--pf-font);
+}
+.mk-side-apps em {
+  margin-top: 2px;
+  color: var(--pf-faint);
+  font: 500 12px/1.3 var(--pf-font);
+  font-style: normal;
+}
+.mk-side-sched li {
+  display: grid;
+  gap: 4px;
+  padding: 14px;
+  border-radius: 12px;
+  background: var(--pf-card);
+  box-shadow: 0 1px 2px rgb(16 14 30 / 0.06);
+}
+.mk-sched-when {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--pf-accent);
+  font: 600 12.5px/1.3 var(--pf-font);
+}
+.mk-side-sched q {
+  color: var(--pf-muted);
+  font: 400 13px/1.5 var(--pf-font);
   quotes: "\201C" "\201D";
 }
-.mk-row.is-schedule {
-  align-items: flex-start;
+.mk-side-sched small {
+  margin-top: 4px;
+  color: var(--pf-faint);
+  font: 500 12px/1.3 var(--pf-font);
 }
-.mk-row.is-schedule input {
-  margin-top: 2px;
-}
-.mk-when {
-  color: var(--polly-purple) !important;
-  font-weight: 600 !important;
-}
-.mk-level {
-  flex: none;
-  color: var(--pf-muted);
-  font: 500 12px/1 var(--pf-font);
-}
-.mk-state {
-  flex: none;
-  min-width: 92px;
-  height: 22px;
-  padding: 0 8px;
-  border-radius: 7px;
-  background: var(--pf-card-2);
-  color: var(--pf-muted);
-  font: 600 11px/22px var(--pf-font);
-  text-align: center;
-}
-.mk-state[data-linked] {
-  background: color-mix(in srgb, var(--pf-good) 10%, var(--pf-card));
-  color: color-mix(in srgb, var(--pf-good) 85%, var(--pf-ink));
-}
-.mk-select {
-  height: 36px;
-  min-width: 260px;
-  padding: 0 10px;
-  border-radius: 10px;
-  font: 500 13px/1 var(--pf-font);
-}
-.mk-runs {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 10px 12px;
-  border-radius: 12px;
-  background: var(--pf-card-2);
-}
-.mk-runs > span {
+.mk-side-helpers li {
   display: grid;
-  gap: 1px;
-  min-width: 0;
+  gap: 2px;
 }
-.mk-runs b {
-  font-size: 13.5px;
-  font-weight: 600;
-}
-.mk-runs small {
-  font-size: 12px;
+
+.mk-after {
+  margin: 32px 0 0;
+  padding-top: 18px;
+  box-shadow: inset 0 1px 0 var(--mk-edge);
   color: var(--pf-muted);
-}
-.mk-sheet-foot {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 8px;
-  padding: 14px 26px;
-  border-top: 1px solid var(--pf-line);
-  background: var(--pf-card);
+  font: 400 13px/1.5 var(--pf-font);
 }
 .mk-problem {
-  margin: 0 auto 0 0;
+  margin: 0;
+  padding: 12px var(--mk-pad);
+  background: color-mix(in srgb, var(--pf-bad) 7%, var(--pf-card));
   color: var(--pf-bad);
-  font: 500 12.5px/1.35 var(--pf-font);
+  font: 500 13px/1.4 var(--pf-font);
 }
 
 /* After hiring. */
@@ -833,8 +820,7 @@
   align-items: flex-start;
   justify-content: center;
   gap: 10px;
-  height: 100%;
-  padding: 40px 44px;
+  padding: 28px var(--mk-pad) 36px;
 }
 .mk-done-mark {
   display: grid;
@@ -854,7 +840,7 @@
 .mk-done p {
   margin: 0;
   color: var(--pf-muted);
-  font: 400 14px/1.5 var(--pf-font);
+  font: 400 15px/1.5 var(--pf-font);
 }
 .mk-done-apps {
   display: grid;
@@ -864,7 +850,7 @@
   border-radius: 12px;
   background: var(--pf-card-2);
   color: var(--pf-muted);
-  font: 400 12.5px/1.4 var(--pf-font);
+  font: 400 13px/1.4 var(--pf-font);
 }
 .mk-done-apps ul {
   display: flex;
@@ -894,21 +880,15 @@
 
 @media (max-width: 900px) {
   .mk-sheet {
-    grid-template-columns: 1fr;
-    grid-template-rows: auto minmax(0, 1fr);
+    --mk-pad: 24px;
   }
-  .mk-sheet-card {
-    max-height: 300px;
-    border-right: 0;
-    border-bottom: 1px solid var(--pf-line);
+  .mk-cols[data-side] {
+    grid-template-columns: minmax(0, 1fr);
   }
   .mk-hero {
     grid-template-columns: 1fr;
   }
   .mk-hero-faces {
     display: none;
-  }
-  .mk-rules {
-    grid-template-columns: 1fr;
   }
 }

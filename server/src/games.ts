@@ -2,8 +2,8 @@
 //
 // - Five stations (two chess tables, darts, bowling, draw & guess), each idle, lobby, playing or
 //   over, with seats and a game state from the shared rules (`@polly/games`). Everyone else
-//   watches. `g-join` puts you in a lobby (on HQ level 26 only); with two or more anyone in it can
-//   start. Draw & guess joins by place: two seconds in the drawing corner, out when you walk out.
+//   watches. `g-join` puts you in a lobby (on HQ level 26 only); anyone in it can start: darts and
+//   bowling alone or with others, chess with two (a person and an agent, or two people). Draw & guess joins by place: two seconds in the drawing corner, out when you walk out.
 // - Every action goes through the game's own `apply`; a wrong move or one out of turn is dropped.
 //   Secrets (the draw word and choices) stay here: views are made per person for draw & guess.
 // - Leaving: a lobby member off the floor for 10 s leaves the lobby; `g-leave` or leaving the
@@ -263,7 +263,7 @@ export class OfficeGames {
     if (seat < 0) return;
     const seats = l.seats.filter((_, i) => i !== seat);
     const r = kind === "darts" ? darts.drop(l.state as darts.State, seat) : bowling.drop(l.state as bowling.State, seat);
-    const ended = kind === "darts" ? (r.s as darts.State).winner !== null || seats.length < 2 : (r.s as bowling.State).done;
+    const ended = kind === "darts" ? (r.s as darts.State).winner !== null || seats.length < 1 : (r.s as bowling.State).done;
     this.stations.set(st, { ...l, seats, state: r.s, notice, noticeUntil: now + NOTICE_MS, phase: ended ? "over" : "playing", idleAfter: ended });
     this.emit(st, r.events as GameEvent[]);
     if (ended) this.finish(st);
@@ -282,7 +282,7 @@ export class OfficeGames {
       this.strokes = [];
     } else {
       if (l.phase !== "lobby" || !l.seats.some((x) => seatOwner(x) === id)) return;
-      if (kind === "chess" ? seats.length !== 2 : seats.length < 2) return;
+      if (kind === "chess" ? seats.length !== 2 : seats.length < 1) return;
     }
     const o: StationOpts = kind === "chess" ? { clock: opts.clock === true } : kind === "bowling" ? { frames: opts.frames === 5 ? 5 : 10 } : {};
     const seed = newSeed();

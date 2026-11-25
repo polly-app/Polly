@@ -3,8 +3,9 @@
 // `departmentKey` first. No listener of its own.
 //
 //   B            open the departments from anywhere (a department's canvas, or New department)
-//   E            at a tower's door outdoors: move a department in, or open the one inside (a tower
-//                that can be walked into is walked into through its doorway, as the HQ is)
+//   E            at a tower's door outdoors: open the department inside a tower that can't be
+//                walked into (a walk-in studio has no E: it's entered through its doorway, as the
+//                HQ is; a free tower has none either)
 //   Esc          leave a view (close an open picture first)
 // The canvas and the catalog register their own keys while mounted (`setViewKeys`).
 
@@ -15,6 +16,8 @@ import { hubUi } from "../hub/hubUi";
 import { selectedNeed } from "../hub/actions";
 import { departmentStore } from "./departmentStore";
 import { waitingCount } from "./departmentState";
+import { shownDesign } from "./interior/designScreen";
+import { shownMedia } from "./interior/mediaScreen";
 import { REVIEW_ASK, type WorkGroup } from "./types";
 
 /** A studio view's tabs: every job, or one kind of work's editor. */
@@ -40,12 +43,19 @@ type State = {
   tab: StudioTab;
   /** A design file open in the design editor (full screen over everything), or null. */
   design: OpenDesign | null;
+  /** The Media Studio piece open in its editor (its result's group key), inside the studio view on
+   * screen (full screen or the tablet); null shows the studio's dashboard. */
+  work: string | null;
 };
 
-/** Which design is open, and where the editor goes back to when it closes. */
-export type OpenDesign = { deptId: string; itemId: string; from: "tablet" | "full" | "world" };
+/**
+ * Which design is open, and where the editor goes back to when it closes: the tablet's or the full
+ * screen's designs it was picked in, the world, or (opened from the UI Studio's wall screen) that
+ * floor's designs full screen, the team's on a team's floor (`teamId`).
+ */
+export type OpenDesign = { deptId: string; itemId: string; from: "tablet" | "full" | "world" | "screen"; teamId?: string | null };
 
-let state: State = { view: null, fullScreen: null, nearPlot: null, nearScreen: null, nearGroup: null, nearTeam: null, fullTeam: null, tab: "all", design: null };
+let state: State = { view: null, fullScreen: null, nearPlot: null, nearScreen: null, nearGroup: null, nearTeam: null, fullTeam: null, tab: "all", design: null, work: null };
 const listeners = new Set<() => void>();
 const set = (patch: Partial<State>) => {
   const next = { ...state, ...patch };
@@ -84,10 +94,10 @@ export const deptUi = {
   /** Opens a view over the tablet (and the tablet, when it is closed). */
   open(view: DeptView) {
     if (!hubUi.get().open) hubUi.open();
-    set({ view });
+    set({ view, work: null });
   },
   close() {
-    set({ view: null });
+    set({ view: null, work: null });
   },
   setNearPlot(nearPlot: string | null) {
     set({ nearPlot });
@@ -95,11 +105,18 @@ export const deptUi = {
   setNearScreen(nearScreen: string | null, nearGroup: WorkGroup | null = null, nearTeam: string | null = null) {
     set({ nearScreen, nearGroup: nearScreen ? nearGroup : null, nearTeam: nearScreen ? nearTeam : null });
   },
-  /** Opens a department full screen over the 3D (the tablet stays closed), on a tab when given. */
-  /** The studio's canvas full screen; with `teamId`, only that team's work (its floor's canvas). */
-  openFullScreen(deptId: string, tab?: StudioTab, teamId: string | null = null) {
+  /**
+   * Opens a department full screen over the 3D (the tablet stays closed), on a tab when given; with
+   * `teamId`, only that team's work (its floor's). `work` opens one Media Studio piece straight in
+   * its editor (Back then goes to the studio's dashboard).
+   */
+  openFullScreen(deptId: string, tab?: StudioTab, teamId: string | null = null, work: string | null = null) {
     if (hubUi.get().open) hubUi.close();
-    set({ fullScreen: deptId, fullTeam: teamId, ...(tab ? { tab } : {}) });
+    set({ fullScreen: deptId, fullTeam: teamId, work, ...(tab ? { tab } : {}) });
+  },
+  /** Opens a Media Studio piece in its editor in the view on screen, or (null) goes back to the dashboard. */
+  openWork(work: string | null) {
+    set({ work });
   },
   setTab(tab: StudioTab) {
     set({ tab });
@@ -108,7 +125,7 @@ export const deptUi = {
     tabKeys = keys;
   },
   closeFullScreen() {
-    set({ fullScreen: null, fullTeam: null });
+    set({ fullScreen: null, fullTeam: null, work: null });
   },
   setViewKeys(keys: ViewKeys | null) {
     viewKeys = keys;
@@ -117,12 +134,19 @@ export const deptUi = {
   openDesign(deptId: string, itemId: string) {
     const from: OpenDesign["from"] = state.design ? state.design.from : hubUi.get().open ? "tablet" : state.fullScreen ? "full" : "world";
     if (hubUi.get().open) hubUi.close();
-    set({ design: { deptId, itemId, from } });
+    set({ design: { deptId, itemId, from, teamId: state.design?.teamId ?? null } });
+  },
+  /** Opens the design a UI Studio wall screen shows; the editor goes back to that floor's designs. */
+  openDesignFromScreen(deptId: string, itemId: string, teamId: string | null = null) {
+    if (hubUi.get().open) hubUi.close();
+    set({ design: { deptId, itemId, from: "screen", teamId } });
   },
   /** Closes the editor and goes back to the designs it was opened from. */
   closeDesign() {
     const was = state.design;
     if (!was) return;
+    // In one change, so the world never sees a moment with nothing open (it would take the mouse).
+    if (was.from === "screen") return set({ design: null, fullScreen: was.deptId, fullTeam: was.teamId ?? null, tab: "designs" });
     set({ design: null });
     if (was.from === "tablet") {
       hubUi.open();
@@ -208,7 +232,18 @@ export function departmentKey(e: KeyboardEvent, editable: boolean): boolean {
   }
   if (e.code === "KeyF" && !hub.open && state.nearScreen && !e.repeat) {
     take(e);
-    deptUi.openFullScreen(state.nearScreen, state.nearGroup ?? undefined, state.nearTeam);
+    // A screen opens what it shows straight in its editor: the Designs screen its canvas, the Video
+    // and Posters screens their piece. With nothing shown yet, the studio's dashboard.
+    const data = departmentStore.get().data;
+    const group = state.nearGroup;
+    if (group === "designs") {
+      const shown = shownDesign(data, state.nearScreen, state.nearTeam);
+      if (shown) deptUi.openDesignFromScreen(state.nearScreen, shown.id, state.nearTeam);
+      else deptUi.openFullScreen(state.nearScreen, "designs", state.nearTeam);
+    } else {
+      const shown = group ? shownMedia(data, state.nearScreen, group, state.nearTeam) : null;
+      deptUi.openFullScreen(state.nearScreen, "all", state.nearTeam, shown ? shown.group || shown.id : null);
+    }
     return true;
   }
   if (e.code === "KeyE" && !hub.open && state.nearPlot && !e.repeat && !isRiding()) {

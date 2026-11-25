@@ -1,0 +1,3775 @@
+{
+  "ok": false,
+  "strict": false,
+  "browserSkipped": false,
+  "lint": {
+    "ok": false,
+    "errorCount": 1,
+    "warningCount": 2,
+    "infoCount": 0,
+    "findings": [
+      {
+        "code": "missing_timeline_registry",
+        "severity": "error",
+        "message": "Missing `window.__timelines` registration.",
+        "selector": "[data-composition-id]",
+        "dataAttributes": {},
+        "sourceFile": "/Users/maduriadithyavardhanreddy/Developer/polly-app/demo-videos/part1-intro/index.html",
+        "bbox": {
+          "x": 0,
+          "y": 0,
+          "width": 0,
+          "height": 0
+        },
+        "time": 0,
+        "fixHint": "Register each composition timeline on `window.__timelines[compositionId]`."
+      },
+      {
+        "code": "composition_file_too_large",
+        "severity": "warning",
+        "message": "This HTML composition file has 383 lines. Smaller sub-compositions are easier to read, iterate on, and diff.",
+        "selector": "[data-composition-id]",
+        "dataAttributes": {},
+        "sourceFile": "/Users/maduriadithyavardhanreddy/Developer/polly-app/demo-videos/part1-intro/index.html",
+        "bbox": {
+          "x": 0,
+          "y": 0,
+          "width": 0,
+          "height": 0
+        },
+        "time": 0,
+        "fixHint": "Split coherent scenes or layers into separate .html files under compositions/, then mount them from the parent with data-composition-src so each file stays small enough to inspect, revise, and validate independently."
+      },
+      {
+        "code": "missing_data_no_timeline",
+        "severity": "warning",
+        "message": "This composition has no `window.__timelines` registration but is missing `data-no-timeline`. The producer polls for timeline registration for up to 45 seconds before timing out, adding 45 s to every render.",
+        "selector": "#root",
+        "dataAttributes": {},
+        "sourceFile": "/Users/maduriadithyavardhanreddy/Developer/polly-app/demo-videos/part1-intro/index.html",
+        "bbox": {
+          "x": 0,
+          "y": 0,
+          "width": 0,
+          "height": 0
+        },
+        "time": 0,
+        "fixHint": "Add `data-no-timeline` to the root element to skip the poll: `<div data-composition-id=\"...\" data-no-timeline ...>`."
+      }
+    ],
+    "filesScanned": 1
+  },
+  "runtime": {
+    "ok": true,
+    "errorCount": 0,
+    "warningCount": 0,
+    "infoCount": 0,
+    "findings": []
+  },
+  "layout": {
+    "ok": false,
+    "errorCount": 50,
+    "warningCount": 5,
+    "infoCount": 25,
+    "findings": [
+      {
+        "code": "content_overlap",
+        "severity": "error",
+        "time": 1.311,
+        "selector": "#stage > div:nth-of-type(2) > div:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(1) > span:nth-of-type(1)",
+        "message": "Two text blocks overlap and may render unreadable.",
+        "rect": {
+          "left": 633.68,
+          "top": 452.16,
+          "right": 660.95,
+          "bottom": 601.16,
+          "width": 27.27,
+          "height": 149
+        },
+        "containerSelector": "#stage > div:nth-of-type(2) > div:nth-of-type(2) > div:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(1) > span:nth-of-type(1)",
+        "text": "I",
+        "fixHint": "Give each block its own zone, or put data-layout-allow-overlap on the text or on a container inside the scene. A marker on the scene root does not apply. Decoration nobody needs to read can take data-layout-ignore.",
+        "dataAttributes": {},
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 633.68,
+          "y": 452.16,
+          "width": 27.27,
+          "height": 149
+        },
+        "firstSeen": 0.5,
+        "lastSeen": 1.374,
+        "occurrences": 9,
+        "heldMs": 874.0000000000001,
+        "times": [
+          0.5,
+          0.625,
+          0.749,
+          0.874,
+          0.999,
+          1.124,
+          1.249,
+          1.311,
+          1.374
+        ]
+      },
+      {
+        "code": "content_overlap",
+        "severity": "error",
+        "time": 1.311,
+        "selector": "#stage > div:nth-of-type(2) > div:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(1) > span:nth-of-type(2)",
+        "message": "Two text blocks overlap and may render unreadable.",
+        "rect": {
+          "left": 667.38,
+          "top": 452.16,
+          "right": 731.52,
+          "bottom": 601.16,
+          "width": 64.14,
+          "height": 149
+        },
+        "containerSelector": "#stage > div:nth-of-type(2) > div:nth-of-type(2) > div:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(1) > span:nth-of-type(2)",
+        "text": "n",
+        "fixHint": "Give each block its own zone, or put data-layout-allow-overlap on the text or on a container inside the scene. A marker on the scene root does not apply. Decoration nobody needs to read can take data-layout-ignore.",
+        "dataAttributes": {},
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 667.38,
+          "y": 452.16,
+          "width": 64.14,
+          "height": 149
+        },
+        "firstSeen": 0.5,
+        "lastSeen": 1.374,
+        "occurrences": 9,
+        "heldMs": 874.0000000000001,
+        "times": [
+          0.5,
+          0.625,
+          0.749,
+          0.874,
+          0.999,
+          1.124,
+          1.249,
+          1.311,
+          1.374
+        ]
+      },
+      {
+        "code": "content_overlap",
+        "severity": "error",
+        "time": 1.311,
+        "selector": "#stage > div:nth-of-type(2) > div:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(1) > span:nth-of-type(3)",
+        "message": "Two text blocks overlap and may render unreadable.",
+        "rect": {
+          "left": 736.53,
+          "top": 452.16,
+          "right": 776.18,
+          "bottom": 601.16,
+          "width": 39.65,
+          "height": 149
+        },
+        "containerSelector": "#stage > div:nth-of-type(2) > div:nth-of-type(2) > div:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(1) > span:nth-of-type(3)",
+        "text": "t",
+        "fixHint": "Give each block its own zone, or put data-layout-allow-overlap on the text or on a container inside the scene. A marker on the scene root does not apply. Decoration nobody needs to read can take data-layout-ignore.",
+        "dataAttributes": {},
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 736.53,
+          "y": 452.16,
+          "width": 39.65,
+          "height": 149
+        },
+        "firstSeen": 0.5,
+        "lastSeen": 1.374,
+        "occurrences": 9,
+        "heldMs": 874.0000000000001,
+        "times": [
+          0.5,
+          0.625,
+          0.749,
+          0.874,
+          0.999,
+          1.124,
+          1.249,
+          1.311,
+          1.374
+        ]
+      },
+      {
+        "code": "content_overlap",
+        "severity": "error",
+        "time": 1.311,
+        "selector": "#stage > div:nth-of-type(2) > div:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(1) > span:nth-of-type(4)",
+        "message": "Two text blocks overlap and may render unreadable.",
+        "rect": {
+          "left": 780.08,
+          "top": 452.16,
+          "right": 822.49,
+          "bottom": 601.16,
+          "width": 42.41,
+          "height": 149
+        },
+        "containerSelector": "#stage > div:nth-of-type(2) > div:nth-of-type(2) > div:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(1) > span:nth-of-type(4)",
+        "text": "r",
+        "fixHint": "Give each block its own zone, or put data-layout-allow-overlap on the text or on a container inside the scene. A marker on the scene root does not apply. Decoration nobody needs to read can take data-layout-ignore.",
+        "dataAttributes": {},
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 780.08,
+          "y": 452.16,
+          "width": 42.41,
+          "height": 149
+        },
+        "firstSeen": 0.5,
+        "lastSeen": 1.374,
+        "occurrences": 9,
+        "heldMs": 874.0000000000001,
+        "times": [
+          0.5,
+          0.625,
+          0.749,
+          0.874,
+          0.999,
+          1.124,
+          1.249,
+          1.311,
+          1.374
+        ]
+      },
+      {
+        "code": "content_overlap",
+        "severity": "error",
+        "time": 1.311,
+        "selector": "#stage > div:nth-of-type(2) > div:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(1) > span:nth-of-type(5)",
+        "message": "Two text blocks overlap and may render unreadable.",
+        "rect": {
+          "left": 825.53,
+          "top": 452.16,
+          "right": 890.89,
+          "bottom": 601.16,
+          "width": 65.36,
+          "height": 149
+        },
+        "containerSelector": "#stage > div:nth-of-type(2) > div:nth-of-type(2) > div:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(1) > span:nth-of-type(5)",
+        "text": "o",
+        "fixHint": "Give each block its own zone, or put data-layout-allow-overlap on the text or on a container inside the scene. A marker on the scene root does not apply. Decoration nobody needs to read can take data-layout-ignore.",
+        "dataAttributes": {},
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 825.53,
+          "y": 452.16,
+          "width": 65.36,
+          "height": 149
+        },
+        "firstSeen": 0.5,
+        "lastSeen": 1.374,
+        "occurrences": 9,
+        "heldMs": 874.0000000000001,
+        "times": [
+          0.5,
+          0.625,
+          0.749,
+          0.874,
+          0.999,
+          1.124,
+          1.249,
+          1.311,
+          1.374
+        ]
+      },
+      {
+        "code": "content_overlap",
+        "severity": "error",
+        "time": 1.311,
+        "selector": "#stage > div:nth-of-type(2) > div:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(1) > span:nth-of-type(6)",
+        "message": "Two text blocks overlap and may render unreadable.",
+        "rect": {
+          "left": 893.25,
+          "top": 452.16,
+          "right": 965.28,
+          "bottom": 601.16,
+          "width": 72.03,
+          "height": 149
+        },
+        "containerSelector": "#stage > div:nth-of-type(2) > div:nth-of-type(2) > div:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(1) > span:nth-of-type(6)",
+        "text": "d",
+        "fixHint": "Give each block its own zone, or put data-layout-allow-overlap on the text or on a container inside the scene. A marker on the scene root does not apply. Decoration nobody needs to read can take data-layout-ignore.",
+        "dataAttributes": {},
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 893.25,
+          "y": 452.16,
+          "width": 72.03,
+          "height": 149
+        },
+        "firstSeen": 0.5,
+        "lastSeen": 1.499,
+        "occurrences": 10,
+        "heldMs": 999.0000000000001,
+        "times": [
+          0.5,
+          0.625,
+          0.749,
+          0.874,
+          0.999,
+          1.124,
+          1.249,
+          1.311,
+          1.374,
+          1.499
+        ]
+      },
+      {
+        "code": "content_overlap",
+        "severity": "error",
+        "time": 1.311,
+        "selector": "#stage > div:nth-of-type(2) > div:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(1) > span:nth-of-type(7)",
+        "message": "Two text blocks overlap and may render unreadable.",
+        "rect": {
+          "left": 967.13,
+          "top": 452.16,
+          "right": 1028.78,
+          "bottom": 601.16,
+          "width": 61.65,
+          "height": 149
+        },
+        "containerSelector": "#stage > div:nth-of-type(2) > div:nth-of-type(2) > div:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(1) > span:nth-of-type(7)",
+        "text": "u",
+        "fixHint": "Give each block its own zone, or put data-layout-allow-overlap on the text or on a container inside the scene. A marker on the scene root does not apply. Decoration nobody needs to read can take data-layout-ignore.",
+        "dataAttributes": {},
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 967.13,
+          "y": 452.16,
+          "width": 61.65,
+          "height": 149
+        },
+        "firstSeen": 0.5,
+        "lastSeen": 1.499,
+        "occurrences": 10,
+        "heldMs": 999.0000000000001,
+        "times": [
+          0.5,
+          0.625,
+          0.749,
+          0.874,
+          0.999,
+          1.124,
+          1.249,
+          1.311,
+          1.374,
+          1.499
+        ]
+      },
+      {
+        "code": "content_overlap",
+        "severity": "error",
+        "time": 1.311,
+        "selector": "#stage > div:nth-of-type(2) > div:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(1) > span:nth-of-type(8)",
+        "message": "Two text blocks overlap and may render unreadable.",
+        "rect": {
+          "left": 1030.22,
+          "top": 452.16,
+          "right": 1089.31,
+          "bottom": 601.16,
+          "width": 59.09,
+          "height": 149
+        },
+        "containerSelector": "#stage > div:nth-of-type(2) > div:nth-of-type(2) > div:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(1) > span:nth-of-type(8)",
+        "text": "c",
+        "fixHint": "Give each block its own zone, or put data-layout-allow-overlap on the text or on a container inside the scene. A marker on the scene root does not apply. Decoration nobody needs to read can take data-layout-ignore.",
+        "dataAttributes": {},
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 1030.22,
+          "y": 452.16,
+          "width": 59.09,
+          "height": 149
+        },
+        "firstSeen": 0.5,
+        "lastSeen": 1.499,
+        "occurrences": 10,
+        "heldMs": 999.0000000000001,
+        "times": [
+          0.5,
+          0.625,
+          0.749,
+          0.874,
+          0.999,
+          1.124,
+          1.249,
+          1.311,
+          1.374,
+          1.499
+        ]
+      },
+      {
+        "code": "content_overlap",
+        "severity": "error",
+        "time": 1.311,
+        "selector": "#stage > div:nth-of-type(2) > div:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(1) > span:nth-of-type(9)",
+        "message": "Two text blocks overlap and may render unreadable.",
+        "rect": {
+          "left": 1094.36,
+          "top": 452.16,
+          "right": 1117.89,
+          "bottom": 601.16,
+          "width": 23.53,
+          "height": 149
+        },
+        "containerSelector": "#stage > div:nth-of-type(2) > div:nth-of-type(2) > div:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(1) > span:nth-of-type(9)",
+        "text": "i",
+        "fixHint": "Give each block its own zone, or put data-layout-allow-overlap on the text or on a container inside the scene. A marker on the scene root does not apply. Decoration nobody needs to read can take data-layout-ignore.",
+        "dataAttributes": {},
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 1094.36,
+          "y": 452.16,
+          "width": 23.53,
+          "height": 149
+        },
+        "firstSeen": 0.5,
+        "lastSeen": 1.499,
+        "occurrences": 10,
+        "heldMs": 999.0000000000001,
+        "times": [
+          0.5,
+          0.625,
+          0.749,
+          0.874,
+          0.999,
+          1.124,
+          1.249,
+          1.311,
+          1.374,
+          1.499
+        ]
+      },
+      {
+        "code": "content_overlap",
+        "severity": "error",
+        "time": 1.311,
+        "selector": "#stage > div:nth-of-type(2) > div:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(1) > span:nth-of-type(10)",
+        "message": "Two text blocks overlap and may render unreadable.",
+        "rect": {
+          "left": 1117.89,
+          "top": 452.16,
+          "right": 1182.03,
+          "bottom": 601.16,
+          "width": 64.14,
+          "height": 149
+        },
+        "containerSelector": "#stage > div:nth-of-type(2) > div:nth-of-type(2) > div:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(1) > span:nth-of-type(10)",
+        "text": "n",
+        "fixHint": "Give each block its own zone, or put data-layout-allow-overlap on the text or on a container inside the scene. A marker on the scene root does not apply. Decoration nobody needs to read can take data-layout-ignore.",
+        "dataAttributes": {},
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 1117.89,
+          "y": 452.16,
+          "width": 64.14,
+          "height": 149
+        },
+        "firstSeen": 0.5,
+        "lastSeen": 1.499,
+        "occurrences": 10,
+        "heldMs": 999.0000000000001,
+        "times": [
+          0.5,
+          0.625,
+          0.749,
+          0.874,
+          0.999,
+          1.124,
+          1.249,
+          1.311,
+          1.374,
+          1.499
+        ]
+      },
+      {
+        "code": "content_overlap",
+        "severity": "error",
+        "time": 1.311,
+        "selector": "#stage > div:nth-of-type(2) > div:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(1) > span:nth-of-type(11)",
+        "message": "Two text blocks overlap and may render unreadable.",
+        "rect": {
+          "left": 1182.03,
+          "top": 452.16,
+          "right": 1252.91,
+          "bottom": 601.16,
+          "width": 70.88,
+          "height": 149
+        },
+        "containerSelector": "#stage > div:nth-of-type(2) > div:nth-of-type(2) > div:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(1) > span:nth-of-type(11)",
+        "text": "g",
+        "fixHint": "Give each block its own zone, or put data-layout-allow-overlap on the text or on a container inside the scene. A marker on the scene root does not apply. Decoration nobody needs to read can take data-layout-ignore.",
+        "dataAttributes": {},
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 1182.03,
+          "y": 452.16,
+          "width": 70.88,
+          "height": 149
+        },
+        "firstSeen": 0.5,
+        "lastSeen": 1.499,
+        "occurrences": 10,
+        "heldMs": 999.0000000000001,
+        "times": [
+          0.5,
+          0.625,
+          0.749,
+          0.874,
+          0.999,
+          1.124,
+          1.249,
+          1.311,
+          1.374,
+          1.499
+        ]
+      },
+      {
+        "code": "content_overlap",
+        "severity": "error",
+        "time": 1.311,
+        "selector": "#stage > div:nth-of-type(2) > div:nth-of-type(2) > div:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(1) > span:nth-of-type(1)",
+        "message": "Two text blocks overlap and may render unreadable.",
+        "rect": {
+          "left": 632.33,
+          "top": 452.16,
+          "right": 659.6,
+          "bottom": 601.16,
+          "width": 27.27,
+          "height": 149
+        },
+        "containerSelector": "#stage > div:nth-of-type(2) > div:nth-of-type(3) > div:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(1) > span:nth-of-type(1)",
+        "text": "I",
+        "fixHint": "Give each block its own zone, or put data-layout-allow-overlap on the text or on a container inside the scene. A marker on the scene root does not apply. Decoration nobody needs to read can take data-layout-ignore.",
+        "dataAttributes": {},
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 632.33,
+          "y": 452.16,
+          "width": 27.27,
+          "height": 149
+        },
+        "firstSeen": 0.5,
+        "lastSeen": 1.374,
+        "occurrences": 9,
+        "heldMs": 874.0000000000001,
+        "times": [
+          0.5,
+          0.625,
+          0.749,
+          0.874,
+          0.999,
+          1.124,
+          1.249,
+          1.311,
+          1.374
+        ]
+      },
+      {
+        "code": "content_overlap",
+        "severity": "error",
+        "time": 1.311,
+        "selector": "#stage > div:nth-of-type(2) > div:nth-of-type(2) > div:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(1) > span:nth-of-type(2)",
+        "message": "Two text blocks overlap and may render unreadable.",
+        "rect": {
+          "left": 666.33,
+          "top": 452.16,
+          "right": 730.47,
+          "bottom": 601.16,
+          "width": 64.14,
+          "height": 149
+        },
+        "containerSelector": "#stage > div:nth-of-type(2) > div:nth-of-type(3) > div:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(1) > span:nth-of-type(2)",
+        "text": "n",
+        "fixHint": "Give each block its own zone, or put data-layout-allow-overlap on the text or on a container inside the scene. A marker on the scene root does not apply. Decoration nobody needs to read can take data-layout-ignore.",
+        "dataAttributes": {},
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 666.33,
+          "y": 452.16,
+          "width": 64.14,
+          "height": 149
+        },
+        "firstSeen": 0.5,
+        "lastSeen": 1.374,
+        "occurrences": 9,
+        "heldMs": 874.0000000000001,
+        "times": [
+          0.5,
+          0.625,
+          0.749,
+          0.874,
+          0.999,
+          1.124,
+          1.249,
+          1.311,
+          1.374
+        ]
+      },
+      {
+        "code": "content_overlap",
+        "severity": "error",
+        "time": 1.311,
+        "selector": "#stage > div:nth-of-type(2) > div:nth-of-type(2) > div:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(1) > span:nth-of-type(3)",
+        "message": "Two text blocks overlap and may render unreadable.",
+        "rect": {
+          "left": 735.71,
+          "top": 452.16,
+          "right": 775.37,
+          "bottom": 601.16,
+          "width": 39.66,
+          "height": 149
+        },
+        "containerSelector": "#stage > div:nth-of-type(2) > div:nth-of-type(3) > div:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(1) > span:nth-of-type(3)",
+        "text": "t",
+        "fixHint": "Give each block its own zone, or put data-layout-allow-overlap on the text or on a container inside the scene. A marker on the scene root does not apply. Decoration nobody needs to read can take data-layout-ignore.",
+        "dataAttributes": {},
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 735.71,
+          "y": 452.16,
+          "width": 39.66,
+          "height": 149
+        },
+        "firstSeen": 0.5,
+        "lastSeen": 1.374,
+        "occurrences": 9,
+        "heldMs": 874.0000000000001,
+        "times": [
+          0.5,
+          0.625,
+          0.749,
+          0.874,
+          0.999,
+          1.124,
+          1.249,
+          1.311,
+          1.374
+        ]
+      },
+      {
+        "code": "content_overlap",
+        "severity": "error",
+        "time": 1.311,
+        "selector": "#stage > div:nth-of-type(2) > div:nth-of-type(2) > div:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(1) > span:nth-of-type(4)",
+        "message": "Two text blocks overlap and may render unreadable.",
+        "rect": {
+          "left": 779.45,
+          "top": 452.16,
+          "right": 821.85,
+          "bottom": 601.16,
+          "width": 42.4,
+          "height": 149
+        },
+        "containerSelector": "#stage > div:nth-of-type(2) > div:nth-of-type(3) > div:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(1) > span:nth-of-type(4)",
+        "text": "r",
+        "fixHint": "Give each block its own zone, or put data-layout-allow-overlap on the text or on a container inside the scene. A marker on the scene root does not apply. Decoration nobody needs to read can take data-layout-ignore.",
+        "dataAttributes": {},
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 779.45,
+          "y": 452.16,
+          "width": 42.4,
+          "height": 149
+        },
+        "firstSeen": 0.5,
+        "lastSeen": 1.374,
+        "occurrences": 9,
+        "heldMs": 874.0000000000001,
+        "times": [
+          0.5,
+          0.625,
+          0.749,
+          0.874,
+          0.999,
+          1.124,
+          1.249,
+          1.311,
+          1.374
+        ]
+      },
+      {
+        "code": "content_overlap",
+        "severity": "error",
+        "time": 1.311,
+        "selector": "#stage > div:nth-of-type(2) > div:nth-of-type(2) > div:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(1) > span:nth-of-type(5)",
+        "message": "Two text blocks overlap and may render unreadable.",
+        "rect": {
+          "left": 825.03,
+          "top": 452.16,
+          "right": 890.39,
+          "bottom": 601.16,
+          "width": 65.36,
+          "height": 149
+        },
+        "containerSelector": "#stage > div:nth-of-type(2) > div:nth-of-type(3) > div:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(1) > span:nth-of-type(5)",
+        "text": "o",
+        "fixHint": "Give each block its own zone, or put data-layout-allow-overlap on the text or on a container inside the scene. A marker on the scene root does not apply. Decoration nobody needs to read can take data-layout-ignore.",
+        "dataAttributes": {},
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 825.03,
+          "y": 452.16,
+          "width": 65.36,
+          "height": 149
+        },
+        "firstSeen": 0.5,
+        "lastSeen": 1.374,
+        "occurrences": 9,
+        "heldMs": 874.0000000000001,
+        "times": [
+          0.5,
+          0.625,
+          0.749,
+          0.874,
+          0.999,
+          1.124,
+          1.249,
+          1.311,
+          1.374
+        ]
+      },
+      {
+        "code": "content_overlap",
+        "severity": "error",
+        "time": 1.311,
+        "selector": "#stage > div:nth-of-type(2) > div:nth-of-type(2) > div:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(1) > span:nth-of-type(6)",
+        "message": "Two text blocks overlap and may render unreadable.",
+        "rect": {
+          "left": 892.87,
+          "top": 452.16,
+          "right": 964.9,
+          "bottom": 601.16,
+          "width": 72.03,
+          "height": 149
+        },
+        "containerSelector": "#stage > div:nth-of-type(2) > div:nth-of-type(3) > div:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(1) > span:nth-of-type(6)",
+        "text": "d",
+        "fixHint": "Give each block its own zone, or put data-layout-allow-overlap on the text or on a container inside the scene. A marker on the scene root does not apply. Decoration nobody needs to read can take data-layout-ignore.",
+        "dataAttributes": {},
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 892.87,
+          "y": 452.16,
+          "width": 72.03,
+          "height": 149
+        },
+        "firstSeen": 0.5,
+        "lastSeen": 1.499,
+        "occurrences": 10,
+        "heldMs": 999.0000000000001,
+        "times": [
+          0.5,
+          0.625,
+          0.749,
+          0.874,
+          0.999,
+          1.124,
+          1.249,
+          1.311,
+          1.374,
+          1.499
+        ]
+      },
+      {
+        "code": "content_overlap",
+        "severity": "error",
+        "time": 1.311,
+        "selector": "#stage > div:nth-of-type(2) > div:nth-of-type(2) > div:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(1) > span:nth-of-type(7)",
+        "message": "Two text blocks overlap and may render unreadable.",
+        "rect": {
+          "left": 966.83,
+          "top": 452.16,
+          "right": 1028.48,
+          "bottom": 601.16,
+          "width": 61.65,
+          "height": 149
+        },
+        "containerSelector": "#stage > div:nth-of-type(2) > div:nth-of-type(3) > div:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(1) > span:nth-of-type(7)",
+        "text": "u",
+        "fixHint": "Give each block its own zone, or put data-layout-allow-overlap on the text or on a container inside the scene. A marker on the scene root does not apply. Decoration nobody needs to read can take data-layout-ignore.",
+        "dataAttributes": {},
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 966.83,
+          "y": 452.16,
+          "width": 61.65,
+          "height": 149
+        },
+        "firstSeen": 0.5,
+        "lastSeen": 1.499,
+        "occurrences": 10,
+        "heldMs": 999.0000000000001,
+        "times": [
+          0.5,
+          0.625,
+          0.749,
+          0.874,
+          0.999,
+          1.124,
+          1.249,
+          1.311,
+          1.374,
+          1.499
+        ]
+      },
+      {
+        "code": "content_overlap",
+        "severity": "error",
+        "time": 1.311,
+        "selector": "#stage > div:nth-of-type(2) > div:nth-of-type(2) > div:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(1) > span:nth-of-type(8)",
+        "message": "Two text blocks overlap and may render unreadable.",
+        "rect": {
+          "left": 1029.98,
+          "top": 452.16,
+          "right": 1089.08,
+          "bottom": 601.16,
+          "width": 59.1,
+          "height": 149
+        },
+        "containerSelector": "#stage > div:nth-of-type(2) > div:nth-of-type(3) > div:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(1) > span:nth-of-type(8)",
+        "text": "c",
+        "fixHint": "Give each block its own zone, or put data-layout-allow-overlap on the text or on a container inside the scene. A marker on the scene root does not apply. Decoration nobody needs to read can take data-layout-ignore.",
+        "dataAttributes": {},
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 1029.98,
+          "y": 452.16,
+          "width": 59.1,
+          "height": 149
+        },
+        "firstSeen": 0.5,
+        "lastSeen": 1.499,
+        "occurrences": 10,
+        "heldMs": 999.0000000000001,
+        "times": [
+          0.5,
+          0.625,
+          0.749,
+          0.874,
+          0.999,
+          1.124,
+          1.249,
+          1.311,
+          1.374,
+          1.499
+        ]
+      },
+      {
+        "code": "content_overlap",
+        "severity": "error",
+        "time": 1.311,
+        "selector": "#stage > div:nth-of-type(2) > div:nth-of-type(2) > div:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(1) > span:nth-of-type(9)",
+        "message": "Two text blocks overlap and may render unreadable.",
+        "rect": {
+          "left": 1094.36,
+          "top": 452.16,
+          "right": 1117.89,
+          "bottom": 601.16,
+          "width": 23.53,
+          "height": 149
+        },
+        "containerSelector": "#stage > div:nth-of-type(2) > div:nth-of-type(3) > div:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(1) > span:nth-of-type(9)",
+        "text": "i",
+        "fixHint": "Give each block its own zone, or put data-layout-allow-overlap on the text or on a container inside the scene. A marker on the scene root does not apply. Decoration nobody needs to read can take data-layout-ignore.",
+        "dataAttributes": {},
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 1094.36,
+          "y": 452.16,
+          "width": 23.53,
+          "height": 149
+        },
+        "firstSeen": 0.5,
+        "lastSeen": 1.499,
+        "occurrences": 10,
+        "heldMs": 999.0000000000001,
+        "times": [
+          0.5,
+          0.625,
+          0.749,
+          0.874,
+          0.999,
+          1.124,
+          1.249,
+          1.311,
+          1.374,
+          1.499
+        ]
+      },
+      {
+        "code": "content_overlap",
+        "severity": "error",
+        "time": 1.311,
+        "selector": "#stage > div:nth-of-type(2) > div:nth-of-type(2) > div:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(1) > span:nth-of-type(10)",
+        "message": "Two text blocks overlap and may render unreadable.",
+        "rect": {
+          "left": 1117.89,
+          "top": 452.16,
+          "right": 1182.03,
+          "bottom": 601.16,
+          "width": 64.14,
+          "height": 149
+        },
+        "containerSelector": "#stage > div:nth-of-type(2) > div:nth-of-type(3) > div:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(1) > span:nth-of-type(10)",
+        "text": "n",
+        "fixHint": "Give each block its own zone, or put data-layout-allow-overlap on the text or on a container inside the scene. A marker on the scene root does not apply. Decoration nobody needs to read can take data-layout-ignore.",
+        "dataAttributes": {},
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 1117.89,
+          "y": 452.16,
+          "width": 64.14,
+          "height": 149
+        },
+        "firstSeen": 0.5,
+        "lastSeen": 1.499,
+        "occurrences": 10,
+        "heldMs": 999.0000000000001,
+        "times": [
+          0.5,
+          0.625,
+          0.749,
+          0.874,
+          0.999,
+          1.124,
+          1.249,
+          1.311,
+          1.374,
+          1.499
+        ]
+      },
+      {
+        "code": "content_overlap",
+        "severity": "error",
+        "time": 1.311,
+        "selector": "#stage > div:nth-of-type(2) > div:nth-of-type(2) > div:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(1) > span:nth-of-type(11)",
+        "message": "Two text blocks overlap and may render unreadable.",
+        "rect": {
+          "left": 1182.03,
+          "top": 452.16,
+          "right": 1252.91,
+          "bottom": 601.16,
+          "width": 70.88,
+          "height": 149
+        },
+        "containerSelector": "#stage > div:nth-of-type(2) > div:nth-of-type(3) > div:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(1) > span:nth-of-type(11)",
+        "text": "g",
+        "fixHint": "Give each block its own zone, or put data-layout-allow-overlap on the text or on a container inside the scene. A marker on the scene root does not apply. Decoration nobody needs to read can take data-layout-ignore.",
+        "dataAttributes": {},
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 1182.03,
+          "y": 452.16,
+          "width": 70.88,
+          "height": 149
+        },
+        "firstSeen": 0.5,
+        "lastSeen": 1.499,
+        "occurrences": 10,
+        "heldMs": 999.0000000000001,
+        "times": [
+          0.5,
+          0.625,
+          0.749,
+          0.874,
+          0.999,
+          1.124,
+          1.249,
+          1.311,
+          1.374,
+          1.499
+        ]
+      },
+      {
+        "code": "content_overlap",
+        "severity": "error",
+        "time": 1.311,
+        "selector": "#stage > div:nth-of-type(2) > div:nth-of-type(3) > div:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(1) > span:nth-of-type(1)",
+        "message": "Two text blocks overlap and may render unreadable.",
+        "rect": {
+          "left": 630.92,
+          "top": 452.16,
+          "right": 658.19,
+          "bottom": 601.16,
+          "width": 27.27,
+          "height": 149
+        },
+        "containerSelector": "#stage > div:nth-of-type(2) > div:nth-of-type(4) > div:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(1) > span:nth-of-type(1)",
+        "text": "I",
+        "fixHint": "Give each block its own zone, or put data-layout-allow-overlap on the text or on a container inside the scene. A marker on the scene root does not apply. Decoration nobody needs to read can take data-layout-ignore.",
+        "dataAttributes": {},
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 630.92,
+          "y": 452.16,
+          "width": 27.27,
+          "height": 149
+        },
+        "firstSeen": 0.5,
+        "lastSeen": 1.374,
+        "occurrences": 9,
+        "heldMs": 874.0000000000001,
+        "times": [
+          0.5,
+          0.625,
+          0.749,
+          0.874,
+          0.999,
+          1.124,
+          1.249,
+          1.311,
+          1.374
+        ]
+      },
+      {
+        "code": "content_overlap",
+        "severity": "error",
+        "time": 1.311,
+        "selector": "#stage > div:nth-of-type(2) > div:nth-of-type(3) > div:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(1) > span:nth-of-type(2)",
+        "message": "Two text blocks overlap and may render unreadable.",
+        "rect": {
+          "left": 665.23,
+          "top": 452.16,
+          "right": 729.37,
+          "bottom": 601.16,
+          "width": 64.14,
+          "height": 149
+        },
+        "containerSelector": "#stage > div:nth-of-type(2) > div:nth-of-type(4) > div:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(1) > span:nth-of-type(2)",
+        "text": "n",
+        "fixHint": "Give each block its own zone, or put data-layout-allow-overlap on the text or on a container inside the scene. A marker on the scene root does not apply. Decoration nobody needs to read can take data-layout-ignore.",
+        "dataAttributes": {},
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 665.23,
+          "y": 452.16,
+          "width": 64.14,
+          "height": 149
+        },
+        "firstSeen": 0.5,
+        "lastSeen": 1.374,
+        "occurrences": 9,
+        "heldMs": 874.0000000000001,
+        "times": [
+          0.5,
+          0.625,
+          0.749,
+          0.874,
+          0.999,
+          1.124,
+          1.249,
+          1.311,
+          1.374
+        ]
+      },
+      {
+        "code": "content_overlap",
+        "severity": "error",
+        "time": 1.311,
+        "selector": "#stage > div:nth-of-type(2) > div:nth-of-type(3) > div:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(1) > span:nth-of-type(3)",
+        "message": "Two text blocks overlap and may render unreadable.",
+        "rect": {
+          "left": 734.86,
+          "top": 452.16,
+          "right": 774.51,
+          "bottom": 601.16,
+          "width": 39.65,
+          "height": 149
+        },
+        "containerSelector": "#stage > div:nth-of-type(2) > div:nth-of-type(4) > div:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(1) > span:nth-of-type(3)",
+        "text": "t",
+        "fixHint": "Give each block its own zone, or put data-layout-allow-overlap on the text or on a container inside the scene. A marker on the scene root does not apply. Decoration nobody needs to read can take data-layout-ignore.",
+        "dataAttributes": {},
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 734.86,
+          "y": 452.16,
+          "width": 39.65,
+          "height": 149
+        },
+        "firstSeen": 0.5,
+        "lastSeen": 1.374,
+        "occurrences": 9,
+        "heldMs": 874.0000000000001,
+        "times": [
+          0.5,
+          0.625,
+          0.749,
+          0.874,
+          0.999,
+          1.124,
+          1.249,
+          1.311,
+          1.374
+        ]
+      },
+      {
+        "code": "content_overlap",
+        "severity": "error",
+        "time": 1.311,
+        "selector": "#stage > div:nth-of-type(2) > div:nth-of-type(3) > div:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(1) > span:nth-of-type(4)",
+        "message": "Two text blocks overlap and may render unreadable.",
+        "rect": {
+          "left": 778.78,
+          "top": 452.16,
+          "right": 821.19,
+          "bottom": 601.16,
+          "width": 42.41,
+          "height": 149
+        },
+        "containerSelector": "#stage > div:nth-of-type(2) > div:nth-of-type(4) > div:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(1) > span:nth-of-type(4)",
+        "text": "r",
+        "fixHint": "Give each block its own zone, or put data-layout-allow-overlap on the text or on a container inside the scene. A marker on the scene root does not apply. Decoration nobody needs to read can take data-layout-ignore.",
+        "dataAttributes": {},
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 778.78,
+          "y": 452.16,
+          "width": 42.41,
+          "height": 149
+        },
+        "firstSeen": 0.5,
+        "lastSeen": 1.374,
+        "occurrences": 9,
+        "heldMs": 874.0000000000001,
+        "times": [
+          0.5,
+          0.625,
+          0.749,
+          0.874,
+          0.999,
+          1.124,
+          1.249,
+          1.311,
+          1.374
+        ]
+      },
+      {
+        "code": "content_overlap",
+        "severity": "error",
+        "time": 1.311,
+        "selector": "#stage > div:nth-of-type(2) > div:nth-of-type(3) > div:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(1) > span:nth-of-type(5)",
+        "message": "Two text blocks overlap and may render unreadable.",
+        "rect": {
+          "left": 824.51,
+          "top": 452.16,
+          "right": 889.87,
+          "bottom": 601.16,
+          "width": 65.36,
+          "height": 149
+        },
+        "containerSelector": "#stage > div:nth-of-type(2) > div:nth-of-type(4) > div:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(1) > span:nth-of-type(5)",
+        "text": "o",
+        "fixHint": "Give each block its own zone, or put data-layout-allow-overlap on the text or on a container inside the scene. A marker on the scene root does not apply. Decoration nobody needs to read can take data-layout-ignore.",
+        "dataAttributes": {},
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 824.51,
+          "y": 452.16,
+          "width": 65.36,
+          "height": 149
+        },
+        "firstSeen": 0.5,
+        "lastSeen": 1.374,
+        "occurrences": 9,
+        "heldMs": 874.0000000000001,
+        "times": [
+          0.5,
+          0.625,
+          0.749,
+          0.874,
+          0.999,
+          1.124,
+          1.249,
+          1.311,
+          1.374
+        ]
+      },
+      {
+        "code": "content_overlap",
+        "severity": "error",
+        "time": 1.311,
+        "selector": "#stage > div:nth-of-type(2) > div:nth-of-type(3) > div:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(1) > span:nth-of-type(6)",
+        "message": "Two text blocks overlap and may render unreadable.",
+        "rect": {
+          "left": 892.46,
+          "top": 452.16,
+          "right": 964.49,
+          "bottom": 601.16,
+          "width": 72.03,
+          "height": 149
+        },
+        "containerSelector": "#stage > div:nth-of-type(2) > div:nth-of-type(4) > div:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(1) > span:nth-of-type(6)",
+        "text": "d",
+        "fixHint": "Give each block its own zone, or put data-layout-allow-overlap on the text or on a container inside the scene. A marker on the scene root does not apply. Decoration nobody needs to read can take data-layout-ignore.",
+        "dataAttributes": {},
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 892.46,
+          "y": 452.16,
+          "width": 72.03,
+          "height": 149
+        },
+        "firstSeen": 0.5,
+        "lastSeen": 1.499,
+        "occurrences": 10,
+        "heldMs": 999.0000000000001,
+        "times": [
+          0.5,
+          0.625,
+          0.749,
+          0.874,
+          0.999,
+          1.124,
+          1.249,
+          1.311,
+          1.374,
+          1.499
+        ]
+      },
+      {
+        "code": "content_overlap",
+        "severity": "error",
+        "time": 1.311,
+        "selector": "#stage > div:nth-of-type(2) > div:nth-of-type(3) > div:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(1) > span:nth-of-type(7)",
+        "message": "Two text blocks overlap and may render unreadable.",
+        "rect": {
+          "left": 966.51,
+          "top": 452.16,
+          "right": 1028.17,
+          "bottom": 601.16,
+          "width": 61.66,
+          "height": 149
+        },
+        "containerSelector": "#stage > div:nth-of-type(2) > div:nth-of-type(4) > div:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(1) > span:nth-of-type(7)",
+        "text": "u",
+        "fixHint": "Give each block its own zone, or put data-layout-allow-overlap on the text or on a container inside the scene. A marker on the scene root does not apply. Decoration nobody needs to read can take data-layout-ignore.",
+        "dataAttributes": {},
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 966.51,
+          "y": 452.16,
+          "width": 61.66,
+          "height": 149
+        },
+        "firstSeen": 0.5,
+        "lastSeen": 1.499,
+        "occurrences": 10,
+        "heldMs": 999.0000000000001,
+        "times": [
+          0.5,
+          0.625,
+          0.749,
+          0.874,
+          0.999,
+          1.124,
+          1.249,
+          1.311,
+          1.374,
+          1.499
+        ]
+      },
+      {
+        "code": "content_overlap",
+        "severity": "error",
+        "time": 1.311,
+        "selector": "#stage > div:nth-of-type(2) > div:nth-of-type(3) > div:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(1) > span:nth-of-type(8)",
+        "message": "Two text blocks overlap and may render unreadable.",
+        "rect": {
+          "left": 1029.74,
+          "top": 452.16,
+          "right": 1088.83,
+          "bottom": 601.16,
+          "width": 59.09,
+          "height": 149
+        },
+        "containerSelector": "#stage > div:nth-of-type(2) > div:nth-of-type(4) > div:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(1) > span:nth-of-type(8)",
+        "text": "c",
+        "fixHint": "Give each block its own zone, or put data-layout-allow-overlap on the text or on a container inside the scene. A marker on the scene root does not apply. Decoration nobody needs to read can take data-layout-ignore.",
+        "dataAttributes": {},
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 1029.74,
+          "y": 452.16,
+          "width": 59.09,
+          "height": 149
+        },
+        "firstSeen": 0.5,
+        "lastSeen": 1.499,
+        "occurrences": 10,
+        "heldMs": 999.0000000000001,
+        "times": [
+          0.5,
+          0.625,
+          0.749,
+          0.874,
+          0.999,
+          1.124,
+          1.249,
+          1.311,
+          1.374,
+          1.499
+        ]
+      },
+      {
+        "code": "content_overlap",
+        "severity": "error",
+        "time": 1.311,
+        "selector": "#stage > div:nth-of-type(2) > div:nth-of-type(3) > div:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(1) > span:nth-of-type(9)",
+        "message": "Two text blocks overlap and may render unreadable.",
+        "rect": {
+          "left": 1094.36,
+          "top": 452.16,
+          "right": 1117.89,
+          "bottom": 601.16,
+          "width": 23.53,
+          "height": 149
+        },
+        "containerSelector": "#stage > div:nth-of-type(2) > div:nth-of-type(4) > div:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(1) > span:nth-of-type(9)",
+        "text": "i",
+        "fixHint": "Give each block its own zone, or put data-layout-allow-overlap on the text or on a container inside the scene. A marker on the scene root does not apply. Decoration nobody needs to read can take data-layout-ignore.",
+        "dataAttributes": {},
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 1094.36,
+          "y": 452.16,
+          "width": 23.53,
+          "height": 149
+        },
+        "firstSeen": 0.5,
+        "lastSeen": 1.499,
+        "occurrences": 10,
+        "heldMs": 999.0000000000001,
+        "times": [
+          0.5,
+          0.625,
+          0.749,
+          0.874,
+          0.999,
+          1.124,
+          1.249,
+          1.311,
+          1.374,
+          1.499
+        ]
+      },
+      {
+        "code": "content_overlap",
+        "severity": "error",
+        "time": 1.311,
+        "selector": "#stage > div:nth-of-type(2) > div:nth-of-type(3) > div:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(1) > span:nth-of-type(10)",
+        "message": "Two text blocks overlap and may render unreadable.",
+        "rect": {
+          "left": 1117.89,
+          "top": 452.16,
+          "right": 1182.03,
+          "bottom": 601.16,
+          "width": 64.14,
+          "height": 149
+        },
+        "containerSelector": "#stage > div:nth-of-type(2) > div:nth-of-type(4) > div:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(1) > span:nth-of-type(10)",
+        "text": "n",
+        "fixHint": "Give each block its own zone, or put data-layout-allow-overlap on the text or on a container inside the scene. A marker on the scene root does not apply. Decoration nobody needs to read can take data-layout-ignore.",
+        "dataAttributes": {},
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 1117.89,
+          "y": 452.16,
+          "width": 64.14,
+          "height": 149
+        },
+        "firstSeen": 0.5,
+        "lastSeen": 1.499,
+        "occurrences": 10,
+        "heldMs": 999.0000000000001,
+        "times": [
+          0.5,
+          0.625,
+          0.749,
+          0.874,
+          0.999,
+          1.124,
+          1.249,
+          1.311,
+          1.374,
+          1.499
+        ]
+      },
+      {
+        "code": "content_overlap",
+        "severity": "error",
+        "time": 1.311,
+        "selector": "#stage > div:nth-of-type(2) > div:nth-of-type(3) > div:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(1) > span:nth-of-type(11)",
+        "message": "Two text blocks overlap and may render unreadable.",
+        "rect": {
+          "left": 1182.03,
+          "top": 452.16,
+          "right": 1252.91,
+          "bottom": 601.16,
+          "width": 70.88,
+          "height": 149
+        },
+        "containerSelector": "#stage > div:nth-of-type(2) > div:nth-of-type(4) > div:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(1) > span:nth-of-type(11)",
+        "text": "g",
+        "fixHint": "Give each block its own zone, or put data-layout-allow-overlap on the text or on a container inside the scene. A marker on the scene root does not apply. Decoration nobody needs to read can take data-layout-ignore.",
+        "dataAttributes": {},
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 1182.03,
+          "y": 452.16,
+          "width": 70.88,
+          "height": 149
+        },
+        "firstSeen": 0.5,
+        "lastSeen": 1.499,
+        "occurrences": 10,
+        "heldMs": 999.0000000000001,
+        "times": [
+          0.5,
+          0.625,
+          0.749,
+          0.874,
+          0.999,
+          1.124,
+          1.249,
+          1.311,
+          1.374,
+          1.499
+        ]
+      },
+      {
+        "code": "content_overlap",
+        "severity": "error",
+        "time": 1.311,
+        "selector": "#stage > div:nth-of-type(2) > div:nth-of-type(4) > div:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(1) > span:nth-of-type(1)",
+        "message": "Two text blocks overlap and may render unreadable.",
+        "rect": {
+          "left": 629.45,
+          "top": 452.16,
+          "right": 656.71,
+          "bottom": 601.16,
+          "width": 27.26,
+          "height": 149
+        },
+        "containerSelector": "#stage > div:nth-of-type(2) > div:nth-of-type(5) > div:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(1) > span:nth-of-type(1)",
+        "text": "I",
+        "fixHint": "Give each block its own zone, or put data-layout-allow-overlap on the text or on a container inside the scene. A marker on the scene root does not apply. Decoration nobody needs to read can take data-layout-ignore.",
+        "dataAttributes": {},
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 629.45,
+          "y": 452.16,
+          "width": 27.26,
+          "height": 149
+        },
+        "firstSeen": 0.5,
+        "lastSeen": 1.374,
+        "occurrences": 9,
+        "heldMs": 874.0000000000001,
+        "times": [
+          0.5,
+          0.625,
+          0.749,
+          0.874,
+          0.999,
+          1.124,
+          1.249,
+          1.311,
+          1.374
+        ]
+      },
+      {
+        "code": "content_overlap",
+        "severity": "error",
+        "time": 1.311,
+        "selector": "#stage > div:nth-of-type(2) > div:nth-of-type(4) > div:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(1) > span:nth-of-type(2)",
+        "message": "Two text blocks overlap and may render unreadable.",
+        "rect": {
+          "left": 664.08,
+          "top": 452.16,
+          "right": 728.22,
+          "bottom": 601.16,
+          "width": 64.14,
+          "height": 149
+        },
+        "containerSelector": "#stage > div:nth-of-type(2) > div:nth-of-type(5) > div:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(1) > span:nth-of-type(2)",
+        "text": "n",
+        "fixHint": "Give each block its own zone, or put data-layout-allow-overlap on the text or on a container inside the scene. A marker on the scene root does not apply. Decoration nobody needs to read can take data-layout-ignore.",
+        "dataAttributes": {},
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 664.08,
+          "y": 452.16,
+          "width": 64.14,
+          "height": 149
+        },
+        "firstSeen": 0.5,
+        "lastSeen": 1.374,
+        "occurrences": 9,
+        "heldMs": 874.0000000000001,
+        "times": [
+          0.5,
+          0.625,
+          0.749,
+          0.874,
+          0.999,
+          1.124,
+          1.249,
+          1.311,
+          1.374
+        ]
+      },
+      {
+        "code": "content_overlap",
+        "severity": "error",
+        "time": 1.311,
+        "selector": "#stage > div:nth-of-type(2) > div:nth-of-type(4) > div:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(1) > span:nth-of-type(3)",
+        "message": "Two text blocks overlap and may render unreadable.",
+        "rect": {
+          "left": 733.96,
+          "top": 452.16,
+          "right": 773.62,
+          "bottom": 601.16,
+          "width": 39.66,
+          "height": 149
+        },
+        "containerSelector": "#stage > div:nth-of-type(2) > div:nth-of-type(5) > div:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(1) > span:nth-of-type(3)",
+        "text": "t",
+        "fixHint": "Give each block its own zone, or put data-layout-allow-overlap on the text or on a container inside the scene. A marker on the scene root does not apply. Decoration nobody needs to read can take data-layout-ignore.",
+        "dataAttributes": {},
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 733.96,
+          "y": 452.16,
+          "width": 39.66,
+          "height": 149
+        },
+        "firstSeen": 0.5,
+        "lastSeen": 1.374,
+        "occurrences": 9,
+        "heldMs": 874.0000000000001,
+        "times": [
+          0.5,
+          0.625,
+          0.749,
+          0.874,
+          0.999,
+          1.124,
+          1.249,
+          1.311,
+          1.374
+        ]
+      },
+      {
+        "code": "content_overlap",
+        "severity": "error",
+        "time": 1.311,
+        "selector": "#stage > div:nth-of-type(2) > div:nth-of-type(4) > div:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(1) > span:nth-of-type(4)",
+        "message": "Two text blocks overlap and may render unreadable.",
+        "rect": {
+          "left": 778.09,
+          "top": 452.16,
+          "right": 820.49,
+          "bottom": 601.16,
+          "width": 42.4,
+          "height": 149
+        },
+        "containerSelector": "#stage > div:nth-of-type(2) > div:nth-of-type(5) > div:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(1) > span:nth-of-type(4)",
+        "text": "r",
+        "fixHint": "Give each block its own zone, or put data-layout-allow-overlap on the text or on a container inside the scene. A marker on the scene root does not apply. Decoration nobody needs to read can take data-layout-ignore.",
+        "dataAttributes": {},
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 778.09,
+          "y": 452.16,
+          "width": 42.4,
+          "height": 149
+        },
+        "firstSeen": 0.5,
+        "lastSeen": 1.374,
+        "occurrences": 9,
+        "heldMs": 874.0000000000001,
+        "times": [
+          0.5,
+          0.625,
+          0.749,
+          0.874,
+          0.999,
+          1.124,
+          1.249,
+          1.311,
+          1.374
+        ]
+      },
+      {
+        "code": "content_overlap",
+        "severity": "error",
+        "time": 1.311,
+        "selector": "#stage > div:nth-of-type(2) > div:nth-of-type(4) > div:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(1) > span:nth-of-type(5)",
+        "message": "Two text blocks overlap and may render unreadable.",
+        "rect": {
+          "left": 823.97,
+          "top": 452.16,
+          "right": 889.33,
+          "bottom": 601.16,
+          "width": 65.36,
+          "height": 149
+        },
+        "containerSelector": "#stage > div:nth-of-type(2) > div:nth-of-type(5) > div:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(1) > span:nth-of-type(5)",
+        "text": "o",
+        "fixHint": "Give each block its own zone, or put data-layout-allow-overlap on the text or on a container inside the scene. A marker on the scene root does not apply. Decoration nobody needs to read can take data-layout-ignore.",
+        "dataAttributes": {},
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 823.97,
+          "y": 452.16,
+          "width": 65.36,
+          "height": 149
+        },
+        "firstSeen": 0.5,
+        "lastSeen": 1.374,
+        "occurrences": 9,
+        "heldMs": 874.0000000000001,
+        "times": [
+          0.5,
+          0.625,
+          0.749,
+          0.874,
+          0.999,
+          1.124,
+          1.249,
+          1.311,
+          1.374
+        ]
+      },
+      {
+        "code": "content_overlap",
+        "severity": "error",
+        "time": 1.311,
+        "selector": "#stage > div:nth-of-type(2) > div:nth-of-type(4) > div:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(1) > span:nth-of-type(6)",
+        "message": "Two text blocks overlap and may render unreadable.",
+        "rect": {
+          "left": 892.04,
+          "top": 452.16,
+          "right": 964.07,
+          "bottom": 601.16,
+          "width": 72.03,
+          "height": 149
+        },
+        "containerSelector": "#stage > div:nth-of-type(2) > div:nth-of-type(5) > div:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(1) > span:nth-of-type(6)",
+        "text": "d",
+        "fixHint": "Give each block its own zone, or put data-layout-allow-overlap on the text or on a container inside the scene. A marker on the scene root does not apply. Decoration nobody needs to read can take data-layout-ignore.",
+        "dataAttributes": {},
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 892.04,
+          "y": 452.16,
+          "width": 72.03,
+          "height": 149
+        },
+        "firstSeen": 0.5,
+        "lastSeen": 1.499,
+        "occurrences": 10,
+        "heldMs": 999.0000000000001,
+        "times": [
+          0.5,
+          0.625,
+          0.749,
+          0.874,
+          0.999,
+          1.124,
+          1.249,
+          1.311,
+          1.374,
+          1.499
+        ]
+      },
+      {
+        "code": "content_overlap",
+        "severity": "error",
+        "time": 1.311,
+        "selector": "#stage > div:nth-of-type(2) > div:nth-of-type(4) > div:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(1) > span:nth-of-type(7)",
+        "message": "Two text blocks overlap and may render unreadable.",
+        "rect": {
+          "left": 966.18,
+          "top": 452.16,
+          "right": 1027.84,
+          "bottom": 601.16,
+          "width": 61.66,
+          "height": 149
+        },
+        "containerSelector": "#stage > div:nth-of-type(2) > div:nth-of-type(5) > div:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(1) > span:nth-of-type(7)",
+        "text": "u",
+        "fixHint": "Give each block its own zone, or put data-layout-allow-overlap on the text or on a container inside the scene. A marker on the scene root does not apply. Decoration nobody needs to read can take data-layout-ignore.",
+        "dataAttributes": {},
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 966.18,
+          "y": 452.16,
+          "width": 61.66,
+          "height": 149
+        },
+        "firstSeen": 0.5,
+        "lastSeen": 1.499,
+        "occurrences": 10,
+        "heldMs": 999.0000000000001,
+        "times": [
+          0.5,
+          0.625,
+          0.749,
+          0.874,
+          0.999,
+          1.124,
+          1.249,
+          1.311,
+          1.374,
+          1.499
+        ]
+      },
+      {
+        "code": "content_overlap",
+        "severity": "error",
+        "time": 1.311,
+        "selector": "#stage > div:nth-of-type(2) > div:nth-of-type(4) > div:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(1) > span:nth-of-type(8)",
+        "message": "Two text blocks overlap and may render unreadable.",
+        "rect": {
+          "left": 1029.48,
+          "top": 452.16,
+          "right": 1088.58,
+          "bottom": 601.16,
+          "width": 59.1,
+          "height": 149
+        },
+        "containerSelector": "#stage > div:nth-of-type(2) > div:nth-of-type(5) > div:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(1) > span:nth-of-type(8)",
+        "text": "c",
+        "fixHint": "Give each block its own zone, or put data-layout-allow-overlap on the text or on a container inside the scene. A marker on the scene root does not apply. Decoration nobody needs to read can take data-layout-ignore.",
+        "dataAttributes": {},
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 1029.48,
+          "y": 452.16,
+          "width": 59.1,
+          "height": 149
+        },
+        "firstSeen": 0.5,
+        "lastSeen": 1.499,
+        "occurrences": 10,
+        "heldMs": 999.0000000000001,
+        "times": [
+          0.5,
+          0.625,
+          0.749,
+          0.874,
+          0.999,
+          1.124,
+          1.249,
+          1.311,
+          1.374,
+          1.499
+        ]
+      },
+      {
+        "code": "content_overlap",
+        "severity": "error",
+        "time": 1.311,
+        "selector": "#stage > div:nth-of-type(2) > div:nth-of-type(4) > div:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(1) > span:nth-of-type(9)",
+        "message": "Two text blocks overlap and may render unreadable.",
+        "rect": {
+          "left": 1094.36,
+          "top": 452.16,
+          "right": 1117.89,
+          "bottom": 601.16,
+          "width": 23.53,
+          "height": 149
+        },
+        "containerSelector": "#stage > div:nth-of-type(2) > div:nth-of-type(5) > div:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(1) > span:nth-of-type(9)",
+        "text": "i",
+        "fixHint": "Give each block its own zone, or put data-layout-allow-overlap on the text or on a container inside the scene. A marker on the scene root does not apply. Decoration nobody needs to read can take data-layout-ignore.",
+        "dataAttributes": {},
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 1094.36,
+          "y": 452.16,
+          "width": 23.53,
+          "height": 149
+        },
+        "firstSeen": 0.5,
+        "lastSeen": 1.499,
+        "occurrences": 10,
+        "heldMs": 999.0000000000001,
+        "times": [
+          0.5,
+          0.625,
+          0.749,
+          0.874,
+          0.999,
+          1.124,
+          1.249,
+          1.311,
+          1.374,
+          1.499
+        ]
+      },
+      {
+        "code": "content_overlap",
+        "severity": "error",
+        "time": 1.311,
+        "selector": "#stage > div:nth-of-type(2) > div:nth-of-type(4) > div:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(1) > span:nth-of-type(10)",
+        "message": "Two text blocks overlap and may render unreadable.",
+        "rect": {
+          "left": 1117.89,
+          "top": 452.16,
+          "right": 1182.03,
+          "bottom": 601.16,
+          "width": 64.14,
+          "height": 149
+        },
+        "containerSelector": "#stage > div:nth-of-type(2) > div:nth-of-type(5) > div:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(1) > span:nth-of-type(10)",
+        "text": "n",
+        "fixHint": "Give each block its own zone, or put data-layout-allow-overlap on the text or on a container inside the scene. A marker on the scene root does not apply. Decoration nobody needs to read can take data-layout-ignore.",
+        "dataAttributes": {},
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 1117.89,
+          "y": 452.16,
+          "width": 64.14,
+          "height": 149
+        },
+        "firstSeen": 0.5,
+        "lastSeen": 1.499,
+        "occurrences": 10,
+        "heldMs": 999.0000000000001,
+        "times": [
+          0.5,
+          0.625,
+          0.749,
+          0.874,
+          0.999,
+          1.124,
+          1.249,
+          1.311,
+          1.374,
+          1.499
+        ]
+      },
+      {
+        "code": "content_overlap",
+        "severity": "error",
+        "time": 1.311,
+        "selector": "#stage > div:nth-of-type(2) > div:nth-of-type(4) > div:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(1) > span:nth-of-type(11)",
+        "message": "Two text blocks overlap and may render unreadable.",
+        "rect": {
+          "left": 1182.03,
+          "top": 452.16,
+          "right": 1252.91,
+          "bottom": 601.16,
+          "width": 70.88,
+          "height": 149
+        },
+        "containerSelector": "#stage > div:nth-of-type(2) > div:nth-of-type(5) > div:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(1) > span:nth-of-type(11)",
+        "text": "g",
+        "fixHint": "Give each block its own zone, or put data-layout-allow-overlap on the text or on a container inside the scene. A marker on the scene root does not apply. Decoration nobody needs to read can take data-layout-ignore.",
+        "dataAttributes": {},
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 1182.03,
+          "y": 452.16,
+          "width": 70.88,
+          "height": 149
+        },
+        "firstSeen": 0.5,
+        "lastSeen": 1.499,
+        "occurrences": 10,
+        "heldMs": 999.0000000000001,
+        "times": [
+          0.5,
+          0.625,
+          0.749,
+          0.874,
+          0.999,
+          1.124,
+          1.249,
+          1.311,
+          1.374,
+          1.499
+        ]
+      },
+      {
+        "code": "text_occluded",
+        "severity": "error",
+        "time": 6.557,
+        "selector": "#stage > div:nth-of-type(5) > div:nth-of-type(2) > div:nth-of-type(1) > div:nth-of-type(1) > span:nth-of-type(1)",
+        "message": "Text is hidden beneath an opaque element.",
+        "rect": {
+          "left": 434.39,
+          "top": 478.37,
+          "right": 541.95,
+          "bottom": 584.37,
+          "width": 107.56,
+          "height": 106
+        },
+        "containerSelector": "#stage > div:nth-of-type(6)",
+        "text": "An",
+        "fixHint": "Give the text its own zone, raise its stacking order above the covering element, or mark intentional layering with data-layout-allow-occlusion.",
+        "coveredFraction": 1,
+        "lifetime": {
+          "start": 0,
+          "end": 7.8689
+        },
+        "dataAttributes": {},
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 434.39,
+          "y": 478.37,
+          "width": 107.56,
+          "height": 106
+        },
+        "firstSeen": 6.557,
+        "lastSeen": 7.432,
+        "occurrences": 2,
+        "heldMs": 875,
+        "times": [
+          6.557,
+          7.432
+        ]
+      },
+      {
+        "code": "text_occluded",
+        "severity": "error",
+        "time": 6.557,
+        "selector": "#stage > div:nth-of-type(5) > div:nth-of-type(2) > div:nth-of-type(1) > div:nth-of-type(1) > span:nth-of-type(2)",
+        "message": "Text is hidden beneath an opaque element.",
+        "rect": {
+          "left": 541.95,
+          "top": 478.37,
+          "right": 780.41,
+          "bottom": 584.37,
+          "width": 238.45,
+          "height": 106
+        },
+        "containerSelector": "#stage > div:nth-of-type(6)",
+        "text": "office",
+        "fixHint": "Give the text its own zone, raise its stacking order above the covering element, or mark intentional layering with data-layout-allow-occlusion.",
+        "coveredFraction": 1,
+        "lifetime": {
+          "start": 0,
+          "end": 7.8689
+        },
+        "dataAttributes": {},
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 541.95,
+          "y": 478.37,
+          "width": 238.45,
+          "height": 106
+        },
+        "firstSeen": 6.557,
+        "lastSeen": 7.432,
+        "occurrences": 2,
+        "heldMs": 875,
+        "times": [
+          6.557,
+          7.432
+        ]
+      },
+      {
+        "code": "text_occluded",
+        "severity": "error",
+        "time": 6.557,
+        "selector": "#stage > div:nth-of-type(5) > div:nth-of-type(2) > div:nth-of-type(1) > div:nth-of-type(1) > span:nth-of-type(3)",
+        "message": "Text is hidden beneath an opaque element.",
+        "rect": {
+          "left": 780.41,
+          "top": 478.37,
+          "right": 909.48,
+          "bottom": 584.37,
+          "width": 129.08,
+          "height": 106
+        },
+        "containerSelector": "#stage > div:nth-of-type(6)",
+        "text": "for",
+        "fixHint": "Give the text its own zone, raise its stacking order above the covering element, or mark intentional layering with data-layout-allow-occlusion.",
+        "coveredFraction": 1,
+        "lifetime": {
+          "start": 0,
+          "end": 7.8689
+        },
+        "dataAttributes": {},
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 780.41,
+          "y": 478.37,
+          "width": 129.08,
+          "height": 106
+        },
+        "firstSeen": 6.557,
+        "lastSeen": 7.432,
+        "occurrences": 2,
+        "heldMs": 875,
+        "times": [
+          6.557,
+          7.432
+        ]
+      },
+      {
+        "code": "text_occluded",
+        "severity": "error",
+        "time": 6.557,
+        "selector": "#stage > div:nth-of-type(5) > div:nth-of-type(2) > div:nth-of-type(1) > div:nth-of-type(1) > span:nth-of-type(4)",
+        "message": "Text is hidden beneath an opaque element.",
+        "rect": {
+          "left": 909.48,
+          "top": 478.37,
+          "right": 1098.45,
+          "bottom": 584.37,
+          "width": 188.97,
+          "height": 106
+        },
+        "containerSelector": "div.fill > div:nth-of-type(1) > div:nth-of-type(1) > img:nth-of-type(1)",
+        "text": "your",
+        "fixHint": "Give the text its own zone, raise its stacking order above the covering element, or mark intentional layering with data-layout-allow-occlusion.",
+        "coveredFraction": 1,
+        "lifetime": {
+          "start": 0,
+          "end": 7.8689
+        },
+        "dataAttributes": {},
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 909.48,
+          "y": 478.37,
+          "width": 188.97,
+          "height": 106
+        },
+        "firstSeen": 6.557,
+        "lastSeen": 7.432,
+        "occurrences": 2,
+        "heldMs": 875,
+        "times": [
+          6.557,
+          7.432
+        ]
+      },
+      {
+        "code": "text_occluded",
+        "severity": "error",
+        "time": 6.557,
+        "selector": "#stage > div:nth-of-type(5) > div:nth-of-type(2) > div:nth-of-type(1) > div:nth-of-type(1) > span:nth-of-type(5)",
+        "message": "Text is hidden beneath an opaque element.",
+        "rect": {
+          "left": 1098.45,
+          "top": 478.37,
+          "right": 1200.73,
+          "bottom": 584.37,
+          "width": 102.28,
+          "height": 106
+        },
+        "containerSelector": "#stage > div:nth-of-type(6)",
+        "text": "AI",
+        "fixHint": "Give the text its own zone, raise its stacking order above the covering element, or mark intentional layering with data-layout-allow-occlusion.",
+        "coveredFraction": 1,
+        "lifetime": {
+          "start": 0,
+          "end": 7.8689
+        },
+        "dataAttributes": {},
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 1098.45,
+          "y": 478.37,
+          "width": 102.28,
+          "height": 106
+        },
+        "firstSeen": 6.557,
+        "lastSeen": 7.432,
+        "occurrences": 2,
+        "heldMs": 875,
+        "times": [
+          6.557,
+          7.432
+        ]
+      },
+      {
+        "code": "text_occluded",
+        "severity": "error",
+        "time": 6.557,
+        "selector": "#stage > div:nth-of-type(5) > div:nth-of-type(2) > div:nth-of-type(1) > div:nth-of-type(1) > span:nth-of-type(6)",
+        "message": "Text is hidden beneath an opaque element.",
+        "rect": {
+          "left": 1200.73,
+          "top": 478.37,
+          "right": 1484.73,
+          "bottom": 584.37,
+          "width": 284,
+          "height": 106
+        },
+        "containerSelector": "#stage > div:nth-of-type(6)",
+        "text": "agents",
+        "fixHint": "Give the text its own zone, raise its stacking order above the covering element, or mark intentional layering with data-layout-allow-occlusion.",
+        "coveredFraction": 1,
+        "lifetime": {
+          "start": 0,
+          "end": 7.8689
+        },
+        "dataAttributes": {},
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 1200.73,
+          "y": 478.37,
+          "width": 284,
+          "height": 106
+        },
+        "firstSeen": 6.557,
+        "lastSeen": 7.432,
+        "occurrences": 2,
+        "heldMs": 875,
+        "times": [
+          6.557,
+          7.432
+        ]
+      },
+      {
+        "code": "content_overlap",
+        "severity": "warning",
+        "time": 0.437,
+        "selector": "#stage > div:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(1)",
+        "message": "Two text blocks overlap and may render unreadable.",
+        "rect": {
+          "left": 0,
+          "top": 174.34,
+          "right": 1920,
+          "bottom": 1070.18,
+          "width": 1920,
+          "height": 895.84
+        },
+        "containerSelector": "#stage > div:nth-of-type(1) > div:nth-of-type(2) > div:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(1)",
+        "text": "Introducing",
+        "fixHint": "Give each block its own zone, or put data-layout-allow-overlap on the text or on a container inside the scene. A marker on the scene root does not apply. Decoration nobody needs to read can take data-layout-ignore.",
+        "dataAttributes": {},
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 0,
+          "y": 174.34,
+          "width": 1920,
+          "height": 895.84
+        },
+        "firstSeen": 0,
+        "lastSeen": 0.437,
+        "occurrences": 5,
+        "heldMs": 437,
+        "times": [
+          0,
+          0.125,
+          0.25,
+          0.375,
+          0.437
+        ]
+      },
+      {
+        "code": "content_overlap",
+        "severity": "warning",
+        "time": 0.437,
+        "selector": "#stage > div:nth-of-type(1) > div:nth-of-type(2) > div:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(1)",
+        "message": "Two text blocks overlap and may render unreadable.",
+        "rect": {
+          "left": 0,
+          "top": 175.99,
+          "right": 1920,
+          "bottom": 1066.49,
+          "width": 1920,
+          "height": 890.5
+        },
+        "containerSelector": "#stage > div:nth-of-type(1) > div:nth-of-type(3) > div:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(1)",
+        "text": "Introducing",
+        "fixHint": "Give each block its own zone, or put data-layout-allow-overlap on the text or on a container inside the scene. A marker on the scene root does not apply. Decoration nobody needs to read can take data-layout-ignore.",
+        "dataAttributes": {},
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 0,
+          "y": 175.99,
+          "width": 1920,
+          "height": 890.5
+        },
+        "firstSeen": 0,
+        "lastSeen": 0.437,
+        "occurrences": 5,
+        "heldMs": 437,
+        "times": [
+          0,
+          0.125,
+          0.25,
+          0.375,
+          0.437
+        ]
+      },
+      {
+        "code": "content_overlap",
+        "severity": "warning",
+        "time": 0.437,
+        "selector": "#stage > div:nth-of-type(1) > div:nth-of-type(3) > div:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(1)",
+        "message": "Two text blocks overlap and may render unreadable.",
+        "rect": {
+          "left": 0,
+          "top": 177.64,
+          "right": 1920,
+          "bottom": 1062.8,
+          "width": 1920,
+          "height": 885.16
+        },
+        "containerSelector": "#stage > div:nth-of-type(1) > div:nth-of-type(4) > div:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(1)",
+        "text": "Introducing",
+        "fixHint": "Give each block its own zone, or put data-layout-allow-overlap on the text or on a container inside the scene. A marker on the scene root does not apply. Decoration nobody needs to read can take data-layout-ignore.",
+        "dataAttributes": {},
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 0,
+          "y": 177.64,
+          "width": 1920,
+          "height": 885.16
+        },
+        "firstSeen": 0,
+        "lastSeen": 0.437,
+        "occurrences": 5,
+        "heldMs": 437,
+        "times": [
+          0,
+          0.125,
+          0.25,
+          0.375,
+          0.437
+        ]
+      },
+      {
+        "code": "content_overlap",
+        "severity": "warning",
+        "time": 0.437,
+        "selector": "#stage > div:nth-of-type(1) > div:nth-of-type(4) > div:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(1)",
+        "message": "Two text blocks overlap and may render unreadable.",
+        "rect": {
+          "left": 0,
+          "top": 179.3,
+          "right": 1920,
+          "bottom": 1059.11,
+          "width": 1920,
+          "height": 879.81
+        },
+        "containerSelector": "#stage > div:nth-of-type(1) > div:nth-of-type(5) > div:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(1)",
+        "text": "Introducing",
+        "fixHint": "Give each block its own zone, or put data-layout-allow-overlap on the text or on a container inside the scene. A marker on the scene root does not apply. Decoration nobody needs to read can take data-layout-ignore.",
+        "dataAttributes": {},
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 0,
+          "y": 179.3,
+          "width": 1920,
+          "height": 879.81
+        },
+        "firstSeen": 0,
+        "lastSeen": 0.437,
+        "occurrences": 5,
+        "heldMs": 437,
+        "times": [
+          0,
+          0.125,
+          0.25,
+          0.375,
+          0.437
+        ]
+      },
+      {
+        "code": "container_overflow",
+        "severity": "warning",
+        "time": 6.557,
+        "selector": "#stage > div:nth-of-type(6) > div:nth-of-type(2)",
+        "message": "Element extends outside a clipping layout container.",
+        "rect": {
+          "left": 0,
+          "top": -21.6,
+          "right": 1920,
+          "bottom": 1058.4,
+          "width": 1920,
+          "height": 1080
+        },
+        "containerSelector": "#stage > div:nth-of-type(6)",
+        "fixHint": "Resize/reposition the child or container, or mark intentional overflow with data-layout-allow-overflow.",
+        "containerRect": {
+          "left": 0,
+          "top": 0,
+          "right": 1920,
+          "bottom": 1080,
+          "width": 1920,
+          "height": 1080
+        },
+        "overflow": {
+          "top": 21.6
+        },
+        "dataAttributes": {},
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 0,
+          "y": -21.6,
+          "width": 1920,
+          "height": 1080
+        },
+        "firstSeen": 6.557,
+        "lastSeen": 7.432,
+        "occurrences": 2,
+        "heldMs": 875,
+        "times": [
+          6.557,
+          7.432
+        ]
+      },
+      {
+        "code": "text_box_overflow",
+        "severity": "info",
+        "time": 0.437,
+        "selector": "#stage > div:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(1)",
+        "message": "Text extends outside its nearest visual/container box.",
+        "rect": {
+          "left": -1292.2,
+          "top": 323.95,
+          "right": 3178.62,
+          "bottom": 1069.91,
+          "width": 4470.82,
+          "height": 745.96
+        },
+        "containerSelector": "#stage > div:nth-of-type(1)",
+        "text": "Introducing",
+        "fixHint": "Text is 4471px x 746px inside 1920px x 1080px and overflows by up to 1292px; widen the container to at least ~4471px or shrink font-size from 747px to ~321px, or allow wrapping with max-width/fitTextFontSize.",
+        "containerRect": {
+          "left": 0,
+          "top": 0,
+          "right": 1920,
+          "bottom": 1080,
+          "width": 1920,
+          "height": 1080
+        },
+        "overflow": {
+          "left": 1292.2,
+          "right": 1258.62
+        },
+        "dataAttributes": {},
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": -1292.2,
+          "y": 323.95,
+          "width": 4470.82,
+          "height": 745.96
+        },
+        "firstSeen": 0.437,
+        "lastSeen": 0.437,
+        "occurrences": 1,
+        "heldMs": 0,
+        "times": [
+          0.437
+        ]
+      },
+      {
+        "code": "canvas_overflow",
+        "severity": "info",
+        "time": 0.437,
+        "selector": "#stage > div:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(1)",
+        "message": "Text extends outside the composition canvas.",
+        "rect": {
+          "left": -1292.2,
+          "top": 174.34,
+          "right": 3178.62,
+          "bottom": 1070.18,
+          "width": 4470.82,
+          "height": 895.84
+        },
+        "containerSelector": "#root",
+        "text": "Introducing",
+        "fixHint": "Move the text inward, reduce its size, or mark intentional off-canvas animation with data-layout-allow-overflow.",
+        "containerRect": {
+          "left": 0,
+          "top": 0,
+          "right": 1920,
+          "bottom": 1080,
+          "width": 1920,
+          "height": 1080
+        },
+        "overflow": {
+          "left": 1292.2,
+          "right": 1258.62
+        },
+        "dataAttributes": {},
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": -1292.2,
+          "y": 174.34,
+          "width": 4470.82,
+          "height": 895.84
+        },
+        "firstSeen": 0.437,
+        "lastSeen": 0.437,
+        "occurrences": 1,
+        "heldMs": 0,
+        "times": [
+          0.437
+        ]
+      },
+      {
+        "code": "text_box_overflow",
+        "severity": "info",
+        "time": 0.437,
+        "selector": "#stage > div:nth-of-type(1) > div:nth-of-type(2) > div:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(1)",
+        "message": "Text extends outside its nearest visual/container box.",
+        "rect": {
+          "left": -1275.56,
+          "top": 324.71,
+          "right": 3162.23,
+          "bottom": 1066.22,
+          "width": 4437.79,
+          "height": 741.51
+        },
+        "containerSelector": "#stage > div:nth-of-type(1)",
+        "text": "Introducing",
+        "fixHint": "Text is 4438px x 742px inside 1920px x 1080px and overflows by up to 1276px; widen the container to at least ~4438px or shrink font-size from 747px to ~323px, or allow wrapping with max-width/fitTextFontSize.",
+        "containerRect": {
+          "left": 0,
+          "top": 0,
+          "right": 1920,
+          "bottom": 1080,
+          "width": 1920,
+          "height": 1080
+        },
+        "overflow": {
+          "left": 1275.56,
+          "right": 1242.23
+        },
+        "dataAttributes": {},
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": -1275.56,
+          "y": 324.71,
+          "width": 4437.79,
+          "height": 741.51
+        },
+        "firstSeen": 0.437,
+        "lastSeen": 0.437,
+        "occurrences": 1,
+        "heldMs": 0,
+        "times": [
+          0.437
+        ]
+      },
+      {
+        "code": "canvas_overflow",
+        "severity": "info",
+        "time": 0.437,
+        "selector": "#stage > div:nth-of-type(1) > div:nth-of-type(2) > div:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(1)",
+        "message": "Text extends outside the composition canvas.",
+        "rect": {
+          "left": -1275.56,
+          "top": 175.99,
+          "right": 3162.23,
+          "bottom": 1066.49,
+          "width": 4437.79,
+          "height": 890.5
+        },
+        "containerSelector": "#root",
+        "text": "Introducing",
+        "fixHint": "Move the text inward, reduce its size, or mark intentional off-canvas animation with data-layout-allow-overflow.",
+        "containerRect": {
+          "left": 0,
+          "top": 0,
+          "right": 1920,
+          "bottom": 1080,
+          "width": 1920,
+          "height": 1080
+        },
+        "overflow": {
+          "left": 1275.56,
+          "right": 1242.23
+        },
+        "dataAttributes": {},
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": -1275.56,
+          "y": 175.99,
+          "width": 4437.79,
+          "height": 890.5
+        },
+        "firstSeen": 0.437,
+        "lastSeen": 0.437,
+        "occurrences": 1,
+        "heldMs": 0,
+        "times": [
+          0.437
+        ]
+      },
+      {
+        "code": "text_box_overflow",
+        "severity": "info",
+        "time": 0.437,
+        "selector": "#stage > div:nth-of-type(1) > div:nth-of-type(3) > div:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(1)",
+        "message": "Text extends outside its nearest visual/container box.",
+        "rect": {
+          "left": -1258.97,
+          "top": 325.47,
+          "right": 3145.88,
+          "bottom": 1062.54,
+          "width": 4404.85,
+          "height": 737.07
+        },
+        "containerSelector": "#stage > div:nth-of-type(1)",
+        "text": "Introducing",
+        "fixHint": "Text is 4405px x 737px inside 1920px x 1080px and overflows by up to 1259px; widen the container to at least ~4405px or shrink font-size from 747px to ~326px, or allow wrapping with max-width/fitTextFontSize.",
+        "containerRect": {
+          "left": 0,
+          "top": 0,
+          "right": 1920,
+          "bottom": 1080,
+          "width": 1920,
+          "height": 1080
+        },
+        "overflow": {
+          "left": 1258.97,
+          "right": 1225.88
+        },
+        "dataAttributes": {},
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": -1258.97,
+          "y": 325.47,
+          "width": 4404.85,
+          "height": 737.07
+        },
+        "firstSeen": 0.437,
+        "lastSeen": 0.437,
+        "occurrences": 1,
+        "heldMs": 0,
+        "times": [
+          0.437
+        ]
+      },
+      {
+        "code": "canvas_overflow",
+        "severity": "info",
+        "time": 0.437,
+        "selector": "#stage > div:nth-of-type(1) > div:nth-of-type(3) > div:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(1)",
+        "message": "Text extends outside the composition canvas.",
+        "rect": {
+          "left": -1258.97,
+          "top": 177.64,
+          "right": 3145.88,
+          "bottom": 1062.8,
+          "width": 4404.85,
+          "height": 885.16
+        },
+        "containerSelector": "#root",
+        "text": "Introducing",
+        "fixHint": "Move the text inward, reduce its size, or mark intentional off-canvas animation with data-layout-allow-overflow.",
+        "containerRect": {
+          "left": 0,
+          "top": 0,
+          "right": 1920,
+          "bottom": 1080,
+          "width": 1920,
+          "height": 1080
+        },
+        "overflow": {
+          "left": 1258.97,
+          "right": 1225.88
+        },
+        "dataAttributes": {},
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": -1258.97,
+          "y": 177.64,
+          "width": 4404.85,
+          "height": 885.16
+        },
+        "firstSeen": 0.437,
+        "lastSeen": 0.437,
+        "occurrences": 1,
+        "heldMs": 0,
+        "times": [
+          0.437
+        ]
+      },
+      {
+        "code": "text_box_overflow",
+        "severity": "info",
+        "time": 0.437,
+        "selector": "#stage > div:nth-of-type(1) > div:nth-of-type(4) > div:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(1)",
+        "message": "Text extends outside its nearest visual/container box.",
+        "rect": {
+          "left": -1242.41,
+          "top": 326.23,
+          "right": 3129.57,
+          "bottom": 1058.85,
+          "width": 4371.98,
+          "height": 732.62
+        },
+        "containerSelector": "#stage > div:nth-of-type(1)",
+        "text": "Introducing",
+        "fixHint": "Text is 4372px x 733px inside 1920px x 1080px and overflows by up to 1242px; widen the container to at least ~4372px or shrink font-size from 747px to ~328px, or allow wrapping with max-width/fitTextFontSize.",
+        "containerRect": {
+          "left": 0,
+          "top": 0,
+          "right": 1920,
+          "bottom": 1080,
+          "width": 1920,
+          "height": 1080
+        },
+        "overflow": {
+          "left": 1242.41,
+          "right": 1209.57
+        },
+        "dataAttributes": {},
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": -1242.41,
+          "y": 326.23,
+          "width": 4371.98,
+          "height": 732.62
+        },
+        "firstSeen": 0.437,
+        "lastSeen": 0.437,
+        "occurrences": 1,
+        "heldMs": 0,
+        "times": [
+          0.437
+        ]
+      },
+      {
+        "code": "canvas_overflow",
+        "severity": "info",
+        "time": 0.437,
+        "selector": "#stage > div:nth-of-type(1) > div:nth-of-type(4) > div:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(1)",
+        "message": "Text extends outside the composition canvas.",
+        "rect": {
+          "left": -1242.41,
+          "top": 179.3,
+          "right": 3129.57,
+          "bottom": 1059.11,
+          "width": 4371.98,
+          "height": 879.81
+        },
+        "containerSelector": "#root",
+        "text": "Introducing",
+        "fixHint": "Move the text inward, reduce its size, or mark intentional off-canvas animation with data-layout-allow-overflow.",
+        "containerRect": {
+          "left": 0,
+          "top": 0,
+          "right": 1920,
+          "bottom": 1080,
+          "width": 1920,
+          "height": 1080
+        },
+        "overflow": {
+          "left": 1242.41,
+          "right": 1209.57
+        },
+        "dataAttributes": {},
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": -1242.41,
+          "y": 179.3,
+          "width": 4371.98,
+          "height": 879.81
+        },
+        "firstSeen": 0.437,
+        "lastSeen": 0.437,
+        "occurrences": 1,
+        "heldMs": 0,
+        "times": [
+          0.437
+        ]
+      },
+      {
+        "code": "text_box_overflow",
+        "severity": "info",
+        "time": 0.437,
+        "selector": "#stage > div:nth-of-type(1) > div:nth-of-type(5) > div:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(1)",
+        "message": "Text extends outside its nearest visual/container box.",
+        "rect": {
+          "left": -1225.9,
+          "top": 327,
+          "right": 3113.31,
+          "bottom": 1055.17,
+          "width": 4339.21,
+          "height": 728.17
+        },
+        "containerSelector": "#stage > div:nth-of-type(1)",
+        "text": "Introducing",
+        "fixHint": "Text is 4339px x 728px inside 1920px x 1080px and overflows by up to 1226px; widen the container to at least ~4339px or shrink font-size from 747px to ~331px, or allow wrapping with max-width/fitTextFontSize.",
+        "containerRect": {
+          "left": 0,
+          "top": 0,
+          "right": 1920,
+          "bottom": 1080,
+          "width": 1920,
+          "height": 1080
+        },
+        "overflow": {
+          "left": 1225.9,
+          "right": 1193.31
+        },
+        "dataAttributes": {},
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": -1225.9,
+          "y": 327,
+          "width": 4339.21,
+          "height": 728.17
+        },
+        "firstSeen": 0.437,
+        "lastSeen": 0.437,
+        "occurrences": 1,
+        "heldMs": 0,
+        "times": [
+          0.437
+        ]
+      },
+      {
+        "code": "canvas_overflow",
+        "severity": "info",
+        "time": 0.437,
+        "selector": "#stage > div:nth-of-type(1) > div:nth-of-type(5) > div:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(1)",
+        "message": "Text extends outside the composition canvas.",
+        "rect": {
+          "left": -1225.9,
+          "top": 180.96,
+          "right": 3113.31,
+          "bottom": 1055.43,
+          "width": 4339.21,
+          "height": 874.47
+        },
+        "containerSelector": "#root",
+        "text": "Introducing",
+        "fixHint": "Move the text inward, reduce its size, or mark intentional off-canvas animation with data-layout-allow-overflow.",
+        "containerRect": {
+          "left": 0,
+          "top": 0,
+          "right": 1920,
+          "bottom": 1080,
+          "width": 1920,
+          "height": 1080
+        },
+        "overflow": {
+          "left": 1225.9,
+          "right": 1193.31
+        },
+        "dataAttributes": {},
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": -1225.9,
+          "y": 180.96,
+          "width": 4339.21,
+          "height": 874.47
+        },
+        "firstSeen": 0.437,
+        "lastSeen": 0.437,
+        "occurrences": 1,
+        "heldMs": 0,
+        "times": [
+          0.437
+        ]
+      },
+      {
+        "code": "text_box_overflow",
+        "severity": "info",
+        "time": 0.437,
+        "selector": "#stage > div:nth-of-type(1) > div:nth-of-type(6) > div:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(1)",
+        "message": "Text extends outside its nearest visual/container box.",
+        "rect": {
+          "left": -1209.43,
+          "top": 327.78,
+          "right": 3097.08,
+          "bottom": 1051.49,
+          "width": 4306.51,
+          "height": 723.71
+        },
+        "containerSelector": "#stage > div:nth-of-type(1)",
+        "text": "Introducing",
+        "fixHint": "Text is 4307px x 724px inside 1920px x 1080px and overflows by up to 1209px; widen the container to at least ~4307px or shrink font-size from 747px to ~333px, or allow wrapping with max-width/fitTextFontSize.",
+        "containerRect": {
+          "left": 0,
+          "top": 0,
+          "right": 1920,
+          "bottom": 1080,
+          "width": 1920,
+          "height": 1080
+        },
+        "overflow": {
+          "left": 1209.43,
+          "right": 1177.08
+        },
+        "dataAttributes": {},
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": -1209.43,
+          "y": 327.78,
+          "width": 4306.51,
+          "height": 723.71
+        },
+        "firstSeen": 0.437,
+        "lastSeen": 0.437,
+        "occurrences": 1,
+        "heldMs": 0,
+        "times": [
+          0.437
+        ]
+      },
+      {
+        "code": "canvas_overflow",
+        "severity": "info",
+        "time": 0.437,
+        "selector": "#stage > div:nth-of-type(1) > div:nth-of-type(6) > div:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(1)",
+        "message": "Text extends outside the composition canvas.",
+        "rect": {
+          "left": -1209.43,
+          "top": 182.63,
+          "right": 3097.08,
+          "bottom": 1051.75,
+          "width": 4306.51,
+          "height": 869.12
+        },
+        "containerSelector": "#root",
+        "text": "Introducing",
+        "fixHint": "Move the text inward, reduce its size, or mark intentional off-canvas animation with data-layout-allow-overflow.",
+        "containerRect": {
+          "left": 0,
+          "top": 0,
+          "right": 1920,
+          "bottom": 1080,
+          "width": 1920,
+          "height": 1080
+        },
+        "overflow": {
+          "left": 1209.43,
+          "right": 1177.08
+        },
+        "dataAttributes": {},
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": -1209.43,
+          "y": 182.63,
+          "width": 4306.51,
+          "height": 869.12
+        },
+        "firstSeen": 0.437,
+        "lastSeen": 0.437,
+        "occurrences": 1,
+        "heldMs": 0,
+        "times": [
+          0.437
+        ]
+      },
+      {
+        "code": "text_box_overflow",
+        "severity": "info",
+        "time": 0.437,
+        "selector": "#stage > div:nth-of-type(1) > div:nth-of-type(7) > div:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(1)",
+        "message": "Text extends outside its nearest visual/container box.",
+        "rect": {
+          "left": -1193,
+          "top": 328.56,
+          "right": 3080.89,
+          "bottom": 1047.81,
+          "width": 4273.89,
+          "height": 719.25
+        },
+        "containerSelector": "#stage > div:nth-of-type(1)",
+        "text": "Introducing",
+        "fixHint": "Text is 4274px x 719px inside 1920px x 1080px and overflows by up to 1193px; widen the container to at least ~4274px or shrink font-size from 747px to ~336px, or allow wrapping with max-width/fitTextFontSize.",
+        "containerRect": {
+          "left": 0,
+          "top": 0,
+          "right": 1920,
+          "bottom": 1080,
+          "width": 1920,
+          "height": 1080
+        },
+        "overflow": {
+          "left": 1193,
+          "right": 1160.89
+        },
+        "dataAttributes": {},
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": -1193,
+          "y": 328.56,
+          "width": 4273.89,
+          "height": 719.25
+        },
+        "firstSeen": 0.437,
+        "lastSeen": 0.437,
+        "occurrences": 1,
+        "heldMs": 0,
+        "times": [
+          0.437
+        ]
+      },
+      {
+        "code": "canvas_overflow",
+        "severity": "info",
+        "time": 0.437,
+        "selector": "#stage > div:nth-of-type(1) > div:nth-of-type(7) > div:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(1)",
+        "message": "Text extends outside the composition canvas.",
+        "rect": {
+          "left": -1193,
+          "top": 184.31,
+          "right": 3080.89,
+          "bottom": 1048.07,
+          "width": 4273.89,
+          "height": 863.76
+        },
+        "containerSelector": "#root",
+        "text": "Introducing",
+        "fixHint": "Move the text inward, reduce its size, or mark intentional off-canvas animation with data-layout-allow-overflow.",
+        "containerRect": {
+          "left": 0,
+          "top": 0,
+          "right": 1920,
+          "bottom": 1080,
+          "width": 1920,
+          "height": 1080
+        },
+        "overflow": {
+          "left": 1193,
+          "right": 1160.89
+        },
+        "dataAttributes": {},
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": -1193,
+          "y": 184.31,
+          "width": 4273.89,
+          "height": 863.76
+        },
+        "firstSeen": 0.437,
+        "lastSeen": 0.437,
+        "occurrences": 1,
+        "heldMs": 0,
+        "times": [
+          0.437
+        ]
+      },
+      {
+        "code": "text_box_overflow",
+        "severity": "info",
+        "time": 0.437,
+        "selector": "#stage > div:nth-of-type(1) > div:nth-of-type(8) > div:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(1)",
+        "message": "Text extends outside its nearest visual/container box.",
+        "rect": {
+          "left": -1176.61,
+          "top": 329.35,
+          "right": 3064.75,
+          "bottom": 1044.14,
+          "width": 4241.36,
+          "height": 714.79
+        },
+        "containerSelector": "#stage > div:nth-of-type(1)",
+        "text": "Introducing",
+        "fixHint": "Text is 4241px x 715px inside 1920px x 1080px and overflows by up to 1177px; widen the container to at least ~4241px or shrink font-size from 747px to ~338px, or allow wrapping with max-width/fitTextFontSize.",
+        "containerRect": {
+          "left": 0,
+          "top": 0,
+          "right": 1920,
+          "bottom": 1080,
+          "width": 1920,
+          "height": 1080
+        },
+        "overflow": {
+          "left": 1176.61,
+          "right": 1144.75
+        },
+        "dataAttributes": {},
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": -1176.61,
+          "y": 329.35,
+          "width": 4241.36,
+          "height": 714.79
+        },
+        "firstSeen": 0.437,
+        "lastSeen": 0.437,
+        "occurrences": 1,
+        "heldMs": 0,
+        "times": [
+          0.437
+        ]
+      },
+      {
+        "code": "canvas_overflow",
+        "severity": "info",
+        "time": 0.437,
+        "selector": "#stage > div:nth-of-type(1) > div:nth-of-type(8) > div:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(1)",
+        "message": "Text extends outside the composition canvas.",
+        "rect": {
+          "left": -1176.61,
+          "top": 185.99,
+          "right": 3064.75,
+          "bottom": 1044.4,
+          "width": 4241.36,
+          "height": 858.41
+        },
+        "containerSelector": "#root",
+        "text": "Introducing",
+        "fixHint": "Move the text inward, reduce its size, or mark intentional off-canvas animation with data-layout-allow-overflow.",
+        "containerRect": {
+          "left": 0,
+          "top": 0,
+          "right": 1920,
+          "bottom": 1080,
+          "width": 1920,
+          "height": 1080
+        },
+        "overflow": {
+          "left": 1176.61,
+          "right": 1144.75
+        },
+        "dataAttributes": {},
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": -1176.61,
+          "y": 185.99,
+          "width": 4241.36,
+          "height": 858.41
+        },
+        "firstSeen": 0.437,
+        "lastSeen": 0.437,
+        "occurrences": 1,
+        "heldMs": 0,
+        "times": [
+          0.437
+        ]
+      },
+      {
+        "code": "text_box_overflow",
+        "severity": "info",
+        "time": 0.437,
+        "selector": "#stage > div:nth-of-type(1) > div:nth-of-type(9) > div:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(1)",
+        "message": "Text extends outside its nearest visual/container box.",
+        "rect": {
+          "left": -1160.26,
+          "top": 330.14,
+          "right": 3048.65,
+          "bottom": 1040.49,
+          "width": 4208.91,
+          "height": 710.35
+        },
+        "containerSelector": "#stage > div:nth-of-type(1)",
+        "text": "Introducing",
+        "fixHint": "Text is 4209px x 710px inside 1920px x 1080px and overflows by up to 1160px; widen the container to at least ~4209px or shrink font-size from 747px to ~341px, or allow wrapping with max-width/fitTextFontSize.",
+        "containerRect": {
+          "left": 0,
+          "top": 0,
+          "right": 1920,
+          "bottom": 1080,
+          "width": 1920,
+          "height": 1080
+        },
+        "overflow": {
+          "left": 1160.26,
+          "right": 1128.65
+        },
+        "dataAttributes": {},
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": -1160.26,
+          "y": 330.14,
+          "width": 4208.91,
+          "height": 710.35
+        },
+        "firstSeen": 0.437,
+        "lastSeen": 0.437,
+        "occurrences": 1,
+        "heldMs": 0,
+        "times": [
+          0.437
+        ]
+      },
+      {
+        "code": "canvas_overflow",
+        "severity": "info",
+        "time": 0.437,
+        "selector": "#stage > div:nth-of-type(1) > div:nth-of-type(9) > div:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(1)",
+        "message": "Text extends outside the composition canvas.",
+        "rect": {
+          "left": -1160.26,
+          "top": 187.68,
+          "right": 3048.65,
+          "bottom": 1040.74,
+          "width": 4208.91,
+          "height": 853.06
+        },
+        "containerSelector": "#root",
+        "text": "Introducing",
+        "fixHint": "Move the text inward, reduce its size, or mark intentional off-canvas animation with data-layout-allow-overflow.",
+        "containerRect": {
+          "left": 0,
+          "top": 0,
+          "right": 1920,
+          "bottom": 1080,
+          "width": 1920,
+          "height": 1080
+        },
+        "overflow": {
+          "left": 1160.26,
+          "right": 1128.65
+        },
+        "dataAttributes": {},
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": -1160.26,
+          "y": 187.68,
+          "width": 4208.91,
+          "height": 853.06
+        },
+        "firstSeen": 0.437,
+        "lastSeen": 0.437,
+        "occurrences": 1,
+        "heldMs": 0,
+        "times": [
+          0.437
+        ]
+      },
+      {
+        "code": "text_box_overflow",
+        "severity": "info",
+        "time": 0.437,
+        "selector": "#stage > div:nth-of-type(1) > div:nth-of-type(10) > div:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(1)",
+        "message": "Text extends outside its nearest visual/container box.",
+        "rect": {
+          "left": -1143.95,
+          "top": 330.95,
+          "right": 3032.58,
+          "bottom": 1036.82,
+          "width": 4176.53,
+          "height": 705.87
+        },
+        "containerSelector": "#stage > div:nth-of-type(1)",
+        "text": "Introducing",
+        "fixHint": "Text is 4177px x 706px inside 1920px x 1080px and overflows by up to 1144px; widen the container to at least ~4177px or shrink font-size from 747px to ~343px, or allow wrapping with max-width/fitTextFontSize.",
+        "containerRect": {
+          "left": 0,
+          "top": 0,
+          "right": 1920,
+          "bottom": 1080,
+          "width": 1920,
+          "height": 1080
+        },
+        "overflow": {
+          "left": 1143.95,
+          "right": 1112.58
+        },
+        "dataAttributes": {},
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": -1143.95,
+          "y": 330.95,
+          "width": 4176.53,
+          "height": 705.87
+        },
+        "firstSeen": 0.437,
+        "lastSeen": 0.437,
+        "occurrences": 1,
+        "heldMs": 0,
+        "times": [
+          0.437
+        ]
+      },
+      {
+        "code": "canvas_overflow",
+        "severity": "info",
+        "time": 0.437,
+        "selector": "#stage > div:nth-of-type(1) > div:nth-of-type(10) > div:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(1)",
+        "message": "Text extends outside the composition canvas.",
+        "rect": {
+          "left": -1143.95,
+          "top": 189.38,
+          "right": 3032.58,
+          "bottom": 1037.07,
+          "width": 4176.53,
+          "height": 847.69
+        },
+        "containerSelector": "#root",
+        "text": "Introducing",
+        "fixHint": "Move the text inward, reduce its size, or mark intentional off-canvas animation with data-layout-allow-overflow.",
+        "containerRect": {
+          "left": 0,
+          "top": 0,
+          "right": 1920,
+          "bottom": 1080,
+          "width": 1920,
+          "height": 1080
+        },
+        "overflow": {
+          "left": 1143.95,
+          "right": 1112.58
+        },
+        "dataAttributes": {},
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": -1143.95,
+          "y": 189.38,
+          "width": 4176.53,
+          "height": 847.69
+        },
+        "firstSeen": 0.437,
+        "lastSeen": 0.437,
+        "occurrences": 1,
+        "heldMs": 0,
+        "times": [
+          0.437
+        ]
+      },
+      {
+        "code": "text_box_overflow",
+        "severity": "info",
+        "time": 0.437,
+        "selector": "#stage > div:nth-of-type(1) > div:nth-of-type(11) > div:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(1)",
+        "message": "Text extends outside its nearest visual/container box.",
+        "rect": {
+          "left": -1127.69,
+          "top": 331.75,
+          "right": 3016.56,
+          "bottom": 1033.17,
+          "width": 4144.25,
+          "height": 701.42
+        },
+        "containerSelector": "#stage > div:nth-of-type(1)",
+        "text": "Introducing",
+        "fixHint": "Text is 4144px x 701px inside 1920px x 1080px and overflows by up to 1128px; widen the container to at least ~4144px or shrink font-size from 747px to ~346px, or allow wrapping with max-width/fitTextFontSize.",
+        "containerRect": {
+          "left": 0,
+          "top": 0,
+          "right": 1920,
+          "bottom": 1080,
+          "width": 1920,
+          "height": 1080
+        },
+        "overflow": {
+          "left": 1127.69,
+          "right": 1096.56
+        },
+        "dataAttributes": {},
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": -1127.69,
+          "y": 331.75,
+          "width": 4144.25,
+          "height": 701.42
+        },
+        "firstSeen": 0.437,
+        "lastSeen": 0.437,
+        "occurrences": 1,
+        "heldMs": 0,
+        "times": [
+          0.437
+        ]
+      },
+      {
+        "code": "canvas_overflow",
+        "severity": "info",
+        "time": 0.437,
+        "selector": "#stage > div:nth-of-type(1) > div:nth-of-type(11) > div:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(1)",
+        "message": "Text extends outside the composition canvas.",
+        "rect": {
+          "left": -1127.69,
+          "top": 191.08,
+          "right": 3016.56,
+          "bottom": 1033.42,
+          "width": 4144.25,
+          "height": 842.34
+        },
+        "containerSelector": "#root",
+        "text": "Introducing",
+        "fixHint": "Move the text inward, reduce its size, or mark intentional off-canvas animation with data-layout-allow-overflow.",
+        "containerRect": {
+          "left": 0,
+          "top": 0,
+          "right": 1920,
+          "bottom": 1080,
+          "width": 1920,
+          "height": 1080
+        },
+        "overflow": {
+          "left": 1127.69,
+          "right": 1096.56
+        },
+        "dataAttributes": {},
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": -1127.69,
+          "y": 191.08,
+          "width": 4144.25,
+          "height": 842.34
+        },
+        "firstSeen": 0.437,
+        "lastSeen": 0.437,
+        "occurrences": 1,
+        "heldMs": 0,
+        "times": [
+          0.437
+        ]
+      },
+      {
+        "code": "text_box_overflow",
+        "severity": "info",
+        "time": 0.437,
+        "selector": "#stage > div:nth-of-type(1) > div:nth-of-type(12) > div:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(1)",
+        "message": "Text extends outside its nearest visual/container box.",
+        "rect": {
+          "left": -1111.46,
+          "top": 332.56,
+          "right": 3000.57,
+          "bottom": 1029.51,
+          "width": 4112.03,
+          "height": 696.95
+        },
+        "containerSelector": "#stage > div:nth-of-type(1)",
+        "text": "Introducing",
+        "fixHint": "Text is 4112px x 697px inside 1920px x 1080px and overflows by up to 1111px; widen the container to at least ~4112px or shrink font-size from 747px to ~349px, or allow wrapping with max-width/fitTextFontSize.",
+        "containerRect": {
+          "left": 0,
+          "top": 0,
+          "right": 1920,
+          "bottom": 1080,
+          "width": 1920,
+          "height": 1080
+        },
+        "overflow": {
+          "left": 1111.46,
+          "right": 1080.57
+        },
+        "dataAttributes": {},
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": -1111.46,
+          "y": 332.56,
+          "width": 4112.03,
+          "height": 696.95
+        },
+        "firstSeen": 0.437,
+        "lastSeen": 0.437,
+        "occurrences": 1,
+        "heldMs": 0,
+        "times": [
+          0.437
+        ]
+      },
+      {
+        "code": "canvas_overflow",
+        "severity": "info",
+        "time": 0.437,
+        "selector": "#stage > div:nth-of-type(1) > div:nth-of-type(12) > div:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(1)",
+        "message": "Text extends outside the composition canvas.",
+        "rect": {
+          "left": -1111.46,
+          "top": 192.78,
+          "right": 3000.57,
+          "bottom": 1029.76,
+          "width": 4112.03,
+          "height": 836.98
+        },
+        "containerSelector": "#root",
+        "text": "Introducing",
+        "fixHint": "Move the text inward, reduce its size, or mark intentional off-canvas animation with data-layout-allow-overflow.",
+        "containerRect": {
+          "left": 0,
+          "top": 0,
+          "right": 1920,
+          "bottom": 1080,
+          "width": 1920,
+          "height": 1080
+        },
+        "overflow": {
+          "left": 1111.46,
+          "right": 1080.57
+        },
+        "dataAttributes": {},
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": -1111.46,
+          "y": 192.78,
+          "width": 4112.03,
+          "height": 836.98
+        },
+        "firstSeen": 0.437,
+        "lastSeen": 0.437,
+        "occurrences": 1,
+        "heldMs": 0,
+        "times": [
+          0.437
+        ]
+      },
+      {
+        "code": "text_box_overflow",
+        "severity": "info",
+        "time": 0.437,
+        "selector": "#stage > div:nth-of-type(1) > div:nth-of-type(13) > div:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(1)",
+        "message": "Text extends outside its nearest visual/container box.",
+        "rect": {
+          "left": -1095.27,
+          "top": 333.38,
+          "right": 2984.63,
+          "bottom": 1025.86,
+          "width": 4079.9,
+          "height": 692.48
+        },
+        "containerSelector": "#stage > div:nth-of-type(1)",
+        "text": "Introducing",
+        "fixHint": "Text is 4080px x 692px inside 1920px x 1080px and overflows by up to 1095px; widen the container to at least ~4080px or shrink font-size from 747px to ~352px, or allow wrapping with max-width/fitTextFontSize.",
+        "containerRect": {
+          "left": 0,
+          "top": 0,
+          "right": 1920,
+          "bottom": 1080,
+          "width": 1920,
+          "height": 1080
+        },
+        "overflow": {
+          "left": 1095.27,
+          "right": 1064.63
+        },
+        "dataAttributes": {},
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": -1095.27,
+          "y": 333.38,
+          "width": 4079.9,
+          "height": 692.48
+        },
+        "firstSeen": 0.437,
+        "lastSeen": 0.437,
+        "occurrences": 1,
+        "heldMs": 0,
+        "times": [
+          0.437
+        ]
+      }
+    ],
+    "duration": 7.8689,
+    "samples": [
+      0.437,
+      1.311,
+      2.186,
+      3.06,
+      3.934,
+      4.809,
+      5.683,
+      6.557,
+      7.432
+    ],
+    "transitionSamples": [],
+    "transitionSamplesDropped": 0,
+    "tolerance": 2,
+    "totalIssueCount": 97,
+    "truncated": true,
+    "faceCheck": {
+      "ran": true,
+      "candidates": 0,
+      "faces": 0
+    }
+  },
+  "motion": {
+    "ok": true,
+    "errorCount": 0,
+    "warningCount": 0,
+    "infoCount": 0,
+    "findings": [],
+    "enabled": false,
+    "samples": 0
+  },
+  "contrast": {
+    "ok": true,
+    "errorCount": 0,
+    "warningCount": 0,
+    "infoCount": 0,
+    "findings": [],
+    "enabled": true,
+    "samples": [
+      0.437,
+      2.186,
+      3.934,
+      5.683,
+      7.432
+    ],
+    "checked": 24,
+    "passed": 24
+  },
+  "craft": {
+    "ok": true,
+    "errorCount": 0,
+    "warningCount": 3,
+    "infoCount": 0,
+    "findings": [
+      {
+        "code": "line_unread",
+        "severity": "warning",
+        "message": "\"An office for your AI agents\" (6 words) is on screen 1.01 s (±0.01 s), under its 1.72 s floor: hold it about 0.5 s + 0.3 s a word (2.30 s here) before it leaves or changes; see references/motion.md.",
+        "text": "An office for your AI agents",
+        "selector": "#stage > div:nth-of-type(4) > div:nth-of-type(2) > div:nth-of-type(1) > div:nth-of-type(1)",
+        "dataAttributes": {},
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 0,
+          "y": 0,
+          "width": 1920,
+          "height": 1080
+        },
+        "time": 2.967,
+        "words": 6,
+        "seconds": 1.007,
+        "floorSeconds": 1.725,
+        "measured": [
+          {
+            "time": 2.623,
+            "opacity": null,
+            "heightPx": null
+          },
+          {
+            "time": 2.748,
+            "opacity": null,
+            "heightPx": null
+          },
+          {
+            "time": 2.873,
+            "opacity": null,
+            "heightPx": null
+          },
+          {
+            "time": 2.998,
+            "opacity": 1,
+            "heightPx": 1080
+          },
+          {
+            "time": 3.123,
+            "opacity": 1,
+            "heightPx": 1080
+          },
+          {
+            "time": 3.247,
+            "opacity": 1,
+            "heightPx": 1080
+          },
+          {
+            "time": 3.372,
+            "opacity": 1,
+            "heightPx": 1080
+          },
+          {
+            "time": 3.497,
+            "opacity": 1,
+            "heightPx": 1080
+          },
+          {
+            "time": 3.622,
+            "opacity": 1,
+            "heightPx": 1080
+          },
+          {
+            "time": 3.747,
+            "opacity": 1,
+            "heightPx": 1080
+          },
+          {
+            "time": 3.872,
+            "opacity": 1,
+            "heightPx": 1080
+          },
+          {
+            "time": 3.997,
+            "opacity": null,
+            "heightPx": null
+          },
+          {
+            "time": 4.122,
+            "opacity": null,
+            "heightPx": null
+          },
+          {
+            "time": 4.247,
+            "opacity": null,
+            "heightPx": null
+          }
+        ]
+      },
+      {
+        "code": "line_unread",
+        "severity": "warning",
+        "message": "The film's last line \"OS\" (1 word) is on screen 1.50 s (±0.01 s), under the 2.00 s a closing line needs: hold it about 0.5 s + 0.3 s a word and at least 2 s before the film ends; see references/motion.md.",
+        "text": "OS",
+        "selector": "#stage > div:nth-of-type(6) > div:nth-of-type(2) > div:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(1) > span:nth-of-type(2)",
+        "dataAttributes": {},
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 1188.36,
+          "y": 546.97,
+          "width": 173.27999999999997,
+          "height": 153
+        },
+        "time": 6.37,
+        "words": 1,
+        "seconds": 1.503,
+        "floorSeconds": 2,
+        "measured": [
+          {
+            "time": 5.995,
+            "opacity": null,
+            "heightPx": null
+          },
+          {
+            "time": 6.12,
+            "opacity": null,
+            "heightPx": null
+          },
+          {
+            "time": 6.245,
+            "opacity": null,
+            "heightPx": null
+          },
+          {
+            "time": 6.37,
+            "opacity": 0.55,
+            "heightPx": 153
+          },
+          {
+            "time": 6.495,
+            "opacity": 0.78,
+            "heightPx": 153
+          },
+          {
+            "time": 6.62,
+            "opacity": 0.91,
+            "heightPx": 153
+          },
+          {
+            "time": 6.745,
+            "opacity": 0.97,
+            "heightPx": 153
+          },
+          {
+            "time": 7.369,
+            "opacity": 1,
+            "heightPx": 153
+          },
+          {
+            "time": 7.494,
+            "opacity": 1,
+            "heightPx": 153
+          },
+          {
+            "time": 7.619,
+            "opacity": 1,
+            "heightPx": 153
+          },
+          {
+            "time": 7.744,
+            "opacity": 1,
+            "heightPx": 153
+          }
+        ]
+      },
+      {
+        "code": "line_unread",
+        "severity": "warning",
+        "message": "The film's last line \"An office for your AI agents\" (6 words) is on screen 1.17 s (±0.01 s), under the 2.00 s a closing line needs: hold it about 0.5 s + 0.3 s a word and at least 2 s before the film ends; see references/motion.md.",
+        "text": "An office for your AI agents",
+        "selector": "#stage > div:nth-of-type(6) > div:nth-of-type(2) > div:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(2)",
+        "dataAttributes": {},
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 699,
+          "y": 729.89,
+          "width": 521.78,
+          "height": 52
+        },
+        "time": 6.706,
+        "words": 6,
+        "seconds": 1.167,
+        "floorSeconds": 2,
+        "measured": [
+          {
+            "time": 6.37,
+            "opacity": null,
+            "heightPx": null
+          },
+          {
+            "time": 6.495,
+            "opacity": null,
+            "heightPx": null
+          },
+          {
+            "time": 6.62,
+            "opacity": 0.19,
+            "heightPx": 52
+          },
+          {
+            "time": 6.745,
+            "opacity": 0.67,
+            "heightPx": 52
+          },
+          {
+            "time": 6.87,
+            "opacity": 0.87,
+            "heightPx": 52
+          },
+          {
+            "time": 6.995,
+            "opacity": 0.93,
+            "heightPx": 52
+          },
+          {
+            "time": 7.119,
+            "opacity": 0.98,
+            "heightPx": 52
+          },
+          {
+            "time": 7.369,
+            "opacity": 1,
+            "heightPx": 52
+          },
+          {
+            "time": 7.494,
+            "opacity": 1,
+            "heightPx": 52
+          },
+          {
+            "time": 7.619,
+            "opacity": 1,
+            "heightPx": 52
+          },
+          {
+            "time": 7.744,
+            "opacity": 1,
+            "heightPx": 52
+          }
+        ]
+      }
+    ],
+    "enabled": true,
+    "step": 0.125,
+    "samples": 63
+  },
+  "audio": {
+    "ok": true,
+    "errorCount": 0,
+    "warningCount": 0,
+    "infoCount": 0,
+    "findings": []
+  },
+  "hdr": {
+    "autoPromotion": null,
+    "inspection": "available"
+  },
+  "snapshots": {
+    "enabled": false,
+    "files": [],
+    "times": [],
+    "findingFiles": []
+  }
+}

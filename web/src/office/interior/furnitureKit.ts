@@ -71,6 +71,12 @@ export const FURNITURE_TYPES: readonly FurnitureType[] = [
   "gameScreen",
   "scoreScreen",
   "overheadScreen",
+  "arcade",
+  "poolTable",
+  "foosball",
+  "pingPong",
+  "airHockey",
+  "neonSign",
 ];
 
 /** A monitor stands on a desk: its geometry starts at this height (the desk top). */

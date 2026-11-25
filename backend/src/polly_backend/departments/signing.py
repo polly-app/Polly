@@ -1,4 +1,4 @@
-"""Short-lived signed paths for sandboxed frames. A video or game shown in the app runs in a
+"""Short-lived signed paths for sandboxed frames. A video or poster shown in the app runs in a
 frame that must never see the backend token, so its files come from
 
     /signed/<signature>/<path>

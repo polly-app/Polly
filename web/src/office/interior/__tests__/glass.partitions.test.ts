@@ -28,8 +28,8 @@ describe("glass partitions", () => {
     );
   });
 
-  it("draws panes, frames and frosted bands for the Amenity meeting rooms", () => {
-    const g = partitionGeometry(layoutFor(26, 0));
+  it("draws panes, frames and frosted bands for the CEO office's meeting room", () => {
+    const g = partitionGeometry(layoutFor(27, 0));
     expect(g.glass).not.toBeNull();
     expect(g.frame).not.toBeNull();
     expect(g.frost).not.toBeNull();

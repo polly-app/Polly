@@ -59,8 +59,9 @@ describe("Property 13: the cut plane", () => {
 
   it("never reaches the floor surface of the next level", () => {
     fc.assert(
-      fc.property(fc.integer({ min: 0, max: CEO_LEVEL - 1 }), baseY, (l, base) => {
-        // Level 27 sits on row 38, so its "next" level is not a floor; only 0 .. 26 have one.
+      fc.property(fc.integer({ min: 0, max: 24 }), baseY, (l, base) => {
+        // The stacked storeys 0 .. 25. The Game Room (26) and the Meeting floor (28) are drawn in
+        // office storeys (25 and 1), and the CEO office (27) on row 38: none is the next level up.
         const next = l + 1;
         expect(cutConstant(true, l, base)).toBeLessThanOrEqual(floorY(next, base) + EPS);
       }),

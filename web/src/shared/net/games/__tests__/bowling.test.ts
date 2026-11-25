@@ -61,15 +61,15 @@ describe("bowling roll", () => {
     const straight = { stand: 0.2, aim: 0, speed: 6, curve: 0 };
     const curved = { ...straight, curve: -0.8 };
     const fast = { ...straight, speed: 11 };
-    expect(Math.abs(at(straight, 11)[0] - 0.2)).toBeLessThan(0.02);
+    expect(Math.abs(at(straight, LANE.length - 1)[0] - 0.2)).toBeLessThan(0.02);
     // The hook is late: little break by the middle, a lot by the pins.
-    expect(Math.abs(at(curved, 6)[0] - at(straight, 6)[0])).toBeLessThan(0.02);
-    expect(at(straight, 11)[0] - at(curved, 11)[0]).toBeGreaterThan(0.2);
+    expect(Math.abs(at(curved, LANE.length / 2)[0] - at(straight, LANE.length / 2)[0])).toBeLessThan(0.02);
+    expect(at(straight, LANE.length - 1)[0] - at(curved, LANE.length - 1)[0]).toBeGreaterThan(0.2);
     const pf = ballPath(simulate(fast, FULL_RACK, 3));
     const ps = ballPath(simulate(straight, FULL_RACK, 3));
-    expect(pf.findIndex((p) => p[1] >= 10)).toBeLessThan(ps.findIndex((p) => p[1] >= 10));
+    expect(pf.findIndex((p) => p[1] >= LANE.length - 2)).toBeLessThan(ps.findIndex((p) => p[1] >= LANE.length - 2));
     // A curve the other way breaks the other way.
-    expect(at({ ...curved, stand: -0.2, curve: 0.8 }, 11)[0]).toBeGreaterThan(-0.05);
+    expect(at({ ...curved, stand: -0.2, curve: 0.8 }, LANE.length - 1)[0]).toBeGreaterThan(-0.05);
   });
 
   it("only standing pins are hit; pins already down stay down", () => {

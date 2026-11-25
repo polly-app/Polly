@@ -4,6 +4,7 @@
 // the agent's steps beside it. Every state without a screen has its own card with one next step
 // (`controlState.paneModel` decides which).
 
+import { appsUi } from "../apps/appsUi";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { TONES } from "../agents/banner/pattern";
 import { useAgentAvatars } from "../hub/avatars";
@@ -81,6 +82,7 @@ export function ComputerPane({ agentId }: { agentId: string }) {
     if (button === "settings") {
       computerUi.close();
       hubUi.setTab("settings");
+      appsUi.openPanel("computers");
     } else if (button === "delete") setPopover("delete");
     else void computerStore.press(agentId, button);
   };

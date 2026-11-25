@@ -1,0 +1,9 @@
+helicopter.glb
+
+"Helicopter" by Sorrie (https://sketchfab.com/gerbenbhoekstra), downloaded from Sketchfab.
+Used under the licence shown on the model's Sketchfab page.
+
+Changes: rescaled to metres (15 % over the real type's size), livery repainted red and gold only,
+origin put on the ground under the mast, split into moving parts
+(main rotor, tail fan, left rear sliding door), skids and fittings repainted dark, paint and glass
+finishes adjusted, duplicate textures shared (scripts/helicopter/prep_helicopter.py).

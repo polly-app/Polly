@@ -10,6 +10,42 @@ import { cellAt } from "./shell";
 import type { Blocker, CellId, FurnitureType, Placement, Rect } from "./types";
 import { visualBoundsOf } from "./visualBounds";
 
+/**
+ * The bowling lanes (`bowlingLane`): a pair side by side, as in any alley, one piece from the front
+ * of the shared approach (+z) to the back of the pits (-z), the bowler facing -z. The shared `LANE`
+ * gives each lane; here: the height of the lane and approach tops above the floor, the capping
+ * outside each pair edge and the wider division capping between the two lanes, the pin deck past
+ * the head pin (to its back edge), the pit and the back wall behind it, `foulZ` (the foul line's
+ * local z), and `lanes`, each lane's centre line (local x). Games are played on lane 1 (west,
+ * -x); lane 2 stands racked beside it.
+ */
+export const BOWLING = (() => {
+  const capping = 0.12;
+  const division = 0.24;
+  const deck = 0.875;
+  const pit = 0.75;
+  const back = 0.125;
+  const one = LANE.width + 2 * LANE.gutter;
+  const depth = LANE.approach + LANE.length + deck + pit + back;
+  const offset = division / 2 + one / 2;
+  return {
+    surfaceY: 0.03,
+    capping,
+    division,
+    deck,
+    pit,
+    back,
+    width: 2 * one + 2 * capping + division,
+    depth,
+    foulZ: depth / 2 - LANE.approach,
+    lanes: [-offset, offset] as const,
+    /** The masking unit across both lane ends: its front face (past the head pin) and its height. */
+    masking: { behindHeadPin: 0.98, y0: 0.92, y1: 1.72 },
+    /** The pinsetter housing's top above the floor. */
+    height: 2.3,
+  } as const;
+})();
+
 /** Footprint (w along x, d along z, before rotation) and height of each type, in metres. */
 export const FURNITURE_SIZE: Record<FurnitureType, { w: number; d: number; h: number }> = {
   desk: { w: 1.6, d: 0.8, h: 0.75 },
@@ -56,15 +92,29 @@ export const FURNITURE_SIZE: Record<FurnitureType, { w: number; d: number; h: nu
   barStool: { w: 0.42, d: 0.42, h: 0.78 },
   highTable: { w: 0.66, d: 0.66, h: 1.06 },
   oche: { w: 0.92, d: 0.05, h: 0.008 },
-  dartboard: { w: 0.64, d: 0.08, h: 2.05 },
-  bowlingLane: { w: 1.71, d: 17.75, h: 2.1 },
-  ballReturn: { w: 0.54, d: 1.5, h: 0.84 },
+  // The board (a model) on a round black surround.
+  dartboard: { w: 0.8, d: 0.06, h: 2.14 },
+  bowlingLane: { w: BOWLING.width, d: BOWLING.depth, h: BOWLING.height },
+  // The ball return with its rack and balls (a model, see modelKit.ts), its hood toward -z.
+  ballReturn: { w: 0.7, d: 2.2, h: 0.79 },
   ballRack: { w: 1.32, d: 0.4, h: 0.72 },
-  screenStand: { w: 2.8, d: 0.44, h: 2.3 },
-  gameScreen: { w: 1.32, d: 0.06, h: 2.02 },
-  scoreScreen: { w: 0.88, d: 0.06, h: 1.9 },
-  overheadScreen: { w: 1.2, d: 0.12, h: 3.55 },
+  screenStand: { w: 4.0, d: 0.5, h: 2.75 },
+  gameScreen: { w: 2.36, d: 0.08, h: 2.45 },
+  scoreScreen: { w: 1.4, d: 0.08, h: 2.2 },
+  overheadScreen: { w: 1.6, d: 0.12, h: 3.55 },
+  // The games that are just for fun: an arcade cabinet, an 8 ft pool table, a foosball table
+  // (its rods' handles reach out over both long sides).
+  arcade: { w: 0.8, d: 0.9, h: 1.9 },
+  poolTable: { w: 1.52, d: 2.72, h: 0.85 },
+  foosball: { w: 1.1, d: 1.42, h: 0.92 },
+  // The table is 1.525 m wide; the net posts clamp on just outside it.
+  pingPong: { w: 1.87, d: 2.74, h: 0.92 },
+  airHockey: { w: 1.2, d: 2.15, h: 0.89 },
+  neonSign: { w: 3.2, d: 0.08, h: 3.55 },
 };
+
+/** The neon sign's panel: its size and the height of its centre (its rods go up to the ceiling). */
+export const NEON_SIGN = { w: 3.0, h: 0.72, cy: 2.78, t: 0.03 } as const;
 
 /**
  * The chess table (`chessTable`): the height of its top, one square of its inlaid 8 x 8 board
@@ -74,10 +124,10 @@ export const CHESS_TABLE = { top: 0.56, square: 0.055, border: 0.035 } as const;
 
 /**
  * The dartboard (`dartboard`, hung by its back face on a wall): the bull's height, the board's
- * sisal face (its local z; the wire spider stands 4 mm proud of it), the board's radius and the
- * outer edge of the double ring (regulation 170 mm).
+ * sisal face (its local z: the surround is 25 mm, the board 32 mm), the board's radius and the
+ * outer edge of the double ring (regulation 170 mm), and the black surround's radius.
  */
-export const DARTBOARD = { bullY: 1.73, face: 0.03, radius: 0.2255, double: 0.17 } as const;
+export const DARTBOARD = { bullY: 1.73, face: 0.027, radius: 0.2255, double: 0.17, surround: 0.4, surroundDepth: 0.025 } as const;
 
 /** The oche: a brushed strip set in the floor, its board-side edge on the throw line. */
 export const OCHE = { halfWidth: 0.44, depth: 0.05 } as const;
@@ -86,34 +136,10 @@ export const OCHE = { halfWidth: 0.44, depth: 0.05 } as const;
 export const BAR_STOOL_SEAT_Y = 0.76;
 
 /**
- * The bowling lane (`bowlingLane`) in its frame: one piece from the front of the approach (+z) to
- * the back of the pit (-z), the bowler facing -z. The shared `LANE` gives the lane itself; here:
- * the height of the lane and approach tops above the floor, the capping strip each side, the pin
- * deck past the head pin (to its back edge), the pit and the back wall behind it, and `foulZ`,
- * the foul line's local z.
+ * The ball return (`ballReturn`, its hood toward -z): where a returned ball comes out of the hood
+ * and settles (the free slot by the hood, measured from the model), and the ball's centre height there.
  */
-export const BOWLING = (() => {
-  const capping = 0.09;
-  const deck = 0.875;
-  const pit = 0.75;
-  const back = 0.125;
-  const depth = LANE.approach + LANE.length + deck + pit + back;
-  return {
-    surfaceY: 0.03,
-    capping,
-    deck,
-    pit,
-    back,
-    width: LANE.width + 2 * LANE.gutter + 2 * capping,
-    depth,
-    foulZ: depth / 2 - LANE.approach,
-    /** The masking unit across the lane end: its front face (past the head pin) and its height. */
-    masking: { behindHeadPin: 0.98, y0: 0.92, y1: 1.5 },
-  } as const;
-})();
-
-/** The ball return (`ballReturn`, its hood toward -z): where a returned ball settles on the track. */
-export const BALL_RETURN = { settleZ: 0.5, trackY: 0.66 } as const;
+export const BALL_RETURN = { settleX: 0.113, settleZ: -0.149, mouthZ: -0.42, ballY: 0.46 } as const;
 
 /**
  * The fixed game screens: the picture's size, the height of its centre and its face (local z).
@@ -121,10 +147,10 @@ export const BALL_RETURN = { settleZ: 0.5, trackY: 0.66 } as const;
  * bowling score above the foul line, `stand` the drawing corner's screen.
  */
 export const GAME_SCREENS = {
-  game: { w: 1.2, h: 0.675, cy: 1.6, face: 0.03 },
-  score: { w: 0.8, h: 0.45, cy: 1.62, face: 0.03 },
-  overhead: { w: 1.08, h: 0.6075, cy: 2.55, face: 0.045 },
-  stand: { w: 2.4, h: 1.35, cy: 1.38, face: 0.092 },
+  game: { w: 2.2, h: 1.2375, cy: 1.72, face: 0.04 },
+  score: { w: 1.28, h: 0.72, cy: 1.75, face: 0.04 },
+  overhead: { w: 1.44, h: 0.81, cy: 2.8, face: 0.045 },
+  stand: { w: 3.6, h: 2.025, cy: 1.6, face: 0.1 },
 } as const;
 
 /**
@@ -135,6 +161,17 @@ export const GAME_SCREENS = {
 export const POD = {
   seat: { z: 0.06, y: 0.46 },
   seats: [-0.5, 0.5],
+} as const;
+
+/** The arcade cabinet's profile seen from its left (z forward, y up), and its screen's corners. */
+export const ARCADE = {
+  profile: [
+    [-0.45, 0], [0.28, 0], [0.28, 0.84], [0.45, 0.9], [0.45, 0.98], [0.2, 1.03], [0.06, 1.55], [0.22, 1.6], [0.22, 1.9], [-0.45, 1.9],
+  ] as [number, number][],
+  /** The picture: from its bottom edge (z, y) to its top edge, and its width. */
+  screen: { bottom: [0.19, 1.06] as [number, number], top: [0.07, 1.52] as [number, number], w: 0.6 },
+  /** The marquee's picture over the screen: centre height, size, and its face (z). */
+  marquee: { cy: 1.75, h: 0.22, w: 0.68, z: 0.225 },
 } as const;
 
 /** Triangle budget per type for the code-built kit pieces (rounded edges included). */
@@ -178,14 +215,20 @@ export const FURNITURE_TRIANGLES: Record<FurnitureType, number> = {
   barStool: 560,
   highTable: 300,
   oche: 20,
-  dartboard: 2400,
-  bowlingLane: 6000, // 39 boards in three runs, the approach boards, ~40 dots and the pit
+  dartboard: 200, // the surround; the board is a model
+  bowlingLane: 15000, // two lanes of 39 boards in three runs, the approach boards, dots, pits, LED strips
   ballReturn: 1550,
   ballRack: 3400, // five 352-triangle balls and their finger holes
-  screenStand: 750,
+  screenStand: 1000,
   gameScreen: 380,
   scoreScreen: 380,
   overheadScreen: 540,
+  arcade: 2600,
+  poolTable: 6500,
+  foosball: 6000,
+  pingPong: 3000,
+  airHockey: 4000,
+  neonSign: 500,
 };
 
 /**
@@ -193,7 +236,7 @@ export const FURNITURE_TRIANGLES: Record<FurnitureType, number> = {
  * notch of its L-desk (whose footprint already covers it), the oche is set in the floor and the
  * overhead score screen hangs over the lane: none of them blocks anyone.
  */
-const NO_FOOTPRINT: ReadonlySet<FurnitureType> = new Set(["monitor", "rug", "rugAlt", "rugLarge", "executiveChair", "oche", "overheadScreen"]);
+const NO_FOOTPRINT: ReadonlySet<FurnitureType> = new Set(["monitor", "rug", "rugAlt", "rugLarge", "executiveChair", "oche", "overheadScreen", "neonSign"]);
 
 export type Rot = 0 | 1 | 2 | 3;
 

@@ -247,7 +247,11 @@ export function styleDoc(): DesignDoc {
     name: "Label",
     sizing: { h: "fill", v: "hug" },
     text: "Notifications",
-    fills: [{ type: "solid", color: "#17151f", opacity: 1, visible: true }],
+    // Two colours: the top one (last) shows.
+    fills: [
+      { type: "solid", color: "#8a8796", opacity: 1, visible: true },
+      { type: "solid", color: "#17151f", opacity: 1, visible: true },
+    ],
     font: "SF Pro",
     size: 15,
     weight: 600,

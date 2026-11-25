@@ -24,6 +24,9 @@ export const SOFFIT = { depth: 0.8, drop: 0.32 } as const;
 export const FIXTURE = { length: 1.8, width: 0.07, thickness: 0.03, pitchX: 2.4, pitchZ: 2.4 } as const;
 /** Wood slats: width, depth and pitch, for the ceiling rafts and the Core flanks. */
 export const SLAT = { width: 0.04, depth: 0.09, pitch: 0.1 } as const;
+/** How far below the ceiling a slat raft's slats hang, and so its underside (the slats' depth under that). */
+const RAFT_TOP = 0.12;
+export const RAFT_UNDERSIDE = RAFT_TOP + SLAT.depth;
 const SKIRT = { height: 0.1, proud: 0.012 } as const;
 
 const merge = (parts: BufferGeometry[]): BufferGeometry | null => {
@@ -241,8 +244,8 @@ export function raftGeometry(layout: FloorLayout, height: number, tower?: Plate)
   if (hit) return hit;
   const slats: BufferGeometry[] = [];
   const glow: BufferGeometry[] = [];
-  const y1 = height - 0.12;
-  const y0 = y1 - SLAT.depth;
+  const y1 = height - RAFT_TOP;
+  const y0 = height - RAFT_UNDERSIDE;
   for (const r of raftRects(layout, tower)) {
     for (let x = r.x0 + SLAT.width / 2; x <= r.x1 - SLAT.width / 2 + 1e-9; x += SLAT.pitch) {
       slats.push(box(x - SLAT.width / 2, x + SLAT.width / 2, y0, y1, r.z0, r.z1));

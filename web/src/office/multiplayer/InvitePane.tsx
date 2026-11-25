@@ -1,6 +1,7 @@
 // Sharing the office, in three places:
 // - `TogetherSection`: the tablet's Settings tab. Invite people, join with a code, see who is
-//   here, leave.
+//   here, leave. The office's owner (whoever made it) may also take a person out and replace the
+//   link.
 // - `JoinPrompt`: a page opened from an invite link (`?join=<code>`, a browser guest) asks for a
 //   name straight away, then joins.
 // - `PresenceChip`: a small status line on screen while in an office (and while reconnecting).
@@ -9,7 +10,7 @@ import { useEffect, useState } from "react";
 import { cleanName, formatCode, parseCode } from "../../shared/net";
 import { useCharacterState } from "../characters/store";
 import { serverUrl } from "./config";
-import { clearError, createOffice, ERROR_TEXT, join, leave, savedName, usePresence } from "./session";
+import { clearError, createOffice, ERROR_TEXT, join, leave, newLink, type Person, removePerson, savedName, usePresence } from "./session";
 import "./multiplayer.css";
 
 const linkFor = (code: string) => `${serverUrl()}/join/${formatCode(code)}`;
@@ -39,6 +40,66 @@ function CopyRow({ label, value }: { label: string; value: string }) {
   );
 }
 
+/** One person in the list: the Owner tag, and for the owner a Remove that asks once. */
+function PersonRow({ person, canRemove }: { person: Pick<Person, "id" | "name" | "owner">; canRemove: boolean }) {
+  const [armed, setArmed] = useState(false);
+  useEffect(() => {
+    if (!armed) return;
+    const t = setTimeout(() => setArmed(false), 4000);
+    return () => clearTimeout(t);
+  }, [armed]);
+  return (
+    <li className="mp-person">
+      <span className="mp-person-name">{person.name}</span>
+      {person.owner && <span className="mp-owner-tag">Owner</span>}
+      {canRemove && !person.owner && (
+        <button
+          type="button"
+          className="mp-person-remove"
+          data-armed={armed || undefined}
+          onClick={() => (armed ? removePerson(person.id) : setArmed(true))}
+        >
+          {armed ? "Remove?" : "Remove"}
+        </button>
+      )}
+    </li>
+  );
+}
+
+/** The owner's "New link", with a plain confirm of what it does. */
+function NewLinkRow() {
+  const [asking, setAsking] = useState(false);
+  if (!asking) {
+    return (
+      <div className="hub-options">
+        <button type="button" className="hub-option" onClick={() => setAsking(true)}>
+          New link
+        </button>
+      </div>
+    );
+  }
+  return (
+    <div className="mp-confirm">
+      <p>Everyone here moves to the new link with you, and the old link stops working. A meeting or game that's running ends.</p>
+      <div className="hub-options">
+        <button
+          type="button"
+          className="hub-option is-allow"
+          onClick={() => {
+            newLink();
+            setAsking(false);
+          }}
+        >
+          Make a new link
+        </button>
+        <button type="button" className="hub-option" onClick={() => setAsking(false)}>
+          Cancel
+        </button>
+      </div>
+    </div>
+  );
+}
+
 export function TogetherSection() {
   const p = usePresence();
   const { user } = useCharacterState();
@@ -64,12 +125,19 @@ export function TogetherSection() {
         </p>
         <CopyRow label="Link" value={linkFor(p.code)} />
         <CopyRow label="Code" value={formatCode(p.code)} />
-        {p.people.length > 0 && (
+        {p.owner && p.status === "live" && <NewLinkRow />}
+        {p.status === "live" && (
           <ul className="mp-people">
+            <PersonRow person={{ id: p.selfId ?? "me", name: "You", owner: p.owner }} canRemove={false} />
             {p.people.map((x) => (
-              <li key={x.id}>{x.name}</li>
+              <PersonRow key={x.id} person={x} canRemove={p.owner} />
             ))}
           </ul>
+        )}
+        {p.note && (
+          <p className="mp-note" onClick={clearError}>
+            {p.note}
+          </p>
         )}
         {p.error && <p className="hub-error">{p.error}</p>}
         <div className="hub-options">

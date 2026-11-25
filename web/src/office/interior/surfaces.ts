@@ -47,7 +47,8 @@ export type Surface =
   | "slats"
   | "concrete"
   | "glass"
-  | "lampGlow";
+  | "lampGlow"
+  | "neon";
 
 /** Every surface, for the prewarm (each one's shader program is compiled before anyone walks in). */
 export const SURFACES: readonly Surface[] = [
@@ -70,6 +71,7 @@ export const SURFACES: readonly Surface[] = [
   "concrete",
   "glass",
   "lampGlow",
+  "neon",
 ];
 
 type MapSet = { diff?: string; nor?: string; rough?: string; tile: number; ext?: "jpg" | "webp" };
@@ -118,7 +120,7 @@ export function tilingTexture(url: string, tile: number, color: boolean): Textur
 }
 
 /** Whether a surface takes its colour from the vertices (the palette) or only from its map. */
-export const TINTED: ReadonlySet<Surface> = new Set(["fabric", "leather", "ceramic", "leaf", "painted", "metal", "powder", "lacquer", "plaster", "brass", "glass", "lampGlow"]);
+export const TINTED: ReadonlySet<Surface> = new Set(["fabric", "leather", "ceramic", "leaf", "painted", "metal", "powder", "lacquer", "plaster", "brass", "glass", "lampGlow", "neon"]);
 
 /** The matte white of the table tops (a satin laminate): a fixed finish, like a veneer's map. */
 const WHITE_TOP = new Color("#dddbd5");
@@ -225,6 +227,12 @@ function build(theme: Theme, s: Surface): MeshStandardMaterial {
       m.emissiveIntensity = 1.1;
       m.toneMapped = false;
       break;
+    case "neon":
+      // An LED strip in a colour of its own (the palette's `neon`): no live light.
+      m.roughness = 0.6;
+      m.emissiveIntensity = 1.6;
+      m.toneMapped = false;
+      break;
     case "glass":
       // Clear glass: mostly reflection. No transmission pass, so it stays cheap.
       m.transparent = true;
@@ -241,6 +249,7 @@ function build(theme: Theme, s: Surface): MeshStandardMaterial {
   if (theme === "halloween" && !TINTED.has(s)) m.color.multiplyScalar(s === "whiteTop" ? 0.12 : 0.45);
   if (s === "glow") m.emissive.copy(paletteFor(theme).screen);
   if (s === "lampGlow") m.emissive.copy(paletteFor(theme).lamp);
+  if (s === "neon") m.emissive.copy(paletteFor(theme).neon);
   return m;
 }
 
@@ -326,6 +335,7 @@ export function surfaceOfRole(p: Palette): Map<Color, Surface> {
   set(p.ballLime, "lacquer");
   set(p.ballYellow, "lacquer");
   set(p.ballLilac, "lacquer");
+  set(p.neon, "neon");
   return m;
 }
 

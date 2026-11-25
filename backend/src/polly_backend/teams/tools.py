@@ -28,7 +28,7 @@ TOOLS: dict[str, tuple[tuple[str, ...], str, dict]] = {
             "Send only the goal to have the rest filled in, or send your own name, members "
             "(exactly one with role lead, 1 to 6 with role member), deliverables and signoffs. "
             "Give a member a studio when the work needs its tools: media-studio for videos, "
-            "posters, audio and small games; ui-studio for web and app screens. They sit on the "
+            "clips and posters; ui-studio for web and app screens. They sit on the "
             "team's floor in that studio's tower; everyone else, and always the Lead, sits on the "
             "team's floor in the HQ."
         ),

@@ -23,7 +23,8 @@ export type NewNote = {
   edit?: NoteEdit | null;
 };
 /** A part of an item's files: the main file, its cover still, a note's still. */
-export type FilePart = "main" | "cover" | `still:${string}`;
+/** A file of an item: the piece, its cover still, a note's still, a video's WebM copy and captions, or a poster's PDF. */
+export type FilePart = "main" | "cover" | "webm" | "pdf" | "captions" | `still:${string}`;
 
 export interface DepartmentApi {
   snapshot(): Promise<DepartmentsSnapshot>;
@@ -51,6 +52,12 @@ export interface DepartmentApi {
   /** Puts a note the maker marked back on the newest version, open. */
   reopenNote(itemId: string, noteId: string): Promise<Note>;
   cancel(itemId: string): Promise<Item>;
+  /** Hides a result (every version) from the studio's lists and screens. Refused while it is being made. */
+  archive(itemId: string): Promise<Item>;
+  /** Puts an archived result back. */
+  unarchive(itemId: string): Promise<Item>;
+  /** Deletes an archived result for good, files and all. Answers the ids of the versions removed. */
+  deleteItem(itemId: string): Promise<string[]>;
   subscribe(onEvent: (event: { type: string } & Record<string, unknown>) => void, onOpen: () => void, onClose: () => void): () => void;
 }
 
@@ -91,6 +98,9 @@ export function createDepartmentApi(info: BackendInfo): DepartmentApi {
     removeNote: async (itemId, noteId) => void (await call("DELETE", `/items/${enc(itemId)}/notes/${enc(noteId)}`)),
     reopenNote: (itemId, noteId) => call<Note>("POST", `/items/${enc(itemId)}/notes/${enc(noteId)}/reopen`),
     cancel: (itemId) => call<Item>("POST", `/items/${enc(itemId)}/cancel`),
+    archive: (itemId) => call<Item>("POST", `/items/${enc(itemId)}/archive`),
+    unarchive: (itemId) => call<Item>("POST", `/items/${enc(itemId)}/unarchive`),
+    deleteItem: async (itemId) => (await call<{ removed: string[] }>("DELETE", `/items/${enc(itemId)}`)).removed,
     subscribe(onEvent, onOpen, onClose) {
       const socket = openSocket(info, { onEvent: (e) => onEvent(e as { type: string } & Record<string, unknown>), onOpen, onClose });
       return () => socket.close();

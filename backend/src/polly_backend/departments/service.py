@@ -722,7 +722,9 @@ class DepartmentService:
             if job.status in ("done", "cancelled"):
                 continue
             waiting = [
-                i for i in rules.latest(self.store.items_of_job(job.id)) if i.state == "review"
+                i
+                for i in rules.latest(self.store.items_of_job(job.id))
+                if i.state == "review" and i.archivedAt is None
             ]
             if not waiting:
                 continue

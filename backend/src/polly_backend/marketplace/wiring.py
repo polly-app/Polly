@@ -32,7 +32,9 @@ class _Schedules:
     def __init__(self, svc: Any) -> None:
         self.svc = svc
 
-    def add(self, agent_id: str, name: str, message: str, timing: dict) -> None:
+    def add(
+        self, agent_id: str, name: str, message: str, timing: dict, enabled: bool = True
+    ) -> None:
         from ..schedules.models import NewSchedule, Timing
 
         self.svc.add(
@@ -41,6 +43,7 @@ class _Schedules:
                 name=name,
                 message=message,
                 timing=Timing.model_validate(timing),
+                enabled=enabled,
                 source="template",
             ),
         )

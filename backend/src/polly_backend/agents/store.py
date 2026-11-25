@@ -66,7 +66,7 @@ class StaffStore:
 
     def save_agents(self, agents: list[AgentRecord]) -> None:
         # Live state is not saved: it is worked out again at launch.
-        rows = [a.model_dump(by_alias=True, exclude={"state", "current_task", "state_detail", "work_folder"}) for a in agents]
+        rows = [a.model_dump(by_alias=True, exclude={"state", "current_task", "state_detail", "work_folder", "last_chat_at"}) for a in agents]
         _write_json(self.root / "agents.json", {"version": SAVE_VERSION, "agents": rows})
 
     def workspace(self, agent_id: str) -> Path:

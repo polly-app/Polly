@@ -1,4 +1,4 @@
-// The Posters editor's stage: the poster fitted whole on a neutral canvas, zoom and pan, notes
+// The Posters editor's stage: the poster fitted whole on a dotted canvas, zoom and pan, comments
 // pinned on spots, a before and after slider against the version before, and every piece of the
 // same job side by side.
 //
@@ -79,9 +79,9 @@ export function PosterStage({ item, other, notes, pending, canNote, onPick, onPi
   }, [data.items, item.jobId]);
 
   return (
-    <section className="med-card med-preview" aria-label="Preview">
+    <section className="mse-stage mse-card" data-poster aria-label="Preview">
       {broken ? (
-        <p className="med-quiet med-screen-msg">The poster could not be loaded.</p>
+        <p className="mse-screen-msg">The poster could not be loaded.</p>
       ) : whole ? (
         <div className="med-whole" aria-label="The whole job">
           {siblings.map((s) => (
@@ -132,11 +132,14 @@ export function PosterStage({ item, other, notes, pending, canNote, onPick, onPi
           </div>
         </div>
       )}
-      <div className="med-transport">
-        <span className="med-timecode">
-          {size.width} × {size.height}
+      <div className="mse-transport">
+        <span className="mse-tools" role="group" aria-label="Comment tools">
+          <button type="button" tabIndex={-1} aria-pressed={canNote && !other && !whole} aria-label="Comment" title="Comment: click a spot on the poster" disabled={!canNote || !!other || whole}>
+            <Icon name="note" />
+          </button>
+          {canNote && !other && !whole && <span className="mse-tool-hint">Click a spot to comment</span>}
         </span>
-        <div className="med-transport-mid">
+        <div className="mse-transport-mid">
           {other && !whole ? (
             <label className="med-split">
               <span>v{other.version}</span>
@@ -145,25 +148,28 @@ export function PosterStage({ item, other, notes, pending, canNote, onPick, onPi
             </label>
           ) : (
             <>
-              <button type="button" tabIndex={-1} className="med-iconbtn" aria-label="Zoom out" title="Zoom out (−)" onClick={() => zoomBy(-1)} disabled={whole || zoom <= 1}>
+              <button type="button" tabIndex={-1} className="mse-icon" aria-label="Zoom out" title="Zoom out (−)" onClick={() => zoomBy(-1)} disabled={whole || zoom <= 1}>
                 <Icon name="zoomOut" />
               </button>
-              <button type="button" tabIndex={-1} className="med-zoomword" onClick={() => zoomTo(1)} disabled={whole} title="Fit (0)">
+              <button type="button" tabIndex={-1} className="mse-zoomword" onClick={() => zoomTo(1)} disabled={whole} title="Fit (0)">
                 {zoom === 1 ? "Fit" : `${Math.round(zoom * 100)}%`}
               </button>
-              <button type="button" tabIndex={-1} className="med-iconbtn" aria-label="Zoom in" title="Zoom in (+)" onClick={() => zoomBy(1)} disabled={whole || zoom >= ZOOMS.at(-1)!}>
+              <button type="button" tabIndex={-1} className="mse-icon" aria-label="Zoom in" title="Zoom in (+)" onClick={() => zoomBy(1)} disabled={whole || zoom >= ZOOMS.at(-1)!}>
                 <Icon name="zoomIn" />
               </button>
+              <span className="mse-timecode">
+                {size.width} × {size.height}
+              </span>
             </>
           )}
         </div>
-        <div className="med-transport-end">
+        <div className="mse-transport-end">
           {siblings.length > 1 && (
-            <button type="button" tabIndex={-1} className="med-iconbtn" aria-pressed={whole} aria-label="The whole job" title={`The whole job, ${siblings.length} pieces (W)`} onClick={() => setWhole(!whole)}>
+            <button type="button" tabIndex={-1} className="mse-icon" aria-pressed={whole} aria-label="The whole job" title={`The whole job, ${siblings.length} pieces (W)`} onClick={() => setWhole(!whole)}>
               <Icon name="layers" />
             </button>
           )}
-          <button type="button" tabIndex={-1} className="med-iconbtn" aria-pressed={compare.on} aria-label="Before and after" title="Before and after (V)" onClick={compare.toggle} disabled={!compare.can || whole}>
+          <button type="button" tabIndex={-1} className="mse-icon" aria-pressed={compare.on} aria-label="Before and after" title={compare.can ? "Before and after (V)" : "No version before this one"} onClick={compare.toggle} disabled={!compare.can || whole}>
             <Icon name="compare" />
           </button>
         </div>
