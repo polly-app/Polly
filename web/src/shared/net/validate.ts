@@ -141,6 +141,7 @@ export function parseClientMessage(raw: unknown): ClientMessage | null {
     if (!name || !look) return null;
     const hello: HelloMsg = { t: "hello", v: Math.floor(m.v), name, look };
     if (typeof m.resume === "string" && RESUME.test(m.resume)) hello.resume = m.resume;
+    if (typeof m.key === "string" && RESUME.test(m.key)) hello.key = m.key;
     if (typeof m.owner === "string" && OWNER_KEY.test(m.owner)) hello.owner = m.owner;
     return hello;
   }

@@ -40,13 +40,12 @@ export type FormatPreset = { id: string; name: string; width: number; height: nu
 export type Format = { width: number; height: number; seconds: number | null };
 
 /**
- * How a kind's tower looks inside (`look.interior` in its config): surface colours over the theme's
- * palette (role name to hex; `halloween` over the Halloween palette) and its furniture choices.
- * Everything is optional: a kind without it gets the theme's palette and the default furniture.
+ * How a kind's tower looks inside (`look.interior` in its config): surface colours over the
+ * palette (role name to hex) and its furniture choices. Everything is optional: a kind without it
+ * gets the office palette and the default furniture.
  */
 export type InteriorLookSpec = {
   palette?: Record<string, string>;
-  halloween?: Record<string, string>;
   furniture?: Partial<Record<"workplace" | "lounge" | "table" | "plant" | "rug" | "storage", string>>;
 };
 

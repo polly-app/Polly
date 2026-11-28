@@ -7,6 +7,8 @@ import WebKit
 final class OfficeModel {
     weak var webView: WKWebView?
     var loadState: WebLoadState?
+    /// The page said `office.ready`: it is listening for messages.
+    var ready = false
     var reloadToken = UUID()
 
     func sendMode(_ mode: OfficeMode) {
@@ -19,6 +21,14 @@ final class OfficeModel {
         WebSurfaces.send(["type": "office.setVisible", "visible": visible], to: webView)
         // The scene animates while shown: let it run at the screen's full rate (120 Hz on ProMotion).
         (webView as? SurfaceWebView)?.wantsHighFrameRate = visible
+    }
+
+    /// Hands the page an agent share link to open in "Add from link", once it is listening.
+    /// Returns whether it was sent.
+    func sendShareLink(_ link: String) -> Bool {
+        guard ready, let webView else { return false }
+        WebSurfaces.send(["type": "share.open", "link": link], to: webView)
+        return true
     }
 
     /// Tells the page where the backend is, so its agent screens can call it (`backend.info`).
@@ -95,6 +105,7 @@ struct OfficeView: View {
                 onCreate: { model.webView = $0 }
             )
             .id(model.reloadToken)
+            .onChange(of: model.reloadToken) { _, _ in model.ready = false }
 
             if model.loadState != .loaded {
                 OfficeLoadingOverlay(failed: model.loadState == .failed) {
@@ -106,7 +117,9 @@ struct OfficeView: View {
         }
         .onChange(of: model.loadState) { _, state in
             if state == .loaded { model.focusWebView() }
+            if state != .loaded { model.ready = false }
         }
+        .onChange(of: app.pendingShareLink) { _, _ in deliverShareLink() }
         .onChange(of: app.backend.state) { _, _ in
             // The backend came up (or came back on another port) after the page asked.
             model.sendBackend(app.backend)
@@ -117,6 +130,10 @@ struct OfficeView: View {
         .onReceive(NotificationCenter.default.publisher(for: NSWindow.didExitFullScreenNotification)) { _ in
             model.sendChrome()
         }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+            // Back from System Settings: the page's permission list shows what changed.
+            if model.ready { PermissionsBridge.send(to: model.webView) }
+        }
         .onChange(of: visible) { _, now in
             model.sendVisible(now)
             if now { model.focusWebView() }
@@ -124,6 +141,7 @@ struct OfficeView: View {
     }
 
     private func handle(_ message: BridgeMessage) {
+        if PermissionsBridge.handle(message, webView: model.webView) { return }
         switch message.type {
         case "office.mode":
             if let raw = message.body["mode"] as? String, let mode = OfficeMode(rawValue: raw) {
@@ -166,9 +184,17 @@ struct OfficeView: View {
             model.sendChrome()
             model.sendVisible(visible)
             if visible { model.focusWebView() }
+            model.ready = true
+            deliverShareLink()
         default:
             break
         }
+    }
+
+    /// Gives the page the share link the user opened, if any, once it is listening.
+    private func deliverShareLink() {
+        guard let link = app.pendingShareLink, model.sendShareLink(link) else { return }
+        app.pendingShareLink = nil
     }
 }
 

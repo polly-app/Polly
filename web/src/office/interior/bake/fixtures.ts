@@ -19,7 +19,7 @@ import { coveAllRound, FIXTURE, noLinearLights, raftRects, SOFFIT, shrinkOctagon
 import { MEETING_LEVEL, type Plate } from "../specialFloors";
 import type { FloorLayout, Rect } from "../types";
 
-/** What a light is, for its colour and power per theme (see `BAKE_LIGHTS` in bakeScene.ts). */
+/** What a light is, for its colour and power (see `BAKE_LIGHTS` in bakeScene.ts). */
 export type LightRole = "panel" | "uplight" | "downlight" | "washer" | "cove" | "raft";
 
 /** A rectangle of light facing down (or up), `sx` by `sz` metres before it is turned by `yaw` about y. */

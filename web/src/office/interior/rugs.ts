@@ -3,7 +3,7 @@
 // - Geometry: a 12-14 mm slab whose top is inset 2 cm from its footprint, so the sides slope down
 //   to the floor like a rug's bound edge and catch the light softly instead of standing as a hard
 //   cliff. UVs are metres across the floor (as the kit's), so the woven normal map keeps its scale.
-// - Colour: drawn once per type and theme on a canvas: a heathered wool field with a slow,
+// - Colour: drawn once per type on a canvas: a heathered wool field with a slow,
 //   blotchy tonal drift (no two square metres the same), a bound edge, a fine inner line and, on
 //   the large rug, a wide tone-on-tone border with the line in the second rug colour.
 // - Surface: the upholstery weave's normal map at its own scale, fully matte, little reflection.
@@ -18,7 +18,6 @@ import { DECAL_OFFSET } from "./FloorShade";
 import { FURNITURE_SIZE } from "./furniture";
 import { paletteFor } from "./palette";
 import { onInteriorEnvMap, textureUrl, tilingTexture } from "./surfaces";
-import type { Theme } from "./themes";
 import type { FurnitureType } from "./types";
 
 export type RugType = "rug" | "rugAlt" | "rugLarge";
@@ -77,8 +76,8 @@ const shade = (c: Color, dl: number, ds = 1) => {
 const css = (c: Color, a = 1) => `rgba(${Math.round(c.r * 255)}, ${Math.round(c.g * 255)}, ${Math.round(c.b * 255)}, ${a})`;
 
 /** The design of a rug: its field, and the bands drawn in from its edge (metres, colour). */
-function design(type: RugType, theme: Theme): { field: Color; bands: { inset: number; width: number; color: Color }[] } {
-  const p = paletteFor(theme);
+function design(type: RugType): { field: Color; bands: { inset: number; width: number; color: Color }[] } {
+  const p = paletteFor();
   // The palette colours are sRGB-authored: the canvas wants them as they are.
   const rug = p.rug.clone().convertLinearToSRGB();
   const alt = p.rugAlt.clone().convertLinearToSRGB();
@@ -95,7 +94,7 @@ function design(type: RugType, theme: Theme): { field: Color; bands: { inset: nu
 }
 
 /** The rug's colour map: wool field, tonal drift, border bands and the bound edge. */
-function drawRug(type: RugType, theme: Theme): HTMLCanvasElement {
+function drawRug(type: RugType): HTMLCanvasElement {
   const { w, d } = FURNITURE_SIZE[type];
   const W = Math.round(w * PX_PER_M);
   const H = Math.round(d * PX_PER_M);
@@ -105,7 +104,7 @@ function drawRug(type: RugType, theme: Theme): HTMLCanvasElement {
   const ctx = canvas.getContext("2d");
   if (!ctx) return canvas;
   const rand = mulberry32(type === "rug" ? 71 : type === "rugAlt" ? 73 : 79);
-  const { field, bands } = design(type, theme);
+  const { field, bands } = design(type);
   const m = (v: number) => v * PX_PER_M;
 
   ctx.fillStyle = css(field);
@@ -151,13 +150,13 @@ function drawRug(type: RugType, theme: Theme): HTMLCanvasElement {
 
 const materials = new Map<string, MeshStandardMaterial>();
 
-/** The material of a rug type in a theme: built on first use, kept for the session. */
-export function rugMaterial(type: RugType, theme: Theme): MeshStandardMaterial {
-  const key = `${type}:${lookKey(theme)}`;
+/** The material of a rug type: built on first use, kept for the session. */
+export function rugMaterial(type: RugType): MeshStandardMaterial {
+  const key = `${type}:${lookKey()}`;
   let m = materials.get(key);
   if (m) return m;
   const { w, d } = FURNITURE_SIZE[type];
-  const map = new CanvasTexture(drawRug(type, theme));
+  const map = new CanvasTexture(drawRug(type));
   map.colorSpace = SRGBColorSpace;
   // UVs are metres across the rug: one canvas covers it once, and its edge colour runs down the sides.
   map.wrapS = ClampToEdgeWrapping;

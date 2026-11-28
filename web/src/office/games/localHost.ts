@@ -5,9 +5,16 @@
 //
 // Nothing is stored: a reload starts the tables over. One timer, only while a clock runs or a
 // notice shows.
+//
+// A phone pad (through the solo relay, padRelay.ts) plays as me: its throws and aims come in as my
+// own (`padInput`), views carry `pads: [me]` while one is connected, and the pad's view and my
+// station's events go out through `sink`.
 
-import { bowling, chess, darts } from "../../shared/net/games";
-import { type GameBoard, type GameClientMessage, type GameEvent, type GameServerMessage, type Seat, type Station, type StationView } from "../../shared/net";
+import { bowling, chess, darts, padViewFor, padWantsEvent, type PadStation } from "../../shared/net/games";
+import { type GameBoard, type GameClientMessage, type GameEvent, type GameServerMessage, type PadView, type Seat, type Station, type StationView } from "../../shared/net";
+
+/** Where the pad's view and events go (the solo relay), if anywhere. */
+export type PadSink = { view(v: PadView): void; event(st: "darts" | "bowling" | "draw", ev: GameEvent): void };
 
 type ChessStation = "chess1" | "chess2";
 type Live = { phase: StationView["phase"]; seats: Seat[]; opts: { clock?: boolean }; state: chess.State | null; notice: string | null; noticeUntil: number | null; idleAfter: boolean };
@@ -39,6 +46,11 @@ export class LocalHost {
   private bowlingHigh: GameBoard["bests"]["bowlingHigh"] = null;
   private dartsCheckout: GameBoard["bests"]["dartsCheckout"] = null;
   private timer: ReturnType<typeof setTimeout> | null = null;
+  /** A phone pad is connected. */
+  private pad = false;
+  private lastPadView = "";
+  /** The pad's way out (set by the store once the relay exists). */
+  sink: PadSink | null = null;
 
   constructor(
     private readonly deliver: (msg: GameServerMessage) => void,
@@ -76,6 +88,66 @@ export class LocalHost {
     return true;
   }
 
+  /** A phone pad came or went. */
+  setPad(on: boolean): void {
+    if (this.pad === on) return;
+    this.pad = on;
+    for (const st of this.stations.keys()) this.deliver({ t: "g-view", v: this.view(st) });
+    for (const st of this.solo.keys()) this.deliver({ t: "g-view", v: this.soloView(st) });
+    this.padRefresh(true);
+  }
+
+  get padConnected(): boolean {
+    return this.pad;
+  }
+
+  /** The pad's throw or aim, as mine. Aims come back to this page so the lane and the board show them. */
+  padInput(msg: Extract<GameClientMessage, { t: "g-act" | "g-aim" }>): void {
+    if (msg.t === "g-act") {
+      if (msg.asAgent) return;
+      void this.handle(msg);
+      return;
+    }
+    if (msg.st !== "darts" && msg.st !== "bowling") return;
+    const l = this.solo.get(msg.st)!;
+    const me = this.self();
+    if (l.phase !== "playing" || !l.seats.some((s) => s.kind === "person" && s.id === me.id)) return;
+    this.deliver({ t: "g-aim", st: msg.st, who: me.id, v: msg.v });
+  }
+
+  /** The pad's view now (sent even when unchanged, for a relay that just came back). */
+  padViewNow(): PadView {
+    const v = this.padView();
+    this.lastPadView = JSON.stringify(v);
+    return { ...v, at: this.now() };
+  }
+
+  private padView(): PadView {
+    const get = (st: Station): PadStation | undefined => (isChess(st) ? this.stations.get(st) : isSolo(st) ? this.solo.get(st) : undefined);
+    return padViewFor(this.self().id, get, true);
+  }
+
+  /** Sends the pad's view when it changed (or always with `force`). */
+  private padRefresh(force = false): void {
+    if (!this.sink) return;
+    const v = this.padView();
+    const raw = JSON.stringify(v);
+    if (!force && raw === this.lastPadView) return;
+    this.lastPadView = raw;
+    this.sink.view({ ...v, at: this.now() });
+  }
+
+  private padEvent(st: Station, ev: GameEvent): void {
+    if (!this.sink || (st !== "darts" && st !== "bowling") || !padWantsEvent(st, ev, this.self().id)) return;
+    this.sink.event(st, ev);
+  }
+
+  /** Person ids with a pad at a station: me, while one is connected and I sit there. */
+  private padsAt(seats: Seat[]): string[] {
+    const id = this.self().id;
+    return this.pad && seats.some((s) => s.kind === "person" && s.id === id) ? [id] : [];
+  }
+
   /** Sends every station again (the store was reset). */
   replay(): void {
     for (const st of this.stations.keys()) this.deliver({ t: "g-view", v: this.view(st) });
@@ -95,7 +167,7 @@ export class LocalHost {
 
   private view(st: ChessStation): StationView {
     const l = this.stations.get(st)!;
-    return { st, phase: l.phase, seats: l.seats, game: l.state ? chess.view(l.state) : null, notice: l.notice, pads: [], opts: l.opts };
+    return { st, phase: l.phase, seats: l.seats, game: l.state ? chess.view(l.state) : null, notice: l.notice, pads: this.padsAt(l.seats), opts: l.opts };
   }
 
   private board(): GameBoard {
@@ -116,12 +188,13 @@ export class LocalHost {
   private soloView(st: SoloStation): StationView {
     const l = this.solo.get(st)!;
     const game = l.state ? (st === "darts" ? darts.view(l.state as darts.State) : bowling.view(l.state as bowling.State)) : null;
-    return { st, phase: l.phase, seats: l.seats, game, notice: null, pads: [], opts: l.opts };
+    return { st, phase: l.phase, seats: l.seats, game, notice: null, pads: this.padsAt(l.seats), opts: l.opts };
   }
 
   private soloChanged(st: SoloStation): void {
     this.deliver({ t: "g-view", v: this.soloView(st) });
     this.deliver({ t: "g-board", b: this.board() });
+    this.padRefresh();
   }
 
   private handleSolo(st: SoloStation, msg: GameClientMessage): void {
@@ -152,7 +225,10 @@ export class LocalHost {
         if (!r) return;
         const over = st === "darts" ? (r.s as darts.State).winner !== null : (r.s as bowling.State).done;
         this.solo.set(st, { ...l, state: r.s, phase: over ? "over" : "playing" });
-        for (const ev of r.events) this.deliver({ t: "g-event", st, ev: ev as GameEvent });
+        for (const ev of r.events) {
+          this.deliver({ t: "g-event", st, ev: ev as GameEvent });
+          this.padEvent(st, ev as GameEvent);
+        }
         if (over) this.soloFinish(st);
         return this.soloChanged(st);
       }
@@ -196,6 +272,7 @@ export class LocalHost {
   private changed(st: ChessStation): void {
     this.deliver({ t: "g-view", v: this.view(st) });
     this.deliver({ t: "g-board", b: this.board() });
+    this.padRefresh();
     this.schedule();
   }
 

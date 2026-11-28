@@ -4,12 +4,11 @@
 // bases and soft, eroded edges.
 
 import { useFrame } from "@react-three/fiber";
-import { useEffect, useMemo, useRef } from "react";
+import { useMemo, useRef } from "react";
 import { BackSide, type Mesh, ShaderMaterial, UniformsLib, UniformsUtils, Vector2 } from "three";
 import { atmosphereGLSL, atmosphereUniforms } from "./atmosphere";
-import { themeStore } from "../interior/themeStore";
 import { cloudNoiseTexture } from "./cloudNoise";
-import { captureSkyEnv, invalidateSkyEnv } from "./skyEnv";
+import { captureSkyEnv } from "./skyEnv";
 
 const vertexShader = /* glsl */ `
 varying vec3 vDir;
@@ -182,8 +181,7 @@ export function SkyDome() {
   }, []);
   const ref = useRef<Mesh>(null);
   // The outdoor environment map is this sky: captured on the first frame (the fog is attached by
-  // then) and again after a theme switch, never per frame.
-  useEffect(() => themeStore.subscribe(invalidateSkyEnv), []);
+  // then), never per frame.
   useFrame(({ camera, gl, scene }, dt) => {
     captureSkyEnv(gl, material, scene.fog);
     material.uniforms.uTime.value += dt;

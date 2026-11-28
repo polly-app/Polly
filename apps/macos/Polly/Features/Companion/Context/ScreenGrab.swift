@@ -22,7 +22,9 @@ enum ScreenGrab {
     /// front app's (review-2, finding 4).
     /// On the main actor: `rules` is the reader's own dictionary, not Sendable.
     @MainActor
-    static func capture(pid: pid_t, windowTitle: String, scope: String, rules: [String: Any] = [:]) async throws -> Shot {
+    /// `ink`: the user's marks (global points), drawn onto the picture (Polly's own windows,
+    /// where the page draws them, are never in it).
+    static func capture(pid: pid_t, windowTitle: String, scope: String, rules: [String: Any] = [:], ink: [[CGPoint]] = []) async throws -> Shot {
         let content = try await SCShareableContent.excludingDesktopWindows(true, onScreenWindowsOnly: true)
         let own = ProcessInfo.processInfo.processIdentifier
         let filter: SCContentFilter
@@ -52,7 +54,8 @@ enum ScreenGrab {
         config.width = max(1, Int(frame.width * scale))
         config.height = max(1, Int(frame.height * scale))
         config.showsCursor = false
-        let image = try await SCScreenshotManager.captureImage(contentFilter: filter, configuration: config)
+        let shot = try await SCScreenshotManager.captureImage(contentFilter: filter, configuration: config)
+        let image = InkTrail.draw(ink, on: shot, frame: frame)
         let rep = NSBitmapImageRep(cgImage: image)
         guard let jpeg = rep.representation(using: .jpeg, properties: [.compressionFactor: 0.7]) else { throw Failure.encode }
         return Shot(jpeg: jpeg, frame: frame)

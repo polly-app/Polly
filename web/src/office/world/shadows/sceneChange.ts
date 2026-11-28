@@ -5,7 +5,7 @@
 // exit itself is a Scene_Change, so the map is fresh on the first frame outside.
 //
 // `stepStatic` is the pure rule (tested by property); the functions below hold the live flag that
-// the Theme store, the cull registry and the ShadowSystem feed.
+// the cull registry and the ShadowSystem feed.
 
 export type StaticShadowState = {
   /** A render is owed. Starts true: the map renders once when the scene first draws. */

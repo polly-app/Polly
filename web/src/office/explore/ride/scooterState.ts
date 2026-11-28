@@ -85,6 +85,16 @@ export function dockFrame(): { x: number; y: number; z: number; yaw: number } {
 /** The player's own scooter, once taken from the dock. */
 export const mine: { active: boolean; pose: ScooterPose } = { active: false, pose: scooterPose(0, 0, 0) };
 
+/**
+ * Draws a scooter's model from its pose at once. Whoever moves a rider calls it right after
+ * placing the body: the model's own frame callback may run before theirs, and then it would be
+ * drawn where the scooter was a frame ago, the body that far ahead of it, the stem through the
+ * rider at speed (0.18 m at 11 m/s and 60 fps) and the gap changing with every frame's length.
+ */
+export type ScooterSync = { draw: (() => void) | null };
+/** The player's own scooter's (Scooters.tsx sets it, the ride controller calls it). */
+export const mineSync: ScooterSync = { draw: null };
+
 /** The bay `mine` stands in, or -1. A bay with the player's scooter in it doesn't draw its own. */
 export function bayOfMine(): number {
   if (!mine.active) return -1;

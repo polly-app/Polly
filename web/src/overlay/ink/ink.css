@@ -1,0 +1,64 @@
+/* The user's ink (InkLayer.tsx): drawn with the pointer while Control + Fn is held. A soft lilac
+   glow under a purple pen line, the colour the app paints into the picture Polly sees. */
+
+.cp-ink-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 15;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+.cp-ink-layer path {
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.cp-ink-glow {
+  stroke: color-mix(in srgb, var(--polly-purple, #5b4bff) 30%, #fff);
+  stroke-opacity: 0.55;
+  stroke-width: 16;
+  filter: blur(2px);
+}
+.cp-ink-pen {
+  stroke: var(--polly-purple, #5b4bff);
+  stroke-opacity: 0.92;
+  stroke-width: 6;
+}
+.cp-ink-tip {
+  fill: none;
+  stroke: var(--polly-purple, #5b4bff);
+  stroke-width: 2;
+  stroke-opacity: 0.8;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: cp-ink-tip 1.1s ease-out infinite;
+}
+.cp-ink-layer.is-fading {
+  animation: cp-ink-fade var(--ink-fade) var(--ink-hold) ease-in forwards;
+}
+@keyframes cp-ink-fade {
+  to {
+    opacity: 0;
+  }
+}
+@keyframes cp-ink-tip {
+  from {
+    transform: scale(0.6);
+    opacity: 1;
+  }
+  to {
+    transform: scale(1.6);
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cp-ink-tip {
+    animation: none;
+  }
+  .cp-ink-layer.is-fading {
+    animation-duration: 1ms;
+  }
+}

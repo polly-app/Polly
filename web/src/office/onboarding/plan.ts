@@ -4,8 +4,8 @@
 
 import type { Template } from "../marketplace/types";
 
-export type Step = "you" | "look" | "focus" | "harness" | "team" | "apps" | "rules" | "start";
-export const STEPS: Step[] = ["you", "look", "focus", "harness", "team", "apps", "rules", "start"];
+export type Step = "you" | "look" | "focus" | "harness" | "team" | "apps" | "rules" | "companion" | "start";
+export const STEPS: Step[] = ["you", "look", "focus", "harness", "team", "apps", "rules", "companion", "start"];
 
 export const STEP_NAMES: Record<Step, string> = {
   you: "About you",
@@ -15,6 +15,7 @@ export const STEP_NAMES: Record<Step, string> = {
   team: "First hires",
   apps: "Apps",
   rules: "House rules",
+  companion: "Polly in the notch",
   start: "First ask",
 };
 

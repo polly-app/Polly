@@ -8,6 +8,7 @@ import type { BridgeMessage } from "../../shared/bridge";
 import type { Feature, FeatureContext } from "../features";
 import type { AudioLike } from "./audioOut";
 import { emitExplainMessage } from "../explain/bus";
+import { setLessonLink } from "../explain/store";
 import { emitGuideMessage } from "../guide/bus";
 import { createLiveClient, type SocketLike } from "./client";
 
@@ -52,12 +53,11 @@ export function createLiveFeature(deps: LiveDeps = {}): Feature {
         backend = c;
         client?.stop();
         client = null;
-        if (timer) clearInterval(timer);
-        timer = undefined;
       });
-      // The backend may still be starting: ask again until it answers.
+      // The backend may still be starting: ask until it answers, then now and again, because a
+      // restarted backend comes back on a new port with a new token.
       askBackend();
-      timer = setInterval(() => (backend ? (clearInterval(timer), (timer = undefined)) : askBackend()), 3000);
+      timer = setInterval(askBackend, 3000);
 
       const clientFor = (): ReturnType<typeof createLiveClient> | null => {
         if (client) return client;
@@ -73,6 +73,9 @@ export function createLiveFeature(deps: LiveDeps = {}): Feature {
           onCaptions: () => undefined,
           onEvent: (e) => emitGuideMessage(e) || emitExplainMessage(e) || ctx.dispatch(e), // M9, M11: guide and explainer messages go to their features
         });
+        // The lesson window reports its drawing to the brain and hushes Polly when the user takes over.
+        const live = client;
+        setLessonLink({ report: (frame) => live.lessonReport(frame), hush: () => live.cancel() });
         return client;
       };
 
@@ -80,9 +83,17 @@ export function createLiveFeature(deps: LiveDeps = {}): Feature {
         if (msg.type === "companion.ptt") {
           const live = clientFor();
           if (!live) return ctx.dispatch({ type: "companion.live.error", code: "no-backend", message: "Polly is starting. Try again in a moment." });
-          if (msg.action === "down") live.keyDown();
-          else if (msg.action === "up") live.keyUp();
+          if (msg.action === "down") {
+            // The overlay never gets a click, so its audio context may start suspended: wake it
+            // on the key, or Polly's voice is queued and never heard.
+            if (audio?.state === "suspended") void audio.resume?.();
+            live.keyDown();
+          }
+          else if (msg.action === "up") live.keyUp(msg.ink === true);
           else if (msg.action === "cancel") live.cancel();
+        } else if (msg.type === "companion.stopAll") {
+          // Esc twice: silence Polly now and have the backend cancel the turn and the brain's run.
+          client?.cancel();
         } else if (msg.type === "companion.mic" && typeof msg.pcm === "string" && client) {
           try {
             client.sendAudio(fromBase64(msg.pcm));
@@ -97,6 +108,7 @@ export function createLiveFeature(deps: LiveDeps = {}): Feature {
         offBackend();
         if (timer) clearInterval(timer);
         client?.stop();
+        setLessonLink(null);
       };
     },
   };

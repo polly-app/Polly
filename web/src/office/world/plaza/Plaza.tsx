@@ -3,14 +3,12 @@
 //    to the door, a lighter ring path, spurs to the side doors, the loading dock and the other
 //    avenues, each edged with a dark granite band. The pieces never overlap one another, and a
 //    polygon offset keeps them above the disc (Roads.tsx) without z-fighting;
-//  - the self-lit parts (lamp diffusers, bollard bands, uplights, signs), warm amber in the
-//    Halloween theme;
+//  - the self-lit parts (lamp diffusers, bollard bands, uplights, signs);
 //  - the fountain's water, with a cheap animated ripple in its normals.
 
 import { useFrame } from "@react-three/fiber";
-import { useEffect, useMemo } from "react";
-import { BufferGeometry, Color, DoubleSide, Float32BufferAttribute, MeshBasicMaterial, MeshStandardMaterial } from "three";
-import { themeStore } from "../../interior/themeStore";
+import { useMemo } from "react";
+import { BufferGeometry, DoubleSide, Float32BufferAttribute, MeshBasicMaterial, MeshStandardMaterial } from "three";
 import { HQ_PLAZA, LOTS } from "../city";
 import { PLAZA_HEIGHT } from "../island";
 import { SKY_ENV } from "../skyEnv";
@@ -144,9 +142,6 @@ function PlazaPaving() {
   return <mesh geometry={geometry} material={material} position={[hq.x, PLAZA_HEIGHT + 0.165, hq.z]} rotation={[0, hq.ry, 0]} receiveShadow />;
 }
 
-/** Amber in the Halloween theme, as lit by candles; neutral otherwise. */
-const GLOW = { default: new Color(1, 1, 1), halloween: new Color(1.3, 0.62, 0.26) };
-
 function waterMaterial(time: { value: number }): MeshStandardMaterial {
   // Translucent, so the basin floor shows through the pool and the bowls through the curtains.
   const mat = new MeshStandardMaterial({ vertexColors: true, roughness: 0.06, metalness: 0.1, envMap: SKY_ENV.texture, envMapIntensity: 1.25, side: DoubleSide, transparent: true, opacity: 0.78 });
@@ -173,11 +168,6 @@ function waterMaterial(time: { value: number }): MeshStandardMaterial {
 export function Plaza({ meshes }: { meshes: PlazaMeshes }) {
   const time = useMemo(() => ({ value: 0 }), []);
   const { glow, water } = useMemo(() => ({ glow: new MeshBasicMaterial({ vertexColors: true }), water: waterMaterial(time) }), [time]);
-  useEffect(() => {
-    const apply = () => glow.color.copy(GLOW[themeStore.get()]);
-    apply();
-    return themeStore.subscribe(apply);
-  }, [glow]);
   useFrame((_, dt) => {
     time.value += dt;
   });

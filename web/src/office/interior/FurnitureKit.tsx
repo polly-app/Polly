@@ -18,9 +18,8 @@ import { visualBoundsOf } from "./visualBounds";
 import { SCREEN_ASPECT, SCREEN_VARIANTS, screenMaterial } from "./screens";
 import { isRug, rugGeometry, rugMaterial } from "./rugs";
 import { surfaceMaterial } from "./surfaces";
-import type { Theme } from "./themes";
 
-type Props = { groups: readonly InstanceGroup[]; theme: Theme; floor?: number };
+type Props = { groups: readonly InstanceGroup[]; floor?: number };
 
 export function Instances({ geometry, material, matrices }: { geometry: BufferGeometry; material: Material; matrices: readonly number[][] }) {
   const ref = useRef<InstancedMesh>(null);
@@ -36,15 +35,15 @@ export function Instances({ geometry, material, matrices }: { geometry: BufferGe
   return <instancedMesh ref={ref} args={[geometry, material, matrices.length]} castShadow receiveShadow />;
 }
 
-function KitType({ group, theme }: { group: InstanceGroup; theme: Theme }) {
-  const parts = kitFor(theme).parts[group.type];
+function KitType({ group }: { group: InstanceGroup }) {
+  const parts = kitFor().parts[group.type];
   // Rugs: one woven piece each, lying a few millimetres over the floor and its patches (rugs.ts).
   if (isRug(group.type))
-    return <Instances key={group.matrices.length} geometry={rugGeometry(group.type)} material={rugMaterial(group.type, theme)} matrices={group.matrices} />;
+    return <Instances key={group.matrices.length} geometry={rugGeometry(group.type)} material={rugMaterial(group.type)} matrices={group.matrices} />;
   return (
     <>
       {parts.map((p) => (
-        <Instances key={`${p.surface}:${group.matrices.length}`} geometry={p.geometry} material={surfaceMaterial(theme, p.surface)} matrices={group.matrices} />
+        <Instances key={`${p.surface}:${group.matrices.length}`} geometry={p.geometry} material={surfaceMaterial(p.surface)} matrices={group.matrices} />
       ))}
     </>
   );
@@ -77,10 +76,10 @@ export function withScreenUV(g: BufferGeometry, keepAspect = false): BufferGeome
   return out;
 }
 
-function ModelType({ group, theme }: { group: InstanceGroup; theme: Theme }) {
+function ModelType({ group }: { group: InstanceGroup }) {
   const spec = MODEL_SPECS[group.type]!;
   const gltf = useLoader(AssetGLTFLoader, optimizedUrl(modelUrl(spec.file)));
-  const parts = useMemo(() => prepareModel(group.type, spec, theme, gltf.scene), [group.type, spec, theme, gltf.scene]);
+  const parts = useMemo(() => prepareModel(group.type, spec, gltf.scene), [group.type, spec, gltf.scene]);
   // Development: measure the model as drawn and compare it with the collision table.
   useMemo(() => {
     if (!import.meta.env.DEV || measuredBounds.has(group.type)) return;
@@ -98,11 +97,11 @@ function ModelType({ group, theme }: { group: InstanceGroup; theme: Theme }) {
   }, [group.matrices]);
   return (
     <>
-      {spec.keepKit && <KitType group={group} theme={theme} />}
+      {spec.keepKit && <KitType group={group} />}
       {parts.map((p, i) =>
         p.screen ? (
           variants.map((list, v) =>
-            list.length ? <Instances key={`s${i}:${v}:${list.length}`} geometry={withScreenUV(p.geometry)} material={screenMaterial(v, theme)} matrices={list} /> : null,
+            list.length ? <Instances key={`s${i}:${v}:${list.length}`} geometry={withScreenUV(p.geometry)} material={screenMaterial(v)} matrices={list} /> : null,
           )
         ) : (
           <Instances key={`${i}:${group.matrices.length}`} geometry={p.geometry} material={p.material} matrices={group.matrices} />
@@ -126,16 +125,16 @@ class ModelBoundary extends Component<{ fallback: ReactNode; children: ReactNode
   }
 }
 
-export function FurnitureKit({ groups, theme, floor = 0 }: Props) {
+export function FurnitureKit({ groups, floor = 0 }: Props) {
   return (
     <group position={[0, floor, 0]}>
       {groups.map((g) => {
-        const kit = <KitType key={`k:${g.type}:${theme}`} group={g} theme={theme} />;
+        const kit = <KitType key={`k:${g.type}`} group={g} />;
         if (!MODEL_SPECS[g.type]) return kit;
         return (
-          <ModelBoundary key={`m:${g.type}:${theme}`} fallback={kit}>
+          <ModelBoundary key={`m:${g.type}`} fallback={kit}>
             <Suspense fallback={kit}>
-              <ModelType group={g} theme={theme} />
+              <ModelType group={g} />
             </Suspense>
           </ModelBoundary>
         );

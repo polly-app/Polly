@@ -15,7 +15,7 @@ import { createRiderPose } from "../characters/riderIk";
 import { remoteRider, remoteScooter, rideShare } from "../explore/ride/rideController";
 import { rideBodies } from "../explore/ride/rideWorld";
 import { Scooter } from "../explore/ride/Scooters";
-import { scooterPose } from "../explore/ride/scooterState";
+import { type ScooterSync, scooterPose } from "../explore/ride/scooterState";
 import { playerMotion, playerPose } from "../explore/Explorer";
 import { interiorSession, interiorStore } from "../interior/interiorStore";
 import { INTERP_DELAY_MS, sample, serverNow } from "./interp";
@@ -67,6 +67,7 @@ function RemotePerson({ peer }: { peer: LivePeer }) {
   // Their scooter, when they have one out, and their place on it.
   const scooter = useMemo(() => ({ pose: scooterPose(0, 0, 0), shown: false, x: 0, z: 0 }), []);
   const riderPose = useMemo(() => createRiderPose(), []);
+  const scooterSync = useMemo<ScooterSync>(() => ({ draw: null }), []);
   useEffect(() => () => void rideBodies.delete(peer.id), [peer.id]);
 
   useFrame(() => {
@@ -89,7 +90,11 @@ function RemotePerson({ peer }: { peer: LivePeer }) {
     }
     const riding = scooter.shown && remoteRider(scooter.pose, v.rd, g, riderPose);
     scooter.pose.ridden = riding;
+    // Their scooter drawn from this frame's pose too, so their body sits on it, not ahead of it.
+    scooterSync.draw?.();
     motion.current.rider = riding ? riderPose : null;
+    // Their limbs on this frame's bar, if their body was posed before this ran.
+    motion.current.refreshRider?.();
     if (!riding) {
       g.position.set(v.x, v.y, v.z);
       g.rotation.set(0, v.yaw, 0);
@@ -104,7 +109,7 @@ function RemotePerson({ peer }: { peer: LivePeer }) {
   return (
     <>
       <Character groupRef={group} appearance={appearance} action={clip} motion={motion} label={label} />
-      <Scooter pose={() => (scooter.shown ? scooter.pose : null)} />
+      <Scooter pose={() => (scooter.shown ? scooter.pose : null)} sync={scooterSync} />
       {/* Talking ring and camera bubble (voice-and-boardroom). */}
       <VoiceMarks id={peer.id} name={peer.name} anchor={group} />
     </>

@@ -25,7 +25,7 @@
 //   so it follows the camera), tinted partly by the surface colour. It separates dark suits and
 //   hair from dark backgrounds the way a rim light does on a set, and costs a handful of ALU per
 //   fragment.
-//   Key and rim colours are shared uniforms, eased between outdoors and the interior (per theme)
+//   Key and rim colours are shared uniforms, eased between outdoors and the interior
 //   by `updateCharacterLight`, so no material recompiles on the way in.
 // - Hair: specular tinted toward the hair colour and scaled by the brightness of the painted
 //   strands, so highlights follow the strands instead of lying across the cards as a grey band.
@@ -49,7 +49,6 @@ import {
   type WebGLProgramParametersWithUniforms,
 } from "three";
 import { onInteriorEnvMap } from "../interior/surfaces";
-import type { Theme } from "../interior/themes";
 
 const ANISOTROPY = 8;
 
@@ -72,11 +71,10 @@ function sharpen(t: Texture | null) {
 
 // --- Character light ------------------------------------------------------------------------
 
-/** Key and rim light colour and strength (linear) per place. Indoors follows the theme's lamps. */
-export const CHARACTER_LIGHT: Record<"outdoor" | Theme, { key: string; keyStrength: number; rim: string; rimStrength: number }> = {
+/** Key and rim light colour and strength (linear) per place. */
+export const CHARACTER_LIGHT: Record<"outdoor" | "inside", { key: string; keyStrength: number; rim: string; rimStrength: number }> = {
   outdoor: { key: "#fffaf4", keyStrength: 0.55, rim: "#eef4ff", rimStrength: 0.32 },
-  default: { key: "#fff5ea", keyStrength: 0.7, rim: "#fff1dc", rimStrength: 0.26 },
-  halloween: { key: "#ffb36b", keyStrength: 0.38, rim: "#ffb36b", rimStrength: 0.16 },
+  inside: { key: "#fff5ea", keyStrength: 0.7, rim: "#fff1dc", rimStrength: 0.26 },
 };
 
 /** The shared light uniforms: every character material holds these same objects. */
@@ -91,10 +89,10 @@ let lightReady = false;
  * Eases the character key and rim lights toward the place the player is in. Call every frame
  * from any character; only the first call of a frame does anything. `seconds` is the ease time.
  */
-export function updateCharacterLight(frame: number, dt: number, inside: boolean, theme: Theme, seconds = 0.8): void {
+export function updateCharacterLight(frame: number, dt: number, inside: boolean, seconds = 0.8): void {
   if (frame === lightFrame) return;
   lightFrame = frame;
-  const l = CHARACTER_LIGHT[inside ? theme : "outdoor"];
+  const l = CHARACTER_LIGHT[inside ? "inside" : "outdoor"];
   keyTarget.set(l.key).multiplyScalar(l.keyStrength);
   rimTarget.set(l.rim).multiplyScalar(l.rimStrength);
   const k = lightReady ? Math.min(dt / seconds, 1) : 1;
@@ -102,7 +100,7 @@ export function updateCharacterLight(frame: number, dt: number, inside: boolean,
   keyUniform.value.lerp(keyTarget, k);
   rimUniform.value.lerp(rimTarget, k);
 }
-updateCharacterLight(-2, 0, false, "default");
+updateCharacterLight(-2, 0, false);
 
 // --- Shader patch -----------------------------------------------------------------------------
 

@@ -6,6 +6,7 @@
 import { LANE } from "../../../shared/net/games/bowling/lane";
 import type { GameRoomLayout } from "../../interior/gameRoom";
 import { room } from "../stations";
+import { ADDRESS_Y, HAND_SIDE } from "./delivery";
 import { laneDir, laneToLocal, rightOf } from "./lane";
 
 type Lane = GameRoomLayout["bowling"];
@@ -61,13 +62,13 @@ const at = (b: Lane, x: number, y: number, h: number): V3 => {
 };
 
 /**
- * Behind the bowler on the approach, looking down the lane. The overhead score screen leaves no
- * line over the bowler's head, so the camera stands off to the side the bowler is not on (the left
- * unless they stand well left), over the capping, and sees the pins past their shoulder.
+ * Behind the bowler on the approach, looking down the lane: high enough that the pins show over
+ * the bowler's head and under the overhead score screen, a little to the left so the ball in the
+ * right hand and the lane's centre line both show.
  */
 export const bowlShot = (b: Lane = room().bowling, stand = 0): Shot => {
-  const side = stand < -0.08 ? 1 : -1;
-  return { key: "bowl", pos: at(b, side * 0.8, -3.3, 1.85), look: at(b, 0, b.length * 0.72, 0.2), dolly: 0.9 };
+  const x = stand - HAND_SIDE - 0.55;
+  return { key: "bowl", pos: at(b, x, ADDRESS_Y - 3.4, 2.5), look: at(b, stand * 0.3 - 0.1, b.length * 0.62, 0.1), dolly: 0.9 };
 };
 
 /** Where a player waits for their ball: beside the approach, by the ball return, facing the lane. */

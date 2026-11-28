@@ -4,6 +4,8 @@ declare namespace Cloudflare {
   interface Env {
     Office: DurableObjectNamespace<import("./officeRoom").OfficeRoom>;
     CreateLimit: DurableObjectNamespace<import("./createLimit").CreateLimit>;
+    SharedAgent: DurableObjectNamespace<import("./sharedAgents").SharedAgent>;
+    PadRelay: DurableObjectNamespace<import("./padRelay").PadRelay>;
     ASSETS: Fetcher;
     // Voice and boardroom: LiveKit (secrets; `server/.dev.vars` locally, `wrangler secret put` deployed).
     LIVEKIT_URL?: string;

@@ -8,16 +8,8 @@
         2048,
         1024
       ],
-      "themes": {
-        "default": {
-          "file": "office-default.webp",
-          "scale": 9.3482
-        },
-        "halloween": {
-          "file": "office-halloween.webp",
-          "scale": 1.5712
-        }
-      }
+      "file": "office.webp",
+      "scale": 9.3482
     },
     "lobby": {
       "layoutKey": "0c50f595",
@@ -26,16 +18,8 @@
         2048,
         1024
       ],
-      "themes": {
-        "default": {
-          "file": "lobby-default.webp",
-          "scale": 8.5322
-        },
-        "halloween": {
-          "file": "lobby-halloween.webp",
-          "scale": 2.3909
-        }
-      }
+      "file": "lobby.webp",
+      "scale": 8.5322
     },
     "amenity": {
       "layoutKey": "b69961d1",
@@ -44,16 +28,8 @@
         2048,
         1024
       ],
-      "themes": {
-        "default": {
-          "file": "amenity-default.webp",
-          "scale": 7.6636
-        },
-        "halloween": {
-          "file": "amenity-halloween.webp",
-          "scale": 1.7908
-        }
-      }
+      "file": "amenity.webp",
+      "scale": 7.6636
     },
     "ceo": {
       "layoutKey": "31bb27d7",
@@ -62,16 +38,8 @@
         1536,
         768
       ],
-      "themes": {
-        "default": {
-          "file": "ceo-default.webp",
-          "scale": 6.499
-        },
-        "halloween": {
-          "file": "ceo-halloween.webp",
-          "scale": 1.7169
-        }
-      }
+      "file": "ceo.webp",
+      "scale": 6.499
     },
     "meeting": {
       "layoutKey": "32deb0a1",
@@ -80,16 +48,8 @@
         2048,
         1024
       ],
-      "themes": {
-        "default": {
-          "file": "meeting-default.webp",
-          "scale": 22.692
-        },
-        "halloween": {
-          "file": "meeting-halloween.webp",
-          "scale": 3.8396
-        }
-      }
+      "file": "meeting.webp",
+      "scale": 22.692
     }
   }
 }

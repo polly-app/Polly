@@ -14,7 +14,6 @@ import { STATE_LABEL } from "../hub/hubState";
 import { useHub } from "../hub/hubStore";
 import { hubUi, useHubUi } from "../hub/hubUi";
 import { agentLevel, useDeskState } from "../interior/deskStore";
-import { useTheme } from "../interior/themeStore";
 import { callIn, stepBack } from "./talkActions";
 import { callUi, useCallUi } from "./callUi";
 import { talkFade } from "./talkFade";
@@ -169,7 +168,6 @@ function NameCard() {
 }
 
 export function TalkLayer() {
-  const theme = useTheme();
   const talk = useTalk();
   const staged = talk.phase !== "off" || talk.desk;
   const talking = talk.phase === "on" || talk.phase === "out";
@@ -184,7 +182,7 @@ export function TalkLayer() {
     };
   }, [staged, talking]);
   return (
-    <div className="talk pf" data-theme={theme}>
+    <div className="talk pf">
       {!staged && <Hint />}
       <DeskBar />
       <NameCard />

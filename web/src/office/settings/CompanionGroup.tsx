@@ -1,4 +1,4 @@
-// Settings > Companion: the on switch with the first-run consent, the hotkeys, the harness for the
+// Settings > Companion: what macOS must allow (PermissionList), the on switch with the first-run consent, the hotkeys, the harness for the
 // brain, "Keep the brain ready", "Read browser windows", the deny list, and "Delete my companion
 // data". It talks to the backend only (`/companion/*`); the Mac app reads the same settings and
 // starts or stops the listening (the keys, the mic, the panel).
@@ -7,6 +7,9 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useAgentStore } from "../agents/agentStore";
 import { hubStore } from "../hub/hubStore";
 import {
+  type BrainOptions,
+  brainEffortChoices,
+  brainModelChoices,
   acceptAndEnable,
   addDeny,
   CONSENT_COPY,
@@ -24,6 +27,7 @@ import {
   toggleProactive,
 } from "./companion";
 import { send, subscribe } from "../../shared/bridge";
+import { PermissionList } from "./PermissionList";
 import "./settings.css";
 
 function Row({ label, hint, children }: { label: string; hint?: string; children: React.ReactNode }) {
@@ -87,11 +91,23 @@ export function CompanionGroup() {
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState("");
   const [app, setApp] = useState("");
+  const [brain, setBrain] = useState<BrainOptions | null>(null);
 
   useEffect(() => {
     setFailed(false);
     api?.get().then(setS, () => setFailed(true));
   }, [api]);
+
+  // What the brain's harness offers, again whenever the harness changes.
+  const brainHarness = s?.harness;
+  useEffect(() => {
+    if (!api || brainHarness === undefined) return;
+    let live = true;
+    api.brainOptions(brainHarness).then((o) => live && setBrain(o), () => live && setBrain(null));
+    return () => {
+      live = false;
+    };
+  }, [api, brainHarness]);
 
   // The Mac app tells the page when its confirm for "Let Polly use my Mac" ends.
   useEffect(
@@ -118,6 +134,7 @@ export function CompanionGroup() {
       <section className="set-group" aria-label="Companion">
         <h3>Companion</h3>
         <p className="set-help is-warn">Companion settings need the Polly app and its backend. They are not available in the demo.</p>
+        <PermissionList />
       </section>
     );
   }
@@ -142,6 +159,7 @@ export function CompanionGroup() {
   return (
     <section className="set-group" aria-label="Companion">
       <h3>Companion</h3>
+      <PermissionList />
       {consent && needsConsent(s) ? (
         <Consent
           busy={busy}
@@ -172,7 +190,7 @@ export function CompanionGroup() {
           <Row label="Hands-free" hint="Press the hotkey once to start and again to stop, instead of holding.">
             <Switch on={s.handsFree} label="Hands-free" disabled={busy} onChange={(on) => patch({ handsFree: on })} />
           </Row>
-          <Row label="Harness for the brain" hint="Polly hands bigger jobs to this coding agent.">
+          <Row label="Harness for the brain" hint="Polly's brain thinks on this coding agent: every question, lesson, look at your screen and task. Polly's voice only carries the words.">
             <select value={s.harness} disabled={busy} aria-label="Harness for the brain" onChange={(e) => patch({ harness: e.target.value })}>
               <option value="">The office's harness</option>
               {installed.map((h) => (
@@ -182,6 +200,30 @@ export function CompanionGroup() {
               ))}
             </select>
           </Row>
+          {brain && (
+            <>
+              <Row label="Brain model" hint={brain.models === null ? `${brain.harnessName} lists its models once it has run. Until then: the recommended pick or its default.` : "A bigger model draws better lessons and answers more carefully, and takes longer."}>
+                <select value={s.brainModel} disabled={busy} aria-label="Brain model" onChange={(e) => patch({ brainModel: e.target.value })}>
+                  {brainModelChoices(brain, s.brainModel).map((c) => (
+                    <option key={c.value} value={c.value}>
+                      {c.label}
+                    </option>
+                  ))}
+                </select>
+              </Row>
+              {(brain.efforts.length > 0 || s.brainEffort) && (
+                <Row label="Brain effort" hint="How long the brain thinks before it answers or draws.">
+                  <select value={s.brainEffort} disabled={busy} aria-label="Brain effort" onChange={(e) => patch({ brainEffort: e.target.value })}>
+                    {brainEffortChoices(brain, s.brainEffort).map((c) => (
+                      <option key={c.value} value={c.value}>
+                        {c.label}
+                      </option>
+                    ))}
+                  </select>
+                </Row>
+              )}
+            </>
+          )}
           <Row label="Keep the brain ready" hint="Starts the brain ahead of your first ask. Faster, and it uses your harness's quota sooner.">
             <Switch on={s.warmBrain} label="Keep the brain ready" disabled={busy} onChange={(on) => patch({ warmBrain: on })} />
           </Row>

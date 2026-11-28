@@ -49,7 +49,7 @@ What the owner wants the 3D island, towers, interiors and characters to look lik
   Everything else stays neutral: off-white walls, warm oak, black metal for mullions, legs and pots, warm-charcoal sofas.
 - **Retune neighbours when a surface changes.** New floors made oatmeal rugs vanish and taupe clash with smoked oak; concrete by the lift blew out under the lift lights. Check what sits next to anything you recolour.
 - **Brand hex values only from brand tokens** (`tech.md` rule 2). A test enforces it.
-- **Halloween is deferred.** New visuals must still work in both themes (no crash, nothing unreadable), but spend no polish time on Halloween until asked. Notes for later: the interior is too purple (flat neon purple reads cheap); mood should come from amber light pools on dark aubergine, not from darkening everything; there is no outdoor Halloween variant.
+- **One look.** The office has a single theme. Seasonal looks (Halloween, Christmas) are planned for the CEO office only, as a decoration set on that floor, not as an office-wide palette swap.
 
 ## Sky, sun, water, buildings
 
@@ -79,7 +79,7 @@ What the owner wants the 3D island, towers, interiors and characters to look lik
 
 - **World:** blocky tower reflections up close; HQ plaza trees look small from high up; some short driveways; the CEO suite's loud purple velvet bench.
 - **Interior:** office-floor pendants and feature walls unbaked; decor (floor lamps, pots) has no contact stamps; lift sill z-fighting risk; glare patch near the lobby entrance; rug audit incomplete; no wall-item overlap test.
-- **Departments:** residents only sit; round and terraced towers (1, 3, 7, 12) can't be entered; no baked look for tower floors; the map doesn't list towers; Halloween inside towers never checked by eye.
+- **Departments:** residents only sit; round and terraced towers (1, 3, 7, 12) can't be entered; no baked look for tower floors; the map doesn't list towers.
 - **Characters:** Rocketbox looks dated in full-screen face close-ups.
 - **Models wanted:** wall task board, keyboard and mouse, lead desk, huddle table, headset, desk clutter, team sign, break corner.
 - **Unused downloads worth a look:** `ultrawide_monitor.glb`, `Office+desk.zip`, the Minotti seating set, the `638…` CEO office zip.
@@ -92,4 +92,3 @@ What the owner wants the 3D island, towers, interiors and characters to look lik
 - Do not add motion to UI-like 3D for "life".
 - Do not change tower meshes for departments.
 - Do not add recolouring, uniforms, glasses or headsets to characters.
-- Do not polish Halloween until asked.

@@ -1,10 +1,23 @@
-// What the bowling HUD and the lane share on this page (spec game-room-play, C2): where I chose to
-// stand, and whether a roll or the pinsetter is still playing (no throw until the lane is ready).
+// What the bowling HUD and the lane share on this page (games/bowling): where I chose to stand,
+// whether a delivery, roll or the pinsetter is still playing (no throw until the lane is ready),
+// the swipe being drawn (the lane's aim guide follows it), the game as it stood before the ball now
+// rolling (so the HUD does not give the result away early), and the last ball's result.
 
 import { useSyncExternalStore } from "react";
+import type { BowlingView } from "../../../shared/net";
 
-type State = { stand: number; busy: boolean };
-let state: State = { stand: 0, busy: false };
+export type Preview = { aim: number; curve: number; speed: number } | null;
+export type Result = { down: number; standing: number; callout: string | null; id: number } | null;
+
+type State = {
+  stand: number;
+  busy: boolean;
+  preview: Preview;
+  /** The game before the rolling ball, shown until it settles. */
+  held: BowlingView | null;
+  result: Result;
+};
+let state: State = { stand: 0, busy: false, preview: null, held: null, result: null };
 const listeners = new Set<() => void>();
 
 export const bowlingLocal = {

@@ -79,6 +79,11 @@ const randomId = (bytes: number): string => {
   return s;
 };
 
+/** Where a browser's office key keeps its last id, and the list of keys kept (oldest first, capped). */
+const clientKeyStore = (key: string) => `ck:${key}`;
+const CLIENT_KEYS = "ck-list";
+const MAX_CLIENT_KEYS = 200;
+
 export class OfficeRoom extends Server<Env> {
   static options = { hibernate: true };
 
@@ -289,9 +294,19 @@ export class OfficeRoom extends Server<Env> {
         }
       }
     }
+    // Back after a reload or a closed tab: the browser's key gives the id it had (so the meeting
+    // still knows them), unless that id is live in another tab (only a resume takes a socket over).
+    // A second tab with the key gets its own id and leaves the key's id as it was.
+    let keyed: string | undefined;
+    if (hello.key) {
+      keyed = await this.ctx.storage.get<string>(clientKeyStore(hello.key));
+      if (this.moved || stateOf(conn)?.joined !== false) return;
+      if (!id && keyed && !this.people().some((p) => p.id === keyed)) id = keyed;
+    }
     if (!id && this.people().length >= MAX_PEOPLE) return this.refuse(conn, "full", CLOSE.full);
 
     id ??= randomId(6);
+    if (hello.key && (!keyed || keyed === id)) void this.rememberKey(hello.key, id);
     const resume = randomId(16);
     conn.setState({ joined: true, id, name: hello.name, look: hello.look, s: null, resume, last: now, ...(owner ? { owner: true as const } : {}) });
     const peers = this.people().filter((p) => p.id !== id);
@@ -319,6 +334,16 @@ export class OfficeRoom extends Server<Env> {
     const msg: ServerMessage = { t: "batch", serverTime: Date.now(), states: [...this.dirty] };
     this.dirty.clear();
     this.sendAll(msg);
+  }
+
+  /** Keeps a browser's key with its id (the oldest keys go past the cap). */
+  private async rememberKey(key: string, id: string) {
+    const list = (await this.ctx.storage.get<string[]>(CLIENT_KEYS)) ?? [];
+    const next = [...list.filter((k) => k !== key), key];
+    const drop = next.length > MAX_CLIENT_KEYS ? next.splice(0, next.length - MAX_CLIENT_KEYS) : [];
+    if (this.moved) return;
+    await this.ctx.storage.put({ [clientKeyStore(key)]: id, [CLIENT_KEYS]: next });
+    if (drop.length) await this.ctx.storage.delete(drop.map(clientKeyStore));
   }
 
   /** Tells the others a person left, once; quiet sockets (replaced by a resume) say nothing. */

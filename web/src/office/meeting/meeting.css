@@ -1116,8 +1116,6 @@ body[data-meeting-full] .hud > .mm {
   }
 }
 
-/* Halloween only has to render; the tokens carry it. */
-
 /* --- meeting-agent: a board's live page on a hall screen (BoardFace.tsx), laid out at 1280 x 720,
    and in the full view, filling the stage at 16:9. ------------------------------------------------ */
 .ms-board-live {
@@ -1862,6 +1860,24 @@ body[data-meeting-full] .hud > .mm {
 .mv-hint[data-kind="holding"] .mv-rest {
   color: rgb(255 255 255 / 0.82);
 }
+/* Holding while the voice opens: the agent's colour, lighter, the key pressed in. */
+.mv-hint[data-kind="connecting"] {
+  background: rgb(91 75 255 / 0.12);
+  box-shadow: var(--mt-shadow), inset 0 0 0 1.5px rgb(91 75 255 / 0.45);
+}
+.mv-hint[data-kind="connecting"] .mv-lead {
+  color: var(--pf-accent);
+}
+.mv-hint[data-kind="connecting"] .mv-key {
+  transform: scale(0.94);
+}
+/* The voice could not open: said plainly, in the error colour. */
+.mv-hint[data-kind="failed"] {
+  box-shadow: var(--mt-shadow), inset 0 0 0 1.5px rgb(214 69 65 / 0.4);
+}
+.mv-hint[data-kind="failed"] .mv-lead {
+  color: #c0392b;
+}
 /* Someone else talks to the agent: their face, their name, the agent's colour in the words. */
 .mv-hint[data-kind="busy"] {
   padding-left: 7px;
@@ -1896,4 +1912,160 @@ body[data-meeting-full] .hud > .mm {
   .mv-hint {
     animation: none;
   }
+}
+
+/* --- Me in the meeting: my disc and the call's buttons, bottom right (SelfView.tsx) ------------- */
+.sv-self {
+  position: absolute;
+  right: 20px;
+  bottom: 20px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 12px 10px;
+  border-radius: 22px;
+  background: var(--mt-surface);
+  box-shadow: var(--mt-shadow);
+  -webkit-user-select: none;
+  user-select: none;
+}
+.sv-disc {
+  position: relative;
+  width: 112px;
+  height: 112px;
+  border-radius: 50%;
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+  background: var(--sv-colour);
+  box-shadow: 0 0 0 4px #f7f5f1, 0 0 0 5px rgb(23 21 31 / 0.1);
+  transition: box-shadow 0.18s var(--pf-ease, ease);
+}
+.sv-disc.is-talking {
+  box-shadow: 0 0 0 4px var(--sv-colour), 0 0 0 5px rgb(23 21 31 / 0.1);
+}
+.sv-video {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transform: scaleX(-1);
+}
+.sv-initials {
+  color: #fff;
+  font-size: 34px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  transform: translateY(-6px);
+}
+.sv-name {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  padding: 18px 0 9px;
+  background: linear-gradient(to bottom, rgb(10 8 20 / 0), rgb(10 8 20 / 0.55));
+  color: #fff;
+  font-size: 12px;
+  font-weight: 600;
+  text-align: center;
+}
+.sv-controls {
+  display: flex;
+  gap: 8px;
+}
+.sv-btn {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: rgb(24 26 36 / 0.88);
+  color: #fff;
+  cursor: pointer;
+  transition: background 0.15s, transform 0.1s;
+}
+.sv-btn:hover:not(:disabled) {
+  background: rgb(24 26 36 / 1);
+}
+.sv-btn:active:not(:disabled) {
+  transform: scale(0.94);
+}
+.sv-btn.is-off {
+  background: #d64541;
+}
+.sv-btn.is-off:hover {
+  background: #c23a36;
+}
+.sv-btn.is-sharing {
+  background: var(--pf-accent);
+}
+.sv-btn:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.sv-menu {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 8px);
+  display: grid;
+  gap: 2px;
+  width: 240px;
+  padding: 8px;
+  border-radius: 14px;
+  background: var(--pf-card, #fff);
+  box-shadow: var(--mt-shadow);
+}
+.sv-menu-head {
+  padding: 4px 8px 6px;
+  color: var(--pf-muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+.sv-menu-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px;
+  border: 0;
+  border-radius: 9px;
+  background: none;
+  color: var(--pf-ink);
+  text-align: left;
+  cursor: pointer;
+}
+.sv-menu-row:hover:not(:disabled) {
+  background: rgb(91 75 255 / 0.08);
+}
+.sv-menu-row:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.sv-menu-n {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 26px;
+  height: 26px;
+  border-radius: 7px;
+  background: rgb(23 21 31 / 0.06);
+  font-size: 13px;
+  font-weight: 600;
+}
+.sv-menu-text {
+  display: grid;
+  gap: 1px;
+  min-width: 0;
+  font-size: 13px;
+}
+.sv-menu-text span {
+  overflow: hidden;
+  color: var(--pf-muted);
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }

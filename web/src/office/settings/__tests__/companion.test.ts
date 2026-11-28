@@ -11,6 +11,8 @@ import googleCalendar from "../../../../../backend/src/polly_backend/companion/a
 import models from "../../../../../backend/src/polly_backend/companion/models.py?raw";
 import {
   acceptAndEnable,
+  brainEffortChoices,
+  brainModelChoices,
   addDeny,
   CONSENT_COPY,
   CONSENT_VERSION,
@@ -36,6 +38,8 @@ function fakeBackend() {
     handsFree: false,
     hotkey2: "",
     harness: "",
+    brainModel: "",
+    brainEffort: "",
     warmBrain: false,
     computerUse: false,
     browsers: false,
@@ -72,13 +76,13 @@ describe("consent copy", () => {
     expect(consentText()).toMatchSnapshot();
   });
 
-  it("names the three model calls and the Google terms note, and claims no zero collection", () => {
+  it("names the two model calls and the terms note, and claims no zero collection", () => {
     const text = consentText();
-    expect(CONSENT_COPY.calls).toHaveLength(3);
+    expect(CONSENT_COPY.calls).toHaveLength(2);
     expect(text).toMatch(/Gemini Live/);
-    expect(text).toMatch(/Gemini API/);
+    expect(text).toMatch(/harness/);
     expect(text).toMatch(/agent's own provider/);
-    expect(text).toMatch(/depend on your Google key and plan/);
+    expect(text).toMatch(/depend on your Google key and your harness's plan/);
     expect(text.toLowerCase()).not.toMatch(/zero data|no data/);
   });
 
@@ -220,3 +224,34 @@ describe("Let Polly use my Mac", () => {
     expect(s.computerUse).toBe(false);
   });
 });
+
+describe("brain model and effort menus", () => {
+  const options = {
+    harness: "claude-code",
+    harnessName: "Claude Code",
+    models: [
+      { value: "claude-fable-5-2", name: "Fable 5.2" },
+      { value: "claude-opus-5-5", name: "Opus 5.5" },
+    ],
+    efforts: [
+      { value: "medium", name: "Medium" },
+      { value: "high", name: "High" },
+    ],
+    recommended: { model: "claude-opus-5-5", modelName: "Opus 5.5", effort: "high", effortName: "High", office: false },
+  };
+
+  it("puts the recommended pick first, then the harness default, then the harness's list", () => {
+    expect(brainModelChoices(options, "").map((c) => c.label)).toEqual(["Recommended (Opus 5.5)", "Harness default", "Fable 5.2", "Opus 5.5"]);
+    expect(brainEffortChoices(options, "").map((c) => c.value)).toEqual(["", "auto", "medium", "high"]);
+  });
+
+  it("keeps a saved model the harness no longer lists, and says 'Same as the office' for the office's", () => {
+    expect(brainModelChoices(options, "claude-old").at(-1)).toEqual({ value: "claude-old", label: "claude-old" });
+    expect(brainModelChoices({ ...options, recommended: { ...options.recommended, office: true } }, "")[0].label).toBe("Same as the office (Opus 5.5)");
+  });
+
+  it("works before the harness has listed its models", () => {
+    expect(brainModelChoices({ ...options, models: null }, "")).toHaveLength(2);
+  });
+});
+

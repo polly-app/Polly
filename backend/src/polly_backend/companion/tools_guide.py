@@ -2,18 +2,23 @@
 
 `guide` cleans the shape list (`guide.py`) and sends it to the overlay page over the open Live
 socket as `companion.guide`. The page draws it as data. The model speaks each step's line itself;
-the page shows each step's shapes while that line is being said."""
+the page shows each step's shapes while that line is being said.
+
+The brain draws a guide; Polly's voice says its lines only after the brain's run ends, so the page
+holds it (`hold`) until `ask_brain` sends `companion.guide.speak`."""
 
 import logging
 from typing import Any
 
-from . import context, guide, wiring
+from . import brain, context, guide, wiring
 from .registry import ToolSpec
 from .tools_look import NO_COMPANION
 
 log = logging.getLogger("polly.companion.guide")
 
-SAY = "Say each step's line aloud, in order, one after another. The shapes appear as you speak."
+SAY = "Polly says each step's line when you finish; reply with only a one-line lead-in."
+# The brain run the last guide was drawn in (`brain.Brain.run_no`).
+shown_in_run = [-1]
 NO_PAGE = "Polly's overlay is not open, so nothing can be drawn."
 
 
@@ -46,18 +51,20 @@ async def run(args: dict) -> dict:
         if frame is None:
             return {
                 "status": "failed",
-                "error": "A position needs a picture. Call look or locate first, then use its x and y.",
+                "error": "A position needs a picture. Call look first, then use x and y on its picture.",
             }
         data["frame"] = frame
     dropped = data.pop("dropped")
+    data["hold"] = True
     if await _push({"type": "companion.guide", "guide": data}) == 0:
         return {"status": "failed", "error": NO_PAGE}
+    shown_in_run[0] = brain.current.run_no if brain.current is not None else 0
     return {
         "status": "ok",
         "steps": len(data["steps"]),
         "mode": data["mode"],
         "dropped": dropped,
-        "note": SAY + (" Wait for the user to click each target before the next." if data["mode"] == "walk" else ""),
+        "note": SAY + (" The user clicks each target to go on." if data["mode"] == "walk" else ""),
     }
 
 
@@ -77,7 +84,7 @@ async def clear(args: dict) -> dict:
 
 _TARGET = {
     "type": "object",
-    "description": "{el: 'e12'} from look, or {x, y} from 0 to 1000 (x first) on the last look/locate picture.",
+    "description": "{el: 'e12'} from look, or {x, y} from 0 to 1000 (x first) on the last look picture.",
     "properties": {"el": {"type": "string"}, "x": {"type": "number"}, "y": {"type": "number"}},
 }
 
@@ -87,8 +94,8 @@ TOOLS = [
         description=(
             "Show the user where to go on their screen: arrows, rings, boxes and labels over the "
             "app, in steps. Up to 8 steps with 6 shapes each. mode 'walk' waits for the user to "
-            "click each target before the next step. Prefer el ids from look; use x and y from "
-            "locate when the app has no ids. Each step's 'say' is what you say aloud for it."
+            "click each target before the next step. Prefer el ids from look; use x and y on look's "
+            "picture when the app has no ids. Each step's 'say' is what Polly says aloud for it."
         ),
         schema={
             "type": "object",
@@ -122,7 +129,7 @@ TOOLS = [
             "required": ["steps"],
         },
         handler=run,
-        target="live",
+        target="brain",
     ),
     ToolSpec(
         name="guide_next",

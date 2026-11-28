@@ -1,25 +1,23 @@
 // The words on a building's sign and on a plot's sign, drawn once on a canvas (never per frame),
-// in the brand type, as an unlit texture. Redrawn only when the words, the theme or the fonts
+// in the brand type, as an unlit texture. Redrawn only when the words or the fonts
 // change.
 
 import { CanvasTexture, SRGBColorSpace } from "three";
 import { brand } from "../../../shared/brand";
-import type { Theme } from "../../interior/themes";
 
 const DISPLAY = '"Anton", Impact, sans-serif';
 const TEXT = '"Urbanist", -apple-system, system-ui, sans-serif';
-const HALLOWEEN = "#ff8a1f";
 
 export type SignWords = { title: string; line?: string; accent: string };
 
 /** A canvas `w` by `h` pixels with the sign drawn on it. */
-export function drawSign(canvas: HTMLCanvasElement, words: SignWords, theme: Theme): void {
+export function drawSign(canvas: HTMLCanvasElement, words: SignWords): void {
   const ctx = canvas.getContext("2d");
   if (!ctx) return;
   const { width: w, height: h } = canvas;
-  const accent = theme === "halloween" ? HALLOWEEN : words.accent;
+  const accent = words.accent;
   ctx.clearRect(0, 0, w, h);
-  ctx.fillStyle = theme === "halloween" ? "#1c1640" : brand.ink;
+  ctx.fillStyle = brand.ink;
   ctx.fillRect(0, 0, w, h);
   // A strip of the accent along the bottom, like the plaza monument's lit band.
   ctx.fillStyle = accent;
@@ -42,11 +40,11 @@ export function drawSign(canvas: HTMLCanvasElement, words: SignWords, theme: The
 }
 
 /** A tall banner: the accent, the name reading upwards in white, a thin white border. */
-export function drawBanner(canvas: HTMLCanvasElement, name: string, accentHex: string, theme: Theme): void {
+export function drawBanner(canvas: HTMLCanvasElement, name: string, accentHex: string): void {
   const ctx = canvas.getContext("2d");
   if (!ctx) return;
   const { width: w, height: h } = canvas;
-  const accent = theme === "halloween" ? HALLOWEEN : accentHex;
+  const accent = accentHex;
   ctx.fillStyle = accent;
   ctx.fillRect(0, 0, w, h);
   ctx.strokeStyle = "rgba(255,255,255,0.85)";

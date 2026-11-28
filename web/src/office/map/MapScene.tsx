@@ -4,7 +4,6 @@
 import { useThree } from "@react-three/fiber";
 import { useEffect, useSyncExternalStore } from "react";
 import { Mesh } from "three";
-import { useTheme } from "../interior/themeStore";
 import { DustEffect, dustMaterial, dustProbeGeometry } from "./DustEffect";
 import { mapUi } from "./mapUi";
 
@@ -14,7 +13,6 @@ const warm = () => mapUi.get().warm;
 export function MapScene() {
   const list = useSyncExternalStore(mapUi.subscribe, bursts);
   const wanted = useSyncExternalStore(mapUi.subscribe, warm);
-  const theme = useTheme();
   const gl = useThree((s) => s.gl);
   const camera = useThree((s) => s.camera);
 
@@ -22,7 +20,7 @@ export function MapScene() {
   // the first teleport does not pay for it. Once per page.
   useEffect(() => {
     if (!wanted) return;
-    const material = dustMaterial(theme, "land");
+    const material = dustMaterial("land");
     const probe = new Mesh(dustProbeGeometry(), material);
     probe.frustumCulled = false;
     const done = () => material.dispose();
@@ -39,7 +37,7 @@ export function MapScene() {
   return (
     <>
       {list.map((b) => (
-        <DustEffect key={b.id} burst={b} theme={theme} />
+        <DustEffect key={b.id} burst={b} />
       ))}
     </>
   );

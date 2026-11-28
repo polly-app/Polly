@@ -1,30 +1,22 @@
-/* The companion's own look (steering design.md, "Companion"): flat notch black, flat Ink panels,
-   white system type, one purple accent, pixel (dither) art. No gradients, no glows, no dots.
+/* The companion's own look (steering design.md, "Companion"): the notch grows into one flat black
+   island; white system type; one purple accent; pixel (dither) art for Polly's visor, the phase
+   glyphs, the voice and the running steps. No gradients, no glows, no status dots.
    --cp-* are aliases of the brand and Puffy tokens; no hex here. */
 :root {
   --cp-notch: var(--polly-notch);
   --cp-panel: var(--polly-ink);
   --cp-text: var(--polly-white);
   --cp-muted: color-mix(in srgb, var(--polly-white) 62%, transparent);
-  --cp-faint: color-mix(in srgb, var(--polly-white) 16%, transparent);
+  --cp-quiet: color-mix(in srgb, var(--polly-white) 42%, transparent);
+  --cp-faint: color-mix(in srgb, var(--polly-white) 12%, transparent);
+  --cp-hair: color-mix(in srgb, var(--polly-white) 9%, transparent);
   --cp-accent: var(--polly-purple);
+  /* A spring with a little overshoot, and a softer one for the fold. */
   --cp-spring: linear(0, 0.42 8%, 0.86 17%, 1.06 27%, 1.05 36%, 0.99 48%, 1.004 62%, 1 80%, 1);
+  --cp-settle: cubic-bezier(0.32, 0.72, 0, 1);
 }
 
-.cp-notch {
-  position: fixed;
-  inset: 0 0 auto 0;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  pointer-events: none;
-  font: 600 13px/1.3 var(--pf-font);
-  color: var(--cp-text);
-  -webkit-font-smoothing: antialiased;
-  user-select: none;
-}
-
-/* Idle: the notch and nothing else. */
+/* Idle: the notch and nothing else (a pill on a display with none). Never takes a click. */
 .cp-idle {
   position: fixed;
   top: 0;
@@ -35,214 +27,355 @@
   pointer-events: none;
 }
 
-/* The bar: the notch with a wing each side. Flat black, square at the top so it meets the screen edge. */
-.cp-bar {
-  all: unset;
-  box-sizing: border-box;
+.cp-island-wrap {
+  position: fixed;
+  inset: 0 0 auto 0;
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 0 14px;
-  background: var(--cp-notch);
-  border-radius: 0 0 14px 14px;
-  pointer-events: auto;
-  cursor: default;
-  animation: cp-grow 380ms var(--cp-spring) both;
-}
-.cp-bar:focus-visible {
-  outline: 2px solid var(--cp-accent);
-  outline-offset: -2px;
-}
-.cp-bar.is-leaving {
-  animation: cp-fold 240ms ease-in both;
-}
-@keyframes cp-grow {
-  from {
-    clip-path: inset(0 var(--fold-r, 0) 0 var(--fold-l, 0) round 0 0 14px 14px);
-  }
-  to {
-    clip-path: inset(0 0 0 0 round 0 0 14px 14px);
-  }
-}
-@keyframes cp-fold {
-  from {
-    clip-path: inset(0 0 0 0 round 0 0 14px 14px);
-  }
-  to {
-    clip-path: inset(0 var(--fold-r, 0) 0 var(--fold-l, 0) round 0 0 14px 14px);
-  }
+  justify-content: center;
+  pointer-events: none;
+  font: 600 13px/1.3 var(--pf-font);
+  color: var(--cp-text);
+  -webkit-font-smoothing: antialiased;
+  user-select: none;
+  z-index: 20;
 }
 
-/* The parrot: a dithered pixel sprite with a one-pixel white sticker edge. 48 px art at 24 px is
-   exactly one device pixel per art pixel on a Retina screen. */
-.cp-parrot {
+/* The island: one black shape, square on top so it meets the screen edge. Its width and height
+   are set from the page (the notch's size, the bar, the body's measured height) and spring. */
+.cp-island {
+  position: relative;
+  box-sizing: border-box;
+  background: var(--cp-notch);
+  border-radius: 0 0 16px 16px;
+  pointer-events: auto;
+  cursor: default;
+  box-shadow: 0 14px 34px -16px rgb(0 0 0 / 0.55);
+  transition:
+    width 460ms var(--cp-spring),
+    height 460ms var(--cp-spring),
+    border-radius 460ms var(--cp-settle);
+}
+.cp-island.is-open {
+  border-radius: 0 0 26px 26px;
+}
+.cp-island.is-leaving {
+  transition:
+    width 320ms var(--cp-settle),
+    height 320ms var(--cp-settle),
+    border-radius 320ms var(--cp-settle);
+}
+/* The ears: the island flares into the top edge of the screen with a concave curve each side. */
+.cp-ear {
+  position: absolute;
+  top: 0;
+  width: 10px;
+  height: 10px;
+  background: var(--cp-notch);
+  pointer-events: none;
+}
+.cp-ear-l {
+  left: -10px;
+  mask: radial-gradient(circle at 0 100%, transparent 9.5px, #000 10px);
+}
+.cp-ear-r {
+  right: -10px;
+  mask: radial-gradient(circle at 100% 100%, transparent 9.5px, #000 10px);
+}
+
+.cp-bar-row {
+  display: flex;
+  align-items: center;
+  overflow: hidden;
+}
+.cp-wing {
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  opacity: 1;
+  transition: opacity 200ms ease 120ms;
+}
+.cp-wing-l {
+  padding-left: 14px;
+}
+.cp-wing-r {
+  justify-content: flex-end;
+  padding-right: 14px;
+}
+.cp-gap {
+  flex: none;
+}
+.cp-island.is-leaving .cp-wing {
+  opacity: 0;
+  transition-delay: 0ms;
+  transition-duration: 120ms;
+}
+
+/* Pixel art: whole device pixels, no smoothing. */
+.cp-mascot,
+.cp-glyph,
+.cp-step-spin,
+.cp-wave-canvas {
+  display: block;
   image-rendering: pixelated;
-  filter: drop-shadow(1px 0 0 var(--polly-white)) drop-shadow(-1px 0 0 var(--polly-white))
-    drop-shadow(0 1px 0 var(--polly-white)) drop-shadow(0 -1px 0 var(--polly-white));
+  flex: none;
 }
-/* Listening and speaking: a small two-step bob. Thinking and Looking: a held pose. */
-[data-phase="listening"] .cp-parrot,
-[data-phase="speaking"] .cp-parrot {
-  animation: cp-bob 560ms steps(1, end) infinite;
+.cp-mascot {
+  animation: cp-pop 520ms var(--cp-spring) both 80ms;
 }
-@keyframes cp-bob {
-  50% {
-    transform: translateY(-2px);
+.cp-glyph {
+  animation: cp-pop 420ms var(--cp-spring) both 140ms;
+}
+@keyframes cp-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.4);
   }
 }
 
 .cp-word {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--cp-muted);
   font-size: 12px;
+  font-weight: 600;
   letter-spacing: 0.01em;
-  animation: cp-word-in 160ms ease-out both;
+  animation: cp-word-in 260ms var(--cp-settle) both;
 }
 @keyframes cp-word-in {
   from {
     opacity: 0;
+    transform: translateY(4px);
+    filter: blur(3px);
+  }
+}
+[data-phase="error"] .cp-word {
+  color: var(--polly-yellow);
+}
+/* The one alert mark: a pixel "!" in yellow, drawn with two boxes. */
+.cp-alert {
+  position: relative;
+  width: 4px;
+  height: 14px;
+  flex: none;
+}
+.cp-alert::before,
+.cp-alert::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  width: 4px;
+  background: var(--polly-yellow);
+}
+.cp-alert::before {
+  top: 0;
+  height: 8px;
+}
+.cp-alert::after {
+  bottom: 0;
+  height: 4px;
+}
+
+/* While Polly thinks, a dithered line scans along the island's bottom edge. */
+.cp-island[data-phase="thinking"]::after,
+.cp-island[data-phase="working"]::after {
+  content: "";
+  position: absolute;
+  left: 22px;
+  right: 22px;
+  bottom: 0;
+  height: 2px;
+  background: repeating-linear-gradient(90deg, var(--polly-lilac) 0 2px, transparent 2px 4px);
+  mask: linear-gradient(90deg, transparent, #000 30%, #000 70%, transparent) 0 0 / 40% 100% no-repeat;
+  animation: cp-scan 1.4s linear infinite;
+  opacity: 0.9;
+}
+@keyframes cp-scan {
+  from {
+    mask-position: -60% 0;
+  }
+  to {
+    mask-position: 160% 0;
   }
 }
 
-/* The body: a flat Ink panel under the bar. */
-.cp-body {
-  box-sizing: border-box;
-  width: min(360px, calc(100vw - 16px));
-  margin-top: 6px;
-  padding: 12px 14px;
-  background: var(--cp-panel);
-  border-radius: 16px;
-  box-shadow: var(--pf-card-shadow);
-  pointer-events: auto;
-  animation: cp-body-in 340ms var(--cp-spring) both;
-  transform-origin: top center;
+/* The body inside the island. Its natural height is measured; the island grows to it. */
+.cp-content {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: var(--notch-h);
 }
-.cp-body.is-leaving {
-  animation: cp-body-out 200ms ease-in both;
+.cp-content-in {
+  padding: 8px 22px 18px;
+  animation: cp-content-in 300ms var(--cp-settle) both 140ms;
 }
-@keyframes cp-body-in {
+.cp-island.is-leaving .cp-content-in {
+  animation: cp-content-out 140ms ease-in both;
+}
+@keyframes cp-content-in {
   from {
-    clip-path: inset(0 0 100% 0 round 16px);
-  }
-  to {
-    clip-path: inset(0 0 0 0 round 16px);
+    opacity: 0;
+    transform: translateY(-6px) scale(0.98);
+    filter: blur(6px);
   }
 }
-@keyframes cp-body-out {
+@keyframes cp-content-out {
   to {
-    clip-path: inset(0 0 100% 0 round 16px);
+    opacity: 0;
+    filter: blur(4px);
   }
+}
+
+/* The voice while the key is held. */
+.cp-wave {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  padding: 6px 0 4px;
+}
+.cp-wave-hint {
+  color: var(--cp-quiet);
+  font-size: 12px;
+  font-weight: 500;
 }
 
 .cp-rows {
   display: grid;
-  gap: 6px;
+  gap: 8px;
   margin: 0;
   padding: 0;
   list-style: none;
 }
-.cp-row {
-  font-size: 14px;
-  font-weight: 500;
-  line-height: 1.4;
-  overflow-wrap: anywhere;
+.cp-rows:empty {
+  display: none;
 }
+.cp-wave + .cp-rows {
+  margin-top: 8px;
+}
+.cp-row {
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 1.42;
+  overflow-wrap: anywhere;
+  animation: cp-row-in 320ms var(--cp-settle) both;
+}
+@keyframes cp-row-in {
+  from {
+    opacity: 0;
+    transform: translateY(5px);
+  }
+}
+/* You: a quiet quote, right. */
 .cp-row-user {
   justify-self: end;
-  max-width: 85%;
-  padding: 4px 10px;
-  border-radius: 10px;
+  max-width: 88%;
+  padding: 6px 12px;
+  border-radius: 14px 14px 4px 14px;
   background: var(--cp-faint);
   color: var(--cp-muted);
+  font-size: 13px;
 }
+/* Polly: the answer, white, word by word. */
+.cp-row-polly {
+  color: var(--cp-text);
+  letter-spacing: -0.005em;
+}
+.cp-w {
+  display: inline-block;
+  animation: cp-w-in 380ms var(--cp-settle) both;
+}
+@keyframes cp-w-in {
+  from {
+    opacity: 0;
+    transform: translateY(3px);
+    filter: blur(4px);
+  }
+}
+/* Steps: what the brain is doing, one dense line each. */
 .cp-row-step {
   display: flex;
   align-items: center;
-  gap: 8px;
-  font-size: 12px;
-  color: var(--cp-muted);
+  gap: 10px;
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--cp-quiet);
+}
+.cp-row-step.is-running {
+  color: var(--cp-text);
 }
 .cp-row-step .cp-row-text {
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
 }
-/* A step's mark is a small chevron, not a dot. */
-.cp-step-mark {
+.cp-step-spin {
+  margin: 0 1px;
+}
+/* A finished step: a small pixel tick. */
+.cp-step-done {
   flex: none;
-  width: 5px;
-  height: 5px;
-  border-top: 1.5px solid currentColor;
-  border-right: 1.5px solid currentColor;
-  transform: rotate(45deg);
+  width: 11px;
+  height: 9px;
+  background: var(--polly-lilac);
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='11' height='9' shape-rendering='crispEdges'%3E%3Cpath d='M0 4h2v2H0zM2 6h2v2H2zM4 4h2v2H4zM6 2h2v2H6zM8 0h2v2H8z'/%3E%3C/svg%3E") center / contain no-repeat;
 }
 .cp-error {
   margin: 0;
+  color: var(--cp-text);
   font-size: 14px;
   font-weight: 500;
-}
-
-/* The voice level: a row of square pixels. The partly lit cell is a dither step. */
-.cp-level {
-  display: flex;
-  gap: 3px;
-  margin-bottom: 2px;
-}
-.cp-cell {
-  width: 10px;
-  height: 6px;
-  background: var(--cp-faint);
-}
-.cp-cell-on {
-  background: var(--polly-lilac);
-}
-.cp-level:last-child {
-  margin-bottom: 0;
+  line-height: 1.4;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .cp-bar,
-  .cp-bar.is-leaving,
-  .cp-body,
-  .cp-body.is-leaving {
-    animation: cp-fade 160ms linear both;
+  .cp-island,
+  .cp-island.is-leaving {
+    transition: none;
   }
-  .cp-parrot {
+  .cp-mascot,
+  .cp-glyph,
+  .cp-word,
+  .cp-row,
+  .cp-w,
+  .cp-content-in {
     animation: none !important;
   }
-  .cp-bar.is-leaving,
-  .cp-body.is-leaving {
-    animation-direction: reverse;
-  }
-  @keyframes cp-fade {
-    from {
-      opacity: 0;
-    }
+  .cp-island[data-phase="thinking"]::after,
+.cp-island[data-phase="working"]::after {
+    animation: none;
   }
 }
 
-/* The Allow / Deny card (act/register.ts). Flat ink panel, white text, one accent button. */
-.cp-ask {
-  position: fixed;
-  left: 50%;
-  top: 120px;
-  translate: -50% 0;
-  width: 320px;
-  padding: 14px 16px;
-  border-radius: 14px;
-  background: var(--cp-panel);
-  color: var(--cp-text);
-  font: 13px/1.4 var(--pf-font);
+/* Esc pressed once: the line asking for a second press (the app stops everything on it). */
+.cp-esc-hint {
+  margin: 0 0 6px;
+  font: 500 12.5px/1.4 var(--pf-font);
+  color: rgb(255 255 255 / 0.78);
+  animation: cp-esc-in 0.22s ease-out both;
 }
-.cp-ask-title {
-  font-weight: 600;
+.cp-esc-hint kbd {
+  display: inline-grid;
+  place-items: center;
+  min-width: 26px;
+  height: 18px;
+  margin: 0 3px;
+  padding: 0 5px;
+  border-radius: 5px;
+  background: rgb(255 255 255 / 0.16);
+  font: 600 10.5px/1 var(--pf-font);
+  color: rgb(255 255 255);
 }
-.cp-ask-body {
-  margin-top: 4px;
-  color: var(--cp-muted);
-  overflow-wrap: anywhere;
+@keyframes cp-esc-in {
+  from {
+    opacity: 0;
+    transform: translateY(-3px);
+  }
 }
-.cp-ask-buttons {
-  display: flex;
-  justify-content: flex-end;
-  gap: 8px;
-  margin-top: 12px;
+@media (prefers-reduced-motion: reduce) {
+  .cp-esc-hint {
+    animation: none;
+  }
 }

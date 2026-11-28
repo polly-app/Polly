@@ -1,7 +1,8 @@
 // The Marketplace tab: ready-made agents set up by Polly, by Work and Life and by category, with
-// a search. A card opens the hire sheet; an agent already hired opens its profile instead.
+// a search. A card opens the hire sheet; an agent already hired opens its profile instead. "Add
+// from link" opens an agent someone shared, in the same sheet.
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Banner } from "../agents/banner/Banner";
 import { AppIcon } from "../apps/appIcons";
 import "../apps/apps.css";
@@ -12,6 +13,8 @@ import { HireSheet } from "./HireSheet";
 import { chips, type Filter, matches, NO_FILTER, plural } from "./marketState";
 import type { Group, Template } from "./types";
 import { hiredFrom, useCatalog } from "./useMarket";
+import { AddFromLink } from "../sharing/AddFromLink";
+import { shareUi, usePendingShare } from "../sharing/shareUi";
 import "./market.css";
 
 const GROUPS: { id: Group | "all"; label: string }[] = [
@@ -30,6 +33,14 @@ export function MarketplaceView() {
   const catalog = useCatalog();
   const [filter, setFilter] = useState<Filter>(NO_FILTER);
   const [hiring, setHiring] = useState<Template | null>(null);
+  // "Add from link": open, with the link it came with (from the Mac app), if any.
+  const [fromLink, setFromLink] = useState<{ link: string } | null>(null);
+  const pending = usePendingShare();
+  useEffect(() => {
+    if (!pending) return;
+    const link = shareUi.take();
+    if (link) setFromLink({ link });
+  }, [pending]);
   const appName = (slug: string) => catalog.apps?.find((a) => a.slug === slug)?.name ?? slug;
   const hired = useMemo(() => hiredFrom(data.agents), [data.agents]);
 
@@ -58,6 +69,9 @@ export function MarketplaceView() {
           </svg>
           <input type="search" placeholder="Search by job, app or name" value={filter.query} onChange={(e) => setFilter({ ...filter, query: e.target.value })} />
         </label>
+        <button type="button" className="mk-btn" tabIndex={-1} onClick={() => setFromLink({ link: "" })} title="Add an agent someone shared with you">
+          Add from link
+        </button>
       </div>
       <div className="mk-chips" role="radiogroup" aria-label="Category">
         <button type="button" role="radio" className="mk-chip" aria-checked={filter.category === null} tabIndex={-1} onClick={() => setFilter({ ...filter, category: null })}>
@@ -111,6 +125,7 @@ export function MarketplaceView() {
       )}
 
       {hiring && <HireSheet template={hiring} catalog={catalog} onClose={() => setHiring(null)} />}
+      {fromLink && <AddFromLink key={fromLink.link} catalog={catalog} link={fromLink.link} onClose={() => setFromLink(null)} />}
     </div>
   );
 }

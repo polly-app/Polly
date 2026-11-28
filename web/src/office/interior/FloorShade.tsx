@@ -284,9 +284,9 @@ function daylightOf(plate: Plate) {
   return d;
 }
 
-type Props = { layout: FloorLayout; plate: Plate; theme?: "default" | "halloween" };
+type Props = { layout: FloorLayout; plate: Plate };
 
-export function FloorShade({ layout, plate, theme = "default" }: Props) {
+export function FloorShade({ layout, plate }: Props) {
   const baked = bakedShellFor(layout.level) !== null;
   const gfx = useMemo(() => {
     const texture = new CanvasTexture(drawShade(layout, plate, baked));
@@ -307,7 +307,7 @@ export function FloorShade({ layout, plate, theme = "default" }: Props) {
     [gfx],
   );
   const y = floorY(layout.level, 0) + SHADE_LIFT;
-  const day = theme === "default" && !baked ? daylightOf(plate) : null;
+  const day = !baked ? daylightOf(plate) : null;
   return (
     <>
       <mesh geometry={gfx.geometry} material={gfx.material} position={[0, y, 0]} renderOrder={1} />

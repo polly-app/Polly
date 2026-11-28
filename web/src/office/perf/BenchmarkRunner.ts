@@ -8,7 +8,6 @@ import { amenityStore } from "../interior/amenityStore";
 import { localToWorld, localYawToWorld } from "../interior/hqFrame";
 import { interiorSession, interiorStore } from "../interior/interiorStore";
 import { entryLevels } from "../interior/tabletEntries";
-import { themeStore } from "../interior/themeStore";
 import { BenchmarkRun } from "./benchmarkRun";
 import { departmentStore } from "../departments/departmentStore";
 import { towerBuildingAt } from "../departments/interior/towerBuilding";
@@ -76,9 +75,7 @@ export function startBenchmark(seed: number, gl: WebGLRenderer): boolean {
     header: () => {
       const ft = perfState.frames.values();
       const rate = perfState.refreshRate || displayRate(ft);
-      const theme = themeStore.get();
       return {
-        theme: theme === "halloween" ? "halloween" : "default",
         window: { width: gl.domElement.clientWidth, height: gl.domElement.clientHeight, dpr: gl.getPixelRatio() },
         displayRate: Math.round(rate * 10) / 10,
         frameBudget: frameBudget(rate),

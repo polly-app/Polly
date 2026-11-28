@@ -7,7 +7,6 @@
 import { useEffect, useMemo } from "react";
 import { type BufferGeometry, Matrix4, MeshBasicMaterial, PlaneGeometry } from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
-import { useTheme } from "../../interior/themeStore";
 import type { Plot } from "../plots";
 import { ACCENT, buildVacancy, totemSpot, VACANCY_FACE } from "./departmentGeometry";
 import { lightMaterial, solidMaterial } from "./materials";
@@ -16,7 +15,6 @@ import { brandFontsReady, drawSign, makeSignTexture } from "./signTexture";
 const placed = (plot: Plot) => new Matrix4().makeRotationY(plot.lot.ry).setPosition(plot.lot.x, plot.lot.baseY, plot.lot.z);
 
 export function VacantTowers({ plots }: { plots: readonly Plot[] }) {
-  const theme = useTheme();
   const merged = useMemo(() => {
     if (!plots.length) return null;
     const solids: BufferGeometry[] = [];
@@ -54,7 +52,7 @@ export function VacantTowers({ plots }: { plots: readonly Plot[] }) {
   useEffect(() => {
     let live = true;
     const paint = () => {
-      drawSign(sign.canvas, { title: "Free\ntower", line: "Press E to move a team in", accent: `#${ACCENT.purple.getHexString()}` }, theme);
+      drawSign(sign.canvas, { title: "Free\ntower", line: "Press E to move a team in", accent: `#${ACCENT.purple.getHexString()}` });
       sign.texture.needsUpdate = true;
     };
     paint();
@@ -62,7 +60,7 @@ export function VacantTowers({ plots }: { plots: readonly Plot[] }) {
     return () => {
       live = false;
     };
-  }, [sign, theme]);
+  }, [sign]);
   useEffect(
     () => () => {
       sign.texture.dispose();
@@ -75,7 +73,7 @@ export function VacantTowers({ plots }: { plots: readonly Plot[] }) {
   return (
     <group>
       <mesh geometry={merged.solid} material={solidMaterial()} receiveShadow />
-      {merged.light && <mesh geometry={merged.light} material={lightMaterial(theme)} />}
+      {merged.light && <mesh geometry={merged.light} material={lightMaterial()} />}
       <mesh geometry={merged.face} material={sign.material} />
     </group>
   );

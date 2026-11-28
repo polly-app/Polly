@@ -15,7 +15,7 @@ Role = Literal["chief", "lead", "member"]
 Kind = Literal["staff", "companion"]
 AgentState = Literal["idle", "working", "needs_you", "stuck", "offline"]
 # `card`: something the agent put in the chat with the `polly-ui` tools (a table, a chart, a choice).
-ActivityKind = Literal["tool", "plan", "thought", "file", "card"]
+ActivityKind = Literal["tool", "plan", "thought", "file", "card", "call"]
 ActivityStatus = Literal["pending", "running", "done", "failed"]
 Decision = Literal["allow", "deny"]
 
@@ -252,6 +252,8 @@ class Message(Wire):
     images: list[ImageRef] = Field(default_factory=list)
     # Files the user attached (`GET /agents/{id}/files/{fileId}`).
     files: list[FileRef] = Field(default_factory=list)
+    # Additive: how a user message came in, when not typed: "voice" (passed on by the voice).
+    via: str = ""
 
 
 class FileDiff(Wire):
@@ -274,6 +276,15 @@ class PlanEntry(Wire):
     # ACP's plan entry status and priority.
     status: str = "pending"
     priority: str = "medium"
+
+
+class CallLine(Wire):
+    """One line of a voice call, kept under the call's end entry: what the boss said or what the
+    voice said. Text only, cut short."""
+
+    role: Literal["you", "agent"]
+    text: str
+    ts: float = Field(default_factory=now)
 
 
 class Activity(Wire):
@@ -301,6 +312,10 @@ class Activity(Wire):
     entries: list[PlanEntry] = Field(default_factory=list)
     # A `card` step: what to draw (`polly_backend.ui.cards`).
     card: dict[str, Any] | None = None
+    # A `call` entry (voice mode): `title` is "started" or "ended"; the end one has the call's
+    # length and its lines.
+    minutes: int | None = None
+    lines: list[CallLine] = Field(default_factory=list)
 
 
 class ApprovalOption(Wire):
@@ -330,6 +345,8 @@ class Decide(Wire):
     option_id: str | None = None
     # Free text for stages that resolve their own kinds of approval (a team sign-off's note).
     text: str | None = None
+    # Additive: who answered, when not a click: "voice".
+    by: str | None = None
 
 
 class Transcript(Wire):

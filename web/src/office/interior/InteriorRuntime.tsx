@@ -37,7 +37,6 @@ import { prewarmInterior } from "./prewarm";
 import { setInteriorEnvMap } from "./surfaces";
 import { RIDE, rideAdvance, rideCameraWeight, rideSample } from "./ride";
 import { showFloorNow } from "./floorShow";
-import { themeStore } from "./themeStore";
 import { startStatusTicker } from "./roster";
 
 /** Seconds the player takes to walk to the stand point when a ride starts (before the doors close at 0.5 s). */
@@ -94,7 +93,7 @@ export function InteriorRuntime() {
   useEffect(() => {
     const timer = setTimeout(() => {
       preloadModels();
-      void prewarmInterior(gl, scene, camera, themeStore.get());
+      void prewarmInterior(gl, scene, camera);
     }, 4000);
     return () => clearTimeout(timer);
   }, [gl, scene, camera]);
@@ -102,10 +101,6 @@ export function InteriorRuntime() {
   // The lift tick's audio context opens the audio device (up to ~100 ms): do it now, at startup,
   // not on the floor pick that starts a ride.
   useEffect(() => prepareDing(), []);
-
-  // Theme_Switch: the new theme's interior materials are built and compiled off-screen before the
-  // store commits it, so its first frame has every program (Requirement 17.3 of the performance spec).
-  useEffect(() => themeStore.beforeThemeSwitch((theme) => prewarmInterior(gl, scene, camera, theme)), [gl, scene, camera]);
 
   // A soft studio-like room for interior reflections (wood, metal, stone, the models), generated
   // in code. Only interior materials use it; the city keeps its own probes.

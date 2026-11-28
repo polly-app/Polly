@@ -55,7 +55,7 @@ final class ActFeature: CompanionFeature {
     func start(context: CompanionContext) {
         self.context = context
         escMonitor = NSEvent.addGlobalMonitorForEvents(matching: .keyDown) { [weak self] event in
-            guard event.keyCode == 53 else { return }
+            guard event.keyCode == 53, !EventSynth.isOurs(event) else { return }
             MainActor.assumeIsolated { self?.halt("esc") }
         }
     }
@@ -166,7 +166,7 @@ final class ActFeature: CompanionFeature {
     /// "You are typing here. Go on?" and opens a fresh ask. `open_app` is not typing into an app.
     func precheck(op: String) -> String? {
         guard op != "open_app" else { return nil }
-        if CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: .keyDown) < Self.typingSeconds {
+        if EventSynth.secondsSinceUserKey() < Self.typingSeconds {
             return "user-typing"
         }
         return nil

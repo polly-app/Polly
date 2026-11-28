@@ -169,6 +169,29 @@ describe("office room", () => {
     expect(a.c.inbox.filter((m) => m.t === "left")).toEqual([]);
   });
 
+  it("gives a browser coming back with its key the id it had, but never a live person's", async () => {
+    const code = await makeOffice();
+    const a = await join(code, "Ada");
+    const key = "k".repeat(32);
+    const b = await connect(code);
+    b.send({ ...hello("Bo"), key });
+    const w1 = await b.next("welcome");
+    await a.c.next("joined");
+    // A second tab with the same key while the first is live: a new id.
+    const twin = await connect(code);
+    twin.send({ ...hello("Bo"), key });
+    const tw = await twin.next("welcome");
+    expect(tw.selfId).not.toBe(w1.selfId);
+    twin.ws.close();
+    // The tab closes for good, then the link is opened again: the same id.
+    b.ws.close();
+    await a.c.next("left");
+    const back = await connect(code);
+    back.send({ ...hello("Bo"), key });
+    const w2 = await back.next("welcome");
+    expect(w2.selfId).toBe(w1.selfId);
+  });
+
   it("refuses another protocol version and a first message that is not hello", async () => {
     const code = await makeOffice();
     const c = await connect(code);

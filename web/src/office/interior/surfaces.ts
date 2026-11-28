@@ -1,5 +1,5 @@
 // Physical surfaces of the interior: what the furniture and the shell are made of. Each surface is
-// one PBR material per theme, built on first use and kept for the session: oak and walnut veneer,
+// one PBR material, built on first use and kept for the session: oak and walnut veneer,
 // marble, white lacquer, a matte white table top, brushed steel, black powder-coated steel, brass,
 // woven fabric, leather, ceramic, leaves, slatted oak panels and polished concrete. Textured
 // surfaces take CC0 maps (Poly Haven, ambientCG) from `public/textures/interior/`, as KTX2 (see
@@ -26,7 +26,6 @@ import {
 } from "three";
 import { interiorTexture } from "./interiorTextures";
 import { paletteFor, type Palette } from "./palette";
-import type { Theme } from "./themes";
 
 export type Surface =
   | "oak"
@@ -125,7 +124,7 @@ export const TINTED: ReadonlySet<Surface> = new Set(["fabric", "leather", "ceram
 /** The matte white of the table tops (a satin laminate): a fixed finish, like a veneer's map. */
 const WHITE_TOP = new Color("#dddbd5");
 
-function build(theme: Theme, s: Surface): MeshStandardMaterial {
+function build(s: Surface): MeshStandardMaterial {
   const m = new MeshStandardMaterial({ vertexColors: TINTED.has(s), roughness: 0.8, metalness: 0 });
   const maps = SURFACE_MAPS[s];
   if (maps) {
@@ -244,24 +243,21 @@ function build(theme: Theme, s: Surface): MeshStandardMaterial {
   }
   const gain = COLOR_GAIN[s];
   if (gain) m.color.multiplyScalar(gain);
-  // Halloween: the same materials, darker, so the shell and the pumpkins carry the mood. The white
-  // tops become a charcoal laminate: pale grey would glow against the purple.
-  if (theme === "halloween" && !TINTED.has(s)) m.color.multiplyScalar(s === "whiteTop" ? 0.12 : 0.45);
-  if (s === "glow") m.emissive.copy(paletteFor(theme).screen);
-  if (s === "lampGlow") m.emissive.copy(paletteFor(theme).lamp);
-  if (s === "neon") m.emissive.copy(paletteFor(theme).neon);
+  if (s === "glow") m.emissive.copy(paletteFor().screen);
+  if (s === "lampGlow") m.emissive.copy(paletteFor().lamp);
+  if (s === "neon") m.emissive.copy(paletteFor().neon);
   return m;
 }
 
 const materials = new Map<string, MeshStandardMaterial>();
 let envMap: Texture | null = null;
 
-/** The material of a surface in a theme. One per (theme, surface), kept for the session. */
-export function surfaceMaterial(theme: Theme, s: Surface): MeshStandardMaterial {
-  const key = `${theme}:${s}`;
+/** The material of a surface. One per surface, kept for the session. */
+export function surfaceMaterial(s: Surface): MeshStandardMaterial {
+  const key = `${s}`;
   let m = materials.get(key);
   if (!m) {
-    m = build(theme, s);
+    m = build(s);
     if (envMap) m.envMap = envMap;
     materials.set(key, m);
   }
@@ -314,8 +310,6 @@ export function surfaceOfRole(p: Palette): Map<Color, Surface> {
   set(p.leaf, "leaf");
   set(p.screen, "glow");
   set(p.book, "painted");
-  set(p.pumpkin, "painted");
-  set(p.pumpkinStem, "painted");
   set(p.glass, "glass");
   set(p.lamp, "lampGlow");
   set(p.chessLight, "lacquer");
@@ -373,13 +367,13 @@ const solids = new Map<string, MeshStandardMaterial>();
 
 /**
  * A surface's material with one solid colour instead of vertex colours, for models (which carry
- * no vertex colours): velvet in the sofa colour, brass, aluminium. One per (theme, surface, colour).
+ * no vertex colours): velvet in the sofa colour, brass, aluminium. One per (surface, colour).
  */
-export function solidSurface(theme: Theme, s: Surface, color: Color): MeshStandardMaterial {
-  const key = `${theme}:${s}:${color.getHexString()}`;
+export function solidSurface(s: Surface, color: Color): MeshStandardMaterial {
+  const key = `${s}:${color.getHexString()}`;
   let m = solids.get(key);
   if (!m) {
-    m = surfaceMaterial(theme, s).clone();
+    m = surfaceMaterial(s).clone();
     m.vertexColors = false;
     m.color.copy(color).multiplyScalar(COLOR_GAIN[s] ?? 1);
     if (envMap) m.envMap = envMap;

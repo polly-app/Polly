@@ -60,15 +60,15 @@ describe("character materials", () => {
       const l = CHARACTER_LIGHT[place];
       return { key: new Color(l.key).multiplyScalar(l.keyStrength), rim: new Color(l.rim).multiplyScalar(l.rimStrength) };
     };
-    for (let f = 0; f < 200; f++) updateCharacterLight(1000 + f, 0.1, false, "default");
+    for (let f = 0; f < 200; f++) updateCharacterLight(1000 + f, 0.1, false);
     expect(key.r).toBeCloseTo(expected("outdoor").key.r, 3);
     expect(rim.b).toBeCloseTo(expected("outdoor").rim.b, 3);
-    updateCharacterLight(2000, 0.1, true, "halloween");
+    updateCharacterLight(2000, 0.1, true);
     const step = key.r;
-    updateCharacterLight(2000, 0.1, true, "halloween"); // same frame: no second step
+    updateCharacterLight(2000, 0.1, true); // same frame: no second step
     expect(key.r).toBe(step);
-    for (let f = 1; f < 200; f++) updateCharacterLight(2000 + f, 0.1, true, "halloween");
-    expect(key.g).toBeCloseTo(expected("halloween").key.g, 3);
-    expect(rim.r).toBeCloseTo(expected("halloween").rim.r, 3);
+    for (let f = 1; f < 200; f++) updateCharacterLight(2000 + f, 0.1, true);
+    expect(key.g).toBeCloseTo(expected("inside").key.g, 3);
+    expect(rim.r).toBeCloseTo(expected("inside").rim.r, 3);
   });
 });

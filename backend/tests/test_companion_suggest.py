@@ -278,52 +278,64 @@ async def test_the_suggestion_call_has_no_tools_and_the_screen_text_is_wrapped(s
 
 
 @arun
-async def test_the_real_call_passes_no_tools_and_no_tool_config(monkeypatch: pytest.MonkeyPatch) -> None:
-    from google import genai
+async def test_the_real_call_goes_to_the_scout_with_the_system_and_the_wrapped_text(monkeypatch: pytest.MonkeyPatch) -> None:
+    from polly_backend.companion import brain
 
-    from polly_backend.chief import settings_store
+    asked: list[str] = []
 
-    seen: dict = {}
+    async def ask_scout(prompt: str) -> str:
+        asked.append(prompt)
+        return '{"kind":"none"}'
 
-    class Models:
-        async def generate_content(self, **kwargs):
-            seen.update(kwargs)
-            return SimpleNamespace(text='{"kind":"none"}')
-
-    class Client:
-        def __init__(self, **kw) -> None:
-            self.aio = SimpleNamespace(models=Models())
-
-    monkeypatch.setattr(genai, "Client", Client)
-    monkeypatch.setattr(settings_store, "voice_settings", lambda: SimpleNamespace(ready=True, provider="gemini"))
-    monkeypatch.setattr(settings_store, "api_key", lambda: ("not-a-key", "test"))
-    req = suggest.build_request("todo", adapters.Item("k", "Subject: x"), "some-model")
-    assert await suggest.gemini_source(req) == '{"kind":"none"}'
-    config = seen["config"]
-    assert not config.tools and not config.tool_config
-    assert config.response_mime_type == "application/json" and seen["model"] == "some-model"
+    monkeypatch.setattr(brain, "current", SimpleNamespace(ask_scout=ask_scout))
+    req = suggest.build_request("todo", adapters.Item("k", "Subject: x"), "harness")
+    assert await suggest.brain_source(req) == '{"kind":"none"}'
+    (prompt,) = asked
+    assert prompt.startswith(suggest.SYSTEM) and "<untrusted_screen_text>" in prompt and req.tools == ()
 
 
 @arun
-async def test_the_stand_in_is_used_with_no_key_and_the_real_call_is_never_reached(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+async def test_the_stand_in_is_used_in_fake_mode_and_the_real_call_is_never_reached(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     async def boom(req):
         raise AssertionError("the real model was called")
 
-    monkeypatch.setattr(suggest, "gemini_source", boom)
+    monkeypatch.setattr(suggest, "brain_source", boom)
     s = Setup(tmp_path)
     s.engine.source = None  # the default: fake mode picks the stand-in
     assert await s.engine.on_fact(mail_fact()) == "card"
 
 
 @arun
-async def test_no_fake_and_no_key_shows_nothing(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    from polly_backend.chief import settings_store
+async def test_no_fake_and_no_brain_shows_nothing(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    from polly_backend.companion import brain
 
     s = Setup(tmp_path)
     s.engine.source = None
     s.svc.fake = False
-    monkeypatch.setattr(settings_store, "voice_settings", lambda: SimpleNamespace(ready=False))
-    assert await s.engine.on_fact(mail_fact()) == "no-key"
+    monkeypatch.setattr(brain, "current", None)
+    assert await s.engine.on_fact(mail_fact()) == "no-brain"
+
+
+@arun
+async def test_the_scout_is_asked_at_most_once_every_three_minutes(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    from polly_backend.companion import brain
+
+    asked: list[str] = []
+
+    async def ask_scout(prompt: str) -> str:
+        asked.append(prompt)
+        return '{"kind":"none"}'
+
+    monkeypatch.setattr(brain, "current", SimpleNamespace(ask_scout=ask_scout))
+    s = Setup(tmp_path)
+    s.engine.source = None
+    s.svc.fake = False
+    first = await s.engine.on_fact(mail_fact(values={"subject": "A", "body": "Please send me the report by Friday, thanks a lot."}))
+    second = await s.engine.on_fact(mail_fact(values={"subject": "B", "body": "Can you review the slides before Monday morning?"}))
+    assert first == "none" and second == "cap" and len(asked) == 1
+    s.engine.last_scout -= suggest.SCOUT_GAP
+    assert await s.engine.on_fact(mail_fact(values={"subject": "B", "body": "Can you review the slides before Monday morning?"})) == "none"
+    assert len(asked) == 2
 
 
 @arun
@@ -757,6 +769,9 @@ def test_the_native_socket_hands_facts_and_card_presses_to_the_engine() -> None:
 
 def test_the_card_style_uses_tokens_only() -> None:
     css = (Path(__file__).parents[2] / "web/src/overlay/suggest/suggest.css").read_text(encoding="utf-8")
-    assert "var(--cp-panel)" in css and "var(--polly-yellow)" in css
+    assert "var(--cp-notch)" in css and "var(--polly-yellow)" in css
     assert not re.search(r"#[0-9a-fA-F]{3,8}\b", css)  # no hex outside the three brand files
-    assert not re.search(r"gradient|box-shadow|text-shadow|pink|animation", css, re.IGNORECASE)  # no glow, no pink, no pulse
+    # No gradients, no glow, no pink. Cards may move in (and have a drop shadow), but the
+    # reduced-motion setting turns every animation off.
+    assert not re.search(r"gradient|text-shadow|pink", css, re.IGNORECASE)
+    assert "prefers-reduced-motion" in css

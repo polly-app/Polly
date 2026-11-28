@@ -46,7 +46,7 @@ web/                     TypeScript surfaces (one Vite HTML entry each)
       world/             island scenery: terrain, water, sky, roads, trees, buildings, tower kit,
                          plaza/, shadows/, cull/, impostors/, colliders and BVH
       interior/          inside the HQ: floors, lift, lobby, furniture kit (modelKit.ts), decor,
-                         wall screen, themes.ts + themeStore.ts (default / halloween)
+                         wall screen
       explore/           walking: input, movement, slide solver, follow camera, HUD
       agents/            agents in the world: staff panel, desk tablets, status markers, chat
       teams/             team floors, task board, Teams tab (TeamsView)

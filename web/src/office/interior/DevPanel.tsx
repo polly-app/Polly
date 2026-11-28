@@ -2,8 +2,8 @@
 // it behind `import.meta.env.DEV`), so a production build contains none of it.
 //
 // Controls: the layout seed (not persisted), the demo agents (add, remove, flip a status), the
-// Amenity setting and the Theme. `window.__interior.counts()` reports the GPU resources, to check
-// that mounting floors and switching themes does not leak.
+// Amenity setting. `window.__interior.counts()` reports the GPU resources, to check that mounting
+// floors does not leak.
 
 import { type ChangeEvent, useEffect, useState } from "react";
 import { type Material, type PerspectiveCamera, Vector3 } from "three";
@@ -17,12 +17,9 @@ import { devRenderer } from "./devRenderer";
 import { interiorStore, useInterior } from "./interiorStore";
 import { rosterStore, useRoster } from "./roster";
 import { SEED_MAX, SEED_MIN } from "./seed";
-import { themeStore, useTheme } from "./themeStore";
-import type { Theme } from "./themes";
 import "../ui/puffy.css";
 import "./devpanel.css";
 
-const THEMES: readonly Theme[] = ["default", "halloween"];
 
 export type InteriorCounts = {
   /** `renderer.info.memory`: geometries and textures on the GPU. */
@@ -153,19 +150,18 @@ export default function DevPanel() {
   const desks = useDeskState();
   const unseated = roster.filter((a) => desks.assignment[a.id] === undefined).length;
   const amenity = useAmenity();
-  const theme = useTheme();
   const [shown, setShown] = useState<InteriorCounts | null>(null);
 
   useEffect(() => {
     const w = window as unknown as { __interior?: unknown };
-    w.__interior = { counts, store: interiorStore, walkIn, goTo, player: playerControl, photo, renderStats, theme: themeStore, dumpBounds };
+    w.__interior = { counts, store: interiorStore, walkIn, goTo, player: playerControl, photo, renderStats, dumpBounds };
     return () => {
       delete w.__interior;
     };
   }, []);
 
   return (
-    <details className="dev-panel pf" open data-theme={theme}>
+    <details className="dev-panel pf" open>
       <summary>Interior (dev)</summary>
 
       <div className="dev-row">
@@ -195,14 +191,6 @@ export default function DevPanel() {
         <input type="checkbox" checked={amenity} onChange={(e) => amenityStore.set(e.target.checked)} />
         <span>Game Room floor</span>
       </label>
-
-      <div className="dev-row" role="radiogroup" aria-label="Theme">
-        {THEMES.map((t) => (
-          <button key={t} type="button" role="radio" aria-checked={theme === t} onClick={() => themeStore.set(t)}>
-            {t}
-          </button>
-        ))}
-      </div>
 
       <div className="dev-row">
         <button type="button" onClick={() => rosterStore.add()}>

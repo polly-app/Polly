@@ -513,10 +513,13 @@ class AgentManager:
 
     # --- Turns ---------------------------------------------------------------------------------
 
-    def send(self, agent_id: str, text: str, files: list[str] | None = None) -> str:
+    def send(
+        self, agent_id: str, text: str, files: list[str] | None = None, via: str = ""
+    ) -> str:
         """Records the user's message and runs the turn in the background. Messages sent while
         the agent works wait their turn. `files` are ids of files uploaded to this chat
-        (`save_file`); the agent finds them in its folder."""
+        (`save_file`); the agent finds them in its folder. `via` says how it came in when it was
+        not typed ("voice")."""
         rt = self._get(agent_id)
         try:
             paths = self.inbox.resolve(agent_id, files or [])
@@ -525,7 +528,7 @@ class AgentManager:
         if not text.strip() and not paths:
             raise BadRequest("Write a message or attach a file.")
         refs = [attachments.ref_of(p) for p in paths]
-        message = Message(id=new_id("msg"), role="user", text=text, files=refs)
+        message = Message(id=new_id("msg"), role="user", text=text, files=refs, via=via)
         rt.message(message)
         for listener in self.message_listeners:
             try:
@@ -965,25 +968,65 @@ class AgentManager:
             )
             option = ranked[0] if ranked else None
         # An agent that offers no way to say no is told the request was cancelled.
-        self._resolve(rt, approval_id, option.id if option else None, decision)
+        self._resolve(
+            rt,
+            approval_id,
+            option.id if option else None,
+            decision,
+            by=body.by,
+            label=option.label if option else "",
+        )
 
     def _resolve(
-        self, rt: _Runtime, approval_id: str, option_id: str | None, decision: str
+        self,
+        rt: _Runtime,
+        approval_id: str,
+        option_id: str | None,
+        decision: str,
+        by: str | None = None,
+        label: str = "",
     ) -> None:
         future = rt.waiting.get(approval_id)
         if future is None or future.done():
             return
         future.set_result(option_id)
-        self.emit(
-            rt.record,
-            {
-                "type": "approval.resolved",
-                "id": approval_id,
-                "approvalId": approval_id,  # additive alias of `id`
-                "agentId": rt.record.id,
-                "decision": decision,
-            }
-        )
+        event: dict = {
+            "type": "approval.resolved",
+            "id": approval_id,
+            "approvalId": approval_id,  # additive alias of `id`
+            "agentId": rt.record.id,
+            "decision": decision,
+        }
+        if by:
+            # Additive (voice mode): who answered when it was not a click, and the option's label,
+            # so the chat can say "Answered by voice: Allow once".
+            event["by"] = by
+            event["label"] = label
+        self.emit(rt.record, event)
+
+    # --- Voice calls ---------------------------------------------------------------------------
+
+    def record_call(self, agent_id: str, entry: Activity) -> None:
+        """Keeps a voice call's start or end entry (`kind: "call"`) in the agent's conversation,
+        tells the app, and saves it."""
+        rt = self._get(agent_id)
+        rt.activity(entry)
+        self._save_transcript(rt)
+
+    def save_now(self, agent_id: str) -> None:
+        """Saves an agent's conversation now, for changes made outside a turn (a card answered),
+        which would otherwise wait for the next turn's end."""
+        rt = self.agents.get(agent_id)
+        if rt is not None:
+            self._save_transcript(rt)
+
+    def current_step(self, agent_id: str) -> str:
+        """The title of the step the agent is on (its last running step), or ""."""
+        for activity in reversed(self._get(agent_id).transcript.activities):
+            if activity.kind == "call":
+                continue
+            return activity.title if activity.status == "running" else ""
+        return ""
 
     def _resolve_all(self, rt: _Runtime, option_id: str | None) -> None:
         for approval_id in list(rt.waiting):

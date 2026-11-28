@@ -74,6 +74,18 @@ def beside_plot(kind: DepartmentKind, departments: list[Department]) -> str | No
     return plot
 
 
+def own_plot(kind: DepartmentKind, departments: list[Department]) -> str | None:
+    """The tower a built-in kind that does not stand beside another belongs in (its first home
+    plot: the Media Studio's is across the road from the helipad), when no other department is
+    in it. None otherwise."""
+    if not kind.builtIn or kind.id in BESIDE or not kind.homePlots:
+        return None
+    plot = kind.homePlots[0]
+    if any(d.plotId == plot and d.kindId != kind.id for d in departments):
+        return None
+    return plot
+
+
 def home_plot(kind: DepartmentKind, departments: list[Department]) -> str | None:
     """Where a built-in kind goes: beside its partner when it has one, else its first free home
     plot, else the nearest free walk-in tower."""

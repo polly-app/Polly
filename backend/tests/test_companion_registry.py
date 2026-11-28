@@ -41,7 +41,6 @@ def test_the_real_registry_is_empty_in_m1() -> None:
     assert {t.name for t in registry.tools()} >= {"ask_brain"}
     assert registry.MODULES == (
         "tools_look",
-        "tools_locate",
         "tools_guide",
         "tools_explain",
         "tools_act",

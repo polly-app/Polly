@@ -172,9 +172,42 @@ const hipsWorld = new Vector3();
 const offset = new Vector3();
 const goal = new Vector3();
 
-/** Applies the rider pose on top of the clip. `frame` is the character's outer group. */
-export function applyRider(root: Object3D, frame: Object3D, p: RiderPose) {
+/** The clip's pose of the bones the rider layer moves, kept as it was before the layer. */
+type Kept = { bones: Object3D[]; q: Quaternion[]; hips: Vector3 };
+const kept = new WeakMap<Object3D, Kept>();
+
+function keptOf(root: Object3D, l: Limbs): Kept {
+  let k = kept.get(root);
+  if (!k) {
+    const bones = [l.hips, ...l.spine, l.head, ...l.legs.flat(), ...l.arms.flat()].filter((b): b is Object3D => !!b);
+    k = { bones, q: bones.map(() => new Quaternion()), hips: new Vector3() };
+    kept.set(root, k);
+  }
+  return k;
+}
+
+/**
+ * Puts back the clip's pose the rider layer last started from (`applyRider`), so the layer can
+ * be applied again the same frame with newer targets, or taken off.
+ */
+export function restoreClipPose(root: Object3D) {
+  const k = kept.get(root);
+  if (!k) return;
+  k.bones.forEach((b, i) => b.quaternion.copy(k.q[i]));
+  const hips = limbsOf(root).hips;
+  if (hips) hips.position.copy(k.hips);
+}
+
+/** Applies the rider pose on top of the clip. `frame` is the character's outer group. With
+ * `again`, the clip's pose kept by the last call this frame is put back first. */
+export function applyRider(root: Object3D, frame: Object3D, p: RiderPose, again = false) {
   const l = limbsOf(root);
+  if (again) restoreClipPose(root);
+  else {
+    const k = keptOf(root, l);
+    k.bones.forEach((b, i) => k.q[i].copy(b.quaternion));
+    if (l.hips) k.hips.copy(l.hips.position);
+  }
   frame.updateMatrixWorld(true);
   frame.getWorldQuaternion(frameQ);
   // Hips: lowered and shifted in the character frame, whatever the armature's own axes.

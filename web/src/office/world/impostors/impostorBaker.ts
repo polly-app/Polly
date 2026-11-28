@@ -1,10 +1,8 @@
 // Impostor lifecycle: one entry per model, baked one step (one row of views) per frame, so no
-// bake makes a long frame, rebaked after a Theme_Switch with the old atlas kept until the new one is ready, then
-// swapped in one frame (Requirement 7.6). A model whose bake failed keeps drawing LOD1 beyond the
+// bake makes a long frame. A model whose bake failed keeps drawing LOD1 beyond the
 // LOD2 distance (`ready` stays false).
 
 import { Color, type ShaderMaterial, type WebGLRenderer } from "three";
-import { themeStore } from "../../interior/themeStore";
 import { registerTexture, unregisterTexture } from "../../perf/renderStats";
 import type { LodPart } from "../cull/registry";
 import { SUN_DIRECTION } from "../atmosphere";
@@ -99,14 +97,3 @@ function release(atlas: ImpostorAtlas) {
 /** Number of bakes still queued (0 once every impostor is current). */
 export const pendingBakes = () => queue.length;
 
-// A Theme_Switch rebakes every impostor (the outdoor materials may follow the Theme).
-themeStore.subscribe(() => {
-  entries.forEach((e) => {
-    if (!queue.includes(e)) queue.push(e);
-    else if (e.steps) {
-      // Restart a bake that was under way with the old Theme.
-      e.steps.return(undefined as never);
-      e.steps = null;
-    }
-  });
-});

@@ -1,0 +1,536 @@
+/* Skills: the library (.sk-*) in Settings and on a profile, and a skill's card in the chat (.skc-*). */
+
+.sk {
+  display: grid;
+  gap: 14px;
+  font-family: var(--pf-font);
+  color: var(--pf-ink);
+}
+.sk-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.sk-search {
+  flex: 1;
+  min-width: 0;
+  height: 34px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 9px;
+  background: var(--pf-card);
+  box-shadow: var(--pf-well-shadow);
+  color: var(--pf-ink);
+  font: 400 13px/1 var(--pf-font);
+  outline: none;
+}
+.sk-search:focus {
+  box-shadow: inset 0 0 0 1px var(--pf-line-strong), 0 0 0 3px var(--pf-accent-soft);
+}
+
+.sk-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 32px;
+  padding: 0 13px;
+  border: 0;
+  border-radius: 9px;
+  background: var(--pf-card, #fff);
+  box-shadow: var(--pf-btn-shadow);
+  color: var(--pf-ink);
+  font: 600 12.5px/1 var(--pf-font);
+  white-space: nowrap;
+  cursor: pointer;
+}
+.sk-btn:hover:not(:disabled),
+.sk-btn[aria-pressed="true"] {
+  background: var(--pf-card-2);
+}
+.sk-btn.is-go {
+  background: var(--pf-ink);
+  box-shadow: var(--pf-go-shadow);
+  color: #fff;
+}
+.sk-btn.is-go:hover:not(:disabled),
+.sk-btn.is-go[aria-pressed="true"] {
+  background: color-mix(in srgb, var(--pf-ink) 86%, white);
+}
+.sk-btn.is-bad {
+  background: var(--pf-bad);
+  box-shadow: none;
+  color: #fff;
+}
+.sk-btn.is-small {
+  height: 28px;
+  padding: 0 10px;
+  font-size: 12px;
+}
+.sk-btn:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.sk-link {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--pf-muted);
+  font: 500 12.5px/1.2 var(--pf-font);
+  cursor: pointer;
+}
+.sk-link:hover:not(:disabled) {
+  color: var(--pf-ink);
+}
+.sk-link.is-bad {
+  color: var(--pf-bad);
+}
+.sk-link:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.sk-note,
+.sk-hint,
+.sk-small {
+  margin: 0;
+  color: var(--pf-muted);
+  font: 400 12.5px/1.45 var(--pf-font);
+}
+.sk-hint {
+  color: var(--pf-faint);
+}
+.sk-note.is-bad {
+  color: var(--pf-bad);
+}
+.sk-small {
+  color: var(--pf-faint);
+  font-size: 12px;
+}
+
+.sk-panel {
+  padding: 16px;
+  border-radius: 14px;
+  background: var(--pf-card);
+  box-shadow: var(--pf-card-shadow);
+}
+.sk-empty {
+  display: grid;
+  gap: 6px;
+  padding: 22px 24px;
+  border-radius: 14px;
+  background: var(--pf-card);
+  box-shadow: var(--pf-card-shadow);
+}
+.sk-empty b {
+  font: 650 14px/1.3 var(--pf-display);
+}
+.sk-empty p {
+  margin: 0;
+  max-width: 60ch;
+  color: var(--pf-muted);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.sk-group {
+  display: grid;
+  gap: 8px;
+}
+.sk-group h4 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font: 650 13px/1.2 var(--pf-display);
+}
+.sk-group h4 span {
+  color: var(--pf-faint);
+  font: 500 12px/1 var(--pf-font);
+  font-variant-numeric: tabular-nums;
+}
+.sk-list {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-radius: 14px;
+  background: var(--pf-card);
+  box-shadow: var(--pf-card-shadow);
+  overflow: hidden;
+}
+.sk-row + .sk-row {
+  border-top: 1px solid var(--pf-line);
+}
+.sk-row-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding-right: 14px;
+}
+.sk-row-main {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  gap: 3px;
+  padding: 12px 14px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.sk-row-main:hover {
+  background: color-mix(in srgb, var(--pf-card-2) 60%, transparent);
+}
+.sk-row[data-open] .sk-row-main {
+  background: var(--pf-card-2);
+}
+.sk-name {
+  font: 600 13px/1.3 ui-monospace, "SF Mono", Menlo, monospace;
+}
+.sk-desc {
+  display: -webkit-box;
+  overflow: hidden;
+  color: var(--pf-muted);
+  font-size: 12.5px;
+  line-height: 1.45;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+.sk-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  color: var(--pf-faint);
+  font-size: 11.5px;
+}
+
+/* On/off for one agent. */
+.sk-switch {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  cursor: pointer;
+}
+.sk-switch input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+.sk-switch span[aria-hidden] {
+  position: relative;
+  width: 32px;
+  height: 19px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--pf-ink) 16%, var(--pf-card));
+  transition: background 0.15s var(--pf-ease);
+}
+.sk-switch span[aria-hidden]::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 2px rgb(16 14 30 / 0.25);
+  transition: transform 0.15s var(--pf-ease);
+}
+.sk-switch input:checked + span[aria-hidden] {
+  background: var(--pf-ink);
+}
+.sk-switch input:checked + span[aria-hidden]::after {
+  transform: translateX(13px);
+}
+.sk-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+}
+
+/* One skill, opened; also the new-skill form and the card's editor. */
+.sk-editor {
+  display: grid;
+  gap: 12px;
+  padding: 14px;
+  border-top: 1px solid var(--pf-line);
+}
+.sk-panel > .sk-editor {
+  padding: 0;
+  border-top: 0;
+}
+.sk-fields {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  gap: 10px;
+}
+.sk-fields label {
+  display: grid;
+  gap: 5px;
+  align-content: start;
+}
+.sk-fields label.is-wide {
+  grid-column: 1 / -1;
+}
+.sk-fields label > span,
+.sk-label {
+  color: var(--pf-muted);
+  font: 600 11.5px/1 var(--pf-font);
+}
+.sk-fields small {
+  color: var(--pf-faint);
+  font-size: 11.5px;
+}
+.sk-fields input,
+.sk-fields textarea,
+.sk-path input {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--pf-card);
+  box-shadow: var(--pf-well-shadow);
+  color: var(--pf-ink);
+  font: 400 13px/1.4 var(--pf-font);
+  outline: none;
+}
+.sk-fields textarea {
+  resize: vertical;
+  font: 400 12.5px/1.55 ui-monospace, "SF Mono", Menlo, monospace;
+}
+.sk-fields input:focus,
+.sk-fields textarea:focus,
+.sk-path input:focus {
+  box-shadow: inset 0 0 0 1px var(--pf-line-strong), 0 0 0 3px var(--pf-accent-soft);
+}
+@media (max-width: 720px) {
+  .sk-fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.sk-who {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+}
+.sk-agents {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  flex-basis: 100%;
+}
+.sk-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--pf-ink);
+  font: 500 12.5px/1.2 var(--pf-font);
+  cursor: pointer;
+}
+.sk-check input {
+  margin: 0;
+  accent-color: var(--pf-ink);
+}
+.sk-files {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  color: var(--pf-faint);
+  font-size: 12px;
+}
+.sk-files code {
+  padding: 2px 6px;
+  border-radius: 5px;
+  background: var(--pf-card-2);
+  color: var(--pf-muted);
+  font: 500 11.5px/1.3 ui-monospace, "SF Mono", Menlo, monospace;
+}
+.sk-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+}
+.sk-grow {
+  flex: 1;
+}
+.sk-confirm {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  font-size: 12.5px;
+}
+
+/* Import. */
+.sk-import {
+  display: grid;
+  gap: 12px;
+}
+.sk-import-group h5 {
+  margin: 0 0 6px;
+  color: var(--pf-muted);
+  font: 600 11.5px/1 var(--pf-font);
+}
+.sk-import-group ul {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-radius: 10px;
+  box-shadow: var(--pf-well-shadow);
+}
+.sk-import-group li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 9px 12px;
+}
+.sk-import-group li + li {
+  border-top: 1px solid var(--pf-line);
+}
+.sk-import-text {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  gap: 2px;
+}
+.sk-import-text b {
+  font: 600 12.5px/1.3 ui-monospace, "SF Mono", Menlo, monospace;
+}
+.sk-import-text span {
+  overflow: hidden;
+  color: var(--pf-muted);
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sk-tag {
+  color: var(--pf-faint);
+  font: 500 12px/1 var(--pf-font);
+}
+.sk-path {
+  display: flex;
+  gap: 8px;
+}
+
+/* --- A skill's card in the chat ----------------------------------------------------------------- */
+.skc {
+  display: grid;
+  gap: 10px;
+  max-width: 620px;
+  padding: 16px 18px;
+  border-radius: 16px;
+  background: var(--pf-card, #fff);
+  box-shadow:
+    inset 0 0 0 1px rgb(23 21 31 / 0.1),
+    0 6px 18px -12px rgb(16 14 30 / 0.22);
+  color: var(--pf-ink);
+  font-family: var(--pf-font);
+}
+.skc .sk-fields {
+  grid-template-columns: minmax(0, 1fr);
+}
+.skc-head {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+}
+.skc-icon {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  background: #f3f2f7;
+  color: var(--pf-ink);
+}
+.skc-head-text {
+  display: grid;
+  min-width: 0;
+  gap: 2px;
+}
+.skc-label {
+  color: var(--pf-muted);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+.skc-name {
+  overflow: hidden;
+  font: 600 14px/1.3 ui-monospace, "SF Mono", Menlo, monospace;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.skc-status {
+  color: var(--pf-muted);
+  font: 600 12px/1 var(--pf-font);
+  white-space: nowrap;
+}
+.skc-status[data-tone="wait"] {
+  color: color-mix(in srgb, var(--pf-warn) 85%, var(--pf-ink));
+}
+.skc-status[data-tone="good"] {
+  color: color-mix(in srgb, var(--pf-good) 85%, var(--pf-ink));
+}
+.skc-desc {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.45;
+}
+.skc-why {
+  margin: 0;
+  color: var(--pf-muted);
+  font-size: 12.5px;
+  line-height: 1.45;
+}
+.skc-steps {
+  display: grid;
+  justify-items: start;
+  gap: 6px;
+}
+.skc-steps pre {
+  width: 100%;
+  box-sizing: border-box;
+  max-height: 420px;
+  margin: 0;
+  padding: 10px 12px;
+  overflow: auto;
+  border-radius: 10px;
+  background: #f7f7f9;
+  box-shadow: inset 0 0 0 1px rgb(23 21 31 / 0.07);
+  color: var(--pf-ink);
+  font: 400 12px/1.55 ui-monospace, "SF Mono", Menlo, monospace;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+.skc[data-status="declined"],
+.skc[data-status="undone"] {
+  opacity: 0.75;
+}
+
+/* The offer under a long piece of work. */
+.sk-offer {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-width: 620px;
+  margin: 4px 0 0;
+  color: var(--pf-muted);
+  font: 400 12.5px/1.4 var(--pf-font);
+}
+.sk-offer .sk-btn {
+  height: 28px;
+  padding: 0 10px;
+  font-size: 12px;
+}

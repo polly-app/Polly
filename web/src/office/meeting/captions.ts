@@ -58,18 +58,25 @@ let inFlight = 0;
 const MAX_IN_FLIGHT = 3;
 const queue: { meetingId: string; speaker: string; seg: Segment }[] = [];
 
+/** The meeting the taps, the queue and the counts belong to: a new meeting starts them clean. */
+let current: string | null = null;
+/** The meeting already told captions are failing (once per meeting), and the one the service refused outright. */
+let noticeFor: string | null = null;
+let refusedFor: string | null = null;
+
 const me = (): string | null => presence.get().selfId;
 const nameOf = (id: string): string => (id === me() ? savedName() || "Host" : (presence.get().people.find((p) => p.id === id)?.name ?? peers.get(id)?.name ?? "Someone"));
 
 function audio(): AudioContext {
-  if (!ctx) {
+  // A closed context never runs again (and WebKit's "interrupted" one only on resume): a new one.
+  if (!ctx || ctx.state === "closed") {
     ctx = new AudioContext();
     sink = ctx.createGain();
     sink.gain.value = 0;
     sink.connect(ctx.destination);
     ready = ctx.audioWorklet.addModule(URL.createObjectURL(new Blob([WORKLET], { type: "application/javascript" })));
   }
-  if (ctx.state === "suspended") void ctx.resume().catch(() => undefined);
+  if (ctx.state !== "running") void ctx.resume().catch(() => undefined);
   return ctx;
 }
 
@@ -77,7 +84,7 @@ function audio(): AudioContext {
 export function wanted(): string[] {
   const view = meetingStore.get().view;
   if (!view || view.hostId !== me() || hubStore.get().status.source !== "backend") return [];
-  if (view.endingAt !== null || meetingBackend.get().record?.captions?.ready === false) return [];
+  if (view.endingAt !== null || meetingBackend.get().record?.captions?.ready === false || refusedFor === view.id) return [];
   return captionTargets(view, agentRoom.get().floor);
 }
 
@@ -93,7 +100,8 @@ function drop(id: string) {
 async function open(id: string, track: MediaStreamTrack) {
   const c = audio();
   await ready;
-  if (taps.has(id) || !wanted().includes(id)) return;
+  // The track may have been replaced while the worklet loaded (a resubscribe, a reconnect).
+  if (taps.has(id) || !wanted().includes(id) || micTrack(id) !== track || track.readyState === "ended") return;
   const src = new MediaStreamAudioSourceNode(c, { mediaStream: new MediaStream([track]) });
   const node = new AudioWorkletNode(c, "polly-mic");
   const down = createDownsampler(c.sampleRate, RATE);
@@ -133,7 +141,17 @@ function pump() {
       })
       .catch((error) => {
         captionStats.failed++;
-        if (captionStats.failed <= 3) console.warn("[meeting] a caption was not heard:", error instanceof Error ? error.message : error);
+        const msg = error instanceof Error ? error.message : String(error);
+        if (captionStats.failed <= 3) console.warn("[meeting] a caption was not heard:", msg);
+        // The host sees it once a meeting, in the HUD's notice line; a refused key stops sending.
+        if (meetingStore.get().view?.id === job.meetingId && noticeFor !== job.meetingId) {
+          noticeFor = job.meetingId;
+          meetingStore.set({ notice: msg.startsWith("Captions") ? msg : `Captions aren't working: ${msg}` });
+        }
+        if (/\((401|403|404)\)/.test(msg)) {
+          refusedFor = job.meetingId;
+          queue.length = 0;
+        }
       })
       .finally(() => {
         inFlight--;
@@ -144,13 +162,23 @@ function pump() {
 
 /** Brings the taps in line with who should be heard (and their tracks). */
 export function reconcile(): void {
+  // A new meeting (or none): nothing of the last one carries over.
+  const mid = meetingStore.get().view?.id ?? null;
+  if (mid !== current) {
+    current = mid;
+    for (const id of [...taps.keys()]) drop(id);
+    queue.length = 0;
+    Object.assign(captionStats, { segments: 0, bytes: 0, lines: 0, failed: 0 });
+    noticeFor = null;
+    refusedFor = null;
+  }
   const want = wanted();
   tapCaptions(want);
   for (const id of [...taps.keys()]) if (!want.includes(id)) drop(id);
   for (const id of want) {
     const track = micTrack(id);
     const t = taps.get(id);
-    if (t && t.track !== track) drop(id);
+    if (t && (t.track !== track || t.track.readyState === "ended")) drop(id);
     if (track && !taps.has(id)) void open(id, track);
   }
   if (!want.length && queue.length) queue.length = 0;

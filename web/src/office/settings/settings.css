@@ -772,3 +772,98 @@
 .set-deny li:hover {
   background: var(--pf-card-2, color-mix(in srgb, var(--pf-ink) 5%, transparent));
 }
+
+/* --- Seasonal decor (SeasonSettings.tsx) ------------------------------------------------------ */
+.ss-panel {
+  gap: 14px;
+}
+.ss-cards {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+.ss-card {
+  display: grid;
+  gap: 0;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  border-radius: 14px;
+  background: var(--pf-card);
+  box-shadow: 0 0 0 1px var(--pf-line);
+  text-align: left;
+  cursor: pointer;
+  transition: box-shadow 140ms var(--pf-ease), transform 140ms var(--pf-ease);
+}
+.ss-card:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 0 0 1px var(--pf-line-strong), 0 6px 16px -10px rgb(16 14 30 / 0.25);
+}
+.ss-card[aria-checked="true"] {
+  box-shadow: 0 0 0 2px var(--pf-accent), 0 6px 16px -10px rgb(16 14 30 / 0.25);
+}
+.ss-card[aria-checked="true"][data-auto] {
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--pf-accent) 45%, transparent);
+}
+.ss-pic {
+  position: relative;
+  display: block;
+  aspect-ratio: 16 / 10;
+  background: linear-gradient(180deg, #e9edf3, #d9dee6);
+}
+.ss-pic[data-season="halloween"] {
+  background: linear-gradient(180deg, #2a1a3a, #5a2f1d);
+}
+.ss-pic[data-season="christmas"] {
+  background: linear-gradient(180deg, #1c2a46, #6a7c9a);
+}
+.ss-pic img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.ss-text {
+  display: grid;
+  gap: 2px;
+  padding: 10px 12px 12px;
+}
+.ss-text b {
+  font-size: 13.5px;
+  color: var(--pf-ink);
+}
+.ss-text small {
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--pf-muted);
+}
+.ss-auto {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding-top: 12px;
+  border-top: 1px solid var(--pf-line);
+}
+.ss-auto > span {
+  display: grid;
+  gap: 2px;
+}
+.ss-auto b {
+  font-size: 13.5px;
+  color: var(--pf-ink);
+}
+.ss-auto small {
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--pf-muted);
+}
+@media (prefers-reduced-motion: reduce) {
+  .ss-card {
+    transition: none;
+  }
+  .ss-card:hover {
+    transform: none;
+  }
+}

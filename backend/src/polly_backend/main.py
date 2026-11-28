@@ -27,6 +27,8 @@ from .meetings import wiring as meetings
 from .memory import wiring as memory
 from .sandboxes import wiring as computers
 from .schedules import wiring as schedules
+from .sharing import wiring as sharing
+from .skills import wiring as skills
 from .spaces import wiring as spaces
 from .teams import wiring as teams
 from .ui import wiring as ui
@@ -100,6 +102,8 @@ department_service = departments.install(app, require_token, agents, token=setti
 schedule_service = schedules.install(app, require_token, agents, token=settings.token)
 # Memory: each agent's own and the office's, read at the start of every session.
 memory.install(app, require_token, agents, token=settings.token)
+# Skills: the office's how-tos, their tools and what each session is told.
+skills.install(app, require_token, agents, token=settings.token)
 # Spaces: an interactive page per agent and per team or department, kept by the agents.
 spaces.install(app, require_token, agents, token=settings.token, departments=department_service)
 # Meetings: the host's agent in a meeting, its brief and context, and its boards (polly-meeting).
@@ -110,6 +114,8 @@ games.install(app, require_token, agents, token=settings.token)
 companion.install(app, require_token, agents, fake=settings.companion_fake)
 # The marketplace: ready-made agents, hired with their apps, schedules and studio seat.
 marketplace.install(app, require_token, agents)
+# Share links: an agent packaged behind a link, and a link added to this office.
+sharing.install(app, require_token, agents)
 # Cards in the chat: tables, charts, choices and forms an agent shows the user (polly-ui).
 ui.install(app, require_token, agents, token=settings.token)
 # Phone calls: a voice assistant calls a business for the user, once they approve (polly-calls).

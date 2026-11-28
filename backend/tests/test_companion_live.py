@@ -80,6 +80,7 @@ class Rig:
             idle_seconds=20,
             transcripts=tmp_path / "transcripts",
             sleep=self.clock.sleep,
+            min_turn_bytes=0,
         )
 
     @property
@@ -220,21 +221,27 @@ def test_after_the_idle_close_the_next_key_down_connects_again(tmp_path: Path) -
 # --- tools -------------------------------------------------------------------------------------
 
 
-def test_ask_brain_and_explain_are_non_blocking_and_the_rest_are_not() -> None:
+def test_only_ask_brain_is_non_blocking() -> None:
     async def noop(args: dict) -> dict:
         return {}
 
     tools = live.live_tools(
-        [spec(n, noop) for n in ("ask_brain", "explain", "look", "guide", "locate")]
+        [spec(n, noop) for n in ("ask_brain", "explain_close", "guide_next", "guide_clear")]
         + [spec("hidden", noop, "brain")]
     )
-    assert set(tools) == {"ask_brain", "explain", "look", "guide", "locate"}
+    assert set(tools) == {"ask_brain", "explain_close", "guide_next", "guide_clear"}
     r = Rig(Path("."), tools=tools)
     declared = {d["name"]: d for d in r.live.interpreter.declarations()}
     assert declared["ask_brain"]["behavior"] == "NON_BLOCKING"
-    assert declared["explain"]["behavior"] == "NON_BLOCKING"
-    assert all("behavior" not in declared[n] for n in ("look", "guide", "locate"))
-    assert declared["look"]["parameters"]["type"] == "OBJECT"
+    assert all("behavior" not in declared[n] for n in ("explain_close", "guide_next", "guide_clear"))
+    assert declared["guide_next"]["parameters"]["type"] == "OBJECT"
+
+
+def test_the_voice_has_only_ask_brain_and_the_stop_and_next_controls() -> None:
+    from polly_backend.companion import registry
+
+    assert {t.name for t in registry.tools("live")} == {"ask_brain", "explain_close", "guide_next", "guide_clear"}
+    assert "ask_brain" in live.SYSTEM_PROMPT and "only carry words" in live.SYSTEM_PROMPT
 
 
 def test_a_running_brain_extends_the_linger_and_polly_keeps_talking(tmp_path: Path) -> None:
@@ -516,7 +523,7 @@ def test_a_fake_conversation_over_the_socket_and_switching_off_closes_it(tmp_pat
                     continue
                 seen.append(json.loads(message["text"]))
                 talked = any(m["type"] == "companion.live.transcript" for m in seen)
-                if seen[-1].get("state") == "listening" and talked and heard:
+                if seen[-1].get("state") == "idle" and talked and heard:
                     break
             texts = [m["text"] for m in seen if m["type"] == "companion.live.transcript"]
             assert "what time is it" in texts[0]
@@ -547,5 +554,23 @@ def test_a_model_that_never_answers_is_given_up_on(tmp_path: Path) -> None:
         await r.clock.advance(20)
         assert [e["code"] for e in r.types("error")] == ["no_answer"]
         assert r.live.state == "closed"
+
+    run(go())
+
+
+def test_a_tap_with_no_audio_is_padded_muted_and_told(tmp_path: Path) -> None:
+    """Gemini refuses a manual activity with no audio (close 1007): a tap is padded with silence,
+    its reply is muted and the page hears that nothing was heard."""
+
+    async def go() -> None:
+        r = Rig(tmp_path)
+        r.live.min_turn_bytes = 9600
+        await r.live.key_down()
+        await r.live.audio(b"\x00\x01" * 10)
+        await r.live.key_up()
+        await settle()
+        assert any(len(a) >= 6400 for a in r.session.audio), "silence goes in before the end"
+        assert [e for e in r.session.log if e[0] == "activity"][-1] == ("activity", "end")
+        assert any(m["code"] == "no-audio" for m in r.types("error"))
 
     run(go())

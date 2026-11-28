@@ -1,7 +1,6 @@
 /* The Map tab, the minimap's drawing, and the map's bits over the world. Professional look
    (.kiro/steering/design.md): neutral surfaces, hairline edges, one accent. Every colour is a
-   --pf-* or --polly-* token, or a mix of them: the --map-* names below are the map's own paints,
-   so the Halloween theme (which swaps --pf-*) turns the island to night with no rule of its own. */
+   --pf-* or --polly-* token, or a mix of them: the --map-* names below are the map's own paints. */
 
 .map-root,
 .map-overlay,

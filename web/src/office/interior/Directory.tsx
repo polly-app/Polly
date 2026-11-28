@@ -20,7 +20,6 @@ import { useTeamFloorNames } from "../teams/floorNames";
 import { tabletEntries } from "./tabletEntries";
 import { floorNumber, inHq } from "./building";
 import { isOfficeLevel } from "./officeLevels";
-import type { Theme } from "./themes";
 import type { FloorLayout } from "./types";
 
 const W = 512;
@@ -53,10 +52,10 @@ function useBrandFonts(): boolean {
   return ready;
 }
 
-function draw(canvas: HTMLCanvasElement, rows: Row[], theme: Theme) {
+function draw(canvas: HTMLCanvasElement, rows: Row[]) {
   const ctx = canvas.getContext("2d");
   if (!ctx) return;
-  const p = paletteFor(theme);
+  const p = paletteFor();
   const css = (c: { getHexString(): string }) => `#${c.getHexString()}`;
   ctx.fillStyle = css(p.screenBackground);
   ctx.fillRect(0, 0, W, H);
@@ -110,7 +109,7 @@ function draw(canvas: HTMLCanvasElement, rows: Row[], theme: Theme) {
   });
 }
 
-export function Directory({ layout, theme }: { layout: FloorLayout; theme: Theme }) {
+export function Directory({ layout }: { layout: FloorLayout }) {
   const kiosk = useMemo(() => layout.furniture.find((p) => p.type === "kiosk"), [layout]);
   const roster = useRoster();
   const teamNames = useTeamFloorNames();
@@ -148,9 +147,9 @@ export function Directory({ layout, theme }: { layout: FloorLayout; theme: Theme
       detail: e.level === 0 ? "Reception · you are here" : isOfficeLevel(e.level) ? floorDetail(floorSummary(e.level, roster, assignment)) : "",
       isNew: e.isNew,
     }));
-    draw(gfx.canvas, rows, theme);
+    draw(gfx.canvas, rows);
     gfx.texture.needsUpdate = true;
-  }, [gfx, floors, newFloors, roster, assignment, amenity, theme, teamNames, fontsReady]);
+  }, [gfx, floors, newFloors, roster, assignment, amenity, teamNames, fontsReady]);
 
   if (!kiosk) return null;
   const yaw = (kiosk.rot * Math.PI) / 2;

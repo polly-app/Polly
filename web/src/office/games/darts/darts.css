@@ -97,3 +97,194 @@
   color: var(--pf-muted);
   font-size: 12px;
 }
+
+.dt-status {
+  display: block;
+  margin-top: 10px;
+  font: 600 14px/1.3 var(--pf-display);
+}
+.dt-steps {
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: dt;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.dt-steps li {
+  counter-increment: dt;
+  position: relative;
+  padding-left: 28px;
+  color: var(--pf-muted);
+  font-size: 12.5px;
+  line-height: 1.4;
+}
+.dt-steps li::before {
+  content: counter(dt);
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--pf-accent-soft);
+  color: var(--pf-accent);
+  font: 700 11px/20px var(--pf-font);
+  text-align: center;
+}
+.dt-steps b {
+  display: block;
+  color: var(--pf-ink);
+  font-weight: 600;
+}
+
+/* The pull gauge by the pointer while drawing the dart back. */
+.dt-gauge {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: var(--pf-r);
+  background: var(--pf-card);
+  box-shadow: var(--pf-card-shadow);
+  pointer-events: none;
+}
+.dt-gauge-bar {
+  position: relative;
+  width: 8px;
+  height: 46px;
+  border-radius: 4px;
+  background: var(--pf-line);
+  overflow: hidden;
+}
+.dt-gauge-bar i {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  border-radius: 4px;
+  background: var(--pf-accent);
+}
+.dt-gauge-text {
+  font: 600 13px/1.2 var(--pf-font);
+  white-space: nowrap;
+}
+
+/* The ghost hand: press, pull down, flick up, until the first dart. */
+.dt-ghost {
+  position: absolute;
+  left: 50%;
+  top: 62%;
+  pointer-events: none;
+}
+.dt-ghost-hand {
+  position: absolute;
+  left: -16px;
+  top: -16px;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: var(--pf-card);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--pf-accent) 70%, transparent), var(--pf-card-shadow);
+  animation: dt-ghost 2s var(--pf-ease) infinite;
+}
+.dt-ghost-text {
+  position: absolute;
+  left: 30px;
+  top: -12px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--pf-card);
+  box-shadow: var(--pf-card-shadow);
+  color: var(--pf-ink);
+  font: 600 13px/1.4 var(--pf-font);
+  white-space: nowrap;
+}
+@keyframes dt-ghost {
+  0% {
+    transform: translateY(0) scale(0.9);
+    opacity: 0;
+  }
+  10% {
+    opacity: 1;
+    transform: translateY(0) scale(0.85);
+  }
+  45% {
+    transform: translateY(70px) scale(0.85);
+  }
+  62% {
+    transform: translateY(-120px) scale(1);
+    opacity: 1;
+  }
+  75%,
+  100% {
+    transform: translateY(-150px) scale(1);
+    opacity: 0;
+  }
+}
+
+/* What the last dart scored. */
+.dt-pop {
+  position: absolute;
+  top: 22%;
+  left: 50%;
+  translate: -50% 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 10px 22px;
+  border-radius: var(--pf-r-lg);
+  background: var(--pf-card);
+  box-shadow: var(--pf-card-shadow);
+  color: var(--pf-ink);
+  pointer-events: none;
+  animation: dt-pop 1.8s var(--pf-ease) both;
+}
+.dt-pop strong {
+  font: 700 30px/1.1 var(--pf-display);
+  font-variant-numeric: tabular-nums;
+}
+.dt-pop[data-big] strong {
+  color: var(--pf-accent);
+  font-size: 40px;
+}
+.dt-pop span {
+  font-size: 13px;
+  font-weight: 600;
+}
+.dt-pop em {
+  color: var(--pf-muted);
+  font-size: 12px;
+  font-style: normal;
+}
+.dt-pop em[data-tone="good"] {
+  color: var(--pf-good);
+}
+@keyframes dt-pop {
+  0% {
+    opacity: 0;
+    transform: scale(0.85);
+  }
+  12% {
+    opacity: 1;
+    transform: scale(1.04);
+  }
+  20% {
+    transform: scale(1);
+  }
+  85% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .dt-ghost-hand,
+  .dt-pop {
+    animation: none;
+  }
+}

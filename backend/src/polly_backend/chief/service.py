@@ -23,12 +23,14 @@ class AgentService(Protocol):
 
     def pending_approvals(self) -> list[Approval]: ...
 
-    async def send_message(self, agent_id: str, text: str) -> Message: ...
+    async def send_message(
+        self, agent_id: str, text: str, files: list[str] | None = None, via: str = ""
+    ) -> Message: ...
 
     async def cancel(self, agent_id: str) -> None: ...
 
     def resolve_approval(
-        self, approval_id: str, decision: str, text: str | None = None
+        self, approval_id: str, decision: str, text: str | None = None, by: str | None = None
     ) -> bool: ...
 
     def subscribe(self) -> tuple["asyncio.Queue[dict]", Callable[[], None]]:

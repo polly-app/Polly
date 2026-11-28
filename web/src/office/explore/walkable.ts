@@ -212,6 +212,28 @@ export function findSpawn(): Spawn {
   return { x, z, yaw: Math.atan2(x - hq.x, z - hq.z) };
 }
 
+/** Spots round the spawn, inside the plaza's clear circle: the centre, a ring of 6 at 1.2 m, a ring of 8 at 2.1 m. */
+const SPAWN_RING: readonly [number, number][] = [
+  [0, 0],
+  ...Array.from({ length: 6 }, (_, i): [number, number] => [1.2, (i * Math.PI) / 3]),
+  ...Array.from({ length: 8 }, (_, i): [number, number] => [2.1, (i * Math.PI) / 4 + 0.4]),
+];
+
+/**
+ * This page's spawn: the plaza spawn moved to one spot of a ring round it, picked once per page,
+ * so people opening the same link at once do not all stand in the same place.
+ */
+export function spreadSpawn(slot = Math.floor(Math.random() * SPAWN_RING.length)): Spawn {
+  const s = findSpawn();
+  for (let k = 0; k < SPAWN_RING.length; k++) {
+    const [r, a] = SPAWN_RING[(slot + k) % SPAWN_RING.length];
+    const x = s.x + r * Math.sin(a);
+    const z = s.z + r * Math.cos(a);
+    if (isWalkable(x, z) && Math.abs(surfaceHeight(x, z) - PLAZA_HEIGHT) <= 0.5) return { ...s, x, z };
+  }
+  return s;
+}
+
 /** How far out from the HQ's centre the plaza place is, along the front door's axis, metres. */
 export const PLAZA_PLACE_DISTANCE = 38;
 

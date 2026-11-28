@@ -7,10 +7,10 @@ distrust. Nothing here runs model-written code or HTML.
 ```
 guide  := {steps: [{say, shapes: [shape]}], mode: "show" | "walk"}
 shape  := {kind, at: Target, to?: Target, text?: str (<= 40), n?: int}
-Target := {el: "e12"} | {x: 0..1000, y: 0..1000}      # x first, a share of the last look/locate image
+Target := {el: "e12"} | {x: 0..1000, y: 0..1000}      # x first, a share of the last look image
 ```
 
-`{x, y}` is relative to the image of the last `look` or `locate`. That image's display frame
+`{x, y}` is relative to the image of the last `look`. That image's display frame
 (`{x, y, w, h}` in points) travels with the guide (`remember_frame` keeps the latest), so the page
 maps it to screen points. Limits: 8 steps, 6 shapes a step."""
 
@@ -40,7 +40,7 @@ _source = ""
 
 
 def remember_frame(frame: dict[str, float] | None, source: str) -> None:
-    """`look` and `locate` call this with the display frame of the picture they returned."""
+    """`look` calls this with the display frame of the picture it returned."""
     global _frame, _source
     _frame, _source = (dict(frame), source) if _valid_frame(frame) else (None, "")
 
@@ -163,7 +163,7 @@ def clean(raw: Any, known: set[str] | None = None) -> dict[str, Any]:
     if not any(s["shapes"] for s in steps):
         raise BadGuide(
             "No shape could be drawn. Point at an element id from look (el: 'e12') or at a "
-            "position {x, y} from 0 to 1000 on the last look or locate picture."
+            "position {x, y} from 0 to 1000 on the last look picture."
         )
     mode = raw.get("mode") if raw.get("mode") in MODES else "show"
     guide: dict[str, Any] = {"steps": steps, "mode": mode, "dropped": dropped}

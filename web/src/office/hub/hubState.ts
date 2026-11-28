@@ -9,7 +9,11 @@ export type HubData = {
   messages: Record<string, ChatMessage[]>;
   /** The latest activity line per agent ("Reading the brief"). */
   activity: Record<string, string>;
+  /** Asks answered by voice in this session, newest last: the chat says "Answered by voice". */
+  answered?: VoiceAnswer[];
 };
+
+export type VoiceAnswer = { approvalId: string; agentId: string; title: string; label: string; at: number };
 
 export const EMPTY_HUB: HubData = { agents: [], approvals: [], messages: {}, activity: {} };
 
@@ -65,8 +69,13 @@ export function applyEvent(data: HubData, e: HubEvent): HubData {
     case "approval.requested":
       if (data.approvals.some((a) => a.id === e.approval.id)) return data;
       return { ...data, approvals: [...data.approvals, e.approval].sort(byTime) };
-    case "approval.resolved":
-      return { ...data, approvals: data.approvals.filter((a) => a.id !== e.approvalId) };
+    case "approval.resolved": {
+      const approvals = data.approvals.filter((a) => a.id !== e.approvalId);
+      const was = data.approvals.find((a) => a.id === e.approvalId);
+      if (e.by !== "voice" || !was) return { ...data, approvals };
+      const answer: VoiceAnswer = { approvalId: was.id, agentId: was.agentId, title: was.title, label: e.label ?? "", at: Date.now() };
+      return { ...data, approvals, answered: [...(data.answered ?? []).slice(-19), answer] };
+    }
     default:
       return data;
   }

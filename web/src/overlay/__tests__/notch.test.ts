@@ -113,6 +113,36 @@ describe("notch reducer", () => {
   });
 });
 
+describe("notch after a reply", () => {
+  const turn = (events: NotchEvent[]) => events.reduce(reduceNotch, initialNotch);
+  const reply: NotchEvent[] = [
+    { type: "companion.ptt", action: "down" },
+    { type: "companion.ptt", action: "up" },
+    { type: "companion.live.transcript", role: "voice", text: "Done." },
+  ];
+  it("the backend's listening after a reply is idle, and the answer stays until it folds", () => {
+    const s = turn([...reply, { type: "companion.live.state", state: "listening" }]);
+    expect(s.phase).toBe("idle");
+    expect(s.after).toBe(true);
+    expect(barVisible(s)).toBe(true);
+    expect(bodyOpen(s)).toBe(true);
+    const folded = reduceNotch(s, { type: "notch.fold" });
+    expect(barVisible(folded)).toBe(false);
+  });
+  it("working shows while a background tool runs, and a late step brings the notch back", () => {
+    expect(turn([...reply, { type: "companion.live.state", state: "working" }]).phase).toBe("working");
+    const idle = turn([...reply, { type: "companion.live.state", state: "idle" }, { type: "notch.fold" }]);
+    const back = reduceNotch(idle, { type: "companion.live.step", text: "Saving the note" });
+    expect(back.phase).toBe("working");
+    expect(barVisible(back)).toBe(true);
+  });
+  it("the voice bar shows only while the key is held", () => {
+    const s = turn([{ type: "companion.ptt", action: "down" }]);
+    expect(bodyOpen(s)).toBe(true);
+    expect(s.held).toBe(true);
+  });
+});
+
 describe("hit rects", () => {
   const page = { w: 1000, h: 600 };
   it("idle reports nothing, so every click passes through", () => {

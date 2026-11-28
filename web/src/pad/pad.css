@@ -1,18 +1,21 @@
 /* The phone pad: the app's professional look (design steering). System font, white cards on the
-   page grey, the brand purple as the one accent, 44 px touch targets, no status dots, no pink. */
+   page grey, the brand purple as the one accent, 44 px touch targets, no status dots, state in
+   words. While a game plays the page is exactly the screen's height and never scrolls. */
 
 :root {
   color-scheme: light;
   --pad-ink: #17151f;
   --pad-muted: #6c6979;
-  --pad-page: #f7f7f9;
+  --pad-faint: #a19eac;
+  --pad-page: #f4f4f7;
   --pad-card: #ffffff;
-  --pad-well: #f4f4f6;
+  --pad-well: #f1f0f5;
   --pad-line: rgb(23 21 31 / 0.09);
   --pad-accent: var(--polly-purple);
   --pad-accent-soft: color-mix(in srgb, var(--polly-purple) 10%, #fff);
   --pad-good: #16a34a;
-  --pad-warn: #d97706;
+  --pad-warn: #b45309;
+  --pad-bad: #dc2626;
   --pad-shadow: 0 0 0 1px var(--pad-line), 0 1px 2px rgb(16 14 30 / 0.04), 0 10px 24px -14px rgb(16 14 30 / 0.14);
   --pad-font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", "Segoe UI", system-ui, sans-serif;
 }
@@ -20,10 +23,12 @@
 html,
 body,
 #root {
+  margin: 0;
+  height: 100%;
   background: var(--pad-page);
-  overflow: auto;
   overscroll-behavior: none;
   -webkit-tap-highlight-color: transparent;
+  -webkit-text-size-adjust: 100%;
   touch-action: manipulation;
 }
 
@@ -32,33 +37,47 @@ body,
   min-height: 100%;
   max-width: 520px;
   margin: 0 auto;
-  padding: max(16px, env(safe-area-inset-top)) 16px max(20px, env(safe-area-inset-bottom));
+  padding: max(10px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 10px;
   color: var(--pad-ink);
   font-family: var(--pad-font);
   font-size: 15px;
   line-height: 1.4;
   user-select: none;
   -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+/* A game fills the screen exactly: nothing scrolls under a swipe. */
+.pad[data-playing] {
+  height: 100%;
+  height: 100dvh;
+  overflow: hidden;
 }
 
 .pad-head {
+  flex: none;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding: 4px 2px 2px;
+  padding: 2px 2px 0;
+}
+.pad-head-text {
+  min-width: 0;
 }
 .pad-eyebrow {
   font-size: 12px;
   font-weight: 600;
   color: var(--pad-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .pad-title {
-  margin: 2px 0 0;
-  font-size: 22px;
+  margin: 1px 0 0;
+  font-size: 20px;
   font-weight: 700;
   letter-spacing: -0.01em;
 }
@@ -71,16 +90,12 @@ body,
   color: var(--pad-warn);
   background: color-mix(in srgb, var(--pad-warn) 10%, #fff);
 }
-.pad-state[data-tone="ok"] {
-  color: var(--pad-good);
-  background: color-mix(in srgb, var(--pad-good) 10%, #fff);
-}
 
 .pad-card {
   background: var(--pad-card);
   border-radius: 12px;
   box-shadow: var(--pad-shadow);
-  padding: 16px;
+  padding: 14px;
 }
 .pad-h2 {
   margin: 0 0 6px;
@@ -91,56 +106,122 @@ body,
   margin: 0;
   color: var(--pad-muted);
 }
-
-.pad-score {
-  position: relative;
-  padding: 14px 16px;
+.pad-kicker {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--pad-muted);
+  font-variant-numeric: tabular-nums;
 }
 .pad-line {
-  font-size: 16px;
-  font-weight: 600;
+  margin-top: 1px;
+  font-size: 17px;
+  font-weight: 650;
   font-variant-numeric: tabular-nums;
-  padding-right: 88px;
 }
-.pad-subline {
-  margin-top: 2px;
+.pad-row {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+/* The idle page */
+.pad-idle {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.pad-games {
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.pad-games li {
+  display: flex;
+  flex-direction: column;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--pad-well);
+}
+.pad-games span {
   color: var(--pad-muted);
   font-size: 14px;
 }
-.pad-turn {
-  position: absolute;
-  top: 12px;
-  right: 12px;
-  padding: 3px 9px;
-  border-radius: 8px;
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--pad-accent);
-  background: var(--pad-accent-soft);
-}
 
+/* A game: its card on top, the play area taking the rest. */
 .pad-play {
+  flex: 1;
+  min-height: 0;
   display: flex;
   flex-direction: column;
-  gap: 12px;
-  align-items: stretch;
+  gap: 10px;
 }
-.pad-intro {
+.pad-scorecard {
+  flex: none;
+  padding: 12px 14px;
+}
+.pad-score-top {
   display: flex;
-  flex-direction: column;
+  align-items: flex-start;
+  justify-content: space-between;
   gap: 12px;
 }
 .pad-hint {
+  flex: none;
   margin: 0;
   text-align: center;
   color: var(--pad-muted);
   font-size: 14px;
 }
 .pad-sub {
+  flex: none;
   margin: -4px 0 0;
   text-align: center;
   font-weight: 600;
   font-size: 14px;
+}
+.pad-intro {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.pad-callout {
+  position: absolute;
+  left: 50%;
+  top: 34%;
+  translate: -50% -50%;
+  padding: 10px 18px;
+  border-radius: 12px;
+  background: rgb(255 255 255 / 0.94);
+  box-shadow: var(--pad-shadow);
+  font-size: 20px;
+  font-weight: 700;
+  white-space: nowrap;
+  pointer-events: none;
+  animation: pad-pop 0.32s cubic-bezier(0.2, 0.9, 0.3, 1.3) both;
+}
+.pad-callout[data-big] {
+  font-size: 30px;
+  color: var(--pad-accent);
+}
+/* Over the board the score pops below the bull, clear of where darts land. */
+.pad-board .pad-callout {
+  top: auto;
+  bottom: 4%;
+  translate: -50% 0;
+}
+@keyframes pad-pop {
+  from {
+    opacity: 0;
+    scale: 0.7;
+  }
+  to {
+    opacity: 1;
+    scale: 1;
+  }
 }
 
 /* Buttons: one solid accent action; the rest quiet. */
@@ -150,12 +231,13 @@ body,
 .pad-seg button {
   min-height: 44px;
   border: 0;
-  border-radius: 8px;
+  border-radius: 10px;
   font: inherit;
   font-weight: 600;
   cursor: pointer;
 }
 .pad-btn {
+  padding: 0 16px;
   background: var(--pad-accent);
   color: #fff;
   font-size: 16px;
@@ -163,6 +245,15 @@ body,
 }
 .pad-btn:active {
   background: color-mix(in srgb, var(--pad-accent) 86%, #000);
+}
+.pad-btn:disabled {
+  background: var(--pad-well);
+  color: var(--pad-faint);
+  box-shadow: none;
+}
+.pad-btn-small {
+  min-height: 44px;
+  font-size: 15px;
 }
 .pad-btn-soft {
   padding: 0 14px;
@@ -178,11 +269,178 @@ body,
   color: var(--pad-accent);
 }
 
-/* Darts */
+/* --- Bowling --- */
+.pad-bowl .pad-scorecard {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.pad-pins {
+  flex: none;
+  width: 54px;
+  height: 47px;
+}
+.pad-pins circle {
+  fill: var(--pad-well);
+  stroke: rgb(23 21 31 / 0.18);
+  stroke-width: 0.02;
+}
+.pad-pins circle[data-up] {
+  fill: #fff;
+  stroke: var(--pad-ink);
+  stroke-width: 0.035;
+}
+.pad-sheet {
+  display: grid;
+  gap: 2px;
+}
+.pad-frame {
+  min-width: 0;
+  border-radius: 6px;
+  background: var(--pad-well);
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.pad-frame[data-now] {
+  box-shadow: inset 0 0 0 1.5px var(--pad-accent);
+}
+.pad-frame-no {
+  font-size: 9px;
+  font-weight: 600;
+  color: var(--pad-faint);
+  padding-top: 2px;
+}
+.pad-frame-marks {
+  display: flex;
+  justify-content: center;
+  gap: 1px;
+  min-height: 15px;
+  font-size: 11px;
+  font-weight: 700;
+}
+.pad-frame-marks span {
+  min-width: 8px;
+}
+.pad-frame-total {
+  min-height: 15px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--pad-muted);
+  padding-bottom: 2px;
+}
+.pad-players {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  font-size: 13px;
+  color: var(--pad-muted);
+}
+.pad-players span[data-now] {
+  color: var(--pad-accent);
+  font-weight: 600;
+}
+.pad-players strong {
+  color: var(--pad-ink);
+  font-variant-numeric: tabular-nums;
+}
+.pad-lane-box {
+  position: relative;
+  flex: 1;
+  min-height: 220px;
+  border-radius: 12px;
+  overflow: hidden;
+  box-shadow: var(--pad-shadow);
+  background: #eceaf2;
+}
+.pad-lane-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+.pad-hint-chip {
+  position: absolute;
+  left: 50%;
+  bottom: 12px;
+  translate: -50% 0;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: rgb(255 255 255 / 0.92);
+  box-shadow: 0 0 0 1px var(--pad-line);
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+/* --- Darts --- */
+.pad-dscores {
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.pad-dscores li {
+  flex: 1 1 0;
+  min-width: 72px;
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: var(--pad-well);
+  font-size: 14px;
+}
+.pad-dscores li[data-now] {
+  background: var(--pad-accent-soft);
+  box-shadow: inset 0 0 0 1.5px var(--pad-accent);
+}
+.pad-dscores strong {
+  font-size: 18px;
+  font-variant-numeric: tabular-nums;
+}
+.pad-turn-darts {
+  margin-top: 8px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.pad-turn-label {
+  flex: 1;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--pad-muted);
+}
+.pad-dart-chip {
+  min-width: 40px;
+  padding: 3px 6px;
+  border-radius: 6px;
+  background: var(--pad-well);
+  text-align: center;
+  font-size: 13px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.pad-dart-chip[data-empty] {
+  color: var(--pad-faint);
+  font-weight: 500;
+}
+.pad-bust {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--pad-bad);
+}
 .pad-board {
-  aspect-ratio: 1;
+  position: relative;
+  flex: 1;
+  min-height: 0;
   width: 100%;
   max-width: 420px;
+  aspect-ratio: 1;
   align-self: center;
 }
 .pad-svg {
@@ -199,120 +457,160 @@ body,
 .pad-wedge-b {
   fill: #2b2933;
 }
-.pad-ring-line {
-  fill: none;
-  stroke: #8f8a80;
-  stroke-width: 0.6;
+.pad-ring-r {
+  fill: #c0392b;
+}
+.pad-ring-g {
+  fill: #2f8a4f;
 }
 .pad-bull-outer {
-  fill: #3f8f5a;
+  fill: #2f8a4f;
 }
 .pad-bull {
-  fill: #b8433a;
+  fill: #c0392b;
 }
 .pad-num {
   fill: #f4f4f6;
-  font: 600 7px var(--pad-font);
+  font: 600 8px var(--pad-font);
   text-anchor: middle;
 }
+.pad-dart circle {
+  fill: var(--polly-yellow);
+  stroke: #17151f;
+  stroke-width: 1;
+}
+.pad-dart path {
+  stroke: var(--pad-accent);
+  stroke-width: 2.2;
+  stroke-linecap: round;
+}
+.pad-dart[data-fresh] {
+  animation: pad-dart-in 0.35s cubic-bezier(0.2, 0.9, 0.3, 1.4) both;
+  transform-box: fill-box;
+}
+@keyframes pad-dart-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
 .pad-aim circle {
-  fill: color-mix(in srgb, var(--pad-accent) 30%, transparent);
+  fill: color-mix(in srgb, var(--pad-accent) 35%, transparent);
   stroke: #fff;
-  stroke-width: 1.6;
+  stroke-width: 1.8;
 }
 .pad-aim path {
   stroke: #fff;
-  stroke-width: 1.6;
+  stroke-width: 1.8;
   stroke-linecap: round;
 }
-
-/* Bowling */
-.pad-lane {
-  position: relative;
-  height: min(62vh, 520px);
-  border-radius: 10px;
-  overflow: hidden;
-  background: var(--pad-well);
-}
-.pad-lane[data-off] {
-  opacity: 0.6;
-}
-.pad-lane-art {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-}
-.pad-lane-wood {
-  fill: #e9d8b8;
-}
-.pad-gutter {
-  fill: #d4d2da;
-}
-.pad-arrow {
-  fill: #9b7b4c;
-}
-.pad-foul {
-  stroke: #9b7b4c;
-  stroke-width: 0.6;
-}
-.pad-pins {
-  position: absolute;
-  top: 14px;
-  left: 0;
-  right: 0;
+.pad-howto {
   display: flex;
   flex-direction: column;
-  align-items: center;
-  gap: 6px;
-  pointer-events: none;
+  gap: 8px;
 }
-.pad-pin-row {
-  display: flex;
-  gap: 12px;
-}
-.pad-pin {
-  width: 12px;
-  height: 12px;
-  border-radius: 50%;
-  background: #fff;
-  box-shadow: 0 0 0 1px rgb(23 21 31 / 0.18), inset 0 -2px 0 #dc2626;
-}
-.pad-ball {
-  position: absolute;
-  bottom: 18px;
-  width: 60px;
-  height: 60px;
-  margin-left: -30px;
-  border-radius: 50%;
-  background: radial-gradient(circle at 35% 30%, color-mix(in srgb, var(--pad-accent) 55%, #fff), var(--pad-accent) 55%, color-mix(in srgb, var(--pad-accent) 70%, #000));
-  box-shadow: 0 4px 10px rgb(16 14 30 / 0.25);
-  pointer-events: none;
-}
-.pad-trail {
-  position: absolute;
-  inset: 0;
+.pad-howto-art {
   width: 100%;
-  height: 100%;
-  pointer-events: none;
+  max-height: 120px;
+}
+.pad-howto-board {
+  fill: #2b2933;
+}
+.pad-howto-ring {
+  fill: #f1ead9;
+}
+.pad-howto-bull {
+  fill: #c0392b;
+}
+.pad-howto-phone {
+  fill: #17151f;
+}
+.pad-howto-screen {
+  fill: var(--pad-accent-soft);
+}
+.pad-howto-line {
+  stroke: var(--pad-accent);
+  stroke-width: 2;
+  stroke-dasharray: 5 5;
+  fill: none;
+}
+.pad-howto-arrow,
+.pad-howto-flick {
+  stroke: var(--pad-accent);
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  fill: none;
+}
+.pad-steps {
+  margin: 0;
+  padding-left: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 14px;
+  color: var(--pad-muted);
+}
+.pad-steps strong {
+  color: var(--pad-ink);
 }
 
-/* Draw */
+/* --- Draw & guess --- */
+.pad-clock {
+  flex: none;
+  padding: 4px 10px;
+  border-radius: 8px;
+  background: var(--pad-well);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.pad-clock[data-low] {
+  color: var(--pad-bad);
+  background: color-mix(in srgb, var(--pad-bad) 8%, #fff);
+}
+.pad-blanks {
+  margin-top: 8px;
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.pad-choices {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.pad-drawcard {
+  flex: 0 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 10px;
+}
 .pad-canvas {
   width: 100%;
+  max-height: 100%;
   aspect-ratio: 1;
   border-radius: 10px;
   background: #fff;
   box-shadow: inset 0 0 0 1px var(--pad-line);
   display: block;
+  align-self: center;
+  min-height: 0;
+  flex: 0 1 auto;
 }
 .pad-canvas[data-off] {
   opacity: 0.5;
 }
 .pad-tools {
+  flex: none;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 8px;
 }
 .pad-swatches {
   display: flex;
@@ -321,7 +619,7 @@ body,
 }
 .pad-swatch {
   width: 44px;
-  height: 44px;
+  height: 40px;
   border: 0;
   border-radius: 8px;
   cursor: pointer;
@@ -353,6 +651,62 @@ body,
   background: var(--pad-card);
   color: var(--pad-ink);
   box-shadow: 0 1px 2px rgb(16 14 30 / 0.08);
+}
+.pad-guess {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.pad-guess-row {
+  display: flex;
+  gap: 8px;
+}
+.pad-input {
+  flex: 1;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--pad-well);
+  color: var(--pad-ink);
+  font: inherit;
+  font-size: 16px;
+  user-select: text;
+  -webkit-user-select: text;
+}
+.pad-input:focus {
+  outline: 2px solid var(--pad-accent);
+}
+.pad-feed {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 14px;
+}
+.pad-feed li[data-kind="got"] {
+  color: var(--pad-good);
+  font-weight: 600;
+}
+.pad-feed li[data-kind="close"] {
+  color: var(--pad-warn);
+  font-weight: 600;
+}
+.pad-top {
+  margin: 6px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.pad-top li {
+  display: flex;
+  justify-content: space-between;
+  padding: 6px 0;
+}
+.pad-top li + li {
+  border-top: 1px solid var(--pad-line);
 }
 
 button:focus-visible {

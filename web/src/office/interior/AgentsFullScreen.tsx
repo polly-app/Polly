@@ -19,7 +19,6 @@ import { activityLog } from "./activityLog";
 import { type Dashboard, dashboardModel, type DashPerson } from "./dashboardModel";
 import { agentLevel, useDeskState } from "./deskStore";
 import { officeUi, useOfficeUi } from "./officeUi";
-import { useTheme } from "./themeStore";
 import "../departments/departments.css";
 import "../hub/hub.css";
 import "../ui/puffy.css";
@@ -277,7 +276,6 @@ export function AgentsFullScreen() {
   const depts = useDepartments();
   const desks = useDeskState();
   const avatarOf = useAgentAvatars();
-  const theme = useTheme();
   const root = useRef<HTMLElement>(null);
   const now = useNow(open);
   const log = useSyncExternalStore(activityLog.subscribe, activityLog.get);
@@ -305,7 +303,7 @@ export function AgentsFullScreen() {
     floors.set(key, [...(floors.get(key) ?? []), p]);
   }
   return (
-    <div className="hub-root dash-root pf" data-theme={theme}>
+    <div className="hub-root dash-root pf">
       <section className="dash" ref={root} tabIndex={-1} role="dialog" aria-label="Agents dashboard">
         <header className="dash-head">
           <div>
@@ -429,10 +427,9 @@ export function AgentsFullScreen() {
 export function OfficeHint() {
   const { near, open } = useOfficeUi();
   const hub = useHubUi();
-  const theme = useTheme();
   if (!near || open || hub.open) return null;
   return (
-    <div className="pf dpt-hint" data-theme={theme} aria-live="polite">
+    <div className="pf dpt-hint" aria-live="polite">
       <kbd className="dpt-kbd">F</kbd> View the dashboard
     </div>
   );

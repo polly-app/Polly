@@ -1,7 +1,6 @@
 /* Departments: the Buildings layer over the tablet (Build catalog, a studio's canvas), the studio
    asks in Needs you, and the "E Build here" hint. Sticker + Puffy: colours come from the --pf-*
-   and --polly-* tokens only, so the Halloween theme works with no rules of its own. Motion is
-   transform and opacity only, and stops under reduced motion. */
+   and --polly-* tokens only. Motion is transform and opacity only, and stops under reduced motion. */
 
 /* --- The accent of a kind, from its look ------------------------------------------------------ */
 [data-accent] {
@@ -21,9 +20,6 @@
 }
 [data-accent="yellow"] {
   --dpt-accent: color-mix(in srgb, var(--polly-yellow) 80%, var(--pf-warn));
-}
-[data-theme="halloween"] [data-accent] {
-  --dpt-accent: var(--pf-accent);
 }
 
 /* --- The layer: over the whole tablet screen -------------------------------------------------- */
@@ -1223,9 +1219,6 @@
   opacity: 0;
   pointer-events: none;
   transition: opacity 0.28s ease;
-}
-.dpt-fade[data-theme="halloween"] {
-  background: var(--pf-card);
 }
 .dpt-fade[data-dark] {
   opacity: 1;

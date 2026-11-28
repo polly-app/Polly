@@ -53,6 +53,40 @@ def make_router(svc: CompanionService, require_token: Callable) -> APIRouter:
         await computer.warm_if_ready(svc)  # M10: "Keep the brain ready"
         return svc.wire()
 
+    @router.get("/companion/brain-options")
+    def brain_options(harness: str = "") -> dict:
+        """What Settings › Companion offers for the brain on `harness` (empty: the brain's own):
+        the models and effort levels the harness lists, and what the recommended pick is."""
+        from .. import harness_setup, harnesses
+        from . import brain
+
+        hid = harness.strip() or brain.harness_for(svc.settings)
+        h = harnesses.find(hid)
+        if h is None:
+            raise HTTPException(status.HTTP_404_NOT_FOUND, "unknown-harness")
+        models = harness_setup.models(h)
+        efforts = harness_setup.efforts(h)
+        model, effort = brain.recommended(h)
+
+        def name(value: str, listed: list) -> str:
+            if value == harness_setup.AUTO:
+                return "the harness's default"
+            return next((c.name for c in listed if c.value == value), value)
+
+        return {
+            "harness": h.id,
+            "harnessName": h.name,
+            "models": None if models is None else [c.model_dump(by_alias=True) for c in models],
+            "efforts": [c.model_dump(by_alias=True) for c in efforts],
+            "recommended": {
+                "model": model,
+                "modelName": name(model, models or []),
+                "effort": effort,
+                "effortName": name(effort, efforts),
+                "office": h.id not in ("claude-code", "kiro") and h.id == harness_setup.harness_id(),
+            },
+        }
+
     @router.post("/companion/consent")
     async def consent(body: ConsentBody) -> dict:
         try:

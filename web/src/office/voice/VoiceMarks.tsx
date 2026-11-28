@@ -11,12 +11,13 @@
 // when they have no camera, holds steady in the agent's colour.
 
 import { useFrame } from "@react-three/fiber";
-import { type RefObject, useMemo, useRef } from "react";
+import { type RefObject, useMemo, useRef, useSyncExternalStore } from "react";
 import { DoubleSide, type Group, type Mesh, MeshBasicMaterial, Shape, ShapeGeometry } from "three";
 import { brand } from "../../shared/brand";
 import { CameraDisc, useOnMeetingFloor } from "../meeting/CameraDisc";
 import { AGENT_COLOUR } from "../meeting/agentRules";
 import { useAgentRoom } from "../meeting/agentStore";
+import { meetingStore } from "../meeting/meetingStore";
 import { useVideoTexture } from "./videoTexture";
 import { media, useVoiceRoom } from "./voiceRoomStore";
 
@@ -95,10 +96,16 @@ function CameraBubble({ track }: { track: MediaStreamTrack }) {
   );
 }
 
+/** The person is in the running meeting's hall (the room's view). */
+function useInMeeting(id: string): boolean {
+  return useSyncExternalStore(meetingStore.subscribe, () => !!meetingStore.get().view?.present.some((p) => p.id === id));
+}
+
 /** The marks for one person; `anchor` is their group (moved by RemotePeople). */
 export function VoiceMarks({ id, name, anchor }: { id: string; name: string; anchor: RefObject<Group | null> }) {
   const v = useVoiceRoom();
   const meetingFloor = useOnMeetingFloor();
+  const inMeeting = useInMeeting(id);
   const holdsFloor = useAgentRoom().floor === id && meetingFloor;
   const follow = useRef<Group>(null);
   const camera = media.cameras.get(id) ?? null;
@@ -111,12 +118,14 @@ export function VoiceMarks({ id, name, anchor }: { id: string; name: string; anc
   });
   // `mediaVersion` re-renders this when cameras come and go.
   void v.mediaVersion;
-  const disc = meetingFloor && !!camera;
+  // On the Meeting floor: a disc for a camera, and for everyone in the meeting (initials while off).
+  const disc = meetingFloor && (!!camera || inMeeting);
+  const micOn = v.status === "live" && !v.mutedPeers.has(id);
   return (
     <group ref={follow}>
       <TalkingRing talking={v.talking.has(id) && !disc} floor={holdsFloor && !disc} />
       {camera && !disc && <CameraBubble key={camera.id} track={camera} />}
-      {camera && disc && <CameraDisc key={camera.id} id={id} name={name} track={camera} anchor={anchor} talking={v.talking.has(id)} floor={holdsFloor} />}
+      {disc && <CameraDisc id={id} name={name} track={camera} anchor={anchor} talking={v.talking.has(id)} floor={holdsFloor} micOn={micOn} />}
     </group>
   );
 }

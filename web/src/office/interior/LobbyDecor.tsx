@@ -16,7 +16,6 @@ import { liftFrame } from "./liftFrame";
 import { RECEPTION_DESK } from "./lobby";
 import { shellMaterial } from "./shellMaterials";
 import { UNIT_BOX } from "./sharedGfx";
-import type { Theme } from "./themes";
 
 const FLOOR = floorY(0, 0);
 const CEILING = ceilingY(0, 0);
@@ -30,8 +29,8 @@ const LOGO_W = 3.6;
 const DESK_LOGO_W = 1.15;
 const DESK_FRONT_Z = RECEPTION_DESK.z + FURNITURE_SIZE.receptionDesk.d / 2 - 0.05;
 
-function Wordmark({ theme, width, position }: { theme: Theme; width: number; position: [number, number, number] }) {
-  const texture = useTexture(theme === "halloween" ? wordmark.purple : wordmark.gradient);
+function Wordmark({ width, position }: { width: number; position: [number, number, number] }) {
+  const texture = useTexture(wordmark.gradient);
   useMemo(() => {
     texture.colorSpace = SRGBColorSpace;
     texture.anisotropy = 8;
@@ -44,20 +43,20 @@ function Wordmark({ theme, width, position }: { theme: Theme; width: number; pos
   );
 }
 
-export function LobbyDecor({ theme }: { theme: Theme }) {
+export function LobbyDecor() {
   return (
     <group>
       {/* A warm glow strip under the bulkhead, washing the lift doors. */}
       <mesh
         geometry={UNIT_BOX}
-        material={shellMaterial(theme, "glow")}
+        material={shellMaterial("glow")}
         position={[0, BULKHEAD_Y - 0.005, FACE_Z - 0.3]}
         scale={[recess.x1 - recess.x0 - 0.4, 0.01, 0.05]}
       />
       {/* Well above the lift counter (which sits just over the doors), in the middle of the bulkhead. */}
-      <Wordmark theme={theme} width={LOGO_W} position={[0, (BULKHEAD_Y + CEILING) / 2 + 0.3, FACE_Z + 0.012]} />
+      <Wordmark width={LOGO_W} position={[0, (BULKHEAD_Y + CEILING) / 2 + 0.3, FACE_Z + 0.012]} />
       {/* On the reception desk's front, between the brass strip and the counter. */}
-      <Wordmark theme={theme} width={DESK_LOGO_W} position={[RECEPTION_DESK.x, FLOOR + 0.6, DESK_FRONT_Z + 0.004]} />
+      <Wordmark width={DESK_LOGO_W} position={[RECEPTION_DESK.x, FLOOR + 0.6, DESK_FRONT_Z + 0.004]} />
     </group>
   );
 }

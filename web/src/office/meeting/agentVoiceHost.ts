@@ -21,6 +21,7 @@
 
 import { createDownsampler, pcm16ToFloat } from "../hub/voice/pcm";
 import { WORKLET } from "../hub/voice/voiceClient";
+import { agentGender } from "../hub/avatars";
 import { hubStore } from "../hub/hubStore";
 import { peers, presence, savedName } from "../multiplayer/session";
 import { micTrack, publishAgentVoice, tapMic, unpublishAgentVoice } from "../voice/lkSession";
@@ -32,8 +33,17 @@ import { meetingBackend } from "./meetingBackend";
 import { isPresent } from "./meetingRules";
 import { meetingStore } from "./meetingStore";
 
-/** With nobody holding the floor and nothing said this long, the live session closes. */
-export const QUIET_CLOSE_MS = 30_000;
+/**
+ * With nobody holding the floor and nothing said this long, the live session closes. It opens
+ * again quietly ahead of the next ask (`warm`), so holding T does not wait for a handshake.
+ */
+export const QUIET_CLOSE_MS = 5 * 60_000;
+/** A socket that closes before it is ready (or drops while someone holds T) is tried again: this many times, then "Couldn't connect". */
+const OPEN_RETRIES = 3;
+/** How long "Couldn't connect" stays on the agent's tag before it rests again. */
+const FAILED_SHOW_MS = 8000;
+/** The mic heard while the voice opens is kept (up to this long) and sent once it is ready, so the first words are not lost. */
+const EARLY_AUDIO_MS = 15_000;
 /** How often a tap looks again for a holder's mic that is not there yet (they are still unmuting). */
 const TAP_RETRY_MS = 150;
 
@@ -135,9 +145,10 @@ async function startTap(id: string) {
     const node = new AudioWorkletNode(c, "polly-mic");
     const down = createDownsampler(c.sampleRate, inputRate);
     node.port.onmessage = (m) => {
-      if (!ws || ws.readyState !== WebSocket.OPEN || !ready) return;
       const pcm = down(m.data as Float32Array);
-      if (pcm.length) ws.send(pcm.buffer as ArrayBuffer);
+      if (!pcm.length) return;
+      if (ws && ws.readyState === WebSocket.OPEN && ready) ws.send(pcm.buffer as ArrayBuffer);
+      else if (ws) keepEarly(pcm);
     };
     src.connect(node);
     // The worklet has no output; a silent route keeps it pulled.
@@ -178,6 +189,21 @@ let holder: string | null = null;
 let lastActive = 0;
 let session = { words: "", busy: false };
 let wordsSent = "";
+/** Opens in a row that failed before `voice.ready` (reset by a ready socket). */
+let failures = 0;
+let retryTimer: ReturnType<typeof setTimeout> | null = null;
+let failedTimer: ReturnType<typeof setTimeout> | null = null;
+/** Closed on purpose (quiet, not hosting): no retry. */
+let closing = false;
+/** Mic audio held while the socket opens. */
+let early: Int16Array[] = [];
+let earlySamples = 0;
+
+function keepEarly(pcm: Int16Array) {
+  early.push(pcm);
+  earlySamples += pcm.length;
+  while (earlySamples > (inputRate * EARLY_AUDIO_MS) / 1000 && early.length) earlySamples -= early.shift()!.length;
+}
 
 function send(frame: Frame) {
   if (ws && ws.readyState === WebSocket.OPEN && ready) ws.send(JSON.stringify(frame));
@@ -186,7 +212,10 @@ function send(frame: Frame) {
 
 function urlFor(meetingId: string, agentId: string): string | null {
   const base = hubStore.source()?.voiceUrl(agentId);
-  return base ? `${base}&mode=meeting&meetingId=${encodeURIComponent(meetingId)}` : null;
+  // The agent's voice matches its character: a woman's voice for a woman, a man's for a man.
+  const agent = hubStore.get().data.agents.find((a) => a.id === agentId);
+  const voice = agent ? `&voice=${agentGender(agent)}` : "";
+  return base ? `${base}&mode=meeting&meetingId=${encodeURIComponent(meetingId)}${voice}` : null;
 }
 
 function open() {
@@ -201,7 +230,11 @@ function open() {
   sock.binaryType = "arraybuffer";
   ws = sock;
   ready = false;
+  closing = false;
   backend = "connecting";
+  if (failedTimer) clearTimeout(failedTimer);
+  failedTimer = null;
+  words();
   sock.onmessage = (m) => {
     if (ws !== sock) return;
     lastActive = Date.now();
@@ -227,16 +260,27 @@ function onFrame(e: Frame) {
   switch (e.type) {
     case "voice.ready": {
       ready = true;
+      failures = 0;
       inputRate = typeof e.inputRate === "number" ? e.inputRate : inputRate;
       outputRate = typeof e.outputRate === "number" ? e.outputRate : outputRate;
       const waiting = queued;
       queued = [];
       waiting.forEach(send);
+      // What the holder said while it opened, then the live mic.
+      const held = early;
+      early = [];
+      earlySamples = 0;
+      if (holder && ws?.readyState === WebSocket.OPEN) for (const pcm of held) ws.send(pcm.buffer as ArrayBuffer);
+      if (backend === "connecting") backend = "listening";
+      words();
       return;
     }
     case "voice.state": {
       const s = e.state;
-      if (s === "listening" || s === "thinking" || s === "speaking") {
+      if (s === "connecting" && !ready) {
+        backend = "connecting";
+        words();
+      } else if (s === "listening" || s === "thinking" || s === "speaking") {
         backend = s;
         // The cut-off turn is over once the backend moves on from it.
         if (s !== "speaking") dropping = false;
@@ -256,8 +300,12 @@ function onFrame(e: Frame) {
       return;
     }
     case "voice.error": {
-      if (e.code === "no_key") setVoiceReady(false);
-      else agentRoom.set({ note: `${meetingStore.get().view?.agent?.name ?? "The agent"}'s voice stopped: ${typeof e.message === "string" ? e.message : "the host's app did not answer"}` });
+      // The backend already tried the live session three times: the close that follows is final.
+      failures = OPEN_RETRIES;
+      if (e.code === "no_key") {
+        closing = true;
+        setVoiceReady(false);
+      } else agentRoom.set({ note: `${meetingStore.get().view?.agent?.name ?? "The agent"}'s voice stopped: ${typeof e.message === "string" ? e.message : "the host's app did not answer"}` });
       return;
     }
   }
@@ -271,22 +319,74 @@ function sameAsAnswer(text: string): boolean {
 }
 
 function closed() {
+  const wasReady = ready;
+  const meant = closing;
   ws = null;
   ready = false;
-  queued = [];
   backend = "off";
   dropping = false;
   cut();
-  stopTap();
   void unpublishAgentVoice();
+  closing = false;
+  if (meant || !hosting()) {
+    queued = [];
+    early = [];
+    earlySamples = 0;
+    stopTap();
+    words();
+    return;
+  }
+  // Not meant: the handshake failed, or the session dropped (Gemini's session limit, the network).
+  // Someone holding T keeps their place: the socket opens again and gets their turn and words.
+  if (!wasReady) failures++;
+  if (failures >= OPEN_RETRIES) {
+    failures = 0;
+    queued = [];
+    early = [];
+    earlySamples = 0;
+    stopTap();
+    backend = "failed";
+    words();
+    if (failedTimer) clearTimeout(failedTimer);
+    failedTimer = setTimeout(() => {
+      failedTimer = null;
+      if (backend === "failed") backend = "off";
+      words();
+    }, FAILED_SHOW_MS);
+    return;
+  }
+  words();
+  if (!holder) queued = [];
+  if (retryTimer) clearTimeout(retryTimer);
+  retryTimer = setTimeout(() => {
+    retryTimer = null;
+    if (!hosting() || ws) return;
+    // A hold still on: open again with its turn; otherwise a warm session for the next ask.
+    if (holder) {
+      open();
+      send({ type: "voice.context", talker: { id: holder, name: nameOf(holder) } });
+      send({ type: "voice.activity", on: true });
+    } else warm();
+  }, 600 * 2 ** failures);
 }
 
 function close() {
   const sock = ws;
   if (!sock) return;
+  closing = true;
+  if (retryTimer) clearTimeout(retryTimer);
+  retryTimer = null;
   if (sock.readyState === WebSocket.OPEN) sock.send(JSON.stringify({ type: "voice.stop" }));
   sock.close();
   closed();
+}
+
+/** Opens the voice ahead of the first ask, once the agent is in with a voice: T then answers in a moment. */
+function warm() {
+  if (ws || !hosting() || voiceReady !== true || backend === "failed") return;
+  if (!meetingStore.get().view?.agent?.voice || !meetingBackend.get().record?.agentId) return;
+  lastActive = Date.now();
+  open();
 }
 
 // --- Words on the agent's tag --------------------------------------------------------------------
@@ -298,7 +398,7 @@ function phase(): VoicePhase {
 
 function words() {
   if (!hosting()) return;
-  const w = hostAgentWords(phase(), session);
+  const w = hostAgentWords(phase(), session, holder !== null);
   if (w === wordsSent) return;
   wordsSent = w;
   meetingApi.agentState(w);
@@ -352,7 +452,13 @@ function onFloor() {
     send({ type: "voice.activity", on: false });
   }
   if (!next) return;
+  // A hold after "Couldn't connect" tries again from the start.
+  if (backend === "failed") {
+    backend = "off";
+    failures = 0;
+  }
   open();
+  words();
   // Holding the floor while the agent speaks cuts it off at once, for everyone.
   if (playing.size > 0 || backend === "speaking") {
     cut();
@@ -372,8 +478,9 @@ function onView() {
     wordsSent = "";
     return;
   }
-  if (voiceReady === null) void checkVoice();
+  if (voiceReady === null) void checkVoice().then(() => warm());
   onFloor();
+  warm();
 }
 
 let started = false;
@@ -384,6 +491,7 @@ export function startAgentVoiceHost(): void {
   setSessionWordsSink(sessionWords);
   meetingStore.subscribe(onView);
   hubStore.subscribe(onView);
+  meetingBackend.subscribe(onView);
   agentRoom.subscribe(onFloor);
   // A gesture lets a suspended context run (Chrome needs one; WebKit's resume() works without).
   const wake = () => ctx?.state === "suspended" && void ctx.resume().catch(() => undefined);
@@ -394,7 +502,7 @@ export function startAgentVoiceHost(): void {
   setInterval(() => {
     if (hosting()) void checkVoice();
   }, 20_000);
-  // Quiet for 30 s: close the live session (it costs only while open).
+  // Quiet for a while: close the live session (it opens again quietly on the next view or hold).
   setInterval(() => {
     if (ws && !holder && playing.size === 0 && backend !== "thinking" && Date.now() - lastActive > QUIET_CLOSE_MS) close();
   }, 1000);

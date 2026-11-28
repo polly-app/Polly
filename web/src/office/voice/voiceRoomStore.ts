@@ -81,8 +81,10 @@ export const useVoiceRoom = (): VoiceRoomState => useSyncExternalStore(voiceRoom
 
 /** Live video tracks, read by the bubbles and the boardroom display. */
 export const media = {
-  /** Camera tracks by presence id. */
+  /** Camera tracks by presence id (others', live and unmuted). */
   cameras: new Map<string, MediaStreamTrack>(),
+  /** My own camera while it is on and published (the meeting's self view). */
+  selfCamera: null as MediaStreamTrack | null,
   /** The boardroom's shared screen (mine while I share there, else the holder's once subscribed). */
   screen: null as MediaStreamTrack | null,
   /** Meeting shares by presence id (mine while I share onto a hall screen, else each holder's once subscribed). */

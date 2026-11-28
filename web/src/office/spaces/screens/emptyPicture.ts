@@ -1,22 +1,12 @@
 // What a space screen shows when it shows no space: a header ("Spaces", "Kept up to date by your
 // agents"), three faint page outlines (a chart, bars, a list), "No space on this screen" and how to
 // choose one. Laid out on a 1600 x 900 grid; the screen's picture draws it scaled (spaceCard.ts),
-// and near enough to read the same layout shows as live HTML (EmptyScreenHtml.tsx), from the same
-// numbers below. Also the colours every space screen's picture uses.
-
-import { brand } from "../../../shared/brand";
-import type { Theme } from "../../interior/themes";
+// from the numbers below.
 
 export const EMPTY_W = 1600;
 export const EMPTY_H = 900;
 
 export type EmptyColours = { background: string; panel: string; line: string; text: string; muted: string; accent: string };
-
-/** The studio screens' colours (StudioWallScreen.tsx), so the walls of a floor match. */
-export const EMPTY_COLOURS: Record<Theme, EmptyColours> = {
-  default: { background: "#151518", panel: "#202026", line: "#3a3a44", text: brand.white, muted: "#9a9aa8", accent: brand.purple },
-  halloween: { background: "#120f26", panel: "#1d1840", line: "#3a3266", text: "#f6f2ff", muted: "#a49cc8", accent: "#ff8a1f" },
-};
 
 export const EMPTY_TEXT = {
   title: "Spaces",

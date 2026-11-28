@@ -2,8 +2,7 @@ import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { AMENITY_KEY, amenityListed, parseAmenity, serializeAmenity } from "../amenity";
 import { createAmenityStore } from "../amenityStore";
-import { createThemeStore, type KeyValueStorage } from "../themeStore";
-import { parseTheme, THEME_KEY, type Theme } from "../themes";
+import type { KeyValueStorage } from "../storage";
 import { AMENITY_LEVEL } from "../specialFloors";
 
 // Feature: hq-ceo-office-dollhouse-amenity, Property 20: Stored settings round-trip, bad data never breaks them, and the URL is never persisted
@@ -31,15 +30,12 @@ function fakeStorage(init: Record<string, string> = {}, opts: { throwGet?: boole
   return fake;
 }
 
-const noApply = () => {};
-const theme = fc.constantFrom<Theme>("default", "halloween");
 const flags = fc.record({ throwGet: fc.boolean(), throwSet: fc.boolean() });
 
 describe("settings parsing", () => {
-  it("round-trips themes and the amenity setting", () => {
+  it("round-trips the amenity setting", () => {
     fc.assert(
-      fc.property(theme, fc.boolean(), (t, on) => {
-        expect(parseTheme(t)).toBe(t);
+      fc.property(fc.boolean(), (on) => {
         expect(parseAmenity(serializeAmenity(on))).toBe(on);
       }),
       { numRuns: 100 },
@@ -49,9 +45,7 @@ describe("settings parsing", () => {
   it("never throws on any value and returns null unless the value is valid", () => {
     fc.assert(
       fc.property(fc.anything(), (raw) => {
-        expect(() => parseTheme(raw)).not.toThrow();
         expect(() => parseAmenity(raw)).not.toThrow();
-        if (raw !== "default" && raw !== "halloween") expect(parseTheme(raw)).toBeNull();
         if (raw !== "on" && raw !== "off") expect(parseAmenity(raw)).toBeNull();
       }),
       { numRuns: 100 },
@@ -66,62 +60,6 @@ describe("settings parsing", () => {
       }),
       { numRuns: 100 },
     );
-  });
-});
-
-describe("theme store", () => {
-  it("never writes on creation, whatever the URL says, and keeps the last value set", () => {
-    fc.assert(
-      fc.property(fc.string({ maxLength: 30 }), flags, fc.array(theme, { maxLength: 8 }), (search, f, sets) => {
-        const storage = fakeStorage({}, f);
-        const store = createThemeStore({ storage, search: `theme=${search}&${search}`, apply: noApply });
-        expect(storage.writes).toHaveLength(0);
-        let last = store.get();
-        for (const t of sets) {
-          store.set(t);
-          last = t;
-          expect(store.get()).toBe(last);
-        }
-        if (!f.throwSet) expect(storage.writes).toHaveLength(sets.length);
-        expect(store.get()).toBe(last);
-      }),
-      { numRuns: 100 },
-    );
-  });
-
-  it("writes once per set call, even for an unchanged value, and emits only on change", () => {
-    const storage = fakeStorage();
-    const store = createThemeStore({ storage, search: "", apply: noApply });
-    let emitted = 0;
-    store.subscribe(() => emitted++);
-    store.set("halloween");
-    store.set("halloween");
-    store.set("default");
-    expect(storage.writes).toEqual([[THEME_KEY, "halloween"], [THEME_KEY, "halloween"], [THEME_KEY, "default"]]);
-    expect(emitted).toBe(2);
-  });
-
-  it("applies the theme before listeners run", () => {
-    const calls: string[] = [];
-    const store = createThemeStore({ storage: fakeStorage(), search: "", apply: (t) => calls.push(`apply:${t}`) });
-    store.subscribe(() => calls.push("emit"));
-    store.set("halloween");
-    expect(calls).toEqual(["apply:default", "apply:halloween", "emit"]);
-  });
-
-  it("does not persist the URL value, and prefers it to the stored one", () => {
-    const storage = fakeStorage({ [THEME_KEY]: "default" });
-    const store = createThemeStore({ storage, search: "?theme=halloween", apply: noApply });
-    expect(store.get()).toBe("halloween");
-    expect(storage.writes).toHaveLength(0);
-    expect(storage.data.get(THEME_KEY)).toBe("default");
-  });
-
-  it("starts from the stored value and survives a storage that throws", () => {
-    expect(createThemeStore({ storage: fakeStorage({ [THEME_KEY]: "halloween" }), search: "", apply: noApply }).get()).toBe("halloween");
-    expect(createThemeStore({ storage: fakeStorage({ [THEME_KEY]: "junk" }), search: "", apply: noApply }).get()).toBe("default");
-    expect(createThemeStore({ storage: fakeStorage({}, { throwGet: true }), search: "", apply: noApply }).get()).toBe("default");
-    expect(createThemeStore({ storage: null, search: "", apply: noApply }).get()).toBe("default");
   });
 });
 

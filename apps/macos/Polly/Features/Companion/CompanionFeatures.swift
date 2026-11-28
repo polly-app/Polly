@@ -6,6 +6,11 @@ struct CompanionContext {
     /// Sends a message to the overlay page (`window.polly.receive`).
     let send: ([String: Any]) -> Void
     let backend: BackendProcess?
+    /// The frame of the display the overlay sits on (AppKit coordinates), nil while it is hidden.
+    var displayFrame: () -> CGRect? = { nil }
+    /// The overlay takes every click on its display (true) or only its own parts' (false): on while
+    /// the user marks the screen, so a press-and-drag draws instead of reaching the app below.
+    var catchMouse: (Bool) -> Void = { _ in }
 }
 
 /// One feature of the companion's native side. Each lives in its own file and is filled by its own

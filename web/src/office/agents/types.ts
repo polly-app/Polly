@@ -2,6 +2,7 @@
 // React, Three.js or DOM. Field names are what the backend sends on the wire.
 
 import type { CallCardData } from "../calls/types";
+import type { SkillCardData } from "../skills/types";
 
 export type AgentRole = "chief" | "lead" | "member";
 export type AgentState = "idle" | "working" | "needs_you" | "stuck" | "offline";
@@ -76,10 +77,12 @@ export type ImageRef = { name: string; mime: string };
 /** A file the user attached in a chat; `id` names it for `GET …/files/{id}`. */
 export type FileRef = { id: string; name: string; mime: string; size: number };
 
-export type ChatMessage = { id: string; role: "user" | "agent"; text: string; streaming: boolean; ts: number; images?: ImageRef[]; files?: FileRef[] };
+/** `via: "voice"`: the voice passed it on (voice mode). */
+export type ChatMessage = { id: string; role: "user" | "agent"; text: string; streaming: boolean; ts: number; images?: ImageRef[]; files?: FileRef[]; via?: string };
 
 /** `card`: a table, chart, choice or form the agent put in the chat with the `polly-ui` tools. */
-export type ActivityKind = "tool" | "plan" | "thought" | "file" | "card";
+/** `call`: a voice call's start or end in the chat (voice mode). */
+export type ActivityKind = "tool" | "plan" | "thought" | "file" | "card" | "call";
 export type ActivityStatus = "pending" | "running" | "done" | "failed";
 export type Activity = {
   id: string;
@@ -105,7 +108,13 @@ export type Activity = {
   entries?: PlanItem[];
   /** A `card` step's card. */
   card?: Card | null;
+  /** A `call` entry: `title` is "started" or "ended"; the end one has the length and the lines. */
+  minutes?: number | null;
+  lines?: CallLine[];
 };
+
+/** One line of a voice call: what the boss said or what the voice said. */
+export type CallLine = { role: "you" | "agent"; text: string; ts: number };
 
 export type FileDiff = { path: string; old: string | null; new: string; truncated: boolean };
 export type PlanItem = { content: string; status: "pending" | "in_progress" | "completed" | string; priority: "high" | "medium" | "low" | string };
@@ -120,7 +129,9 @@ export type Card =
   /** A team the Chief of Staff proposes (teams/TeamProposalCard.tsx). */
   | { type: "team_proposal"; title: string; note: string; proposalId: string; status?: "pending" | "approved" | "declined"; teamId?: string | null; people?: { name: string; role: string; title: string }[] }
   /** A phone call an agent placed (calls/CallCard.tsx). */
-  | CallCardData;
+  | CallCardData
+  /** A skill an agent wrote (skills/SkillCard.tsx). */
+  | SkillCardData;
 
 export type FormField = { label: string; type: "text" | "longtext" | "number" | "select" | "toggle"; required: boolean; options?: string[]; default?: string | number | boolean };
 

@@ -88,7 +88,6 @@ MEDIA_STUDIO = DepartmentKind(
                 "core": "#ece4dc",
                 "booth": "#b07a5a",
             },
-            halloween={"accentLobby": "#3e1a4a", "accentMeeting": "#3e1a4a", "sofa": "#6a2a1e", "rug": "#2c1838"},
             furniture=InteriorFurniture(storage="bookcase", plant="tallPlant", rug="rugLarge"),
         ),
     ),
@@ -125,8 +124,10 @@ MEDIA_STUDIO = DepartmentKind(
         "render_motion",
     ],
     itemKind="poster",
-    # In every office from the start, in the faceted tower west of the HQ.
+    # In every office from the start, in the stepped tower east of the HQ, across the road from
+    # the helipad (the first home plot is its own: an office whose studio stands elsewhere moves
+    # it there when that tower is free).
     builtIn=True,
-    homePlots=["plot-tower-5", "plot-tower-6", "plot-tower-8", "plot-tower-4"],
+    homePlots=["plot-tower-11", "plot-tower-5", "plot-tower-6", "plot-tower-8", "plot-tower-4"],
     workKinds=["poster", "video", "clip"],
 )

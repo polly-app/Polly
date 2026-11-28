@@ -1,6 +1,6 @@
 // The furniture kit: every furniture type built from parts, grouped by the surface each part is
 // made of (oak, walnut, lacquer, metal, fabric, ... see surfaces.ts), one merged geometry per
-// surface with UVs in metres, cached per theme for the whole session (never disposed), plus the
+// surface with UVs in metres, cached for the whole session (never disposed), plus the
 // pure `buildInstanceGroups` that turns a layout into one instance list per type. Larger parts
 // get rounded edges, so the pieces catch the light like real furniture.
 //
@@ -17,7 +17,6 @@ import { cube, legs, paint, type Span } from "./kitParts";
 import { paletteFor, type Palette } from "./palette";
 import { triangleCount } from "./shellGeometry";
 import { boxUV, type Surface, surfaceOfRole, TINTED } from "./surfaces";
-import type { Theme } from "./themes";
 import type { FloorLayout, FurnitureType } from "./types";
 
 export { triangleCount };
@@ -90,7 +89,7 @@ const castor = (c: Color, x: number, z: number): BufferGeometry =>
 
 // --- The planning board ---------------------------------------------------------------------
 
-/** Sticky-note and marker colours (painted: they keep their colour in every theme). */
+/** Sticky-note and marker colours (painted: they keep their colour). */
 const NOTE = {
   yellow: new Color("#f3d55b"),
   pink: new Color("#f2a2b6"),
@@ -441,7 +440,6 @@ const BUILDERS: Record<FurnitureType, Builder> = {
 export type KitPart = { surface: Surface; geometry: BufferGeometry };
 
 export type Kit = {
-  theme: Theme;
   /** The parts of each type, one per surface it uses. */
   parts: Record<FurnitureType, KitPart[]>;
   /** All the parts of each type merged into one (for measuring; not drawn). */
@@ -452,8 +450,8 @@ const kits = new Map<string, Kit>();
 
 const WHITE = { r: 1, g: 1, b: 1 } as Color;
 
-function buildKit(theme: Theme): Kit {
-  const palette = paletteFor(theme);
+function buildKit(): Kit {
+  const palette = paletteFor();
   const surfaceOf = surfaceOfRole(palette);
   const parts = {} as Record<FurnitureType, KitPart[]>;
   const geometries = {} as Record<FurnitureType, BufferGeometry>;
@@ -483,19 +481,19 @@ function buildKit(theme: Theme): Kit {
     if (!all) throw new Error(`furnitureKit: could not merge the parts of ${type}`);
     geometries[type] = all;
   }
-  return { theme, parts, geometries };
+  return { parts, geometries };
 }
 
 /**
- * The kit of a theme, built from `paletteFor(theme)` on first use and kept for the session. At
- * most one kit per theme exists, so a theme change never grows the cache past two kits.
+ * The kit, built from `paletteFor()` on first use and kept for the session (one per building
+ * look).
  */
-export function kitFor(theme: Theme): Kit {
+export function kitFor(): Kit {
   // Keyed by the look too: a department's colours are baked into its kit's vertex colours.
-  const key = lookKey(theme);
+  const key = lookKey();
   let kit = kits.get(key);
   if (!kit) {
-    kit = buildKit(theme);
+    kit = buildKit();
     kits.set(key, kit);
   }
   return kit;

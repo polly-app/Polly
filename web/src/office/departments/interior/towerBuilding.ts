@@ -1,5 +1,5 @@
 // The interior's building for a department's tower: its plot's lot, the department's name and its
-// kind's look (`look.interior` in the config: colours over the theme, furniture choices). Pure. The
+// kind's look (`look.interior` in the config: colours over the palette, furniture choices). Pure. The
 // same department in the same tower with the same look gives the same object, so moving the interior
 // into it twice is one move.
 
@@ -33,11 +33,10 @@ export function interiorLook(kind: Pick<DepartmentKind, "id" | "look">): Interio
     if (want && (ALLOWED[slot] as readonly string[]).includes(want)) (furniture as Record<string, string>)[slot] = want;
   }
   const palette = colours(spec.palette);
-  const halloween = colours(spec.halloween);
   // The key names the look in every cache: the kind and what it sets, so a changed config is a new look.
   const wall = kind.look.wall === "designs" ? "designs" : "media";
-  const key = `${kind.id}:${JSON.stringify([palette, halloween, furniture, wall])}`;
-  return { key, palette, halloween, furniture, wall };
+  const key = `${kind.id}:${JSON.stringify([palette, furniture, wall])}`;
+  return { key, palette, furniture, wall };
 }
 
 const cache = new Map<string, Building | null>();

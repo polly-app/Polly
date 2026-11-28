@@ -1,6 +1,6 @@
 // Warms the furniture and decor models before any ride needs them: a few seconds after load (once
 // the city is up) it loads every model through the same loader cache the floors use, prepares its
-// parts for the theme (prepareModel caches them, so a floor that mounts later only places
+// parts (prepareModel caches them, so a floor that mounts later only places
 // instances), compiles their programs as the floors draw them (instanced) with the scene's lights,
 // and uploads their textures in slices.
 //
@@ -20,8 +20,6 @@ import { layoutFor } from "./layouts";
 import { DECOR_SPECS, MODEL_SPECS, modelUrl, prepareModel, type ModelSpec } from "./modelKit";
 import { AMENITY_LEVEL, CEO_LEVEL, isSpecialLevel, MEETING_LEVEL } from "./specialFloors";
 import { screenMaterial } from "./screens";
-import type { Theme } from "./themes";
-import { useTheme } from "./themeStore";
 
 /** After the interior prewarm (4 s), so the two do not compete. */
 const DELAY_MS = 7000;
@@ -36,7 +34,7 @@ const ENTRIES: Entry[] = [
   ...Object.entries(DECOR_SPECS).map(([name, spec]) => ({ key: `decor:${name}`, spec })),
 ];
 
-function Warm({ theme }: { theme: Theme }) {
+function Warm() {
   const gl = useThree((s) => s.gl);
   const scene = useThree((s) => s.scene);
   const camera = useThree((s) => s.camera);
@@ -68,8 +66,8 @@ function Warm({ theme }: { theme: Theme }) {
         if (ac.signal.aborted) return;
         const gltf = gltfs[urls.indexOf(optimizedUrl(modelUrl(e.spec.file)))];
         try {
-          for (const p of prepareModel(e.key, e.spec, theme, gltf.scene)) {
-            const mesh = new InstancedMesh(p.geometry, p.screen ? screenMaterial(0, theme) : p.material, 1);
+          for (const p of prepareModel(e.key, e.spec, gltf.scene)) {
+            const mesh = new InstancedMesh(p.geometry, p.screen ? screenMaterial(0) : p.material, 1);
             mesh.setMatrixAt(0, identity);
             mesh.castShadow = mesh.receiveShadow = true;
             group.add(mesh);
@@ -87,7 +85,7 @@ function Warm({ theme }: { theme: Theme }) {
       // The instance buffers only; geometry and materials are the shared prepared parts.
       for (const m of group.children) (m as InstancedMesh).dispose();
     };
-  }, [gl, scene, camera, gltfs, urls, theme]);
+  }, [gl, scene, camera, gltfs, urls]);
   return null;
 }
 
@@ -106,7 +104,6 @@ class Boundary extends Component<{ children: ReactNode }, { failed: boolean }> {
 }
 
 export function ModelPrewarm() {
-  const theme = useTheme();
   const [go, setGo] = useState(false);
   useEffect(() => {
     const timer = setTimeout(() => setGo(true), DELAY_MS);
@@ -116,7 +113,7 @@ export function ModelPrewarm() {
   return (
     <Boundary>
       <Suspense fallback={null}>
-        <Warm theme={theme} />
+        <Warm />
       </Suspense>
     </Boundary>
   );

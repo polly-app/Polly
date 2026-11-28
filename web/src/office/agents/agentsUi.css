@@ -1,6 +1,6 @@
 /* The flat screens of the agents feature: Staff button and panel, and the desk tablet's chat.
    Sticker + Puffy: the layer root also has `pf`, so it reads the --pf-* tokens from
-   office/ui/puffy.css, and its data-theme="halloween" swaps them for the night set. */
+   office/ui/puffy.css. */
 .agents-layer {
   --ag-accent: var(--pf-accent);
   --ag-surface: var(--pf-sky-lilac);

@@ -239,3 +239,80 @@ def test_the_voice_socket_refuses_a_meeting_without_its_agent(server: str, monke
     with connect(server.replace("http", "ws") + f"/voice?token={TOKEN}&mode=meeting&meetingId={mid}") as ws:
         assert json.loads(ws.recv(timeout=3))["code"] == "no_agent"
     httpx.post(f"{server}/meetings/{mid}/end", headers=AUTH)
+
+
+def test_opening_the_live_session_tries_again_after_a_timed_out_handshake(monkeypatch):
+    """A handshake that timed out is tried again (twice, short pauses), and the page hears `connecting`."""
+    import contextlib
+
+    from polly_backend.chief import voice as voice_mod
+
+    monkeypatch.setattr(voice_mod.asyncio, "sleep", _no_sleep)
+    tries = {"n": 0}
+
+    @contextlib.asynccontextmanager
+    async def flaky(agent):
+        tries["n"] += 1
+        if tries["n"] < 3:
+            raise TimeoutError("timed out during opening handshake")
+        yield object()
+
+    sent: list[dict] = []
+
+    async def send_json(m):
+        sent.append(m)
+
+    async def send_bytes(b):
+        return None
+
+    interp = voice_mod.Interpreter.__new__(voice_mod.Interpreter)
+    interp.connect = flaky
+    interp.agent = None
+    interp.send_json = send_json
+    interp._state = ""
+
+    async def go():
+        async with contextlib.AsyncExitStack() as stack:
+            return await interp._open_live(stack)
+
+    import asyncio
+
+    assert asyncio.run(go()) is not None
+    assert tries["n"] == 3
+    assert {"type": "voice.state", "state": "connecting"} in sent
+
+
+def test_opening_the_live_session_gives_up_after_three_tries(monkeypatch):
+    import asyncio
+    import contextlib
+
+    import pytest
+
+    from polly_backend.chief import voice as voice_mod
+
+    monkeypatch.setattr(voice_mod.asyncio, "sleep", _no_sleep)
+
+    @contextlib.asynccontextmanager
+    async def down(agent):
+        raise TimeoutError("timed out during opening handshake")
+        yield  # pragma: no cover
+
+    async def send_json(m):
+        return None
+
+    interp = voice_mod.Interpreter.__new__(voice_mod.Interpreter)
+    interp.connect = down
+    interp.agent = None
+    interp.send_json = send_json
+    interp._state = ""
+
+    async def go():
+        async with contextlib.AsyncExitStack() as stack:
+            await interp._open_live(stack)
+
+    with pytest.raises(TimeoutError):
+        asyncio.run(go())
+
+
+async def _no_sleep(_s):
+    return None

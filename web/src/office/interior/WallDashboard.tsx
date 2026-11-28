@@ -12,7 +12,6 @@ import { useHub } from "../hub/hubStore";
 import { activityLog } from "./activityLog";
 import { type Dashboard, dashboardModel } from "./dashboardModel";
 import { agentLevel, useDeskState } from "./deskStore";
-import type { Theme } from "./themes";
 import { DASH_LOOK, type DashLook, SCREEN_HEIGHT, SCREEN_WIDTH } from "./wallScreenCanvas";
 import "./wallDashboard.css";
 
@@ -214,7 +213,7 @@ function Team({ d }: { d: Dashboard }) {
   );
 }
 
-export function WallDashboard({ theme }: { theme: Theme }) {
+export function WallDashboard() {
   const { data } = useHub();
   const depts = useDepartments();
   const desks = useDeskState();
@@ -225,7 +224,7 @@ export function WallDashboard({ theme }: { theme: Theme }) {
   const byId = new Map(data.agents.map((a) => [a.id, a]));
   const working = d.counts.working;
   return (
-    <div className="wsd" style={{ ...vars(DASH_LOOK[theme]), width: SCREEN_WIDTH, height: SCREEN_HEIGHT }}>
+    <div className="wsd" style={{ ...vars(DASH_LOOK), width: SCREEN_WIDTH, height: SCREEN_HEIGHT }}>
       <header className="wsd-head">
         <div>
           <p className="wsd-greet">{d.greeting}</p>

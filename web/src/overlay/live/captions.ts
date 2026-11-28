@@ -2,7 +2,7 @@
 // Pure: events from `/companion/live` in, a new state out.
 
 export type LiveEvent =
-  | { type: "companion.live.state"; state: "listening" | "thinking" | "speaking" }
+  | { type: "companion.live.state"; state: "listening" | "thinking" | "speaking" | "working" | "idle" }
   | { type: "companion.live.transcript"; role: "user" | "voice"; text: string }
   | { type: "companion.live.step"; text: string }
   | { type: "companion.live.interrupted" }

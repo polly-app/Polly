@@ -85,6 +85,11 @@ def mount(
     # `POLLY_VOICE_FAKE=1` swaps Gemini for a stand-in, to run the voice path without a key.
     fake_voice = os.environ.get("POLLY_VOICE_FAKE") == "1"
     voice.mount(app, service, token, fake_live.connect if fake_voice else None)
+    if not fake_voice:
+        # The live SDK is imported in the background now, not on the first Talk (voice-mode).
+        from .call import warm
+
+        warm.start()
     chief = ensure_chief(service, _chief_harness())
     ensure_starting_staff(manager, _chief_harness())
     if chief_needs_new_instructions(chief.instructions):

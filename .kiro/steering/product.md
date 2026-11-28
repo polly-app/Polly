@@ -30,7 +30,7 @@ Every outside service has a stand-in for testing with no key: `POLLY_VOICE_FAKE`
 ## Look
 
 - UI style is Sticker + Puffy. See `#design` (`.kiro/steering/design.md`).
-- Two themes exist in code: `default` and `halloween` (`web/src/office/interior/themes.ts`, `?theme=`). The owner said to set Halloween aside for now. Keep new visuals working in both, but do not spend effort polishing Halloween unless asked.
+- One theme in code: the light default. Seasonal looks (Halloween, Christmas) are planned for the CEO office only.
 
 ## Planned, not built
 

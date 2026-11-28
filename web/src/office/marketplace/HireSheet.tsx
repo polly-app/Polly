@@ -5,7 +5,8 @@
 // agent is hired as the template sets it up (every app, its schedules, its look) and the user
 // changes any of it on the profile afterwards. After hiring, the sheet says what is left (apps to
 // connect) and opens the chat or the profile. Every agent runs on the office's one harness, so the
-// sheet does not mention it.
+// sheet does not mention it. An agent shared with a link (`shared`) shows here too, with its own
+// instructions and skills, a word on where it came from, and "Add" in place of "Hire".
 
 import { createPortal } from "react-dom";
 import { useState } from "react";
@@ -19,7 +20,15 @@ import { plural, scheduleLine } from "./marketState";
 import type { Catalog, Hired, Template } from "./types";
 import { useApps } from "./useMarket";
 
-type Props = { template: Template; catalog: Catalog; onClose: () => void };
+/** An agent from a share link: what it brings beyond a template, and how it is added. */
+export type SharedHire = {
+  instructions: string;
+  skills: { name: string; description: string; files: number; taken: boolean }[];
+  droppedSchedules: number;
+  add: () => Promise<Hired & { skills?: string[] }>;
+};
+
+type Props = { template: Template; catalog: Catalog; onClose: () => void; shared?: SharedHire };
 
 const LEVEL: Record<string, string> = { read: "Reads", write: "Reads and writes" };
 
@@ -37,11 +46,12 @@ const YES = "M3.5 8.5l3 3 6-7";
 const NO = "M4.5 4.5l7 7M11.5 4.5l-7 7";
 const CLOCK = "M8 2.5a5.5 5.5 0 1 0 0 11a5.5 5.5 0 1 0 0-11M8 5v3.2l2.1 1.3";
 
-export function HireSheet({ template: t, catalog, onClose }: Props) {
+export function HireSheet({ template: t, catalog, onClose, shared }: Props) {
   const apps = useApps();
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState("");
-  const [done, setDone] = useState<Hired | null>(null);
+  const [done, setDone] = useState<(Hired & { skills?: string[] }) | null>(null);
+  const [showAll, setShowAll] = useState(false);
   useEscape(onClose);
 
   const appName = (slug: string) => apps[slug]?.name ?? catalog.apps?.find((a) => a.slug === slug)?.name ?? slug;
@@ -55,7 +65,7 @@ export function HireSheet({ template: t, catalog, onClose }: Props) {
     try {
       // The template as it is: every app it lists, its schedules (the ones it marks off start
       // paused), its name and look.
-      setDone(await hubStore.request<Hired>("POST", `/marketplace/${t.id}/hire`, {}));
+      setDone(shared ? await shared.add() : await hubStore.request<Hired>("POST", `/marketplace/${t.id}/hire`, {}));
     } catch (e) {
       setProblem(e instanceof Error ? e.message : "The hire did not go through.");
     } finally {
@@ -63,7 +73,8 @@ export function HireSheet({ template: t, catalog, onClose }: Props) {
     }
   };
 
-  const hasSide = t.apps.length > 0 || t.schedules.length > 0 || p.helpers.length > 0 || !!p.askUser;
+  const hasSide = t.apps.length > 0 || t.schedules.length > 0 || p.helpers.length > 0 || !!p.askUser || (shared?.skills.length ?? 0) > 0;
+  const longInstructions = (shared?.instructions.split("\n").length ?? 0) > 12;
 
   const screen = typeof document === "undefined" ? null : document.querySelector(".hub-screen");
   const sheet = (
@@ -92,27 +103,54 @@ export function HireSheet({ template: t, catalog, onClose }: Props) {
             </div>
             {!done && (
               <button type="button" className="mk-btn is-go mk-hire-go" tabIndex={-1} disabled={busy} onClick={() => void hire()}>
-                {busy ? "Hiring…" : `Hire ${t.name}`}
+                {busy ? (shared ? "Adding…" : "Hiring…") : shared ? `Add ${t.name}` : `Hire ${t.name}`}
               </button>
             )}
           </div>
-          <p className="mk-hire-summary">{p.summary}</p>
+          {p.summary && <p className="mk-hire-summary">{p.summary}</p>}
         </header>
 
         {done ? (
           <Hired hired={done} template={t} appName={appName} onClose={onClose} />
         ) : (
           <div className="mk-sheet-scroll">
+            {shared && (
+              <p className="mk-shared-note" role="note">
+                <svg viewBox="0 0 16 16" width="15" height="15" aria-hidden>
+                  <path d="M8 1.8 2.8 3.9v4c0 3 2.2 5.3 5.2 6.3 3-1 5.2-3.3 5.2-6.3v-4zM8 5.5v3M8 10.6v.1" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+                </svg>
+                <span>
+                  <b>Shared with a link.</b> Polly has not checked {t.name}, so read what it does first. Its schedules start paused, and it never uses your browser or desktop unless you turn that
+                  on.
+                </span>
+              </p>
+            )}
             <div className="mk-cols" data-side={hasSide || undefined}>
               <div className="mk-main">
-                <section className="mk-block">
-                  <h3>How {t.name} works</h3>
-                  <ol className="mk-steps">
-                    {p.howItWorks.map((step) => (
-                      <li key={step}>{step}</li>
-                    ))}
-                  </ol>
-                </section>
+                {p.howItWorks.length > 0 && (
+                  <section className="mk-block">
+                    <h3>How {t.name} works</h3>
+                    <ol className="mk-steps">
+                      {p.howItWorks.map((step) => (
+                        <li key={step}>{step}</li>
+                      ))}
+                    </ol>
+                  </section>
+                )}
+
+                {shared && shared.instructions.trim() && (
+                  <section className="mk-block">
+                    <h3>Instructions</h3>
+                    <pre className="mk-instructions" data-clipped={(longInstructions && !showAll) || undefined}>
+                      {shared.instructions}
+                    </pre>
+                    {longInstructions && (
+                      <button type="button" className="mk-link" tabIndex={-1} onClick={() => setShowAll((v) => !v)}>
+                        {showAll ? "Show less" : "Show all"}
+                      </button>
+                    )}
+                  </section>
+                )}
 
                 {(p.always.length > 0 || p.never.length > 0) && (
                   <section className="mk-block">
@@ -204,6 +242,21 @@ export function HireSheet({ template: t, catalog, onClose }: Props) {
                     </section>
                   )}
 
+                  {shared && shared.skills.length > 0 && (
+                    <section className="mk-panel">
+                      <h4>Skills</h4>
+                      <ul className="mk-side-helpers">
+                        {shared.skills.map((s) => (
+                          <li key={s.name}>
+                            <b className="mk-skill-name">{s.name}</b>
+                            <span>{s.description}</span>
+                            {s.taken && <small className="mk-skill-taken">A skill with this name is already in your office</small>}
+                          </li>
+                        ))}
+                      </ul>
+                    </section>
+                  )}
+
                   {(p.helpers.length > 0 || p.askUser) && (
                     <section className="mk-panel">
                       <h4>Works with</h4>
@@ -229,7 +282,9 @@ export function HireSheet({ template: t, catalog, onClose }: Props) {
 
             <p className="mk-after">
               {t.wantsFolder ? `Choose ${t.name}'s code folder from the chat's Setup after hiring. ` : ""}
-              The name, look, apps and schedules can all be changed on {t.name}'s profile after hiring.
+              {shared
+                ? `${t.name} uses your own apps and harness; whoever shared it sees nothing of yours. The name, look, instructions, apps, schedules and skills can all be changed on its profile after adding it.${shared.droppedSchedules > 0 ? ` ${plural(shared.droppedSchedules, "schedule")} this Polly cannot read ${shared.droppedSchedules === 1 ? "was" : "were"} left out.` : ""}`
+                : `The name, look, apps and schedules can all be changed on ${t.name}'s profile after hiring.`}
             </p>
           </div>
         )}
@@ -245,7 +300,7 @@ export function HireSheet({ template: t, catalog, onClose }: Props) {
   return screen ? createPortal(sheet, screen) : sheet;
 }
 
-function Hired({ hired, template: t, appName, onClose }: { hired: Hired; template: Template; appName: (slug: string) => string; onClose: () => void }) {
+function Hired({ hired, template: t, appName, onClose }: { hired: Hired & { skills?: string[] }; template: Template; appName: (slug: string) => string; onClose: () => void }) {
   const a = hired.agent;
   const go = (fn: () => void) => {
     onClose();
@@ -262,6 +317,8 @@ function Hired({ hired, template: t, appName, onClose }: { hired: Hired; templat
       <p>
         {a.name} is at a desk{t.studio ? ` in the ${t.where.replace("Works in the ", "")}` : " in the HQ"}
         {hired.schedules > 0 ? `, with ${plural(hired.schedules, "schedule")} on` : ""}.
+        {hired.skills && hired.skills.length > 0 ? ` It came with ${plural(hired.skills.length, "skill")}: ${hired.skills.join(", ")}.` : ""}
+        {t.schedules.length > 0 && hired.schedules === 0 && t.where === "Shared with a link" ? " Its schedules are paused; switch them on from its profile." : ""}
       </p>
       {hired.toLink.length > 0 && (
         <div className="mk-done-apps">

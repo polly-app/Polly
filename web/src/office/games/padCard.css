@@ -1,0 +1,33 @@
+/* The phone pad card (padCard.tsx): the open button, the steps beside the QR, quiet lines.
+   Tokens only (--pf-*). */
+
+.pc-open {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+.pc-open svg {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.4;
+  stroke-linecap: round;
+}
+.pc-quiet {
+  display: block;
+  margin-top: 6px;
+  color: var(--pf-muted);
+  font-size: 12px;
+  line-height: 1.4;
+}
+.pc-steps {
+  margin: 0;
+  padding-left: 18px;
+  font-size: 12.5px;
+  line-height: 1.45;
+}
+.pc-steps li + li {
+  margin-top: 2px;
+}

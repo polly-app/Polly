@@ -13,7 +13,6 @@ import { floorY } from "./dimensions";
 import { isHq } from "./building";
 import { clearHeight } from "./shell";
 import { shellMaterial } from "./shellMaterials";
-import type { Theme } from "./themes";
 import type { FloorLayout } from "./types";
 
 /** The ring: half its length and width (an oval over a 2.4 x 1.2 m table), tube, height of its underside. */
@@ -94,14 +93,14 @@ export function ringPendantGeometry(layout: FloorLayout): Parts {
   return out;
 }
 
-export function RingPendants({ layout, theme, dollhouse }: { layout: FloorLayout; theme: Theme; dollhouse: boolean }) {
+export function RingPendants({ layout, dollhouse }: { layout: FloorLayout; dollhouse: boolean }) {
   const { body, glow } = useMemo(() => ringPendantGeometry(layout), [layout]);
   const y = floorY(layout.level, 0);
   if (!body && !glow) return null;
   return (
     <group visible={!dollhouse} position={[0, y, 0]}>
-      {body && <mesh geometry={body} material={shellMaterial(theme, "dark")} />}
-      {glow && <mesh geometry={glow} material={shellMaterial(theme, "glow")} />}
+      {body && <mesh geometry={body} material={shellMaterial("dark")} />}
+      {glow && <mesh geometry={glow} material={shellMaterial("glow")} />}
     </group>
   );
 }

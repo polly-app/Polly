@@ -2,7 +2,7 @@
 // zooming into the tablet first (TabletZoom.tsx). Its screen shows the agent's name and state.
 //
 // One GLB (`tablet.glb`, made by web/scripts/agents/convert_tablet.py), shared geometry, a few
-// shared materials per theme and one small canvas texture per agent for the screen.
+// shared materials and one small canvas texture per agent for the screen.
 
 import { useFrame, useLoader } from "@react-three/fiber";
 import { useEffect, useMemo, useRef } from "react";
@@ -16,8 +16,6 @@ import { floorY } from "../interior/dimensions";
 import { floatCopy, modelUrl } from "../interior/modelKit";
 import { paletteFor } from "../interior/palette";
 import { type AgentSpec, useRoster } from "../interior/roster";
-import { useTheme } from "../interior/themeStore";
-import type { Theme } from "../interior/themes";
 import type { FloorLayout } from "../interior/types";
 import { DESK_TOP_Y, tabletPlace } from "./deskTabletPlace";
 import { STATE_LABEL } from "./labels";
@@ -44,10 +42,10 @@ function useTabletParts(): Part[] {
   }, [gltf]);
 }
 
-function shellMaterials(theme: Theme): Record<string, Material> {
-  const p = paletteFor(theme);
+function shellMaterials(): Record<string, Material> {
+  const p = paletteFor();
   return {
-    Body: new MeshStandardMaterial({ color: p.metal.clone().lerp(p.screenText, theme === "halloween" ? 0.12 : 0.45), metalness: 0.25, roughness: 0.42 }),
+    Body: new MeshStandardMaterial({ color: p.metal.clone().lerp(p.screenText, 0.45), metalness: 0.25, roughness: 0.42 }),
     Bezel: new MeshStandardMaterial({ color: p.monitor, metalness: 0, roughness: 0.25 }),
     Stand: new MeshStandardMaterial({ color: p.metal, metalness: 0.2, roughness: 0.5 }),
   };
@@ -62,8 +60,8 @@ const STATE_COLOR: Record<AgentState, string> = {
 };
 
 /** What the tablet's screen shows: the agent, its state and its task. */
-function drawScreen(canvas: HTMLCanvasElement, agent: AgentSpec, theme: Theme): void {
-  const p = paletteFor(theme);
+function drawScreen(canvas: HTMLCanvasElement, agent: AgentSpec): void {
+  const p = paletteFor();
   const c = canvas.getContext("2d")!;
   const w = canvas.width;
   const h = canvas.height;
@@ -96,7 +94,7 @@ function drawScreen(canvas: HTMLCanvasElement, agent: AgentSpec, theme: Theme): 
   c.fillText("Open chat", 62, h - 88);
 }
 
-function DeskTablet({ agent, parts, shell, theme, position, yaw }: { agent: AgentSpec; parts: Part[]; shell: Record<string, Material>; theme: Theme; position: [number, number, number]; yaw: number }) {
+function DeskTablet({ agent, parts, shell, position, yaw }: { agent: AgentSpec; parts: Part[]; shell: Record<string, Material>; position: [number, number, number]; yaw: number }) {
   const group = useRef<Group>(null);
   const screen = useMemo(() => {
     const canvas = document.createElement("canvas");
@@ -109,9 +107,9 @@ function DeskTablet({ agent, parts, shell, theme, position, yaw }: { agent: Agen
     return { canvas, texture, material: new MeshBasicMaterial({ map: texture, toneMapped: false }) };
   }, []);
   useEffect(() => {
-    drawScreen(screen.canvas, agent, theme);
+    drawScreen(screen.canvas, agent);
     screen.texture.needsUpdate = true;
-  }, [screen, agent, theme]);
+  }, [screen, agent]);
   useEffect(
     () => () => {
       screen.texture.dispose();
@@ -154,9 +152,8 @@ const world = new Vector3();
 export function DeskTablets({ layout, shown }: { layout: FloorLayout; shown: boolean }) {
   const roster = useRoster();
   const desks = useDeskState();
-  const theme = useTheme();
   const parts = useTabletParts();
-  const shell = useMemo(() => shellMaterials(theme), [theme]);
+  const shell = useMemo(() => shellMaterials(), []);
   useEffect(() => () => Object.values(shell).forEach((m) => m.dispose()), [shell]);
   const y = floorY(layout.level, 0) + DESK_TOP_Y;
 
@@ -199,7 +196,7 @@ export function DeskTablets({ layout, shown }: { layout: FloorLayout; shown: boo
   return (
     <group>
       {placed.map((p) => (
-        <DeskTablet key={p.agent.id} agent={p.agent} parts={parts} shell={shell} theme={theme} position={p.position} yaw={p.yaw} />
+        <DeskTablet key={p.agent.id} agent={p.agent} parts={parts} shell={shell} position={p.position} yaw={p.yaw} />
       ))}
     </group>
   );

@@ -28,6 +28,7 @@ import {
   MAX_SEATS,
   PAD_CODE_MS,
   type PadServerMessage,
+  type PadView,
   type PeerState,
   type Seat,
   type Station,
@@ -36,7 +37,7 @@ import {
   type StationView,
   type Stroke,
 } from "@polly/net";
-import { bowling, chess, corner, darts, draw, seatOwner } from "@polly/games";
+import { bowling, chess, corner, darts, draw, padViewFor, padWantsEvent, seatOwner } from "@polly/games";
 
 type Phase = StationView["phase"];
 type AnyState = chess.State | darts.State | bowling.State | draw.State;
@@ -352,6 +353,7 @@ export class OfficeGames {
         } else if (ev.k === "clear") this.strokes = [];
         else if (ev.k === "undo") this.strokes = draw.undoStrokes(this.strokes);
       }
+      this.padEvent(st, ev as GameEvent & { to?: string[] });
       const to = (ev as draw.Event).to;
       if (to) {
         const { to: _drop, ...rest } = ev as draw.Event;
@@ -652,55 +654,22 @@ export class OfficeGames {
     if (n) this.padRefresh();
   }
 
-  /** What the owner's pad shows now. */
-  padView(owner: string): Extract<PadServerMessage, { t: "pad-view" }> {
-    const people = this.hooks.people();
-    const ownerHere = people.some((p) => p.id === owner);
-    const order: Phase[] = ["playing", "lobby", "over"];
-    let st: Station | null = null;
-    for (const ph of order) {
-      st = STATIONS.find((x) => this.stations.get(x)!.phase === ph && this.stations.get(x)!.seats.some((s) => seatOwner(s) === owner)) ?? null;
-      if (st) break;
+  /** What the owner's pad shows now (the shared builder, as the page's own host uses). */
+  padView(owner: string): PadView {
+    const ownerHere = this.hooks.people().some((p) => p.id === owner);
+    return padViewFor(owner, (st) => this.stations.get(st), ownerHere);
+  }
+
+  /** A game's event to the pads of everyone seated at its station (a roll to replay, a dart). */
+  private padEvent(st: Station, ev: GameEvent & { to?: string[] }) {
+    if (st !== "darts" && st !== "bowling" && st !== "draw") return;
+    if (!this.pads.size) return;
+    const seated = new Set(this.stations.get(st)!.seats.map(seatOwner));
+    for (const owner of this.pads.keys()) {
+      if (!seated.has(owner) || !padWantsEvent(st, ev, owner)) continue;
+      const { to: _to, ...rest } = ev;
+      this.hooks.padSend(owner, { t: "pad-event", st, ev: rest as GameEvent });
     }
-    const idle = { t: "pad-view" as const, mode: "idle" as const, line: "Join a game in the Game Room", myTurn: false, ownerHere };
-    if (!st) return idle;
-    const l = this.stations.get(st)!;
-    const kind = kindOf(st);
-    if (kind === "chess") return { ...idle, line: `Chess: ${l.seats[0]?.name ?? "?"} vs ${l.seats[1]?.name ?? "?"}`, sub: "Chess is played on the Mac" };
-    const seat = l.seats.findIndex((x) => x.kind === "person" && x.id === owner);
-    const waiting = l.phase === "lobby" ? `Waiting for the game to start (${l.seats.length} in)` : undefined;
-    if (kind === "darts") {
-      const s = l.state as darts.State | null;
-      const line = s ? l.seats.map((x, i) => `${x.name} ${s.scores[i] ?? ""}`).join("  ·  ") : "Darts 301";
-      const myTurn = l.phase === "playing" && !!s && s.turn === seat && s.winner === null;
-      const sub = waiting ?? (s?.winner !== null && s ? `${l.seats[s.winner]?.name ?? "Someone"} wins` : myTurn ? `Your throw, dart ${(s?.darts.length ?? 0) + 1} of 3` : `${l.seats[s?.turn ?? 0]?.name ?? ""} is throwing`);
-      return { t: "pad-view", mode: "darts", line, myTurn, ownerHere, sub };
-    }
-    if (kind === "bowling") {
-      const s = l.state as bowling.State | null;
-      const total = s ? bowling.totals(s)[seat] ?? 0 : 0;
-      const line = s ? `Frame ${s.frame + 1} of ${s.frames}  ·  ${total}` : `Bowling, ${l.opts.frames ?? 10} frames`;
-      const myTurn = l.phase === "playing" && !!s && s.turn === seat && !s.done;
-      const sub = waiting ?? (s?.done ? `Final score ${total}` : myTurn ? `Your ball ${s?.ball ?? 1}` : `${l.seats[s?.turn ?? 0]?.name ?? ""} is bowling`);
-      return { t: "pad-view", mode: "bowling", line, myTurn, ownerHere, sub };
-    }
-    const s = l.state as draw.State | null;
-    if (!s) return { t: "pad-view", mode: "draw", line: "Draw & guess", myTurn: false, ownerHere, sub: waiting };
-    const mine = s.drawer === owner;
-    const myTurn = l.phase === "playing" && mine && s.phase === "drawing";
-    const line = `Round ${s.round} of ${s.rounds}  ·  ${s.scores[owner] ?? 0} points`;
-    const drawerName = s.names[s.drawer] ?? "Someone";
-    const sub =
-      s.phase === "over"
-        ? "Game over"
-        : mine && s.phase === "choosing"
-          ? "Pick your word on the Mac"
-          : myTurn
-            ? `Draw: ${s.word}`
-            : s.phase === "reveal"
-              ? `The word was ${s.word}`
-              : `${drawerName} is drawing`;
-    return { t: "pad-view", mode: "draw", line, myTurn, ownerHere, sub };
   }
 
   private padRefresh() {
@@ -709,7 +678,7 @@ export class OfficeGames {
       const raw = JSON.stringify(v);
       if (this.lastPadView.get(owner) === raw) continue;
       this.lastPadView.set(owner, raw);
-      this.hooks.padSend(owner, v);
+      this.hooks.padSend(owner, { ...v, at: Date.now() });
     }
   }
 

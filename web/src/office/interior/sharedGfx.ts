@@ -6,7 +6,6 @@ import { lookKey } from "./building";
 import { BoxGeometry, CylinderGeometry, MeshBasicMaterial, MeshStandardMaterial, Shape, ShapeGeometry, SphereGeometry } from "three";
 import { GLASS_DIAG, GLASS_HALF, WALL_INSET } from "./dimensions";
 import { Palette, paletteFor, type SurfaceRole } from "./palette";
-import type { Theme } from "./themes";
 
 /** Unit box centred on the origin: scale it to size. */
 export const UNIT_BOX = new BoxGeometry(1, 1, 1);
@@ -52,15 +51,14 @@ export function roleMaterial(role: SurfaceRole): MeshStandardMaterial {
 const themed = new Map<string, MeshStandardMaterial>();
 
 /**
- * The shared material for a palette role in a given theme, created on first use from
- * `paletteFor(theme)`. At most one per (theme, role): a theme change never grows the cache past
- * two themes' worth.
+ * The shared material for a palette role, created on first use from `paletteFor()`. One per
+ * role (and building look).
  */
-export function themedMaterial(theme: Theme, role: SurfaceRole): MeshStandardMaterial {
-  const key = `${lookKey(theme)}:${role}`;
+export function themedMaterial(role: SurfaceRole): MeshStandardMaterial {
+  const key = `${lookKey()}:${role}`;
   let m = themed.get(key);
   if (!m) {
-    m = new MeshStandardMaterial({ color: paletteFor(theme)[role], roughness: 0.85, metalness: 0 });
+    m = new MeshStandardMaterial({ color: paletteFor()[role], roughness: 0.85, metalness: 0 });
     themed.set(key, m);
   }
   return m;
@@ -69,14 +67,14 @@ export function themedMaterial(theme: Theme, role: SurfaceRole): MeshStandardMat
 const glowing = new Map<string, MeshBasicMaterial>();
 
 /**
- * An unlit material for a palette role in a theme: light panels and screens, which should look
- * like they glow whatever the lighting. One per (theme, role), kept for the session.
+ * An unlit material for a palette role: light panels and screens, which should look
+ * like they glow whatever the lighting. One per (role), kept for the session.
  */
-export function glowMaterial(theme: Theme, role: SurfaceRole): MeshBasicMaterial {
-  const key = `${lookKey(theme)}:${role}`;
+export function glowMaterial(role: SurfaceRole): MeshBasicMaterial {
+  const key = `${lookKey()}:${role}`;
   let m = glowing.get(key);
   if (!m) {
-    m = new MeshBasicMaterial({ color: paletteFor(theme)[role], toneMapped: false });
+    m = new MeshBasicMaterial({ color: paletteFor()[role], toneMapped: false });
     glowing.set(key, m);
   }
   return m;
@@ -84,19 +82,19 @@ export function glowMaterial(theme: Theme, role: SurfaceRole): MeshBasicMaterial
 
 const glassPanes = new Map<string, MeshStandardMaterial>();
 
-/** Interior glass (meeting rooms): faintly tinted, glossy, see-through. One per theme. */
-export function glassMaterial(theme: Theme): MeshStandardMaterial {
-  let m = glassPanes.get(lookKey(theme));
+/** Interior glass (meeting rooms): faintly tinted, glossy, see-through. One per building look. */
+export function glassMaterial(): MeshStandardMaterial {
+  let m = glassPanes.get(lookKey());
   if (!m) {
     m = new MeshStandardMaterial({
-      color: paletteFor(theme).glass,
+      color: paletteFor().glass,
       transparent: true,
       opacity: 0.2,
       roughness: 0.05,
       metalness: 0.1,
       depthWrite: false,
     });
-    glassPanes.set(lookKey(theme), m);
+    glassPanes.set(lookKey(), m);
   }
   return m;
 }

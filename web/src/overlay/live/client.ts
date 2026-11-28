@@ -85,7 +85,7 @@ export function createLiveClient(opts: LiveClientOptions) {
     if (socket.readyState === OPEN) socket.send(frame);
     else waiting.push(frame);
   };
-  const control = (kind: string) => send(JSON.stringify({ type: `companion.live.${kind}` }));
+  const control = (kind: string, extra: Record<string, unknown> = {}) => send(JSON.stringify({ type: `companion.live.${kind}`, ...extra }));
 
   return {
     keyDown: () => {
@@ -93,15 +93,21 @@ export function createLiveClient(opts: LiveClientOptions) {
       if (captions.error) captions = emptyCaptions;
       control("keydown");
     },
-    keyUp: () => control("keyup"),
+    /** `ink`: the user drew on the screen during the hold; the backend sends a picture with the marks. */
+    keyUp: (ink = false) => control("keyup", ink ? { ink: true } : {}),
+    /** The lesson window's report on a drawing (did it run, its warnings, a picture of it). */
+    lessonReport: (frame: Record<string, unknown>) => control("lesson", frame),
     /** Esc: stop speaking and cancel what is running. */
     cancel: () => {
       out.flush();
       control("cancel");
     },
-    /** One block of microphone audio. Sent only while the socket is open: late audio is dropped. */
+    /** One block of microphone audio. While the socket is still opening (the first key-down) it
+     * waits with the key-down, so the first words are not lost; with no socket it is dropped. */
     sendAudio(pcm: ArrayBuffer) {
-      if (ws && ws.readyState === OPEN) ws.send(pcm);
+      if (!ws) return;
+      if (ws.readyState === OPEN) ws.send(pcm);
+      else if (waiting.length < 400) waiting.push(pcm); // about 8 s of 20 ms frames
     },
     stop() {
       if (!ws) return;

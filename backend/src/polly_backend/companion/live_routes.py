@@ -52,6 +52,8 @@ def make_router(svc: CompanionService, require_token: Callable) -> APIRouter:
                 live_tools(registry.tools("live")),
                 idle_seconds=settings.companion_idle_seconds,
                 transcripts=svc.store.root / "transcripts",
+                # Only Gemini refuses a turn with no audio; the scripted stand-in takes any.
+                **({"min_turn_bytes": 0} if use_fake else {}),
             )
             brain.bind(live)
             native.mic_sinks.add(live.audio)
@@ -79,15 +81,21 @@ def make_router(svc: CompanionService, require_token: Callable) -> APIRouter:
 async def _control(live: CompanionLive, text: str) -> bool:
     """Handles one JSON frame. True when the page asked to stop."""
     try:
-        kind = json.loads(text).get("type")
+        frame = json.loads(text)
+        kind = frame.get("type")
     except (ValueError, AttributeError):
         return False
     if kind == f"{PREFIX}.keydown":
         await live.key_down()
     elif kind == f"{PREFIX}.keyup":
-        await live.key_up()
+        await live.key_up(ink=frame.get("ink") is True)
     elif kind == f"{PREFIX}.cancel":
         await live.cancel()
+    elif kind == f"{PREFIX}.lesson":
+        # The page's report on a lesson's drawing (did it run, its warnings, a picture).
+        from .lesson import lessons
+
+        lessons.report(frame)
     elif kind == f"{PREFIX}.stop":
         return True
     return False

@@ -1,9 +1,11 @@
-/* The guide: thin yellow strokes with a dark halo (so they read on light and dark apps), small
-   yellow chips with ink text. Tokens only; no hex. Nothing animates in a loop. */
+/* The guide: Polly draws on the screen. Thick yellow strokes with an ink halo (they read on light
+   and dark apps), sketched on rather than shown; sticker chips (yellow, ink text, a white edge and
+   a tail at the target); Polly's own purple cursor; a caption bar with the step. Tokens only. */
 :root {
   --cp-draw: var(--polly-yellow);
-  --cp-halo: color-mix(in srgb, var(--polly-ink) 82%, transparent);
+  --cp-halo: color-mix(in srgb, var(--polly-ink) 78%, transparent);
   --cp-chip-text: var(--polly-ink);
+  --cp-sticker: 0 0 0 2px var(--polly-white), 0 8px 18px -8px rgb(10 8 30 / 0.55);
 }
 
 .cp-guide {
@@ -26,18 +28,122 @@
   overflow: visible;
 }
 .cp-halo,
-.cp-ink {
+.cp-ink,
+.cp-mark {
   fill: none;
   stroke-linecap: round;
   stroke-linejoin: round;
 }
 .cp-halo {
   stroke: var(--cp-halo);
-  stroke-width: 5;
+  stroke-width: 7;
 }
 .cp-ink {
   stroke: var(--cp-draw);
+  stroke-width: 3.2;
+}
+/* Sketched on: the line runs from its start to its end. */
+.cp-draw {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  animation: cp-sketch 560ms cubic-bezier(0.55, 0, 0.25, 1) forwards;
+}
+@keyframes cp-sketch {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+.cp-head {
+  fill: var(--cp-draw);
+  stroke: var(--cp-halo);
   stroke-width: 2.4;
+  stroke-linejoin: round;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: cp-pop-in 300ms cubic-bezier(0.3, 1.6, 0.5, 1) 480ms both;
+}
+@keyframes cp-pop-in {
+  from {
+    opacity: 0;
+    transform: scale(0.2);
+  }
+}
+/* The box: a dashed yellow frame whose dashes march, on a solid soft ink band, over a faint
+   yellow wash. */
+.cp-box .cp-ink {
+  stroke-dasharray: 10 7;
+  animation: cp-march 900ms linear infinite;
+}
+.cp-box .cp-halo,
+.cp-ring .cp-halo {
+  stroke: color-mix(in srgb, var(--polly-ink) 55%, transparent);
+  stroke-width: 6;
+}
+@keyframes cp-march {
+  to {
+    stroke-dashoffset: -17;
+  }
+}
+.cp-box-fill {
+  fill: color-mix(in srgb, var(--polly-yellow) 12%, transparent);
+  animation: cp-fade-in 400ms ease-out both;
+}
+.cp-box {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: cp-box-in 380ms cubic-bezier(0.3, 1.4, 0.5, 1) both;
+}
+@keyframes cp-box-in {
+  from {
+    opacity: 0;
+    transform: scale(1.12);
+  }
+}
+@keyframes cp-fade-in {
+  from {
+    opacity: 0;
+  }
+}
+/* The ring: "click here". Dashed, turning slowly, with a ripple going out from it. */
+.cp-ring {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: cp-ring-in 0.45s cubic-bezier(0.3, 1.5, 0.5, 1) both;
+}
+.cp-ring .cp-ink {
+  stroke-dasharray: 9 6;
+  animation: cp-march 1.2s linear infinite;
+}
+.cp-ripple {
+  fill: none;
+  stroke: var(--cp-draw);
+  stroke-width: 2;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: cp-ripple 1.6s cubic-bezier(0.2, 0.6, 0.3, 1) 0.4s infinite;
+  opacity: 0;
+}
+@keyframes cp-ripple {
+  0% {
+    opacity: 0.85;
+    transform: scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.6);
+  }
+}
+@keyframes cp-ring-in {
+  from {
+    opacity: 0;
+    transform: scale(0.4);
+  }
+}
+/* An underline is a highlighter stroke. */
+.cp-mark {
+  stroke: color-mix(in srgb, var(--polly-yellow) 80%, transparent);
+  stroke-width: 6;
+  stroke-linecap: square;
 }
 .cp-shape {
   opacity: 1;
@@ -46,85 +152,196 @@
 .cp-shape.is-gone {
   opacity: 0;
 }
-/* The ring is drawn on once (a single scale-in, no loop). */
-.cp-ring {
-  transform-box: fill-box;
-  transform-origin: center;
-  animation: cp-ring-in 0.45s var(--pf-ease, ease-out) both;
-}
-@keyframes cp-ring-in {
-  from {
-    opacity: 0;
-    transform: scale(0.55);
-  }
-  to {
-    opacity: 1;
-    transform: scale(1);
-  }
-}
+
+/* Polly's cursor. Its own element (HTML over the SVG), moved by a transform; it flies (Pointer.tsx). */
 .cp-pointer {
-  transition: transform 0.5s cubic-bezier(0.22, 0.8, 0.3, 1);
+  position: fixed;
+  left: -3px;
+  top: -3px;
+  z-index: 2;
+  will-change: transform;
+  filter: drop-shadow(0 4px 6px rgb(10 8 30 / 0.45));
+}
+.cp-pointer svg {
+  display: block;
+  overflow: visible;
 }
 .cp-pointer-body {
-  fill: var(--cp-draw);
-  stroke: var(--cp-halo);
-  stroke-width: 1.6;
+  fill: var(--polly-purple);
+  stroke: var(--polly-white);
+  stroke-width: 2.4;
   stroke-linejoin: round;
 }
+/* The landing press: a ring that opens once under the tip. */
+.cp-pointer-press {
+  position: absolute;
+  left: -9px;
+  top: -9px;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  border: 2px solid var(--polly-purple);
+  opacity: 0;
+  animation: cp-press 700ms ease-out 0.75s both;
+}
+@keyframes cp-press {
+  0% {
+    opacity: 0.9;
+    transform: scale(0.3);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.8);
+  }
+}
+
+/* Chips: stickers. Yellow, ink text, a white edge, and a tail at what they name. */
 .cp-chip {
   position: fixed;
   box-sizing: border-box;
-  padding: 0 9px;
-  border-radius: 8px;
+  padding: 0 11px;
+  border-radius: 9px;
   background: var(--polly-yellow);
   color: var(--cp-chip-text);
-  box-shadow: 0 0 0 1.5px var(--cp-halo);
-  font: 600 13px/26px var(--pf-font);
+  box-shadow: var(--cp-sticker);
+  font: 700 13px/26px var(--pf-font);
+  letter-spacing: -0.005em;
   text-align: center;
   white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  animation: cp-chip-in 0.2s ease-out both;
+  transform-origin: var(--tail, 50%) 100%;
+  animation: cp-chip-in 380ms cubic-bezier(0.3, 1.6, 0.5, 1) both 160ms;
+}
+.cp-chip.is-below {
+  transform-origin: var(--tail, 50%) 0%;
+}
+.cp-chip-label::after {
+  content: "";
+  position: absolute;
+  left: calc(var(--tail, 50%) - 5px);
+  width: 10px;
+  height: 10px;
+  background: var(--polly-yellow);
+  transform: rotate(45deg);
+  border-radius: 2px;
+}
+.cp-chip-label.is-above::after {
+  bottom: -4px;
+  box-shadow: 2px 2px 0 0 var(--polly-white);
+}
+.cp-chip-label.is-below::after {
+  top: -4px;
+  box-shadow: -2px -2px 0 0 var(--polly-white);
 }
 .cp-chip-badge {
+  display: grid;
+  place-items: center;
   padding: 0;
   border-radius: 50%;
+  line-height: 1;
+  background: var(--polly-purple);
+  color: var(--polly-white);
 }
 @keyframes cp-chip-in {
   from {
     opacity: 0;
+    transform: scale(0.5) translateY(4px);
   }
 }
-.cp-guide-note {
+
+/* The caption bar: the step in words, how far along, and Next in walk mode. */
+.cp-guide-bar {
   position: fixed;
   left: 50%;
-  bottom: 56px;
+  bottom: 30px;
   translate: -50% 0;
-  padding: 6px 12px;
-  border-radius: 8px;
-  background: var(--polly-ink);
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  max-width: min(640px, calc(100vw - 32px));
+  padding: 10px 18px;
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--polly-ink) 92%, black);
   color: var(--polly-white);
-  font: 600 13px/1.3 var(--pf-font);
+  box-shadow: 0 12px 30px -12px rgb(0 0 0 / 0.6);
+  font: 500 15px/1.4 var(--pf-font);
+  animation: cp-bar-in 360ms cubic-bezier(0.3, 1.3, 0.5, 1) both;
+}
+.cp-guide-bar.has-next {
+  pointer-events: auto;
+  padding-right: 8px;
+}
+@keyframes cp-bar-in {
+  from {
+    opacity: 0;
+    transform: translateY(12px) scale(0.97);
+  }
+}
+.cp-guide-count {
+  flex: none;
+  padding: 2px 7px;
+  border-radius: 6px;
+  background: var(--polly-yellow);
+  color: var(--polly-ink);
+  font: 700 12px/1.3 var(--pf-font);
+  font-variant-numeric: tabular-nums;
+}
+.cp-guide-say {
+  animation: cp-say-in 320ms ease-out both;
+}
+.cp-guide-say.is-note {
+  color: var(--polly-yellow);
+}
+@keyframes cp-say-in {
+  from {
+    opacity: 0;
+    filter: blur(4px);
+  }
 }
 .cp-guide-next {
-  position: fixed;
-  left: 50%;
-  bottom: 18px;
-  translate: -50% 0;
-  pointer-events: auto;
+  all: unset;
+  flex: none;
+  padding: 7px 14px;
+  border-radius: 10px;
+  background: var(--polly-yellow);
+  color: var(--polly-ink);
+  font: 700 13px/1 var(--pf-font);
+  cursor: default;
 }
+.cp-guide-next:hover {
+  background: color-mix(in srgb, var(--polly-yellow) 86%, white);
+}
+.cp-guide-next:focus-visible {
+  outline: 2px solid var(--polly-white);
+  outline-offset: 2px;
+}
+
+/* Progress: one segment a step on the bottom edge. */
 .cp-guide-progress {
   position: fixed;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  height: 3px;
-  background: var(--cp-halo);
+  left: 50%;
+  bottom: 12px;
+  translate: -50% 0;
+  display: flex;
+  gap: 4px;
+  width: min(240px, 40vw);
+  height: 4px;
 }
-.cp-guide-progress > div {
+.cp-guide-progress > i {
+  flex: 1;
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--polly-ink) 55%, transparent);
+  box-shadow: 0 0 0 1px rgb(255 255 255 / 0.25);
+  overflow: hidden;
+}
+.cp-guide-progress > i.is-done {
+  background: var(--cp-draw);
+}
+.cp-guide-progress > i > b {
+  display: block;
   height: 100%;
   background: var(--cp-draw);
-  transition: width 0.4s ease;
+  transition: width 0.4s linear;
 }
 
 /* The browser demo's made-up app. */
@@ -146,12 +363,25 @@
 
 @media (prefers-reduced-motion: reduce) {
   .cp-ring,
-  .cp-chip {
+  .cp-chip,
+  .cp-box,
+  .cp-head,
+  .cp-ripple,
+  .cp-pointer-press,
+  .cp-guide-bar,
+  .cp-guide-say,
+  .cp-ring .cp-halo,
+  .cp-ring .cp-ink,
+  .cp-box .cp-halo,
+  .cp-box .cp-ink {
     animation: none;
   }
-  .cp-pointer,
+  .cp-draw {
+    animation: none;
+    stroke-dashoffset: 0;
+  }
   .cp-shape,
-  .cp-guide-progress > div {
+  .cp-guide-progress > i > b {
     transition: none;
   }
 }

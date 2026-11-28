@@ -21,6 +21,7 @@ sent back as `voice.line {role, text}` for the meeting chat and kept in the meet
 
 import asyncio
 import contextlib
+import functools
 import json
 import logging
 import os
@@ -41,6 +42,22 @@ if TYPE_CHECKING:
     from ..meetings.service import MeetingService
 
 log = logging.getLogger("polly.voice")
+
+# Opening the live session (Interpreter._open_live): tries, and the bound on each.
+OPEN_TRIES = 3
+OPEN_TIMEOUT = 20.0
+
+
+def _retryable() -> tuple[type[BaseException], ...]:
+    out: list[type[BaseException]] = [TimeoutError, OSError, ConnectionError]
+    with contextlib.suppress(ImportError):
+        from websockets.exceptions import InvalidHandshake, WebSocketException
+
+        out += [InvalidHandshake, WebSocketException]
+    return tuple(out)
+
+
+_RETRYABLE = _retryable()
 
 INPUT_RATE = 16000
 OUTPUT_RATE = 24000
@@ -491,10 +508,30 @@ class Interpreter:
 
     mode = "boss"
 
+    async def _open_live(self, stack: contextlib.AsyncExitStack) -> Any:
+        """Opens the live session, trying again on a network failure (a handshake that timed out,
+        a dropped connection): three tries, 0.5 s then 1.5 s apart, each bounded so the setup
+        reply can never hang. The page hears `connecting` on a retry. A refusal (a bad key, no
+        access to the model) is not retried."""
+        for attempt in range(OPEN_TRIES):
+            # The page shows "connecting" from the start; a retry says so again.
+            if attempt:
+                await self._set_state("connecting")
+            try:
+                async with asyncio.timeout(OPEN_TIMEOUT):
+                    return await stack.enter_async_context(self.connect(self.agent))
+            except _RETRYABLE as e:
+                if attempt == OPEN_TRIES - 1:
+                    raise
+                log.warning("voice: opening the live session failed (%s: %s), trying again", type(e).__name__, e)
+                await asyncio.sleep(0.5 * 3**attempt)
+        raise RuntimeError("unreachable")
+
     async def run(self, incoming: AsyncIterator[bytes | dict]) -> None:
         """Until the page hangs up (`incoming` ends) or the live session ends. `incoming` gives
         audio (bytes) and the page's JSON frames (dicts)."""
-        async with self.connect(self.agent) as live:
+        async with contextlib.AsyncExitStack() as stack:
+            live = await self._open_live(stack)
             await self.send_json(
                 {
                     "type": "voice.ready",
@@ -660,6 +697,21 @@ class _GeminiSession:
             turns=types.Content(role="user", parts=[types.Part(text=text)]), turn_complete=False
         )
 
+    # Voice mode (`call/`): news the voice answers, a note it only reads, the mic stopping.
+
+    async def send_news(self, text: str) -> None:
+        from google.genai import types
+
+        await self._session.send_client_content(
+            turns=types.Content(role="user", parts=[types.Part(text=text)]), turn_complete=True
+        )
+
+    async def send_note(self, text: str) -> None:
+        await self.send_context(text)
+
+    async def send_audio_end(self) -> None:
+        await self._session.send_realtime_input(audio_stream_end=True)
+
     async def events(self) -> AsyncIterator[dict]:
         # `receive()` ends after each model turn; keep going until the socket closes.
         while True:
@@ -685,6 +737,13 @@ class _GeminiSession:
                         event["input_text"] = content.input_transcription.text
                     if content.output_transcription and content.output_transcription.text:
                         event["output_text"] = content.output_transcription.text
+                if message.session_resumption_update is not None:
+                    update = message.session_resumption_update
+                    if update.resumable and update.new_handle:
+                        event["resume_handle"] = update.new_handle
+                if message.go_away is not None:
+                    left = message.go_away.time_left
+                    event["go_away"] = left.total_seconds() if hasattr(left, "total_seconds") else (left or 0)
                 if event:
                     yield event
                 if message.tool_call:
@@ -702,11 +761,24 @@ class _GeminiSession:
 
 @contextlib.asynccontextmanager
 async def gemini_session(
-    system: str, declarations: list[dict], manual_activity: bool = False
+    system: str,
+    declarations: list[dict],
+    manual_activity: bool = False,
+    *,
+    lasting: bool = False,
+    resume_handle: str | None = None,
+    end_sensitivity: str | None = None,
+    silence_ms: int | None = None,
+    voice_name: str | None = None,
 ) -> AsyncIterator[LiveSession]:
     """One Gemini Live session. `manual_activity` turns automatic voice detection off: the caller
     sends activity start and end itself (the meeting floor's turns, the companion's key-down and
-    key-up), and a new turn while the voice speaks cuts it off."""
+    key-up), and a new turn while the voice speaks cuts it off.
+
+    `lasting` (a voice call, `call/`): context window compression on, and session resumption, from
+    `resume_handle` when renewing a line. `end_sensitivity` ("high" or "low") and `silence_ms` tune
+    when automatic voice detection decides the boss stopped talking. `voice_name` overrides the
+    voice in Settings (a call speaks in a voice that matches the agent's character)."""
     from google import genai
     from google.genai import types
 
@@ -725,7 +797,7 @@ async def gemini_session(
         tools=[{"function_declarations": declarations}],
         speech_config=types.SpeechConfig(
             voice_config=types.VoiceConfig(
-                prebuilt_voice_config=types.PrebuiltVoiceConfig(voice_name=settings.voiceName)
+                prebuilt_voice_config=types.PrebuiltVoiceConfig(voice_name=voice_name or settings.voiceName)
             )
         ),
         input_audio_transcription=types.AudioTranscriptionConfig(),
@@ -736,29 +808,92 @@ async def gemini_session(
             automatic_activity_detection=types.AutomaticActivityDetection(disabled=True),
             activity_handling=types.ActivityHandling.START_OF_ACTIVITY_INTERRUPTS,
         )
+    elif end_sensitivity or silence_ms:
+        detection = types.AutomaticActivityDetection()
+        if end_sensitivity:
+            detection.end_of_speech_sensitivity = (
+                types.EndSensitivity.END_SENSITIVITY_HIGH
+                if end_sensitivity == "high"
+                else types.EndSensitivity.END_SENSITIVITY_LOW
+            )
+        if silence_ms:
+            detection.silence_duration_ms = silence_ms
+        config.realtime_input_config = types.RealtimeInputConfig(automatic_activity_detection=detection)
+    if lasting:
+        config.context_window_compression = types.ContextWindowCompressionConfig(
+            sliding_window=types.SlidingWindow()
+        )
+        config.session_resumption = types.SessionResumptionConfig(handle=resume_handle)
     async with client.aio.live.connect(model=settings.model, config=config) as session:
         yield _GeminiSession(session)
 
 
 @contextlib.asynccontextmanager
-async def gemini_connect(agent: Agent, plan: LivePlan | None = None) -> AsyncIterator[LiveSession]:
-    """The Chief's voice, or a meeting's (`plan`)."""
+async def gemini_connect(
+    agent: Agent, plan: LivePlan | None = None, voice_name: str | None = None
+) -> AsyncIterator[LiveSession]:
+    """The Chief's voice, or a meeting's (`plan`), in `voice_name` when given."""
     async with gemini_session(
         plan.instruction if plan else system_instruction(agent),
         [plan.tool if plan else tool_declaration()],
         manual_activity=bool(plan and plan.manual_turns),
+        voice_name=voice_name,
     ) as live:
         yield live
+
+
+def turn_settings() -> tuple[str | None, int | None]:
+    """End-of-speech settings for a voice call, from the environment (`POLLY_VOICE_EOS_SENSITIVITY`
+    "high" or "low", `POLLY_VOICE_SILENCE_MS`). See `DEFAULT_END_SENSITIVITY`."""
+    chosen = (os.environ.get("POLLY_VOICE_EOS_SENSITIVITY") or DEFAULT_END_SENSITIVITY or "").lower()
+    sensitivity = chosen if chosen in ("high", "low") else None
+    try:
+        silence = int(os.environ.get("POLLY_VOICE_SILENCE_MS") or 0) or None
+    except ValueError:
+        silence = None
+    return sensitivity, silence
+
+
+# On Google Cloud the live model's own default is "low" (it decides the boss stopped talking less
+# often). Probe on 2026-11-26 (`scripts/voice_probe.py`, gemini-3.8-live on Vertex): end of speech
+# to hand-off 1.6 to 2.6 s on the default, 1.3 s on "high"; small talk answered in 1.9 s and 1.3 s.
+DEFAULT_END_SENSITIVITY: str | None = "high"
+
+
+def call_connect(
+    system: str, declarations: list[dict], handle: str | None, voice_name: str | None = None
+) -> contextlib.AbstractAsyncContextManager[Any]:
+    """The live session of a voice call (`call.VoiceCall`), in `voice_name` when given."""
+    sensitivity, silence = turn_settings()
+    return gemini_session(
+        system,
+        declarations,
+        lasting=True,
+        resume_handle=handle,
+        end_sensitivity=sensitivity,
+        silence_ms=silence,
+        voice_name=voice_name,
+    )
 
 
 # --- the socket -------------------------------------------------------------------------------
 
 
 def mount(
-    app: FastAPI, service: AgentService, token: str, connect: LiveConnect | None = None
+    app: FastAPI,
+    service: AgentService,
+    token: str,
+    connect: LiveConnect | None = None,
+    call_connect_with: Any = None,
 ) -> None:
+    """`/voice`. A call with the boss (`?agentId=`) runs as a `call.VoiceCall` on
+    `call_connect_with` (default: Gemini, or the stand-in with `POLLY_VOICE_FAKE=1`); a meeting's
+    voice (`?mode=meeting`) runs as a `MeetingInterpreter` on `connect`."""
+
     @app.websocket("/voice")
-    async def voice_socket(ws: WebSocket, agentId: str = "", mode: str = "", meetingId: str = "") -> None:
+    async def voice_socket(
+        ws: WebSocket, agentId: str = "", mode: str = "", meetingId: str = "", voice: str = ""
+    ) -> None:
         supplied = ws.query_params.get("token", "")
         if not secrets.compare_digest(supplied, token):
             await ws.close(code=status.WS_1008_POLICY_VIOLATION)
@@ -825,9 +960,42 @@ def mount(
                         if isinstance(frame, dict) and len(text) <= 4096:
                             yield frame
 
+        if meetings is None:
+            from .call import VoiceCall
+            from .call.voices import voice_for
+
+            opener = call_connect_with
+            if opener is None and os.environ.get("POLLY_VOICE_FAKE") == "1":
+                from . import fake_live
+
+                opener = fake_live.call_connect
+            if opener is None:
+                # A woman's voice for an agent that shows as a woman, a man's for a man.
+                spoken = voice_for(agent.id, voice)
+                opener = functools.partial(call_connect, voice_name=spoken)
+                log.info("voice call with %s in %s", agent.name, spoken or "the Settings voice")
+            call = VoiceCall(service, agent, opener, ws.send_json, ws.send_bytes)
+            try:
+                await call.run(incoming())
+            except WebSocketDisconnect:
+                pass
+            except Exception as error:
+                log.exception("voice call failed")
+                with contextlib.suppress(Exception):
+                    await ws.send_json({"type": "voice.error", "code": "failed", "message": str(error)[:300]})
+            finally:
+                with contextlib.suppress(Exception):
+                    await ws.close()
+            return
+
         interpreter: Interpreter
         if meetings is not None and plan is not None:
             bound = live_connect
+            if bound is gemini_connect:
+                from .call.voices import voice_for
+
+                # The agent at the table speaks in a voice that matches its character too.
+                bound = functools.partial(gemini_connect, voice_name=voice_for(agent.id, voice))
 
             @contextlib.asynccontextmanager
             async def with_plan(a: Agent) -> AsyncIterator[LiveSession]:

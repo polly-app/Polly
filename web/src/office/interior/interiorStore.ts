@@ -38,8 +38,8 @@ export type InteriorState = {
   tablet: TabletState;
   /**
    * Levels whose mounted floor is Destination_Ready (mounted, compiled, textures uploaded,
-   * colliders built). Cleared for a level when its floor unmounts (Floor_Cache eviction, a seed or
-   * theme change). Kept on entering or leaving the building: the lobby stays mounted outdoors and
+   * colliders built). Cleared for a level when its floor unmounts (Floor_Cache eviction, a seed
+   * change). Kept on entering or leaving the building: the lobby stays mounted outdoors and
    * reports once, before the walk-in, so clearing it then would hold a ride back to it forever.
    */
   ready: Record<number, boolean>;

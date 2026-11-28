@@ -7,7 +7,6 @@ import { useFrame } from "@react-three/fiber";
 import { useEffect, useMemo, useRef } from "react";
 import { CanvasTexture, type Mesh, type MeshBasicMaterial, SRGBColorSpace } from "three";
 import { brand } from "../../../shared/brand";
-import type { Theme } from "../../interior/themes";
 import { useHub } from "../hubStore";
 import { hubUi } from "../hubUi";
 import { DESK_TABLET } from "./chiefSeat";
@@ -19,12 +18,12 @@ const THICK = 0.009;
 const LEAN = 1.02;
 
 /** The picture on the screen: a title bar and a few cards, like the People tab from far away. */
-function screenTexture(theme: Theme, needs: number): CanvasTexture {
+function screenTexture(needs: number): CanvasTexture {
   const c = document.createElement("canvas");
   c.width = 256;
   c.height = 180;
   const g = c.getContext("2d")!;
-  const accent = theme === "halloween" ? brand.yellow : brand.purple;
+  const accent = brand.purple;
   g.fillStyle = "rgb(20, 16, 32)";
   g.fillRect(0, 0, c.width, c.height);
   g.fillStyle = accent;
@@ -56,9 +55,9 @@ function screenTexture(theme: Theme, needs: number): CanvasTexture {
   return t;
 }
 
-export function DeskTablet({ theme }: { theme: Theme; shown?: boolean }) {
+export function DeskTablet(_: { shown?: boolean }) {
   const needs = useHub().data.approvals.length;
-  const texture = useMemo(() => screenTexture(theme, Math.min(needs, 6)), [theme, needs]);
+  const texture = useMemo(() => screenTexture(Math.min(needs, 6)), [needs]);
   useEffect(() => () => texture.dispose(), [texture]);
   const dot = useRef<Mesh>(null);
 

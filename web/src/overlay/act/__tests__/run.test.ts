@@ -40,7 +40,7 @@ describe("the run line", () => {
     t.receive({ type: "companion.act", state: "running", text: "Type 5 characters into Body in Notes", count: 2 });
     let html = renderToStaticMarkup(createElement(t.feature.View!));
     expect(html).toContain("Type 5 characters into Body in Notes (2 of 60)");
-    expect(html).toContain("Stop (Esc)");
+    expect(html).toContain(">Stop<kbd>esc</kbd>");
     expect(html).not.toContain("Undo");
     t.receive({ type: "companion.act", state: "done", text: "Polly typed once in Notes.", undo: true });
     html = renderToStaticMarkup(createElement(t.feature.View!));

@@ -47,6 +47,9 @@ final class BackendProcess {
         env["POLLY_PORT"] = "0"
         env["PATH"] = Self.searchPath
         env["PYTHONUNBUFFERED"] = "1"
+        // Bytecode is written once, so the large live voice SDK is not compiled on every start
+        // (voice mode: a shell that sets this made the first voice call wait up to a minute).
+        env.removeValue(forKey: "PYTHONDONTWRITEBYTECODE")
         proc.environment = env
 
         let stdout = Pipe()

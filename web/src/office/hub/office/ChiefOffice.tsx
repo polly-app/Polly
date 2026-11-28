@@ -27,7 +27,6 @@ import type { Desk, DeskId } from "../../interior/types";
 import { mulberry32 } from "../../world/noise";
 import { bindBrain, inTalk, reportArrival } from "../../talk/bindBrain";
 import { Visitors } from "../../talk/Visitors";
-import type { Theme } from "../../interior/themes";
 import "../../interior/agents.css";
 import { useAgentAvatars } from "../avatars";
 import type { Agent } from "../contract";
@@ -145,12 +144,12 @@ class Boundary extends Component<{ children: ReactNode }, { failed: boolean }> {
   }
 }
 
-export function ChiefOffice({ theme, shown }: { theme: Theme; shown: boolean }) {
+export function ChiefOffice({ shown }: { shown: boolean }) {
   const chief = chiefOf(useHub().data.agents);
   return (
     <group>
       <group position-y={floorY(CEO_LEVEL, 0)}>
-        <DeskTablet theme={theme} shown={shown} />
+        <DeskTablet shown={shown} />
       </group>
       {chief && (
         <Boundary>

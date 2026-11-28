@@ -13,7 +13,6 @@ import { ComputerLayer } from "../computers/ComputerEntry";
 import { computerKeys } from "../computers/computerUi";
 import { DepartmentLayer } from "../departments/DepartmentLayer";
 import { departmentKey, designKey } from "../departments/deptUi";
-import { useTheme } from "../interior/themeStore";
 import { perform } from "./actions";
 import { ChatPane } from "./ChatPane";
 import { takeEscape } from "./escape";
@@ -38,7 +37,7 @@ import { PeopleTab } from "./PeopleTab";
 import { ScreenTitle, Sidebar } from "./ScreenChrome";
 import { SettingsTab } from "./SettingsTab";
 import { SlotTab } from "./SlotTab";
-import { VoicePill } from "./voice/VoicePill";
+import { VoiceBar } from "./voice/VoiceBar";
 import { meetingStore } from "../meeting/meetingStore";
 import "../ui/puffy.css";
 import "./hub.css";
@@ -65,7 +64,6 @@ function useNarrow(): boolean {
 export function HubOverlay() {
   const ui = useHubUi();
   const { data, status } = useHub();
-  const theme = useTheme();
   const screen = useRef<HTMLDivElement>(null);
   const wasOpen = useRef(false);
 
@@ -164,11 +162,12 @@ export function HubOverlay() {
   );
 
   return (
-    <div className="hub-root" data-theme={theme}>
+    <div className="hub-root">
       <div className="hub-hud pf">
         {/* The tablet's button lives in the HUD's dock (explore/Hud.tsx). E at the desk sits the
-            user down there (office/talk shows that hint). */}
-        <VoicePill />
+            user down there (office/talk shows that hint). A voice call shows as a bar above the
+            dock whenever no voice card is on screen. */}
+        <VoiceBar />
       </div>
 
       <DeviceStage open={ui.open} layout={ui.layout} onDismiss={() => hubUi.close()}>

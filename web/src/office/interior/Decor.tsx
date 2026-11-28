@@ -14,22 +14,21 @@ import { screenMaterial } from "./screens";
 import { AssetGLTFLoader, optimizedUrl } from "../characters/loaders";
 import { DECOR_SPECS, type DecorName, modelUrl, prepareModel } from "./modelKit";
 import { surfaceMaterial } from "./surfaces";
-import type { Theme } from "./themes";
 import type { FloorLayout } from "./types";
 
 const CORD = new CylinderGeometry(0.006, 0.006, 1, 6, 1);
 
-function Kind({ name, matrices, theme }: { name: DecorName; matrices: number[][]; theme: Theme }) {
+function Kind({ name, matrices }: { name: DecorName; matrices: number[][] }) {
   const spec = DECOR_SPECS[name];
   const gltf = useLoader(AssetGLTFLoader, optimizedUrl(modelUrl(spec.file)));
-  const parts = useMemo(() => prepareModel(`decor:${name}`, spec, theme, gltf.scene), [name, spec, theme, gltf.scene]);
+  const parts = useMemo(() => prepareModel(`decor:${name}`, spec, gltf.scene), [name, spec, gltf.scene]);
   return (
     <>
       {parts.map((p, i) => (
         <Instances
           key={`${i}:${matrices.length}`}
           geometry={p.screen ? withScreenUV(p.geometry, true) : p.geometry}
-          material={p.screen ? screenMaterial(1, theme) : p.material}
+          material={p.screen ? screenMaterial(1) : p.material}
           matrices={matrices}
         />
       ))}
@@ -50,7 +49,7 @@ class Quiet extends Component<{ children: ReactNode }, { failed: boolean }> {
   }
 }
 
-export function Decor({ layout, theme, dollhouse }: { layout: FloorLayout; theme: Theme; dollhouse: boolean }) {
+export function Decor({ layout, dollhouse }: { layout: FloorLayout; dollhouse: boolean }) {
   const { kinds, cords } = useMemo(() => {
     const { props, cords } = selectDecor(layout);
     const kinds = new Map<DecorName, number[][]>();
@@ -73,13 +72,13 @@ export function Decor({ layout, theme, dollhouse }: { layout: FloorLayout; theme
   return (
     <group position={[0, floorY(layout.level, 0), 0]}>
       {[...kinds].map(([name, matrices]) => (
-        <Quiet key={`${name}:${theme}`}>
+        <Quiet key={name}>
           <Suspense fallback={null}>
-            <Kind name={name} matrices={matrices} theme={theme} />
+            <Kind name={name} matrices={matrices} />
           </Suspense>
         </Quiet>
       ))}
-      {cords.length > 0 && <Instances geometry={CORD} material={surfaceMaterial(theme, "metal")} matrices={cords} />}
+      {cords.length > 0 && <Instances geometry={CORD} material={surfaceMaterial("metal")} matrices={cords} />}
     </group>
   );
 }

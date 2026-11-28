@@ -9,10 +9,11 @@
 // The steps: about you (name, what agents call you, what you do), your character (which also
 // changes who steps off the helicopter in the film), what you need help with, the harness (choose,
 // sign in, model), first hires (suggested from what you need), apps (the ones those agents use),
-// house rules (how agents answer, and rules for everyone), and a first ask for the Chief of Staff,
+// house rules (how agents answer, and rules for everyone), Polly in the notch (the desktop
+// companion: what it does, the switch with its consent, and what macOS must allow), and a first ask for the Chief of Staff,
 // sent as you walk in. Everything saves as it goes; "Set up later" opens the office at any step.
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { agentStore, useAgentStore } from "../agents/agentStore";
 import type { Profile } from "../agents/types";
 import { INSTALLED_AVATARS, avatarById } from "../characters/catalog";
@@ -23,6 +24,7 @@ import { LOCAL_CATALOG } from "../marketplace/useMarket";
 import type { Hired } from "../marketplace/types";
 import { useApps } from "../apps/appsStore";
 import { Face } from "../hub/Face";
+import { CompanionStep } from "./CompanionStep";
 import { Icon } from "./icons";
 import { FOCUSES, STEP_NAMES, STEPS, type Step, WORKS, firstName, focusOf, joinNames, localTimeZone, suggestedHires, workOf } from "./plan";
 import { Preview } from "./Preview";
@@ -103,6 +105,8 @@ export function Onboarding({ onClose }: { onClose?: () => void } = {}) {
   const [problem, setProblem] = useState("");
   const [hired, setHired] = useState<Record<string, string>>({});
   const [leaving, setLeaving] = useState(false);
+  const [companionOn, setCompanionOn] = useState<boolean | null>(null);
+  const onCompanion = useCallback((on: boolean | null) => setCompanionOn(on), []);
   const main = useRef<HTMLDivElement>(null);
   const seeded = useRef(!!profile);
   const suggested = useRef(false);
@@ -209,8 +213,10 @@ export function Onboarding({ onClose }: { onClose?: () => void } = {}) {
       case "apps":
         return go("rules");
       case "rules":
-        if (await save({ rules: draft.rules.trim() })) go("start");
+        if (await save({ rules: draft.rules.trim() })) go("companion");
         return;
+      case "companion":
+        return go("start");
       case "start":
         return void finish(draft.ask);
     }
@@ -263,6 +269,7 @@ export function Onboarding({ onClose }: { onClose?: () => void } = {}) {
     team: hiredNames.length ? joinNames([...new Set(hiredNames)]) : reached > STEPS.indexOf("team") ? "Later" : "",
     apps: linked.length ? `${linked.length} connected` : reached > STEPS.indexOf("apps") ? "Later" : "",
     rules: ruleCount ? `${ruleCount} ${ruleCount === 1 ? "rule" : "rules"}` : reached > STEPS.indexOf("rules") ? "None yet" : "",
+    companion: companionOn ? "On" : reached > STEPS.indexOf("companion") ? "Later" : "",
     start: "",
   };
 
@@ -274,6 +281,7 @@ export function Onboarding({ onClose }: { onClose?: () => void } = {}) {
     team: `You already have me, ${joinNames(staff.hq.filter((p) => !p.templateId).map((p) => p.name)) || "a few generalists"} and the studios. Want a few specialists too?`,
     apps: "Agents only work in your apps with your say-so, and they ask before sending or deleting anything.",
     rules: "Anything everyone should always do, or never do? I'll make sure they all know.",
+    companion: "One more thing: Polly also lives in your Mac's notch, outside the office. Hold Control + Fn in any app and ask it anything.",
     start: again ? `All saved${call ? `, ${call}` : ""}. Anything you want me to start on?` : `That's the office${call ? `, ${call}` : ""}. Give me something to start on while you walk in.`,
   };
 
@@ -290,6 +298,7 @@ export function Onboarding({ onClose }: { onClose?: () => void } = {}) {
     team: ["Your first hires", "Ready-made agents with their apps and schedules set up. You can hire more from the Marketplace later."],
     apps: ["Connect your apps", "You sign in on each app's own page, so Polly never sees your password."],
     rules: ["House rules", "How agents talk to you, and what every one of them should always keep in mind."],
+    companion: ["Polly in the notch", "A voice companion in your Mac's notch. It sees the app you're in, shows you where things are, and can do it for you."],
     start: again ? ["Something to start on", "The Chief of Staff starts on it and hands it to the right people."] : ["Your first ask", "The Chief of Staff starts on it while you walk in, and hands it to the right people."],
   };
   const [title, lede] = heads[step];
@@ -374,6 +383,8 @@ export function Onboarding({ onClose }: { onClose?: () => void } = {}) {
               <AppsStep draft={draft} templates={TEMPLATES} />
             ) : step === "rules" ? (
               <RulesStep draft={draft} set={set} />
+            ) : step === "companion" ? (
+              <CompanionStep onState={onCompanion} />
             ) : (
               <StartStep draft={draft} set={set} templates={TEMPLATES} again={again} />
             )}
@@ -398,7 +409,7 @@ export function Onboarding({ onClose }: { onClose?: () => void } = {}) {
           </footer>
         </main>
 
-        <Preview draft={draft} call={call} work={workName(draft)} staff={staff} hired={hired} templates={TEMPLATES} step={step} harness={harness} setup={setup} linked={linked} />
+        <Preview draft={draft} call={call} work={workName(draft)} staff={staff} hired={hired} templates={TEMPLATES} step={step} harness={harness} setup={setup} linked={linked} companionOn={companionOn} />
       </div>
     </div>
   );

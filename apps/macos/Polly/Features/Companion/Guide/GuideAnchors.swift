@@ -39,7 +39,7 @@ final class GuideAnchors {
             MainActor.assumeIsolated { self?.tick() }
         }
         keyMonitor = NSEvent.addGlobalMonitorForEvents(matching: .keyDown) { [weak self] event in
-            guard event.keyCode == 53 else { return }
+            guard event.keyCode == 53, !EventSynth.isOurs(event) else { return }
             MainActor.assumeIsolated { self?.send?(["type": "companion.guide.esc"]) }
         }
         let front = NSWorkspace.shared.frontmostApplication?.processIdentifier
@@ -89,10 +89,13 @@ final class GuideAnchors {
 
     private var primaryHeight: CGFloat { NSScreen.screens.first?.frame.height ?? 0 }
 
-    /// The overlay panel's top-left in global top-left points: the display it sits on.
+    /// The display the overlay sits on (set by `GuideFeature` from the controller).
+    var display: () -> CGRect? = { nil }
+
+    /// The overlay panel's top-left in global top-left points: the display it sits on. The page
+    /// draws in that display's points, so this is the overlay's display, not the focused one.
     private var origin: CGPoint {
-        let screen = NSScreen.focused ?? NSScreen.main
-        guard let frame = screen?.frame else { return .zero }
+        guard let frame = display() ?? (NSScreen.focused ?? NSScreen.main)?.frame else { return .zero }
         return CGPoint(x: frame.minX, y: primaryHeight - frame.maxY)
     }
 

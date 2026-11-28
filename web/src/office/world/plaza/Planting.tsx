@@ -10,10 +10,10 @@
 //  - grass: an ornamental grass, thin arching blades.
 // The leaf material breaks the surfaces up with world-space noise in colour and normal, so a
 // clump reads as many small leaves rather than a smooth blob. Small plants (blooms, grasses) cast
-// no shadow. In the Halloween theme the flowers turn orange and purple and some shrubs go russet.
+// no shadow.
 
 import { useFrame } from "@react-three/fiber";
-import { useEffect, useMemo } from "react";
+import { useMemo } from "react";
 import {
   BoxGeometry,
   BufferAttribute,
@@ -28,7 +28,6 @@ import {
   Vector3,
 } from "three";
 import { mergeGeometries, mergeVertices } from "three/examples/jsm/utils/BufferGeometryUtils.js";
-import { themeStore } from "../../interior/themeStore";
 import { buildChunks } from "../cull/chunks";
 import { type CullModelBuild, CullModelView } from "../cull/CullModelView";
 import type { LodBands } from "../cull/lodSelect";
@@ -296,26 +295,24 @@ float plantNoise(vec3 x) {
 }
 `;
 
-type Look = { leafScale: number; bump: number; sway: number; autumn: number };
+type Look = { leafScale: number; bump: number; sway: number };
 const LOOKS: Record<PlantKind, Look> = {
-  hedge: { leafScale: 9, bump: 0.75, sway: 0.004, autumn: 0.15 },
-  shrub: { leafScale: 8, bump: 0.7, sway: 0.01, autumn: 0.55 },
-  bloom: { leafScale: 14, bump: 0.5, sway: 0.03, autumn: 0 },
-  grass: { leafScale: 0, bump: 0, sway: 0.09, autumn: 0.8 },
+  hedge: { leafScale: 9, bump: 0.75, sway: 0.004 },
+  shrub: { leafScale: 8, bump: 0.7, sway: 0.01 },
+  bloom: { leafScale: 14, bump: 0.5, sway: 0.03 },
+  grass: { leafScale: 0, bump: 0, sway: 0.09 },
 };
 
-function plantMaterial(kind: PlantKind, time: { value: number }, theme: { value: number }): MeshStandardMaterial {
+function plantMaterial(kind: PlantKind, time: { value: number }): MeshStandardMaterial {
   const look = LOOKS[kind];
   const mat = new MeshStandardMaterial({ vertexColors: true, roughness: kind === "bloom" ? 0.7 : 0.85, side: kind === "grass" ? DoubleSide : FrontSide });
   mat.onBeforeCompile = (shader) => {
     shader.uniforms.uTime = time;
-    shader.uniforms.uTheme = theme;
     shader.vertexShader = shader.vertexShader
       .replace(
         "#include <common>",
         `#include <common>
         uniform float uTime;
-        uniform float uTheme;
         attribute float aPetal;
         varying vec3 vPlantPos;
         varying float vPetal;
@@ -326,17 +323,10 @@ function plantMaterial(kind: PlantKind, time: { value: number }, theme: { value:
         `#include <color_vertex>
         vPetal = aPetal;
         #ifdef USE_INSTANCING_COLOR
-          // Undo the instance colour on leaves; petals keep it (and turn orange or purple at Halloween).
+          // Undo the instance colour on leaves; petals keep it.
           vec3 ic = max(instanceColor.xyz, vec3(1e-3));
           vColor.xyz /= ic;
-          vec3 spooky = ic.r >= ic.b ? vec3(1.0, 0.36, 0.04) : vec3(0.42, 0.1, 0.8);
-          vec3 petal = mix(ic, spooky * (0.75 + 0.35 * plantHash(instanceMatrix[3].xyz)), uTheme);
-          vColor.xyz *= mix(${kind === "bloom" ? "vec3(1.0)" : "ic"}, petal, aPetal);
-        #endif
-        #ifdef USE_INSTANCING
-          // Some shrubs turn russet in autumn (the Halloween theme).
-          float fall = step(1.0 - ${look.autumn.toFixed(2)}, plantHash(instanceMatrix[3].xyz * 1.7)) * uTheme * (1.0 - aPetal);
-          vColor.xyz *= mix(vec3(1.0), vec3(1.75, 0.55, 0.26), fall);
+          vColor.xyz *= mix(${kind === "bloom" ? "vec3(1.0)" : "ic"}, ic, aPetal);
         #endif`,
       )
       .replace(
@@ -434,15 +424,13 @@ function plantBuild(kind: PlantKind, items: PlantInstance[], material: Material)
 
 export function Planting({ plants }: { plants: PlantInstance[] }) {
   const time = useMemo(() => ({ value: 0 }), []);
-  const theme = useMemo(() => ({ value: themeStore.get() === "halloween" ? 1 : 0 }), []);
-  useEffect(() => themeStore.subscribe(() => void (theme.value = themeStore.get() === "halloween" ? 1 : 0)), [theme]);
   const builds = useMemo(
     () =>
       KINDS.flatMap((kind) => {
         const items = plants.filter((p) => p.kind === kind);
-        return items.length ? [{ kind, build: plantBuild(kind, items, plantMaterial(kind, time, theme)) }] : [];
+        return items.length ? [{ kind, build: plantBuild(kind, items, plantMaterial(kind, time)) }] : [];
       }),
-    [plants, time, theme],
+    [plants, time],
   );
   useFrame((_, dt) => {
     time.value += dt;

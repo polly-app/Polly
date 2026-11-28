@@ -41,7 +41,7 @@ class Backend:
         try:
             with urllib.request.urlopen(req, timeout=CALL_TIMEOUT) as res:
                 data = json.loads(res.read() or b"null")
-            return True, [{"type": "text", "text": json.dumps(data.get("result"), indent=2)}]
+            return True, content(data.get("result"))
         except urllib.error.HTTPError as e:
             raw = e.read()
             try:
@@ -49,6 +49,16 @@ class Backend:
             except (ValueError, AttributeError):
                 detail = raw.decode(errors="replace")
             return False, [{"type": "text", "text": detail if isinstance(detail, str) else json.dumps(detail)}]
+
+
+def content(result: object) -> list[dict]:
+    """A tool's result as MCP content: its JSON as text, and its picture (`image`, base64, with
+    `image_mime`) as an image the model sees."""
+    if not isinstance(result, dict) or not isinstance(result.get("image"), str):
+        return [{"type": "text", "text": json.dumps(result, indent=2)}]
+    rest = {k: v for k, v in result.items() if k not in ("image", "image_mime")}
+    mime = result.get("image_mime") if result.get("image_mime") in ("image/jpeg", "image/png") else "image/jpeg"
+    return [{"type": "text", "text": json.dumps(rest, indent=2)}, {"type": "image", "data": result["image"], "mimeType": mime}]
 
 
 def tool_list() -> list[dict]:

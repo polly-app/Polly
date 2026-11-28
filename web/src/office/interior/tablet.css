@@ -1,7 +1,7 @@
 /* The lift's operating panel (Tablet.tsx): a brushed stainless plate with four screws, a black
    glass display that shows the floor in lit amber, and a chrome push button per floor with its
    mark engraved, lit round the rim on the floor the cabin is at. The floor's name sits on an
-   engraved line beside each button. Real materials, so it is the same in every theme. */
+   engraved line beside each button. Real materials. */
 .tablet {
   --steel-hi: #f4f5f7;
   --steel: #d5d8dd;

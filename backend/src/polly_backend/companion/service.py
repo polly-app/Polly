@@ -61,6 +61,15 @@ class CompanionService:
                 changes[key] = _clean(changes[key])
         if changes.get("enabled") and self._settings.consent_version != CONSENT_VERSION:
             raise CompanionError("consent-required")
+        from .. import harnesses
+
+        if harnesses.never_offered(changes.get("brain_model") or ""):
+            raise CompanionError("model-not-offered")
+        # Another harness: its models and levels are other names, so the brain goes back to the
+        # recommended pick unless this patch names one.
+        if changes.get("harness", self._settings.harness) != self._settings.harness:
+            changes.setdefault("brain_model", "")
+            changes.setdefault("brain_effort", "")
         new = self._settings.model_copy(update=changes)
         self.store.save(new)
         self._settings = new

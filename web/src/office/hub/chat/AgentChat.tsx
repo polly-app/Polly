@@ -27,7 +27,9 @@ import { Face } from "../Face";
 import { STATE_LABEL } from "../hubState";
 import { hubStore, useHub } from "../hubStore";
 import { chatDraft, hubUi } from "../hubUi";
-import { MicButton } from "../voice/VoicePill";
+import { CallLine } from "../voice/CallLine";
+import { MicButton, useVoiceFiles, VoiceCard } from "../voice/VoiceCard";
+import { useVoice } from "../voice/voiceStore";
 import { findSecret, type SecretHit, withoutSecret } from "../../vault/keyGuard";
 import { isVaultAskId } from "../../vault/types";
 import { vaultStore } from "../../vault/vaultStore";
@@ -49,6 +51,9 @@ import { SpaceChatCard } from "../../spaces/SpaceChatCard";
 import { spacesOf } from "../../spaces/byOwner";
 import { useSpaces } from "../../spaces/spacesStore";
 import { spaceUi } from "../../spaces/spaceUi";
+import { SkillCard } from "../../skills/SkillCard";
+import { SkillOffer } from "../../skills/SkillOffer";
+import { skillOffer } from "../../skills/offer";
 import "./chat.css";
 import "./render/rich.css";
 
@@ -95,7 +100,7 @@ function ChatView({ agentId, onBack, actions, beside = false }: ChatProps) {
   const agUi = useMemo(() => toAgUi(items), [items]);
   const messages = useAgentMessages(agentId, agUi.messages);
   const meta = useMemo(() => metaOf(items), [items]);
-  const list = useMemo(() => chatBlocks(messages, agUi.images, meta, { steps: style.steps, thinking: style.thinking }, agUi.files), [messages, agUi.images, agUi.files, meta, style.steps, style.thinking]);
+  const list = useMemo(() => chatBlocks(messages, agUi.images, meta, { steps: style.steps, thinking: style.thinking }, agUi.files, agUi.said), [messages, agUi.images, agUi.files, agUi.said, meta, style.steps, style.thinking]);
   // A choice or form the agent asked shows as its card in the chat, not again below.
   const approvals = useMemo(() => {
     const inChat = new Set(list.flatMap((b) => (b.kind === "card" && b.step.activity.card && "askId" in b.step.activity.card ? [b.step.activity.card.askId] : [])));
@@ -137,10 +142,18 @@ function ChatView({ agentId, onBack, actions, beside = false }: ChatProps) {
   );
   const att = useAttachments(upload);
   const drop = useFileDrop(att.add);
+  // On a call with this agent: files added here are told to the voice (voice mode).
+  useVoiceFiles(agentId, att);
+  const voice = useVoice();
+  const onCall = voice.agentId === agentId && voice.status !== "off" && voice.status !== "error";
+  // Asks answered by voice a moment ago: said where the card was.
+  const answered = (data.answered ?? []).filter((a) => a.agentId === agentId && Date.now() - a.at < 120_000);
 
   if (!agent) return <p className="hub-empty">This agent no longer works here.</p>;
   const trouble = (agent.state === "stuck" || agent.state === "offline") && agent.stateDetail;
   const noReply = !busy && approvals.length === 0 && unanswered(list);
+  // A long piece of work just finished: offer to keep how it was done as a skill.
+  const offerFor = approvals.length === 0 && live ? skillOffer(items, busy) : "";
   // The live "what it is doing" line, while nothing else shows that it is working.
   const lastBlock = list[list.length - 1];
   const working = busy && !list.some((b) => b.kind === "steps" && b.running) && !(lastBlock?.kind === "reply" && lastBlock.streaming) ? runningStep(items) || "Thinking" : null;
@@ -178,7 +191,7 @@ function ChatView({ agentId, onBack, actions, beside = false }: ChatProps) {
         {/* What you open about this agent, as one frosted dock: its profile, its space, its
             computer, and how it runs. */}
         <nav className="ac-dock" aria-label={`${agent.name}'s pages`}>
-          <button type="button" className="ac-dock-btn" tabIndex={-1} onClick={() => hubUi.openProfile(agentId)} title="Instructions, memory, apps and schedules">
+          <button type="button" className="ac-dock-btn" tabIndex={-1} onClick={() => hubUi.openProfile(agentId)} title="Instructions, memory, skills, apps and schedules">
             <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden>
               <circle cx="8" cy="5.5" r="2.6" fill="none" stroke="currentColor" strokeWidth="1.5" />
               <path d="M3 13.5c.6-2.4 2.6-3.7 5-3.7s4.4 1.3 5 3.7" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
@@ -205,8 +218,10 @@ function ChatView({ agentId, onBack, actions, beside = false }: ChatProps) {
 
       <div className="ac-scroll" ref={scroller} onScroll={follow.onScroll} aria-live="polite">
         <div className="ac-col" ref={column}>
+          <CallLine agentId={agentId} />
           {fresh ? (
             <Empty agent={agent} name={agent.name} avatar={avatar} chief={agent.role === "chief"} onPick={(t) => void hubStore.send(agentId, t)}>
+              <VoiceCard agentId={agentId} />
               <Composer agentId={agentId} name={agent.name} busy={busy} att={att} />
             </Empty>
           ) : (
@@ -216,7 +231,7 @@ function ChatView({ agentId, onBack, actions, beside = false }: ChatProps) {
               return (
                 <div key={u.kind === "progress" ? `${u.id}${u.live ? ":live" : ""}` : u.id} className="ac-turn" data-kind={kind}>
                   {/* Who is talking, once at the start of each of the agent's turns. */}
-                  {kind !== "user" && (i === 0 || isUser(units[i - 1])) && (
+                  {kind !== "user" && kind !== "call" && (i === 0 || isUser(units[i - 1]) || isCall(units[i - 1])) && (
                     <span className="ac-turn-who">
                       <Face avatar={avatar} size="xs" />
                       {agent.name}
@@ -244,6 +259,14 @@ function ChatView({ agentId, onBack, actions, beside = false }: ChatProps) {
           {approvals.map((a) => (
             <Ask key={a.id} approval={a} />
           ))}
+          {onCall && approvals.length > 0 && <p className="ac-ask-voice">Say an option, or pick one</p>}
+          {approvals.length === 0 &&
+            answered.map((a) => (
+              <p key={a.approvalId} className="ac-voice-answered">
+                Answered by voice: {a.label || "done"}
+              </p>
+            ))}
+          {offerFor && <SkillOffer key={offerFor} agentId={agentId} turnId={offerFor} />}
           {working && !(units.length > 0 && units[units.length - 1].kind === "progress" && (units[units.length - 1] as { live: boolean }).live) && (
             <div className="ac-working" role="status">
               <span className="ac-working-mark" aria-hidden>
@@ -274,6 +297,7 @@ function ChatView({ agentId, onBack, actions, beside = false }: ChatProps) {
           </p>
         )}
         {plan && <PlanStrip plan={plan} />}
+        {!fresh && <VoiceCard agentId={agentId} />}
         {!fresh && <Composer agentId={agentId} name={agent.name} busy={busy} att={att} />}
       </div>
     </section>
@@ -299,13 +323,55 @@ function BlockView({ block, live, agentId }: { block: Exclude<ChatBlock, { kind:
     return (
       <div className="ac-user">
         {block.files && <SentFiles files={block.files} fetchFile={(id) => hubStore.file(`/agents/${encodeURIComponent(agentId)}/files/${encodeURIComponent(id)}`)} />}
+        {block.said && (
+          <span className="ac-said" title="Passed on by the voice during a call">
+            <Glyph d="M9 5a3 3 0 0 1 6 0v6a3 3 0 0 1-6 0zM5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21" />
+            Said
+          </span>
+        )}
         {block.text && <div className="ac-user-bubble">{block.text}</div>}
         {live && <span className="ac-time">{clock(block.ts)}</span>}
       </div>
     );
   }
+  if (block.kind === "call") return <CallMark block={block} />;
   if (block.kind === "reply") return <Reply text={block.text} streaming={block.streaming} ts={live ? block.ts : null} images={block.images} agentId={agentId} />;
   return <Steps block={block} />;
+}
+
+/** A voice call in the chat: "Voice call · 3:52 PM", and at its end the length with the call's
+ *  lines folded under it. The voice's own lines are never chat messages. */
+function CallMark({ block }: { block: Extract<ChatBlock, { kind: "call" }> }) {
+  const [open, setOpen] = useState(false);
+  const at = block.ts ? new Date(toMs(block.ts)).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) : "";
+  if (block.which === "started") {
+    return (
+      <div className="ac-call">
+        <span className="ac-call-rule">Voice call{at ? ` · ${at}` : ""}</span>
+      </div>
+    );
+  }
+  const length = block.minutes ? `${block.minutes} min` : "under a minute";
+  return (
+    <div className="ac-call">
+      <span className="ac-call-rule">Voice call ended · {length}</span>
+      {block.lines.length > 0 && (
+        <button type="button" className="ac-call-fold" tabIndex={-1} aria-expanded={open} onClick={() => setOpen(!open)}>
+          {open ? "Hide what was said" : `What was said (${block.lines.length})`}
+        </button>
+      )}
+      {open && (
+        <ol className="ac-call-lines">
+          {block.lines.map((line, i) => (
+            <li key={i}>
+              <b>{line.role === "you" ? "You" : "Voice"}</b>
+              <span>{line.text}</span>
+            </li>
+          ))}
+        </ol>
+      )}
+    </div>
+  );
 }
 
 function Reply({ text, streaming, ts, images, agentId }: { text: string; streaming: boolean; ts: number | null; images: ImageRef[]; agentId: string }) {
@@ -409,6 +475,8 @@ type Shown = ChatBlock | SpaceCardBlock;
 type ProgressUnit = Extract<ChatUnit<Shown>, { kind: "progress" }>;
 
 const isUser = (u: ChatUnit<Shown>) => u.kind === "block" && u.block.kind === "user";
+/** A voice call's divider: what the agent says after it starts with its name again. */
+const isCall = (u: ChatUnit<Shown>) => u.kind === "block" && u.block.kind === "call";
 
 /** Updates of a live run shown at once; earlier ones fold into one row. */
 const KEEP = 3;
@@ -581,6 +649,8 @@ function Ask({ approval }: { approval: Approval }) {
   // A choice or form whose card is not in this chat (an older conversation): the card itself.
   if (approval.card?.type === "choice") return <ChoiceCard card={{ ...approval.card, askId: approval.id }} />;
   if (approval.card?.type === "form") return <FormCard card={{ ...approval.card, askId: approval.id }} />;
+  // A skill an agent wrote whose card is not in this chat: the card itself.
+  if (approval.card?.type === "skill") return <SkillCard card={approval.card} />;
   if (isVaultAskId(approval.id))
     return (
       <div className="ac-ask" role="group" aria-label="Key request">
@@ -978,6 +1048,7 @@ const KIND_ICON: Record<Activity["kind"], string> = {
   thought: "M12 3a6 6 0 0 0-3.5 10.9V16h7v-2.1A6 6 0 0 0 12 3zM9.5 19h5M10.5 21.5h3",
   plan: "M4 7h16M4 12h16M4 17h10",
   card: "M4 5h16v14H4zM4 10h16M10 10v9",
+  call: "M9 5a3 3 0 0 1 6 0v6a3 3 0 0 1-6 0zM5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21",
 };
 
 /** A tool step's icon by the kind of tool the harness says it is (ACP's tool kinds). */

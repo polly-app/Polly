@@ -3,7 +3,7 @@
 // (28). Everything is drawn in
 // HQ-local coordinates inside one group placed at the tower's base.
 //
-// Each floor is `FloorInterior key={floorKey(level, seed, theme)}`: the shell of its plate, the
+// Each floor is `FloorInterior key={floorKey(level, seed)}`: the shell of its plate, the
 // furniture kit of its layout, its baked contact shadows, the lift, and what only some floors
 // have: the lobby's wordmark, directory and receptionist, the agents of an office floor, the
 // CEO office's Wall_Screen, the Meeting floor's screens and sign. The special floors have no agents.
@@ -48,16 +48,14 @@ import { interiorStore, useInterior } from "./interiorStore";
 import { layoutFor, reportLayoutViolations } from "./layouts";
 import { Lift } from "./Lift";
 import { Decor } from "./Decor.tsx";
+import { SeasonDecor } from "./seasons/SeasonDecor";
 import { Directory } from "./Directory";
-import { DressingLayer } from "./DressingLayer";
 import { ChiefOffice } from "../hub/office/ChiefOffice";
 import { InteriorAgents } from "./InteriorAgents";
 import { LobbyDecor } from "./LobbyDecor";
 import { FloorShade } from "./FloorShade";
 import { RingPendants } from "./RingPendants";
 import { AMENITY_LEVEL, CEO_LEVEL, isSpecialLevel, MEETING_LEVEL, plateFor } from "./specialFloors";
-import type { Theme } from "./themes";
-import { useTheme } from "./themeStore";
 import { WallScreen } from "./WallScreen";
 import { Boardroom } from "../voice/Boardroom";
 import { SpaceScreens } from "../spaces/screens/SpaceScreens";
@@ -113,7 +111,6 @@ function ReadyProbe({ onMounted }: { onMounted(): void }) {
 type FloorProps = {
   level: number;
   seed: number;
-  theme: Theme;
   dollhouse: boolean;
   /** The floor the player is on: drawn at once, with its labels and directory. */
   shown: boolean;
@@ -121,7 +118,7 @@ type FloorProps = {
   seenFromOutside?: boolean;
 };
 
-function FloorInterior({ level, seed, theme, dollhouse, shown, seenFromOutside = false }: FloorProps) {
+function FloorInterior({ level, seed, dollhouse, shown, seenFromOutside = false }: FloorProps) {
   // The HQ, or a department's tower (its floors have no HQ furnishings: see deptLayouts.ts). A
   // floor's key carries its building, so this never changes while it is mounted.
   const hq = isHq();
@@ -206,27 +203,27 @@ function FloorInterior({ level, seed, theme, dollhouse, shown, seenFromOutside =
 
   return (
     <group ref={root} visible={visible}>
-      <FloorShell plate={plateFor(level)} layout={layout} theme={theme} ceilingVisible={!dollhouse} />
-      <FurnitureKit groups={groups} theme={theme} floor={floorY(level, 0)} />
-      <FloorShade layout={layout} plate={plateFor(level)} theme={theme} />
-      <DressingLayer layout={layout} theme={theme} />
-      <Decor layout={layout} theme={theme} dollhouse={dollhouse} />
-      <RingPendants layout={layout} theme={theme} dollhouse={dollhouse} />
-      {hq && level === CEO_LEVEL && <WallScreen layout={layout} theme={theme} />}
+      <FloorShell plate={plateFor(level)} layout={layout} ceilingVisible={!dollhouse} />
+      <FurnitureKit groups={groups} floor={floorY(level, 0)} />
+      <FloorShade layout={layout} plate={plateFor(level)} />
+      <Decor layout={layout} dollhouse={dollhouse} />
+      <RingPendants layout={layout} dollhouse={dollhouse} />
+      {hq && level === CEO_LEVEL && <WallScreen layout={layout} />}
       {hq && level === CEO_LEVEL && <Boardroom />}
-      {hq && level === MEETING_LEVEL && <MeetingScreens layout={layout} theme={theme} />}
-      {hq && level === MEETING_LEVEL && <MeetingSign level={level} theme={theme} />}
+      {hq && level === CEO_LEVEL && <SeasonDecor level={level} shown={shown} />}
+      {hq && level === MEETING_LEVEL && <MeetingScreens layout={layout} />}
+      {hq && level === MEETING_LEVEL && <MeetingSign level={level} />}
       {hq && level === MEETING_LEVEL && <MeetingAgent layout={layout} />}
       {hq && level === AMENITY_LEVEL && <GameLayer floor={floorY(level, 0)} />}
-      {hq && level === 0 && visible && <Directory layout={layout} theme={theme} />}
-      <Lift level={level} theme={theme} shown={shown} dollhouse={dollhouse} />
+      {hq && level === 0 && visible && <Directory layout={layout} />}
+      <Lift level={level} shown={shown} dollhouse={dollhouse} />
       {/* The space screens: two by the desk pods of an office floor, one on a studio floor. */}
-      <SpaceScreens layout={layout} theme={theme} shown={shown} />
+      <SpaceScreens layout={layout} shown={shown} />
       <Suspense fallback={null}>
-        {hq && level === 0 && <LobbyDecor theme={theme} />}
+        {hq && level === 0 && <LobbyDecor />}
         {hq && (level === 0 || !isSpecialLevel(level)) && <InteriorAgents layout={layout} shown={shown} onFail={() => interiorStore.markReady(level)} />}
-        {hq && level === CEO_LEVEL && <ChiefOffice theme={theme} shown={shown} />}
-        {!hq && <DeptFloorExtras layout={layout} theme={theme} shown={shown} />}
+        {hq && level === CEO_LEVEL && <ChiefOffice shown={shown} />}
+        {!hq && <DeptFloorExtras layout={layout} shown={shown} />}
         <ReadyProbe onMounted={onMounted} />
       </Suspense>
     </group>
@@ -235,7 +232,6 @@ function FloorInterior({ level, seed, theme, dollhouse, shown, seenFromOutside =
 
 export function Interior() {
   const { active, level, seed, dollhouse, pending, building } = useInterior();
-  const theme = useTheme();
   const amenity = useAmenity();
   const approach = useApproach();
   const cache = useRef<CacheState>(EMPTY_CACHE);
@@ -245,16 +241,16 @@ export function Interior() {
       // nothing: entering keeps the same key, and React keeps the same floor.
       // A floor being prepared for a teleport (`pending`) is warmed beside it, and the cache starts
       // with both, so arriving straight on that floor keeps the lobby mounted too.
-      let outdoors = touch(EMPTY_CACHE, floorKey(0, seed, theme), floorBytes(0));
-      if (pending !== null && pending !== 0) outdoors = touch(outdoors, floorKey(pending, seed, theme), floorBytes(pending));
+      let outdoors = touch(EMPTY_CACHE, floorKey(0, seed), floorBytes(0));
+      if (pending !== null && pending !== 0) outdoors = touch(outdoors, floorKey(pending, seed), floorBytes(pending));
       cache.current = outdoors;
       return outdoors.order;
     }
-    cache.current = cachedFloors(cache.current, { level, seed, theme, pending, listed: (l) => l !== AMENITY_LEVEL || amenityListed(amenity, level) });
+    cache.current = cachedFloors(cache.current, { level, seed, pending, listed: (l) => l !== AMENITY_LEVEL || amenityListed(amenity, level) });
     return cache.current.order;
     // `building`: the keys carry the current building (floorKey.ts), so a building change remounts.
-  }, [active, level, seed, theme, pending, amenity, building]);
-  const current = active ? floorKey(level, seed, theme) : null;
+  }, [active, level, seed, pending, amenity, building]);
+  const current = active ? floorKey(level, seed) : null;
   // The interior is drawn in the frame of the building it is in (the HQ unless in a department's tower).
   const lot = frameLot();
 
@@ -273,7 +269,7 @@ export function Interior() {
             <FloorInterior
               level={levelOfKey(k)}
               seed={seed}
-              theme={theme}
+             
               dollhouse={dollhouse && k === current}
               shown={k === current}
               seenFromOutside={!active && approach && levelOfKey(k) === 0}

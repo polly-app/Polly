@@ -8,6 +8,31 @@ import PollyCompanionCore
 @MainActor
 enum EventSynth {
     private static let source = CGEventSource(stateID: .privateState)
+    /// Stamped on every event Polly posts (`eventSourceUserData`), so Polly's own monitors (Esc
+    /// stops a run, closes a guide or a card) can tell its keys from the user's.
+    nonisolated static let marker: Int64 = 0x504F_4C4C_59 // "POLLY"
+    /// When Polly last posted a key (the typing checks skip it: the combined state counts it).
+    private(set) static var lastKeyAt: Date?
+
+    /// True for an event Polly posted itself.
+    nonisolated static func isOurs(_ event: NSEvent) -> Bool {
+        event.cgEvent?.getIntegerValueField(.eventSourceUserData) == marker
+    }
+
+    /// Seconds since the *user* last pressed a key, leaving out the keys Polly posted. When the last
+    /// key in the session was Polly's, the user's own is treated as at least that old.
+    static func secondsSinceUserKey() -> Double {
+        let idle = CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: .keyDown)
+        guard let last = lastKeyAt else { return idle }
+        let ours = Date().timeIntervalSince(last)
+        // The last key down is ours (within a little slack): the user has not typed since.
+        return abs(ours - idle) < 0.25 ? max(idle, 3600) : idle
+    }
+
+    private static func stamp(_ event: CGEvent?) -> CGEvent? {
+        event?.setIntegerValueField(.eventSourceUserData, value: marker)
+        return event
+    }
 
     /// A key's virtual code (US layout) and whether it needs shift. Letters, digits, and the named
     /// keys a task may press.
@@ -42,24 +67,25 @@ enum EventSynth {
 
     private static func post(key: CGKeyCode, flags: CGEventFlags) {
         for down in [true, false] {
-            let event = CGEvent(keyboardEventSource: source, virtualKey: key, keyDown: down)
+            let event = stamp(CGEvent(keyboardEventSource: source, virtualKey: key, keyDown: down))
             event?.flags = flags
             event?.post(tap: .cghidEventTap)
+            lastKeyAt = Date()
         }
     }
 
     /// A left click at a point in global display coordinates (top-left origin).
     static func click(at point: CGPoint) {
-        CGEvent(mouseEventSource: source, mouseType: .mouseMoved, mouseCursorPosition: point, mouseButton: .left)?.post(tap: .cghidEventTap)
+        stamp(CGEvent(mouseEventSource: source, mouseType: .mouseMoved, mouseCursorPosition: point, mouseButton: .left))?.post(tap: .cghidEventTap)
         for type in [CGEventType.leftMouseDown, .leftMouseUp] {
-            CGEvent(mouseEventSource: source, mouseType: type, mouseCursorPosition: point, mouseButton: .left)?.post(tap: .cghidEventTap)
+            stamp(CGEvent(mouseEventSource: source, mouseType: type, mouseCursorPosition: point, mouseButton: .left))?.post(tap: .cghidEventTap)
         }
     }
 
     /// Scrolls by lines (negative is up) with the pointer over `point`.
     static func scroll(at point: CGPoint, lines: Int) {
-        CGEvent(mouseEventSource: source, mouseType: .mouseMoved, mouseCursorPosition: point, mouseButton: .left)?.post(tap: .cghidEventTap)
-        CGEvent(scrollWheelEvent2Source: source, units: .line, wheelCount: 1, wheel1: Int32(-lines), wheel2: 0, wheel3: 0)?.post(tap: .cghidEventTap)
+        stamp(CGEvent(mouseEventSource: source, mouseType: .mouseMoved, mouseCursorPosition: point, mouseButton: .left))?.post(tap: .cghidEventTap)
+        stamp(CGEvent(scrollWheelEvent2Source: source, units: .line, wheelCount: 1, wheel1: Int32(-lines), wheel2: 0, wheel3: 0))?.post(tap: .cghidEventTap)
     }
 
     /// The paste fallback for a field that does not take its text through accessibility: the

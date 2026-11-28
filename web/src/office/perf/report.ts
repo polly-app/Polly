@@ -29,7 +29,6 @@ export type DprChange = { pathTime: number; from: number; to: number };
 export type BenchmarkReport = {
   version: 1;
   seed: number;
-  theme: "default" | "halloween";
   window: { width: number; height: number; dpr: number };
   displayRate: number;
   frameBudget: number;

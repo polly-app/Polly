@@ -11,10 +11,10 @@ export type Rect = { x: number; y: number; w: number; h: number };
 export const DEFAULT_NOTCH: Size = { w: 185, h: 32 };
 
 /** Room each side of the notch for the parrot (left) and the word (right). */
-export const WING = 92;
+export const WING = 120;
 
 /** The body under the bar (caption lines, steps, the voice bar). */
-export const BODY_W = 360;
+export const BODY_W = 440;
 
 /** The bar while something shows: the notch with a wing each side, the notch's height. */
 export function barRect(notch: Size, viewportW: number): Rect {
@@ -35,8 +35,8 @@ export function foldedInset(notch: Size, viewportW: number): { left: number; rig
 }
 
 /** Grow and fold times; the spring itself (`--cp-spring`) is in notch.css. */
-export const GROW_MS = 380;
-export const FOLD_MS = 240;
+export const GROW_MS = 460;
+export const FOLD_MS = 320;
 
 /** The dissolve steps of a grow or fold: the share of the edge's pixels drawn at each step. */
 export const DISSOLVE_STEPS = [0.25, 0.5, 0.75, 1] as const;

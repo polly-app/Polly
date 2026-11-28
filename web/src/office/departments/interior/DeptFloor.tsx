@@ -22,7 +22,6 @@ import { towerAgents } from "../../interior/agentPoses";
 import { currentBuilding } from "../../interior/building";
 import { studioPosterScreen, studioScreen } from "../../interior/deptLayouts";
 import { floorY } from "../../interior/dimensions";
-import type { Theme } from "../../interior/themes";
 import type { Desk, FloorLayout } from "../../interior/types";
 import { useDepartments } from "../departmentStore";
 import { kindOf } from "../departmentState";
@@ -93,7 +92,7 @@ function Resident({ agent, desk, level, floor, title, shown, phase, ctx }: Resid
   );
 }
 
-export function DeptFloorExtras({ layout, theme, shown }: { layout: FloorLayout; theme: Theme; shown: boolean }) {
+export function DeptFloorExtras({ layout, shown }: { layout: FloorLayout; shown: boolean }) {
   const b = currentBuilding();
   const { data } = useDepartments();
   const hub = useHub();
@@ -133,7 +132,7 @@ export function DeptFloorExtras({ layout, theme, shown }: { layout: FloorLayout;
           position={[scr.x, floor + scr.y, scr.z]}
           rotationY={scr.yaw}
           world={{ x: wx, y: b.lot.baseY + floor, z: wz }}
-          theme={theme}
+         
           size={{ w: scr.w, h: scr.h }}
           who={who}
           wall={wallKind}
@@ -146,7 +145,7 @@ export function DeptFloorExtras({ layout, theme, shown }: { layout: FloorLayout;
           position={[poster.x, floor + poster.y, poster.z]}
           rotationY={poster.yaw}
           world={{ x: px, y: b.lot.baseY + floor, z: pz }}
-          theme={theme}
+         
           size={{ w: poster.w, h: poster.h }}
           who={who}
           wall="posters"

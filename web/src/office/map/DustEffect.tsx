@@ -7,7 +7,6 @@ import { useFrame } from "@react-three/fiber";
 import { useEffect, useMemo, useRef } from "react";
 import { Color, InstancedBufferAttribute, InstancedBufferGeometry, NormalBlending, PlaneGeometry, ShaderMaterial } from "three";
 import { brand } from "../../shared/brand";
-import type { Theme } from "../interior/themes";
 import { mulberry32 } from "../world/noise";
 import { type DustBurst, mapUi } from "./mapUi";
 
@@ -82,10 +81,10 @@ function dustGeometry(): InstancedBufferGeometry {
 }
 
 /** The dust material. Every burst's material has the same shader, so the program is compiled once. */
-export function dustMaterial(theme: Theme, kind: DustBurst["kind"]): ShaderMaterial {
-  // Pale dust by day; lilac smoke in the Halloween theme.
-  const core = new Color(theme === "halloween" ? brand.lilac : brand.white);
-  const edge = new Color(theme === "halloween" ? brand.purple : brand.lilac);
+export function dustMaterial(kind: DustBurst["kind"]): ShaderMaterial {
+  // Pale dust.
+  const core = new Color(brand.white);
+  const edge = new Color(brand.lilac);
   return new ShaderMaterial({
     vertexShader: VERTEX,
     fragmentShader: FRAGMENT,
@@ -100,9 +99,9 @@ export function dustMaterial(theme: Theme, kind: DustBurst["kind"]): ShaderMater
 /** A mesh with the dust shader, for compiling the program ahead of the first burst. */
 export const dustProbeGeometry = dustGeometry;
 
-export function DustEffect({ burst, theme }: { burst: DustBurst; theme: Theme }) {
+export function DustEffect({ burst }: { burst: DustBurst }) {
   const geometry = useMemo(dustGeometry, []);
-  const material = useMemo(() => dustMaterial(theme, burst.kind), [theme, burst.kind]);
+  const material = useMemo(() => dustMaterial(burst.kind), [burst.kind]);
   useEffect(() => () => material.dispose(), [material]);
   const t = useRef(0);
   // Dev only: `window.__mapDustSlow = 10` stretches a burst so it can be looked at.

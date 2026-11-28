@@ -94,3 +94,11 @@ Run 1 and 2 (and part A of 3) in parallel, then part B of 3, then its parts C1 a
 Progress (2026-11-24): M1 to M13 and the docs part of M14 are built and ticked in `tasks.md`, with reports in `notch-companion/reports/`, all on Windows. M0 (the Mac spike) and the owner's Mac check are open: the Swift has never been compiled or run. The one Mac check list is `notch-companion/reports/M14.md`. Fixes after review: `fix-1`, `fix-2`; `fix-3` is planned.
 
 Each shared file of notch-companion has one owning milestone, named in the spec's tasks.md. Milestones with no "Needs" link between them can run in parallel.
+
+## Voice mode (plan: `docs/plans/voice-mode.md`)
+
+| Spec | What | Builds on |
+| --- | --- | --- |
+| voice-mode | talk to an agent or the Chief while it works: non-blocking hand-off, `check_work`, `answer` and `stop_work` tools, news when work is done or needs you, long calls (compression, resumption), fast first connect, files during a call, the voice card above the composer and the bar in the office (replaces the pill) | agents-one-real-agent, command-center, home-hub, teams-and-floors |
+
+Run task 1 (the probe) first. Then the backend (2 to 4) and the page (5) can run in parallel.

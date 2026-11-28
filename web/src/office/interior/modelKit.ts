@@ -15,7 +15,6 @@ import { interiorTexture } from "./interiorTextures";
 import { MONITOR_BASE_Y } from "./furnitureKit";
 import { paletteFor } from "./palette";
 import { boxUV, onInteriorEnvMap, solidSurface, surfaceMaterial } from "./surfaces";
-import type { Theme } from "./themes";
 import type { FurnitureType } from "./types";
 
 const base = (import.meta.env?.BASE_URL ?? "./").replace(/\/?$/, "/");
@@ -43,12 +42,12 @@ export type ModelSpec = {
   /** The name of the material that shows a screen (gets the screens of screens.ts). */
   screen?: string;
   /** Replaces or tweaks a material by its name in the file. */
-  material?: (name: string, m: MeshStandardMaterial, theme: Theme) => Material | null;
+  material?: (name: string, m: MeshStandardMaterial) => Material | null;
   /**
    * Changes this model's copy of a file material in place (by its name), keeping the file's UVs:
    * for a texture laid on the model's own unwrap, which `material` would re-lay in metres.
    */
-  adjust?: (name: string, m: MeshStandardMaterial, theme: Theme) => void;
+  adjust?: (name: string, m: MeshStandardMaterial) => void;
 };
 
 const Q = Math.PI / 2;
@@ -57,10 +56,10 @@ const BLEACHED = new Color(1.62, 1.55, 1.45);
 /** The place panels: frosted glass set in the oak (the partitions' glass tint, a little wood through it), glossy and a shade deeper than the top. */
 const FROSTED = 0.42;
 
-/** The palette's plain white ceramic (a dark glaze in the Halloween theme), for urns and vases. */
-const whiteCeramic: ModelSpec["material"] = (_name, _m, theme) => solidSurface(theme, "ceramic", paletteFor(theme).plantPot);
+/** The palette's plain white ceramic, for urns and vases. */
+const whiteCeramic: ModelSpec["material"] = (_name, _m) => solidSurface("ceramic", paletteFor().plantPot);
 /** Plant files' pot material (`potted_plant_0N_pot`) as white ceramic; the leaves stay as scanned. */
-const whitePot: ModelSpec["material"] = (name, m, theme) => (name.endsWith("_pot") ? whiteCeramic(name, m, theme) : null);
+const whitePot: ModelSpec["material"] = (name, m) => (name.endsWith("_pot") ? whiteCeramic(name, m) : null);
 
 /** Which types draw a model, and how. */
 export const MODEL_SPECS: Partial<Record<FurnitureType, ModelSpec>> = {
@@ -70,7 +69,7 @@ export const MODEL_SPECS: Partial<Record<FurnitureType, ModelSpec>> = {
     // The control panel is on the near edge (+z in the file); our desks put the person at -z.
     yaw: Math.PI,
     // The light laminate top becomes oak veneer.
-    material: (name, _m, theme) => (name === "wire_200200200" ? surfaceMaterial(theme, "oak") : null),
+    material: (name, _m) => (name === "wire_200200200" ? surfaceMaterial("oak") : null),
   },
   monitor: { file: "monitor_ultrawide", fit: "width", size: { w: 0.86 }, y: MONITOR_BASE_Y },
   chair: { file: "office_chair", fit: "height", size: { h: 1.1 }, yaw: -Q },
@@ -85,11 +84,11 @@ export const MODEL_SPECS: Partial<Record<FurnitureType, ModelSpec>> = {
     file: "sofa_curved",
     fit: "box",
     yaw: -Q,
-    material: (name, _m, theme) =>
+    material: (name, _m) =>
       name.includes("velvet")
-        ? solidSurface(theme, "fabric", paletteFor(theme).sofa)
+        ? solidSurface("fabric", paletteFor().sofa)
         : name.includes("Brass")
-          ? solidSurface(theme, "brass", paletteFor(theme).liftTrim)
+          ? solidSurface("brass", paletteFor().liftTrim)
           : null,
   },
   // The CEO's L-desk and leather chair: in the file the person faces -x; a quarter turn faces them +z.
@@ -99,8 +98,8 @@ export const MODEL_SPECS: Partial<Record<FurnitureType, ModelSpec>> = {
     yaw: Q,
     // The file's materials lost their textures: the body, top and drawers become walnut, and the
     // panel that was walnut becomes a dark accent.
-    material: (name, _m, theme) =>
-      name === "Material.002" ? solidSurface(theme, "powder", paletteFor(theme).monitor) : surfaceMaterial(theme, "walnut"),
+    material: (name, _m) =>
+      name === "Material.002" ? solidSurface("powder", paletteFor().monitor) : surfaceMaterial("walnut"),
   },
   executiveChair: { file: "exec_chair", fit: "height", yaw: Q },
   // The CEO suite (Poly Haven, CC0): a tufted leather sofa, a mid-century leather lounge chair,
@@ -112,7 +111,7 @@ export const MODEL_SPECS: Partial<Record<FurnitureType, ModelSpec>> = {
   meetingChair: {
     file: "guest_chair",
     fit: "height",
-    material: (name, _m, theme) => (name.endsWith("_pillow") ? solidSurface(theme, "fabric", paletteFor(theme).sofaAlt) : null),
+    material: (name, _m) => (name.endsWith("_pillow") ? solidSurface("fabric", paletteFor().sofaAlt) : null),
   },
   credenza: { file: "credenza", fit: "box" },
   bookcase: { file: "shelf_cubes", fit: "height", yaw: -Q },
@@ -122,14 +121,14 @@ export const MODEL_SPECS: Partial<Record<FurnitureType, ModelSpec>> = {
   roundTable: {
     file: "round_table",
     fit: "box",
-    material: (name, _m, theme) => {
-      const p = paletteFor(theme);
-      if (name === "Top" || name === "Base") return surfaceMaterial(theme, "oak");
-      if (name === "InlayDark") return surfaceMaterial(theme, "walnut");
-      if (name === "InlayLight") return solidSurface(theme, "oak", BLEACHED);
-      if (name === "Inset") return solidSurface(theme, "lacquer", p.glass.clone().lerp(p.tableTop, 0.3).multiplyScalar(FROSTED));
-      if (name === "Ring") return solidSurface(theme, "brass", p.liftTrim);
-      if (name === "Plinth") return solidSurface(theme, "powder", p.metal);
+    material: (name, _m) => {
+      const p = paletteFor();
+      if (name === "Top" || name === "Base") return surfaceMaterial("oak");
+      if (name === "InlayDark") return surfaceMaterial("walnut");
+      if (name === "InlayLight") return solidSurface("oak", BLEACHED);
+      if (name === "Inset") return solidSurface("lacquer", p.glass.clone().lerp(p.tableTop, 0.3).multiplyScalar(FROSTED));
+      if (name === "Ring") return solidSurface("brass", p.liftTrim);
+      if (name === "Plinth") return solidSurface("powder", p.metal);
       return null;
     },
   },
@@ -226,17 +225,11 @@ function meshesOf(root: Object3D): Mesh[] {
 }
 
 /**
- * How strongly the baked occlusion (scripts/ao) shades the indirect light on models. Halloween's
- * light is mostly indirect (a dim key), so the same map reads stronger there.
- */
-const AO_INTENSITY: Record<Theme, number> = { default: 1, halloween: 0.85 };
-
-/**
  * The occlusion map's strength on a material. A metal shows almost nothing but its reflections,
  * which three.js also occludes, so the same map darkens it far more (a laptop's keyboard went
  * black): metals take half.
  */
-const aoIntensity = (m: MeshStandardMaterial, theme: Theme) => AO_INTENSITY[theme] * (m.metalness > 0.5 ? 0.5 : 1);
+const aoIntensity = (m: MeshStandardMaterial) => (m.metalness > 0.5 ? 0.5 : 1);
 
 const occluded = new Map<Material, Map<unknown, MeshStandardMaterial>>();
 
@@ -247,14 +240,14 @@ const occluded = new Map<Material, Map<unknown, MeshStandardMaterial>>();
  * gives each material its own copy of a texture read from a second UV set. It follows the
  * room's environment map like the original.
  */
-function withOcclusion(base: MeshStandardMaterial, aoMap: Texture, theme: Theme): MeshStandardMaterial {
+function withOcclusion(base: MeshStandardMaterial, aoMap: Texture): MeshStandardMaterial {
   let byMap = occluded.get(base);
   if (!byMap) occluded.set(base, (byMap = new Map()));
   let m = byMap.get(aoMap.source);
   if (!m) {
     const c = base.clone();
     c.aoMap = aoMap;
-    c.aoMapIntensity = aoIntensity(c, theme);
+    c.aoMapIntensity = aoIntensity(c);
     onInteriorEnvMap((t) => {
       c.envMap = t;
       c.needsUpdate = true;
@@ -295,12 +288,12 @@ export function fitMatrix(key0: string, spec: ModelSpec, box: Box3): Matrix4 {
 const prepared = new Map<string, ModelPart[]>();
 
 /**
- * The parts of a model for a theme, from its loaded scene: turned, normalised to the footprint
+ * The parts of a model, from its loaded scene: turned, normalised to the footprint
  * (or to `spec.size` for props that are not furniture), with each copy baked in and parts sharing
- * a material merged. Cached per (key, theme); `key` is a furniture type or a decor name.
+ * a material merged. Cached per key (and building look); `key` is a furniture type or a decor name.
  */
-export function prepareModel(key0: string, spec: ModelSpec, theme: Theme, scene: Object3D): ModelPart[] {
-  const key = `${key0}:${lookKey(theme)}`;
+export function prepareModel(key0: string, spec: ModelSpec, scene: Object3D): ModelPart[] {
+  const key = `${key0}:${lookKey()}`;
   const hit = prepared.get(key);
   if (hit) return hit;
   const meshes = meshesOf(scene);
@@ -324,17 +317,16 @@ export function prepareModel(key0: string, spec: ModelSpec, theme: Theme, scene:
     let m = materials.get(src);
     if (m) return m;
     const std = src as MeshStandardMaterial;
-    const replaced = spec.material?.(src.name, std, theme) ?? null;
+    const replaced = spec.material?.(src.name, std) ?? null;
     if (replaced) {
       // A shared interior surface: this model's copy of it carries the model's occlusion map.
-      m = std.aoMap ? withOcclusion(replaced as MeshStandardMaterial, std.aoMap, theme) : replaced;
+      m = std.aoMap ? withOcclusion(replaced as MeshStandardMaterial, std.aoMap) : replaced;
       if ((replaced as MeshStandardMaterial).map) surfaced.add(m);
     }
     else {
       const c = std.clone();
-      spec.adjust?.(src.name, c, theme);
-      if (c.aoMap) c.aoMapIntensity = aoIntensity(c, theme);
-      if (theme === "halloween" && c.color) c.color.multiplyScalar(0.55);
+      spec.adjust?.(src.name, c);
+      if (c.aoMap) c.aoMapIntensity = aoIntensity(c);
       // Physical transmission (the clock's glass) makes three.js render the opaque scene a second
       // time, into a transmission buffer, every frame it is in view. At prop scale plain alpha
       // reads the same.
@@ -453,7 +445,7 @@ export type DecorName =
   | "plant_pot"
   | "coffee_set";
 
-/** The laptop's finishes, the same in every theme (it is a product, not the room). */
+/** The laptop's finishes (it is a product, not the room). */
 const LAPTOP = {
   aluminium: new Color("#b9bcc0"),
   trackpad: new Color("#c4c7cb"),
@@ -528,10 +520,10 @@ export const DECOR_SPECS: Record<DecorName, ModelSpec> = {
     fit: "height",
     size: { h: 0.62 },
     // The globe glows warm; the cord and the cap stay as they are.
-    material: (name, m, theme) => {
+    material: (name, m) => {
       if (!name.includes("glass") && !name.includes("globe")) return null;
       const c = m.clone();
-      c.emissive.copy(paletteFor(theme).lamp);
+      c.emissive.copy(paletteFor().lamp);
       c.emissiveIntensity = name.includes("glass") ? 1.6 : 0.9;
       c.toneMapped = false;
       return c;
@@ -554,10 +546,10 @@ export const DECOR_SPECS: Record<DecorName, ModelSpec> = {
     file: "floor_lamp",
     fit: "height",
     size: { h: 1.45 },
-    material: (name, m, theme) => {
+    material: (name, m) => {
       if (name !== "Interior_lamp" && name !== "Glass") return null;
       const c = m.clone();
-      c.emissive.copy(paletteFor(theme).lamp);
+      c.emissive.copy(paletteFor().lamp);
       c.emissiveIntensity = name === "Glass" ? 0.9 : 1.4;
       c.toneMapped = false;
       return c;
@@ -576,13 +568,13 @@ export const DECOR_SPECS: Record<DecorName, ModelSpec> = {
     file: "coffee_set",
     fit: "width",
     size: { w: 0.86 },
-    material: (name, _m, theme) => {
-      const p = paletteFor(theme);
-      if (name === "Steel") return solidSurface(theme, "metal", p.doorLeaf);
-      if (name === "Dark") return solidSurface(theme, "powder", p.monitor);
-      if (name === "Ceramic") return whiteCeramic(name, _m, theme);
-      if (name === "Wood") return surfaceMaterial(theme, "oak");
-      if (name === "Glass") return surfaceMaterial(theme, "glass");
+    material: (name, _m) => {
+      const p = paletteFor();
+      if (name === "Steel") return solidSurface("metal", p.doorLeaf);
+      if (name === "Dark") return solidSurface("powder", p.monitor);
+      if (name === "Ceramic") return whiteCeramic(name, _m);
+      if (name === "Wood") return surfaceMaterial("oak");
+      if (name === "Glass") return surfaceMaterial("glass");
       return null;
     },
   },
@@ -591,13 +583,13 @@ export const DECOR_SPECS: Record<DecorName, ModelSpec> = {
     fit: "width",
     size: { w: 0.32 },
     screen: "Screen",
-    material: (name, _m, theme) => {
+    material: (name, _m) => {
       if (name === "Screen") return null;
-      if (name === "Body") return solidSurface(theme, "metal", LAPTOP.aluminium);
-      if (name === "Trackpad") return solidSurface(theme, "metal", LAPTOP.trackpad);
-      if (name === "Bezel") return solidSurface(theme, "lacquer", LAPTOP.bezel);
-      if (name === "Keys") return solidSurface(theme, "powder", LAPTOP.keys);
-      return solidSurface(theme, "powder", LAPTOP.well);
+      if (name === "Body") return solidSurface("metal", LAPTOP.aluminium);
+      if (name === "Trackpad") return solidSurface("metal", LAPTOP.trackpad);
+      if (name === "Bezel") return solidSurface("lacquer", LAPTOP.bezel);
+      if (name === "Keys") return solidSurface("powder", LAPTOP.keys);
+      return solidSurface("powder", LAPTOP.well);
     },
   },
 };

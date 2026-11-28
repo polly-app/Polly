@@ -1,98 +1,93 @@
-// The explainer card's state. Messages come from the backend over the Live socket
-// (`companion.explain.*`, through bus.ts). A new build is made on the side and replaces the shown
-// card only when it is done, so a retry never blanks the screen. Steps reveal in order, each for as
-// long as its spoken line takes, starting when the voice does (`speak`). Esc closes everything.
+// The lesson window's state. Messages come from the backend over the Live socket
+// (`companion.explain.*`, through bus.ts): `start` opens the window with a title while the brain
+// builds, `show` brings the lesson, `speak` starts the steps as Polly says them, `close` closes.
+// The drawing runs in a sandboxed frame (Lesson.tsx); its report goes back to the backend through
+// the link the Live feature sets, so the brain sees how its drawing came out.
+//
+// Narration: steps follow Polly's own words (her speech-to-text), and the time each line takes
+// when no words come. The user takes over with Back, Next, a dot, or by turning or zooming the
+// drawing: Polly is hushed and the steps stay where the user puts them. Esc closes everything.
 
-import { createBuilder, type ExplainBuilder } from "./builder";
-import { initialOverrides, setControl, type Overrides } from "./bindings";
-import type { ControlLine, ControlValue } from "./guards";
+import { parseLesson, stepForWords, stepMs, words, type Lesson } from "./lesson";
 
-export type Card = { id: string; builder: ExplainBuilder };
+export type LessonStatus = "building" | "drawing" | "ready" | "failed";
 
 export type ExplainView = {
   open: boolean;
-  card: Card | null;
-  /** A build is running (on the card itself the first time, on the side after that). */
-  building: boolean;
-  /** The step shown so far: items with a step above it wait. */
-  shown: number;
-  overrides: Overrides;
-  values: Map<string, ControlValue>;
-  selected: string | null;
-  at: { x: number; y: number };
-  dragging: boolean;
-  /** A calm line: a failed retry, or a cut build. */
+  title: string;
+  id: string;
+  lesson: Lesson | null;
+  status: LessonStatus;
+  /** A calm line under the drawing (a new lesson being drawn, a failed drawing). */
   note: string;
+  step: number;
+  maxStep: number;
+  /** Polly is saying the steps and they follow her. */
+  playing: boolean;
+  full: boolean;
+  at: { x: number; y: number };
+  size: { w: number; h: number } | null;
   version: number;
 };
 
-/** Each spoken line takes about 0.4 s a word, at least 1.5 s and at most 12 s (as the guide does). */
-export const stepMs = (say: string) => Math.min(12000, Math.max(1500, say.trim().split(/\s+/).filter(Boolean).length * 400));
+/** What the window says back: the frame's report to the backend, and hushing Polly's voice. */
+export type LessonLink = { report(frame: Record<string, unknown>): void; hush(): void };
 
-const CUT_NOTE: Record<string, string> = {
-  parts: "Cut short: 600 parts is the most.",
-  animations: "Some animations were left out: 20 is the most.",
-  time: "Cut short: a build takes 90 seconds at most.",
-};
+let link: LessonLink = { report: () => undefined, hush: () => undefined };
+export const setLessonLink = (l: LessonLink | null) => void (link = l ?? { report: () => undefined, hush: () => undefined });
 
-export type ExplainStore = ReturnType<typeof createExplainStore>;
+export type FrameReport = { ok: boolean; error: string; warnings: string[]; picture: string | null; ms: number | null };
 
-export function createExplainStore() {
-  let pending: Card | null = null;
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  let noteTimer: ReturnType<typeof setTimeout> | undefined;
+export function createExplainStore(now: () => number = () => Date.now()) {
   const listeners = new Set<() => void>();
   const closed = (): ExplainView => ({
-    open: false, card: null, building: false, shown: 1, overrides: new Map(), values: new Map(),
-    selected: null, at: { x: 0, y: 0 }, dragging: false, note: "", version: 0,
+    open: false, title: "", id: "", lesson: null, status: "building", note: "", step: 1, maxStep: 1,
+    playing: false, full: false, at: { x: 0, y: 0 }, size: null, version: 0,
   });
   let view = closed();
+  let timer: ReturnType<typeof setInterval> | undefined;
+  let spoken = 0;
+  let lead = 0;
+  let speakAt = 0;
+  let lastWords = 0;
 
   const set = (patch: Partial<ExplainView>) => {
     view = { ...view, ...patch, version: view.version + 1 };
     listeners.forEach((l) => l());
   };
-  const stop = () => {
-    clearTimeout(timer);
+  const stopTimer = () => {
+    clearInterval(timer);
     timer = undefined;
   };
-  const note = (text: string, ms = 6000) => {
-    clearTimeout(noteTimer);
-    set({ note: text });
-    if (text) noteTimer = setTimeout(() => (view.card || view.building ? set({ note: "" }) : close()), ms);
+
+  /** Where narration has got to: by Polly's words while they come, else by time. */
+  const follow = () => {
+    const lesson = view.lesson;
+    if (!lesson || !view.playing) return stopTimer();
+    const t = now();
+    let n: number;
+    if (spoken > 0 && t - lastWords < 4000) n = stepForWords(lesson.steps, spoken, lead);
+    else {
+      let left = t - speakAt - lead * 380;
+      n = 1;
+      for (let i = 0; i < lesson.steps.length - 1 && left >= stepMs(lesson.steps[i].say); i++) {
+        left -= stepMs(lesson.steps[i].say);
+        n = i + 2;
+      }
+    }
+    n = Math.min(view.maxStep, Math.max(view.step, n));
+    const total = lesson.steps.reduce((s, x) => s + stepMs(x.say), lead * 380);
+    const done = n >= view.maxStep && t - speakAt > total + 1500;
+    if (n !== view.step || done) set({ step: n, playing: !done });
+    if (done) stopTimer();
   };
+
   function close(): void {
-    stop();
-    clearTimeout(noteTimer);
-    pending = null;
-    if (!view.open && !view.card) return;
+    stopTimer();
+    if (!view.open) return;
     view = { ...closed(), version: view.version + 1 };
     listeners.forEach((l) => l());
   }
-
-  /** Shows step `n` and, while the voice runs, moves on to the next after its line's time. */
-  const playFrom = (n: number) => {
-    stop();
-    const card = view.card;
-    if (!card) return;
-    set({ shown: n });
-    const max = card.builder.scene.maxStep;
-    if (n >= max) return;
-    timer = setTimeout(() => playFrom(n + 1), stepMs(card.builder.scene.says.get(n) ?? ""));
-  };
-
-  const finish = (card: Card) => {
-    const s = card.builder.scene;
-    if (s.cut) note(CUT_NOTE[s.cut] ?? "");
-    const known = new Set(s.parts.map((p) => p.id));
-    const controls = s.controls;
-    stop();
-    set({
-      card, building: false, shown: 1, selected: null,
-      overrides: initialOverrides(controls, (id) => known.has(id)),
-      values: new Map(controls.map((c) => [c.id, c.value])),
-    });
-  };
 
   return {
     get: () => view,
@@ -102,68 +97,90 @@ export function createExplainStore() {
     },
 
     handle(m: { type: string; [k: string]: unknown }): void {
-      const id = typeof m.id === "string" ? m.id : "";
       switch (m.type) {
         case "companion.explain.start": {
-          pending = { id, builder: createBuilder() };
-          if (view.card) set({ building: true, open: true });
-          else set({ open: true, building: true, card: pending, shown: 1, at: { x: 0, y: 0 } });
+          const title = typeof m.title === "string" ? m.title.slice(0, 80) : "Lesson";
+          // A lesson on screen stays until the new one is ready.
+          if (view.lesson) set({ open: true, note: `Drawing a new lesson: ${title}` });
+          else set({ ...closed(), open: true, title, status: "building", version: view.version + 1 });
           break;
         }
-        case "companion.explain.line": {
-          if (!pending || pending.id !== id) return;
-          pending.builder.feed(m.line);
-          // The first build shows as it streams (the card is the pending build itself).
-          if (view.card === pending) set({});
+        case "companion.explain.show": {
+          const lesson = parseLesson(m.lesson);
+          if (!lesson || typeof m.id !== "string") return;
+          stopTimer();
+          set({
+            open: true, id: m.id, lesson, title: lesson.title, status: "drawing", note: "", step: 1,
+            maxStep: lesson.steps.length, playing: false,
+          });
           break;
         }
-        case "companion.explain.done": {
-          if (!pending || pending.id !== id) return;
-          if (m.cut === "time" || m.cut === "parts" || m.cut === "animations") pending.builder.cutAs(m.cut);
-          const done = pending;
-          pending = null;
-          finish(done);
+        case "companion.explain.speak": {
+          if (!view.lesson || m.id !== view.id) return;
+          spoken = 0;
+          lastWords = 0;
+          lead = typeof m.lead === "number" && Number.isFinite(m.lead) ? Math.max(0, Math.min(60, m.lead)) : 8;
+          speakAt = now();
+          set({ playing: true, step: 1 });
+          stopTimer();
+          timer = setInterval(follow, 250);
           break;
         }
-        case "companion.explain.speak":
-          if (view.card?.id === id) playFrom(1);
+        case "companion.live.transcript":
+          if (view.playing && m.role === "voice" && typeof m.text === "string") {
+            spoken += words(m.text);
+            lastWords = now();
+            follow();
+          }
           break;
-        case "companion.explain.error":
-        case "companion.explain.cancel": {
-          if (!pending || pending.id !== id) return;
-          const first = view.card === pending;
-          pending = null;
-          if (m.type === "companion.explain.cancel") break; // a newer build is on its way
-          if (first) {
-            set({ card: null, building: false });
-            note(typeof m.message === "string" ? m.message : "I could not build that.");
-          } else note("I could not build a new view. The old one stays.");
+        case "companion.live.interrupted":
+          if (view.playing) set({ playing: false });
+          stopTimer();
           break;
-        }
         case "companion.explain.close":
           close();
           break;
       }
     },
 
-    close,
+    /** The frame said how the drawing went: shown, or failed (the brain gets the same report). */
+    frameReport(r: FrameReport): void {
+      if (!view.lesson) return;
+      link.report({ id: view.id, ...r });
+      if (r.ok) set({ status: "ready", note: "" });
+      else set({ status: "failed", note: "The drawing hit an error. Polly is fixing it." });
+    },
 
-    /** Back and Next: the user steps through by hand; the voice's own timing stops. */
+    /** The kit counted the steps the drawing has (parts may name a later step than the lines). */
+    frameSteps(max: number): void {
+      const n = Math.max(view.lesson?.steps.length ?? 1, Math.min(30, Math.round(max) || 1));
+      if (n !== view.maxStep) set({ maxStep: n });
+    },
+
+    /** The user takes over: Back, Next, a dot, or turning the drawing. Polly stops talking. */
+    takeOver(): void {
+      if (!view.playing) return;
+      stopTimer();
+      set({ playing: false });
+      link.hush();
+    },
+
     goStep(n: number): void {
-      const max = view.card?.builder.scene.maxStep ?? 1;
-      stop();
-      set({ shown: Math.min(Math.max(1, max), Math.max(1, n)) });
+      const step = Math.min(view.maxStep, Math.max(1, n));
+      if (view.playing) {
+        stopTimer();
+        view = { ...view, playing: false };
+        link.hush();
+      }
+      set({ step });
     },
 
-    control(c: ControlLine, value: ControlValue): void {
-      const values = new Map(view.values);
-      values.set(c.id, value);
-      set({ overrides: setControl(view.overrides, c, value), values });
-    },
-
-    select: (id: string | null) => set({ selected: view.selected === id ? null : id }),
+    setFull: (full: boolean) => set({ full }),
     moveTo: (x: number, y: number) => set({ at: { x, y } }),
-    setDragging: (dragging: boolean) => set({ dragging }),
+    resize: (w: number, h: number) => set({ size: { w, h } }),
+    close,
     dispose: close,
   };
 }
+
+export type ExplainStore = ReturnType<typeof createExplainStore>;

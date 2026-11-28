@@ -23,7 +23,6 @@ import { dashboardKey, dashboardModel } from "./dashboardModel";
 import { agentLevel, deskStore } from "./deskStore";
 import { floorY } from "./dimensions";
 import { officeUi } from "./officeUi";
-import type { Theme } from "./themes";
 import type { FloorLayout } from "./types";
 import { ScreenHtml } from "../worldScreen/ScreenHtml";
 import { WallDashboard } from "./WallDashboard";
@@ -40,9 +39,9 @@ const HTML_PX = { w: SCREEN_WIDTH, h: SCREEN_HEIGHT } as const;
 /** How close the player must stand, in front of it, for F to work (metres). */
 const REACH = 4.6;
 
-type Props = { layout: FloorLayout; theme: Theme };
+type Props = { layout: FloorLayout };
 
-export function WallScreen({ layout, theme }: Props) {
+export function WallScreen({ layout }: Props) {
   const placement = useMemo(() => layout.furniture.find((p) => p.type === "wallScreen"), [layout]);
   const { data } = useHub();
   const avatarOf = useAgentAvatars();
@@ -87,7 +86,7 @@ export function WallScreen({ layout, theme }: Props) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [avatars]);
 
-  // Draw on change: the stores' events, the minute timer, the theme.
+  // Draw on change: the stores' events, the minute timer.
   useEffect(() => {
     const ctx = gfx.canvas.getContext("2d");
     if (!ctx) return;
@@ -99,7 +98,7 @@ export function WallScreen({ layout, theme }: Props) {
       const key = dashboardKey(m);
       if (!force && key === last) return;
       last = key;
-      drawDashboard(ctx, m, DASH_LOOK[theme], (id) => faces.current.get(id)?.img ?? undefined);
+      drawDashboard(ctx, m, DASH_LOOK, (id) => faces.current.get(id)?.img ?? undefined);
       gfx.texture.needsUpdate = true;
     };
     redraw.current = draw;
@@ -111,7 +110,7 @@ export function WallScreen({ layout, theme }: Props) {
       offs.forEach((off) => off());
       window.clearInterval(minute);
     };
-  }, [gfx, theme]);
+  }, [gfx]);
 
   // The walk-up check: in front of the plane, within reach, on this floor.
   useEffect(() => {
@@ -161,7 +160,7 @@ export function WallScreen({ layout, theme }: Props) {
         <planeGeometry args={[PLANE.w, PLANE.h]} />
         {/* Near enough to read, the same dashboard as live HTML, sharp at the display's resolution. */}
         <ScreenHtml width={PLANE.w} height={PLANE.h} px={HTML_PX}>
-          <WallDashboard theme={theme} />
+          <WallDashboard />
         </ScreenHtml>
       </mesh>
     </group>

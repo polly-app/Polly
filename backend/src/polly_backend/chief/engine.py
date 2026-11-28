@@ -1,11 +1,12 @@
 """The agent engine, as the Chief and the voice layer use it (`service.AgentService`)."""
 
 import asyncio
+import contextlib
 from collections.abc import Callable
 
 from ..agents.events import EventHub
 from ..agents.manager import AgentManager, NotFound
-from ..agents.models import AgentRecord, CreateAgent, Decide
+from ..agents.models import Activity, AgentRecord, CreateAgent, Decide
 from ..agents.models import Desk as EngineDesk
 from .contract import Agent, AgentCreate, Approval, ApprovalOption, Message
 
@@ -82,19 +83,36 @@ class EngineService:
             for a in self.manager.pending_approvals()
         ]
 
-    async def send_message(self, agent_id: str, text: str) -> Message:
-        message_id = self.manager.send(agent_id, text)
+    async def send_message(
+        self, agent_id: str, text: str, files: list[str] | None = None, via: str = ""
+    ) -> Message:
+        message_id = self.manager.send(agent_id, text, files, via=via)
         return Message(id=message_id, agentId=agent_id, role="user", text=text)
 
     async def cancel(self, agent_id: str) -> None:
         await self.manager.cancel(agent_id)
 
-    def resolve_approval(self, approval_id: str, decision: str, text: str | None = None) -> bool:
+    def resolve_approval(
+        self, approval_id: str, decision: str, text: str | None = None, by: str | None = None
+    ) -> bool:
         try:
-            self.manager.decide(approval_id, Decide(decision=decision, text=text))
+            self.manager.decide(approval_id, Decide(decision=decision, text=text, by=by))
         except NotFound:
             return False
         return True
+
+    # Voice mode (`call/`): reads and records that the plain service has no need of.
+
+    def current_step(self, agent_id: str) -> str:
+        try:
+            return self.manager.current_step(agent_id)
+        except NotFound:
+            return ""
+
+    def record_call(self, agent_id: str, entry: dict) -> None:
+        """Keeps a voice call's start or end entry in the agent's conversation."""
+        with contextlib.suppress(NotFound):
+            self.manager.record_call(agent_id, Activity.model_validate(entry))
 
     def subscribe(self) -> tuple["asyncio.Queue[dict]", Callable[[], None]]:
         queue = self.hub.subscribe()

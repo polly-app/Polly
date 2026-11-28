@@ -12,7 +12,7 @@ import { drawEmpty, EMPTY_W, type EmptyColours } from "./emptyPicture";
 export const CARD_W = 1024;
 export const CARD_H = 576;
 
-/** A space's picture is light in either theme, as the page it stands for (the space kit's page,
+/** A space's picture is light, as the page it stands for (the space kit's page,
  *  card, ink and muted), so walking up swaps it for the live page without a flash. */
 export const SPACE_COLOURS: EmptyColours = {
   background: "#f7f7f9",

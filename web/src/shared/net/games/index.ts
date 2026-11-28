@@ -12,6 +12,7 @@ export * as lane from "./bowling/lane";
 export * as draw from "./draw/rules";
 export * as drawMatch from "./draw/match";
 export * as corner from "./draw/corner";
+export { padStation, padViewFor, padWantsEvent, type PadStation } from "./padView";
 export { WORDS } from "./draw/words";
 export { makeRng, toSeed, type Rng } from "./rand";
 export * from "./types";

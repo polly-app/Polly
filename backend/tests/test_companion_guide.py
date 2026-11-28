@@ -155,9 +155,10 @@ def test_next_and_clear_reach_the_page(page) -> None:
     assert [m["type"] for m in page] == ["companion.guide.next", "companion.guide.clear"]
 
 
-def test_the_tools_are_live_tools_and_the_schema_lists_every_kind() -> None:
+def test_the_brain_draws_guides_and_the_voice_steps_and_clears_them() -> None:
     by_name = {t.name: t for t in registry.tools()}
-    assert {n for n in ("guide", "guide_next", "guide_clear", "locate")} <= set(by_name)
-    assert all(by_name[n].target == "live" for n in ("guide", "guide_next", "guide_clear", "locate"))
+    assert by_name["guide"].target == "brain"
+    assert all(by_name[n].target == "live" for n in ("guide_next", "guide_clear"))
+    assert "locate" not in by_name  # the brain finds things on look's picture itself
     kinds = by_name["guide"].schema["properties"]["steps"]["items"]["properties"]["shapes"]["items"]["properties"]["kind"]["enum"]
     assert kinds == list(guide.KINDS)

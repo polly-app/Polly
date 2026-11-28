@@ -85,22 +85,112 @@ export type GameServerMessage =
   /** code = "<officeCode>.<secret>". */
   | { t: "g-pad-code"; code: string; exp: number };
 
-// the phone pad (its own socket to the same office room)
+// the phone pad (its own socket to the same office room, or to the solo relay)
 export type PadMode = "idle" | "darts" | "bowling" | "draw";
 export type PadClientMessage = { t: "pad-hello"; secret: string } | { t: "pad-resume"; token: string } | Extract<GameClientMessage, { t: "g-act" | "g-aim" }>;
+
+/** What the phone needs to draw a game, besides its two lines. */
+export type PadBowling = {
+  k: "bowling";
+  /** Pins standing for the next ball (10-bit mask). */
+  standing: number;
+  frame: number;
+  frames: number;
+  ball: number;
+  /** My seat (-1 watching), whose turn, and everyone's running total. */
+  me: number;
+  turn: number;
+  players: { name: string; total: number }[];
+  /** My sheet: per frame its marks, and the running totals (null until it can be counted). */
+  marks: string[][];
+  totals: (number | null)[];
+  done: boolean;
+};
+export type PadDart = { at: [number, number]; label: string };
+export type PadDarts = {
+  k: "darts";
+  me: number;
+  turn: number;
+  players: { name: string; left: number }[];
+  /** This turn's darts, or the last turn's while the next has thrown none. */
+  darts: PadDart[];
+  /** `darts` are the last turn's (by `prevSeat`). */
+  prev: boolean;
+  prevSeat: number;
+  bust: boolean;
+  winner: number | null;
+};
+export type PadDraw = {
+  k: "draw";
+  phase: "choosing" | "drawing" | "reveal" | "over";
+  /** I draw this round. */
+  drawer: boolean;
+  drawerName: string;
+  /** The word: to the drawer, and to everyone in reveal and over. */
+  word: string | null;
+  blanks: string;
+  /** The drawer's three words while choosing. */
+  choices: string[] | null;
+  /** The round's end on the sender's clock (`at` on the view is that clock's now). */
+  deadline: number;
+  round: number;
+  rounds: number;
+  score: number;
+  /** I guessed it this round. */
+  got: boolean;
+  top: { name: string; n: number }[];
+};
+export type PadDetail = PadBowling | PadDarts | PadDraw;
+export type PadView = {
+  t: "pad-view";
+  mode: PadMode;
+  line: string;
+  myTurn: boolean;
+  ownerHere: boolean;
+  /** A second, smaller line (the frame score, "Your turn to draw"). */
+  sub?: string;
+  d?: PadDetail;
+  /** The sender's clock when sent, for deadlines. */
+  at?: number;
+};
 export type PadServerMessage =
   | { t: "pad-ok"; token: string; name: string }
-  /** `sub`: a second, smaller line (the frame score, "Your turn to draw"). */
-  | { t: "pad-view"; mode: PadMode; line: string; myTurn: boolean; ownerHere: boolean; sub?: string }
+  | PadView
+  /** A game event of the station the owner is in: a roll to replay, a dart that landed, a guess. */
+  | { t: "pad-event"; st: "darts" | "bowling" | "draw"; ev: GameEvent }
   | { t: "pad-bye"; why: "expired" | "used" | "owner-left" };
+
+// the solo relay (spec game-room-play): a phone pad for an office with no shared room. The page
+// hosts the games and talks to a small relay on the Worker; the pad speaks the pad protocol above.
+export type RelayHostMessage =
+  /** First: claims the relay (the first host's key is kept) or comes back to it. */
+  | { t: "r-hello"; key: string; name: string }
+  | { t: "g-pad-code" }
+  | { t: "r-view"; v: PadView }
+  | { t: "r-event"; st: "darts" | "bowling" | "draw"; ev: GameEvent };
+export type RelayServerMessage =
+  | { t: "r-ok" }
+  /** Someone else's key holds this relay: make a new one. */
+  | { t: "r-bye"; why: "taken" }
+  | { t: "g-pad-code"; code: string; exp: number }
+  /** How many pads are connected. */
+  | { t: "r-pads"; n: number }
+  /** A pad's throw, aim or stroke, as the host's own. */
+  | { t: "r-input"; m: Extract<GameClientMessage, { t: "g-act" | "g-aim" }> };
 
 // --- limits -------------------------------------------------------------------------------------
 
 /** A pad code lives this long and works once. */
 export const PAD_CODE_MS = 120_000;
 export const PAD_SECRET = /^[0-9a-f]{32}$/;
-/** `<officeCode>.<secret>`, the code the QR carries. */
+/** `<officeCode>.<secret>`, the code the QR carries (a solo relay's id has the same shape). */
 export const PAD_CODE = /^([0-9A-HJKMNP-TV-Z]{16})\.([0-9a-f]{32})$/;
+/** A relay host's key. */
+export const RELAY_KEY = /^[0-9a-f]{32}$/;
+/** The relay keeps at most this many pads. */
+export const RELAY_PADS_MAX = 4;
+/** A host may send frames up to this size (pad views and events). */
+export const RELAY_HOST_FRAME_MAX = 16 * 1024;
 /** Live aim, per person. */
 export const AIM_EVERY_MS = 100;
 /** Stroke batches: at most this many strokes and points (x, y pairs) in one. */
@@ -358,6 +448,94 @@ export function parseGameServerMessage(raw: unknown): GameServerMessage | null {
 }
 
 const PAD_MODES: readonly PadMode[] = ["idle", "darts", "bowling", "draw"];
+const PAD_STATIONS = ["darts", "bowling", "draw"] as const;
+const DRAW_PHASES = ["choosing", "drawing", "reveal", "over"] as const;
+const int = (v: unknown, lo: number, hi: number, d = lo): number => (isNum(v) ? clamp(Math.round(v), lo, hi) : d);
+const nameOr = (v: unknown, d = "Someone"): string => cleanName(v) ?? d;
+const list = (v: unknown, max: number): unknown[] => (Array.isArray(v) ? v.slice(0, max) : []);
+
+function cleanPadDetail(v: unknown): PadDetail | null {
+  if (!isObj(v)) return null;
+  switch (v.k) {
+    case "bowling": {
+      const players = list(v.players, MAX_SEATS.bowling).map((p) => (isObj(p) ? { name: nameOr(p.name), total: int(p.total, 0, 300) } : { name: "Someone", total: 0 }));
+      const marks = list(v.marks, 10).map((f) => list(f, 3).map((x) => (typeof x === "string" && /^(X|\/|-|[0-9])$/.test(x) ? x : "-")));
+      const totals = list(v.totals, 10).map((x) => (isNum(x) ? clamp(Math.round(x), 0, 300) : null));
+      return {
+        k: "bowling",
+        standing: int(v.standing, 0, 0x3ff),
+        frame: int(v.frame, 0, 9),
+        frames: v.frames === 5 ? 5 : 10,
+        ball: int(v.ball, 1, 3, 1),
+        me: int(v.me, -1, MAX_SEATS.bowling - 1, -1),
+        turn: int(v.turn, 0, MAX_SEATS.bowling - 1),
+        players,
+        marks,
+        totals,
+        done: v.done === true,
+      };
+    }
+    case "darts": {
+      const players = list(v.players, MAX_SEATS.darts).map((p) => (isObj(p) ? { name: nameOr(p.name), left: int(p.left, 0, 999) } : { name: "Someone", left: 0 }));
+      const darts = list(v.darts, 3)
+        .filter((d): d is Obj => isObj(d) && Array.isArray(d.at) && d.at.length === 2 && d.at.every(isNum))
+        .map((d) => {
+          const [x, y] = d.at as number[];
+          return { at: [fix(clamp(x, -0.5, 0.5), 4), fix(clamp(y, -0.5, 0.5), 4)] as [number, number], label: cleanGameText(d.label, 8) ?? "" };
+        });
+      return {
+        k: "darts",
+        me: int(v.me, -1, MAX_SEATS.darts - 1, -1),
+        turn: int(v.turn, 0, MAX_SEATS.darts - 1),
+        players,
+        darts,
+        prev: v.prev === true,
+        prevSeat: int(v.prevSeat, 0, MAX_SEATS.darts - 1),
+        bust: v.bust === true,
+        winner: isNum(v.winner) ? int(v.winner, 0, MAX_SEATS.darts - 1) : null,
+      };
+    }
+    case "draw": {
+      if (typeof v.phase !== "string" || !(DRAW_PHASES as readonly string[]).includes(v.phase)) return null;
+      const choices = Array.isArray(v.choices) ? v.choices.slice(0, 3).map((c) => cleanGameText(c, 40) ?? "") : null;
+      const top = list(v.top, 3).map((p) => (isObj(p) ? { name: nameOr(p.name), n: int(p.n, 0, 100000) } : { name: "Someone", n: 0 }));
+      return {
+        k: "draw",
+        phase: v.phase as PadDraw["phase"],
+        drawer: v.drawer === true,
+        drawerName: nameOr(v.drawerName),
+        word: cleanGameText(v.word, 40),
+        blanks: cleanGameText(v.blanks, 120) ?? "",
+        choices,
+        deadline: isNum(v.deadline) ? v.deadline : 0,
+        round: int(v.round, 0, 99),
+        rounds: int(v.rounds, 0, 99),
+        score: int(v.score, 0, 100000),
+        got: v.got === true,
+        top,
+      };
+    }
+  }
+  return null;
+}
+
+/** A pad view, clamped (the relay checks what a host sends with it too). */
+export function cleanPadView(m: unknown): PadView | null {
+  if (!isObj(m) || typeof m.mode !== "string" || !(PAD_MODES as readonly string[]).includes(m.mode)) return null;
+  const out: PadView = { t: "pad-view", mode: m.mode as PadMode, line: cleanGameText(m.line, 120) ?? "", myTurn: m.myTurn === true, ownerHere: m.ownerHere === true };
+  const sub = cleanGameText(m.sub, 120);
+  if (sub) out.sub = sub;
+  const d = m.d === undefined ? null : cleanPadDetail(m.d);
+  if (d) out.d = d;
+  if (isNum(m.at)) out.at = m.at;
+  return out;
+}
+
+/** A game event for a pad: its station, and an event with a kind (shape checked at the top only). */
+function cleanPadEvent(m: Obj): { st: "darts" | "bowling" | "draw"; ev: GameEvent } | null {
+  if (typeof m.st !== "string" || !(PAD_STATIONS as readonly string[]).includes(m.st) || !isObj(m.ev) || typeof m.ev.k !== "string") return null;
+  return { st: m.st as "darts" | "bowling" | "draw", ev: copy<GameEvent>(m.ev) };
+}
 
 /** What the pad page accepts from the server. */
 export function parsePadServerMessage(raw: unknown): PadServerMessage | null {
@@ -368,15 +546,59 @@ export function parsePadServerMessage(raw: unknown): PadServerMessage | null {
       const name = cleanName(m.name);
       return typeof m.token === "string" && PAD_SECRET.test(m.token) && name ? { t: "pad-ok", token: m.token, name } : null;
     }
-    case "pad-view": {
-      if (typeof m.mode !== "string" || !(PAD_MODES as readonly string[]).includes(m.mode)) return null;
-      const out: PadServerMessage = { t: "pad-view", mode: m.mode as PadMode, line: cleanGameText(m.line, 120) ?? "", myTurn: m.myTurn === true, ownerHere: m.ownerHere === true };
-      const sub = cleanGameText(m.sub, 120);
-      if (sub) out.sub = sub;
-      return out;
+    case "pad-view":
+      return cleanPadView(m);
+    case "pad-event": {
+      const e = cleanPadEvent(m);
+      return e ? { t: "pad-event", ...e } : null;
     }
     case "pad-bye":
       return m.why === "expired" || m.why === "used" || m.why === "owner-left" ? { t: "pad-bye", why: m.why } : null;
+  }
+  return null;
+}
+
+/** What a relay host may send (the relay's side). */
+export function parseRelayHostMessage(raw: unknown): RelayHostMessage | null {
+  const m = parse(raw, RELAY_HOST_FRAME_MAX);
+  if (!m) return null;
+  switch (m.t) {
+    case "r-hello": {
+      const name = cleanName(m.name) ?? "You";
+      return typeof m.key === "string" && RELAY_KEY.test(m.key) ? { t: "r-hello", key: m.key, name } : null;
+    }
+    case "g-pad-code":
+      return { t: "g-pad-code" };
+    case "r-view": {
+      const v = cleanPadView(m.v);
+      return v ? { t: "r-view", v } : null;
+    }
+    case "r-event": {
+      const e = cleanPadEvent(m);
+      return e ? { t: "r-event", ...e } : null;
+    }
+  }
+  return null;
+}
+
+/** What the relay sends its host (the page's side). */
+export function parseRelayServerMessage(raw: unknown): RelayServerMessage | null {
+  const m = parse(raw);
+  if (!m) return null;
+  switch (m.t) {
+    case "r-ok":
+      return { t: "r-ok" };
+    case "r-bye":
+      return m.why === "taken" ? { t: "r-bye", why: "taken" } : null;
+    case "g-pad-code":
+      return typeof m.code === "string" && PAD_CODE.test(m.code) && isNum(m.exp) ? { t: "g-pad-code", code: m.code, exp: m.exp } : null;
+    case "r-pads":
+      return { t: "r-pads", n: int(m.n, 0, RELAY_PADS_MAX) };
+    case "r-input": {
+      if (!isObj(m.m) || (m.m.t !== "g-act" && m.m.t !== "g-aim")) return null;
+      const g = readGameClient(m.m);
+      return g && (g.t === "g-act" || g.t === "g-aim") ? { t: "r-input", m: g } : null;
+    }
   }
   return null;
 }

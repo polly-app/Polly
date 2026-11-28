@@ -16,11 +16,6 @@
   user-select: none;
   -webkit-user-select: none;
 }
-[data-theme="halloween"].hud {
-  --hud-frost: rgb(28 22 56 / 0.86);
-  --hud-edge: rgb(255 255 255 / 0.1);
-  --hud-hover: rgb(255 255 255 / 0.08);
-}
 .hud > * {
   pointer-events: auto;
 }

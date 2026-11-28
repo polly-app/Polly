@@ -1,4 +1,4 @@
-// Materials of the shell (walls, ceiling, Core cladding, glass), one per theme, built on first use
+// Materials of the shell (walls, ceiling, Core cladding, glass), built on first use
 // and kept for the session. All of them take the interior environment map, so the plaster, the
 // ceiling and the glass are lit by the soft room light from every side, not only by the two
 // lights (a downward-facing ceiling otherwise shows the outdoor ground colour).
@@ -8,7 +8,6 @@ import { CanvasTexture, Color, DoubleSide, MeshBasicMaterial, MeshStandardMateri
 import { mulberry32 } from "../world/noise";
 import { paletteFor } from "./palette";
 import { onInteriorEnvMap, surfaceMaterial, textureUrl, tilingTexture } from "./surfaces";
-import type { Theme } from "./themes";
 
 export type ShellMaterial =
   | "plaster"
@@ -47,7 +46,7 @@ export const SHELL_MATERIALS: readonly ShellMaterial[] = [
 /** Metres covered by one repeat of the ceiling tile texture (4 x 4 tiles of 600 mm). */
 const CEILING_TILE_M = 2.4;
 
-function ceilingTexture(theme: Theme): CanvasTexture | null {
+function ceilingTexture(): CanvasTexture | null {
   if (typeof document === "undefined") return null;
   const res = 512;
   const canvas = document.createElement("canvas");
@@ -55,7 +54,7 @@ function ceilingTexture(theme: Theme): CanvasTexture | null {
   canvas.height = res;
   const ctx = canvas.getContext("2d");
   if (ctx) {
-    const base = paletteFor(theme).ceiling;
+    const base = paletteFor().ceiling;
     const css = (c: Color) => `#${c.getHexString()}`;
     const rand = mulberry32(61);
     const n = 4;
@@ -97,9 +96,8 @@ function withEnv(m: MeshStandardMaterial): MeshStandardMaterial {
   return m;
 }
 
-function build(theme: Theme, kind: ShellMaterial): MeshStandardMaterial | MeshBasicMaterial {
-  const p = paletteFor(theme);
-  const dim = theme === "halloween";
+function build(kind: ShellMaterial): MeshStandardMaterial | MeshBasicMaterial {
+  const p = paletteFor();
   switch (kind) {
     case "plaster":
     case "column":
@@ -114,19 +112,19 @@ function build(theme: Theme, kind: ShellMaterial): MeshStandardMaterial | MeshBa
       return withEnv(m);
     }
     case "ceiling": {
-      const m = new MeshStandardMaterial({ color: 0xffffff, map: ceilingTexture(theme), roughness: 0.95, metalness: 0, envMapIntensity: 0.6 });
+      const m = new MeshStandardMaterial({ color: 0xffffff, map: ceilingTexture(), roughness: 0.95, metalness: 0, envMapIntensity: 0.6 });
       // Light bounced up from the floor and the desks: the ceiling never goes grey or green.
-      m.emissive.copy(p.ceiling).multiplyScalar(dim ? 0.05 : 0.22);
+      m.emissive.copy(p.ceiling).multiplyScalar(0.22);
       if (m.map) m.emissiveMap = m.map;
       return withEnv(m);
     }
     case "soffit": {
       const m = new MeshStandardMaterial({ color: p.ceiling, roughness: 0.9, metalness: 0, envMapIntensity: 0.6, side: DoubleSide });
-      m.emissive.copy(p.ceiling).multiplyScalar(dim ? 0.05 : 0.2);
+      m.emissive.copy(p.ceiling).multiplyScalar(0.2);
       return withEnv(m);
     }
     case "slats":
-      return surfaceMaterial(theme, "oak");
+      return surfaceMaterial("oak");
     case "dark":
       return withEnv(new MeshStandardMaterial({ color: p.panelDark, roughness: 0.85, metalness: 0, envMapIntensity: 0.3 }));
     case "display":
@@ -146,12 +144,12 @@ function build(theme: Theme, kind: ShellMaterial): MeshStandardMaterial | MeshBa
   }
 }
 
-/** The shell material of a kind in a theme. One per (theme, kind), kept for the session. */
-export function shellMaterial(theme: Theme, kind: ShellMaterial): MeshStandardMaterial | MeshBasicMaterial {
-  const key = `${lookKey(theme)}:${kind}`;
+/** The shell material of a kind. One per kind, kept for the session. */
+export function shellMaterial(kind: ShellMaterial): MeshStandardMaterial | MeshBasicMaterial {
+  const key = `${lookKey()}:${kind}`;
   let m = cache.get(key);
   if (!m) {
-    m = build(theme, kind);
+    m = build(kind);
     cache.set(key, m);
   }
   return m;

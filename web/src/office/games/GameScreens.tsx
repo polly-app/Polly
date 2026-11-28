@@ -9,6 +9,7 @@ import { useEffect, useMemo } from "react";
 import { CanvasTexture, MeshBasicMaterial, PlaneGeometry, SRGBColorSpace } from "three";
 import type { GameBoard, StationView } from "../../shared/net";
 import type { ScreenPose } from "../interior/gameRoom";
+import { useBowlingLocal } from "./bowling/local";
 import { useBoard, useGames } from "./gameStore";
 import { GAMES } from "./registry";
 import { canvasSize } from "./screenCanvas";
@@ -71,6 +72,10 @@ export function GameScreens({ floor }: { floor: number }) {
   const g = room();
   const s = useGames();
   const board = useBoard();
+  // While a ball rolls, the sheet over the lane shows the game as it was before it.
+  const bowl = useBowlingLocal();
+  const live = s.views.bowling ?? null;
+  const bowlingShown = useMemo(() => (live && bowl.busy && bowl.held ? { ...live, game: bowl.held } : live), [live, bowl.busy, bowl.held]);
   return (
     <group>
       <Screen pose={g.board} floor={floor} paint={boardPainter} input={null} extra={board} version={board} />
@@ -86,7 +91,7 @@ export function GameScreens({ floor }: { floor: number }) {
         </group>
       ))}
       {GAMES.darts.paint && <Screen pose={g.darts.score} floor={floor} paint={GAMES.darts.paint} input={s.views.darts ?? null} version={s.views.darts} />}
-      {GAMES.bowling.paint && <Screen pose={g.bowling.score} floor={floor} paint={GAMES.bowling.paint} input={s.views.bowling ?? null} version={s.views.bowling} />}
+      {GAMES.bowling.paint && <Screen pose={g.bowling.score} floor={floor} paint={GAMES.bowling.paint} input={bowlingShown} version={bowlingShown} />}
       {GAMES.draw.paint && <Screen pose={g.draw.screen} floor={floor} paint={GAMES.draw.paint} input={s.views.draw ?? null} extra={s.strokes} version={s.strokesVersion} />}
     </group>
   );

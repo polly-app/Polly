@@ -6,7 +6,6 @@
 import { useEffect, useRef } from "react";
 import { armMouseLook, exploreInput, releaseMouse } from "../explore/input";
 import { modeStore } from "../explore/mode";
-import { useTheme } from "../interior/themeStore";
 import { departmentStore, useDepartments } from "./departmentStore";
 import { kindOf, waitingCount } from "./departmentState";
 import { deptUi, useDeptUi } from "./deptUi";
@@ -21,7 +20,6 @@ export function StudioFullScreen() {
   const { teams } = useTeams();
   const team = fullTeam ? teams.find((t) => t.id === fullTeam) : undefined;
   const { data, notice } = useDepartments();
-  const theme = useTheme();
   const root = useRef<HTMLElement>(null);
   const dept = fullScreen ? data.departments[fullScreen] : undefined;
   const kind = dept ? kindOf(data, dept) : undefined;
@@ -49,7 +47,7 @@ export function StudioFullScreen() {
   const designs = makesDesigns(kind.workKinds);
   if (designs || makesMedia(kind.workKinds))
     return (
-      <div className="hub-root dpt-full-root" data-theme={theme}>
+      <div className="hub-root dpt-full-root">
         <section className={`pf hub-screen dpt-layer dpt-full ${designs ? "is-designs" : "is-media"}`} ref={root} tabIndex={-1} aria-label={`${dept.name}, full screen`} data-accent={kind.look.accent}>
           <StudioViews
             dept={dept}
@@ -72,7 +70,7 @@ export function StudioFullScreen() {
       </div>
     );
   return (
-    <div className="hub-root dpt-full-root" data-theme={theme}>
+    <div className="hub-root dpt-full-root">
       <section className="pf hub-screen dpt-layer dpt-full" ref={root} tabIndex={-1} aria-label={`${dept.name}, full screen`} data-accent={kind.look.accent}>
         <header className="dpt-head">
           <div className="dpt-title">

@@ -2,7 +2,7 @@
 // teleport), then the director walks the body into the hall, on to the seat the room gives and
 // sits it down (MeetingDirector.tsx).
 
-import { playerPose } from "../explore/Explorer";
+import { playerControl, playerPose } from "../explore/Explorer";
 import { hubUi } from "../hub/hubUi";
 import { isHq } from "../interior/building";
 import { worldToLocal } from "../interior/hqFrame";
@@ -54,9 +54,15 @@ export async function joinMeeting(): Promise<void> {
       meetingStore.set({ joining: false, hiddenFor: null });
       return;
     }
-    // The placement lands on the next frame; the director starts the walk after it.
-    await new Promise((r) => setTimeout(r, 120));
+    // The placement lands on a later frame (the floor's first frame can be long, and a hidden
+    // tab draws none): wait for it, so the director never sees it pending and drops the walk.
+    const t0 = performance.now();
+    while ((playerControl.place || playerControl.glide || !onMeetingFloorNow()) && performance.now() - t0 < 20_000) await new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0)));
     if (id !== run) return;
+    if (!onMeetingFloorNow()) {
+      meetingStore.set({ joining: false, hiddenFor: null });
+      return;
+    }
   }
   meetingStore.set({ phase: "walk" });
 }

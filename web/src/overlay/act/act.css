@@ -1,39 +1,137 @@
-/* The computer-use run line (act/register.ts): the step, Stop, what changed, Undo.
-   Flat ink panel like the Allow card (notch.css .cp-ask). No gradients, no dots. */
+/* The computer-use run line (act/register.ts): what Polly is doing on the Mac, Stop, what changed,
+   Undo. A black bar at the bottom centre, in the island's family. No gradients, no dots. */
 .cp-act {
   position: fixed;
   left: 50%;
-  bottom: 96px;
+  bottom: 28px;
   translate: -50% 0;
-  width: 320px;
-  padding: 12px 16px;
-  border-radius: 14px;
-  background: var(--cp-panel);
+  z-index: 25;
+  box-sizing: border-box;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  width: max-content;
+  max-width: min(560px, calc(100vw - 32px));
+  padding: 8px 8px 8px 16px;
+  border-radius: 16px;
+  background: var(--cp-notch);
   color: var(--cp-text);
+  box-shadow: 0 0 0 1px var(--cp-hair), 0 18px 40px -16px rgb(0 0 0 / 0.65);
   font: 13px/1.4 var(--pf-font);
+  animation: cp-act-in 420ms cubic-bezier(0.3, 1.3, 0.45, 1) both;
+}
+@keyframes cp-act-in {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.96);
+  }
 }
 .cp-act-notice {
+  flex-basis: 100%;
   color: var(--polly-yellow);
-  overflow-wrap: anywhere;
-}
-.cp-act-line {
-  margin-top: 2px;
   font-weight: 600;
   overflow-wrap: anywhere;
 }
-.cp-act-notice + .cp-act-line {
-  margin-top: 6px;
+.cp-act-line {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+/* Running: a small pixel square that turns, in steps. */
+.cp-act-spin {
+  flex: none;
+  width: 9px;
+  height: 9px;
+  background: var(--polly-lilac);
+  animation: cp-act-spin 0.9s steps(4) infinite;
+}
+@keyframes cp-act-spin {
+  to {
+    transform: rotate(360deg);
+  }
 }
 .cp-act-buttons {
   display: flex;
-  justify-content: flex-end;
-  gap: 8px;
+  gap: 6px;
+  margin-left: auto;
 }
-.cp-act-buttons:not(:empty) {
-  margin-top: 10px;
+.cp-act-buttons:empty {
+  display: none;
+}
+.cp-sg-btn.is-stop {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: var(--polly-white);
+  color: var(--polly-ink);
+}
+.cp-sg-btn kbd {
+  padding: 1px 4px;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--polly-ink) 10%, transparent);
+  font: 600 10.5px/1.2 var(--pf-font);
+}
+
+/* The Allow / Deny card: under the notch, black, a yellow "!" and one white button. */
+.cp-ask {
+  position: fixed;
+  left: 50%;
+  top: 56px;
+  translate: -50% 0;
+  z-index: 30;
+  box-sizing: border-box;
+  width: 380px;
+  padding: 14px 16px;
+  border-radius: 20px;
+  background: var(--cp-notch);
+  color: var(--cp-text);
+  box-shadow: 0 0 0 1px var(--cp-hair), 0 24px 48px -20px rgb(0 0 0 / 0.75);
+  font: 13px/1.4 var(--pf-font);
+  transform-origin: 50% 0;
+  animation: cp-sg-in 480ms cubic-bezier(0.3, 1.3, 0.45, 1) both;
+}
+.cp-ask-top {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+.cp-ask-kind {
+  color: var(--polly-yellow);
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.cp-ask-title {
+  font-size: 15px;
+  font-weight: 700;
+}
+.cp-ask-body {
+  margin-top: 4px;
+  color: var(--cp-muted);
+  overflow-wrap: anywhere;
 }
 .cp-ask-once {
-  margin-top: 6px;
-  color: var(--cp-muted);
+  margin-top: 8px;
+  color: var(--cp-quiet);
   font-size: 12px;
+}
+.cp-ask-buttons {
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+  margin-top: 12px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cp-act,
+  .cp-ask,
+  .cp-act-spin {
+    animation: none;
+  }
 }

@@ -4,7 +4,6 @@
 
 import { useEffect } from "react";
 import { armMouseLook, exploreInput, onShortcut, releaseMouse } from "../explore/input";
-import { useTheme } from "../interior/themeStore";
 import { agentStore, useAgentStore } from "./agentStore";
 import { DeskChat } from "./DeskChat";
 import { connectRoster } from "./rosterSync";
@@ -20,7 +19,6 @@ const isEditable = (el: EventTarget | null): boolean => {
 };
 
 export function AgentsLayer() {
-  const theme = useTheme();
   const focus = useTabletFocus();
   const { agents } = useAgentStore();
   const chatOpen = focus.phase !== "closed";
@@ -71,7 +69,7 @@ export function AgentsLayer() {
   }, [open]);
 
   return (
-    <div className="agents-layer pf" data-theme={theme}>
+    <div className="agents-layer pf">
       {!open && nearAgent && (
         <div className="tablet-hint">
           <kbd>E</kbd> Open {nearAgent.name}'s tablet

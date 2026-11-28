@@ -44,7 +44,3 @@
   color: var(--pf-muted, #6c6979);
   font: 700 calc(var(--logo-size) * 0.55) / 1 var(--pf-font, system-ui);
 }
-[data-theme="halloween"] .harness-logo:is(.is-glyph, .is-mono, .is-letter) {
-  background: var(--pf-card-2, #2f2760);
-  box-shadow: 0 0 0 1px rgb(255 255 255 / 0.08);
-}

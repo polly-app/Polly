@@ -107,3 +107,76 @@ async def connect(agent: Agent, plan: LivePlan | None = None) -> AsyncIterator[F
     finally:
         if live._speaking:
             live._speaking.cancel()
+
+
+# --- Voice mode (`call/`) -----------------------------------------------------------------------
+
+
+class FakeCallLive:
+    """The stand-in for a voice call's live session. After about two seconds of audio it "hears"
+    `POLLY_VOICE_FAKE_SAYS`, says a few words and passes it on with `tell_agent`. It answers each
+    news turn with one short line (the news's first sentence) and a tone. With
+    `POLLY_VOICE_FAKE_GOAWAY=<seconds>` it says it is going away after that long, so a renewed line
+    can be seen."""
+
+    def __init__(self, handle: str | None) -> None:
+        self.handle = handle
+        self._heard = 0
+        self._spoke = False
+        self._events: asyncio.Queue[dict] = asyncio.Queue()
+        self.says = os.environ.get("POLLY_VOICE_FAKE_SAYS", "hire me a researcher")
+        self.notes: list[str] = []
+        self.news: list[str] = []
+        self.audio_ended = 0
+        self._timer: asyncio.Task[None] | None = None
+        going = os.environ.get("POLLY_VOICE_FAKE_GOAWAY")
+        if going:
+            self._timer = asyncio.get_running_loop().create_task(self._go_away(float(going)))
+
+    async def _go_away(self, after: float) -> None:
+        await asyncio.sleep(after)
+        await self._events.put({"resume_handle": f"fake-handle-{after}"})
+        await self._events.put({"go_away": 1.0})
+
+    async def send_audio(self, pcm: bytes) -> None:
+        self._heard += len(pcm)
+        if not self._spoke and self._heard >= INPUT_RATE * 2 * 2:
+            self._spoke = True
+            await self._events.put({"input_text": self.says})
+            await self._events.put({"output_text": "Passing that on.", "audio": _tone(0.4, 520)})
+            await self._events.put(
+                {"tool_call": {"id": "fake-tell", "name": TOOL_NAME, "args": {"instruction": self.says}}}
+            )
+
+    async def send_audio_end(self) -> None:
+        self.audio_ended += 1
+
+    async def send_tool_response(self, call_id: str, name: str, response: dict) -> None:
+        await self._events.put({"turn_complete": True})
+
+    async def send_news(self, text: str) -> None:
+        self.news.append(text)
+        inner = text.removeprefix("<news>").removesuffix("</news>")
+        first = inner.split(". ")[0][:140]
+        await self._events.put({"output_text": first + ".", "audio": _tone(0.6, 440)})
+        await self._events.put({"turn_complete": True})
+
+    async def send_note(self, text: str) -> None:
+        self.notes.append(text)
+
+    async def events(self) -> AsyncIterator[dict]:
+        while True:
+            event = await self._events.get()
+            yield event
+            if "go_away" in event:
+                return
+
+
+@contextlib.asynccontextmanager
+async def call_connect(system: str, declarations: list[dict], handle: str | None) -> AsyncIterator[FakeCallLive]:
+    live = FakeCallLive(handle)
+    try:
+        yield live
+    finally:
+        if live._timer:
+            live._timer.cancel()

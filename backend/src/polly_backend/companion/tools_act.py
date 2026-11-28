@@ -48,12 +48,12 @@ TOOLS = [
     _tool(
         "click",
         "Click an element from the last snapshot. When the app shows nothing there, pass x and y "
-        "from locate instead (0 to 1000, x first). The user is asked before anything that sends, "
+        "on look's picture instead (0 to 1000, x first). The user is asked before anything that sends, "
         "posts, buys, deletes or signs in.",
         {
             "el": EL,
-            "x": {"type": "number", "description": "From locate, 0 to 1000."},
-            "y": {"type": "number", "description": "From locate, 0 to 1000."},
+            "x": {"type": "number", "description": "On look's picture, 0 to 1000."},
+            "y": {"type": "number", "description": "On look's picture, 0 to 1000."},
         },
     ),
     _tool(

@@ -19,7 +19,6 @@ import { useEffect, useMemo, useRef } from "react";
 import { type Group, type Mesh, Raycaster, Vector2, Vector3 } from "three";
 import { brand } from "../../../shared/brand";
 import { playerPose } from "../../explore/Explorer";
-import type { Theme } from "../../interior/themes";
 import { deptUi, useDeptUi } from "../deptUi";
 import type { WallKind, WorkGroup } from "../types";
 import { DesignWallScreen } from "./DesignWallScreen";
@@ -32,11 +31,8 @@ export const STUDIO_SCREEN = { w: 4.8, h: 2.7 } as const;
 /** How close the player must stand (in front of it) for F to work. */
 const REACH = 4.5;
 
-const COLOURS: Record<Theme, ScreenColours> = {
-  // A neutral near-black: the work carries the colour.
-  default: { background: "#151518", panel: "#24242a", text: brand.white, muted: "#9a9aa8", accent: brand.purple, good: "#2fbf71", warn: "#f2b84b" },
-  halloween: { background: "#120f26", panel: "#241d4a", text: "#f6f2ff", muted: "#a49cc8", accent: "#ff8a1f", good: "#2fbf71", warn: "#ff8a1f" },
-};
+// A neutral near-black: the work carries the colour.
+const COLOURS: ScreenColours = { background: "#151518", panel: "#24242a", text: brand.white, muted: "#9a9aa8", accent: brand.purple, good: "#2fbf71", warn: "#f2b84b" };
 
 type Props = {
   deptId: string;
@@ -44,7 +40,6 @@ type Props = {
   rotationY: number;
   /** Centre of the wall in world metres (its height is used for the walk-up prompt's floor check). */
   world: { x: number; y: number; z: number };
-  theme: Theme;
   /** The whole wall's size in metres (default `STUDIO_SCREEN`): a low ceiling takes a smaller one. */
   size?: { w: number; h: number };
   /** "Theo, floor 2" for an agent id. */
@@ -61,7 +56,7 @@ function screensOf(kind: WallKind | "posters", w: number, h: number): WallScreen
   return kind === "posters" ? posterWall(w, h) : mediaWall(w, h);
 }
 
-export function MediaWall({ deptId, position, rotationY, world, theme, size = STUDIO_SCREEN, who, wall: kind = "media", teamId = null }: Props) {
+export function MediaWall({ deptId, position, rotationY, world, size = STUDIO_SCREEN, who, wall: kind = "media", teamId = null }: Props) {
   const screens = useMemo(() => screensOf(kind, size.w, size.h), [kind, size.w, size.h]);
   const meshes = useRef<Partial<Record<WorkGroup, Mesh>>>({});
   const { camera } = useThree();
@@ -127,9 +122,9 @@ export function MediaWall({ deptId, position, rotationY, world, theme, size = ST
         };
         // The UI Studio's one screen shows the floor's live canvas; the media screens their piece.
         return s.group === "designs" ? (
-          <DesignWallScreen key={s.group} deptId={deptId} screen={s} colours={COLOURS[theme]} targeted={picked === s.group} who={whoRef} teamId={teamId} onMesh={onMesh} />
+          <DesignWallScreen key={s.group} deptId={deptId} screen={s} colours={COLOURS} targeted={picked === s.group} who={whoRef} teamId={teamId} onMesh={onMesh} />
         ) : (
-          <MediaWallScreen key={s.group} deptId={deptId} group={s.group} screen={s} colours={COLOURS[theme]} targeted={picked === s.group} who={whoRef} teamId={teamId} onMesh={onMesh} />
+          <MediaWallScreen key={s.group} deptId={deptId} group={s.group} screen={s} colours={COLOURS} targeted={picked === s.group} who={whoRef} teamId={teamId} onMesh={onMesh} />
         );
       })}
     </group>

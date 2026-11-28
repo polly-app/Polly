@@ -394,24 +394,14 @@ class Run:
     stamp: str
 
 
-def run() -> Run:
-    stored = _stored()
-    h = harness()
-    env: dict[str, str | None] = {}
-    # No stray sign-in from Polly's own environment may take over: every variable any of the
-    # harness's providers uses is removed, then the chosen provider's are set.
-    for other in h.providers:
-        for name in (*other.env, *(k for k, _ in other.extra), *other.clear):
-            env[name] = None
-    if _auth(h, stored) == "key":
-        provider = _provider(h, stored)
-        if provider is not None:
-            key, _ = key_of(provider, stored)
-            if key:
-                env.update({name: key for name in provider.env})
-            env.update(dict(provider.extra))
+def apply_model_effort(
+    h: harnesses.Harness, model: str, effort: str, env: dict[str, str | None], stored: dict | None = None
+) -> dict[str, str]:
+    """How a model and an effort (each "auto" or a value from `models` / `efforts`) reach a
+    session of `h`: the ACP choices to make, by setting category, returned; variables that carry
+    them are put in `env`. Used for the office's agents and for the companion's brain."""
+    stored = _stored() if stored is None else stored
     choices: dict[str, str] = {}
-    model = stored.get("model") or AUTO
     if harnesses.never_offered(model):
         model = AUTO
     if model != AUTO:
@@ -435,12 +425,31 @@ def run() -> Run:
                 env[h.model_env] = model
             else:
                 choices["model"] = model
-    effort = stored.get("effort") or AUTO
     if effort != AUTO:
         if _option(h.id, "thought_level") is not None or h.effort is None or not h.effort.env:
             choices["thought_level"] = effort
         else:
             env[h.effort.env] = effort
+    return choices
+
+
+def run() -> Run:
+    stored = _stored()
+    h = harness()
+    env: dict[str, str | None] = {}
+    # No stray sign-in from Polly's own environment may take over: every variable any of the
+    # harness's providers uses is removed, then the chosen provider's are set.
+    for other in h.providers:
+        for name in (*other.env, *(k for k, _ in other.extra), *other.clear):
+            env[name] = None
+    if _auth(h, stored) == "key":
+        provider = _provider(h, stored)
+        if provider is not None:
+            key, _ = key_of(provider, stored)
+            if key:
+                env.update({name: key for name in provider.env})
+            env.update(dict(provider.extra))
+    choices = apply_model_effort(h, stored.get("model") or AUTO, stored.get("effort") or AUTO, env, stored)
     fingerprint = hashlib.sha256(repr((h.id, sorted((k, v or '') for k, v in env.items()), sorted(choices.items()))).encode())
     return Run(harness=h, env=env, choices=choices, stamp=fingerprint.hexdigest()[:16])
 

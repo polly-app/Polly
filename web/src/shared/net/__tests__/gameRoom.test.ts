@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { parseGameClientMessage, parseGameServerMessage, parsePadClientMessage, parsePadServerMessage, PAD_CODE } from "../gameRoom";
+import { parseGameClientMessage, parseGameServerMessage, parsePadClientMessage, parsePadServerMessage, parseRelayHostMessage, parseRelayServerMessage, PAD_CODE, type StationView } from "../gameRoom";
+import { bowling, darts, draw, padViewFor, padWantsEvent, type PadStation } from "../games";
 
 const j = (v: unknown) => JSON.stringify(v);
 
@@ -83,5 +84,62 @@ describe("game server guards", () => {
     expect(parsePadServerMessage(j({ t: "pad-view", mode: "darts", line: "Ada 301", myTurn: true, ownerHere: true }))).toEqual({ t: "pad-view", mode: "darts", line: "Ada 301", myTurn: true, ownerHere: true });
     expect(parsePadServerMessage(j({ t: "pad-view", mode: "chess", line: "", myTurn: true, ownerHere: true }))).toBeNull();
     expect(parsePadServerMessage(j({ t: "pad-bye", why: "used" }))).toEqual({ t: "pad-bye", why: "used" });
+  });
+
+  it("pad views carry each game's detail, clamped", () => {
+    const d = { k: "bowling", standing: 5000, frame: 3, frames: 7, ball: 9, me: 0, turn: 0, players: [{ name: "Ada", total: 999 }], marks: [["X"], ["7", "/"], ["?"]], totals: [20, null], done: false };
+    const v = parsePadServerMessage(j({ t: "pad-view", mode: "bowling", line: "x", myTurn: true, ownerHere: true, d, at: 5 }));
+    expect(v).toMatchObject({ t: "pad-view", at: 5, d: { k: "bowling", standing: 1023, frames: 10, ball: 3, players: [{ name: "Ada", total: 300 }], marks: [["X"], ["7", "/"], ["-"]], totals: [20, null] } });
+    const dv = parsePadServerMessage(j({ t: "pad-view", mode: "darts", line: "", myTurn: false, ownerHere: true, d: { k: "darts", me: 0, turn: 0, players: [{ name: "Ada", left: 301 }], darts: [{ at: [0.01, 2], label: "T20" }, { at: "x" }], prev: false, prevSeat: 0, bust: false, winner: null } }));
+    expect(dv).toMatchObject({ d: { darts: [{ at: [0.01, 0.5], label: "T20" }], winner: null } });
+    expect(parsePadServerMessage(j({ t: "pad-view", mode: "draw", line: "", myTurn: false, ownerHere: true, d: { k: "draw", phase: "sleeping" } }))).toEqual({ t: "pad-view", mode: "draw", line: "", myTurn: false, ownerHere: true });
+  });
+
+  it("pad events and the relay's messages", () => {
+    expect(parsePadServerMessage(j({ t: "pad-event", st: "bowling", ev: { k: "roll", seed: 1 } }))).toEqual({ t: "pad-event", st: "bowling", ev: { k: "roll", seed: 1 } });
+    expect(parsePadServerMessage(j({ t: "pad-event", st: "chess1", ev: { k: "move" } }))).toBeNull();
+    const key = "0123456789abcdef0123456789abcdef";
+    expect(parseRelayHostMessage(j({ t: "r-hello", key, name: " Ada " }))).toEqual({ t: "r-hello", key, name: "Ada" });
+    expect(parseRelayHostMessage(j({ t: "r-hello", key: "short", name: "Ada" }))).toBeNull();
+    expect(parseRelayHostMessage(j({ t: "r-view", v: { t: "pad-view", mode: "idle", line: "x", myTurn: false, ownerHere: true } }))).toMatchObject({ t: "r-view", v: { mode: "idle" } });
+    expect(parseRelayServerMessage(j({ t: "r-pads", n: 99 }))).toEqual({ t: "r-pads", n: 4 });
+    expect(parseRelayServerMessage(j({ t: "r-input", m: { t: "g-aim", st: "bowling", v: [3, 0] } }))).toEqual({ t: "r-input", m: { t: "g-aim", st: "bowling", v: [0.45, 0] } });
+    expect(parseRelayServerMessage(j({ t: "r-input", m: { t: "g-join", st: "bowling" } }))).toBeNull();
+  });
+});
+
+describe("pad views", () => {
+  const ada = { kind: "person" as const, id: "ada", name: "Ada" };
+  const bo = { kind: "person" as const, id: "bo", name: "Bo" };
+  const at = (m: Partial<Record<StationView["st"], PadStation>>) => (st: StationView["st"]) => m[st];
+
+  it("idle, a lobby, and bowling with the sheet and the pins", () => {
+    expect(padViewFor("ada", at({}), true)).toMatchObject({ mode: "idle", ownerHere: true });
+    expect(padViewFor("ada", at({ bowling: { phase: "lobby", seats: [ada], opts: { frames: 5 }, state: null } }), true)).toMatchObject({ mode: "bowling", sub: "Waiting for the game to start (1 in)" });
+    let s = bowling.init([ada, bo], { frames: 10 }, 7);
+    s = bowling.apply(s, 0, { k: "throw", input: { stand: 0.05, aim: 0, speed: 8, curve: 0 } })!.s;
+    const v = padViewFor("ada", at({ bowling: { phase: "playing", seats: [ada, bo], opts: {}, state: s } }), true);
+    expect(v.mode).toBe("bowling");
+    expect(v.d).toMatchObject({ k: "bowling", me: 0, players: [{ name: "Ada" }, { name: "Bo" }] });
+    if (v.d?.k === "bowling") {
+      expect(v.d.marks.length).toBe(1);
+      expect(v.d.standing).toBe(s.standing);
+    }
+  });
+
+  it("darts shows this turn's darts; draw hides the word from guessers", () => {
+    let s = darts.init([ada], {}, 3);
+    s = darts.apply(s, 0, { k: "throw", aim: [0, 0.103], power: 0.62, wobble: 0 })!.s;
+    const v = padViewFor("ada", at({ darts: { phase: "playing", seats: [ada], opts: {}, state: s } }), true);
+    expect(v).toMatchObject({ mode: "darts", myTurn: true, d: { k: "darts", darts: [{ label: s.darts[0].label }] } });
+    const d = draw.init([ada, bo], {}, 1, 1000);
+    const g = padViewFor("bo", at({ draw: { phase: "playing", seats: [ada, bo], opts: {}, state: d } }), true);
+    const drawer = padViewFor(d.drawer, at({ draw: { phase: "playing", seats: [ada, bo], opts: {}, state: d } }), true);
+    const guesser = d.drawer === "bo" ? padViewFor("ada", at({ draw: { phase: "playing", seats: [ada, bo], opts: {}, state: d } }), true) : g;
+    expect(drawer.d).toMatchObject({ k: "draw", drawer: true });
+    expect(guesser.d).toMatchObject({ k: "draw", drawer: false, choices: null, word: null });
+    expect(padWantsEvent("draw", { k: "strokes" }, "ada")).toBe(false);
+    expect(padWantsEvent("draw", { k: "close", to: ["bo"] }, "ada")).toBe(false);
+    expect(padWantsEvent("bowling", { k: "roll" }, "ada")).toBe(true);
   });
 });

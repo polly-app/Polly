@@ -32,6 +32,9 @@ final class CompanionController {
 
     func showOverlay() {
         guard panel == nil, let screen = NSScreen.focused ?? NSScreen.main else { return }
+        // Accessibility calls into a hung app wait about 6 s each by default, and they run on the
+        // main thread (the read at key-down, the guide's anchors). Cap every call app-wide.
+        AXUIElementSetMessagingTimeout(AXUIElementCreateSystemWide(), 0.25)
         let panel = OverlayPanel(screen: screen)
         panel.hitRectMode = true
         let webView = WebSurfaces.makeWebView(page: "overlay", transparent: true) { [weak self] message in
@@ -56,6 +59,9 @@ final class CompanionController {
             bridge.computerUse = { [weak self] in self?.settings.wire.computerUse ?? false }
         }
         applyHotkey(settings.hotkeyConfig)
+        #if DEBUG
+        startDebugHook()
+        #endif
     }
 
     /// M4: the hands-free choice and the second hotkey, from the settings.
@@ -86,9 +92,13 @@ final class CompanionController {
     }
 
     func hideOverlay() {
+        #if DEBUG
+        stopDebugHook()
+        #endif
         features.forEach { $0.stop() }
         observers.forEach { NotificationCenter.default.removeObserver($0); NSWorkspace.shared.notificationCenter.removeObserver($0) }
         observers = []
+        watchEsc(false)
         panel?.hitRectMode = false
         panel?.close()
         panel = nil
@@ -115,9 +125,16 @@ final class CompanionController {
         case "overlay.hitRects":
             let rects = (message.body["rects"] as? [[String: Any]] ?? []).compactMap(Self.rect)
             panel?.setHitRects(rects)
+        case "companion.copy":
+            // The page's clipboard API is refused in a window that is never focused.
+            if let text = message.body["text"] as? String {
+                NSPasteboard.general.clearContents()
+                NSPasteboard.general.setString(String(text.prefix(20_000)), forType: .string)
+            }
         case "companion.setOpen":
             open = message.body["open"] as? Bool ?? false
             layout()
+            watchEsc(open)
         default:
             let context = featureContext()
             for feature in features where feature.handle(message, context: context) { break }
@@ -133,7 +150,44 @@ final class CompanionController {
     private func featureContext() -> CompanionContext {
         CompanionContext(send: { [weak self] in
             if let webView = self?.webView { WebSurfaces.send($0, to: webView) }
-        }, backend: backend)
+        }, backend: backend, displayFrame: { [weak self] in self?.screen?.frame },
+        catchMouse: { [weak self] on in self?.panel?.catchAll = on })
+    }
+
+    // MARK: - Esc twice: stop everything
+
+    @ObservationIgnored private var lastEsc: Date?
+    static let escWindow: TimeInterval = 1.6
+
+    /// While anything of Polly shows, Esc counts (it is only seen, never taken: the app in front
+    /// still gets it). It comes from the hotkey's key tap (Input Monitoring only). The first press
+    /// asks for a second; the second, within `escWindow`, stops everything Polly is doing: her
+    /// voice, the brain's run, a computer-use run, the guide, the explainer and the marks.
+    private func watchEsc(_ on: Bool) {
+        if !on { lastEsc = nil }
+        for case let hotkey as HotkeyFeature in features {
+            hotkey.onEsc = on ? { [weak self] in self?.esc() } : nil
+        }
+    }
+
+    private func esc() {
+        guard let webView else { return }
+        let now = Date()
+        if let last = lastEsc, now.timeIntervalSince(last) < Self.escWindow {
+            lastEsc = nil
+            stopAll()
+        } else {
+            lastEsc = now
+            WebSurfaces.send(["type": "companion.esc.armed"], to: webView)
+        }
+    }
+
+    /// Everything stops: the page silences Polly and tells the backend (which cancels the brain),
+    /// and closes the guide, the explainer and the marks; a computer-use run halts here.
+    func stopAll() {
+        InkTrail.shared.clear()
+        for case let act as ActFeature in features { act.halt("esc") }
+        if let webView { WebSurfaces.send(["type": "companion.stopAll"], to: webView) }
     }
 
     // MARK: - Placement
@@ -172,4 +226,136 @@ final class CompanionController {
         screen = target
         layout()
     }
+
+    // MARK: - Debug hook (Debug builds only)
+
+    #if DEBUG
+    @ObservationIgnored private var debugObserver: (any NSObjectProtocol)?
+    @ObservationIgnored private var debugTurn: Task<Void, Never>?
+
+    /// A test hook for checking the companion end to end without a person at the keys. Post the
+    /// distributed notification `app.polly.companion.debug` with `action`:
+    ///  - `turn`, `pcm` (a file of 16 kHz mono PCM16): a hold of Control + Fn with that audio as the
+    ///    microphone, through the same page messages the hotkey sends; `ink` ("x,y;x,y;…", global
+    ///    top-left points) draws that path during the hold, as the pointer would;
+    ///  - `permguide`, `kind`: opens that privacy pane with the drag helper over System Settings;
+    ///  - `inkshot`, `ink`, `out` (a .jpg path): those marks drawn, and the screen captured with them;
+    ///  - `snapshot`, `out` (a .png path): the overlay page as it is drawn now;
+    ///  - `message`, `json`: one bridge message into the page (a guide, a card);
+    ///  - `eval`, `js`, `out`: runs `js` in the page (an async function body), its result to `out`.
+    /// Compiled out of Release builds.
+    private func startDebugHook() {
+        debugObserver = DistributedNotificationCenter.default().addObserver(
+            forName: Notification.Name("app.polly.companion.debug"), object: nil, queue: .main
+        ) { [weak self] note in
+            let info = note.userInfo as? [String: String] ?? [:]
+            MainActor.assumeIsolated { self?.debug(info) }
+        }
+    }
+
+    private func stopDebugHook() {
+        if let debugObserver { DistributedNotificationCenter.default().removeObserver(debugObserver) }
+        debugObserver = nil
+        debugTurn?.cancel()
+    }
+
+    private func debug(_ info: [String: String]) {
+        guard let webView else { return }
+        switch info["action"] {
+        case "turn":
+            guard let path = info["pcm"], let pcm = FileManager.default.contents(atPath: path) else { return }
+            debugTurn?.cancel()
+            debugTurn = Task { [weak self] in
+                guard let self else { return }
+                let send = { (m: [String: Any]) in WebSurfaces.send(m, to: webView) }
+                send(["type": "companion.ptt", "action": "down"])
+                // `ink`: "x,y;x,y;…" in global top-left points, drawn as if the pointer moved there.
+                let ink: [CGPoint] = (info["ink"] ?? "").split(separator: ";").compactMap { pair in
+                    let v = pair.split(separator: ",").compactMap { Double($0) }
+                    return v.count == 2 ? CGPoint(x: v[0], y: v[1]) : nil
+                }
+                if !ink.isEmpty {
+                    InkTrail.shared.begin(send: send, display: { [weak self] in self?.screen?.frame }, pen: true)
+                }
+                let frame = 3200 // 100 ms
+                var at = 0
+                var drawn = 0
+                while at < pcm.count, !Task.isCancelled {
+                    if drawn < ink.count {
+                        let next = min(ink.count, drawn + max(1, ink.count / 10))
+                        ink[drawn..<next].forEach { InkTrail.shared.add($0) }
+                        drawn = next
+                    }
+                    let chunk = pcm.subdata(in: at..<min(pcm.count, at + frame))
+                    var sum = 0.0
+                    chunk.withUnsafeBytes { raw in
+                        for s in raw.bindMemory(to: Int16.self) { sum += Double(s) * Double(s) }
+                    }
+                    let rms = (sum / Double(max(1, chunk.count / 2))).squareRoot() / 32768
+                    send(["type": "companion.mic", "pcm": chunk.base64EncodedString()])
+                    send(["type": "companion.level", "level": min(1, rms * 6)])
+                    at += frame
+                    try? await Task.sleep(for: .milliseconds(100))
+                }
+                send(["type": "companion.ptt", "action": "up", "ink": ink.isEmpty ? false : InkTrail.shared.end()])
+                _ = self
+            }
+        case "permguide":
+            // The System Settings helper for `kind`, with its pane opened.
+            let kind = info["kind"] ?? "inputMonitoring"
+            let pane = ["inputMonitoring": "Privacy_ListenEvent", "accessibility": "Privacy_Accessibility", "screenRecording": "Privacy_ScreenCapture"][kind] ?? "Privacy_ListenEvent"
+            if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?\(pane)") { NSWorkspace.shared.open(url) }
+            PermissionGuide.shared.show(kind: kind, preview: info["preview"] == "1")
+        case "inkshot":
+            // `ink` drawn as in a hold, then the screen captured with the marks to `out` (a .jpg),
+            // the picture a turn with those marks would send. Written locally only.
+            guard let out = info["out"] else { return }
+            let points: [CGPoint] = (info["ink"] ?? "").split(separator: ";").compactMap { pair in
+                let v = pair.split(separator: ",").compactMap { Double($0) }
+                return v.count == 2 ? CGPoint(x: v[0], y: v[1]) : nil
+            }
+            InkTrail.shared.begin(send: { WebSurfaces.send($0, to: webView) }, display: { [weak self] in self?.screen?.frame }, pen: true)
+            points.forEach { InkTrail.shared.add($0) }
+            InkTrail.shared.end()
+            Task {
+                let pid = NSWorkspace.shared.frontmostApplication?.processIdentifier ?? 0
+                if let shot = try? await ScreenGrab.capture(pid: pid, windowTitle: "", scope: "screen", ink: InkTrail.shared.recent) {
+                    try? shot.jpeg.write(to: URL(fileURLWithPath: out))
+                }
+            }
+        case "snapshot":
+            guard let out = info["out"] else { return }
+            webView.takeSnapshot(with: nil) { image, _ in
+                guard let image, let tiff = image.tiffRepresentation,
+                      let png = NSBitmapImageRep(data: tiff)?.representation(using: .png, properties: [:]) else { return }
+                try? png.write(to: URL(fileURLWithPath: out))
+            }
+        case "eval":
+            // `js` is run as an async function body; its JSON result goes to `out`.
+            guard let js = info["js"], let out = info["out"] else { return }
+            webView.callAsyncJavaScript(js, arguments: [:], in: nil, in: .page) { result in
+                let text: String
+                switch result {
+                case .success(let value):
+                    let data = (try? JSONSerialization.data(withJSONObject: value, options: [.fragmentsAllowed])) ?? Data("\(value)".utf8)
+                    text = String(decoding: data, as: UTF8.self)
+                case .failure(let error):
+                    text = "error: \(error)"
+                }
+                try? text.write(toFile: out, atomically: true, encoding: .utf8)
+            }
+        case "window":
+            // The panel as macOS sees it, to `out`.
+            guard let out = info["out"], let panel else { return }
+            let text = "visible=\(panel.isVisible) occlusionVisible=\(panel.occlusionState.contains(.visible)) frame=\(panel.frame) level=\(panel.level.rawValue) onActiveSpace=\(panel.isOnActiveSpace) alpha=\(panel.alphaValue)"
+            try? text.write(toFile: out, atomically: true, encoding: .utf8)
+        case "message":
+            guard let json = info["json"]?.data(using: .utf8),
+                  let message = try? JSONSerialization.jsonObject(with: json) as? [String: Any] else { return }
+            WebSurfaces.send(message, to: webView)
+        default:
+            break
+        }
+    }
+    #endif
 }

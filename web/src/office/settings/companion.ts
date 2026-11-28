@@ -4,25 +4,24 @@
 
 /** Must equal `CONSENT_VERSION` in `backend/.../companion/models.py` (a test checks it). Change the
  * consent text below and bump both, so everyone accepts again. */
-export const CONSENT_VERSION = 1;
+export const CONSENT_VERSION = 2;
 
 /**
  * What the first-run consent screen says (Requirement 9.1). The Swift copy in
  * `CompanionSettings.swift` (`ConsentCopy`) says the same words; a test checks both.
- * It names the three kinds of model call and says the terms depend on the user's Google key and
- * plan. It never claims "zero data collection".
+ * It names the two kinds of model call and says the terms depend on the user's Google key and
+ * harness plan. It never claims "zero data collection".
  */
 export const CONSENT_COPY = {
   title: "Before Polly turns on",
   reads: "Polly can read the app you are using, the text in its window, and a screenshot when it needs one.",
   when: "It looks only while you hold the keys or a conversation is open, and in the apps you pick for suggestions.",
-  leaves: "Some of that leaves your Mac. It goes to three kinds of model call:",
+  leaves: "Some of that leaves your Mac. It goes to two kinds of model call:",
   calls: [
-    "Gemini Live: your voice, the text on your screen and screenshots.",
-    "The Gemini API, for explainers, finding things on screen and suggestions: screen text, and a screenshot when finding something.",
-    "Your agent's own provider, on the harness you pick: the task text and some screen text.",
+    "Gemini Live, Polly's voice: what you say while you hold the keys, and her spoken replies.",
+    "Your agent's own provider, on the harness you pick (Polly's brain): your request, the text on your screen, screenshots with your marks, and suggestions from the apps you turn on.",
   ],
-  terms: "The terms depend on your Google key and plan. Check them with Google.",
+  terms: "The terms depend on your Google key and your harness's plan. Check them with each provider.",
   never: "Polly never reads password managers or Keychain Access. You can add more apps to that list.",
   off: "You can turn Polly off at any time, in Settings or in the menu bar.",
   accept: "Accept and turn on",
@@ -44,6 +43,10 @@ export type CompanionWire = {
   hotkey2: string;
   /** The brain's harness. Empty: the office's. */
   harness: string;
+  /** The brain's model and effort on that harness: "" the recommended pick, "auto" the harness's
+   * own default, else a value the harness lists (`BrainOptions`). */
+  brainModel: string;
+  brainEffort: string;
   warmBrain: boolean;
   /// "Let Polly use my Mac": computer use (M10). Off until the user turns it on.
   computerUse: boolean;
@@ -54,7 +57,7 @@ export type CompanionWire = {
   fake?: boolean;
 };
 
-export type CompanionPatch = Partial<Pick<CompanionWire, "enabled" | "handsFree" | "hotkey2" | "harness" | "warmBrain" | "computerUse" | "browsers" | "proactiveApps" | "denyApps">>;
+export type CompanionPatch = Partial<Pick<CompanionWire, "enabled" | "handsFree" | "hotkey2" | "harness" | "brainModel" | "brainEffort" | "warmBrain" | "computerUse" | "browsers" | "proactiveApps" | "denyApps">>;
 
 type Request = <T>(method: string, path: string, body?: unknown) => Promise<T>;
 
@@ -65,10 +68,47 @@ export function companionApi(request: Request) {
     patch: (patch: CompanionPatch) => request<CompanionWire>("PUT", "/companion/settings", patch),
     consent: (version: number) => request<CompanionWire>("POST", "/companion/consent", { version }),
     deleteData: () => request<CompanionWire & { deleteFailed?: string[] }>("DELETE", "/companion/data"),
+    brainOptions: (harness = "") => request<BrainOptions>("GET", `/companion/brain-options${harness ? `?harness=${encodeURIComponent(harness)}` : ""}`),
   };
 }
 
 export type CompanionApi = ReturnType<typeof companionApi>;
+
+export type BrainChoice = { value: string; name: string; description?: string | null };
+
+/** `GET /companion/brain-options`: what the brain's harness offers. `models` is null until the
+ * harness has run once (it reports its list then). */
+export type BrainOptions = {
+  harness: string;
+  harnessName: string;
+  models: BrainChoice[] | null;
+  efforts: BrainChoice[];
+  recommended: { model: string; modelName: string; effort: string; effortName: string; office: boolean };
+};
+
+/** The model menu: the recommended pick first (with what it is), the harness's default, then the
+ * harness's models. A saved value the harness no longer lists stays, by its value. */
+export function brainModelChoices(o: BrainOptions, current: string): { value: string; label: string }[] {
+  const r = o.recommended;
+  const out = [
+    { value: "", label: r.office ? `Same as the office (${r.modelName})` : `Recommended (${r.modelName})` },
+    { value: "auto", label: "Harness default" },
+    ...(o.models ?? []).map((m) => ({ value: m.value, label: m.name })),
+  ];
+  if (current && !out.some((c) => c.value === current)) out.push({ value: current, label: current });
+  return out;
+}
+
+export function brainEffortChoices(o: BrainOptions, current: string): { value: string; label: string }[] {
+  const r = o.recommended;
+  const out = [
+    { value: "", label: r.office ? `Same as the office (${r.effortName})` : `Recommended (${r.effortName})` },
+    { value: "auto", label: "Harness default" },
+    ...o.efforts.map((e) => ({ value: e.value, label: e.name })),
+  ];
+  if (current && !out.some((c) => c.value === current)) out.push({ value: current, label: current });
+  return out;
+}
 
 /** Whether the consent screen must show before turning on. */
 export const needsConsent = (s: Pick<CompanionWire, "consentVersion" | "consentCurrent">): boolean => s.consentVersion !== s.consentCurrent;

@@ -381,7 +381,7 @@ class Computer:
                 frame = guide.last_frame()
                 x, y = args.get("x"), args.get("y")
                 if frame is None or not all(isinstance(v, int | float) and not isinstance(v, bool) for v in (x, y)):
-                    return {"status": "failed", "error": "Click needs an el from snapshot, or x and y from locate."}
+                    return {"status": "failed", "error": "Click needs an el from snapshot, or x and y on look's picture."}
                 px = frame["x"] + min(1000.0, max(0.0, float(x))) / 1000 * frame["w"]
                 py = frame["y"] + min(1000.0, max(0.0, float(y))) / 1000 * frame["h"]
                 point = {"x": round(px, 1), "y": round(py, 1)}

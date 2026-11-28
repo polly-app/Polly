@@ -6,7 +6,7 @@ A 14-inch class aluminium laptop: a unibody base with softened edges, a dark key
 full key layout (function row, five rows, inverted-T arrows), a large trackpad, the hinge, and the
 lid open about 110 degrees with a thin black bezel around the display. Nothing branded.
 
-Parts by material, which the office replaces per theme (interior/modelKit.ts): `Body` (the
+Parts by material, which the office replaces (interior/modelKit.ts): `Body` (the
 aluminium), `Trackpad`, `Keys`, `Well` (the keyboard well), `Hinge`, `Bezel` (the black glass)
 and `Screen` (the display, where the office draws its screen).
 

@@ -91,7 +91,7 @@ describe("space screens on the studio floors", () => {
   const buildings: Building[] = LOTS.slice(1)
     .map((lot, i) => (towerHasInterior(lot) ? departmentBuilding(`plot-tower-${i + 1}`, lot, { id: `d${i}`, name: "Studio" }, null) : null))
     .filter((b): b is Building => b !== null);
-  const looks = [null, { key: "alt", palette: {}, halloween: {}, furniture: { ...DEFAULT_STUDIO_FURNITURE, workplace: "diningTable", lounge: "leatherSofa", storage: "credenza", plant: "planter" } as const }];
+  const looks = [null, { key: "alt", palette: {}, furniture: { ...DEFAULT_STUDIO_FURNITURE, workplace: "diningTable", lounge: "leatherSofa", storage: "credenza", plant: "planter" } as const }];
 
   it("are one a floor, facing the studio's wall across the floor, its twin in size and height", () => {
     expect(buildings.length).toBeGreaterThanOrEqual(6);

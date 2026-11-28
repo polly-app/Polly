@@ -692,7 +692,7 @@ class MeetingService:
         return [c for c in record.transcript if c.at >= start][-RECENT_LINES:]
 
     def put_board(self, record: MeetingRecord, screen: Any, title: Any, html: Any) -> dict:
-        n = _screen(screen)
+        n = _screen(screen) if screen is not None else free_screen(record)
         if not isinstance(html, str) or not html.strip():
             raise MeetingError("A board needs its HTML: the content of the page's <body>.")
         size = len(html.encode("utf-8"))
@@ -755,6 +755,25 @@ class MeetingService:
         record.notes_draft = markdown
         self._save(record)
         return {"chars": len(markdown), "shown": "Kept as the meeting's notes draft for the host; not on the screens."}
+
+
+def free_screen(record: MeetingRecord) -> int:
+    """Where a board goes when the ask names no screen: the first screen with nothing on it (1, the
+    front, first), else the first without a board that nobody shares, else the one whose board went
+    up longest ago. A share is never covered while another screen will do."""
+    taken = {b.screen for b in record.boards}
+    shown = list(record.screens) + ["Empty"] * (SCREENS - len(record.screens))
+    for n in range(1, SCREENS + 1):
+        if n not in taken and shown[n - 1] == "Empty":
+            return n
+    for n in range(1, SCREENS + 1):
+        if n not in taken and "shared screen" not in shown[n - 1]:
+            return n
+    order = {b.board_id: i for i, b in enumerate(record.board_log)}
+    unshared = [b for b in record.boards if "shared screen" not in shown[b.screen - 1]] or record.boards
+    if unshared:
+        return min(unshared, key=lambda b: order.get(b.board_id, -1)).screen
+    return 1
 
 
 def _screen(value: Any) -> int:

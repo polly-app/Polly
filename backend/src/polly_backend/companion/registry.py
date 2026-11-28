@@ -13,7 +13,6 @@ from typing import Any, Literal
 # import error (a typo, a missing package inside it) is raised, so a broken tool never hides.
 MODULES = (
     "tools_look",
-    "tools_locate",
     "tools_guide",
     "tools_explain",
     "tools_act",

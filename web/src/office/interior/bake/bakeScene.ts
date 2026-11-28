@@ -1,5 +1,5 @@
 // What gets baked: the static shell of each bake type, with its lightmap UVs, and the lights the
-// bake uses per theme. Pure (three only): the bake script builds exactly this in Node, the app
+// bake uses. Pure (three only): the bake script builds exactly this in Node, the app
 // builds it again at run time (the UVs are recomputed, never shipped), and the two must agree, which
 // the manifest's `layoutKey` checks.
 //
@@ -20,14 +20,12 @@ import { octagonPlate, sillGeometry } from "../shellGeometry";
 import { columnGeometry, coreCladding, coreGeometry, featureGeometry, raftGeometry, soffitGeometry } from "../shellFinish";
 import { clearHeight } from "../shell";
 import { AMENITY_LEVEL, CEO_LEVEL, MEETING_LEVEL, plateFor } from "../specialFloors";
-import type { Theme } from "../themes";
 import type { FeatureFinish, FloorLayout } from "../types";
 import { buildFixtures, type LightRole } from "./fixtures";
 import { type PlaneMap, unwrap } from "./unwrap";
 
 export type BakeType = "lobby" | "office" | "amenity" | "ceo" | "meeting";
 export const BAKE_TYPES: readonly BakeType[] = ["lobby", "office", "amenity", "ceo", "meeting"];
-export const BAKE_THEMES: readonly Theme[] = ["default", "halloween"];
 
 export const bakeTypeFor = (level: number): BakeType =>
   level === 0 ? "lobby" : level === AMENITY_LEVEL ? "amenity" : level === CEO_LEVEL ? "ceo" : level === MEETING_LEVEL ? "meeting" : "office";
@@ -115,7 +113,7 @@ export function bakedShell(type: BakeType, texel?: number): BakedShell {
 // --- Lights and surfaces for the bake ------------------------------------------------------------
 
 type Rgb = [number, number, number];
-export type ThemeLights = {
+export type BakeLights = {
   /** Sky seen through the glass: colour and strength (Blender world background). */
   sky: { color: Rgb; strength: number };
   /** Per role: colour and power in watts (area lights: per square metre of emitter; spots: each). */
@@ -123,50 +121,33 @@ export type ThemeLights = {
 };
 
 /**
- * The lighting design per theme. Default: a bright daylight office, warm white fixtures (about
- * 3500 K) and cool sky through the glass. Halloween: the sky is dusk, the linear lights are
- * nearly off, and warm amber pools (downlights, washers, the slot by the glass) carry the room.
+ * The lighting design: a bright daylight office, warm white fixtures (about 3500 K) and cool sky
+ * through the glass.
  */
-export const BAKE_LIGHTS: Record<Theme, ThemeLights> = {
-  default: {
-    sky: { color: [0.78, 0.87, 1.0], strength: 1.2 },
-    roles: {
-      panel: { color: [1.0, 0.93, 0.84], power: 620 },
-      uplight: { color: [1.0, 0.94, 0.88], power: 260 },
-      downlight: { color: [1.0, 0.86, 0.68], power: 18 },
-      washer: { color: [1.0, 0.84, 0.64], power: 14 },
-      cove: { color: [1.0, 0.78, 0.55], power: 450 },
-      raft: { color: [1.0, 0.8, 0.58], power: 500 },
-    },
-  },
-  halloween: {
-    sky: { color: [0.3, 0.24, 0.5], strength: 0.22 },
-    roles: {
-      panel: { color: [1.0, 0.62, 0.32], power: 10 },
-      uplight: { color: [1.0, 0.55, 0.25], power: 22 },
-      downlight: { color: [1.0, 0.55, 0.22], power: 34 },
-      washer: { color: [1.0, 0.42, 0.12], power: 34 },
-      cove: { color: [1.0, 0.42, 0.1], power: 800 },
-      raft: { color: [1.0, 0.5, 0.18], power: 450 },
-    },
+export const BAKE_LIGHTS: BakeLights = {
+  sky: { color: [0.78, 0.87, 1.0], strength: 1.2 },
+  roles: {
+    panel: { color: [1.0, 0.93, 0.84], power: 620 },
+    uplight: { color: [1.0, 0.94, 0.88], power: 260 },
+    downlight: { color: [1.0, 0.86, 0.68], power: 18 },
+    washer: { color: [1.0, 0.84, 0.64], power: 14 },
+    cove: { color: [1.0, 0.78, 0.55], power: 450 },
+    raft: { color: [1.0, 0.8, 0.58], power: 500 },
   },
 };
 
 const lin = (c: { r: number; g: number; b: number }, k = 1): Rgb => [c.r * k, c.g * k, c.b * k];
 
 /** Average linear albedo of each finish's texture as the app draws it (measured from the scans). */
-const FLOOR_ALBEDO: Record<Theme, Record<Finish, Rgb>> = {
-  default: { stone: [0.52, 0.49, 0.45], oak: [0.55, 0.43, 0.3], smoked: [0.13, 0.1, 0.07], herringbone: [0.15, 0.11, 0.08], terrazzo: [0.5, 0.49, 0.46], concrete: [0.24, 0.235, 0.22], carpet: [0.032, 0.033, 0.05] },
-  halloween: { stone: [0.18, 0.17, 0.16], oak: [0.18, 0.14, 0.1], smoked: [0.07, 0.05, 0.04], herringbone: [0.08, 0.06, 0.04], terrazzo: [0.2, 0.2, 0.19], concrete: [0.056, 0.055, 0.052], carpet: [0.014, 0.015, 0.022] },
-};
+const FLOOR_ALBEDO: Record<Finish, Rgb> = { stone: [0.52, 0.49, 0.45], oak: [0.55, 0.43, 0.3], smoked: [0.13, 0.1, 0.07], herringbone: [0.15, 0.11, 0.08], terrazzo: [0.5, 0.49, 0.46], concrete: [0.24, 0.235, 0.22], carpet: [0.032, 0.033, 0.05] };
 
 /** The bake's diffuse colour of each part (linear), so light bounces with the right tint. */
-export function partAlbedo(type: BakeType, id: PartId, theme: Theme): Rgb {
-  const p = paletteFor(theme);
-  const oak: Rgb = theme === "halloween" ? [0.16, 0.11, 0.07] : [0.42, 0.29, 0.17];
+export function partAlbedo(type: BakeType, id: PartId): Rgb {
+  const p = paletteFor();
+  const oak: Rgb = [0.42, 0.29, 0.17];
   switch (id) {
     case "floor":
-      return FLOOR_ALBEDO[theme][baseFinish(LEVEL[type])];
+      return FLOOR_ALBEDO[baseFinish(LEVEL[type])];
     case "ceiling":
     case "soffit":
       return lin(p.ceiling, 0.95);

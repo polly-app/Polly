@@ -1,6 +1,6 @@
 // Settings in two columns: on the left every section with what it is set to now (a warning in
 // amber when something needs the user), on the right the chosen section with its real controls,
-// in place. Sections: the agents (harness, answers, Vault), connections (apps, voice, computers)
+// in place. Sections: the agents (harness, answers, skills, Vault), connections (apps, voice, computers)
 // and the office (sharing, companion, shortcuts). Apps show as cards that open to what agents can
 // do there and who may use them. A link from elsewhere (`appsUi.openPanel(id)`) picks the section,
 // and for an app opens its card. Keys never come back to this page: the backend keeps them.
@@ -23,6 +23,9 @@ import { TogetherSection } from "../multiplayer/InvitePane";
 import { usePresence } from "../multiplayer/session";
 import { ABILITY_LABEL, APP_INFO, APP_NAMES, type Ability } from "../settings/connections";
 import { CompanionGroup } from "../settings/CompanionGroup";
+import { permsLine, useMacPermissions } from "../settings/macPermissions";
+import { SeasonSettings, seasonLine } from "../settings/SeasonSettings";
+import { useSeasonSetting } from "../interior/seasons/seasonStore";
 import { useCalls, callsStore } from "../calls/callsStore";
 import { PhoneSetup, setupStatus } from "../calls/PhoneSetup";
 import { RecentCalls } from "../calls/RecentCalls";
@@ -33,6 +36,8 @@ import { HarnessChoices, ModelEffort, SignIn, useOfficeHarness } from "../harnes
 import { useVault, vaultStore } from "../vault/vaultStore";
 import { VaultPanel } from "../vault/VaultPanel";
 import { ProfileSettings } from "../onboarding/ProfileSettings";
+import { SkillsLibrary } from "../skills/SkillsLibrary";
+import { useSkills } from "../skills/useSkills";
 import { Face } from "./Face";
 import { useCharacterState } from "../characters/store";
 import { useHub } from "./hubStore";
@@ -72,6 +77,8 @@ const ICON = {
   share: "M5.5 7a2.25 2.25 0 100-4.5 2.25 2.25 0 000 4.5zM1.5 13c.4-2.3 2-3.7 4-3.7s3.6 1.4 4 3.7M10.5 3a2 2 0 010 4M11.8 9.6c1.4.4 2.4 1.6 2.7 3.4",
   companion: "M8 1.8l1.4 3.5 3.6 1.4-3.6 1.4L8 11.6 6.6 8.1 3 6.7l3.6-1.4zM12.8 10.5l.6 1.5 1.5.6-1.5.6-.6 1.5-.6-1.5-1.5-.6 1.5-.6z",
   keyboard: "M1.75 4.25h12.5v7.5H1.75zM4.25 6.75h.01M6.75 6.75h.01M9.25 6.75h.01M11.75 6.75h.01M5 9.25h6",
+  skills: "M3.5 2.5h6.5L12.5 5v8.5h-9zM10 2.5V5h2.5M5.5 8h5M5.5 10.5h3.5",
+  decor: "M8 1.5l1.6 3.3 3.6.5-2.6 2.5.6 3.6L8 9.7l-3.2 1.7.6-3.6L2.8 5.3l3.6-.5zM3 13.5h10",
   phone: "M4 2h2.4l1.2 3.1-1.5 1a8 8 0 003.8 3.8l1-1.5 3.1 1.2V12a1.6 1.6 0 01-1.7 1.6A11.6 11.6 0 012.4 3.7 1.6 1.6 0 014 2z",
 };
 
@@ -126,23 +133,25 @@ function Glyph({ d, size = "md" }: { d: string; size?: "md" | "lg" }) {
   );
 }
 
-type SectionId = "you" | "harnesses" | "answers" | "vault" | "apps" | "voice" | "phone" | "computers" | "sharing" | "companion" | "shortcuts";
+type SectionId = "you" | "harnesses" | "answers" | "skills" | "vault" | "apps" | "voice" | "phone" | "computers" | "sharing" | "decor" | "companion" | "shortcuts";
 const SECTION_GROUPS: { title: string; ids: SectionId[] }[] = [
   { title: "You", ids: ["you"] },
-  { title: "Agents", ids: ["harnesses", "answers", "vault"] },
+  { title: "Agents", ids: ["harnesses", "answers", "skills", "vault"] },
   { title: "Connections", ids: ["apps", "voice", "phone", "computers"] },
-  { title: "Office", ids: ["sharing", "companion", "shortcuts"] },
+  { title: "Office", ids: ["sharing", "decor", "companion", "shortcuts"] },
 ];
 const SECTION_NAME: Record<SectionId, string> = {
   you: "Profile",
   harnesses: "Agent harness",
   answers: "How agents answer",
+  skills: "Skills",
   vault: "Vault",
   apps: "Apps",
   voice: "Voice",
   phone: "Phone calls",
   computers: "Computers",
   sharing: "Sharing",
+  decor: "Seasonal decor",
   companion: "Companion",
   shortcuts: "Keyboard shortcuts",
 };
@@ -150,13 +159,15 @@ const SECTION_ABOUT: Record<SectionId, string> = {
   you: "Who your agents work for: your name, what they call you, what you do, and the rules every agent follows.",
   harnesses: "The coding agent every agent in the office runs on, how it signs in, its model and effort, and where new agents work.",
   answers: "How every agent talks to you: simple or technical words, short or detailed replies, and what the chat shows while they work.",
+  skills: "Step-by-step how-tos agents read before a task they have done before. Agents offer new ones after work worth repeating; you decide what to keep and who has it.",
   vault: "Keys, website logins and details agents can use on their computers without ever seeing the values.",
   apps: "The apps agents work in. You sign in on each app's own page; Polly never sees a password or token.",
   voice: "Talk with your agents out loud, in real time, from anywhere in the office.",
   phone: "Agents phone businesses for you to book, reschedule or ask. You approve every call.",
   computers: "A private cloud computer for each agent, with a browser you can watch and take over.",
   sharing: "Invite people to walk around this office with you, with voice and cameras.",
-  companion: "Polly on your Mac, outside the office: hotkeys, what it may read, and your data.",
+  decor: "Dress your CEO office for Halloween or Christmas: lights, candles and decorations on the top floor.",
+  companion: "Polly in your Mac's notch: what macOS must allow, hotkeys, what it may read, and your data.",
   shortcuts: "Keys that work in the office and on the tablet.",
 };
 const SECTION_KEY = "polly.settings.section";
@@ -179,6 +190,8 @@ export function SettingsTab() {
   const accessOpen = useAccessOpen();
   const asked = useOpenPanel();
   const presence = usePresence();
+  const seasonSetting = useSeasonSetting();
+  const macPerms = useMacPermissions();
   const [root, setRoot] = useState<HTMLElement | null>(null);
   const [section, setSection] = useState<SectionId>(() => sectionFor(appsUi.panel() ?? savedSection()));
   const [openApp, setOpenApp] = useState<string | null>(() => {
@@ -196,6 +209,7 @@ export function SettingsTab() {
   useEffect(() => vaultStore.start(), []);
   const phone = useCalls();
   useEffect(() => callsStore.start(), []);
+  const skillList = useSkills();
 
   // A link from elsewhere picks the section (and an app's card), then the request is spent.
   useEffect(() => {
@@ -291,6 +305,8 @@ export function SettingsTab() {
         return quiet(harness, office.harness?.name ?? "Not chosen");
       case "answers":
         return { text: `${answers.words === "simple" ? "Simple" : "Technical"} · ${answers.length[0].toUpperCase()}${answers.length.slice(1)}` };
+      case "skills":
+        return { text: demo ? "Demo" : skillList.skills ? (skillList.skills.length === 0 ? "None yet" : skillList.skills.length === 1 ? "1 skill" : `${skillList.skills.length} skills`) : "Checking" };
       case "vault":
         return { text: vaultSt.word };
       case "apps":
@@ -303,8 +319,10 @@ export function SettingsTab() {
         return quiet(computersSt, computersSt.ready ? "Daytona" : computersSt.word);
       case "sharing":
         return { text: presence.status === "live" ? (presence.people.length ? `${presence.people.length} here with you` : "Shared") : presence.status === "reconnecting" ? "Reconnecting…" : "Only you" };
+      case "decor":
+        return { text: seasonLine(seasonSetting) };
       case "companion":
-        return { text: "On your Mac" };
+        return { text: permsLine(macPerms.perms) };
       case "shortcuts":
         return { text: `${KEYS.length} keys` };
     }
@@ -320,6 +338,8 @@ export function SettingsTab() {
         return office.harness ? <HarnessLogo id={office.harness.id} name={office.harness.name} size={px} /> : <ServiceLogo id="harnesses" provider="Agent harness" size={size} />;
       case "answers":
         return <ServiceLogo id="answers" provider="Every agent" size={size} />;
+      case "skills":
+        return <Glyph d={ICON.skills} size={size} />;
       case "vault":
         return <ServiceLogo id="vault" provider="Vault" size={size} />;
       case "apps":
@@ -332,6 +352,8 @@ export function SettingsTab() {
         return <ServiceLogo id="daytona" provider="Daytona" size={size} />;
       case "sharing":
         return <Glyph d={ICON.share} size={size} />;
+      case "decor":
+        return <Glyph d={ICON.decor} size={size} />;
       case "companion":
         return <Glyph d={ICON.companion} size={size} />;
       case "shortcuts":
@@ -361,6 +383,8 @@ export function SettingsTab() {
             <AnswerForm />
           </Panel>
         );
+      case "skills":
+        return <SkillsLibrary />;
       case "vault":
         return (
           <Panel title="In the Vault" trailing={<Pill status={vaultSt} />}>
@@ -452,6 +476,8 @@ export function SettingsTab() {
             <TogetherSection />
           </div>
         );
+      case "decor":
+        return <SeasonSettings />;
       case "companion":
         return (
           <div className="set-embed">

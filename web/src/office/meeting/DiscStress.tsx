@@ -55,7 +55,7 @@ function StressSeat({ seat, track, index }: { seat: number; track: MediaStreamTr
   }, [seat]);
   return (
     <group ref={anchor} position={pos}>
-      <CameraDisc id={`stress-${index}`} name={`Person ${index + 1}`} track={track} anchor={anchor} talking={index % 4 === 0} />
+      <CameraDisc id={`stress-${index}`} name={`Person ${index + 1}`} track={track} anchor={anchor} talking={index % 4 === 0} micOn />
     </group>
   );
 }

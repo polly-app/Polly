@@ -80,8 +80,11 @@ export const hallFromWalls = (): Rect => rect(-HALL_SIDE_X + SLAT_SCREEN_T / 2, 
 
 /** Top of a seated person's head, metres above the floor. */
 export const SEATED_HEAD_TOP = 1.3;
-/** A camera disc (spec `meetings`): its size, and the gap between the head and its bottom. */
-export const DISC = { diameter: 0.7, gap: 0.08 } as const;
+/**
+ * A camera disc (spec `meetings`): its size, and the gap between the head and its bottom, which
+ * holds the disc's mic and camera marks. Its top stays where the screens were placed around.
+ */
+export const DISC = { diameter: 0.62, gap: 0.16 } as const;
 /** Top of a seated person's camera disc, metres above the floor. */
 export const DISC_TOP_SEATED = SEATED_HEAD_TOP + DISC.gap + DISC.diameter;
 /**
@@ -369,7 +372,7 @@ export const CLEAR_TOP = 1 / 3;
 /**
  * Whether the camera disc of seat `other` covers any of a screen's picture between heights `y0`
  * and `y1` (default: its top half), seen from the eye of `seat`. The disc stands over its seat
- * (centre at `DISC_TOP_SEATED - radius`) and turns to face whoever looks, so it is a 0.7 m circle
+ * (centre at `DISC_TOP_SEATED - radius`) and turns to face whoever looks, so it is a 0.62 m circle
  * across the sightline. Sampled on a grid over that part of the picture.
  */
 export function discCoversScreen(seat: MeetingSeat, other: MeetingSeat, screen: MeetingScreen, y0 = screen.y, y1 = screen.y + screen.height / 2, cols = 41, rows = 9): boolean {

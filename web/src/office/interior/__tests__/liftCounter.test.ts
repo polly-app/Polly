@@ -17,22 +17,19 @@ describe("lift floor indicator", () => {
   });
 
   it("redraws only when the face changes", () => {
-    expect(showCounter("default", 2, 0)).toBe(true);
-    expect(showCounter("default", 2, 0)).toBe(false);
-    expect(showCounter("default", 2, 1)).toBe(true);
-    expect(showCounter("default", 3, 1)).toBe(true);
-    expect(showCounter("halloween", 3, 1)).toBe(true);
+    expect(showCounter(2, 0)).toBe(true);
+    expect(showCounter(2, 0)).toBe(false);
+    expect(showCounter(2, 1)).toBe(true);
+    expect(showCounter(3, 1)).toBe(true);
+    expect(showCounter(3, 1)).toBe(false);
   });
 
-  it("uses a depth-tested material per theme", () => {
-    for (const theme of ["default", "halloween"] as const) {
-      const m = counterMaterial(theme);
-      expect(m.depthTest).toBe(true);
-      expect(m.depthWrite).toBe(true);
-      expect(m.transparent).toBe(false);
-      expect(counterMaterial(theme)).toBe(m);
-    }
-    expect(counterMaterial("default")).not.toBe(counterMaterial("halloween"));
+  it("uses one depth-tested material", () => {
+    const m = counterMaterial();
+    expect(m.depthTest).toBe(true);
+    expect(m.depthWrite).toBe(true);
+    expect(m.transparent).toBe(false);
+    expect(counterMaterial()).toBe(m);
   });
 
   it("mounts faces over the doors on both sides, clear of the architrave and under the ceiling, on every floor", () => {

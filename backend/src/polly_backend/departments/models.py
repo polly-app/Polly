@@ -57,13 +57,11 @@ class InteriorFurniture(BaseModel):
 
 
 class InteriorLook(BaseModel):
-    """How the inside of a department's tower looks, over the office's theme. Colours are hex values
-    for the interior's surface roles (the web's `palette.ts`: "wall", "sofa", "rug",
-    "accentLobby", ...); roles left out keep the theme's colour. `halloween` is laid over the
-    Halloween theme instead of `palette`."""
+    """How the inside of a department's tower looks, over the office's palette. Colours are hex
+    values for the interior's surface roles (the web's `palette.ts`: "wall", "sofa", "rug",
+    "accentLobby", ...); roles left out keep the office's colour."""
 
     palette: dict[str, str] = Field(default_factory=dict)
-    halloween: dict[str, str] = Field(default_factory=dict)
     furniture: InteriorFurniture = Field(default_factory=InteriorFurniture)
 
 

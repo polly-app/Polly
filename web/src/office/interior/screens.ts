@@ -1,11 +1,10 @@
 // What the monitors on the desks show: three screens drawn once on canvases, a code editor, a
 // dashboard and an agent chat, so a floor full of desks reads as people at work. Unlit, so the
-// screens glow in any light. One material per (variant, theme), kept for the session.
+// screens glow in any light. One material per (variant), kept for the session.
 
 import { CanvasTexture, MeshBasicMaterial, SRGBColorSpace } from "three";
 import { brand } from "../../shared/brand";
 import { mulberry32 } from "../world/noise";
-import type { Theme } from "./themes";
 
 export const SCREEN_VARIANTS = 3;
 const W = 1024;
@@ -15,10 +14,7 @@ export const SCREEN_ASPECT = W / H;
 
 type Colors = { bg: string; panel: string; text: string; dim: string; accents: string[] };
 
-const COLORS: Record<Theme, Colors> = {
-  default: { bg: "#14131b", panel: "#1d1c27", text: "#e8e6f0", dim: "#6d6a80", accents: [brand.purple, brand.blue, brand.lime, brand.yellow, "#3ecf8e"] },
-  halloween: { bg: "#120a14", panel: "#1c1020", text: "#f3e6d8", dim: "#7a5f6e", accents: ["#ff8a1f", "#b14cff", brand.yellow, "#ff5a5a", "#7ad14a"] },
-};
+const COLORS: Colors = { bg: "#14131b", panel: "#1d1c27", text: "#e8e6f0", dim: "#6d6a80", accents: [brand.purple, brand.blue, brand.lime, brand.yellow, "#3ecf8e"] };
 
 function editor(ctx: CanvasRenderingContext2D, c: Colors, rand: () => number) {
   ctx.fillStyle = c.panel;
@@ -113,16 +109,16 @@ function chat(ctx: CanvasRenderingContext2D, c: Colors, rand: () => number) {
 const DRAW = [editor, dashboard, chat] as const;
 const materials = new Map<string, MeshBasicMaterial>();
 
-/** The screen material of a variant (0 to SCREEN_VARIANTS - 1) in a theme. */
-export function screenMaterial(variant: number, theme: Theme): MeshBasicMaterial {
-  const key = `${variant}:${theme}`;
+/** The screen material of a variant (0 to SCREEN_VARIANTS - 1). */
+export function screenMaterial(variant: number): MeshBasicMaterial {
+  const key = `${variant}`;
   let m = materials.get(key);
   if (m) return m;
   const canvas = document.createElement("canvas");
   canvas.width = W;
   canvas.height = H;
   const ctx = canvas.getContext("2d");
-  const c = COLORS[theme];
+  const c = COLORS;
   if (ctx) {
     ctx.fillStyle = c.bg;
     ctx.fillRect(0, 0, W, H);

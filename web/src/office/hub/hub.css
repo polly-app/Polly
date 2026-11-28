@@ -1,6 +1,5 @@
 /* The user's tablet and its HUD bits. A work app on a tablet: a sidebar of sections, a header,
-   and content on a calm neutral page. Colours come from the --pf-* tokens (ui/puffy.css); the
-   Halloween theme swaps those, so nothing here has its own dark rules. */
+   and content on a calm neutral page. Colours come from the --pf-* tokens (ui/puffy.css). */
 .hub-root {
   --hub-accent: var(--polly-purple);
   --hub-ink: var(--polly-white);
@@ -44,15 +43,14 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* --- HUD: the desk hint and the voice pill ----------------------------------------------------- */
+/* --- HUD: the desk hint (the voice call's bar is in voice/voice.css) ---------------------------- */
 .hub-hud > * {
   pointer-events: auto;
 }
 .is-mouse-looking .hub-hud > * {
   pointer-events: none;
 }
-.hub-hint,
-.hub-voice {
+.hub-hint {
   position: absolute;
   display: flex;
   align-items: center;
@@ -77,58 +75,6 @@
   transform: translateX(-50%);
   padding-left: 9px;
 }
-.hub-voice {
-  top: calc(var(--hud-top) + 44px);
-  left: 50%;
-  transform: translateX(-50%);
-  max-width: min(560px, calc(100% - 320px));
-  height: auto;
-  min-height: 40px;
-  padding: 5px 6px 5px 12px;
-  z-index: 3;
-}
-/* Voice status: a mic glyph that takes the state's colour (no dots). */
-.hub-voice-dot {
-  flex: none;
-  width: 16px;
-  height: 16px;
-  background: var(--pf-muted);
-  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round'%3E%3Crect x='9' y='3' width='6' height='11' rx='3'/%3E%3Cpath d='M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21'/%3E%3C/svg%3E") center / contain no-repeat;
-  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round'%3E%3Crect x='9' y='3' width='6' height='11' rx='3'/%3E%3Cpath d='M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21'/%3E%3C/svg%3E") center / contain no-repeat;
-}
-.hub-voice[data-status="listening"] .hub-voice-dot {
-  background: var(--pf-accent);
-}
-.hub-voice[data-status="speaking"] .hub-voice-dot {
-  background: var(--pf-good);
-}
-.hub-voice[data-status="error"] .hub-voice-dot {
-  background: var(--pf-bad);
-}
-.hub-voice-text {
-  display: grid;
-  min-width: 0;
-}
-.hub-voice-line {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: 12px;
-  color: var(--pf-muted);
-}
-.hub-voice-btn {
-  flex: none;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  height: 28px;
-  padding: 0 10px;
-  border: 0;
-  border-radius: 7px;
-  background: var(--pf-card-2);
-  font-weight: 500;
-}
-
 /* --- The tablet -------------------------------------------------------------------------------- */
 /* The backdrop and the device wrapper live in device/device.css (the 3D iPad). */
 
@@ -146,14 +92,6 @@
   outline: none;
   background: var(--hub-screen-bg);
   color: var(--pf-ink);
-}
-[data-theme="halloween"] .hub-screen {
-  --hub-side-bg: var(--pf-card);
-}
-[data-theme="halloween"] .hub-screen.pf,
-[data-theme="halloween"] .hub-screen .pf,
-.pf[data-theme="halloween"] .hub-screen {
-  --hub-edge: rgb(255 255 255 / 0.12);
 }
 .hub-screen .hub-kbd {
   background: var(--pf-card-2);

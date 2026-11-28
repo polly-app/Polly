@@ -1,7 +1,7 @@
 // Street furniture for the HQ plaza, each built around its own origin from Kit primitives, like
 // towerParts.ts. Three kits take the pieces: `k` the solid parts (merged into the HQ's solid mesh,
-// so they collide and cost no draw call), `g` the self-lit parts (the plaza's glow mesh, tinted by
-// the theme), `w` the water (the fountain's mesh). Plants go to `k.plant`.
+// so they collide and cost no draw call), `g` the self-lit parts (the plaza's glow mesh), `w` the
+// water (the fountain's mesh). Plants go to `k.plant`.
 
 import { Color } from "three";
 import { brand } from "../../../shared/brand";

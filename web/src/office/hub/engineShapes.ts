@@ -27,11 +27,12 @@ export function readApproval(a: Wire): Approval {
   };
 }
 
-/** A choice or form card an agent asked with (backend `ui/cards.py`); anything else is left out. */
+/** A choice or form card an agent asked with (backend `ui/cards.py`), a call or a skill an agent
+ *  wrote; anything else is left out. */
 function isAskCard(v: unknown): v is Card {
   if (!v || typeof v !== "object") return false;
   const c = v as Wire;
-  return (c.type === "choice" && Array.isArray(c.options)) || (c.type === "form" && Array.isArray(c.fields)) || (c.type === "call" && typeof c.callId === "string");
+  return (c.type === "choice" && Array.isArray(c.options)) || (c.type === "form" && Array.isArray(c.fields)) || (c.type === "call" && typeof c.callId === "string") || (c.type === "skill" && typeof c.draftId === "string");
 }
 
 function readVaultRequest(v: unknown): Approval["vaultRequest"] | null {
@@ -77,12 +78,16 @@ export function readEvent(e: Wire): HubEvent | null {
     }
     case "agent.activity": {
       const activity = (e.activity ?? {}) as Wire;
+      // A voice call's start or end is not something the agent is doing.
+      if (activity.kind === "call") return null;
       return { type: "agent.activity", agentId: str(e.agentId), text: str(e.text, str(activity.title)) };
     }
     case "approval.requested":
       return { type: "approval.requested", approval: readApproval((e.approval ?? {}) as Wire) };
     case "memory.updated":
       return { type: "memory.updated", scope: str(e.scope) };
+    case "skills.updated":
+      return { type: "skills.updated" };
     case "space.updated": {
       const space = readSpaceMeta(e.space);
       return space ? { type: "space.updated", space } : null;
@@ -118,7 +123,13 @@ export function readEvent(e: Wire): HubEvent | null {
     case "meeting.board.clear":
       return typeof e.meetingId === "string" && typeof e.screen === "number" ? { type: e.type, meetingId: e.meetingId, screen: e.screen } : null;
     case "approval.resolved":
-      return { type: "approval.resolved", approvalId: str(e.approvalId, str(e.id)), decision: str(e.decision) };
+      return {
+        type: "approval.resolved",
+        approvalId: str(e.approvalId, str(e.id)),
+        decision: str(e.decision),
+        // Voice mode: answered by voice, and the option's label.
+        ...(typeof e.by === "string" ? { by: e.by, label: str(e.label) } : {}),
+      };
     default:
       return null;
   }

@@ -15,7 +15,7 @@ import { isOfficeLevel } from "./officeLevels";
 import { interiorStore } from "./interiorStore";
 import { layoutFor } from "./layouts";
 import { rosterStore } from "./roster";
-import { browserStorage, type KeyValueStorage } from "./themeStore";
+import { browserStorage, type KeyValueStorage } from "./storage";
 import type { DeskId } from "./types";
 
 export const DESK_KEY = "polly.interior.desks.v1";

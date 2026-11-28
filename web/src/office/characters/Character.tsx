@@ -32,9 +32,8 @@ import { registerLabel, unregisterLabel } from "./LabelLayer";
 import { AssetGLTFLoader, configureLoaders } from "./loaders";
 import { prepareAvatar, updateCharacterLight } from "./materials";
 import { interiorSession } from "../interior/interiorStore";
-import { themeStore } from "../interior/themeStore";
-import { applyPose, findBones, type Motion } from "./pose";
-import { applyRider } from "./riderIk";
+import { applyPose, findBones, type Motion, readBowlHand } from "./pose";
+import { applyRider, restoreClipPose } from "./riderIk";
 import { registerBlob, unregisterBlob } from "../world/shadows/BlobShadows";
 
 function useClips(gender: Gender): Record<ClipName, AnimationClip> {
@@ -189,10 +188,15 @@ export function Character({ appearance, action, position, rotationY = 0, phase =
     return () => unregisterBlob(blobId);
   }, [blobId]);
 
+  // When the skeleton was last posed (the clock's time that frame), and whether the rider layer
+  // is on it, for Motion.refreshRider.
+  const posedAt = useRef(-1);
+  const riderOn = useRef(false);
+  const clock = useThree((s) => s.clock);
   useFrame((state, rawDt) => {
     const dt = Math.min(rawDt, 0.1);
     // The shared character rim light, eased once per frame (the first character to run does it).
-    updateCharacterLight(state.gl.info.render.frame, dt, interiorSession.active, themeStore.get());
+    updateCharacterLight(state.gl.info.render.frame, dt, interiorSession.active);
     const g = outer.current;
     let tier: Tier = "near";
     if (g && !drawn(g)) {
@@ -227,9 +231,38 @@ export function Character({ appearance, action, position, rotationY = 0, phase =
       rig.mixer.update(apply);
       // The pose layer adds to the clip's pose, so it runs only after a mixer update.
       if (m) applyPose(rig.root, rig.bones, m);
+      if (m?.bowl) {
+        // The bowling ball follows the posed hand (games/bowling).
+        rig.root.updateMatrixWorld(true);
+        readBowlHand(rig.bones, m.bowl);
+        m.bowl.onPosed?.();
+      }
+      riderOn.current = !!(m?.rider && outer.current);
       if (m?.rider && outer.current) applyRider(rig.root, outer.current, m.rider);
+      posedAt.current = state.clock.elapsedTime;
     }
   });
+
+  // The rider pose again with targets written after this frame's posing (Motion.refreshRider).
+  useEffect(() => {
+    const live = motion?.current;
+    if (!live) return;
+    const refresh = () => {
+      if (posedAt.current !== clock.elapsedTime) return;
+      const g = outer.current;
+      if (live.rider && g) {
+        applyRider(rig.root, g, live.rider, riderOn.current);
+        riderOn.current = true;
+      } else if (riderOn.current) {
+        restoreClipPose(rig.root);
+        riderOn.current = false;
+      }
+    };
+    live.refreshRider = refresh;
+    return () => {
+      if (live.refreshRider === refresh) live.refreshRider = null;
+    };
+  }, [motion, rig, clock]);
 
   // The label, drawn by LabelLayer above the outer group. Registered while there is one; updating
   // the content keeps the same element, so the label does not fade out and in again.

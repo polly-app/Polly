@@ -152,7 +152,7 @@ final class ProactiveMonitor {
     // MARK: - Facts
 
     private static func idleSeconds() -> Double {
-        CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: .keyDown)
+        EventSynth.secondsSinceUserKey()
     }
 
     private func read(trigger: String) {

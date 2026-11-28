@@ -3,7 +3,7 @@
 // the glass, wood slat rafts over the social zones), the corner columns, the Core in plaster with
 // its cladding (oak slats, a dark door recess, a bronze portal frame, skirting), instanced posts
 // on the panel boundaries, sills, the glass partitions and the painted feature walls. Materials come
-// from the theme; all geometry is cached for the session (see shellGeometry.ts and
+// from the palette; all geometry is cached for the session (see shellGeometry.ts and
 // shellFinish.ts), so mounting a floor allocates only the post instance buffer.
 //
 // Everything is in HQ-local coordinates with y up from the HQ base (the parent group sits there).
@@ -30,7 +30,6 @@ import { columnGeometry, coreCladding, coreGeometry, featureGeometry, fixtureGeo
 import { shellMaterial } from "./shellMaterials";
 import { themedMaterial, UNIT_BOX } from "./sharedGfx";
 import { CEO_LEVEL, type Plate } from "./specialFloors";
-import type { Theme } from "./themes";
 import type { FeatureFinish, FloorLayout } from "./types";
 
 /** Name of the ceiling cap, so the Dollhouse can hide it. */
@@ -41,7 +40,6 @@ const PATCH_LIFT = 0.004;
 type Props = {
   plate: Plate;
   layout: FloorLayout;
-  theme: Theme;
   /** False hides the ceiling and everything hung from it (the Dollhouse). */
   ceilingVisible?: boolean;
 };
@@ -61,29 +59,29 @@ function bakedPatch(g: BufferGeometry, shell: BakedShell): BufferGeometry {
 }
 
 /** The static shell with baked light. */
-function BakedParts({ shell, layout, theme, floor, ceilingVisible }: { shell: BakedShell; layout: FloorLayout; theme: Theme; floor: number; ceilingVisible: boolean }) {
+function BakedParts({ shell, layout, floor, ceilingVisible }: { shell: BakedShell; layout: FloorLayout; floor: number; ceilingVisible: boolean }) {
   const { level } = layout;
   const patches = useMemo(() => patchGeometry(layout), [layout]);
-  const mat = (m: Material) => bakedMaterial(m, shell.type, theme);
+  const mat = (m: Material) => bakedMaterial(m, shell.type);
   const parts = shell.parts.map(({ id, geometry }) => (
-    <mesh key={id} name={id === "ceiling" ? CEILING_PLATE_NAME : undefined} geometry={geometry} material={mat(shellPartMaterial(id, level, theme))} position={[0, floor, 0]} receiveShadow={id === "floor"} />
+    <mesh key={id} name={id === "ceiling" ? CEILING_PLATE_NAME : undefined} geometry={geometry} material={mat(shellPartMaterial(id, level))} position={[0, floor, 0]} receiveShadow={id === "floor"} />
   ));
   return (
     <>
       {parts.filter((_, i) => !HUNG.has(shell.parts[i].id))}
       {Object.entries(patches).map(([finish, g]) => (
-        <mesh key={finish} geometry={bakedPatch(g, shell)} material={mat(patchMaterial(finish as FloorFinish, theme))} position={[0, floor + PATCH_LIFT, 0]} receiveShadow />
+        <mesh key={finish} geometry={bakedPatch(g, shell)} material={mat(patchMaterial(finish as FloorFinish))} position={[0, floor + PATCH_LIFT, 0]} receiveShadow />
       ))}
       <group visible={ceilingVisible}>
         {parts.filter((_, i) => HUNG.has(shell.parts[i].id))}
-        {shell.fixtures.glow && <mesh geometry={shell.fixtures.glow} material={shellMaterial(theme, "glow")} position={[0, floor, 0]} />}
-        {shell.fixtures.housing && <mesh geometry={shell.fixtures.housing} material={shellMaterial(theme, "dark")} position={[0, floor, 0]} />}
+        {shell.fixtures.glow && <mesh geometry={shell.fixtures.glow} material={shellMaterial("glow")} position={[0, floor, 0]} />}
+        {shell.fixtures.housing && <mesh geometry={shell.fixtures.housing} material={shellMaterial("dark")} position={[0, floor, 0]} />}
       </group>
     </>
   );
 }
 
-export function FloorShell({ plate, layout, theme, ceilingVisible = true }: Props) {
+export function FloorShell({ plate, layout, ceilingVisible = true }: Props) {
   const { level } = layout;
   // A department tower's floors are never baked (the bakes are of the HQ's shells): live light, and
   // its own curtain glass (the HQ's facade is its glass).
@@ -129,22 +127,22 @@ export function FloorShell({ plate, layout, theme, ceilingVisible = true }: Prop
     mesh.instanceMatrix.needsUpdate = true;
   }, [posts, floor, height]);
 
-  const plaster = shellMaterial(theme, "plaster");
+  const plaster = shellMaterial("plaster");
   // Feature walls and displays: one mesh per finish present (painted plaster, black glass).
   const featureMeshes = Object.entries(features).map(([finish, g]) => (
-    <mesh key={finish} geometry={g} material={shellMaterial(theme, finish as FeatureFinish)} position={[0, floor, 0]} receiveShadow />
+    <mesh key={finish} geometry={g} material={shellMaterial(finish as FeatureFinish)} position={[0, floor, 0]} receiveShadow />
   ));
   if (baked) {
     return (
       <group>
-        <BakedParts shell={baked} layout={layout} theme={theme} floor={floor} ceilingVisible={ceilingVisible} />
+        <BakedParts shell={baked} layout={layout} floor={floor} ceilingVisible={ceilingVisible} />
         {/* The rafts' glow strips (their light is in the bake). */}
-        <group visible={ceilingVisible}>{rafts.glow && <mesh geometry={rafts.glow} material={shellMaterial(theme, "glow")} position={[0, floor, 0]} />}</group>
-        <instancedMesh key={posts.length} ref={postMesh} args={[UNIT_BOX, themedMaterial(theme, "mullion"), posts.length]} frustumCulled={false} />
+        <group visible={ceilingVisible}>{rafts.glow && <mesh geometry={rafts.glow} material={shellMaterial("glow")} position={[0, floor, 0]} />}</group>
+        <instancedMesh key={posts.length} ref={postMesh} args={[UNIT_BOX, themedMaterial("mullion"), posts.length]} frustumCulled={false} />
         {partitions.solid && <mesh geometry={partitions.solid} material={plaster} position={[0, floor, 0]} receiveShadow />}
-        {partitions.frame && <mesh geometry={partitions.frame} material={themedMaterial(theme, "mullion")} position={[0, floor, 0]} />}
-        {partitions.frost && <mesh geometry={partitions.frost} material={shellMaterial(theme, "frost")} position={[0, floor, 0]} renderOrder={2} />}
-        {partitions.glass && <mesh geometry={partitions.glass} material={shellMaterial(theme, "glass")} position={[0, floor, 0]} renderOrder={2} />}
+        {partitions.frame && <mesh geometry={partitions.frame} material={themedMaterial("mullion")} position={[0, floor, 0]} />}
+        {partitions.frost && <mesh geometry={partitions.frost} material={shellMaterial("frost")} position={[0, floor, 0]} renderOrder={2} />}
+        {partitions.glass && <mesh geometry={partitions.glass} material={shellMaterial("glass")} position={[0, floor, 0]} renderOrder={2} />}
         {/* The office floors' feature walls are not in the bake (they move per floor); the fixed floors' are. */}
         {baked.type === "office" && featureMeshes}
       </group>
@@ -153,42 +151,42 @@ export function FloorShell({ plate, layout, theme, ceilingVisible = true }: Prop
   return (
     <group>
       {/* Floor: the base finish, and the zone patches over it. */}
-      <mesh geometry={octagonPlate(plate, "up")} material={floorMaterial(baseFinish(level), theme)} position={[0, floor, 0]} receiveShadow />
+      <mesh geometry={octagonPlate(plate, "up")} material={floorMaterial(baseFinish(level))} position={[0, floor, 0]} receiveShadow />
       {Object.entries(patches).map(([finish, g]) => (
-        <mesh key={finish} geometry={g} material={patchMaterial(finish as keyof typeof patches, theme)} position={[0, floor + PATCH_LIFT, 0]} receiveShadow />
+        <mesh key={finish} geometry={g} material={patchMaterial(finish as keyof typeof patches)} position={[0, floor + PATCH_LIFT, 0]} receiveShadow />
       ))}
 
       {/* Ceiling and what hangs from it. */}
       <group visible={ceilingVisible}>
-        <mesh name={CEILING_PLATE_NAME} geometry={octagonPlate(plate, "down")} material={shellMaterial(theme, "ceiling")} position={[0, floor + height, 0]} />
-        <mesh geometry={soffit} material={shellMaterial(theme, "soffit")} position={[0, floor, 0]} />
-        {fixtures && <mesh geometry={fixtures} material={shellMaterial(theme, "glow")} position={[0, floor, 0]} />}
-        {rafts.slats && <mesh geometry={rafts.slats} material={shellMaterial(theme, "slats")} position={[0, floor, 0]} />}
-        {rafts.glow && <mesh geometry={rafts.glow} material={shellMaterial(theme, "glow")} position={[0, floor, 0]} />}
+        <mesh name={CEILING_PLATE_NAME} geometry={octagonPlate(plate, "down")} material={shellMaterial("ceiling")} position={[0, floor + height, 0]} />
+        <mesh geometry={soffit} material={shellMaterial("soffit")} position={[0, floor, 0]} />
+        {fixtures && <mesh geometry={fixtures} material={shellMaterial("glow")} position={[0, floor, 0]} />}
+        {rafts.slats && <mesh geometry={rafts.slats} material={shellMaterial("slats")} position={[0, floor, 0]} />}
+        {rafts.glow && <mesh geometry={rafts.glow} material={shellMaterial("glow")} position={[0, floor, 0]} />}
       </group>
 
       {/* Structure: corner columns, the Core in plaster and its cladding. */}
-      <mesh geometry={columns} material={shellMaterial(theme, "column")} position={[0, floor, 0]} receiveShadow />
+      <mesh geometry={columns} material={shellMaterial("column")} position={[0, floor, 0]} receiveShadow />
       <mesh geometry={coreGeometry(plate, core)} material={plaster} position={[0, floor, 0]} receiveShadow />
-      <mesh geometry={clad.slats} material={shellMaterial(theme, "slats")} position={[0, floor, 0]} />
-      <mesh geometry={clad.dark} material={shellMaterial(theme, "dark")} position={[0, floor, 0]} />
-      <mesh geometry={clad.frame} material={shellMaterial(theme, "bronze")} position={[0, floor, 0]} />
+      <mesh geometry={clad.slats} material={shellMaterial("slats")} position={[0, floor, 0]} />
+      <mesh geometry={clad.dark} material={shellMaterial("dark")} position={[0, floor, 0]} />
+      <mesh geometry={clad.frame} material={shellMaterial("bronze")} position={[0, floor, 0]} />
 
       {/* Curtain wall: posts and sills. */}
-      <instancedMesh key={posts.length} ref={postMesh} args={[UNIT_BOX, themedMaterial(theme, "mullion"), posts.length]} frustumCulled={false} />
-      {sills && <mesh geometry={sills} material={themedMaterial(theme, "sill")} position={[0, floor, 0]} receiveShadow />}
+      <instancedMesh key={posts.length} ref={postMesh} args={[UNIT_BOX, themedMaterial("mullion"), posts.length]} frustumCulled={false} />
+      {sills && <mesh geometry={sills} material={themedMaterial("sill")} position={[0, floor, 0]} receiveShadow />}
 
       {/* Partitions: glass with aluminium frames and frosted bands. */}
       {partitions.solid && <mesh geometry={partitions.solid} material={plaster} position={[0, floor, 0]} receiveShadow />}
-      {partitions.frame && <mesh geometry={partitions.frame} material={themedMaterial(theme, "mullion")} position={[0, floor, 0]} />}
-      {partitions.frost && <mesh geometry={partitions.frost} material={shellMaterial(theme, "frost")} position={[0, floor, 0]} renderOrder={2} />}
-      {partitions.glass && <mesh geometry={partitions.glass} material={shellMaterial(theme, "glass")} position={[0, floor, 0]} renderOrder={2} />}
+      {partitions.frame && <mesh geometry={partitions.frame} material={themedMaterial("mullion")} position={[0, floor, 0]} />}
+      {partitions.frost && <mesh geometry={partitions.frost} material={shellMaterial("frost")} position={[0, floor, 0]} renderOrder={2} />}
+      {partitions.glass && <mesh geometry={partitions.glass} material={shellMaterial("glass")} position={[0, floor, 0]} renderOrder={2} />}
 
       {/* Feature walls: the one painted accent wall of a room, and its display. */}
       {featureMeshes}
 
       {/* A department tower's own curtain glass. */}
-      {curtain && <mesh geometry={curtain} material={shellMaterial(theme, "glass")} position={[0, floor, 0]} renderOrder={2} />}
+      {curtain && <mesh geometry={curtain} material={shellMaterial("glass")} position={[0, floor, 0]} renderOrder={2} />}
     </group>
   );
 }

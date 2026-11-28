@@ -11,7 +11,6 @@ import { Face } from "../hub/Face";
 import { hubStore, useHub } from "../hub/hubStore";
 import { useHubUi } from "../hub/hubUi";
 import { interiorSession } from "../interior/interiorStore";
-import { useTheme } from "../interior/themeStore";
 import { type ArrivalPrompt, mapUi, useMapUi } from "./mapUi";
 import { openNeed } from "./nextNeedAction";
 import "../ui/puffy.css";
@@ -86,11 +85,10 @@ function Arrival({ prompt, raised }: { prompt: ArrivalPrompt; raised: boolean })
 export function MapOverlay() {
   const { going, notice, prompt } = useMapUi();
   const { open, nearDesk } = useHubUi();
-  const theme = useTheme();
   const arrival = prompt && !open ? prompt : null;
   if (!going && !notice && !arrival) return null;
   return (
-    <div className="map-overlay pf" data-theme={theme}>
+    <div className="map-overlay pf">
       {(going || notice) && (
         <div className="map-toasts" aria-live="polite">
           {going && (

@@ -22,7 +22,6 @@ import { DirectionalLight, Group, type OrthographicCamera, type Texture, Vector3
 import { playerPose } from "../../explore/Explorer";
 import { modeStore } from "../../explore/mode";
 import { interiorSession } from "../../interior/interiorStore";
-import { themeStore } from "../../interior/themeStore";
 import { registerTexture, unregisterTexture } from "../../perf/renderStats";
 import { SUN_DIRECTION } from "../atmosphere";
 import { addRenderHook } from "../renderHooks";
@@ -92,7 +91,6 @@ export function ShadowSystem() {
     const centre = new Vector3();
     // The sun direction is fixed today; mounting is the one sun change.
     markSceneChange();
-    const offTheme = themeStore.subscribe(markSceneChange);
 
     // The shadow maps exist after their first render; report them to the perf texture estimate.
     const registered = new Set<Texture>();
@@ -155,7 +153,6 @@ export function ShadowSystem() {
     });
     return () => {
       off();
-      offTheme();
       registered.forEach(unregisterTexture);
       cascadeState.active = false;
     };

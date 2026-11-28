@@ -21,8 +21,9 @@ import { floorY } from "../interior/dimensions";
 import { frameLot, localToWorld, localYawToWorld, worldToLocal } from "../interior/hqFrame";
 import { interiorSession } from "../interior/interiorStore";
 import { layoutFor } from "../interior/layouts";
-import { findPath, type Point } from "../interior/nav";
+import type { Point } from "../interior/nav";
 import { MEETING_LEVEL } from "../interior/specialFloors";
+import { MEETING_SEAT_COUNT } from "../../shared/net";
 import { presence } from "../multiplayer/session";
 import type { UserSeat } from "../talk/talkPlaces";
 import { DiscStress } from "./DiscStress";
@@ -30,7 +31,7 @@ import { setHallGate } from "./hallGate";
 import { onMeetingFloorNow } from "./joinMeeting";
 import { roleOf, seatOf } from "./meetingRules";
 import { meetingStore } from "./meetingStore";
-import { doorwayDistance, HALL_ENTRY, inHall, userSeatFor } from "./seatPlaces";
+import { doorwayDistance, HALL_ENTRY, inHall, personPath, userSeatFor } from "./seatPlaces";
 
 /** The sit clip was made for this seat height, and leans the body back this much (as in the talk director). */
 const CLIP_SEAT_Y = 0.47;
@@ -41,8 +42,11 @@ const WALK_PACE = 1.9;
 const STEP_SPEED = 1.05;
 /** In the hall with no seat yet: how long to wait for the room before standing. */
 const SEAT_WAIT = 4;
+/** …and how long while seats are free and I am invited (the room may hear my place late). */
+const SEAT_WAIT_FREE = 30;
 /** "Meeting in progress" shows this close to a doorway (metres). */
 const GATE_NEAR = 2.4;
+
 
 type Leg = { kind: "entry" | "seat"; seat: number | null };
 type Body = { mode: "free" } | { mode: "sit" | "seated"; seat: number; t: number } | { mode: "rise"; seat: number; t: number; walked: number };
@@ -60,8 +64,11 @@ function seatPuppet(seat: UserSeat, u: number, clip: "sit" | "idle") {
 
 const meLocal = (): Point => worldToLocal(playerPose.x, playerPose.z);
 
+const walkPath = (from: Point, to: Point, then: readonly Point[] = []): Point[] | null => personPath(layoutFor(MEETING_LEVEL, interiorSession.seed), from, to, then);
+
 /** Starts a walk along an HQ-local path (its first point is where the body stands). */
 function walkLocal(path: readonly Point[]) {
+  if (path.length < 2) return;
   playerControl.walk = {
     points: path.slice(1).map(([x, z]) => {
       const [wx, wz] = localToWorld(x, z);
@@ -92,7 +99,9 @@ export function MeetingDirector() {
     if (wasBody) playerControl.puppet = null;
     lock(false);
     const s = meetingStore.get();
-    if (s.phase !== "off" || s.joining || s.seat !== null) meetingStore.set({ phase: "off", joining: false, seat: null, look: 0 });
+    // A join that never reached the chair brings the invite card back, so Join can be pressed again.
+    const unseated = s.joining && !wasBody;
+    if (s.phase !== "off" || s.joining || s.seat !== null) meetingStore.set({ phase: "off", joining: false, seat: null, look: 0, ...(unseated ? { hiddenFor: null } : {}) });
   };
 
   useEffect(() => () => {
@@ -125,10 +134,12 @@ export function MeetingDirector() {
     if (!busy) return;
     // Moved elsewhere (a teleport, the lift, out of the building): everything drops at once.
     const moved = playerControl.place !== null || playerControl.glide !== null;
-    if (!here || moved) {
+    if (!here || (moved && (leg.current !== null || b.mode !== "free"))) {
       drop();
       return;
     }
+    // A placement still landing before any leg started (the join's arrival): try next frame.
+    if (moved) return;
     // The meeting ended: a walk stops; a seated body stands up where it is.
     if (!s.view) {
       if (b.mode === "seated" || b.mode === "sit") {
@@ -145,7 +156,8 @@ export function MeetingDirector() {
       const [x, z] = meLocal();
       const l = leg.current;
       // A leg ended (the walk was used up), or none started yet.
-      if (!l || (l.kind === "seat" && l.seat !== mySeat) || playerControl.walk === null) {
+      // A seat came while heading into the hall: straight on to it, no stop at the entry point.
+      if (!l || (l.kind === "seat" && l.seat !== mySeat) || (l.kind === "entry" && mySeat !== null) || playerControl.walk === null) {
         if (l?.kind === "seat" && l.seat === mySeat && playerControl.walk === null && mySeat !== null) {
           // Behind the chair: sit down.
           leg.current = null;
@@ -153,15 +165,13 @@ export function MeetingDirector() {
           meetingStore.set({ phase: "sit", seat: mySeat, joining: false });
           return;
         }
-        const layout = layoutFor(MEETING_LEVEL, interiorSession.seed);
-        if (mySeat !== null && inHall(x, z)) {
+        if (mySeat !== null) {
           const seat = userSeatFor(mySeat);
-          const path = findPath(layout, [x, z], seat.out);
           leg.current = { kind: "seat", seat: mySeat };
-          walkLocal([...(path ?? [[x, z], seat.out]), seat.stand]);
+          walkLocal(walkPath([x, z], seat.out, [seat.stand]) ?? [[x, z], seat.out, seat.stand]);
           meetingStore.set({ seat: mySeat });
         } else if (!inHall(x, z)) {
-          const path = findPath(layout, [x, z], HALL_ENTRY);
+          const path = walkPath([x, z], HALL_ENTRY);
           if (!path) {
             meetingStore.set({ notice: "Can't find the way into the hall from here." });
             drop();
@@ -174,8 +184,13 @@ export function MeetingDirector() {
           // In the hall, waiting for the room to give a seat.
           leg.current = null;
           waited.current += dt;
-          if (waited.current > SEAT_WAIT) {
-            meetingStore.set({ notice: "All 11 seats are taken. You can stand anywhere in the hall." });
+          // The room seats me once it has my place in the hall, which a slow page sends late: an
+          // invited person waits while a seat is free, and gives up only when they are all taken.
+          const invited = roleOf(s.view, me) !== "none";
+          const seated = s.view.present.filter((p) => p.seat !== null).length;
+          const full = seated >= MEETING_SEAT_COUNT - 1;
+          if (waited.current > (invited && !full ? SEAT_WAIT_FREE : SEAT_WAIT)) {
+            meetingStore.set({ notice: !invited ? "You're not in this meeting yet. Ask the host to let you in." : full ? "All 11 seats are taken. You can stand anywhere in the hall." : "The room didn't give you a seat. Press Join again." });
             drop();
             return;
           }

@@ -8,7 +8,7 @@ import { Component, type ReactNode, type RefObject, Suspense, useEffect, useMemo
 import { type Group, MathUtils, type PerspectiveCamera, Vector3 } from "three";
 import { Character } from "../characters/Character";
 import { type ClipName } from "../characters/catalog";
-import { createMotion, type Motion } from "../characters/pose";
+import { type BowlPose, createMotion, type Motion } from "../characters/pose";
 import type { Appearance } from "../characters/appearance";
 import { FOCUS_EVENT, useCharacterState } from "../characters/store";
 import { CAM, FLIGHT, JUMP_SPEED, LANDING_TIME, RUN_SPEED, SOFT_LANDING } from "./constants";
@@ -40,7 +40,7 @@ import { introAim } from "../intro/aim";
 import { introStore } from "../intro/introStore";
 import { initialOcclusion, OCCLUSION, stepOcclusion } from "./occlusionEase";
 import { createPlayer, type Locomotion, locomotionFor, NO_INPUT, realWorld, stepPlayer } from "./movement";
-import { findSpawn, surfaceHeight } from "./walkable";
+import { spreadSpawn, surfaceHeight } from "./walkable";
 import { CAMERA_BLEND_TIME, INTERIOR_CAM, RIDE_CAM } from "../interior/dimensions";
 import { DOLLHOUSE, dollhouseCenter } from "../interior/dollhouse";
 import { type CameraTarget, interiorSession, interiorStore } from "../interior/interiorStore";
@@ -89,7 +89,7 @@ export const playerControl: {
    * (`speed` m/s for a walk clip). The talk scene writes it each frame and clears it to hand the
    * body back, on a walkable point.
    */
-  puppet: { x: number; z: number; yaw: number; y: number; clip: ClipName; speed?: number } | null;
+  puppet: { x: number; z: number; yaw: number; y: number; clip: ClipName; speed?: number; bowl?: BowlPose } | null;
 } = { locked: false, place: null, glide: null, view: null, act: null, walk: null, puppet: null };
 
 type Glide = {
@@ -141,7 +141,7 @@ const flightTime = (a: number, b: number) =>
   MathUtils.clamp(0.75 + 0.3 * Math.log(Math.max(a, b) / Math.max(Math.min(a, b), 0.5)), FLIGHT.minTime, FLIGHT.maxTime);
 
 export function Explorer() {
-  const spawn = useMemo(findSpawn, []);
+  const spawn = useMemo(() => spreadSpawn(), []);
   const player = useRef(createPlayer(spawn.x, spawn.z, spawn.yaw));
   const rig = useRef<Rig>(defaultRig(spawn.yaw));
   const group = useRef<Group>(null);
@@ -358,6 +358,8 @@ export function Explorer() {
         control.view = on ? RIDE_VIEW : null;
       },
     });
+    // The rider's limbs on this frame's bar, if the body was posed before the scooter moved.
+    motion.current.refreshRider?.();
     if (scoot.holdInput || scoot.owns) input = { ...NO_INPUT };
     if (scoot.thrown > 0) {
       // Thrown off: stumble on forward and land in a deep squat.
@@ -453,6 +455,8 @@ export function Explorer() {
     m.crouch = Math.max(p >= 1 ? 0 : land.strength * (p < 0.3 ? p / 0.3 : 1 - (p - 0.3) / 0.7), scoot.crouch);
     m.air += ((s.grounded ? 0 : s.vy > 0 ? 1 : 0.6) - m.air) * damp(dt, 0.07);
     m.speed = s.grounded ? Math.min(s.speed, s.moved) : Math.hypot(s.airVx, s.airVz);
+    // A bowling delivery poses the body on top of the puppet's clip.
+    m.bowl = control.puppet?.bowl ?? null;
     if (scoot.owns) {
       // On the scooter the rider pose (riderIk.ts) holds the body; no squat, tuck or stride.
       m.crouch = 0;

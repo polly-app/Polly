@@ -3,7 +3,7 @@
 //
 // - The picture (emptyPicture.ts): the floor's own, or the running meeting's title, host and who
 //   is here (spec meetings), drawn again only when that changes. One canvas texture and material
-//   per theme for every screen showing it, kept for the session, and those screens' quads merged
+//   for every screen showing it, kept for the session, and those screens' quads merged
 //   into one geometry: one draw call however many show it.
 // - A share (spec meeting-screens): the holder's desktop as a video texture, letterboxed on the
 //   screen's black, per screen (two draw calls each), from the same track the full view uses.
@@ -14,7 +14,6 @@ import type { ThreeEvent } from "@react-three/fiber";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { BufferGeometry, CanvasTexture, Color, Float32BufferAttribute, MeshBasicMaterial, SRGBColorSpace } from "three";
 import { floorY } from "../../interior/dimensions";
-import type { Theme } from "../../interior/themes";
 import type { FloorLayout, MeetingScreen } from "../../interior/types";
 import { drawEmptyPicture, type MeetingBoard, PICTURE_H, PICTURE_W, pictureColours } from "./emptyPicture";
 import { useMeetingBoard } from "./useMeetingBoard";
@@ -28,22 +27,22 @@ import { openFullView } from "../screenActions";
 import { hintAllowed } from "../screenRules";
 
 type Picture = { canvas: HTMLCanvasElement; texture: CanvasTexture; material: MeshBasicMaterial; drawn: string };
-const pictures = new Map<Theme, Picture>();
+let picture: Picture | null = null;
 /** What the pictures say now (null: no meeting). */
 let board: MeetingBoard | null = null;
 
-/** Draws (or draws again, once the bundled font is in) a theme's picture. */
-function paint(theme: Theme, pic: Picture): void {
+/** Draws (or draws again, once the bundled font is in) the picture. */
+function paint(pic: Picture): void {
   const ctx = pic.canvas.getContext("2d");
   if (!ctx) return;
-  drawEmptyPicture(ctx, pictureColours(theme), board);
+  drawEmptyPicture(ctx, pictureColours(), board);
   pic.drawn = JSON.stringify(board);
   pic.texture.needsUpdate = true;
 }
 
-/** The empty picture of a theme: one canvas texture and material for all four screens. */
-export function emptyPicture(theme: Theme): Picture {
-  let pic = pictures.get(theme);
+/** The empty picture: one canvas texture and material for all four screens. */
+export function emptyPicture(): Picture {
+  let pic = picture;
   if (!pic) {
     const canvas = document.createElement("canvas");
     canvas.width = PICTURE_W;
@@ -52,10 +51,10 @@ export function emptyPicture(theme: Theme): Picture {
     texture.colorSpace = SRGBColorSpace;
     texture.anisotropy = 8;
     pic = { canvas, texture, material: new MeshBasicMaterial({ map: texture, toneMapped: false }), drawn: "" };
-    pictures.set(theme, pic);
-    paint(theme, pic);
+    picture = pic;
+    paint(pic);
     const made = pic;
-    void document.fonts?.ready.then(() => paint(theme, made));
+    void document.fonts?.ready.then(() => paint(made));
   }
   return pic;
 }
@@ -149,7 +148,7 @@ function ShareFace({ screen, track, y, onReady }: { screen: MeetingScreen; track
  * A board (spec meeting-agent) draws its own picture once the room has sent it (BoardFace.tsx),
  * with its live page over it up close.
  */
-export function MeetingScreens({ layout, theme }: { layout: FloorLayout; theme: Theme }) {
+export function MeetingScreens({ layout }: { layout: FloorLayout }) {
   const screens = layout.meetingScreens;
   const m = useMeeting();
   const v = useVoiceRoom();
@@ -184,14 +183,14 @@ export function MeetingScreens({ layout, theme }: { layout: FloorLayout; theme: 
   const now = useMeetingBoard();
   useEffect(() => {
     board = now;
-    const pic = emptyPicture(theme);
-    if (pic.drawn !== JSON.stringify(now)) paint(theme, pic);
-  }, [now, theme]);
+    const pic = emptyPicture();
+    if (pic.drawn !== JSON.stringify(now)) paint(pic);
+  }, [now]);
   if (!screens?.length) return null;
   const y = floorY(layout.level, 0);
   return (
     <>
-      {geometry && <mesh geometry={geometry} material={emptyPicture(theme).material} position-y={y} />}
+      {geometry && <mesh geometry={geometry} material={emptyPicture().material} position-y={y} />}
       {shares.map(({ screen, track }) => (
         <ShareFace key={`${screen.n}:${track.id}`} screen={screen} track={track} y={y} onReady={onReady} />
       ))}

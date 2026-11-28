@@ -32,9 +32,10 @@ describe("the current building", () => {
     expect(HQ_BUILDING.plates).toBe(PLATES);
     expect(HQ_BUILDING.grid).toBe(HQ_GRID);
     expect(PLATES.map((p) => p.id)).toEqual(["0", "1", "2"]);
-    expect(floorKey(3, 1000, "default")).toBe("3:1000:default");
-    expect(floorKey(27, 1000, "default")).toBe("27:default");
-    expect(levelOfKey("3:1000:default")).toBe(3);
+    expect(floorKey(3, 1000)).toBe("3:1000");
+    expect(floorKey(27, 1000)).toBe("27");
+    expect(levelOfKey("3:1000")).toBe(3);
+    expect(levelOfKey("27")).toBe(27);
   });
 
   it("replays every tower's facade grid from its seed", () => {
@@ -79,7 +80,7 @@ describe("the current building", () => {
     const b = dept(i)!;
     interiorStore.markReady(0);
     const hqLift = liftFrame(0);
-    const hqKey = floorKey(1, 1000, "default");
+    const hqKey = floorKey(1, 1000);
     const hqLobby = layoutFor(0, 1000);
 
     expect(interiorStore.setBuilding(b)).toBe(true);
@@ -106,10 +107,10 @@ describe("the current building", () => {
     expect(ceilingY(1, 0) - floorY(1, 0)).toBeCloseTo(STUDIO_STOREY.floorH - STUDIO_STOREY.slab, 9);
     expect(b.grid.lobbyH).toBe(towerGrid(b.lot).lobbyH);
     // Keys never collide with the HQ's.
-    expect(floorKey(1, 1000, "default")).not.toBe(hqKey);
-    expect(levelOfKey(floorKey(2, 1000, "default"))).toBe(2);
+    expect(floorKey(1, 1000)).not.toBe(hqKey);
+    expect(levelOfKey(floorKey(2, 1000))).toBe(2);
     expect(layoutFor(0, 1000)).not.toBe(hqLobby);
-    const s = cachedFloors(EMPTY_CACHE, { level: 0, seed: 1000, theme: "default", pending: null, listed: () => true });
+    const s = cachedFloors(EMPTY_CACHE, { level: 0, seed: 1000, pending: null, listed: () => true });
     expect(s.order.every((k) => k.startsWith(`${b.id}|`))).toBe(true);
   });
 
@@ -129,26 +130,25 @@ describe("the current building", () => {
     expect(interiorStore.get().ride!.path).toEqual(Array.from({ length: b.maxLevel }, (_, i) => i + 1));
   });
 
-  it("lays a department's colours over the theme without touching the HQ's palette or materials", () => {
-    const hqPalette = paletteFor("default");
+  it("lays a department's colours over the palette without touching the HQ's palette or materials", () => {
+    const hqPalette = paletteFor();
     const hqWall = hqPalette.wall.getHexString();
-    const hqKit = kitFor("default");
-    const hqMat = themedMaterial("default", "sofa");
+    const hqKit = kitFor();
+    const hqMat = themedMaterial("sofa");
     const base = dept(firstEnterable())!;
-    const look = { key: "test-look", palette: { wall: "#123456", sofa: "#654321", nonsense: "#ffffff", rug: "red" }, halloween: { sofa: "#222222" }, furniture: base.look?.furniture ?? (undefined as never) };
+    const look = { key: "test-look", palette: { wall: "#123456", sofa: "#654321", nonsense: "#ffffff", rug: "red" }, furniture: base.look?.furniture ?? (undefined as never) };
     interiorStore.setBuilding({ ...base, id: `${base.id}:look`, look: { ...look, furniture: { workplace: "desk", lounge: "sofa", table: "meetingTable", plant: "tallPlant", rug: "rugLarge", storage: "shelf" } } });
-    const p = paletteFor("default");
+    const p = paletteFor();
     expect(p).not.toBe(hqPalette);
     expect(p.wall.getHexString()).toBe("123456");
     expect(p.sofa.getHexString()).toBe("654321");
     expect(p.rug.getHexString()).toBe(hqPalette.rug.getHexString());
-    expect(paletteFor("halloween").sofa.getHexString()).toBe("222222");
-    expect(kitFor("default")).not.toBe(hqKit);
-    expect(themedMaterial("default", "sofa")).not.toBe(hqMat);
+    expect(kitFor()).not.toBe(hqKit);
+    expect(themedMaterial("sofa")).not.toBe(hqMat);
     interiorStore.reset();
-    expect(paletteFor("default")).toBe(hqPalette);
+    expect(paletteFor()).toBe(hqPalette);
     expect(hqPalette.wall.getHexString()).toBe(hqWall);
-    expect(kitFor("default")).toBe(hqKit);
-    expect(themedMaterial("default", "sofa")).toBe(hqMat);
+    expect(kitFor()).toBe(hqKit);
+    expect(themedMaterial("sofa")).toBe(hqMat);
   });
 });

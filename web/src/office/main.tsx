@@ -9,6 +9,8 @@ import { createRoot } from "react-dom/client";
 import "../shared/base.css";
 import { isNative, subscribe } from "../shared/bridge";
 import { OfficeScene } from "./OfficeScene";
+// Share links the Mac app hands over (`share.open`): listened for from the start.
+import "./sharing/shareUi";
 
 installMeetingKeys();
 installGameKeys();

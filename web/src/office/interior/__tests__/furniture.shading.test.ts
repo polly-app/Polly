@@ -4,7 +4,7 @@
 import { BoxGeometry, Float32BufferAttribute, Group, Mesh, MeshStandardMaterial, Texture } from "three";
 import { describe, expect, it } from "vitest";
 import STAMPS from "../furnitureStamps.json";
-import { FURNITURE_TYPES, kitFor } from "../furnitureKit";
+import { FURNITURE_TYPES } from "../furnitureKit";
 import { MODEL_SPECS, prepareModel } from "../modelKit";
 import type { FurnitureType } from "../types";
 import { visualBoundsOf } from "../visualBounds";
@@ -37,16 +37,6 @@ describe("contact-shadow stamps", () => {
     }
   });
 
-  it("were baked from kit pieces that are the same shape in both themes", () => {
-    for (const type of FURNITURE_TYPES) {
-      if (!stamps[type] || (MODEL_SPECS[type] && !MODEL_SPECS[type]!.keepKit)) continue;
-      const a = kitFor("default").geometries[type];
-      const b = kitFor("halloween").geometries[type];
-      a.computeBoundingBox();
-      b.computeBoundingBox();
-      expect(b.boundingBox!.equals(a.boundingBox!), type).toBe(true);
-    }
-  });
 });
 
 describe("occlusion maps on models", () => {
@@ -67,7 +57,7 @@ describe("occlusion maps on models", () => {
   it("keep the unwrap in uv1 when the asset pipeline moved it to uv", () => {
     // The desk's top is swapped for the oak surface, which lays its own uv (boxUV).
     const { scene, unwrap, ao } = file(0, "wire_200200200");
-    const [part] = prepareModel("desk", MODEL_SPECS.desk!, "default", scene);
+    const [part] = prepareModel("desk", MODEL_SPECS.desk!, scene);
     const mat = part.material as MeshStandardMaterial;
     expect(mat.aoMap).toBe(ao);
     expect(ao.channel).toBe(1);
@@ -78,7 +68,7 @@ describe("occlusion maps on models", () => {
 
   it("give a shared surface a per-model copy that carries the map", () => {
     const { scene, ao } = file(1, "wire_200200200");
-    const [part] = prepareModel("desk", MODEL_SPECS.desk!, "halloween", scene);
+    const [part] = prepareModel("desk:copy", MODEL_SPECS.desk!, scene);
     const mat = part.material as MeshStandardMaterial;
     expect(mat.aoMap).toBe(ao);
     expect(mat.aoMapIntensity).toBeGreaterThan(0);

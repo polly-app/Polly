@@ -13,7 +13,6 @@ import { glassMaterial, glowMaterial, themedMaterial, UNIT_BOX } from "./sharedG
 import { setInteriorTextureRenderer } from "./interiorTextures";
 import { RUG_TYPES, rugGeometry, rugMaterial } from "./rugs";
 import { SURFACES, surfaceMaterial } from "./surfaces";
-import type { Theme } from "./themes";
 import { discWarmMaterials } from "../meeting/discMaterials";
 import { SCREEN_HOLE } from "../worldScreen/hole";
 
@@ -24,41 +23,41 @@ import { SCREEN_HOLE } from "../worldScreen/hole";
  */
 const SHADE = new MeshBasicMaterial({ transparent: true, depthWrite: false, toneMapped: false });
 
-export async function prewarmInterior(gl: WebGLRenderer, scene: Scene, camera: Camera, theme: Theme): Promise<void> {
+export async function prewarmInterior(gl: WebGLRenderer, scene: Scene, camera: Camera): Promise<void> {
   // Interior textures are uploaded as soon as their KTX2 data arrives, not on first sight.
   setInteriorTextureRenderer(gl);
-  const kit = kitFor(theme);
+  const kit = kitFor();
   const group = new Group();
   // Far below the island: compiled, never seen.
   group.position.set(0, -5000, 0);
   const plain = [
-    ...BASE_FINISHES.map((f) => floorMaterial(f, theme)),
-    ...PATCH_FINISHES.map((f) => patchMaterial(f, theme)),
-    ...SHELL_MATERIALS.map((k) => shellMaterial(theme, k)),
-    themedMaterial(theme, "core"),
-    themedMaterial(theme, "wall"),
-    themedMaterial(theme, "ceiling"),
-    themedMaterial(theme, "liftTrim"),
-    glassMaterial(theme),
+    ...BASE_FINISHES.map((f) => floorMaterial(f)),
+    ...PATCH_FINISHES.map((f) => patchMaterial(f)),
+    ...SHELL_MATERIALS.map((k) => shellMaterial(k)),
+    themedMaterial("core"),
+    themedMaterial("wall"),
+    themedMaterial("ceiling"),
+    themedMaterial("liftTrim"),
+    glassMaterial(),
     SHADE,
     // Live screens' hole (the CEO office's dashboard, space screens, meeting boards).
     SCREEN_HOLE,
     // The shell's baked variants (lightmapped), and their lightmaps uploaded.
-    ...bakedMaterialsFor(theme),
+    ...bakedMaterialsFor(),
     // The Meeting floor's camera discs (and the camera bubbles' face): kept alive for the session.
     ...discWarmMaterials(),
   ];
   for (const m of plain) group.add(new Mesh(UNIT_BOX, m));
   const instanced = [
-    ...SURFACES.map((s) => new InstancedMesh(kit.geometries.desk, surfaceMaterial(theme, s), 1)),
-    new InstancedMesh(UNIT_BOX, themedMaterial(theme, "mullion"), 1),
-    ...RUG_TYPES.map((t) => new InstancedMesh(rugGeometry(t), rugMaterial(t, theme), 1)),
-    new InstancedMesh(UNIT_BOX, glowMaterial(theme, "lamp"), 1),
+    ...SURFACES.map((s) => new InstancedMesh(kit.geometries.desk, surfaceMaterial(s), 1)),
+    new InstancedMesh(UNIT_BOX, themedMaterial("mullion"), 1),
+    ...RUG_TYPES.map((t) => new InstancedMesh(rugGeometry(t), rugMaterial(t), 1)),
+    new InstancedMesh(UNIT_BOX, glowMaterial("lamp"), 1),
   ];
   for (const m of instanced) group.add(m);
   scene.add(group);
   try {
-    await Promise.all([gl.compileAsync(scene, camera), uploadLightmaps(gl, theme)]);
+    await Promise.all([gl.compileAsync(scene, camera), uploadLightmaps(gl)]);
   } catch {
     // A failed prewarm only means the first entry compiles on demand.
   } finally {

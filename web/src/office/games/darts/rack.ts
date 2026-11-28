@@ -8,7 +8,7 @@ import { boardToLocal, BOUNCE_S, DROP_S, drops, flightAt, FLIGHT_S, handPoint, P
 
 type Darts = GameRoomLayout["darts"];
 
-export type Slot = { at: [number, number]; drop: boolean; t: number; pulled: number | null };
+export type Slot = { at: [number, number]; drop: boolean; t: number; pulled: number | null; from?: V3 };
 export type DartPose = { p: V3; tail: V3; scale: number };
 
 /** At most three darts in the board and three in the air. */
@@ -25,10 +25,10 @@ export class DartRack {
   pullIn: number | null = null;
 
   /** A dart thrown to `at`; `endsTurn`: the last of the turn (third, bust or win). */
-  throwTo(at: [number, number], endsTurn: boolean): void {
+  throwTo(at: [number, number], endsTurn: boolean, from?: V3): void {
     // Leftovers from a turn whose pull never ran go now.
     if (this.pullIn === null && this.slots.length >= 3) this.slots = [];
-    this.slots.push({ at, drop: drops(at), t: 0, pulled: null });
+    this.slots.push({ at, drop: drops(at), t: 0, pulled: null, from });
     if (this.slots.length > MAX_DARTS) this.slots.splice(0, this.slots.length - MAX_DARTS);
     if (endsTurn) this.pullIn = FLIGHT_S + BOUNCE_S + PULL_AFTER;
   }
@@ -70,7 +70,7 @@ export class DartRack {
       let p: V3;
       let tail: V3;
       if (s.t < FLIGHT_S) {
-        const f = flightAt(hand, target, s.t / FLIGHT_S);
+        const f = flightAt(s.from ?? hand, target, s.t / FLIGHT_S);
         p = f.p;
         tail = [-f.dir[0], -f.dir[1], -f.dir[2]];
       } else if (s.drop) {

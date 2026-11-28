@@ -221,7 +221,7 @@ describe("stations", () => {
     a.s.send({ t: "g-join", st: "chess1" });
     await viewOf(a, "chess1", (x) => x.phase === "lobby");
     a.s.send({ t: "g-start", st: "chess1" });
-    expect(await a.s.collect("g-view", 250).then((vs) => vs.some((m) => (m as { v: StationView }).v.st === "chess1" && (m as { v: StationView }).v.phase === "playing"))).toBe(false);
+    expect(await a.s.collect("g-view", 250).then((vs) => vs.some((m) => (m as unknown as { v: StationView }).v.st === "chess1" && (m as unknown as { v: StationView }).v.phase === "playing"))).toBe(false);
   });
 
     it("lobby members off the floor for 10 s leave the lobby", { timeout: 20_000 }, async () => {

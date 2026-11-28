@@ -42,7 +42,6 @@ const KIND: DepartmentKind = {
     // As the backend's config (kinds/media_studio.py).
     interior: {
       palette: { accentLobby: "#c8674e", accentMeeting: "#c8674e", sofa: "#d9a441", sofaAlt: "#c8674e", rug: "#c9a49a", rugAlt: "#e3cfc2", chair: "#3a3434", wall: "#f1ece4", core: "#ece4dc", booth: "#b07a5a" },
-      halloween: { accentLobby: "#3e1a4a", accentMeeting: "#3e1a4a", sofa: "#6a2a1e", rug: "#2c1838" },
       furniture: { workplace: "desk", lounge: "sofa", table: "meetingTable", plant: "tallPlant", rug: "rugLarge", storage: "bookcase" },
     },
   },
@@ -80,7 +79,6 @@ const UI_KIND: DepartmentKind = {
     wall: "designs",
     interior: {
       palette: { accentLobby: "#4f6d8f", accentMeeting: "#4f6d8f", sofa: "#8fa3b8", sofaAlt: "#4f6d8f", rug: "#d6dde5", rugAlt: "#e8edf2", chair: "#2f3a46", wall: "#f6f7f8", core: "#eceff2", booth: "#c9b18f" },
-      halloween: { accentLobby: "#1f2d4a", accentMeeting: "#1f2d4a", sofa: "#2a3550", rug: "#1c2236" },
       furniture: { workplace: "desk", lounge: "sofa", table: "meetingTable", plant: "tallPlant", rug: "rugLarge", storage: "shelf" },
     },
   },
@@ -243,8 +241,9 @@ export function createDemoApi(delay = 1400): DepartmentApi {
     return demoPoster(seedOf(item), item.brief, f?.width ?? 1080, f?.height ?? 1080);
   };
 
-  // A studio already standing, with work in every group.
-  const studio: Department = { id: "dept-demo", kindId: KIND.id, plotId: "plot-tower-5", name: KIND.name, status: "ready", residentIds: RESIDENTS, grantIds: [], settings: { teamsWithoutAsking: false, maxSeconds: 60 }, createdAt: now() - 3600 };
+  // A studio already standing, with work in every group, in its tower across the road from the
+  // helipad (as the backend places it: departments/kinds/media_studio.py `homePlots`).
+  const studio: Department = { id: "dept-demo", kindId: KIND.id, plotId: "plot-tower-11", name: KIND.name, status: "ready", residentIds: RESIDENTS, grantIds: [], settings: { teamsWithoutAsking: false, maxSeconds: 60 }, createdAt: now() - 3600 };
   departments.set(studio.id, studio);
   const user: Job["from"] = { kind: "user", id: "", name: "", agentId: "" };
   const seed = (brief: string, workKind: ItemKind, format: Format, states: Item["state"][][], from: Job["from"] = user): Item[][] => {
@@ -280,7 +279,7 @@ export function createDemoApi(delay = 1400): DepartmentApi {
   // A UI Studio in another tower, with three design files (their documents are the design demo's
   // samples, `design/demoDesignApi.ts`, under the same item ids).
   // On the Media Studio's right, as the backend places it (departments/rules.py `RIGHT_OF`).
-  const uiPlot = OFFERED_PLOTS.find((p) => p.id === "plot-tower-9")?.id ?? OFFERED_PLOTS.find((p) => p.id !== studio.plotId)?.id ?? "plot-tower-1";
+  const uiPlot = OFFERED_PLOTS.find((p) => p.id === "plot-tower-10")?.id ?? OFFERED_PLOTS.find((p) => p.id !== studio.plotId)?.id ?? "plot-tower-1";
   const ui: Department = { id: "dept-demo-ui", kindId: UI_KIND.id, plotId: uiPlot, name: UI_KIND.name, status: "ready", residentIds: UI_RESIDENTS, grantIds: [], settings: { teamsWithoutAsking: false }, createdAt: now() - 3000 };
   departments.set(ui.id, ui);
   const seedDesign = (itemId: string, brief: string, state: Item["state"], madeBy: string, ago: number) => {

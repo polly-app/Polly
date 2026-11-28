@@ -18,7 +18,6 @@ import { useAgentAvatars } from "../../hub/avatars";
 import { currentBuilding } from "../../interior/building";
 import { useDeskState } from "../../interior/deskStore";
 import { floorY } from "../../interior/dimensions";
-import type { Theme } from "../../interior/themes";
 import type { FloorLayout, SpaceScreen as Spot } from "../../interior/types";
 import { teamOnFloor } from "../../teams/teamFloors";
 import { useTeams } from "../../teams/teamsStore";
@@ -27,8 +26,6 @@ import { ago, type Owner } from "../owners";
 import { SpaceFrame } from "../SpaceFrame";
 import { useSpaceDoc, useSpaces } from "../spacesStore";
 import { useOwners } from "../useOwners";
-import { EMPTY_COLOURS, EMPTY_H, EMPTY_W } from "./emptyPicture";
-import { EmptyScreenHtml } from "./EmptyScreenHtml";
 import { EmptyScreenLive } from "./EmptyScreenLive";
 import { drawEmptyScreen, emptyFonts, W as EMPTY_PX } from "./emptyScreen";
 import { CARD_H, CARD_W, cardKey, type CardView, drawCard, SPACE_COLOURS } from "./spaceCard";
@@ -40,9 +37,9 @@ const HTML_PX = { w: 1280, h: 720 } as const;
 /** How close the player must stand, in front of it, for F (metres). */
 const REACH = 4.4;
 
-type Props = { layout: FloorLayout; theme: Theme; shown: boolean };
+type Props = { layout: FloorLayout; shown: boolean };
 
-export function SpaceScreens({ layout, theme, shown }: Props) {
+export function SpaceScreens({ layout, shown }: Props) {
   const screens = layout.spaceScreens ?? [];
   const b = currentBuilding();
   const desks = useDeskState();
@@ -63,15 +60,15 @@ export function SpaceScreens({ layout, theme, shown }: Props) {
   return (
     <group position-y={floorY(layout.level, 0)}>
       {screens.map((s, i) => (
-        <Screen key={s.id} spot={s} ctx={contexts[i]} spaceId={screenSpace(contexts[i], choices, spaces).spaceId} theme={theme} shown={shown} label={screenLabel(layout.level, s.id, !!b.deptId)} />
+        <Screen key={s.id} spot={s} ctx={contexts[i]} spaceId={screenSpace(contexts[i], choices, spaces).spaceId} shown={shown} label={screenLabel(layout.level, s.id, !!b.deptId)} />
       ))}
     </group>
   );
 }
 
-type ScreenProps = { spot: Spot; ctx: ScreenContext; spaceId: string | null; theme: Theme; shown: boolean; label: string };
+type ScreenProps = { spot: Spot; ctx: ScreenContext; spaceId: string | null; shown: boolean; label: string };
 
-function Screen({ spot, ctx, spaceId, theme, shown, label }: ScreenProps) {
+function Screen({ spot, ctx, spaceId, shown, label }: ScreenProps) {
   const { spaces } = useSpaces();
   const ownerOf = useOwners();
   const avatarOf = useAgentAvatars();
@@ -126,14 +123,14 @@ function Screen({ spot, ctx, spaceId, theme, shown, label }: ScreenProps) {
       const c = gfx.canvas.getContext("2d");
       if (!c) return;
       // An empty screen in the default look: the sticker board's still (emptyScreen.ts).
-      if (!view && theme === "default") {
+      if (!view) {
         if (last.current === "empty") return;
         last.current = "empty";
         drawEmptyStill(c);
         gfx.texture.needsUpdate = true;
         return;
       }
-      const colours = view ? SPACE_COLOURS : EMPTY_COLOURS[theme];
+      const colours = SPACE_COLOURS;
       const key = cardKey(view, colours, !!face);
       if (key === last.current) return;
       last.current = key;
@@ -151,7 +148,7 @@ function Screen({ spot, ctx, spaceId, theme, shown, label }: ScreenProps) {
     return () => {
       live = false;
     };
-  }, [gfx, view, theme, face]);
+  }, [gfx, view, face]);
 
   // The walk-up check, on the floor the player is on: in front of the screen, within reach.
   const near = useRef({ spaceId, title: meta?.title ?? "", ctx, label });
@@ -192,7 +189,7 @@ function Screen({ spot, ctx, spaceId, theme, shown, label }: ScreenProps) {
       </mesh>
       {shown && (
         <ScreenHtml width={spot.w} height={spot.h} px={HTML_PX} maxZoom={2}>
-          <LivePage spaceId={spaceId} theme={theme} />
+          <LivePage spaceId={spaceId} />
         </ScreenHtml>
       )}
     </group>
@@ -210,21 +207,14 @@ function drawEmptyStill(c: CanvasRenderingContext2D) {
 }
 
 /** The live page up close: the space as it runs, or the empty state. */
-function LivePage({ spaceId, theme }: { spaceId: string | null; theme: Theme }) {
+function LivePage({ spaceId }: { spaceId: string | null }) {
   const { spaces } = useSpaces();
   const meta = spaceId ? spaces[spaceId] : undefined;
   const doc = useSpaceDoc(meta ? spaceId : null);
   if (meta && doc && spaceId) return <SpaceFrame className="sps-live" spaceId={spaceId} doc={doc} title={meta.title} surface="screen" saves={false} />;
   // The page is on its way: its light background, so the swap from the picture shows no flash.
   if (meta) return <div className="sps-live" />;
-  if (theme === "default") return <EmptyScreenLive width={HTML_PX.w} height={HTML_PX.h} />;
-  return (
-    <div style={{ width: HTML_PX.w, height: HTML_PX.h, overflow: "hidden" }}>
-      <div style={{ width: EMPTY_W, height: EMPTY_H, transform: `scale(${HTML_PX.w / EMPTY_W})`, transformOrigin: "0 0" }}>
-        <EmptyScreenHtml colours={EMPTY_COLOURS[theme]} />
-      </div>
-    </div>
-  );
+  return <EmptyScreenLive width={HTML_PX.w} height={HTML_PX.h} />;
 }
 
 /** The time to the minute, moving on once a minute while `on` (for "Updated 2 min ago"). */

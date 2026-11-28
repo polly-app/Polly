@@ -334,7 +334,7 @@ class DepartmentService:
                 placed.append(await self.place(kind.id, plot))
             except KitError as e:
                 log.warning("could not place the %s: %s", kind.name, e)
-        self._move_beside()
+        self._move_home()
         return placed
 
     async def update_rosters(self) -> None:
@@ -411,20 +411,31 @@ class DepartmentService:
         spec = ResidentSpec(name=name, title=base.title, instructions=base.instructions, tools=base.tools)
         return self.add_resident(kind.id, spec)
 
-    def _move_beside(self) -> None:
-        """Moves a built-in department that stands beside another (the UI Studio, on the Media
-        Studio's right) into that tower when it is elsewhere and the tower is free. Nothing in a
-        department depends on its tower, so it is only its plot that changes."""
-        departments = list(self.store.departments.values())
-        for dept in departments:
-            kind = registry.find(dept.kindId)
-            if kind is None or not kind.builtIn:
-                continue
-            plot = rules.beside_plot(kind, departments)
-            if plot and plot != dept.plotId:
-                log.info("moving the %s from %s to %s", kind.name, dept.plotId, plot)
-                dept.plotId = plot
-                self._dept_changed(dept)
+    def _move_home(self) -> None:
+        """Moves each built-in department into its tower when it stands elsewhere and that tower
+        is free: the Media Studio into its own (the stepped tower across the road from the
+        helipad), the UI Studio onto the Media Studio's right. An office made while their home was
+        another tower moves the same way. A tower another department is in keeps the studio where
+        it is. Nothing in a department depends on its tower, so it is only its plot that changes."""
+        # A few rounds: a studio standing in the other's tower moves once that one has moved out.
+        for _ in range(3):
+            moved = False
+            departments = list(self.store.departments.values())
+            for dept in departments:
+                kind = registry.find(dept.kindId)
+                if kind is None or not kind.builtIn:
+                    continue
+                if kind.id in rules.BESIDE:
+                    plot = rules.beside_plot(kind, departments)
+                else:
+                    plot = rules.own_plot(kind, departments)
+                if plot and plot != dept.plotId:
+                    log.info("moving the %s from %s to %s", kind.name, dept.plotId, plot)
+                    dept.plotId = plot
+                    self._dept_changed(dept)
+                    moved = True
+            if not moved:
+                return
 
     async def remove(self, dept_id: str) -> None:
         """Stops the residents, removes them from staff, cancels open jobs (Leads are told),

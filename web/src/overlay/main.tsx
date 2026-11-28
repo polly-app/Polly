@@ -17,7 +17,7 @@ import { useHitRects } from "./notch/useHitRects";
 // notch (the companion's states) and the dev card (`overlay.showCard`, Debug "Send a test card").
 type Card = { title: string; body: string };
 
-const NOTCH_EVENTS = /^(companion\.(ptt|looking|level|live\.)|notch\.)/;
+const NOTCH_EVENTS = /^(companion\.(ptt|looking|level|permission|live\.|esc\.|stopAll$)|notch\.)/;
 const params = new URLSearchParams(location.search);
 
 /** The dev card (Debug "Send a test card"). Drag it to move it. */
@@ -84,6 +84,21 @@ function Overlay() {
     const t = setTimeout(() => dispatch({ type: "notch.fold" }), 5000);
     return () => clearTimeout(t);
   }, [error]);
+
+  // Esc pressed once: the hint to press it again goes when the app stops counting.
+  useEffect(() => {
+    if (!state.armed) return;
+    const t = setTimeout(() => dispatch({ type: "companion.esc.disarm" }), 1600);
+    return () => clearTimeout(t);
+  }, [state.armed]);
+
+  // After Polly's reply the answer stays a moment under the notch, then folds away.
+  const after = state.phase === "idle" && state.after;
+  useEffect(() => {
+    if (!after) return;
+    const t = setTimeout(() => dispatch({ type: "notch.fold" }), 8000);
+    return () => clearTimeout(t);
+  }, [after, state.captions.lines.length]);
 
   // The browser demo: `?demo` plays a turn now and again on a key press.
   useEffect(() => {

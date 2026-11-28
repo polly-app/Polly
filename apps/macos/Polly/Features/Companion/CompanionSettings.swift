@@ -10,13 +10,12 @@ enum ConsentCopy {
     static let title = "Before Polly turns on"
     static let reads = "Polly can read the app you are using, the text in its window, and a screenshot when it needs one."
     static let when = "It looks only while you hold the keys or a conversation is open, and in the apps you pick for suggestions."
-    static let leaves = "Some of that leaves your Mac. It goes to three kinds of model call:"
+    static let leaves = "Some of that leaves your Mac. It goes to two kinds of model call:"
     static let calls = [
-        "Gemini Live: your voice, the text on your screen and screenshots.",
-        "The Gemini API, for explainers, finding things on screen and suggestions: screen text, and a screenshot when finding something.",
-        "Your agent's own provider, on the harness you pick: the task text and some screen text.",
+        "Gemini Live, Polly's voice: what you say while you hold the keys, and her spoken replies.",
+        "Your agent's own provider, on the harness you pick (Polly's brain): your request, the text on your screen, screenshots with your marks, and suggestions from the apps you turn on.",
     ]
-    static let terms = "The terms depend on your Google key and plan. Check them with Google."
+    static let terms = "The terms depend on your Google key and your harness's plan. Check them with each provider."
     static let never = "Polly never reads password managers or Keychain Access. You can add more apps to that list."
     static let off = "You can turn Polly off at any time, in Settings or in the menu bar."
     static let accept = "Accept and turn on"

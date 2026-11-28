@@ -87,6 +87,8 @@ class Hire(Wire):
     # The schedules to add, on (by position in the template). None: all of them, the ones marked
     # `on` running and the rest paused.
     schedules: list[int] | None = None
+    # Free instructions for the new agent (an agent shared with a link brings its own).
+    instructions: str | None = Field(default=None, max_length=20000)
 
 
 class Hired(Wire):

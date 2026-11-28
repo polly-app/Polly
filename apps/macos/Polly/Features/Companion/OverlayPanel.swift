@@ -19,11 +19,25 @@ final class OverlayPanel: NSPanel {
             guard hitRectMode != oldValue else { return }
             if hitRectMode { startMonitors() } else { stopMonitors() }
             updateMouseTaking()
+            updatePolling()
+        }
+    }
+
+    /// Takes every click on the panel, whatever the hit rects say (the user is marking the
+    /// screen). Turned off at the end of the hold, and by a cap in `InkTrail`.
+    var catchAll = false {
+        didSet {
+            guard catchAll != oldValue else { return }
+            updateMouseTaking()
         }
     }
 
     private var globalMonitor: Any?
     private var localMonitor: Any?
+    /// While there are hit rects, the pointer is also checked on a timer: once the panel takes the
+    /// mouse, moves over it reach neither monitor reliably (the web view's tracking area works only
+    /// in a key window), and a stale "inside" would leave the whole display eating clicks.
+    private var pollTimer: Timer?
 
     init(screen: NSScreen) {
         super.init(contentRect: screen.frame,
@@ -37,6 +51,8 @@ final class OverlayPanel: NSPanel {
         level = .statusBar
         collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle]
         isReleasedWhenClosed = false
+        // A panel hides when its app is not active by default; the overlay lives over other apps.
+        hidesOnDeactivate = false
         setFrame(screen.frame, display: false)
     }
 
@@ -47,6 +63,21 @@ final class OverlayPanel: NSPanel {
     func setHitRects(_ rects: [CGRect]) {
         hitRects = rects
         updateMouseTaking()
+        updatePolling()
+    }
+
+    private func updatePolling() {
+        let want = hitRectMode && !hitRects.isEmpty
+        if want, pollTimer == nil {
+            let timer = Timer(timeInterval: 1.0 / 30.0, repeats: true) { [weak self] _ in
+                MainActor.assumeIsolated { self?.updateMouseTaking() }
+            }
+            RunLoop.main.add(timer, forMode: .common)
+            pollTimer = timer
+        } else if !want, let timer = pollTimer {
+            timer.invalidate()
+            pollTimer = nil
+        }
     }
 
     /// Moves and resizes the panel. The companion uses the notch's frame while idle and the whole
@@ -78,6 +109,10 @@ final class OverlayPanel: NSPanel {
     /// Takes the mouse only while the pointer is inside a hit rect (and always click-through outside
     /// hit-rect mode).
     private func updateMouseTaking() {
+        if catchAll {
+            if ignoresMouseEvents { ignoresMouseEvents = false }
+            return
+        }
         guard hitRectMode else {
             ignoresMouseEvents = true
             return

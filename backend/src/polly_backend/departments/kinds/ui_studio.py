@@ -99,7 +99,6 @@ UI_STUDIO = DepartmentKind(
                 "rugAlt": "#e5e9ee",
                 "booth": "#7b8ea5",
             },
-            halloween={"accentLobby": "#1f2a44", "accentMeeting": "#1f2a44", "sofa": "#2e3a52", "rug": "#22273a"},
             furniture=InteriorFurniture(storage="credenza", plant="planter", rug="rugLarge", table="meetingTable"),
         ),
     ),
@@ -120,7 +119,7 @@ UI_STUDIO = DepartmentKind(
     # In every office from the start, on the Media Studio's right as you face its door
     # (`rules.BESIDE`); these towers are where it goes when that one is taken.
     builtIn=True,
-    homePlots=["plot-tower-9", "plot-tower-11", "plot-tower-2", "plot-tower-10"],
+    homePlots=["plot-tower-10", "plot-tower-9", "plot-tower-2", "plot-tower-11"],
     workKinds=["design"],
     formats=[],
 )

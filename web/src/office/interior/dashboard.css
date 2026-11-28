@@ -1,6 +1,5 @@
 /* The agents dashboard full screen (AgentsFullScreen.tsx): a calm light page of white cards, the
-   same parts as the wall screen. Colours come from the --pf-* tokens, so the Halloween theme needs
-   no rules of its own. No status dots: state is words, and colour only when something is wrong or
+   same parts as the wall screen. Colours come from the --pf-* tokens. No status dots: state is words, and colour only when something is wrong or
    waits on the user. */
 
 .dash-root {

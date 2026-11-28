@@ -10,7 +10,7 @@ import { elementIds, MAX_SHAPES, MAX_STEPS, parseGuide, parseShape, parseTarget,
 import { chipRect, clampToPage, MARGIN, placeChip } from "../placement";
 import { END_HOLD_MS, GAP_MS, IDLE_MS, MIN_STEP_MS, createSequencer, progress, stepDuration, type ClearReason, type SeqState } from "../sequencer";
 import { emitGuideMessage, onGuideMessage } from "../bus";
-import { ANCHOR_WAIT_MS, createGuideStore } from "../store";
+import { ANCHOR_WAIT_MS, createGuideStore, HOLD_MS } from "../store";
 
 const guide = (over: Partial<Guide> = {}): Guide => ({
   mode: "show",
@@ -287,6 +287,24 @@ describe("store", () => {
     expect(store.get().items).toHaveLength(1);
   });
 
+  it("holds a guide the brain drew until Polly starts saying it", () => {
+    const sent: { type: string }[] = [];
+    const store = createGuideStore((m) => void sent.push(m));
+    store.handle({ type: "companion.guide", guide: { ...guide(), hold: true } });
+    expect(sent).toHaveLength(0);
+    expect(store.get().active).toBe(false);
+    store.handle({ type: "companion.guide.speak" });
+    expect(sent[0]).toMatchObject({ type: "companion.guide.watch" });
+    expect(store.get().active).toBe(true);
+  });
+
+  it("shows a held guide anyway when Polly's voice never comes", () => {
+    const store = createGuideStore(() => undefined);
+    store.handle({ type: "companion.guide", guide: { ...guide(), hold: true } });
+    vi.advanceTimersByTime(HOLD_MS + 1);
+    expect(store.get().active).toBe(true);
+  });
+
   it("draws from the picture's frame when the app never sends anchors", () => {
     const store = createGuideStore(() => undefined);
     store.handle({ type: "companion.guide", guide: guide({ frame: win, steps: [{ say: "x", shapes: [{ kind: "pointer", at: { x: 500, y: 500 } }] }] }) });
@@ -420,9 +438,9 @@ describe("clicks pass through everywhere outside chips", () => {
     expect(html).not.toContain("cp-guide-next");
   });
 
-  it("walk mode: the Next chip is the one clickable part", () => {
+  it("walk mode: the caption bar with Next is the one clickable part", () => {
     const { html } = run(guide({ mode: "walk" }));
-    expect(hitParts(html)).toEqual(["cp-guide-open", "cp-guide-next pf-btn-soft"]);
+    expect(hitParts(html)).toEqual(["cp-guide-open", "cp-guide-bar has-next"]);
   });
 
   it("a one-step guide draws no progress bar; a three-step one does", () => {

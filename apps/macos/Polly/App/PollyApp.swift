@@ -13,6 +13,10 @@ struct PollyApp: App {
             RootView()
                 .environment(appDelegate.state)
                 .frame(minWidth: 960, minHeight: 620)
+                // A share link (`polly://agent/<id>`) opened from a browser or another app: the
+                // window already open takes it, rather than a second window.
+                .onOpenURL { appDelegate.state.openShareLink($0) }
+                .handlesExternalEvents(preferring: ["*"], allowing: ["*"])
         }
         .defaultSize(width: 1360, height: 860)
         .windowToolbarStyle(.unified)

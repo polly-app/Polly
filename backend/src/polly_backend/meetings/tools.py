@@ -31,12 +31,14 @@ TOOLS: dict[str, tuple[str, dict]] = {
         _schema([]),
     ),
     "put_board": (
-        ("Put a board on a meeting screen for everyone in the room, replacing the board there. "
-        "Write it in the space kit with a board template (see your meeting brief for the "
-        "templates). A board on a screen someone shares waits under the share."),
+        ("Put a board on a meeting screen for everyone in the room. Leave out `screen` and it goes "
+        "on a free screen (the front one first, never over someone's share or another board while "
+        "a screen is free); give `screen` only when someone asked for that screen or you update "
+        "the board already on it. Write it in the space kit with a board template (see your "
+        "meeting brief for the templates). A board on a screen someone shares waits under the share."),
         _schema(
-            ["screen", "title", "html"],
-            screen=_SCREEN,
+            ["title", "html"],
+            screen={**_SCREEN, "description": "Only when asked for a screen, or to update the board on it. 1 is the big front screen, 2 and 3 the sides, 4 the back."},
             title={"type": "string", "maxLength": TITLE_LIMIT, "description": "Short, like a slide title."},
             html={
                 "type": "string",

@@ -26,7 +26,7 @@ import { isWalkable, surfaceHeight } from "../walkable";
 import { DISMOUNT_SPEED, DISMOUNT_TIME, MOUNT_TIME, PICKUP_TIME, RIDE_CAMERA, RIDE_REACH, SCOOTER } from "./rideConstants";
 import { createRide, type RideInput, type RideState, stepRide } from "./ridePhysics";
 import { islandRideWorld } from "./rideWorld";
-import { bayOfMine, dockBays, mine, type ScooterPose, scooterPose, settle } from "./scooterState";
+import { bayOfMine, dockBays, mine, mineSync, type ScooterPose, scooterPose, settle } from "./scooterState";
 
 export type Phase = "walk" | "approach" | "mount" | "ride" | "dismount" | "pickup";
 export type RideHint = "ride" | "pickup" | "off" | null;
@@ -167,9 +167,12 @@ function grip(i: number, steer: number, out: Vector3) {
 /** Puts the body's frame at `S` (scooter frame) on the scooter, and returns its world yaw. */
 function placeBody(g: Group | null, s: PlayerState, p: ScooterPose, lean: number, S: Vector3) {
   scooterQuat(p, lean, q);
-  offset.copy(S).applyQuaternion(q);
+  // On the deck, which rides the suspension in the scooter's own frame (Scooters.tsx).
+  offset.copy(S);
+  offset.y += p.susp * SCOOTER.deckLift;
+  offset.applyQuaternion(q);
   const x = p.x + offset.x;
-  const y = p.y + p.susp + offset.y;
+  const y = p.y + offset.y;
   const z = p.z + offset.z;
   if (g) {
     g.position.set(x, y, z);
@@ -522,6 +525,7 @@ export const rideControl = {
           st.shake = 1;
           out.shake = 1;
           setHint(null);
+          mineSync.draw?.();
           return out;
         }
 
@@ -587,6 +591,8 @@ export const rideControl = {
     }
     out.riding = isRiding();
     out.shake = Math.max(out.shake, st.shake);
+    // The model drawn from this frame's pose, where the body was just put on it.
+    mineSync.draw?.();
     return out;
   },
 };

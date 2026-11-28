@@ -22,7 +22,6 @@ import { currentBuilding, isHq } from "./building";
 import { tabletKey } from "./tabletKeys";
 import { decideSelection } from "./tabletState";
 import { levelBadge, levelMark } from "./specialFloors";
-import { useTheme } from "./themeStore";
 import "./tablet.css";
 
 const isEditable = (el: Element | null): boolean =>
@@ -41,7 +40,6 @@ export function Tablet() {
   const roster = useRoster();
   const teamNames = useTeamFloorNames();
   const { assignment } = useDeskState();
-  const theme = useTheme();
   const towerPlan = useTowerPlan(currentBuilding().deptId);
   // The Dollhouse looks down on the floor from outside the lift: no tablet there.
   const shown = active && tablet.shown && !dollhouse;
@@ -139,7 +137,7 @@ export function Tablet() {
   if (!shown) return null;
   const here = entries.find((e) => e.current);
   return (
-    <aside className="tablet" role="dialog" aria-label="Floors" data-theme={theme}>
+    <aside className="tablet" role="dialog" aria-label="Floors">
       <span className="tablet-screw" data-at="tl" aria-hidden />
       <span className="tablet-screw" data-at="tr" aria-hidden />
       <span className="tablet-screw" data-at="bl" aria-hidden />

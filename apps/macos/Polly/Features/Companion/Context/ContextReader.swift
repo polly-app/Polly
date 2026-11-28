@@ -91,7 +91,9 @@ final class ContextReader: CompanionFeature {
             return
         }
         do {
-            let shot = try await ScreenGrab.capture(pid: pid, windowTitle: title, scope: scope, rules: rules)
+            let ink = InkTrail.shared.recent
+            let shot = try await ScreenGrab.capture(pid: pid, windowTitle: title, scope: scope, rules: rules, ink: ink)
+            if !ink.isEmpty { reply["inked"] = true }
             reply["image"] = shot.jpeg.base64EncodedString()
             reply["imageMime"] = "image/jpeg"
             reply["imageFrame"] = ["x": shot.frame.minX, "y": shot.frame.minY, "w": shot.frame.width, "h": shot.frame.height]

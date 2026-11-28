@@ -27,7 +27,7 @@ function fakes() {
       removeEventListener: (_t, l) => void listeners.delete(l as (e: Key) => void),
     },
     frame: IDENTITY_FRAME,
-    header: () => ({ theme: "default", window: { width: 800, height: 600, dpr: 2 }, displayRate: 120, frameBudget: 8.3, surface: "browser" }),
+    header: () => ({ window: { width: 800, height: 600, dpr: 2 }, displayRate: 120, frameBudget: 8.3, surface: "browser" }),
     onEnd: (report, partial) => void ended.push({ report, partial }),
   };
   const press = (key: string) => [...listeners].forEach((l) => l({ key }));

@@ -17,7 +17,6 @@ import { Minimap } from "../map/Minimap";
 import { mapUi } from "../map/mapUi";
 import { type HudKey, onShortcut, releaseMouse, useHeldKeys, useLook } from "./input";
 import { useInterior } from "../interior/interiorStore";
-import { useTheme } from "../interior/themeStore";
 import { type Mode, modeStore, useAvailability, useFlying, useMode } from "./mode";
 
 type Popover = "keys" | "character" | null;
@@ -26,7 +25,6 @@ export function Hud() {
   const mode = useMode();
   const availability = useAvailability();
   const flying = useFlying();
-  const theme = useTheme();
   const [popover, setPopover] = useState<Popover>(null);
   const toggle = useCallback((p: Exclude<Popover, null>) => setPopover((was) => (was === p ? null : p)), []);
   const close = useCallback(() => setPopover(null), []);
@@ -40,7 +38,7 @@ export function Hud() {
   if (availability === "failed") return null;
   const ready = availability === "ready";
   return (
-    <div className={`hud pf${flying ? " is-flying" : ""}`} data-theme={theme}>
+    <div className={`hud pf${flying ? " is-flying" : ""}`}>
       {ready && <Minimap />}
       {ready && mode === "explore" && !flying && <MouseHint />}
       {popover === "keys" && <KeysPanel mode={mode} onClose={close} />}

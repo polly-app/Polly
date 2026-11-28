@@ -94,7 +94,8 @@ export const OWNER_KEY = /^[0-9a-f]{32}$/;
 export const NEW_LINKS_PER_HOUR = 5;
 
 // --- client -> server ----------------------------------------------------------------------------
-export type HelloMsg = { t: "hello"; v: number; name: string; look: Look; resume?: string; owner?: string };
+/** `key`: this browser's own key for the office (localStorage), so coming back after a reload or a closed tab gets the same id. */
+export type HelloMsg = { t: "hello"; v: number; name: string; look: Look; resume?: string; key?: string; owner?: string };
 export type StateMsg = { t: "state"; s: PeerState };
 /** Owner only: take a person out of the office. */
 export type RemoveMsg = { t: "remove"; id: string };

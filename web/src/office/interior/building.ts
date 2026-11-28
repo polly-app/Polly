@@ -4,7 +4,7 @@
 // in its facade's glazed band (replayed from the tower's seed, seen from outside through the
 // doorway), studio storeys over it of their own height (`STUDIO_STOREY`: nothing outside lines up
 // with them, as the facade glass is one-sided and the tower has its own curtain glass), a few
-// floors capped by its first tier, and its own look over the theme. Both are walked into through a
+// floors capped by its first tier, and its own look over the palette. Both are walked into through a
 // doorway: the HQ's is cut in its meshes, a tower's is opened through its vestibule while its
 // lobby shows (`towerEntrance`).
 //
@@ -56,15 +56,13 @@ export const PLATES: readonly [Plate, Plate, Plate] = [
 
 /**
  * A department's look inside its tower, from the kind's config (`look.interior`): surface colours
- * over the theme's palette (role name to hex, per theme), its furniture choices and its wall screens.
+ * over the palette (role name to hex), its furniture choices and its wall screens.
  * `key` names the look in every palette, material and kit cache.
  */
 export type InteriorLook = {
   key: string;
-  /** Role colours over the default theme's palette. */
+  /** Role colours over the palette. */
   palette: Readonly<Record<string, string>>;
-  /** Role colours over the Halloween palette (fewer: the theme keeps its mood). */
-  halloween: Readonly<Record<string, string>>;
   furniture: StudioFurniture;
   /**
    * The studio floors' screens: the Media Studio's ("media", the default: Video on the review wall,
@@ -100,7 +98,7 @@ export type Building = {
    * 1 to 4 in a tower. Floors past them are drawn in one of these storeys (see officeLevels.ts).
    */
   maxLevel: number;
-  /** The department's look over the theme, or null (the theme's own palette). */
+  /** The department's look over the palette, or null (the palette as it is). */
   look: InteriorLook | null;
   /** Whether it has the HQ's special floors (the Amenity floor and the CEO office). */
   special: boolean;
@@ -302,8 +300,8 @@ export function setCurrentBuilding(b: Building): void {
 /** A prefix for cache keys: empty for the HQ (its keys are what they always were), else the building's id. */
 export const buildingKey = (b: Building = current): string => (isHq(b) ? "" : `${b.id}|`);
 
-/** The look part of a cache key: the theme for the HQ, `theme|look` for a department's look. */
-export const lookKey = <T extends string>(theme: T, b: Building = current): T | `${T}|${string}` => (b.look ? `${theme}|${b.look.key}` : theme);
+/** The look part of a cache key: "default" for the HQ, `default|look` for a department's look. */
+export const lookKey = (b: Building = current): string => (b.look ? `default|${b.look.key}` : "default");
 
 /**
  * Runs `fn` with the HQ as the building, whatever is current: for the code that is always about

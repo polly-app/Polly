@@ -24,7 +24,6 @@ import { themedMaterial, UNIT_BOX } from "./sharedGfx";
 import { shellMaterial } from "./shellMaterials";
 import { plateFor } from "./specialFloors";
 import { solidSurface, surfaceMaterial } from "./surfaces";
-import type { Theme } from "./themes";
 
 /** Height of the door leaves; the doorway above them is closed by a header. */
 export const LEAF_H = 2.6;
@@ -43,14 +42,13 @@ const STEEL = new Color("#b3b5b8");
 
 type Props = {
   level: number;
-  theme: Theme;
   /** False for a floor kept hidden in the Floor_Cache: its lift does not redraw the indicator. */
   shown?: boolean;
   /** The Dollhouse looks down into the floor: the cabin ceiling is not drawn. */
   dollhouse?: boolean;
 };
 
-export function Lift({ level, theme, shown: labelShown = true, dollhouse = false }: Props) {
+export function Lift({ level, shown: labelShown = true, dollhouse = false }: Props) {
   const { cabin: CABIN, cabinFrontZ: CABIN_FRONT_Z, doorHalf: DOOR_HALF } = liftFrame(level);
   const LEAF_Z = (CABIN.z1 + CABIN_FRONT_Z) / 2;
   /** A leaf slides this far to open: its own width, into the jamb beside the doorway. */
@@ -72,7 +70,7 @@ export function Lift({ level, theme, shown: labelShown = true, dollhouse = false
       if (left.current) left.current.position.x = -LEAF_W / 2 + OVERLAP - slide;
       if (right.current) right.current.position.x = LEAF_W / 2 - OVERLAP + slide;
     }
-    if (labelShown) showCounter(theme, interiorSession.counter, counterArrow(interiorSession.direction, interiorSession.ride !== null));
+    if (labelShown) showCounter(interiorSession.counter, counterArrow(interiorSession.direction, interiorSession.ride !== null));
     if (interiorSession.ticks !== ticks.current) {
       if (interiorSession.ticks > ticks.current) ding();
       ticks.current = interiorSession.ticks;
@@ -82,7 +80,7 @@ export function Lift({ level, theme, shown: labelShown = true, dollhouse = false
   const headerH = Math.max(ceiling - floor - LEAF_H, 0);
   const cabin = cabinParts(plateFor(level), ceiling - floor, LEAF_H, LEAF_T);
   const leaf = leafGeometry(LEAF_W, LEAF_H, LEAF_T);
-  const oak = surfaceMaterial(theme, "oak");
+  const oak = surfaceMaterial("oak");
   // Start where the doors are now, so a floor that mounts mid-ride never shows a wrong frame.
   const slide0 = easedDoor(interiorSession.door) * (LEAF_W + POCKET + OVERLAP);
   return (
@@ -94,7 +92,7 @@ export function Lift({ level, theme, shown: labelShown = true, dollhouse = false
       {headerH > 0 && (
         <mesh
           geometry={UNIT_BOX}
-          material={themedMaterial(theme, "core")}
+          material={themedMaterial("core")}
           position={[0, floor + LEAF_H + headerH / 2, LEAF_Z]}
           scale={[DOOR_HALF * 2, headerH, CABIN_FRONT_Z - CABIN.z1]}
         />
@@ -102,15 +100,15 @@ export function Lift({ level, theme, shown: labelShown = true, dollhouse = false
       {/* The cabin's finish. */}
       <group position={[0, floor, 0]}>
         <mesh geometry={cabin.oak} material={oak} receiveShadow />
-        <mesh geometry={cabin.walnut} material={surfaceMaterial(theme, "walnut")} receiveShadow />
-        <mesh geometry={cabin.stone} material={surfaceMaterial(theme, "stone")} receiveShadow />
-        <mesh geometry={cabin.metal} material={solidSurface(theme, "metal", STEEL)} receiveShadow />
-        <mesh geometry={cabin.bronze} material={shellMaterial(theme, "bronze")} receiveShadow />
-        <mesh geometry={cabin.dark} material={shellMaterial(theme, "dark")} />
-        <mesh geometry={cabin.lit} material={shellMaterial(theme, "glow")} />
-        <mesh geometry={cabin.counter} material={counterMaterial(theme)} />
+        <mesh geometry={cabin.walnut} material={surfaceMaterial("walnut")} receiveShadow />
+        <mesh geometry={cabin.stone} material={surfaceMaterial("stone")} receiveShadow />
+        <mesh geometry={cabin.metal} material={solidSurface("metal", STEEL)} receiveShadow />
+        <mesh geometry={cabin.bronze} material={shellMaterial("bronze")} receiveShadow />
+        <mesh geometry={cabin.dark} material={shellMaterial("dark")} />
+        <mesh geometry={cabin.lit} material={shellMaterial("glow")} />
+        <mesh geometry={cabin.counter} material={counterMaterial()} />
         {!dollhouse && <mesh geometry={cabin.ceilingOak} material={oak} />}
-        {!dollhouse && <mesh geometry={cabin.ceilingLit} material={shellMaterial(theme, "glow")} />}
+        {!dollhouse && <mesh geometry={cabin.ceilingLit} material={shellMaterial("glow")} />}
       </group>
     </group>
   );

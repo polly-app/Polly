@@ -7,7 +7,6 @@
 
 import { Color } from "three";
 import { paletteFor } from "../../interior/palette";
-import type { Theme } from "../../interior/themes";
 
 /** The picture's grid, 16:9 like the screens. */
 export const PICTURE_W = 1600;
@@ -52,15 +51,11 @@ export type PictureColours = { paper: string; ink: string; muted: string; accent
 const css = (c: Color): string => `#${c.getHexString()}`;
 
 /**
- * The picture's colours in a theme, from the interior palette: warm paper and deep green ink in
- * the default theme (the hall's own wall colours), a dark ground with warm lamp-lit type in
- * Halloween.
+ * The picture's colours, from the interior palette: warm paper and deep green ink (the hall's
+ * own wall colours).
  */
-export function pictureColours(theme: Theme): PictureColours {
-  const p = paletteFor(theme);
-  if (theme === "halloween") {
-    return { paper: css(p.screenBackground), ink: css(p.lamp), muted: css(p.lamp.clone().multiplyScalar(0.62)), accent: css(p.liftTrim), rule: css(p.liftTrim.clone().multiplyScalar(0.6)) };
-  }
+export function pictureColours(): PictureColours {
+  const p = paletteFor();
   const paper = p.ceiling.clone().lerp(p.sofaAlt, 0.18);
   return {
     paper: css(paper),

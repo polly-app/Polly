@@ -1,12 +1,11 @@
 // Bakes the HQ interior's lightmaps: one atlas per bake type (lobby, office floors, Amenity floor,
-// CEO office, Meeting floor) and theme (default, Halloween), with indirect light, soft contact
-// shadows and the light of the designed fixtures (src/office/interior/bake/).
+// CEO office, Meeting floor), with indirect light, soft contact shadows and the light of the
+// designed fixtures (src/office/interior/bake/).
 //
 //   pnpm bake                      (from web/) bakes everything: about 30 minutes on an M5 GPU at the
 //                                  default 512 samples (the first run on a machine also compiles
 //                                  Cycles' Metal kernels, 10 to 20 minutes, cached afterwards)
 //   pnpm bake --only office        one type (lobby | office | amenity | ceo | meeting)
-//   pnpm bake --theme halloween    one theme
 //   pnpm bake --samples 128        about 1 minute per atlas, a little noisier (default 512)
 //   pnpm bake --cpu                bakes on the CPU (if the GPU device misbehaves)
 //   pnpm bake --keep               keeps the work folder (glTF, raw bakes) and prints its path
@@ -20,7 +19,7 @@
 // Steps: (1) Vite loads bake/bakeScene.ts in Node and builds each type's shell exactly as the app
 // does, unwraps it into its atlas and writes it as glTF (lightmap UVs as the first UV set) with a
 // JSON of its lights, surfaces and atlas size. (2) Blender (headless, Cycles on the GPU) imports
-// it, sets the sky and the lights per theme and bakes diffuse light (direct + indirect, without the
+// it, sets the sky and the lights and bakes diffuse light (direct + indirect, without the
 // surface colour) into a float image (bake_lightmaps.py). (3) Here: each raw bake is lightly
 // denoised (an edge-keeping 5 x 5 filter that stays inside its chart), scaled so its
 // bright end fills the range, sRGB-encoded with a little dither and saved as lossless WebP in
@@ -163,7 +162,6 @@ function toLdr(input, width, height) {
 
 async function main() {
   const only = arg("only", null);
-  const onlyTheme = arg("theme", null);
   const samples = Number(arg("samples", 512));
   const device = flag("cpu") ? "CPU" : "GPU";
   const keep = flag("keep");
@@ -172,17 +170,15 @@ async function main() {
   try {
     const scene = await vite.ssrLoadModule("/src/office/interior/bake/bakeScene.ts");
     const types = scene.BAKE_TYPES.filter((t) => !only || t === only);
-    const themes = scene.BAKE_THEMES.filter((t) => !onlyTheme || t === onlyTheme);
-    if (types.length === 0 || themes.length === 0) throw new Error(`nothing to bake (--only ${only} --theme ${onlyTheme})`);
+    if (types.length === 0) throw new Error(`nothing to bake (--only ${only})`);
     const jobs = [];
     for (const type of types) {
       const shell = scene.bakedShell(type);
       const [width, height] = scene.ATLAS[type];
       const gltf = join(work, `${type}.glb`);
       await writeGltf(shell, gltf);
-      const albedo = Object.fromEntries(themes.map((th) => [th, Object.fromEntries(shell.parts.map((p) => [p.id, scene.partAlbedo(type, p.id, th)]))]));
-      const lights = Object.fromEntries(themes.map((th) => [th, scene.BAKE_LIGHTS[th]]));
-      jobs.push({ type, gltf, width, height, emitters: shell.fixtures.emitters, albedo, lights, themes, layoutKey: shell.layoutKey, texel: shell.texel });
+      const albedo = Object.fromEntries(shell.parts.map((p) => [p.id, scene.partAlbedo(type, p.id)]));
+      jobs.push({ type, gltf, width, height, emitters: shell.fixtures.emitters, albedo, lights: scene.BAKE_LIGHTS, layoutKey: shell.layoutKey, texel: shell.texel });
       console.log(`${type}: ${shell.parts.length} parts, ${shell.charts} charts, ${(shell.fill * 100).toFixed(0)}% filled, ${(shell.texel * 100).toFixed(2)} cm/texel, ${shell.fixtures.emitters.length} lights`);
     }
     if (flag("dry")) return;
@@ -196,16 +192,12 @@ async function main() {
     await mkdir(OUT_DIR, { recursive: true });
     const manifest = existsSync(MANIFEST) ? JSON.parse(await readFile(MANIFEST, "utf8")) : { version: 1, types: {} };
     for (const job of jobs) {
-      const entry = { layoutKey: job.layoutKey, texel: job.texel, size: [job.width, job.height], themes: manifest.types[job.type]?.layoutKey === job.layoutKey ? (manifest.types[job.type].themes ?? {}) : {} };
-      for (const theme of job.themes) {
-        const raw = new Float32Array((await readFile(join(work, `${job.type}-${theme}.f32`))).buffer.slice(0));
-        const { rgb, scale } = toLdr(raw, job.width, job.height);
-        const file = `${job.type}-${theme}.webp`;
-        await sharp(rgb, { raw: { width: job.width, height: job.height, channels: 3 } }).webp({ lossless: true, effort: 6 }).toFile(join(OUT_DIR, file));
-        entry.themes[theme] = { file, scale: Number(scale.toPrecision(5)) };
-        console.log(`  ${file}: scale ${scale.toPrecision(4)}`);
-      }
-      manifest.types[job.type] = entry;
+      const raw = new Float32Array((await readFile(join(work, `${job.type}.f32`))).buffer.slice(0));
+      const { rgb, scale } = toLdr(raw, job.width, job.height);
+      const file = `${job.type}.webp`;
+      await sharp(rgb, { raw: { width: job.width, height: job.height, channels: 3 } }).webp({ lossless: true, effort: 6 }).toFile(join(OUT_DIR, file));
+      manifest.types[job.type] = { layoutKey: job.layoutKey, texel: job.texel, size: [job.width, job.height], file, scale: Number(scale.toPrecision(5)) };
+      console.log(`  ${file}: scale ${scale.toPrecision(4)}`);
     }
     await writeFile(MANIFEST, `${JSON.stringify(manifest, null, 2)}\n`);
     console.log(`wrote ${MANIFEST}`);

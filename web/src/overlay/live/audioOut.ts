@@ -2,12 +2,16 @@
 // queued (the user spoke over her, or pressed Esc).
 
 import { pcm16ToFloat } from "../../office/hub/voice/pcm";
+import { clearSpeech, recordSpeech } from "./speakLevel";
 
 /** The part of an AudioContext this needs, so a test can stand in for it. */
 export type AudioLike = {
   currentTime: number;
   destination: unknown;
   createBuffer(channels: number, length: number, rate: number): { duration: number; getChannelData(c: number): Float32Array };
+  /** Present on a real AudioContext: a context made without a user gesture starts suspended. */
+  state?: string;
+  resume?(): Promise<void>;
   createBufferSource(): { buffer: unknown; connect(d: unknown): void; start(at: number): void; stop(): void; onended: (() => void) | null };
 };
 
@@ -18,6 +22,7 @@ export function createAudioOut(ctx: AudioLike, rate = OUTPUT_RATE) {
   const playing = new Set<{ stop(): void }>();
   return {
     play(bytes: ArrayBuffer) {
+      if (ctx.state === "suspended") void ctx.resume?.();
       const samples = pcm16ToFloat(bytes);
       if (!samples.length) return;
       const buffer = ctx.createBuffer(1, samples.length, rate);
@@ -28,6 +33,7 @@ export function createAudioOut(ctx: AudioLike, rate = OUTPUT_RATE) {
       // A little lead, so the first chunk is not clipped.
       playAt = Math.max(playAt, ctx.currentTime + 0.04);
       node.start(playAt);
+      recordSpeech(() => ctx.currentTime, playAt, samples, rate);
       playAt += buffer.duration;
       playing.add(node);
       node.onended = () => playing.delete(node);
@@ -36,6 +42,7 @@ export function createAudioOut(ctx: AudioLike, rate = OUTPUT_RATE) {
       playing.forEach((n) => n.stop());
       playing.clear();
       playAt = 0;
+      clearSpeech();
     },
     get queued() {
       return playing.size;

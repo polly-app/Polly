@@ -3,7 +3,7 @@
    search (/), the sections, the staff and you; the main card holds a slim header and the page.
    Home is a centred greeting over a warm wash, with one composer and a tray of staff cards.
    Borderless like the rest of the tablet: cards stand off with soft shadows, wells are fills.
-   Colours come from the --pf-* tokens; the Halloween block at the end swaps the few of our own. */
+   Colours come from the --pf-* tokens. */
 
 .hub-screen {
   --hub-canvas: #ebebf0;
@@ -1105,29 +1105,6 @@ button.hub-office-next:hover {
 .hub-people > li {
   position: relative;
   min-width: 0;
-}
-
-/* --- Halloween --------------------------------------------------------------------------------- */
-[data-theme="halloween"] .hub-screen {
-  --hub-canvas: #110d26;
-  --hub-panel: #1d1740;
-  --hub-well: rgb(255 255 255 / 0.06);
-  --hub-hover: rgb(255 255 255 / 0.06);
-  --hub-panel-shadow: 0 1px 2px rgb(0 0 0 / 0.35), 0 10px 30px -12px rgb(0 0 0 / 0.6);
-  --hub-chip-shadow: 0 1px 2px rgb(0 0 0 / 0.4), 0 3px 10px -4px rgb(0 0 0 / 0.5);
-  --hub-lift-shadow: 0 1px 2px rgb(0 0 0 / 0.4), 0 16px 32px -16px rgb(0 0 0 / 0.7);
-  --hub-glow-a: rgb(255 122 0 / 0.28);
-  --hub-glow-b: rgb(255 170 60 / 0.16);
-  --hub-glow-c: rgb(140 90 255 / 0.22);
-  --hub-glow-d: rgb(120 90 255 / 0.2);
-  --hub-dot: rgb(255 150 60 / 0.35);
-}
-[data-theme="halloween"] .hub-screen :is(.hub-tab[aria-selected="true"], .hub-staff-row[aria-current], .hub-close, .hub-search .hub-kbd, .hub-home-alert, .hub-acard, .hub-compose, .hub-to-menu) {
-  background: var(--pf-card-2);
-}
-[data-theme="halloween"] .hub-home-card {
-  background: rgb(255 255 255 / 0.04);
-  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.06), 0 20px 50px -30px rgb(0 0 0 / 0.6);
 }
 
 @media (prefers-reduced-motion: reduce) {

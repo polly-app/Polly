@@ -1,22 +1,27 @@
-// Draw & guess on the phone: a square canvas (0..1000 both ways), six colours, two sizes, eraser,
-// undo and clear. Only while the owner is the drawer. Strokes go out in batches every 100 ms, each
-// frame well under 2 KB; a stroke longer than one batch carries on with `j: 1` pieces.
+// Draw & guess on the phone. The drawer picks one of three words here or on the Mac, then draws on a
+// square canvas (0..1000 both ways): six colours, two sizes, eraser, undo and clear, strokes sent in
+// batches every 100 ms, each frame well under 2 KB (a stroke longer than one batch carries on with
+// `j: 1` pieces). Everyone else gets the blanks, the clock and a guess box, with the guesses as
+// they come. Between rounds: the word and the top three.
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { PadClientMessage, Stroke } from "../shared/net";
+import type { PadClientMessage, PadView, Stroke } from "../shared/net";
 import { undoStrokes } from "../shared/net/games/draw/rules";
 import { DRAW_COLOUR_NAMES, DRAW_COLOURS, DRAW_PAPER, DRAW_WIDTHS, ERASER_WIDTH } from "../shared/net/games/draw/palette";
+import { buzz, type PadEvents } from "./socket";
 
-type Props = { myTurn: boolean; send: (m: PadClientMessage) => void };
+type Props = { view: PadView; myTurn: boolean; send: (m: PadClientMessage) => void; events: PadEvents; skew: number };
 
 const BATCH_MS = 100;
 /** Numbers (x and y) per piece: about 6 characters each keeps a frame near 1 KB. */
 const PIECE_MAX = 160;
+const FEED_MAX = 5;
 
 type Live = { c: number; w: 0 | 1; p: number[]; sent: number; started: boolean };
+type Line = { id: number; text: string; kind: "guess" | "got" | "close" };
 
 export function paintStroke(g: CanvasRenderingContext2D, s: Stroke, scale: number) {
-  g.strokeStyle = s.c < 0 ? DRAW_PAPER : DRAW_COLOURS[s.c] ?? DRAW_COLOURS[0];
+  g.strokeStyle = s.c < 0 ? DRAW_PAPER : (DRAW_COLOURS[s.c] ?? DRAW_COLOURS[0]);
   g.fillStyle = g.strokeStyle;
   g.lineWidth = (s.c < 0 ? ERASER_WIDTH : DRAW_WIDTHS[s.w]) * scale;
   g.lineCap = "round";
@@ -32,7 +37,157 @@ export function paintStroke(g: CanvasRenderingContext2D, s: Stroke, scale: numbe
   g.stroke();
 }
 
-export function Draw({ myTurn, send }: Props) {
+/** Seconds left on the round, ticking while it runs. */
+function useLeft(deadline: number, skew: number, on: boolean): number {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    if (!on) return;
+    const t = setInterval(() => setNow(Date.now()), 500);
+    return () => clearInterval(t);
+  }, [on]);
+  return Math.max(0, Math.ceil((deadline - (now + skew)) / 1000));
+}
+
+export function Draw({ view, myTurn, send, events, skew }: Props) {
+  const d = view.d?.k === "draw" ? view.d : null;
+  const running = !!d && (d.phase === "choosing" || d.phase === "drawing");
+  const left = useLeft(d?.deadline ?? 0, skew, running);
+  const [feed, setFeed] = useState<Line[]>([]);
+  const n = useRef(0);
+
+  useEffect(() => setFeed([]), [d?.round]);
+  useEffect(
+    () =>
+      events.on(({ st, ev }) => {
+        if (st !== "draw") return;
+        const e = ev as { k: string; name?: string; text?: string; points?: number; who?: string };
+        let line: Line | null = null;
+        if (e.k === "guess" && e.text) line = { id: ++n.current, text: `${e.name || "Someone"}: ${e.text}`, kind: "guess" };
+        else if (e.k === "got") line = { id: ++n.current, text: `${e.name || "Someone"} got it`, kind: "got" };
+        else if (e.k === "close") {
+          line = { id: ++n.current, text: "Close!", kind: "close" };
+          buzz(20);
+        }
+        if (line) setFeed((was) => [...was, line!].slice(-FEED_MAX));
+      }),
+    [events],
+  );
+
+  if (!d) {
+    return (
+      <section className="pad-play pad-drawmode">
+        <div className="pad-card pad-scorecard">
+          <div className="pad-kicker">Draw & guess</div>
+          <div className="pad-line">{view.sub ?? "Waiting for the next round"}</div>
+        </div>
+      </section>
+    );
+  }
+
+  const clock = running ? `${left} s` : null;
+  const head =
+    d.phase === "over"
+      ? "Game over"
+      : d.phase === "reveal"
+        ? `The word was ${d.word ?? ""}`
+        : d.drawer
+          ? d.phase === "choosing"
+            ? "Pick a word to draw"
+            : `Draw: ${d.word ?? ""}`
+          : d.phase === "choosing"
+            ? `${d.drawerName} is picking a word`
+            : d.got
+              ? "You got it"
+              : `${d.drawerName} is drawing`;
+
+  return (
+    <section className="pad-play pad-drawmode">
+      <div className="pad-card pad-scorecard">
+        <div className="pad-score-top">
+          <div>
+            <div className="pad-kicker">
+              Round {d.round} of {d.rounds} · {d.score} points
+            </div>
+            <div className="pad-line">{head}</div>
+          </div>
+          {clock && <span className="pad-clock" data-low={left <= 10 || undefined}>{clock}</span>}
+        </div>
+        {!d.drawer && d.phase === "drawing" && <div className="pad-blanks">{d.blanks}</div>}
+      </div>
+
+      {d.drawer && d.phase === "choosing" && d.choices && (
+        <div className="pad-card pad-choices">
+          {d.choices.map((w, i) => (
+            <button key={i} className="pad-btn" onClick={() => send({ t: "g-act", st: "draw", a: { k: "pick", i } })}>
+              {w}
+            </button>
+          ))}
+        </div>
+      )}
+
+      {d.drawer && d.phase === "drawing" ? (
+        <Canvas myTurn={myTurn} send={send} round={d.round} feed={feed} />
+      ) : !d.drawer && d.phase === "drawing" ? (
+        <Guess send={send} done={d.got} feed={feed} />
+      ) : d.phase === "reveal" || d.phase === "over" ? (
+        <div className="pad-card">
+          <div className="pad-kicker">{d.phase === "over" ? "Final" : "Leaders"}</div>
+          <ol className="pad-top">
+            {d.top.map((p, i) => (
+              <li key={i}>
+                <span>{p.name}</span>
+                <strong>{p.n}</strong>
+              </li>
+            ))}
+          </ol>
+        </div>
+      ) : (
+        !d.drawer && <p className="pad-hint">Look at the screen on your Mac: the drawing starts in a moment.</p>
+      )}
+    </section>
+  );
+}
+
+function Guess({ send, done, feed }: { send: Props["send"]; done: boolean; feed: Line[] }) {
+  const [text, setText] = useState("");
+  const submit = (e: React.FormEvent) => {
+    e.preventDefault();
+    const t = text.trim();
+    if (!t || done) return;
+    send({ t: "g-act", st: "draw", a: { k: "guess", text: t.slice(0, 60) } });
+    setText("");
+  };
+  return (
+    <div className="pad-card pad-guess">
+      <form className="pad-guess-row" onSubmit={submit}>
+        <input
+          className="pad-input"
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+          placeholder={done ? "You got it. Wait for the next round" : "Type your guess"}
+          disabled={done}
+          maxLength={60}
+          autoComplete="off"
+          autoCorrect="off"
+          enterKeyHint="send"
+        />
+        <button className="pad-btn pad-btn-small" type="submit" disabled={done || !text.trim()}>
+          Guess
+        </button>
+      </form>
+      <ul className="pad-feed" aria-live="polite">
+        {feed.map((l) => (
+          <li key={l.id} data-kind={l.kind}>
+            {l.text}
+          </li>
+        ))}
+      </ul>
+      <p className="pad-hint">The drawing is on your Mac's screen.</p>
+    </div>
+  );
+}
+
+function Canvas({ myTurn, send, round, feed }: { myTurn: boolean; send: Props["send"]; round: number; feed: Line[] }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const [colour, setColour] = useState(0);
   const [size, setSize] = useState<0 | 1>(0);
@@ -59,7 +214,7 @@ export function Draw({ myTurn, send }: Props) {
   useEffect(() => {
     const c = canvas.current!;
     const fit = () => {
-      const w = Math.round(c.clientWidth * (window.devicePixelRatio || 1));
+      const w = Math.round(c.clientWidth * Math.min(3, window.devicePixelRatio || 1));
       if (c.width !== w) {
         c.width = w;
         c.height = w;
@@ -72,12 +227,12 @@ export function Draw({ myTurn, send }: Props) {
     return () => ro.disconnect();
   }, [redraw]);
 
-  // A new round (or no longer drawing): a clean page.
+  // A new round: a clean page.
   useEffect(() => {
     strokes.current = [];
     live.current = null;
     redraw();
-  }, [myTurn, redraw]);
+  }, [round, redraw]);
 
   /** Sends what the live stroke drew since the last batch. */
   const flush = useCallback(() => {
@@ -112,7 +267,11 @@ export function Draw({ myTurn, send }: Props) {
 
   const onDown = (e: React.PointerEvent) => {
     if (!turn.current) return;
-    (e.target as Element).setPointerCapture?.(e.pointerId);
+    try {
+      (e.target as Element).setPointerCapture?.(e.pointerId);
+    } catch {
+      // Not a pointer the browser tracks: fine without capture.
+    }
     live.current = { c: eraser ? -1 : colour, w: size, p: at(e), sent: 0, started: false };
     redraw();
   };
@@ -146,7 +305,7 @@ export function Draw({ myTurn, send }: Props) {
   };
 
   return (
-    <section className="pad-card pad-play">
+    <div className="pad-card pad-drawcard">
       <canvas
         ref={canvas}
         className="pad-canvas"
@@ -158,47 +317,52 @@ export function Draw({ myTurn, send }: Props) {
         onPointerCancel={onUp}
         aria-label="Drawing canvas"
       />
-      {myTurn ? (
-        <div className="pad-tools">
-          <div className="pad-swatches" role="radiogroup" aria-label="Colour">
-            {DRAW_COLOURS.map((hex, i) => (
-              <button
-                key={hex}
-                className="pad-swatch"
-                role="radio"
-                aria-checked={!eraser && colour === i}
-                aria-label={DRAW_COLOUR_NAMES[i]}
-                style={{ background: hex }}
-                onClick={() => {
-                  setColour(i);
-                  setEraser(false);
-                }}
-              />
-            ))}
-          </div>
-          <div className="pad-toolrow">
-            <div className="pad-seg" role="radiogroup" aria-label="Brush">
-              <button role="radio" aria-checked={!eraser && size === 0} onClick={() => (setSize(0), setEraser(false))}>
-                Thin
-              </button>
-              <button role="radio" aria-checked={!eraser && size === 1} onClick={() => (setSize(1), setEraser(false))}>
-                Thick
-              </button>
-              <button role="radio" aria-checked={eraser} onClick={() => setEraser(true)}>
-                Eraser
-              </button>
-            </div>
-            <button className="pad-btn-soft" onClick={undo}>
-              Undo
-            </button>
-            <button className="pad-btn-soft" onClick={clear}>
-              Clear
-            </button>
-          </div>
+      <div className="pad-tools">
+        <div className="pad-swatches" role="radiogroup" aria-label="Colour">
+          {DRAW_COLOURS.map((hex, i) => (
+            <button
+              key={hex}
+              className="pad-swatch"
+              role="radio"
+              aria-checked={!eraser && colour === i}
+              aria-label={DRAW_COLOUR_NAMES[i]}
+              style={{ background: hex }}
+              onClick={() => {
+                setColour(i);
+                setEraser(false);
+              }}
+            />
+          ))}
         </div>
-      ) : (
-        <p className="pad-hint">The canvas opens when it's your turn to draw.</p>
+        <div className="pad-toolrow">
+          <div className="pad-seg" role="radiogroup" aria-label="Brush">
+            <button role="radio" aria-checked={!eraser && size === 0} onClick={() => (setSize(0), setEraser(false))}>
+              Thin
+            </button>
+            <button role="radio" aria-checked={!eraser && size === 1} onClick={() => (setSize(1), setEraser(false))}>
+              Thick
+            </button>
+            <button role="radio" aria-checked={eraser} onClick={() => setEraser(true)}>
+              Eraser
+            </button>
+          </div>
+          <button className="pad-btn-soft" onClick={undo}>
+            Undo
+          </button>
+          <button className="pad-btn-soft" onClick={clear}>
+            Clear
+          </button>
+        </div>
+      </div>
+      {feed.length > 0 && (
+        <ul className="pad-feed" aria-live="polite">
+          {feed.slice(-2).map((l) => (
+            <li key={l.id} data-kind={l.kind}>
+              {l.text}
+            </li>
+          ))}
+        </ul>
       )}
-    </section>
+    </div>
   );
 }

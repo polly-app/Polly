@@ -601,9 +601,9 @@ def test_a_kind_sets_how_its_tower_looks_inside() -> None:
     look = MEDIA_STUDIO.model_dump()["look"]["interior"]
     assert look["palette"]["accentLobby"].startswith("#")
     assert look["furniture"]["storage"] == "bookcase"
-    # A kind that says nothing gets the theme's colours and the default furniture.
+    # A kind that says nothing gets the office's colours and the default furniture.
     plain = BuildingLook(sign="Plain").model_dump()["interior"]
-    assert plain["palette"] == {} and plain["halloween"] == {}
+    assert plain["palette"] == {} and "halloween" not in plain
     assert plain["furniture"]["workplace"] == "desk"
 
 
@@ -618,8 +618,9 @@ def test_the_built_in_studios_are_there_from_the_start_and_stay(tmp_path, monkey
         placed = await svc.ensure_built_in()
         by_kind = {d.kindId: d for d in svc.store.departments.values()}
         assert {d.kindId for d in placed} == {"media-studio", "ui-studio"} == set(by_kind)
-        assert by_kind["media-studio"].plotId == "plot-tower-5"
-        assert by_kind["ui-studio"].plotId == "plot-tower-9"
+        # The stepped tower across the road from the helipad, and the tower on its right.
+        assert by_kind["media-studio"].plotId == "plot-tower-11"
+        assert by_kind["ui-studio"].plotId == "plot-tower-10"
         assert all(d.status == "ready" and d.residentIds for d in by_kind.values())
         # A second start places nothing more.
         assert await svc.ensure_built_in() == []
@@ -636,13 +637,61 @@ def test_the_built_in_studios_are_there_from_the_start_and_stay(tmp_path, monkey
 def test_the_ui_studio_goes_beside_a_media_studio_that_stands_elsewhere(tmp_path, monkeypatch) -> None:
     async def go() -> None:
         svc, _ = make(tmp_path)
-        # An office from before: its Media Studio stands elsewhere, and is kept where it is.
+        # An office from before: its Media Studio stands in its own tower, and is kept there.
         old = await svc.place("media-studio", "plot-tower-11")
         monkeypatch.setenv("POLLY_BUILT_IN_DEPARTMENTS", "1")
         placed = await svc.ensure_built_in()
         assert [d.kindId for d in placed] == ["ui-studio"]
         assert placed[0].plotId == "plot-tower-10"
         assert svc.store.departments[old.id].plotId == "plot-tower-11"
+
+    run(go())
+
+
+def test_studios_placed_in_the_west_towers_move_across_from_the_helipad(tmp_path, monkeypatch) -> None:
+    async def go() -> None:
+        svc, _ = make(tmp_path)
+        # An office made while the Media Studio's home was the faceted tower west of the HQ.
+        media = await svc.place("media-studio", "plot-tower-5")
+        ui = await svc.place("ui-studio", "plot-tower-9")
+        monkeypatch.setenv("POLLY_BUILT_IN_DEPARTMENTS", "1")
+        assert await svc.ensure_built_in() == []
+        assert svc.store.departments[media.id].plotId == "plot-tower-11"
+        assert svc.store.departments[ui.id].plotId == "plot-tower-10"
+        # Saved: a restart reads them back there and moves nothing.
+        again, _ = make(tmp_path)
+        assert again.store.departments[media.id].plotId == "plot-tower-11"
+        assert again.store.departments[ui.id].plotId == "plot-tower-10"
+
+    run(go())
+
+
+def test_a_ui_studio_in_the_media_studios_tower_makes_way_for_it(tmp_path, monkeypatch) -> None:
+    async def go() -> None:
+        svc, _ = make(tmp_path)
+        media = await svc.place("media-studio", "plot-tower-5")
+        ui = await svc.place("ui-studio", "plot-tower-11")
+        monkeypatch.setenv("POLLY_BUILT_IN_DEPARTMENTS", "1")
+        await svc.ensure_built_in()
+        assert svc.store.departments[media.id].plotId == "plot-tower-11"
+        assert svc.store.departments[ui.id].plotId == "plot-tower-10"
+
+    run(go())
+
+
+def test_the_media_studio_stays_put_when_its_tower_is_taken(tmp_path, monkeypatch) -> None:
+    async def go() -> None:
+        svc, _ = make(tmp_path)
+        from polly_backend.departments.models import Department
+
+        blocker = Department(kindId="someone-else", plotId="plot-tower-11", name="x")
+        svc.store.departments[blocker.id] = blocker
+        media = await svc.place("media-studio", "plot-tower-5")
+        monkeypatch.setenv("POLLY_BUILT_IN_DEPARTMENTS", "1")
+        placed = await svc.ensure_built_in()
+        assert svc.store.departments[media.id].plotId == "plot-tower-5"
+        # The UI Studio still goes on its right.
+        assert [d.plotId for d in placed] == ["plot-tower-9"]
 
     run(go())
 

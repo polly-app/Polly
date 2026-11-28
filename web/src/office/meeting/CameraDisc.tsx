@@ -1,6 +1,12 @@
 // A person's camera on the Meeting floor: a round disc floating just above their head, like a coin
 // stood on its edge. Drawn by VoiceMarks in place of the camera bubble while the person is on the
-// Meeting floor with their camera on (elsewhere the bubble keeps its shape).
+// Meeting floor with their camera on, and for everyone in the running meeting whatever their camera
+// (elsewhere the bubble keeps its shape).
+//
+//  - Camera off, or its picture not in yet: the person's initials on their colour, never a black
+//    or frozen frame. A camera whose picture does not come is subscribed again (`refreshCamera`).
+//  - Under the disc, over the head: two round marks, the mic and the camera, dark while on and
+//    red with a slash while off, like the icons under a tile in a meeting app.
 //
 //  - The video fills a circle, cropped to cover it. A thick light rim runs round its front and its
 //    edge (a short open cylinder behind it), so it reads as an object in the room, not a sticker.
@@ -8,7 +14,7 @@
 //    name tag over the head is hidden while the disc shows (`useDiscShows`).
 //  - It turns to face the viewer round its upright axis only; the avatar keeps facing the table.
 //  - Its height follows the head bone (sitting, standing, walking): its bottom a small gap over
-//    the top of the head. Seated, its top comes out at `DISC_TOP_SEATED`.
+//    the top of the head, room for the two marks. Seated, its top comes out at `DISC_TOP_SEATED`.
 //  - The rim lights in the person's colour while LiveKit says they talk, replacing the talking ring.
 //    While they hold the agent floor (spec meeting-agent-voice) it holds the agent's colour instead.
 //  - Away from their seat (more than 1.5 m, or no seat) it eases to the head bubble's size.
@@ -27,8 +33,10 @@ import { MEETING_SEATS } from "../interior/meetingFloor";
 import { lotPoint } from "../world/city";
 import { HQ } from "../interior/hqFrame";
 import { MEETING_LEVEL } from "../interior/specialFloors";
+import { refreshCamera } from "../voice/lkSession";
 import { useVideoTexture } from "../voice/videoTexture";
 import { media, useVoiceRoom } from "../voice/voiceRoomStore";
+import { badgeMaterial, placeholderMaterial } from "./discBadges";
 import { nameFor, newFaceMaterial, newRimMaterial, RIM_LIGHT, shadeMat } from "./discMaterials";
 import { meetingStore } from "./meetingStore";
 import { AGENT_COLOUR } from "./agentRules";
@@ -62,7 +70,12 @@ function shadeGeometry(): BufferGeometry {
   back.translate(0, 0, -THICK);
   return mergeGeometries([lip.toNonIndexed(), back.toNonIndexed()])!;
 }
-const geo = { face: new CircleGeometry(0.5 - RIM * 0.5, 64), rim: rimGeometry(), shade: shadeGeometry() };
+const geo = { face: new CircleGeometry(0.5 - RIM * 0.5, 64), rim: rimGeometry(), shade: shadeGeometry(), badge: new CircleGeometry(0.5, 32) };
+
+/** The two marks under a full-size disc: their size and the space between their centres (metres). */
+const BADGE = { size: 0.125, apart: 0.155 } as const;
+/** A camera that is subscribed but shows no picture this long is subscribed again. */
+const NO_PICTURE_S = 5;
 
 /** On the HQ's Meeting floor now (as React state). */
 export function useOnMeetingFloor(): boolean {
@@ -76,8 +89,9 @@ export function useOnMeetingFloor(): boolean {
 export function useDiscShows(id: string): boolean {
   const v = useVoiceRoom();
   const here = useOnMeetingFloor();
+  const inMeeting = useSyncExternalStore(meetingStore.subscribe, () => !!meetingStore.get().view?.present.some((p) => p.id === id));
   void v.mediaVersion;
-  return here && media.cameras.has(id);
+  return here && (media.cameras.has(id) || inMeeting);
 }
 
 const v = { head: new Vector3(), anchor: new Vector3() };
@@ -89,15 +103,37 @@ function headBone(root: Object3D | null): Object3D | null {
 
 const AGENT_RIM = new Color(AGENT_COLOUR);
 
-export function CameraDisc({ id, name, track, anchor, talking, floor = false }: { id: string; name: string; track: MediaStreamTrack; anchor: RefObject<Group | null>; talking: boolean; floor?: boolean }) {
+export function CameraDisc({
+  id,
+  name,
+  track,
+  anchor,
+  talking,
+  floor = false,
+  micOn,
+}: {
+  id: string;
+  name: string;
+  /** Their camera's live track, or null while it is off. */
+  track: MediaStreamTrack | null;
+  anchor: RefObject<Group | null>;
+  talking: boolean;
+  floor?: boolean;
+  /** Their mic is live on the call. */
+  micOn: boolean;
+}) {
   const live = useVideoTexture(track);
   const holder = useRef<Group>(null);
+  const marks = useRef<Group>(null);
+  const waiting = useRef(0);
   const head = useRef<Object3D | null>(null);
   const size = useRef(DISC_AWAY_SIZE);
   const colour = useMemo(() => new Color(personColour(id)), [id]);
   const rimMat = useMemo(newRimMaterial, []);
   const faceMat = useMemo(newFaceMaterial, []);
   const label = nameFor(name);
+  const placeholder = useMemo(() => placeholderMaterial(name, personColour(id)), [name, id]);
+  const picture = !!live?.ready;
   useEffect(
     () => () => {
       rimMat.dispose();
@@ -132,10 +168,20 @@ export function CameraDisc({ id, name, track, anchor, talking, floor = false }: 
   useFrame(({ camera }, rawDt) => {
     const g = holder.current;
     const a = anchor.current;
-    if (!g || !a) return;
+    const b = marks.current;
+    if (!g || !a || !b) return;
     const dist = camera.position.distanceTo(a.position);
-    g.visible = !!live && a.visible && dist <= MAX_DISTANCE;
+    g.visible = a.visible && dist <= MAX_DISTANCE;
+    b.visible = g.visible;
     if (!g.visible) return;
+    // A camera on but no picture: take its subscription again after a while.
+    if (track && !live?.ready) {
+      waiting.current += Math.min(rawDt, 0.1);
+      if (waiting.current > NO_PICTURE_S) {
+        waiting.current = 0;
+        refreshCamera(id);
+      }
+    } else waiting.current = 0;
     head.current ??= headBone(a);
     // Height: the head bone over the body's origin (last frame's pose), plus the gap and half the disc.
     let headTop = FALLBACK_HEAD;
@@ -159,15 +205,27 @@ export function CameraDisc({ id, name, track, anchor, talking, floor = false }: 
     g.scale.setScalar(d);
     g.position.set(0, headTop + DISC_GAP + d / 2, 0);
     // Upright, turned to the viewer round its vertical axis only (the holder sits in the follow group, at the person).
-    g.rotation.set(0, Math.atan2(camera.position.x - a.position.x, camera.position.z - a.position.z), 0);
+    const yaw = Math.atan2(camera.position.x - a.position.x, camera.position.z - a.position.z);
+    g.rotation.set(0, yaw, 0);
+    // The marks: in the gap, sized with the disc.
+    const scale = d / DISC_SIZE;
+    b.scale.setScalar(scale);
+    b.position.set(0, headTop + (DISC_GAP * scale) / 2, 0);
+    b.rotation.set(0, yaw, 0);
   });
 
   return (
-    <group ref={holder} visible={false}>
-      <mesh geometry={geo.rim} material={rimMat} />
-      <mesh geometry={geo.shade} material={shadeMat} />
-      <mesh geometry={geo.face} material={faceMat} />
-      <mesh geometry={geo.face} material={label.material} position-z={0.0025} renderOrder={3} />
-    </group>
+    <>
+      <group ref={holder} visible={false}>
+        <mesh geometry={geo.rim} material={rimMat} />
+        <mesh geometry={geo.shade} material={shadeMat} />
+        <mesh geometry={geo.face} material={picture ? faceMat : placeholder} />
+        <mesh geometry={geo.face} material={label.material} position-z={0.0025} renderOrder={3} />
+      </group>
+      <group ref={marks} visible={false}>
+        <mesh geometry={geo.badge} material={badgeMaterial("mic", micOn)} position-x={-BADGE.apart / 2} scale={BADGE.size} renderOrder={3} />
+        <mesh geometry={geo.badge} material={badgeMaterial("cam", picture || !!track)} position-x={BADGE.apart / 2} scale={BADGE.size} renderOrder={3} />
+      </group>
+    </>
   );
 }

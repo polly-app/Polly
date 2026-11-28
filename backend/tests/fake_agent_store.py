@@ -97,6 +97,7 @@ class FakeAgentStore:
         self._locks: dict[str, asyncio.Lock] = {}
         self._responders: dict[str, Responder] = {}
         self.default_responder: Responder | None = None
+        self.sent: list[dict] = []
 
     # --- events -------------------------------------------------------------------------------
 
@@ -220,10 +221,14 @@ class FakeAgentStore:
         m.done = True
         self.emit(self._message_event(m, ""))
 
-    async def send_message(self, agent_id: str, text: str) -> Message:
+    async def send_message(
+        self, agent_id: str, text: str, files: list[str] | None = None, via: str = ""
+    ) -> Message:
         agent = self._agents.get(agent_id)
         if agent is None:
             raise KeyError(agent_id)
+        # What came in and how (voice mode passes `via="voice"` and the call's files).
+        self.sent.append({"agentId": agent_id, "text": text, "files": list(files or []), "via": via})
         m = Message(id=uuid.uuid4().hex, agentId=agent_id, role="user", text=text)
         self._messages[agent_id].append(m)
         self.emit(self._message_event(m))
@@ -325,7 +330,9 @@ class FakeAgentStore:
             future.set_result(Decision(decision=decision))
         self.emit({"type": "approval.resolved", "approvalId": approval_id, "decision": decision})
 
-    def resolve_approval(self, approval_id: str, decision: str, text: str | None = None) -> bool:
+    def resolve_approval(
+        self, approval_id: str, decision: str, text: str | None = None, by: str | None = None
+    ) -> bool:
         approval = self._approvals.get(approval_id)
         future = self._waiting.get(approval_id)
         if approval is None or future is None or future.done():
@@ -335,7 +342,11 @@ class FakeAgentStore:
         future.set_result(Decision(decision=decision, text=text))
         self._approvals.pop(approval_id, None)
         self._waiting.pop(approval_id, None)
-        self.emit({"type": "approval.resolved", "approvalId": approval_id, "decision": decision})
+        event = {"type": "approval.resolved", "approvalId": approval_id, "decision": decision}
+        if by:
+            label = next((o.label for o in approval.options if o.id == decision), "")
+            event.update(by=by, label=label)
+        self.emit(event)
         return True
 
     # --- sockets ------------------------------------------------------------------------------

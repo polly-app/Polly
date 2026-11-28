@@ -127,7 +127,11 @@ class GeminiTranscriber:
 
         if not self.ready:
             raise TranscribeError(self.why)
-        client = self._get_client()
+        try:
+            client = self._get_client()
+        except Exception as e:
+            log.warning("captions: no speech client: %s", type(e).__name__)
+            raise TranscribeError(f"Captions aren't working: the speech service couldn't be reached ({type(e).__name__}). Notes will be empty.") from e
         try:
             response = await asyncio.wait_for(
                 client.aio.models.generate_content(
@@ -140,7 +144,12 @@ class GeminiTranscriber:
         except TimeoutError as e:
             raise TranscribeError("The speech service took too long.") from e
         except Exception as e:
-            log.warning("captions: transcription failed: %s", type(e).__name__)
+            code = getattr(e, "code", None)
+            log.warning("captions: transcription failed: %s %s %s", type(e).__name__, code, str(e)[:200])
+            if code in (401, 403):
+                raise TranscribeError(f"Captions aren't working: Google refused the request ({code}) for {MODEL}. Notes will be empty.") from e
+            if code == 404:
+                raise TranscribeError(f"Captions aren't working: {MODEL} isn't available to this key or project (404). Notes will be empty.") from e
             raise TranscribeError(f"The speech service refused the clip ({type(e).__name__}).") from e
         return (response.text or "").strip()
 

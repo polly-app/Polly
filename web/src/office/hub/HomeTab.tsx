@@ -9,7 +9,7 @@ import { Face } from "./Face";
 import { chiefOf, sortPeople } from "./hubState";
 import { hubStore, useHub } from "./hubStore";
 import { hubUi } from "./hubUi";
-import { MicButton } from "./voice/VoicePill";
+import { MicButton, useVoiceFiles, VoiceCard } from "./voice/VoiceCard";
 import { AttachButton, AttachTray, DropVeil, pastedFiles, useAttachments, useFileDrop } from "./chat/attach";
 
 function greeting(hour: number): string {
@@ -122,7 +122,13 @@ function Composer({ target, agents, onPick }: { target: Agent; agents: Agent[]; 
       .finally(() => setBusy(false));
   };
 
+  useVoiceFiles(target.id, att);
+
   return (
+    <>
+    <div className="hub-compose-voice">
+      <VoiceCard agentId={target.id} />
+    </div>
     <form
       className="hub-compose"
       onSubmit={(e) => {
@@ -171,6 +177,7 @@ function Composer({ target, agents, onPick }: { target: Agent; agents: Agent[]; 
         </button>
       </div>
     </form>
+    </>
   );
 }
 

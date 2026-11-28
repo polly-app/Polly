@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
 import { MEETING_HALL_ROOM, type Place, type Space, type VoiceRoom, agentVoiceHearing } from "../../voice/hearing";
 import { agentHoldsMic, agentMuteStep, agentVoiceMutes, micLive, toggleMute } from "../../voice/mix";
 import { hubKey, type HubKeyInput } from "../../hub/hubKeys";
-import { AGENT_COLOUR, agentTagState, FLOOR_WARN_MS, holdable, hostAgentWords, SPEAKING, THINKING, voiceHint, voiceHintWords } from "../agentRules";
+import { AGENT_COLOUR, agentTagState, CONNECTING, FLOOR_WARN_MS, holdable, hostAgentWords, SPEAKING, THINKING, UNREACHABLE, voiceHint, voiceHintWords } from "../agentRules";
 import { PERSON_COLOURS, personColour } from "../personColour";
 import { FLOOR_MAX_MS } from "../../../shared/net";
 
@@ -134,5 +134,25 @@ describe("the agent's colour", () => {
   it("belongs to the agent alone", () => {
     expect(PERSON_COLOURS).not.toContain(AGENT_COLOUR);
     fc.assert(fc.property(fc.string({ minLength: 1, maxLength: 24 }), (id) => personColour(id) !== AGENT_COLOUR));
+  });
+});
+
+describe("the agent's voice while it opens, and when it can't", () => {
+  it("tells the holder it is connecting, and everyone when it could not connect", () => {
+    const connecting = hint({ floor: "theo", view: view({ agent: { name: "Ava", look: "x", words: CONNECTING, voice: true } }) });
+    expect(connecting).toEqual({ kind: "connecting", agent: "Ava" });
+    expect(voiceHintWords(connecting!).lead).toBe("Connecting to Ava…");
+    expect(holdable(connecting!)).toBe(true);
+    const failed = hint({ view: view({ agent: { name: "Ava", look: "x", words: UNREACHABLE, voice: true } }) });
+    expect(failed).toEqual({ kind: "failed", agent: "Ava" });
+    expect(voiceHintWords(failed!).lead).toBe("Couldn't reach Ava's voice");
+    expect(holdable(failed!)).toBe(true);
+  });
+  it("sends Connecting only while someone holds the floor, and Couldn't connect after the retries", () => {
+    const quiet = { words: "", busy: false };
+    expect(hostAgentWords("connecting", quiet, true)).toBe(CONNECTING);
+    expect(hostAgentWords("connecting", quiet, false)).toBe("");
+    expect(hostAgentWords("failed", quiet)).toBe(UNREACHABLE);
+    expect(hostAgentWords("speaking", quiet, true)).toBe(SPEAKING);
   });
 });

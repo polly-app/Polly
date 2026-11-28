@@ -1,8 +1,11 @@
-import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
-import { levelCells } from "./dither";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
+import { speakLevel } from "../live/speakLevel";
+import { PixelCanvas } from "./PixelCanvas";
+import { drawGlyph, drawMascot, GLYPH, MASCOT } from "./pixels";
 import { barVisible, bodyOpen, WORDS, type NotchState } from "./reducer";
-import { barRect, dissolveMask, DISSOLVE_STEPS, DISSOLVE_STEP_MS, FOLD_MS, foldedInset, type Size } from "./shape";
+import { barRect, BODY_W, FOLD_MS, type Size } from "./shape";
 import { StepRows } from "./StepRows";
+import { Waveform } from "./Waveform";
 
 const reducedMotion = () => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
 
@@ -17,101 +20,105 @@ export function useLeaving(visible: boolean, ms: number) {
   return { mounted: mounted || visible, leaving: mounted && !visible };
 }
 
-/**
- * The 4x4 Bayer dissolve of a part's edge while it grows or folds: a mask that fills in over four
- * short steps (reversed on the way out). No timers once it is done, so idle costs nothing.
- */
-function useDissolve(on: boolean): CSSProperties | undefined {
-  const [step, setStep] = useState<number | null>(null);
-  useEffect(() => {
-    if (reducedMotion()) return setStep(null);
-    const order = on ? DISSOLVE_STEPS.map((_, i) => i) : DISSOLVE_STEPS.map((_, i) => DISSOLVE_STEPS.length - 1 - i);
-    let i = 0;
-    setStep(order[0]);
-    const id = setInterval(() => {
-      i++;
-      if (i >= order.length) {
-        clearInterval(id);
-        setStep(null);
-      } else setStep(order[i]);
-    }, DISSOLVE_STEP_MS);
-    return () => clearInterval(id);
-  }, [on]);
-  if (step === null) return undefined;
-  return { maskImage: dissolveMask(DISSOLVE_STEPS[step]), maskSize: "4px 4px", imageRendering: "pixelated" };
-}
-
-function LevelBar({ level }: { level: number }) {
-  return (
-    <div className="cp-level" aria-hidden="true">
-      {levelCells(level, 24).map((on, i) => (
-        <i key={i} className={on ? "cp-cell cp-cell-on" : "cp-cell"} />
-      ))}
-    </div>
-  );
-}
-
-function Bar({ leaving, style, word, onFold }: { leaving: boolean; style: CSSProperties; word: string; onFold(): void }) {
-  const dissolve = useDissolve(!leaving);
-  return (
-    <button
-      type="button"
-      className={`cp-bar${leaving ? " is-leaving" : ""}`}
-      data-hit
-      style={{ ...style, ...dissolve }}
-      onClick={onFold}
-      aria-label={word ? `Polly: ${word}. Fold` : "Polly"}
-    >
-      <img className="cp-parrot" src="./companion/parrot.png" alt="" width={24} height={24} />
-      <span className="cp-word" key={word}>
-        {word}
-      </span>
-    </button>
-  );
-}
-
-function Body({ leaving, children }: { leaving: boolean; children: ReactNode }) {
-  const dissolve = useDissolve(!leaving);
-  return (
-    <div className={`cp-body${leaving ? " is-leaving" : ""}`} data-hit style={dissolve} role="status" aria-live="polite">
-      {children}
-    </div>
-  );
+/** The natural height of an element's content, kept current with a ResizeObserver. */
+function useContentHeight() {
+  const [h, setH] = useState(0);
+  const ro = useRef<ResizeObserver | null>(null);
+  const ref = useCallback((el: HTMLElement | null) => {
+    ro.current?.disconnect();
+    ro.current = null;
+    if (!el) return;
+    setH(el.scrollHeight);
+    if (typeof ResizeObserver === "undefined") return;
+    ro.current = new ResizeObserver(() => setH(el.scrollHeight));
+    ro.current.observe(el);
+  }, []);
+  return { ref, h };
 }
 
 /**
- * The notch shape: a black bar the width of the notch plus a wing each side (the parrot, the one
- * word), and under it a body of caption lines. Idle draws nothing. The shape is a clip that grows
- * out of the notch with a spring; `onFold` is the user closing the body.
+ * The island: one black shape that grows out of the notch. The bar row keeps the notch's height,
+ * with Polly's visor on the left wing and the phase (a word and its pixel glyph) on the right; the
+ * body under it (the voice, the captions, the steps) widens and lengthens the same shape, like the
+ * notch itself stretching. Idle, it is the flat notch and nothing runs. Clicking it folds the body.
  */
 export function Notch({ state, notch, viewportW, onFold }: { state: NotchState; notch: Size; viewportW: number; onFold(): void }) {
-  const bar = useLeaving(barVisible(state), FOLD_MS);
-  const body = useLeaving(bodyOpen(state) && barVisible(state), FOLD_MS);
-  // Idle: just the notch, flat black, so it meets the hardware notch (a pill on a display with none).
-  // Not a hit part: every click passes through it.
-  if (!bar.mounted) return <div className="cp-idle" style={{ width: notch.w, height: notch.h }} />;
+  const show = barVisible(state);
+  const island = useLeaving(show, FOLD_MS);
+  const open = show && bodyOpen(state);
+  const content = useContentHeight();
+  // The first frame after mounting draws the notch's own size, so the growth has a start.
+  const [grown, setGrown] = useState(false);
+  useLayoutEffect(() => {
+    if (!island.mounted) return setGrown(false);
+    if (island.leaving) return setGrown(false);
+    // Two frames' time (a timer: the panel may still count as hidden behind the notch).
+    const id = setTimeout(() => setGrown(true), 34);
+    return () => clearTimeout(id);
+  }, [island.mounted, island.leaving]);
 
-  const rect = barRect(notch, viewportW);
-  const inset = foldedInset(notch, viewportW);
-  const barStyle = {
-    width: rect.w,
-    height: rect.h,
-    "--fold-l": `${inset.left}px`,
-    "--fold-r": `${inset.right}px`,
-  } as CSSProperties;
-  const word = WORDS[state.phase];
-  const { captions } = state;
+  const levelRef = useRef(0);
+  levelRef.current = state.level;
+
+  if (!island.mounted) return <div className="cp-idle" style={{ width: notch.w, height: notch.h }} />;
+
+  const bar = barRect(notch, viewportW);
+  const wide = Math.min(Math.max(bar.w, BODY_W), viewportW - 16);
+  const width = !grown ? notch.w : open ? wide : bar.w;
+  const height = !grown ? notch.h : open ? notch.h + content.h : notch.h;
+  const phase = state.phase;
+  const error = state.captions.error;
+  const word = error && phase === "idle" ? "Problem" : WORDS[phase];
+  const animating = phase !== "idle";
+  // Speaking with no audio level yet (between chunks, or a page with no sound): a gentle stand-in
+  // swing, so the meter never goes dead mid-sentence.
+  const glyphLevel = () => (phase === "speaking" ? Math.max(speakLevel(), 0.32 + 0.18 * Math.sin(performance.now() / 160)) : levelRef.current);
 
   return (
-    <div className="cp-notch" data-phase={state.phase}>
-      <Bar leaving={bar.leaving} style={barStyle} word={word} onFold={onFold} />
-      {body.mounted && (
-        <Body leaving={body.leaving}>
-          {state.phase === "listening" && <LevelBar level={state.level} />}
-          <StepRows lines={captions.lines} />
-          {captions.error && <p className="cp-error">{captions.error}</p>}
-        </Body>
-      )}
+    <div className="cp-island-wrap">
+      <div
+        className={`cp-island${island.leaving ? " is-leaving" : ""}${open && grown ? " is-open" : ""}`}
+        data-hit
+        data-phase={error && phase === "idle" ? "error" : phase}
+        style={{ width, height, "--notch-w": `${notch.w}px`, "--notch-h": `${notch.h}px` } as CSSProperties}
+        role="status"
+        aria-live="polite"
+        aria-label={word ? `Polly: ${word}` : "Polly"}
+        onClick={onFold}
+      >
+        <span className="cp-ear cp-ear-l" aria-hidden="true" />
+        <span className="cp-ear cp-ear-r" aria-hidden="true" />
+        <div className="cp-bar-row" style={{ height: notch.h }}>
+          <div className="cp-wing cp-wing-l">
+            <PixelCanvas className="cp-mascot" w={MASCOT.w} h={MASCOT.h} cell={2} fps={12} running={animating} tag={phase} draw={(p, t) => drawMascot(p, phase, t)} />
+          </div>
+          <div className="cp-gap" style={{ width: notch.w }} />
+          <div className="cp-wing cp-wing-r">
+            <span className="cp-word" key={word}>
+              {word}
+            </span>
+            {animating ? (
+              <PixelCanvas className="cp-glyph" w={GLYPH.w} h={GLYPH.h} cell={2} fps={phase === "thinking" ? 14 : 18} running tag={phase} draw={(p, t) => drawGlyph(p, phase, t, glyphLevel())} />
+            ) : (
+              error && <span className="cp-alert" aria-hidden="true" />
+            )}
+          </div>
+        </div>
+        <div className="cp-content" ref={content.ref}>
+          {open && (
+            <div className="cp-content-in">
+              {state.armed && (
+                <p className="cp-esc-hint" role="status">
+                  Press <kbd>esc</kbd> again to stop
+                </p>
+              )}
+              {phase === "listening" && <Waveform levelRef={levelRef} empty={!state.captions.lines.some((l) => l.role === "user")} />}
+              <StepRows lines={state.captions.lines} thinking={phase === "thinking"} />
+              {error && <p className="cp-error">{error}</p>}
+            </div>
+          )}
+        </div>
+      </div>
     </div>
   );
 }

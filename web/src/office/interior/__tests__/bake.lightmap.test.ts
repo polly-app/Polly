@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { BoxGeometry, PlaneGeometry } from "three";
-import { ATLAS, BAKE_THEMES, BAKE_TYPES, bakedShell, bakeTypeFor, DOOR_TOP } from "../bake/bakeScene";
+import { ATLAS, BAKE_TYPES, bakedShell, bakeTypeFor, DOOR_TOP } from "../bake/bakeScene";
 import { MANIFEST } from "../bake/lightmaps";
 import { PAD, unwrap } from "../bake/unwrap";
 import { HQ_SEED_DEFAULT } from "../dimensions";
@@ -127,12 +127,12 @@ describe("baked shells", () => {
 describe("committed bake", () => {
   // Fails when the shell, the fixtures or the unwrap changed without a re-bake: run `pnpm bake`.
   for (const type of BAKE_TYPES) {
-    it(`has a current ${type} lightmap for both themes`, () => {
+    it(`has a current ${type} lightmap`, () => {
       const entry = MANIFEST.types[type];
       expect(entry, `no ${type} bake: run \`pnpm bake\` in web/`).toBeDefined();
       expect(bakedShell(type, entry!.texel).layoutKey, `the ${type} bake is stale: run \`pnpm bake\` in web/`).toBe(entry!.layoutKey);
       expect(entry!.size).toEqual(ATLAS[type]);
-      for (const theme of BAKE_THEMES) expect(entry!.themes[theme]?.file).toBe(`${type}-${theme}.webp`);
+      expect(entry!.file).toBe(`${type}.webp`);
     });
   }
 });

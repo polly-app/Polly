@@ -6,7 +6,6 @@
 import { useEffect, useState } from "react";
 import "./games.css";
 import { kindOf, type Station, STATION_NAMES, type StationView } from "../../shared/net";
-import { useTheme } from "../interior/themeStore";
 import { usePresence } from "../multiplayer/session";
 import { closeGame, gameStore, leaveStation, me, mySeat, sendGame, shared, useGames, useMyStation } from "./gameStore";
 import { PadCard } from "./padCard";
@@ -148,7 +147,6 @@ function useOnFloor(): boolean {
 }
 
 export function GameHud() {
-  const theme = useTheme();
   const s = useGames();
   usePresence();
   const onFloor = useOnFloor();
@@ -168,10 +166,11 @@ export function GameHud() {
   const near = s.near;
   const prompt = !mine && near ? promptFor(near, s.views[near] ?? null, isShared, id) : null;
   const drawPrompt = !mine && s.inCorner && (!drawView || drawView.phase === "idle") ? (isShared ? "Draw & guess: wait here a moment to join" : "Draw & guess needs friends in a shared office") : null;
-  const padGame = active && isShared && (kind === "darts" || kind === "bowling" || kind === "draw") && active.phase !== "over" && mySeat(active, id) >= 0;
+  // The phone pad: darts and bowling in any office (alone through the solo relay), draw & guess where it is played (shared).
+  const padGame = active && (kind === "darts" || kind === "bowling" || (kind === "draw" && isShared)) && active.phase !== "over" && mySeat(active, id) >= 0;
 
   return (
-    <div className="pf gm-root" data-theme={theme}>
+    <div className="pf gm-root">
       {active && entry && (active.phase === "playing" || active.phase === "over") && <entry.Hud st={active.st} view={active} me={id} send={(a) => void sendGame({ t: "g-act", st: active.st, a })} />}
       <div className="gm-side">
         {active?.phase === "lobby" && <LobbyCard view={active} id={id} />}

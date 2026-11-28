@@ -4,7 +4,7 @@
 //
 // The target is created at import, before any material compiles, so the materials that use it
 // compile once with an environment map and never recompile when it is filled in. It is filled on
-// the sky dome's first frame (see Sky.tsx) and again only when asked (a theme switch), never per
+// the sky dome's first frame (see Sky.tsx) and again only when asked, never per
 // frame. Interior materials have their own map (interior/InteriorRuntime.tsx) and never use this
 // one; it is not the scene's environment.
 
@@ -77,7 +77,7 @@ vec3 skyEnvLod(vec3 dir, float lod) {
 export const skyEnvUniforms = () => ({ uSkyEnv: { value: SKY_ENV.texture }, uSkyEnvReady: SKY_ENV.ready });
 
 let pending = true;
-/** Asks for a fresh capture on the sky dome's next frame (a theme or time-of-day change). */
+/** Asks for a fresh capture on the sky dome's next frame (a time-of-day change). */
 export function invalidateSkyEnv(): void {
   pending = true;
 }

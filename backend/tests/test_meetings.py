@@ -381,3 +381,21 @@ def test_a_permission_with_changes_allowed_goes_to_the_agents_own_approvals() ->
     )  # fmt: skip
     approval = Approval(id="apr-1", agent_id="agent-mira", title="Edit")
     assert asyncio.run(session.approve(approval)) == "yes" and seen == [approval]
+
+
+def test_a_board_with_no_screen_goes_on_a_free_one_and_never_over_a_share():
+    from polly_backend.meetings.models import Board
+    from polly_backend.meetings.service import free_screen
+
+    r = MeetingRecord(id="00112233aabbccdd", title="Sync")
+    assert free_screen(r) == 1
+    b1 = Board(screen=1, board_id="board-a", title="A", kind="dashboard", bytes=10)
+    r.boards, r.board_log = [b1], [b1]
+    r.screens = ["Dashboard: A", "Theo's shared screen", "Empty", "Empty"]
+    assert free_screen(r) == 3
+    b3 = Board(screen=3, board_id="board-b", title="B", kind="timeline", bytes=10)
+    b4 = Board(screen=4, board_id="board-c", title="C", kind="takeaways", bytes=10)
+    r.boards, r.board_log = [b1, b3, b4], [b1, b3, b4]
+    r.screens = ["Dashboard: A", "Theo's shared screen", "Timeline: B", "Takeaways: C"]
+    # All taken: the oldest board goes, not Theo's share.
+    assert free_screen(r) == 1

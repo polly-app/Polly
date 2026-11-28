@@ -3,7 +3,7 @@
 // the game board's painter.
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { GameServerMessage, StationView } from "../../../shared/net";
+import type { GameServerMessage, PadView, StationView } from "../../../shared/net";
 
 const fake = vi.hoisted(() => ({
   presenceState: { selfId: "ada", status: "live", people: [] as { id: string; name: string; avatar: string }[] },
@@ -214,9 +214,33 @@ describe("prompt and keys", () => {
 });
 
 describe("pad and board", () => {
-  it("links a pad code under the server's /pad/", () => {
+  it("links a pad code under the server's /pad/, a solo office's under /pad/solo/", () => {
     const code = `${"A".repeat(16)}.${"a".repeat(32)}`;
-    expect(padLink(code, "https://polly.example")).toBe(`https://polly.example/pad/${code}`);
+    expect(padLink(code, "https://polly.example", false)).toBe(`https://polly.example/pad/${code}`);
+    expect(padLink(code, "https://polly.example", true)).toBe(`https://polly.example/pad/solo/${code}`);
+  });
+
+  it("plays a phone pad's throws as mine and sends the pad its view and events", () => {
+    const out: GameServerMessage[] = [];
+    const views: PadView[] = [];
+    const events: string[] = [];
+    const host = new LocalHost((m) => out.push(m), () => ({ id: "me", name: "Ada" }), () => 1000);
+    host.sink = { view: (v) => views.push(v), event: (_st, ev) => events.push(ev.k) };
+    host.handle({ t: "g-join", st: "bowling" });
+    host.handle({ t: "g-start", st: "bowling", opts: { frames: 5 } });
+    expect(views.at(-1)).toMatchObject({ mode: "bowling", myTurn: true, d: { k: "bowling", frames: 5 } });
+    host.setPad(true);
+    const v = out.filter((m): m is Extract<GameServerMessage, { t: "g-view" }> => m.t === "g-view" && m.v.st === "bowling").at(-1)!;
+    expect(v.v.pads).toEqual(["me"]);
+    host.padInput({ t: "g-aim", st: "bowling", v: [0.2, 0] });
+    expect(out.at(-1)).toEqual({ t: "g-aim", st: "bowling", who: "me", v: [0.2, 0] });
+    host.padInput({ t: "g-act", st: "bowling", a: { k: "throw", input: { stand: 0.05, aim: 0, speed: 8, curve: 0 } } });
+    expect(events).toEqual(["roll"]);
+    expect((views.at(-1)?.d as { marks: string[][] }).marks.length).toBe(1);
+    // An unchanged view is not sent again.
+    const n = views.length;
+    host.handle({ t: "g-leave", st: "darts" });
+    expect(views.length).toBe(n);
   });
 
   it("paints the game board with and without a day", () => {

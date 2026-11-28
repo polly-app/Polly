@@ -184,7 +184,7 @@ function simplifiedMesh(doc, mesh) {
 /**
  * Puts the scene under one root node and gives it MSFT_lod levels: LOD1 (a simplified copy of the
  * whole subtree) and, for vegetation and city detail, LOD2 (one impostor quad, atlas baked at run
- * time because it depends on the Theme and the sun). Returns the triangle counts.
+ * time because it depends on the sun). Returns the triangle counts.
  */
 function addLods(doc, kind, lodExt) {
   const scene = doc.getRoot().getDefaultScene() ?? doc.getRoot().listScenes()[0];
@@ -233,7 +233,7 @@ function impostorNode(doc, root) {
     .setMesh(doc.createMesh("impostor").addPrimitive(prim))
     .setExtras({
       impostor: {
-        // Camera-facing quad from the model's bounds; the runtime bakes the atlas per Theme.
+        // Camera-facing quad from the model's bounds; the runtime bakes the atlas.
         center: [round(cx), round((min[1] + max[1]) / 2), round(cz)],
         width: round(width),
         height: round(height),

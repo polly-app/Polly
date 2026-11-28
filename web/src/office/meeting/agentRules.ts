@@ -73,6 +73,9 @@ export const AGENT_COLOUR = brand.purple;
 /** The words the host's page sends while the agent speaks and thinks out loud. */
 export const SPEAKING = "Speaking";
 export const THINKING = "Thinking";
+/** The host's page is opening the agent's voice (it can take a few seconds), or could not. */
+export const CONNECTING = "Connecting";
+export const UNREACHABLE = "Couldn't connect";
 
 export type AgentTagState = { text: string; state: "listening" | "speaking" | "thinking" | "busy" | "rest" };
 
@@ -89,15 +92,18 @@ export function agentTagState(words: string, listeningTo: string | null): AgentT
 }
 
 /** The meeting voice's state on the host's page. */
-export type VoicePhase = "off" | "connecting" | "listening" | "thinking" | "speaking";
+export type VoicePhase = "off" | "connecting" | "listening" | "thinking" | "speaking" | "failed";
 
 /**
  * The words the host's page sends for its agent: speaking out loud wins, then the session's own
  * words while it works ("Putting up a timeline"), else "Thinking" while the voice waits on it.
  */
-export function hostAgentWords(voice: VoicePhase, session: { words: string; busy: boolean }): string {
+export function hostAgentWords(voice: VoicePhase, session: { words: string; busy: boolean }, holding = false): string {
   if (voice === "speaking") return SPEAKING;
   if (voice === "thinking") return session.busy && session.words ? session.words : THINKING;
+  if (voice === "failed") return UNREACHABLE;
+  // Opening while someone holds the floor (a warm session opens quietly).
+  if (voice === "connecting" && holding) return CONNECTING;
   return session.words;
 }
 
@@ -105,6 +111,8 @@ export function hostAgentWords(voice: VoicePhase, session: { words: string; busy
 export type VoiceHint =
   | { kind: "ready"; agent: string }
   | { kind: "holding"; agent: string; secondsLeft: number | null }
+  | { kind: "connecting"; agent: string }
+  | { kind: "failed"; agent: string }
   | { kind: "busy"; agent: string; who: string; id: string }
   | { kind: "speaking"; agent: string }
   | { kind: "thinking"; agent: string; words: string }
@@ -128,12 +136,15 @@ export function voiceHint(i: {
   if (!i.view || !agent || !i.seated || !i.me || (i.view.endingAt ?? null) !== null) return null;
   const name = agent.name;
   if (i.floor === i.me) {
+    if (agent.words === CONNECTING) return { kind: "connecting", agent: name };
+    if (agent.words === UNREACHABLE) return { kind: "failed", agent: name };
     const left = i.heldSince === null ? null : FLOOR_MAX_MS - (i.now - i.heldSince);
     return { kind: "holding", agent: name, secondsLeft: left !== null && left <= FLOOR_WARN_MS ? Math.max(0, Math.ceil(left / 1000)) : null };
   }
   if (i.floor) return { kind: "busy", agent: name, who: i.nameOf(i.floor), id: i.floor };
   if (!agent.voice) return { kind: "no-voice", agent: name };
   if (!mayAsk(i.view.askPolicy, i.view.hostId, i.me)) return { kind: "policy", agent: name, host: i.nameOf(i.view.hostId) };
+  if (agent.words === UNREACHABLE) return { kind: "failed", agent: name };
   const tag = agentTagState(agent.words, null);
   if (tag.state === "speaking") return { kind: "speaking", agent: name };
   if (tag.state === "thinking" || tag.state === "busy") return { kind: "thinking", agent: name, words: tag.text };
@@ -147,6 +158,10 @@ export function voiceHintWords(h: VoiceHint): { lead: string; rest: string } {
       return { lead: `Hold to ask ${h.agent}`, rest: "Let go when you're done" };
     case "holding":
       return { lead: `${h.agent} is listening`, rest: h.secondsLeft !== null ? `${h.secondsLeft} s left` : "Let go when you're done" };
+    case "connecting":
+      return { lead: `Connecting to ${h.agent}…`, rest: "Keep holding, it hears you once it's up" };
+    case "failed":
+      return { lead: `Couldn't reach ${h.agent}'s voice`, rest: "Hold again to retry, or type in the chat" };
     case "busy":
       return { lead: `${h.who} is talking to ${h.agent}`, rest: "" };
     case "speaking":
@@ -161,4 +176,4 @@ export function voiceHintWords(h: VoiceHint): { lead: string; rest: string } {
 }
 
 /** The key does something now (the HUD draws the key only then). */
-export const holdable = (h: VoiceHint): boolean => h.kind === "ready" || h.kind === "holding" || h.kind === "speaking" || h.kind === "thinking";
+export const holdable = (h: VoiceHint): boolean => h.kind === "ready" || h.kind === "holding" || h.kind === "connecting" || h.kind === "failed" || h.kind === "speaking" || h.kind === "thinking";

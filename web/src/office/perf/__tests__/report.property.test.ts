@@ -31,7 +31,6 @@ const segment = fc.record(
 const report: fc.Arbitrary<BenchmarkReport> = fc.record({
   version: fc.constant(1 as const),
   seed: fc.integer(),
-  theme: fc.constantFrom("default" as const, "halloween" as const),
   window: fc.record({ width: count, height: count, dpr: num }),
   displayRate: num,
   frameBudget: num,
@@ -74,7 +73,7 @@ describe("benchmark report", () => {
     });
     fc.assert(
       fc.property(fc.array(samples, { maxLength: 6 }), (segs: SegmentSamples[]) => {
-        const r = buildReport({ seed: 1, theme: "default", window: { width: 1, height: 1, dpr: 1 }, displayRate: 60, frameBudget: 16.6, surface: "browser", dprChanges: [] }, segs);
+        const r = buildReport({ seed: 1, window: { width: 1, height: 1, dpr: 1 }, displayRate: 60, frameBudget: 16.6, surface: "browser", dprChanges: [] }, segs);
         r.segments.forEach((s, i) => {
           const ft = segs[i].frameTimes;
           expect(s.longFrames).toBe(ft.filter((t) => t > LONG_FRAME_MS).length);

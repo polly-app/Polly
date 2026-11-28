@@ -9,7 +9,7 @@ seats, a 12-point compass star inlaid in the middle (each ray split into a dark 
 so it reads as marquetry), a slim brass ring round the star, and a wide oak drum base on a dark
 recessed plinth.
 
-Parts by material, which the office replaces per theme (interior/modelKit.ts): `Top` (oak),
+Parts by material, which the office replaces (interior/modelKit.ts): `Top` (oak),
 `Inset` (the frosted place panels), `InlayDark` and `InlayLight` (the star's halves), `Ring`
 (brass), `Base` (the oak drum) and `Plinth` (black).
 

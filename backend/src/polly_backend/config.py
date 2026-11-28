@@ -40,14 +40,11 @@ class Settings(BaseSettings):
     sandbox_browser: str = ""
     # The notch companion (see `companion/`). `companion_fake` swaps every outside service for a
     # stand-in (no key, no network). The harness runs the hidden brain (empty: the default
-    # harness). Idle seconds: how long the Live session stays open after the last reply. The
-    # models are the Gemini API's, for explainers, locating things on screen and suggestions.
+    # harness). Idle seconds: how long the Live session stays open after the last reply. Gemini
+    # Live is only the voice; explainers, looking and suggestions run on the harness.
     companion_fake: bool = False
     companion_harness: str = ""
     companion_idle_seconds: int = 20
-    companion_explain_model: str = "gemini-3.1-flash-lite"
-    companion_locate_model: str = "gemini-3.1-flash-lite"
-    companion_suggest_model: str = "gemini-3.1-flash-lite"
 
 
 def load_settings() -> Settings:

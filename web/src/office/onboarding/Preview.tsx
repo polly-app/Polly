@@ -13,6 +13,9 @@ import type { Template } from "../marketplace/types";
 import type { Draft } from "./Onboarding";
 import type { Step } from "./plan";
 import type { OfficeStaff } from "./staff";
+import { PixelCanvas } from "../../overlay/notch/PixelCanvas";
+import { drawMascot, MASCOT } from "../../overlay/notch/pixels";
+import { permsLine, useMacPermissions } from "../settings/macPermissions";
 
 function useClock(timeZone: string): string {
   const [now, setNow] = useState(() => new Date());
@@ -40,6 +43,7 @@ export function Preview({
   harness,
   setup,
   linked,
+  companionOn,
 }: {
   draft: Draft;
   call: string;
@@ -51,7 +55,9 @@ export function Preview({
   harness: HarnessStatus | null;
   setup: HarnessSetup | null;
   linked: App[];
+  companionOn: boolean | null;
 }) {
+  const perms = useMacPermissions();
   const tz = (() => {
     try {
       return Intl.DateTimeFormat().resolvedOptions().timeZone ?? "";
@@ -177,6 +183,19 @@ export function Preview({
         ) : (
           <p className="onb-pv-empty">No rules yet</p>
         )}
+      </section>
+
+      <section className="onb-pv" data-focus={step === "companion" || undefined}>
+        <header>
+          <span>In the notch</span>
+        </header>
+        <p className="onb-pv-line onb-pv-notch" data-on={companionOn || undefined}>
+          <i className="onb-pv-island">
+            <PixelCanvas w={MASCOT.w} h={MASCOT.h} cell={1} running={false} tag={companionOn ? "on" : "off"} draw={(p, t) => drawMascot(p, companionOn ? "speaking" : "idle", t)} />
+          </i>
+          <b>{companionOn ? "Polly is on" : "Polly is off"}</b>
+          <span>{companionOn ? `Control + Fn · ${permsLine(perms.perms)}` : companionOn === null ? "In the Mac app" : "Turn it on any time"}</span>
+        </p>
       </section>
     </aside>
   );

@@ -1,7 +1,6 @@
 /* The shared look for flat screens. Professional since 2026-11-19 (was Sticker + Puffy, see
    design-lab/DIRECTION.md for the old direction); the --pf-* names are kept.
-   Put `pf` on a screen's root element. The Halloween theme is picked up from any
-   ancestor with data-theme="halloween" (the hub root sets it).
+   Put `pf` on a screen's root element.
    Tokens are --pf-*, classes are .pf-*. Feature styles read the tokens; they do not
    redefine them. Anton and Urbanist are bundled (see shared/base.css).
    Palette: sky blue (default), lilac and lime screens. No pink. */
@@ -40,29 +39,6 @@
   color: var(--pf-ink);
   font: 400 14px/1.45 var(--pf-font);
   -webkit-font-smoothing: antialiased;
-}
-
-[data-theme="halloween"] .pf,
-.pf[data-theme="halloween"] {
-  --pf-ink: #f6f2ff;
-  --pf-muted: #a49cc8;
-  --pf-card: #241d4a;
-  --pf-card-2: #2f2760;
-  --pf-sky: radial-gradient(700px 420px at 80% -10%, #4a3aa8, transparent 70%),
-    linear-gradient(180deg, #1c1640 0%, #120f26 100%);
-  --pf-sky-lilac: var(--pf-sky);
-  --pf-sky-lime: var(--pf-sky);
-  --pf-accent: #ff8a1f;
-  --pf-hi: #ff8a1f;
-  --pf-cta: linear-gradient(180deg, #ffab52, #ff7a00);
-  --pf-cta-ink: #1c1030;
-  --pf-line: rgb(255 255 255 / 0.1);
-  --pf-line-strong: rgb(255 255 255 / 0.18);
-  --pf-card-shadow: 0 0 0 1px var(--pf-line), 0 12px 28px -16px rgb(0 0 0 / 0.7);
-  --pf-btn-shadow: 0 0 0 1px var(--pf-line), 0 1px 2px rgb(0 0 0 / 0.4);
-  --pf-go-shadow: inset 0 2px 0 rgb(255 255 255 / 0.4), inset 0 -4px 0 rgb(0 0 0 / 0.2),
-    0 8px 18px -6px rgb(255 138 31 / 0.6);
-  --pf-well-shadow: inset 0 3px 6px rgb(0 0 0 / 0.3);
 }
 
 /* Screen background. Add pf-lilac or pf-lime to swap the gradient. */

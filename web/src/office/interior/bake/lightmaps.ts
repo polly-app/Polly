@@ -6,12 +6,11 @@
 // map's diffuse light (`LIVE` below): the bake already holds the room's light, including what the
 // live lights stand in for, so counting both would flatten it again. Specular reflections of the
 // environment stay, darkened where the bake is dark (corners do not shine). The clones of every
-// material share one program per feature set, with the same defines in both themes, so a theme
-// switch compiles nothing new: the theme only changes the texture and `lightMapIntensity`.
+// material share one program per feature set.
 //
 // Lightmaps are 8-bit sRGB WebP (see scripts/bake/bake-lightmaps.mjs): `scale` in the manifest
 // takes them back to the bake's units. No mipmaps (the maps are smooth, and mip levels would
-// bleed between charts); loaded once per (type, theme) and kept for the session.
+// bleed between charts); loaded once per type and kept for the session.
 
 import { isHq } from "../building";
 import { LinearFilter, type Material, MeshStandardMaterial, SRGBColorSpace, Texture, type WebGLRenderer } from "three";
@@ -20,21 +19,18 @@ import { baseFinish, PATCH_FINISHES } from "../floorZones";
 import { themedMaterial } from "../sharedGfx";
 import { shellMaterial } from "../shellMaterials";
 import { onInteriorEnvMap } from "../surfaces";
-import type { Theme } from "../themes";
 import { BAKE_TYPES, type BakedShell, type BakeType, bakedShell, bakeTypeFor, type PartId } from "./bakeScene";
 import manifestJson from "./manifest.json";
 
-type ManifestEntry = { layoutKey: string; texel: number; size: [number, number]; themes: Partial<Record<Theme, { file: string; scale: number }>> };
+type ManifestEntry = { layoutKey: string; texel: number; size: [number, number]; file: string; scale: number };
 export type LightmapManifest = { version: number; types: Partial<Record<BakeType, ManifestEntry>> };
 export const MANIFEST = manifestJson as LightmapManifest;
 
 /**
- * Brightness of the bake in each theme, from the bake's light units (Blender watts) to the app's.
- * The scale per image is undone separately, so this stays valid across re-bakes. Halloween's
- * lights are far weaker (pools of amber in the dark), so its exposure is higher: the mood comes
- * from the contrast between pools and shade, not from crushing everything.
+ * Brightness of the bake, from the bake's light units (Blender watts) to the app's. The scale per
+ * image is undone separately, so this stays valid across re-bakes.
  */
-export const EXPOSURE: Record<Theme, number> = { default: 0.18, halloween: 1.0 };
+export const EXPOSURE = 0.18;
 
 /** Share of the live lights (ambient, sky, key) and of the environment's diffuse light kept on baked surfaces. */
 const LIVE = 0.12;
@@ -82,14 +78,14 @@ const decoded = new Map<Texture, Promise<void>>();
 let renderer: WebGLRenderer | null = null;
 
 /**
- * The lightmap of a type in a theme, or null when it was not baked. Loaded once, kept. The image is
+ * The lightmap of a type, or null when it was not baked. Loaded once, kept. The image is
  * decoded off the main thread (`img.decode()`) before the texture takes it, and uploaded right
  * away when the renderer is known, so no frame ever decodes or uploads a lightmap while drawing.
  */
-export function lightmapFor(type: BakeType, theme: Theme): Texture | null {
-  const key = `${type}:${theme}`;
+export function lightmapFor(type: BakeType): Texture | null {
+  const key = `${type}`;
   if (maps.has(key)) return maps.get(key) ?? null;
-  const file = MANIFEST.types[type]?.themes[theme]?.file;
+  const file = MANIFEST.types[type]?.file;
   let t: Texture | null = null;
   if (file && typeof document !== "undefined") {
     const tex = new Texture();
@@ -125,67 +121,67 @@ export function lightmapFor(type: BakeType, theme: Theme): Texture | null {
  */
 export const TYPE_EXPOSURE: Partial<Record<BakeType, number>> = { meeting: 1.3 };
 
-/** `lightMapIntensity` for a type and theme: back to the bake's units (and radiance to irradiance). */
-export function lightmapIntensity(type: BakeType, theme: Theme): number {
-  const scale = MANIFEST.types[type]?.themes[theme]?.scale ?? 1;
-  return Math.PI * scale * EXPOSURE[theme] * (TYPE_EXPOSURE[type] ?? 1);
+/** `lightMapIntensity` for a type: back to the bake's units (and radiance to irradiance). */
+export function lightmapIntensity(type: BakeType): number {
+  const scale = MANIFEST.types[type]?.scale ?? 1;
+  return Math.PI * scale * EXPOSURE * (TYPE_EXPOSURE[type] ?? 1);
 }
 
 /** The shell's own material for each baked part (the baked variant is cloned from it). */
-export function shellPartMaterial(id: PartId, level: number, theme: Theme): Material {
+export function shellPartMaterial(id: PartId, level: number): Material {
   switch (id) {
     case "floor":
-      return floorMaterial(baseFinish(level), theme);
+      return floorMaterial(baseFinish(level));
     case "ceiling":
     case "soffit":
-      return shellMaterial(theme, id);
+      return shellMaterial(id);
     case "columns":
-      return shellMaterial(theme, "column");
+      return shellMaterial("column");
     case "core":
-      return shellMaterial(theme, "plaster");
+      return shellMaterial("plaster");
     case "cladSlats":
     case "raftSlats":
-      return shellMaterial(theme, "slats");
+      return shellMaterial("slats");
     case "cladDark":
-      return shellMaterial(theme, "dark");
+      return shellMaterial("dark");
     case "cladFrame":
-      return shellMaterial(theme, "bronze");
+      return shellMaterial("bronze");
     case "sills":
-      return themedMaterial(theme, "sill");
+      return themedMaterial("sill");
     case "accentMeeting":
     case "accentKitchen":
     case "accentLobby":
     case "display":
     case "plaster":
     case "slats":
-      return shellMaterial(theme, id);
+      return shellMaterial(id);
   }
 }
 
 
-/** Every baked material of a theme, for the interior prewarm (programs compiled before entry). */
-export function bakedMaterialsFor(theme: Theme): Material[] {
+/** Every baked material, for the interior prewarm (programs compiled before entry). */
+export function bakedMaterialsFor(): Material[] {
   const out = new Set<Material>();
   for (const type of BAKE_TYPES) {
     const level = type === "lobby" ? 0 : type === "office" ? 1 : type === "amenity" ? 26 : 27;
     const shell = bakedShellFor(level);
     if (!shell) continue;
-    for (const { id } of shell.parts) out.add(bakedMaterial(shellPartMaterial(id, level, theme), type, theme));
-    for (const f of PATCH_FINISHES) out.add(bakedMaterial(patchMaterial(f, theme), type, theme));
+    for (const { id } of shell.parts) out.add(bakedMaterial(shellPartMaterial(id, level), type));
+    for (const f of PATCH_FINISHES) out.add(bakedMaterial(patchMaterial(f), type));
   }
   return [...out];
 }
 
 /**
- * Loads every lightmap of a theme and waits until the lobby's and the office floors' are decoded
- * and uploaded, so the first frame that shows them (walking in, a theme switch) does not stall.
- * The special floors' follow on their own, well before a ride can reach them. Resolves after 5 s
- * whatever happens: a slow or missing file must not hold up a theme switch.
+ * Loads every lightmap and waits until the lobby's and the office floors' are decoded and
+ * uploaded, so the first frame that shows them (walking in) does not stall. The special floors'
+ * follow on their own, well before a ride can reach them. Resolves after 5 s whatever happens: a
+ * slow or missing file must not hold up the prewarm.
  */
-export async function uploadLightmaps(gl: WebGLRenderer, theme: Theme): Promise<void> {
+export async function uploadLightmaps(gl: WebGLRenderer): Promise<void> {
   renderer = gl;
-  for (const t of BAKE_TYPES) lightmapFor(t, theme);
-  const first = (["lobby", "office"] as const).map((t) => lightmapFor(t, theme)).map((t) => (t ? decoded.get(t) : undefined));
+  for (const t of BAKE_TYPES) lightmapFor(t);
+  const first = (["lobby", "office"] as const).map((t) => lightmapFor(t)).map((t) => (t ? decoded.get(t) : undefined));
   await Promise.race([Promise.all(first), new Promise((r) => setTimeout(r, 5000))]);
 }
 
@@ -213,22 +209,35 @@ function patchBaked(shader: { fragmentShader: string }): void {
 }
 
 const clones = new Map<string, Material>();
+/** The baked clones of each type, and how bright each type's bake is kept (1 as baked). */
+const byType = new Map<BakeType, MeshStandardMaterial[]>();
+const mood = new Map<BakeType, number>();
 
 /**
- * The baked variant of a shell material for a bake type and theme: a clone with the lightmap and
+ * Dims or restores one bake type's baked light (the CEO office's Halloween is lit by candles and
+ * pumpkins, not the daylight bake). A uniform change on its clones: nothing recompiles.
+ */
+export function setBakeMood(type: BakeType, k: number): void {
+  mood.set(type, k);
+  for (const m of byType.get(type) ?? []) m.lightMapIntensity = lightmapIntensity(type) * k;
+}
+
+/**
+ * The baked variant of a shell material for a bake type: a clone with the lightmap and
  * the patched shader, kept for the session. Materials other than MeshStandardMaterial come back
  * unchanged.
  */
-export function bakedMaterial(material: Material, type: BakeType, theme: Theme): Material {
+export function bakedMaterial(material: Material, type: BakeType): Material {
   if (!(material as MeshStandardMaterial).isMeshStandardMaterial) return material;
-  const key = `${material.uuid}:${type}:${theme}`;
+  const key = `${material.uuid}:${type}`;
   const hit = clones.get(key);
   if (hit) return hit;
-  const map = lightmapFor(type, theme);
+  const map = lightmapFor(type);
   if (!map) return material;
   const m = (material as MeshStandardMaterial).clone();
   m.lightMap = map;
-  m.lightMapIntensity = lightmapIntensity(type, theme);
+  m.lightMapIntensity = lightmapIntensity(type) * (mood.get(type) ?? 1);
+  byType.set(type, [...(byType.get(type) ?? []), m]);
   // The bake holds the bounce the shell faked with emission (the ceiling's glow).
   m.emissive.setScalar(0);
   m.emissiveMap = null;

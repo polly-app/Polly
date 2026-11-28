@@ -2,6 +2,7 @@
 calls. The brain's own id comes from the tool server's environment; it is checked against the
 brain's record here, and an id inside the arguments is dropped."""
 
+import base64
 import inspect
 from collections.abc import Callable
 
@@ -45,6 +46,10 @@ def make_router(svc: CompanionService, require_token: Callable, brain: Brain) ->
         result = spec.handler(args, **extra)
         if inspect.isawaitable(result):
             result = await result
-        return {"result": result if isinstance(result, dict) else {"result": result}}
+        result = result if isinstance(result, dict) else {"result": result}
+        # A picture (look, show_lesson) travels as base64; the tool server makes it an image.
+        if isinstance(result.get("image"), bytes):
+            result = {**result, "image": base64.b64encode(result["image"]).decode()}
+        return {"result": result}
 
     return router

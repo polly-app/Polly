@@ -22,6 +22,7 @@ final class GuideFeature: CompanionFeature {
         switch message.type {
         case "companion.guide.watch":
             let ids = (message.body["els"] as? [String]) ?? []
+            anchors.display = context.displayFrame
             anchors.start(elementIds: ids, walk: message.body["walk"] as? Bool ?? false, send: context.send)
             return true
         case "companion.guide.unwatch":
@@ -30,7 +31,7 @@ final class GuideFeature: CompanionFeature {
         case "companion.explain.watch":
             stopExplainEsc()
             explainEsc = NSEvent.addGlobalMonitorForEvents(matching: .keyDown) { event in
-                guard event.keyCode == 53 else { return }
+                guard event.keyCode == 53, !EventSynth.isOurs(event) else { return }
                 MainActor.assumeIsolated { context.send(["type": "companion.explain.esc"]) }
             }
             return true

@@ -193,6 +193,7 @@ async function connect(code: string) {
     voiceRoom.set({ status: "live", notice: null });
     await applyMic();
     if (voiceRoom.get().cameraOn) await r.localParticipant.setCameraEnabled(true).catch(cameraFailed);
+    syncSelfCamera(r);
     // The agent was speaking when the call dropped: its track goes up again.
     if (agentTrack) void publishAgentVoice(agentTrack);
   } catch (e) {
@@ -215,7 +216,8 @@ function wire(r: Room) {
       if (pub.trackName === AGENT_TRACK && pub.source === Track.Source.ScreenShareAudio) p.setVolume(agentGains.get(p.identity) ?? 0, Track.Source.ScreenShareAudio);
       else p.setVolume(gains.get(p.identity) ?? 0);
     } else if (pub.source === Track.Source.Camera) {
-      media.cameras.set(p.identity, track.mediaStreamTrack);
+      // A camera that is switched off stays published, muted: no picture until it is back on.
+      if (!pub.isMuted) media.cameras.set(p.identity, track.mediaStreamTrack);
       bumpMedia();
     } else if (pub.source === Track.Source.ScreenShare) {
       media.shares.set(p.identity, track.mediaStreamTrack);
@@ -236,6 +238,24 @@ function wire(r: Room) {
       bumpMedia();
     }
   });
+  // A camera switched off (and on again) mutes its publication: the disc shows the person's
+  // initials meanwhile instead of a frozen or black frame.
+  r.on(RoomEvent.TrackMuted, (pub, p) => {
+    if (pub.source !== Track.Source.Camera) return;
+    if (p === r.localParticipant) return syncSelfCamera(r);
+    if (media.cameras.delete(p.identity)) bumpMedia();
+  });
+  r.on(RoomEvent.TrackUnmuted, (pub, p) => {
+    if (pub.source !== Track.Source.Camera) return;
+    if (p === r.localParticipant) return syncSelfCamera(r);
+    const t = pub.track?.mediaStreamTrack;
+    if (t && (pub as RemoteTrackPublication).isSubscribed) {
+      media.cameras.set(p.identity, t);
+      bumpMedia();
+    }
+  });
+  r.on(RoomEvent.LocalTrackPublished, (pub) => pub.source === Track.Source.Camera && syncSelfCamera(r));
+  r.on(RoomEvent.LocalTrackUnpublished, (pub) => pub.source === Track.Source.Camera && syncSelfCamera(r));
   r.on(RoomEvent.ActiveSpeakersChanged, (speakers: Participant[]) => {
     const next = new Set(speakers.map((s) => s.identity));
     if (!sameSet(next, voiceRoom.get().talking)) voiceRoom.set({ talking: next });
@@ -254,10 +274,22 @@ function wire(r: Room) {
   });
 }
 
+/** My own camera's live track (the self view), or null while it is off or muted. */
+function syncSelfCamera(r: Room | null) {
+  const pub = r?.localParticipant.getTrackPublication(Track.Source.Camera);
+  const t = pub && !pub.isMuted ? (pub.track?.mediaStreamTrack ?? null) : null;
+  const live = t && t.readyState === "live" ? t : null;
+  if (media.selfCamera !== live) {
+    media.selfCamera = live;
+    bumpMedia();
+  }
+}
+
 function cleanupMedia() {
   for (const els of audioEls.values()) els.forEach((el) => el.remove());
   audioEls.clear();
   media.cameras.clear();
+  media.selfCamera = null;
   const target = voiceRoom.get().shareTarget;
   if (target !== "boardroom") media.screen = null;
   // Keep my own meeting share's track (it is published again on the next connect only if still wanted).
@@ -300,8 +332,11 @@ function tick() {
   const places = peerPlaces();
   const h = hearing(me, places, voiceRooms(), subscribed);
   const v = voiceRoom.get();
-  // The host's page stays on the call while it taps someone's mic for its agent.
-  link = linkStep(link, { now, inRoom: h.room !== null, company: h.company || v.sharing || tapped.size > 0 || captionTapped.size > 0 });
+  // meeting-screens: present in the running meeting, in the hall.
+  const inHallMeeting = h.room === "meeting-hall" && isPresentNow(p.selfId);
+  // The host's page stays on the call while it taps someone's mic for its agent; anyone in a
+  // meeting stays on it too, alone or not, so a share or a camera is up the moment it is asked for.
+  link = linkStep(link, { now, inRoom: h.room !== null, company: h.company || v.sharing || inHallMeeting || tapped.size > 0 || captionTapped.size > 0 });
 
   const roster = places.filter((pp) => inBoardroom(pp, BOARD)).map((pp) => pp.id);
   if (h.inBoardroom) roster.unshift(p.selfId);
@@ -309,7 +344,6 @@ function tick() {
   if (h.inBoardroom !== v.inBoardroom) voiceRoom.set({ inBoardroom: h.inBoardroom, ...(h.inBoardroom ? {} : { theater: "off" as const }) });
   if (!h.inBoardroom && v.shareTarget === "boardroom") void stopShare(true);
   // meeting-screens: walking out of the hall ends my share on a hall screen (the room ends it too).
-  const inHallMeeting = h.room === "meeting-hall" && isPresentNow(p.selfId);
   if (typeof v.shareTarget === "number" && h.room !== "meeting-hall") void stopShare(true);
 
   if (link.want && !room && !connecting && now >= retryAt) void connect(p.code);
@@ -329,6 +363,8 @@ function tick() {
   const agentHost = view?.agent && view.hostId !== p.selfId ? view.hostId : null;
   const agentEar = agentHost && isPresentNow(p.selfId) ? agentVoiceHearing(me, agentSeatPlace(), voiceRooms(), agentHeard) : { subscribe: false, gain: 0 };
 
+  // People in hearing who are not on the call yet have no mic for me either.
+  for (const hp of h.peers) if (!room.remoteParticipants.has(hp.id)) muted.add(hp.id);
   for (const rp of room.remoteParticipants.values()) {
     const id = rp.identity;
     const hp = byId.get(id);
@@ -354,9 +390,15 @@ function tick() {
     }
     const camPub = rp.getTrackPublication(Track.Source.Camera);
     if (camPub) {
-      const want = cameras.has(id);
+      const want = cameras.has(id) && !refreshing.has(id);
       if (camPub.isSubscribed !== want) camPub.setSubscribed(want);
-      if (want) camPub.setVideoQuality(VideoQuality.LOW);
+      if (want && camPub.videoQuality !== VideoQuality.LOW) camPub.setVideoQuality(VideoQuality.LOW);
+      // Subscribed and unmuted but missing from the map (a mute event lost on the way): put it back.
+      const t = camPub.track?.mediaStreamTrack;
+      if (want && camPub.isSubscribed && !camPub.isMuted && t && media.cameras.get(id) !== t) {
+        media.cameras.set(id, t);
+        bumpMedia();
+      }
     }
     const screenPub = rp.getTrackPublication(Track.Source.ScreenShare);
     if (screenPub) {
@@ -403,19 +445,45 @@ function cameraFailed(e: unknown) {
   voiceRoom.set({ cameraOn: false, notice: "Polly can't use the camera." });
 }
 
-export async function toggleCamera() {
+/** Camera switches run one after another, each to the state wanted when it runs (fast clicks never cross). */
+let cameraWork: Promise<void> = Promise.resolve();
+
+export function toggleCamera(): Promise<void> {
   const on = !voiceRoom.get().cameraOn;
   voiceRoom.set({ cameraOn: on });
-  if (room) await room.localParticipant.setCameraEnabled(on).catch(cameraFailed);
-  else if (on) {
-    // Ask now, so the prompt comes with the click; it publishes when the call starts.
-    try {
-      const s = await navigator.mediaDevices.getUserMedia({ video: true });
-      s.getTracks().forEach((t) => t.stop());
-    } catch (e) {
-      cameraFailed(e);
+  // Ask now, so the prompt comes with the click; it publishes when the call starts.
+  const ask = !room && on && navigator.mediaDevices?.getUserMedia ? navigator.mediaDevices.getUserMedia({ video: true }) : null;
+  cameraWork = cameraWork.then(async () => {
+    if (ask) {
+      try {
+        (await ask).getTracks().forEach((t) => t.stop());
+      } catch (e) {
+        cameraFailed(e);
+        return;
+      }
     }
-  }
+    const r = room;
+    if (!r) return;
+    const want = voiceRoom.get().cameraOn;
+    const pub = r.localParticipant.getTrackPublication(Track.Source.Camera);
+    const isOn = !!pub && !pub.isMuted;
+    if (want !== isOn) await r.localParticipant.setCameraEnabled(want).catch(cameraFailed);
+    syncSelfCamera(r);
+  });
+  return cameraWork;
+}
+
+/** Camera tracks being resubscribed (no frame came): skipped for one tick, then subscribed again. */
+const refreshing = new Set<string>();
+
+/**
+ * A subscribed camera whose picture never arrived (black on the disc): drop the subscription and
+ * take it again on the next tick, which makes the sender start the stream afresh.
+ */
+export function refreshCamera(id: string): void {
+  if (!room || refreshing.has(id)) return;
+  refreshing.add(id);
+  setTimeout(() => refreshing.delete(id), TICK_MS * 3);
 }
 
 // --- the meeting agent's voice (spec meeting-agent-voice) ------------------------------------------

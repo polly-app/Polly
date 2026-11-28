@@ -2,9 +2,9 @@
 #   blender --background --factory-startup --python bake_lightmaps.py -- jobs.json
 #
 # For each job (a bake type): imports its glTF (lightmap UVs as the first UV set), gives each part
-# a plain diffuse surface in the theme's colour, adds the sky and the fixtures' lights, and bakes
+# a plain diffuse surface in its colour, adds the sky and the fixtures' lights, and bakes
 # Cycles DIFFUSE light (direct + indirect, no surface colour) for all parts into one float image.
-# Writes `<type>-<theme>.f32`: raw RGBA float32, rows bottom-up. Encoding happens in Node.
+# Writes `<type>.f32`: raw RGBA float32, rows bottom-up. Encoding happens in Node.
 #
 # Coordinates: the glTF importer turns three.js (y up) into Blender (z up): (x, y, z) -> (x, -z, y).
 # Emitters arrive in three.js coordinates and get the same turn here.
@@ -143,46 +143,45 @@ def bake_job(job):
             o.data.uv_layers.active_index = 0
     bpy.context.view_layer.objects.active = parts[0]
 
-    for theme in job["themes"]:
-        image = bpy.data.images.new(f"{job['type']}-{theme}", job["width"], job["height"], alpha=True, float_buffer=True)
-        for o in parts:
-            name = o.name.split(".")[0]
-            mat = o.active_material
-            mat.use_nodes = True
-            nt = mat.node_tree
-            nt.nodes.clear()
-            bsdf = nt.nodes.new("ShaderNodeBsdfDiffuse")
-            out = nt.nodes.new("ShaderNodeOutputMaterial")
-            col = job["albedo"][theme].get(name, [0.5, 0.5, 0.5])
-            bsdf.inputs["Color"].default_value = (*col, 1)
-            nt.links.new(bsdf.outputs["BSDF"], out.inputs["Surface"])
-            tex = nt.nodes.new("ShaderNodeTexImage")
-            tex.image = image
-            tex.select = True
-            nt.nodes.active = tex
-        lights = add_lights(job["emitters"], job["lights"][theme]["roles"])
-        set_world(scene, job["lights"][theme]["sky"])
-        bake = scene.render.bake
-        bake.margin = CONFIG["pad"]
-        try:
-            bake.margin_type = "EXTEND"
-        except AttributeError:
-            pass
-        bake.use_clear = True
-        bake.target = "IMAGE_TEXTURES"
-        print(f"[bake] {job['type']} {theme}: {len(parts)} parts, {len(lights)} lights, {job['width']}x{job['height']}")
-        bpy.ops.object.bake(type="DIFFUSE", pass_filter={"DIRECT", "INDIRECT"}, margin=CONFIG["pad"], use_clear=True)
-        import array
+    image = bpy.data.images.new(job["type"], job["width"], job["height"], alpha=True, float_buffer=True)
+    for o in parts:
+        name = o.name.split(".")[0]
+        mat = o.active_material
+        mat.use_nodes = True
+        nt = mat.node_tree
+        nt.nodes.clear()
+        bsdf = nt.nodes.new("ShaderNodeBsdfDiffuse")
+        out = nt.nodes.new("ShaderNodeOutputMaterial")
+        col = job["albedo"].get(name, [0.5, 0.5, 0.5])
+        bsdf.inputs["Color"].default_value = (*col, 1)
+        nt.links.new(bsdf.outputs["BSDF"], out.inputs["Surface"])
+        tex = nt.nodes.new("ShaderNodeTexImage")
+        tex.image = image
+        tex.select = True
+        nt.nodes.active = tex
+    lights = add_lights(job["emitters"], job["lights"]["roles"])
+    set_world(scene, job["lights"]["sky"])
+    bake = scene.render.bake
+    bake.margin = CONFIG["pad"]
+    try:
+        bake.margin_type = "EXTEND"
+    except AttributeError:
+        pass
+    bake.use_clear = True
+    bake.target = "IMAGE_TEXTURES"
+    print(f"[bake] {job['type']}: {len(parts)} parts, {len(lights)} lights, {job['width']}x{job['height']}")
+    bpy.ops.object.bake(type="DIFFUSE", pass_filter={"DIRECT", "INDIRECT"}, margin=CONFIG["pad"], use_clear=True)
+    import array
 
-        buf = array.array("f", [0.0]) * (job["width"] * job["height"] * 4)
-        image.pixels.foreach_get(buf)
-        with open(f"{CONFIG['out']}/{job['type']}-{theme}.f32", "wb") as f:
-            buf.tofile(f)
-        for o in lights:
-            data = o.data
-            bpy.data.objects.remove(o, do_unlink=True)
-            bpy.data.lights.remove(data)
-        bpy.data.images.remove(image)
+    buf = array.array("f", [0.0]) * (job["width"] * job["height"] * 4)
+    image.pixels.foreach_get(buf)
+    with open(f"{CONFIG['out']}/{job['type']}.f32", "wb") as f:
+        buf.tofile(f)
+    for o in lights:
+        data = o.data
+        bpy.data.objects.remove(o, do_unlink=True)
+        bpy.data.lights.remove(data)
+    bpy.data.images.remove(image)
 
 
 for job in CONFIG["jobs"]:

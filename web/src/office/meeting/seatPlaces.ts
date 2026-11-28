@@ -2,7 +2,8 @@
 // no React, Three.js or DOM imports. HQ-local metres on the Meeting floor (interior/meetingFloor.ts).
 
 import { DISC, MEETING_HALL, MEETING_SCREENS, MEETING_SEATS, SEATED_HEAD_TOP, seatApproach, TABLE } from "../interior/meetingFloor";
-import type { MeetingScreen } from "../interior/types";
+import { findPath, roundCorners } from "../interior/nav";
+import type { FloorLayout, MeetingScreen } from "../interior/types";
 import type { UserSeat } from "../talk/talkPlaces";
 import { theaterShot } from "../voice/theaterShot";
 
@@ -14,6 +15,20 @@ export const MEETING_SEAT_Y = 0.47;
 export const STAND_RADIUS = 3.6;
 /** Where a joiner walks first, inside the hall past the west doorway, while the room picks a seat. */
 export const HALL_ENTRY: Point = [-3.15, 2.6];
+
+/** A person's walk keeps this clear of chairs and walls where it can (the nav default is tighter, for agents). */
+export const WALK_MARGIN = 0.5;
+
+/**
+ * A person's walk from `from` to `to`: wide of the furniture where the floor allows it (else the
+ * agents' tighter path), corners rounded so the body turns in a curve, not on the spot. `then`
+ * are points walked after `to` (from behind the chair's approach to just behind its back). Null
+ * when there is no way.
+ */
+export function personPath(layout: FloorLayout, from: Point, to: Point, then: readonly Point[] = []): Point[] | null {
+  const path = findPath(layout, from, to, WALK_MARGIN) ?? findPath(layout, from, to);
+  return path ? roundCorners(layout, [...path, ...then]) : null;
+}
 
 /** A meeting seat as a user seat: sits facing the table, stands behind the chair, steps out behind it. */
 export function userSeatFor(id: number): UserSeat {

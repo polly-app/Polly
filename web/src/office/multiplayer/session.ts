@@ -58,6 +58,18 @@ export type LivePeer = { id: string; name: string; look: Look; track: Track; own
 const NAME_KEY = "polly.mp.name";
 const resumeKey = (code: string) => `polly.mp.resume.${code}`;
 const ownerKeyFor = (code: string) => `polly.mp.owner.${code}`;
+const clientKeyFor = (code: string) => `polly.mp.client.${code}`;
+
+/** This browser's key for an office, made once and kept (localStorage): the room gives it back the same id. */
+function clientKey(code: string): string | undefined {
+  const had = read(clientKeyFor(code), () => localStorage);
+  if (had) return had;
+  if (typeof crypto?.getRandomValues !== "function") return undefined;
+  const bytes = crypto.getRandomValues(new Uint8Array(16));
+  const key = Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
+  write(clientKeyFor(code), key, () => localStorage);
+  return key;
+}
 
 let state: PresenceState = { status: "idle", code: null, selfId: null, owner: false, people: [], error: null, reconnectingSince: null, note: null };
 const listeners = new Set<() => void>();
@@ -197,7 +209,8 @@ export function join(code: string, name: string, look: Look): void {
     if (socket !== s) return;
     const resume = read(resumeKey(code), () => sessionStorage) ?? undefined;
     const owner = read(ownerKeyFor(code), () => localStorage) ?? undefined;
-    s.send(JSON.stringify({ t: "hello", v: PROTOCOL_VERSION, name: me.name, look: me.look, ...(resume ? { resume } : {}), ...(owner ? { owner } : {}) }));
+    const key = clientKey(code);
+    s.send(JSON.stringify({ t: "hello", v: PROTOCOL_VERSION, name: me.name, look: me.look, ...(resume ? { resume } : {}), ...(key ? { key } : {}), ...(owner ? { owner } : {}) }));
   });
   s.addEventListener("message", (e: MessageEvent) => {
     if (socket !== s || e.data === "pong") return;

@@ -88,28 +88,29 @@ export function createActFeature(
         ask &&
           createElement(
             "div",
-            { className: "cp-ask pf", "data-hit": true, role: "alertdialog", "aria-label": ask.title },
+            { className: "cp-ask", "data-hit": true, role: "alertdialog", "aria-label": ask.title, key: ask.askId },
+            createElement("div", { className: "cp-ask-top" }, createElement("span", { className: "cp-alert", "aria-hidden": true }), createElement("span", { className: "cp-ask-kind" }, "Polly asks first")),
             createElement("div", { className: "cp-ask-title" }, ask.title),
             createElement("div", { className: "cp-ask-body" }, ask.body),
             createElement("div", { className: "cp-ask-once" }, "Polly does this once. Deny does nothing."),
             createElement(
               "div",
               { className: "cp-ask-buttons" },
-              createElement("button", { className: "pf-btn-soft", onClick: () => press(false) }, "Deny"),
-              createElement("button", { className: "pf-btn", onClick: () => press(true), autoFocus: true }, "Allow"),
+              createElement("button", { className: "cp-sg-btn", onClick: () => press(false) }, "Deny"),
+              createElement("button", { className: "cp-sg-btn is-primary", onClick: () => press(true), autoFocus: true }, "Allow once"),
             ),
           ),
         (line || run.notice) &&
           createElement(
             "div",
-            { className: "cp-act pf", "data-hit": true, role: "status" },
+            { className: `cp-act${run.running ? " is-running" : ""}`, "data-hit": true, role: "status" },
             run.notice && createElement("div", { className: "cp-act-notice" }, run.notice),
-            line && createElement("div", { className: "cp-act-line" }, line),
+            line && createElement("div", { className: "cp-act-line" }, run.running && createElement("i", { className: "cp-act-spin", "aria-hidden": true }), createElement("span", null, line)),
             createElement(
               "div",
               { className: "cp-act-buttons" },
-              run.running && createElement("button", { className: "pf-btn", onClick: stop }, "Stop (Esc)"),
-              run.undo && createElement("button", { className: "pf-btn-soft", onClick: undo }, "Undo"),
+              run.undo && createElement("button", { className: "cp-sg-btn", onClick: undo }, "Undo"),
+              run.running && createElement("button", { className: "cp-sg-btn is-stop", onClick: stop }, "Stop", createElement("kbd", null, "esc")),
             ),
           ),
       );
@@ -118,3 +119,13 @@ export function createActFeature(
 }
 const act: Feature = createActFeature();
 export default act;
+
+// `?ask` in a browser: the Allow card and a run line (no app, no backend). Dev only.
+const params = typeof location === "undefined" ? null : new URLSearchParams(location.search);
+if (params?.has("ask") && !window.webkit?.messageHandlers?.polly) {
+  setTimeout(() => {
+    const send = (m: Record<string, unknown>) => window.polly?.receive?.(m as never);
+    send({ type: "companion.ask", askId: "demo", title: "Send the email to Maya?", body: "Polly wants to press Send in Gmail. This can't be undone." });
+    send({ type: "companion.act", state: "running", text: "Typing the reply in Gmail", count: 4 });
+  }, 900);
+}

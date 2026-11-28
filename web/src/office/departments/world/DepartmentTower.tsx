@@ -17,7 +17,6 @@ import { prefersReducedMotion } from "../../agents/tabletFocus";
 import { hubUi } from "../../hub/hubUi";
 import { towerLobbyGlass } from "../../interior/approach";
 import { towerEntrance } from "../../interior/building";
-import { useTheme } from "../../interior/themeStore";
 import { mapUi } from "../../map/mapUi";
 import { lotPoint } from "../../world/city";
 import { addCollider, addColliderHole } from "../../world/colliders";
@@ -35,7 +34,6 @@ const easeOut = (t: number) => 1 - (1 - t) ** 3;
 const easeOutBack = (t: number) => 1 + 2.4 * (t - 1) ** 3 + 1.4 * (t - 1) ** 2;
 
 export function DepartmentTower({ plot, look, accent, sign, name, moveIn, walkIn }: { plot: Plot; look: Look; accent: Accent; sign: string; name: string; moveIn: boolean; walkIn: boolean }) {
-  const theme = useTheme();
   const lot = plot.lot;
   const built = useMemo(() => buildDressing(look, accent, lot), [look, accent, lot]);
   const entrance = useMemo(() => {
@@ -77,8 +75,8 @@ export function DepartmentTower({ plot, look, accent, sign, name, moveIn, walkIn
   useEffect(() => {
     let live = true;
     const paint = () => {
-      drawBanner(signs.banner.canvas, sign, accentHex, theme);
-      drawSign(signs.face.canvas, { title: name.replace(/\s+/g, "\n"), accent: accentHex }, theme);
+      drawBanner(signs.banner.canvas, sign, accentHex);
+      drawSign(signs.face.canvas, { title: name.replace(/\s+/g, "\n"), accent: accentHex });
       signs.banner.texture.needsUpdate = true;
       signs.face.texture.needsUpdate = true;
     };
@@ -87,7 +85,7 @@ export function DepartmentTower({ plot, look, accent, sign, name, moveIn, walkIn
     return () => {
       live = false;
     };
-  }, [signs, sign, name, accentHex, theme]);
+  }, [signs, sign, name, accentHex]);
   useEffect(
     () => () => {
       built.solid.dispose();
@@ -111,8 +109,8 @@ export function DepartmentTower({ plot, look, accent, sign, name, moveIn, walkIn
     return { geometry, material };
   }, [lot]);
   useEffect(() => {
-    glow.material.color.set(theme === "halloween" ? "#ff8a1f" : accentHex).multiplyScalar(1.1);
-  }, [glow, theme, accentHex]);
+    glow.material.color.set(accentHex).multiplyScalar(1.1);
+  }, [glow, accentHex]);
   useEffect(
     () => () => {
       glow.geometry.dispose();
@@ -167,7 +165,7 @@ export function DepartmentTower({ plot, look, accent, sign, name, moveIn, walkIn
   return (
     <group position={[lot.x, lot.baseY, lot.z]} rotation-y={lot.ry}>
       <mesh ref={solid} geometry={built.solid} material={solidMaterial()} castShadow receiveShadow />
-      {built.lights && <mesh geometry={built.lights} material={lightMaterial(theme)} />}
+      {built.lights && <mesh geometry={built.lights} material={lightMaterial()} />}
       <mesh geometry={glow.geometry} material={glow.material} renderOrder={11} />
       {entrance && <mesh geometry={entrance.built.solid} material={solidMaterial()} receiveShadow />}
       <group ref={banners} position-y={top} scale={[1, start, 1]}>

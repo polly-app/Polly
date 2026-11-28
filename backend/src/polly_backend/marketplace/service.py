@@ -74,8 +74,14 @@ class Marketplace:
         t = catalog.find(template_id)
         if t is None:
             raise NotFound(f"There is no agent called {template_id!r} in the marketplace.")
+        return await self.hire_template(t, body)
+
+    async def hire_template(self, t: Template, body: Hire, from_catalog: bool = True) -> Hired:
+        """Hires an agent set up as `t`. `from_catalog` False for one that is not Polly's (an
+        agent shared with a link): it then keeps no tie to a template, so no update is offered."""
         name = (body.name or t.name).strip()
         harness = pick_harness(t, body.harness)
+        instructions = body.instructions or ""
         profile_fields = {
             "title": t.title,
             "profile": t.profile.model_copy(deep=True),
@@ -105,8 +111,9 @@ class Marketplace:
                     name=name,
                     harness=harness,
                     folder=body.folder,
-                    template_id=t.id,
-                    template_version=t.version,
+                    instructions=instructions,
+                    template_id=t.id if from_catalog else "",
+                    template_version=t.version if from_catalog else 0,
                     **profile_fields,
                 )
             )

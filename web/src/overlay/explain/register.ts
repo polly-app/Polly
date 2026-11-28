@@ -1,10 +1,10 @@
-// The explainer feature (see ../features.ts): a card over the screen that builds while it streams.
-// Messages come from the Live socket through bus.ts (`companion.explain.*`). Esc closes it (a key in
-// a browser, `companion.explain.esc` or a cancelled turn from the app). The overlay window never
-// takes focus, so the page hears no key in the real app: while a card is open the page sends
-// `companion.explain.watch`, the app listens for Esc globally and answers `companion.explain.esc`,
-// and `companion.explain.unwatch` ends it. Nothing is mounted, loaded or running while no card is
-// open: the card's view returns null, and Three.js loads on first use.
+// The lesson feature (see ../features.ts): a window over the screen where Polly's brain teaches with a
+// drawing (3D, 2D or both) and steps Polly narrates. Messages come from the Live socket through
+// bus.ts (`companion.explain.*`). Esc closes it (a key in a browser, `companion.explain.esc` or a
+// cancelled turn from the app). The overlay window never takes focus, so the page hears no key in
+// the real app: while a lesson is open the page sends `companion.explain.watch`, the app listens for
+// Esc globally and answers `companion.explain.esc`, and `companion.explain.unwatch` ends it. Nothing
+// is mounted while no lesson is open.
 
 import { createElement } from "react";
 import type { Feature, FeatureContext } from "../features";
@@ -12,13 +12,18 @@ import { onExplainMessage } from "./bus";
 import { ExplainLayer } from "./ExplainLayer";
 import { createExplainStore, type ExplainStore } from "./store";
 
+// The overlay is never focused, so the page's clipboard API is refused there: in the app the copy
+// goes through the app (`companion.copy`), in a browser through the clipboard API.
+let copy: (text: string) => void = (text) => void navigator.clipboard?.writeText(text).catch(() => undefined);
+
 export function createExplainFeature(store: ExplainStore): Feature {
   return {
     id: "explain",
     start(ctx: FeatureContext) {
+      if (window.webkit?.messageHandlers?.polly) copy = (text) => ctx.send({ type: "companion.copy", text });
       const offBus = onExplainMessage((m) => store.handle(m));
       const offApp = ctx.subscribe((m) => {
-        if (m.type === "companion.explain.esc" || (m.type === "companion.ptt" && m.action === "cancel")) store.close();
+        if (m.type === "companion.explain.esc" || m.type === "companion.stopAll" || (m.type === "companion.ptt" && m.action === "cancel")) store.close();
       });
       let watching = false;
       const offStore = store.subscribe(() => {
@@ -40,18 +45,20 @@ export function createExplainFeature(store: ExplainStore): Feature {
         store.dispose();
       };
     },
-    View: () => createElement(ExplainLayer, { store }),
+    View: () => createElement(ExplainLayer, { store, copy: (text: string) => copy(text) }),
   };
 }
 
 export const store = createExplainStore();
 const explain: Feature = createExplainFeature(store);
+// Dev only: the console can hand the window a lesson (`__lessonStore.handle({type: "companion.explain.show", …})`).
+if (import.meta.env.DEV && typeof window !== "undefined") (window as unknown as { __lessonStore?: typeof store }).__lessonStore = store;
 
-// `?explain=f35` (or pi, chart, flow) in a browser: plays a canned scene (no backend, no key).
+// `?lesson=<name>` in a browser: plays a sample lesson (no backend, no key).
 const params = typeof location === "undefined" ? null : new URLSearchParams(location.search);
-if (params?.has("explain") && !window.webkit?.messageHandlers?.polly) {
-  // After the page has mounted (StrictMode starts and stops features once, which closes a card).
-  setTimeout(() => void import("./demo").then((d) => d.playExplainDemo(store, params.get("explain") || "f35", { retry: params.has("retry"), gap: Number(params.get("gap")) || undefined, step: Number(params.get("step")) || undefined })), 800);
+if (params?.has("lesson") && !window.webkit?.messageHandlers?.polly) {
+  // After the page has mounted (StrictMode starts and stops features once, which closes a window).
+  setTimeout(() => void import("./samples").then((d) => d.playSample(store, params.get("lesson") || "lift", { full: params.has("full"), step: Number(params.get("step")) || undefined, speak: params.has("speak") })), 800);
 }
 
 export default explain;

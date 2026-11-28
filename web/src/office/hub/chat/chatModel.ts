@@ -5,7 +5,7 @@
 import type { Activity, FileRef, ImageRef } from "../../agents/types";
 
 export type ChatItem =
-  | { kind: "message"; ts: number; message: { id: string; role: "user" | "agent"; text: string; streaming: boolean; ts: number; images?: ImageRef[]; files?: FileRef[] } }
+  | { kind: "message"; ts: number; message: { id: string; role: "user" | "agent"; text: string; streaming: boolean; ts: number; images?: ImageRef[]; files?: FileRef[]; via?: string } }
   | { kind: "activity"; ts: number; activity: Activity };
 
 /**

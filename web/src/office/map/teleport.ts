@@ -15,7 +15,7 @@ import { amenityListed } from "../interior/amenity";
 import { amenityStore } from "../interior/amenityStore";
 import { deskStore } from "../interior/deskStore";
 import { floorY, INTERIOR_CAM } from "../interior/dimensions";
-import { frameLot, localToWorld, localYawToWorld } from "../interior/hqFrame";
+import { frameLot, localToWorld, localYawToWorld, worldToLocal } from "../interior/hqFrame";
 import { interiorStore } from "../interior/interiorStore";
 import { floorNumber, hasLevel, inHq, isHq } from "../interior/building";
 import { towerVisit } from "../interior/towerVisit";
@@ -25,6 +25,7 @@ import { liftFrame } from "../interior/liftFrame";
 import { rosterStore } from "../interior/roster";
 import { AMENITY_LEVEL, CEO_LEVEL, MEETING_LEVEL } from "../interior/specialFloors";
 import { teamsStore } from "../teams/teamsStore";
+import { peers } from "../multiplayer/session";
 import { landNear, type Pose, yawToward } from "./landingSpot";
 import { parsePlace, unreachable } from "./mapModel";
 import { agentSpot, chiefIdOf, collectAgents } from "./mapSources";
@@ -131,8 +132,38 @@ function placeLanding(placeId: string): Landing | string {
   // The lobby: just inside the front doors, looking in. Any other floor: in front of the lift, looking out.
   const lift = liftFrame(level).liftLobby;
   const want: Pose = level === 0 ? { x: 0, z: 14.6, yaw: Math.PI } : { x: 0, z: lift.z1 - 0.6, yaw: 0 };
-  const [x, z] = nearestWalkable(want.x, want.z, level, s.seed);
+  const [x, z] = freeSpotNear(want, level, s.seed);
   return { level, pose: { x, z, yaw: want.yaw } };
+}
+
+/** Steps tried round a floor's landing spot when someone already stands on it (HQ-local metres, across then back). */
+const LANDING_STEPS: readonly [number, number][] = [[0, 0], [-1, 0], [1, 0], [-2, 0], [2, 0], [-1, -1], [1, -1], [0, -1], [-2, -1], [2, -1], [-3, 0], [3, 0]];
+/** Two people landing closer than this would stand in each other. */
+const LANDING_GAP = 0.85;
+
+/**
+ * The walkable spot nearest `want` on `level` that nobody stands on: people opening the same link
+ * (or teleporting to the same floor) land side by side, not inside each other. Steps go across
+ * the way the landing faces, then one row back.
+ */
+function freeSpotNear(want: Pose, level: number, seed: number): [number, number] {
+  const y = floorY(level, frameLot().baseY);
+  const others: [number, number][] = [];
+  for (const p of peers.values()) {
+    const last = p.track.samples[p.track.samples.length - 1]?.s;
+    if (last && Math.abs(last.p[1] - y) < 1.5) others.push(worldToLocal(last.p[0], last.p[2]));
+  }
+  const cos = Math.cos(want.yaw);
+  const sin = Math.sin(want.yaw);
+  let first: [number, number] | null = null;
+  for (const [across, back] of LANDING_STEPS) {
+    const sx = want.x + across * cos * 0.9 - back * sin * 0.9;
+    const sz = want.z - across * sin * 0.9 - back * cos * 0.9;
+    const [x, z] = nearestWalkable(sx, sz, level, seed);
+    first ??= [x, z];
+    if (others.every(([ox, oz]) => Math.hypot(ox - x, oz - z) >= LANDING_GAP)) return [x, z];
+  }
+  return first!;
 }
 
 /**

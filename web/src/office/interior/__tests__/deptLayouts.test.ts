@@ -17,7 +17,7 @@ const buildings: Building[] = LOTS.slice(1)
 
 const looks = [
   null,
-  { key: "alt", palette: {}, halloween: {}, furniture: { workplace: "diningTable", lounge: "leatherSofa", table: "diningTable", plant: "planter", rug: "rug", storage: "bookcase" } as const },
+  { key: "alt", palette: {}, furniture: { workplace: "diningTable", lounge: "leatherSofa", table: "diningTable", plant: "planter", rug: "rug", storage: "bookcase" } as const },
 ];
 
 afterEach(() => interiorStore.reset());
@@ -104,7 +104,7 @@ describe("department tower layouts", () => {
 
   it("leaves the posters wall out of the UI Studio's floors", () => {
     const base = buildings[0];
-    const media: Building = { ...base, id: `${base.id}:media`, look: { key: "media", palette: {}, halloween: {}, furniture: DEFAULT_STUDIO_FURNITURE, wall: "media" } };
+    const media: Building = { ...base, id: `${base.id}:media`, look: { key: "media", palette: {}, furniture: DEFAULT_STUDIO_FURNITURE, wall: "media" } };
     const designs: Building = { ...base, id: `${base.id}:designs`, look: { ...media.look!, key: "designs", wall: "designs" } };
     expect(studioPosterScreen(media, 1)).not.toBeNull();
     expect(studioPosterScreen(designs, 1)).toBeNull();

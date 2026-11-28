@@ -256,25 +256,25 @@ def look_tools() -> dict:
     return live.live_tools([t for t in registry.tools() if t.name == "look"])
 
 
-def test_look_is_a_live_tool_in_the_registry() -> None:
+def test_look_is_the_brains_tool_not_the_voices() -> None:
     names = {t.name: t.target for t in registry.tools()}
-    assert names["look"] == "live"
+    assert names["look"] == "brain"
+    assert "look" not in {t.name for t in registry.tools("live")}
 
 
-def test_the_image_goes_into_the_session_before_the_look_result(tmp_path: Path, mac) -> None:
-    async def go() -> None:
-        script = [[{"tool_call": {"id": "c1", "name": "look", "args": {}}}]]
-        rig = Rig(tmp_path, script, look_tools())
-        await rig.turn()
-        order = [e[0] for e in rig.session.log if e[0] in ("image", "response")]
-        assert order == ["image", "response"]
-        assert ("image", "image/jpeg", len(PIXELS)) in rig.session.log
-        sent = rig.session.responses[0][2]
-        assert sent["status"] == "ok" and sent["frame"] == {"x": 10.0, "y": 20.0, "w": 800.0, "h": 600.0}
-        assert "image" not in sent and "PIXELS" not in json.dumps(sent)
-        assert mac.asked[-1][1]["image"] == "always"  # the look; key-down read "never" came first
+def test_look_hands_the_brain_the_picture_as_an_image(mac) -> None:
+    from polly_backend.companion import mcp_server
 
-    asyncio.run(go())
+    result = asyncio.run(tools_look.look({}))
+    assert result["status"] == "ok" and result["frame"] == {"x": 10.0, "y": 20.0, "w": 800.0, "h": 600.0}
+    assert result["image"] == PIXELS and result["image_mime"] == "image/jpeg"
+    assert mac.asked[-1][1]["image"] == "always"
+    # Over the tool server (the route sends it as base64): the JSON as text, the picture as an image.
+    wire = {**result, "image": base64.b64encode(result["image"]).decode()}
+    content = mcp_server.content(wire)
+    assert [c["type"] for c in content] == ["text", "image"]
+    assert content[1] == {"type": "image", "data": wire["image"], "mimeType": "image/jpeg"}
+    assert wire["image"] not in content[0]["text"]
 
 
 def test_no_image_or_screen_text_reaches_the_disk(tmp_path: Path, mac) -> None:
@@ -375,14 +375,15 @@ def test_look_taints_the_task_and_cleans_the_window_and_app_names(mac, monkeypat
 # --- The read at key-down (review-3, minor 6) -------------------------------------------------
 
 
-def test_key_down_hands_one_capped_untrusted_read_to_the_session_before_the_first_audio(mac, tmp_path: Path) -> None:
+def test_key_down_keeps_one_capped_read_for_the_brain_and_sends_none_to_the_voice(mac, tmp_path: Path) -> None:
     async def go() -> None:
         r = Rig(tmp_path)
         await r.live.key_down()
         await r.live.audio(b"\x01\x02" * 80)
         log = r.session.log
-        texts = [e for e in log if e[0] == "text"]
-        assert len(texts) == 1 and "<untrusted_screen_text>" in texts[0][1] and "milk and eggs" in texts[0][1]
+        # The voice session hears only audio: no screen text goes to Gemini.
+        assert not [e for e in log if e[0] == "text"]
+        assert "milk and eggs" in context.last_text()
         assert mac.asked == [("snapshot", {**mac.asked[0][1], "image": "never"})]
         assert mac.asked[0][1]["deny"] == mac.settings.deny_apps  # the app gets the rules
         assert len(r.session.audio) == 1
@@ -411,6 +412,41 @@ def test_a_missing_or_slow_app_does_not_hold_up_the_first_audio(mac, monkeypatch
         await r.live.key_down()
         await r.live.audio(b"\x01\x02" * 80)
         assert not [e for e in r.session.log if e[0] == "text"] and len(r.session.audio) == 1
+        await r.live.close()
+
+    asyncio.run(go())
+
+
+# --- The user's marks at key-up --------------------------------------------------------------
+
+
+def test_a_turn_with_marks_tells_the_brain_and_sends_no_picture_to_the_voice(mac, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    async def go() -> None:
+        r = Rig(tmp_path)
+        await r.live.key_down()
+        await r.live.audio(b"\x01\x02" * 4000)
+        await r.live.key_up(ink=True)
+        assert "image" not in [e[0] for e in r.session.log]
+        assert all(a["image"] == "never" for _, a in mac.asked)
+        assert r.live.inked() is True
+        # The brain is told, and its look takes the whole screen (the marks may be anywhere).
+        monkeypatch.setattr(brain, "current", SimpleNamespace(turn_state=lambda: ("", True), context=None))
+        assert brain.INK_NOTE in brain.build_prompt("what is this", "", "", True)
+        await tools_look.look({})
+        assert mac.asked[-1][1]["scope"] == "screen" and mac.asked[-1][1]["deny"] == mac.settings.deny_apps
+        await r.live.close()
+
+    asyncio.run(go())
+
+
+def test_a_turn_without_marks_takes_no_picture(mac, tmp_path: Path) -> None:
+    async def go() -> None:
+        r = Rig(tmp_path)
+        await r.live.key_down()
+        await r.live.audio(b"\x01\x02" * 4000)
+        await r.live.key_up()
+        assert "image" not in [e[0] for e in r.session.log]
+        assert all(a["image"] == "never" for _, a in mac.asked)
         await r.live.close()
 
     asyncio.run(go())

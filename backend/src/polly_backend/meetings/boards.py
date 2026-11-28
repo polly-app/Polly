@@ -146,11 +146,13 @@ def kind_of(html: str) -> str | None:
     return None
 
 
-HOW_TO = """Boards (the `polly-meeting` tools): put_board(screen, title, html) puts a page on one of
-the meeting's four screens (1 is the big front screen, 2 and 3 the sides, 4 the back) for everyone
-in the room; clear_board(screen) takes it down. A board on a screen someone is sharing waits under
-the share and shows when it ends. Put one board per screen; put_board again on the same screen to
-change it.
+HOW_TO = """Boards (the `polly-meeting` tools): put_board(title, html) puts a page on one of the
+meeting's four screens (1 is the big front screen, 2 and 3 the sides, 4 the back) for everyone in
+the room; clear_board(screen) takes it down. Leave out `screen` and each new board goes on a free
+screen, so boards made one after another fill the room instead of replacing each other; pass
+`screen` only when someone asks for a screen ("put it on 3") or to change the board already there.
+Your answer says which screen it went on (the tool's reply has it). A board on a screen someone
+is sharing waits under the share and shows when it ends.
 How to write one: the content of <body>, in the space kit (styles are already in; no network, no
 outside scripts, fonts or images). Use a template so boards look the same every time: a root
 <div class="board" data-board="KIND"> with a head (<span class="board-kicker">, the title as <h1>,

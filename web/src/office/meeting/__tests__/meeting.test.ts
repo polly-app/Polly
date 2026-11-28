@@ -2,13 +2,14 @@ import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { emptyScreens, HQ_FRAME, MEETING_HALL_RECT, type MeetingView } from "../../../shared/net";
 import { DISC_TOP_SEATED, hallFromWalls, MEETING_HALL, MEETING_SCREENS, MEETING_SEATS, meetingLayout, seatAcross, TABLE } from "../../interior/meetingFloor";
+import { distanceToBlocker } from "../../interior/footprint";
 import { LOTS } from "../../world/city";
 import { arcLayout, fitName } from "../discName";
 import { boardFor, handOverTo, inviteShows, isPresent, meetingKeyAction, namesLine, notInvited, roleOf, runningFor, seatOf, signLine } from "../meetingRules";
 import { applyAsk, applyView, MEETING_START, type MeetingState } from "../meetingStore";
 import { PERSON_COLOURS, personColour } from "../personColour";
 import { peopleLines } from "../screens/emptyPicture";
-import { doorwayDistance, HALL_DOORWAYS, HALL_ENTRY, inHall, SEATED_DISC_TOP, screenByNumber, screenShot, STAND_RADIUS, tableShot, userSeatFor } from "../seatPlaces";
+import { doorwayDistance, HALL_DOORWAYS, HALL_ENTRY, inHall, personPath, SEATED_DISC_TOP, screenByNumber, screenShot, STAND_RADIUS, tableShot, userSeatFor } from "../seatPlaces";
 
 const view = (over: Partial<MeetingView> = {}): MeetingView => ({
   id: "0123456789abcdef",
@@ -224,5 +225,57 @@ describe("the sign and the screens", () => {
     for (const l of lines) expect(measure(l)).toBeLessThanOrEqual(200);
     expect(lines.at(-1)).toMatch(/\+\d+ more$/);
     expect(peopleLines(["Ada", "Bo"], measure, 200)).toEqual(["Ada · Bo"]);
+  });
+});
+
+describe("a person's walk to a seat", () => {
+  const layout = meetingLayout();
+  const clearance = (path: readonly [number, number][]): number => {
+    let worst = Infinity;
+    for (let i = 0; i < path.length - 1; i++) {
+      const [ax, az] = path[i];
+      const [bx, bz] = path[i + 1];
+      const n = Math.max(1, Math.ceil(Math.hypot(bx - ax, bz - az) / 0.05));
+      for (let k = 0; k <= n; k++) {
+        const x = ax + ((bx - ax) * k) / n;
+        const z = az + ((bz - az) * k) / n;
+        for (const b of layout.walkable.blockers) worst = Math.min(worst, distanceToBlocker(b, x, z));
+      }
+    }
+    return worst;
+  };
+  const starts: [number, number][] = [HALL_ENTRY, [3.15, 2.6], [0, -3], [-8, 0], [9, 6]];
+  it("keeps the body clear of every chair and wall, and turns in curves", () => {
+    for (const from of starts)
+      for (const s of MEETING_SEATS) {
+        if (s.agent) continue;
+        const seat = userSeatFor(s.id);
+        const path = personPath(layout, from, seat.out, [seat.stand]);
+        expect(path, `seat ${s.id} from ${from}`).not.toBeNull();
+        // Up to the approach point behind the chair; the last step in to the chair's back is radial.
+        expect(clearance(path!.slice(0, -1)), `seat ${s.id} from ${from}`).toBeGreaterThanOrEqual(0.3);
+        expect(path!.at(-1)).toEqual(seat.stand);
+        // No turn sharper than 50 degrees at one point (rounded corners are many small turns).
+        for (let i = 1; i < path!.length - 1; i++) {
+          const [ax, az] = path![i - 1];
+          const [bx, bz] = path![i];
+          const [cx, cz] = path![i + 1];
+          const a = Math.atan2(bx - ax, bz - az);
+          const b = Math.atan2(cx - bx, cz - bz);
+          let d = Math.abs(b - a) % (2 * Math.PI);
+          if (d > Math.PI) d = 2 * Math.PI - d;
+          if (Math.hypot(bx - ax, bz - az) > 0.3 && Math.hypot(cx - bx, cz - bz) > 0.3) expect(d, `seat ${s.id} from ${from} at ${i}`).toBeLessThan((50 * Math.PI) / 180);
+        }
+      }
+  });
+});
+
+describe("a disc's initials", () => {
+  it("takes the first and last word, or one letter for one word", async () => {
+    const { initialsOf } = await import("../discBadges");
+    expect(initialsOf("Mia Chen")).toBe("MC");
+    expect(initialsOf("Adithya")).toBe("A");
+    expect(initialsOf("  ana maria lopez ")).toBe("AL");
+    expect(initialsOf("")).toBe("?");
   });
 });

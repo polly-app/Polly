@@ -1,10 +1,9 @@
 // The Floor_Cache: which built floors stay mounted after a ride leaves them. A pure LRU over
-// floor keys (`floorKey(level, seed, theme)`) with a byte budget from the Texture_Memory_Estimate;
+// floor keys (`floorKey(level, seed)`) with a byte budget from the Texture_Memory_Estimate;
 // the Current_Floor and the Lobby are pinned. No React, Three.js or DOM imports.
 
 import { floorKey } from "./floorKey";
 import { isOfficeLevel } from "./officeLevels";
-import type { Theme } from "./themes";
 
 export type FloorKey = string;
 /** `order` runs from the least to the most recently visited; `bytes` is each floor's estimate. */
@@ -43,7 +42,7 @@ export function evict(s: CacheState, budgetBytes: number, pinned: ReadonlySet<Fl
   return { state: { order, bytes }, released };
 }
 
-/** Drops every key that `keep` rejects (a theme or seed change makes old keys useless). */
+/** Drops every key that `keep` rejects (a seed change makes old keys useless). */
 export function retain(s: CacheState, keep: (key: FloorKey) => boolean): CacheState {
   const order = s.order.filter(keep);
   return { order, bytes: Object.fromEntries(order.map((k) => [k, s.bytes[k] ?? 0])) };
@@ -62,28 +61,28 @@ export function floorBytes(level: number): number {
   return Math.round(shade + screen + agents);
 }
 
-/** The level of a floor key (`level:seed:theme` or `level:theme`, after a building prefix `id|`). */
+/** The level of a floor key (`level:seed` or `level`, after a building prefix `id|`). */
 export const levelOfKey = (key: FloorKey): number => Number(key.slice(key.lastIndexOf("|") + 1).split(":")[0]);
 
 /**
  * The floors to keep mounted, least recently visited first: the cache after visiting the current
  * floor (and the ride's destination), trimmed to the budget with the current floor, the lobby
- * and the destination pinned. Keys of another theme or seed, and an Amenity floor that is no
+ * and the destination pinned. Keys of another seed, and an Amenity floor that is no
  * longer listed, are dropped.
  */
 export function cachedFloors(
   prev: CacheState,
-  at: { level: number; seed: number; theme: Theme; pending: number | null; listed: (level: number) => boolean },
+  at: { level: number; seed: number; pending: number | null; listed: (level: number) => boolean },
 ): CacheState {
-  const current = floorKey(at.level, at.seed, at.theme);
+  const current = floorKey(at.level, at.seed);
   const valid = (k: FloorKey) => {
     const l = levelOfKey(k);
-    return k === floorKey(l, at.seed, at.theme) && at.listed(l);
+    return k === floorKey(l, at.seed) && at.listed(l);
   };
   let state = retain(prev, valid);
-  const pendingKey = at.pending === null ? null : floorKey(at.pending, at.seed, at.theme);
+  const pendingKey = at.pending === null ? null : floorKey(at.pending, at.seed);
   if (pendingKey !== null && at.pending !== null) state = touch(state, pendingKey, floorBytes(at.pending));
   state = touch(state, current, floorBytes(at.level));
-  const pinned = new Set([current, floorKey(0, at.seed, at.theme), ...(pendingKey ? [pendingKey] : [])]);
+  const pinned = new Set([current, floorKey(0, at.seed), ...(pendingKey ? [pendingKey] : [])]);
   return evict(state, FLOOR_CACHE_BUDGET, pinned).state;
 }

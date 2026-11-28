@@ -6,6 +6,9 @@
 // | /parties/office/<code>   | WebSocket into that office's OfficeRoom                          |
 // | POST /livekit/token      | A LiveKit token for someone in the office (voice.ts)              |
 // | GET  /pad/<code>         | 302 to /pad.html?p=<code>: a phone pad's QR link (game-room-server) |
+// | GET  /pad/solo/<code>    | 302 to /pad.html?s=<code>: a pad for a solo office, through its relay (padRelay.ts) |
+// | /parties/pad-relay/<id>  | WebSocket into a solo office's PadRelay                          |
+// | /api/agents, /a/<id>     | Agent share links: store, read, update, remove, and the link's page (sharedAgents.ts) |
 // | anything else            | The built web office (web/dist) from static assets               |
 
 import { getServerByName, routePartykitRequest } from "partyserver";
@@ -13,9 +16,12 @@ import { formatCode, makeCode, PAD_CODE, parseCode } from "@polly/net";
 import { corsHeaders, originAllowed } from "./origin";
 import { handleLiveKitToken } from "./voice";
 import { makeOwnerKey, sha256Hex } from "./owner";
+import { handleSharedAgents } from "./sharedAgents";
 
 export { OfficeRoom } from "./officeRoom";
 export { CreateLimit } from "./createLimit";
+export { SharedAgent } from "./sharedAgents";
+export { PadRelay } from "./padRelay";
 
 const json = (body: unknown, status: number, headers: Record<string, string>) => Response.json(body, { status, headers });
 
@@ -44,6 +50,20 @@ export default {
 
     if (url.pathname === "/livekit/token") return handleLiveKitToken(request, env, cors);
 
+    if (url.pathname.startsWith("/api/agents") || url.pathname.startsWith("/a/")) {
+      const shared = await handleSharedAgents(request, env, url, cors);
+      if (shared) return shared;
+    }
+
+    // game-room-play: a solo office's pad link, `<relayId>.<secret>`, checked the same way.
+    const solo = /^\/pad\/solo\/([^/]+)\/?$/.exec(url.pathname);
+    if (solo) {
+      const code = decodeURIComponent(solo[1]);
+      const m = PAD_CODE.exec(code);
+      if (!m || parseCode(m[1]) !== m[1]) return new Response("That pad link doesn't look right.", { status: 404 });
+      return Response.redirect(`${url.origin}/pad.html?s=${code}`, 302);
+    }
+
     // game-room-server: the phone pad's link, `<officeCode>.<secret>`, both parts checked for shape.
     const pad = /^\/pad\/([^/]+)\/?$/.exec(url.pathname);
     if (pad) {
@@ -66,6 +86,7 @@ export default {
         // and HTTP from outside never reaches `onRequest` (that is only for POST /api/offices).
         onBeforeConnect: (_req, { className, name }) => {
           if (className === "Office") return parseCode(name) === name ? undefined : new Response("No such office", { status: 404 });
+          if (className === "PadRelay") return parseCode(name) === name ? undefined : new Response("No such relay", { status: 404 });
           return new Response("Not found", { status: 404 });
         },
         onBeforeRequest: () => new Response("Not found", { status: 404 }),

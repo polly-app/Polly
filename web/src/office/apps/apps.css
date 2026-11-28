@@ -1,7 +1,6 @@
 /* Connected apps: the Settings section, the Access screen and the app ask in Needs you.
-   Sticker + Puffy (ui/puffy.css). Every colour comes from the --pf-* and --polly-* tokens, so
-   the Halloween theme, which swaps the tokens, needs nothing here. Motion is transform and
-   opacity only, and is off under reduced motion. */
+   Sticker + Puffy (ui/puffy.css). Every colour comes from the --pf-* and --polly-* tokens. Motion is
+   transform and opacity only, and is off under reduced motion. */
 
 /* --- Small parts ----------------------------------------------------------------------------- */
 .apps-sr {

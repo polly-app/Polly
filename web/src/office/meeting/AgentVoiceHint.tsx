@@ -2,6 +2,8 @@
 //
 //   ready      [T] Hold to ask Ava · Let go when you're done
 //   holding    the agent's colour: [T] Ava is listening · Let go when you're done (the last 10 s count down)
+//   connecting [T] Connecting to Ava… · Keep holding (the host's page is opening the voice)
+//   failed     [T] Couldn't reach Ava's voice · Hold again to retry, or type in the chat
 //   busy       (Theo's face) Theo is talking to Ava
 //   speaking   [T] Ava is speaking · Hold to cut in
 //   thinking   [T] Ava: Putting up a timeline · Hold to ask again

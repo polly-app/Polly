@@ -22,6 +22,9 @@ final class HotkeyMonitor {
 
     var onOutput: ((HotkeyOutput) -> Void)?
     var onProblem: ((Problem) -> Void)?
+    /// Esc pressed by the user (not a repeat, not one Polly posted), seen by the same tap: the
+    /// companion's "Esc twice stops everything" needs no permission beyond Input Monitoring.
+    var onEsc: (() -> Void)?
 
     private(set) var config = HotkeyConfig()
     private var state = HotkeyState()
@@ -81,11 +84,12 @@ final class HotkeyMonitor {
 
     // MARK: - Events (main thread, from the C callback)
 
-    fileprivate func handle(type: CGEventType, keyCode: Int, isRepeat: Bool, flagBits: UInt64) {
+    fileprivate func handle(type: CGEventType, keyCode: Int, isRepeat: Bool, flagBits: UInt64, ours: Bool = false) {
         switch type {
         case .flagsChanged:
             feed(.flags(Self.modifiers(flagBits)))
         case .keyDown:
+            if keyCode == 53, !isRepeat, !ours { onEsc?() }
             feed(.keyDown(code: keyCode, isRepeat: isRepeat))
         case .keyUp:
             feed(.keyUp(code: keyCode))
@@ -183,9 +187,10 @@ private func hotkeyTapCallback(
         let keyCode = Int(event.getIntegerValueField(.keyboardEventKeycode))
         let isRepeat = event.getIntegerValueField(.keyboardEventAutorepeat) != 0
         let bits = event.flags.rawValue
+        let ours = event.getIntegerValueField(.eventSourceUserData) == EventSynth.marker
         let monitor = Unmanaged<HotkeyMonitor>.fromOpaque(userInfo)
         MainActor.assumeIsolated {
-            monitor.takeUnretainedValue().handle(type: type, keyCode: keyCode, isRepeat: isRepeat, flagBits: bits)
+            monitor.takeUnretainedValue().handle(type: type, keyCode: keyCode, isRepeat: isRepeat, flagBits: bits, ours: ours)
         }
     }
     return Unmanaged.passUnretained(event)

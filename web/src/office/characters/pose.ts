@@ -16,9 +16,26 @@ export type Motion = {
   crouch: number;
   /** Riding the scooter (or getting on or off it): limbs pinned by IK (riderIk.ts). */
   rider: RiderPose | null;
+  /**
+   * Set by the character: applies `rider` again (or takes it off) when the character was already
+   * posed this frame. Whoever moves the rider calls it after writing this frame's targets, since
+   * the character's own frame callback may have run first, with last frame's: the hands a frame
+   * behind the bar as it turns.
+   */
+  refreshRider: (() => void) | null;
+  /** A bowling delivery (games/bowling/delivery.ts): arm swing, slide and lean, and the hand it holds the ball in. */
+  bowl: BowlPose | null;
 };
 
-export const createMotion = (): Motion => ({ speed: 0, air: 0, crouch: 0, rider: null });
+/**
+ * The bowler's pose on top of the clip. `arm` swings the right arm about the shoulder (radians, +
+ * forward, - back), `elbow` bends the right forearm forward, `lunge` (0..1) is the slide: left leg
+ * forward and bent, right leg trailing, hips down; `lean` tips the spine forward. After posing, the
+ * character writes the right hand's world position into `hand` and calls `onPosed`.
+ */
+export type BowlPose = { arm: number; elbow: number; lunge: number; lean: number; hand: Vector3; onPosed: (() => void) | null };
+
+export const createMotion = (): Motion => ({ speed: 0, air: 0, crouch: 0, rider: null, refreshRider: null, bowl: null });
 
 type Bones = {
   hips: Object3D | null;
@@ -28,6 +45,7 @@ type Bones = {
   feet: [Object3D | null, Object3D | null];
   upperArms: [Object3D | null, Object3D | null];
   forearms: [Object3D | null, Object3D | null];
+  hands: [Object3D | null, Object3D | null];
 };
 
 /** GLTFLoader turns spaces in node names into underscores; accept both. */
@@ -48,6 +66,7 @@ export function findBones(root: Object3D): Bones {
     feet: pair("Foot"),
     upperArms: pair("UpperArm"),
     forearms: pair("Forearm"),
+    hands: pair("Hand"),
   };
 }
 
@@ -76,6 +95,7 @@ function bend(bone: Object3D | null, characterAxis: Vector3, angle: number) {
  * Crouch: a squat, with the hips lowered so the feet stay roughly on the ground.
  */
 export function applyPose(root: Object3D, bones: Bones, m: Motion) {
+  if (m.bowl) applyBowl(root, bones, m.bowl);
   const air = Math.min(Math.max(m.air, 0), 1);
   const crouch = Math.min(Math.max(m.crouch, 0), 1);
   if (air < 0.001 && crouch < 0.001) return;
@@ -112,4 +132,46 @@ export function applyPose(root: Object3D, bones: Bones, m: Motion) {
     hips.parent.worldToLocal(hipsWorld);
     hips.position.copy(hipsWorld);
   }
+}
+
+/**
+ * The bowler: the right arm's swing and the slide. The lunge's numbers keep both feet near the
+ * floor: the left thigh forward and its knee bent about as much (the shin near upright), the right
+ * leg trailing nearly straight, and the hips lowered by what that shortens the legs.
+ */
+function applyBowl(root: Object3D, bones: Bones, b: BowlPose) {
+  root.getWorldQuaternion(rootQ);
+  const k = Math.min(Math.max(b.lunge, 0), 1);
+  if (k > 0.001) {
+    bend(bones.thighs[0], RIGHT, 1.05 * k);
+    bend(bones.calves[0], LEFT, 1.15 * k);
+    bend(bones.feet[0], LEFT, -0.1 * k);
+    bend(bones.thighs[1], LEFT, 0.85 * k);
+    bend(bones.calves[1], LEFT, 0.3 * k);
+    bend(bones.feet[1], RIGHT, 0.5 * k);
+    // The free arm out to the side for balance.
+    bend(bones.upperArms[0], FORWARD, 1.0 * k);
+    bend(bones.upperArms[0], LEFT, 0.25 * k);
+    const hips = bones.hips;
+    if (hips?.parent) {
+      hips.getWorldPosition(hipsWorld);
+      hipsWorld.y -= 0.24 * k;
+      hips.parent.worldToLocal(hipsWorld);
+      hips.position.copy(hipsWorld);
+    }
+  }
+  bend(bones.spine, RIGHT, b.lean);
+  // The bowling arm: the swing about the shoulder, then the forearm.
+  if (b.arm >= 0) bend(bones.upperArms[1], RIGHT, b.arm);
+  else bend(bones.upperArms[1], LEFT, -b.arm);
+  bend(bones.forearms[1], RIGHT, b.elbow);
+  // A ball is heavy: the arm stays close to the body as it swings.
+  bend(bones.upperArms[1], FORWARD, 0.12);
+}
+
+/** Writes the right hand's world position (its palm, a little past the wrist) into the pose. */
+export function readBowlHand(bones: Bones, b: BowlPose) {
+  const h = bones.hands[1] ?? bones.forearms[1];
+  if (!h) return;
+  h.getWorldPosition(b.hand);
 }

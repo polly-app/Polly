@@ -12,7 +12,7 @@
 // instance's yaw, so it stays right for every instance, and it gives the canopy the dark interior
 // the real model gets from its own shadows.
 // The impostor shader lights all this with the live sun and sky, so every instance is lit from
-// the right side whatever its yaw, and the result follows the Theme and the sun direction like the
+// the right side whatever its yaw, and the result follows the sun direction like the
 // real model (Requirement 7.5). The bake runs with the real materials' maps and cut-out settings,
 // so the silhouette is the model's own.
 

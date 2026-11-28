@@ -23,6 +23,7 @@ import { seatOwner } from "../../shared/net/games/types";
 import { undoStrokes } from "../../shared/net/games/draw/rules";
 import { extraHandlers, presence, savedName, sendExtra } from "../multiplayer/session";
 import { LocalHost } from "./localHost";
+import { PadRelayLink, relayUsedBefore } from "./padRelay";
 import { onGameFloorNow } from "./stations";
 
 export type Callout = { text: string; at: number; id: number };
@@ -89,13 +90,36 @@ export const me = (): string => (shared() ? (presence.get().selfId ?? "me") : "m
 export const myName = (): string => savedName() || "You";
 
 let local: LocalHost | null = null;
-const host = (): LocalHost => (local ??= new LocalHost((msg) => receive(msg), () => ({ id: "me", name: myName() })));
+const host = (): LocalHost => {
+  if (local) return local;
+  local = new LocalHost((msg) => receive(msg), () => ({ id: "me", name: myName() }));
+  local.sink = { view: (v) => relay?.sendView(v), event: (st, ev) => relay?.sendEvent(st, ev) };
+  return local;
+};
+
+// The solo pad relay: made on the first "Use your phone" (or a join after a phone was used here).
+let relay: PadRelayLink | null = null;
+const padRelay = (): PadRelayLink =>
+  (relay ??= new PadRelayLink({
+    name: myName,
+    onCode: (code, exp) => receive({ t: "g-pad-code", code, exp }),
+    onPads: (n) => local?.setPad(n > 0),
+    onInput: (m) => host().padInput(m),
+    view: () => host().padViewNow(),
+  }));
 
 /** Sends a game message to the room, or to the page's own host when alone. False if it went nowhere. */
 export function sendGame(msg: GameClientMessage): boolean {
   if (shared()) return sendExtra(msg);
+  // Alone, a phone pad pairs through the relay.
+  if (msg.t === "g-pad-code") {
+    padRelay().requestCode();
+    return true;
+  }
   // As in the room: joining needs you on the Game Room floor.
   if (msg.t === "g-join" && !onGameFloorNow()) return false;
+  // A phone used here before can come back as soon as I join a game it plays.
+  if (msg.t === "g-join" && (msg.st === "darts" || msg.st === "bowling") && relayUsedBefore()) padRelay().start();
   return host().handle(msg);
 }
 
@@ -228,6 +252,12 @@ export function wireGames(): void {
   presence.subscribe(() => {
     const now = presence.get().status;
     if (now !== was && (now === "live" || now === "idle" || now === "refused")) {
+      // Shared: the office room pairs pads, so the solo relay goes (before the reset, so the page
+      // host's "no pad" views land in the store being cleared).
+      if (now === "live" && relay) {
+        relay.stop();
+        relay = null;
+      }
       gameStore.reset();
       if (now !== "live") local?.replay();
     }

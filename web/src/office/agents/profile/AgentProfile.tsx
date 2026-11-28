@@ -1,7 +1,7 @@
 // An agent's profile: a full page over its chat, opened from the chat header, a card or right
 // after hiring. The agent's banner across the top with its face on it; sections for what it is,
-// its instructions, memory, apps, schedules, computer and setup. Profile, instructions and computer
-// edit one draft that a single save bar saves; apps, memory and schedules save as they change.
+// its instructions, memory, skills, apps, schedules, computer and setup. Profile, instructions and computer
+// edit one draft that a single save bar saves; apps, memory, skills and schedules save as they change.
 
 import { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
@@ -16,6 +16,10 @@ import { MemoryView, useMemory } from "../../memory/MemoryView";
 import { OFFICE } from "../../memory/types";
 import { AgentSchedules } from "../../schedules/AgentSchedules";
 import { schedulesStore, useSchedules } from "../../schedules/schedulesStore";
+import { SkillsLibrary } from "../../skills/SkillsLibrary";
+import { ShareSheet } from "../../sharing/ShareSheet";
+import { hasSkill } from "../../skills/types";
+import { useSkills } from "../../skills/useSkills";
 import { Banner } from "../banner/Banner";
 import { bannerOf } from "../banner/pattern";
 import { changes, type Draft, draftOf, patchOf } from "./draft";
@@ -26,6 +30,7 @@ const SECTIONS = [
   ["overview", "Overview"],
   ["instructions", "Instructions"],
   ["memory", "Memory"],
+  ["skills", "Skills"],
   ["apps", "Apps"],
   ["schedules", "Schedules"],
   ["computer", "Computer"],
@@ -53,8 +58,10 @@ function AgentProfile({ agentId, section }: { agentId: string; section: string }
   const [showChanges, setShowChanges] = useState(false);
   const [appCount, setAppCount] = useState<number | null>(null);
   const [memoryScope, setMemoryScope] = useState<"agent" | "office">("agent");
+  const [sharing, setSharing] = useState(false);
   const schedules = useSchedules();
   const memory = useMemory(agentId).memory;
+  const { skills } = useSkills();
 
   // A change from elsewhere (an event) resets an untouched draft.
   const dirty = !!(draft && base && changes(base, draft).length > 0);
@@ -81,6 +88,7 @@ function AgentProfile({ agentId, section }: { agentId: string; section: string }
   const names = Object.fromEntries(data.agents.map((a) => [a.id, a.name]));
   const scheduleCount = Object.values(schedules.schedules).filter((r) => r.agentId === agent.id).length;
   const memoryCount = memory?.sections.reduce((n, s) => n + s.entries.length, 0) ?? 0;
+  const skillCount = skills?.filter((s) => hasSkill(s, agent.id)).length ?? 0;
   const banner = draft.banner;
 
   const save = async () => {
@@ -104,6 +112,11 @@ function AgentProfile({ agentId, section }: { agentId: string; section: string }
         <header className="pr-head">
           <Banner className="pr-banner" banner={banner} seed={agent.id} cell={5} />
           <div className="pr-head-tools">
+            {agent.role !== "chief" && (
+              <button type="button" className="pr-glass" tabIndex={-1} onClick={() => setSharing(true)} title={`A link anyone can use to add a copy of ${agent.name} to their Polly`}>
+                Share
+              </button>
+            )}
             <button type="button" className="pr-glass" tabIndex={-1} onClick={() => hubUi.closeProfile()}>
               Back to chat
             </button>
@@ -131,6 +144,7 @@ function AgentProfile({ agentId, section }: { agentId: string; section: string }
               <button key={id} type="button" role="tab" aria-selected={section === id} tabIndex={-1} onClick={() => hubUi.setProfileSection(id)}>
                 {label}
                 {id === "memory" && memoryCount > 0 && <span>{memoryCount}</span>}
+                {id === "skills" && skillCount > 0 && <span>{skillCount}</span>}
                 {id === "schedules" && scheduleCount > 0 && <span>{scheduleCount}</span>}
                 {id === "apps" && (appCount ?? 0) > 0 && <span>{appCount}</span>}
               </button>
@@ -154,6 +168,11 @@ function AgentProfile({ agentId, section }: { agentId: string; section: string }
               {memoryScope === "agent" ? <MemoryView key="agent" scope={agent.id} owner={`${agent.name}'s`} names={names} /> : <MemoryView key="office" scope={OFFICE} owner="the office's" names={names} />}
             </div>
           )}
+          {section === "skills" && (
+            <div className="pr-stack">
+              <SkillsLibrary agentId={agent.id} agentName={agent.name} />
+            </div>
+          )}
           {section === "apps" && <AppsSection agent={agent} template={template} onCount={setAppCount} />}
           {section === "schedules" && (
             <div className="pr-stack">
@@ -164,6 +183,7 @@ function AgentProfile({ agentId, section }: { agentId: string; section: string }
           {section === "setup" && <SetupSection agent={agent} />}
         </main>
 
+        {sharing && <ShareSheet agentId={agent.id} name={agent.name} onClose={() => setSharing(false)} />}
         {changed.length > 0 && (
           <footer className="pr-save" role="status">
             <div className="pr-save-what">

@@ -5,19 +5,17 @@ import { layoutFor } from "../layouts";
 
 describe("furniture kit", () => {
   it("has one geometry per furniture type within its triangle budget", () => {
-    for (const theme of ["default", "halloween"] as const) {
-      const kit = kitFor(theme);
-      for (const type of FURNITURE_TYPES) {
-        const tris = triangleCount(kit.geometries[type]);
-        expect(tris, type).toBeGreaterThan(0);
-        expect(tris, type).toBeLessThanOrEqual(FURNITURE_TRIANGLES[type]);
-      }
+    const kit = kitFor();
+    for (const type of FURNITURE_TYPES) {
+      const tris = triangleCount(kit.geometries[type]);
+      expect(tris, type).toBeGreaterThan(0);
+      expect(tris, type).toBeLessThanOrEqual(FURNITURE_TRIANGLES[type]);
     }
     expect(Object.keys(FURNITURE_SIZE).sort()).toEqual([...FURNITURE_TYPES].sort());
   });
 
   it("stays inside each type's footprint and height", () => {
-    const kit = kitFor("default");
+    const kit = kitFor();
     for (const type of FURNITURE_TYPES) {
       const g = kit.geometries[type];
       g.computeBoundingBox();
@@ -33,11 +31,9 @@ describe("furniture kit", () => {
     }
   });
 
-  it("builds a kit once per theme and gives the same object back", () => {
-    expect(kitFor("default")).toBe(kitFor("default"));
-    expect(kitFor("halloween")).toBe(kitFor("halloween"));
-    expect(kitFor("default")).not.toBe(kitFor("halloween"));
-    expect(kitFor("default").geometries.desk).toBe(kitFor("default").geometries.desk);
+  it("builds the kit once and gives the same object back", () => {
+    expect(kitFor()).toBe(kitFor());
+    expect(kitFor().geometries.desk).toBe(kitFor().geometries.desk);
   });
 
   it("groups placements by type, one group per type, counts adding up", () => {

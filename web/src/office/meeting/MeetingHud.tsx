@@ -6,6 +6,7 @@
 //  - over the dock, at a hall doorway for someone not invited: "Meeting in progress", Ask to join (E)
 //  - a short notice ("All 11 seats are taken…") that clears itself
 //  - over the dock while seated with an agent in, the hold-T hint (AgentVoiceHint.tsx)
+//  - bottom right while in the hall, me: my camera disc and the mic, camera and share buttons (SelfView.tsx)
 
 import { useEffect } from "react";
 import { Face } from "../hub/Face";
@@ -19,6 +20,7 @@ import { meetingStore, useMeeting } from "./meetingStore";
 import { ScreenHud } from "./ScreenHud";
 import { AgentVoiceHint } from "./AgentVoiceHint";
 import { LiveCaptions, NotesCard } from "./NotesCard";
+import { SelfView } from "./SelfView";
 import { useRoster } from "./useRoster";
 import "./meeting.css";
 
@@ -174,6 +176,7 @@ export function MeetingHud() {
       <GatePrompt />
       <ScreenHud />
       <AgentVoiceHint />
+      <SelfView />
       <LiveCaptions />
       <NotesCard />
       <Notice />

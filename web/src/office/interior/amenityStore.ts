@@ -4,7 +4,7 @@
 
 import { useSyncExternalStore } from "react";
 import { AMENITY_KEY, parseAmenity, serializeAmenity } from "./amenity";
-import { browserStorage, type KeyValueStorage } from "./themeStore";
+import { browserStorage, type KeyValueStorage } from "./storage";
 
 export type AmenityStoreDeps = { storage?: KeyValueStorage | null };
 

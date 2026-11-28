@@ -12,6 +12,9 @@ export const SCOOTER = {
   rearRadius: 0.105,
   /** Each wheel collides as a circle of this radius, centred over its axle. */
   bodyRadius: 0.3,
+  /** The share of the suspension's travel the deck and the bar (and the rider on them) rise by;
+   * the wheels take the rest and stay on the ground. */
+  deckLift: 0.6,
 } as const;
 
 export const RIDE = {

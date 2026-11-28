@@ -8,7 +8,8 @@ import { useFrame, useLoader } from "@react-three/fiber";
 import { useEffect, useMemo, useRef } from "react";
 import { BoxGeometry, Color, CylinderGeometry, Euler, type Group, Mesh, MeshStandardMaterial, type Object3D, Quaternion, Vector3 } from "three";
 import { AssetGLTFLoader, optimizedUrl } from "../../characters/loaders";
-import { BAY_SPACING, bayOfMine, DOCK_BAYS, dockBays, dockFrame, mine, type ScooterPose } from "./scooterState";
+import { SCOOTER } from "./rideConstants";
+import { BAY_SPACING, bayOfMine, DOCK_BAYS, dockBays, dockFrame, mine, mineSync, type ScooterPose, type ScooterSync } from "./scooterState";
 
 const URL = optimizedUrl(`${import.meta.env.BASE_URL}models/vehicles/scooter.glb`);
 /** The stand's fold, radians about its hinge: legs swing back up under the deck. */
@@ -87,7 +88,7 @@ export function poseScooter(p: Parts, s: ScooterPose) {
     r.quaternion.multiply(qb);
   }
   // The deck and the stem ride the suspension; the wheels stay on the ground.
-  const lift = s.susp * 0.6;
+  const lift = s.susp * SCOOTER.deckLift;
   if (p.frame) p.frame.position.y = p.frameY + lift;
   if (p.steer) {
     p.steer.position.y = p.steerY + lift;
@@ -103,15 +104,26 @@ export function poseScooter(p: Parts, s: ScooterPose) {
   (p.brake.material as MeshStandardMaterial).emissiveIntensity = 0.25 + s.brake * 3;
 }
 
-/** One scooter following `pose` every frame (or hidden while `hidden()` says so). */
-export function Scooter({ pose, hidden }: { pose: () => ScooterPose | null; hidden?: () => boolean }) {
+/** One scooter following `pose` every frame (or hidden while `hidden()` says so). With `sync`,
+ * whoever moves its rider can also draw it right then (see ScooterSync). */
+export function Scooter({ pose, hidden, sync }: { pose: () => ScooterPose | null; hidden?: () => boolean; sync?: ScooterSync }) {
   const parts = useScooterParts();
-  useFrame(() => {
+  const draw = useRef(() => {});
+  draw.current = () => {
     const p = pose();
     const off = !p || (hidden?.() ?? false);
     parts.root.visible = !off;
     if (p && !off) poseScooter(parts, p);
-  });
+  };
+  useFrame(() => draw.current());
+  useEffect(() => {
+    if (!sync) return;
+    const now = () => draw.current();
+    sync.draw = now;
+    return () => {
+      if (sync.draw === now) sync.draw = null;
+    };
+  }, [sync]);
   return <primitive object={parts.root} />;
 }
 
@@ -186,7 +198,7 @@ export function Scooters() {
       {bays.map((b, i) => (
         <Scooter key={i} pose={() => b} hidden={() => bayOfMine() === i} />
       ))}
-      <Scooter pose={() => (mine.active ? mine.pose : null)} />
+      <Scooter pose={() => (mine.active ? mine.pose : null)} sync={mineSync} />
     </group>
   );
 }

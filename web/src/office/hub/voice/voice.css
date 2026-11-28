@@ -1,0 +1,287 @@
+/* Voice mode: the call card above a composer, the bar in the office, the call line in another
+   chat. Light the tablet's tokens. State in words: no dot, glow, waveform or pulse. */
+
+.vc {
+  display: grid;
+  gap: 6px;
+  padding: 10px 10px 12px 14px;
+  border-radius: var(--pf-r, 12px);
+  background: var(--pf-card);
+  box-shadow: var(--pf-card-shadow);
+  color: var(--pf-ink);
+  font-family: var(--pf-font);
+}
+.vc[data-collapsed] {
+  padding-bottom: 10px;
+}
+.vc-head {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 30px;
+}
+.vc-who {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+  overflow: hidden;
+  font: 600 13px/1.2 var(--pf-font);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.vc-time {
+  font-weight: 500;
+  color: var(--pf-muted);
+  font-variant-numeric: tabular-nums;
+}
+.vc-gap {
+  flex: 1;
+}
+.vc-icon,
+.vc-btn,
+.vc-end {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 30px;
+  border: 0;
+  border-radius: var(--pf-r-sm, 8px);
+  background: transparent;
+  color: var(--pf-muted);
+  font: 500 13px/1 var(--pf-font);
+  cursor: pointer;
+  transition: background 0.12s, color 0.12s;
+}
+.vc-icon {
+  width: 30px;
+}
+.vc-icon:hover,
+.vc-btn:hover {
+  background: var(--pf-card-2);
+  color: var(--pf-ink);
+}
+/* Off says so in its label and tooltip; the icon gets a slash and the ink colour. */
+.vc-icon[data-off] {
+  background: var(--pf-card-2);
+  color: var(--pf-ink);
+}
+.vc-btn {
+  padding: 0 10px;
+  color: var(--pf-ink);
+  background: var(--pf-card-2);
+}
+.vc-end {
+  gap: 6px;
+  margin-left: 4px;
+  padding: 0 8px 0 11px;
+  background: color-mix(in srgb, var(--pf-bad) 9%, var(--pf-card));
+  color: color-mix(in srgb, var(--pf-bad) 82%, var(--pf-ink));
+}
+.vc-end:hover {
+  background: color-mix(in srgb, var(--pf-bad) 15%, var(--pf-card));
+}
+.vc-end .hub-kbd {
+  background: color-mix(in srgb, var(--pf-bad) 12%, var(--pf-card));
+  color: inherit;
+}
+.vc-caption {
+  margin: 2px 0 0;
+  font: 400 14px/1.55 var(--pf-font);
+  color: var(--pf-ink);
+  overflow-wrap: anywhere;
+}
+.vc-caption[style] {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.vc-caption[data-idle] {
+  color: var(--pf-muted);
+}
+.vc-ahead {
+  color: var(--pf-faint);
+}
+.vc-work {
+  margin: 0;
+  font: 500 12px/1.3 var(--pf-font);
+  color: var(--pf-muted);
+  font-variant-numeric: tabular-nums;
+}
+.vc-work[data-bad] {
+  color: color-mix(in srgb, var(--pf-bad) 85%, var(--pf-ink));
+  font-size: 13px;
+}
+
+/* --- In a chat, Home: the card sits right above the composer, the composer's width ------------- */
+.ac-foot > .vc,
+.hub-compose-voice > .vc {
+  margin-bottom: 8px;
+}
+
+/* --- In the office: the bar above the dock ----------------------------------------------------- */
+.vb {
+  position: absolute;
+  left: 50%;
+  bottom: 78px;
+  transform: translateX(-50%);
+  width: min(560px, calc(100% - 32px));
+  z-index: 3;
+  pointer-events: auto;
+}
+.vb .vc {
+  background: rgb(255 255 255 / 0.94);
+  backdrop-filter: blur(20px) saturate(170%);
+  -webkit-backdrop-filter: blur(20px) saturate(170%);
+  box-shadow: 0 0 0 1px var(--pf-line), 0 12px 32px -12px rgb(16 14 30 / 0.35);
+}
+.vb-ask {
+  display: grid;
+  gap: 8px;
+  margin: 2px 0 6px;
+  padding: 10px 12px;
+  border-radius: var(--pf-r-sm, 8px);
+  background: var(--pf-card-2);
+}
+.vb-ask-q {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  font: 500 14px/1.4 var(--pf-font);
+}
+.vb-ask-who {
+  font: 600 12px/1.2 var(--pf-font);
+  color: var(--pf-muted);
+}
+.vb-ask-options {
+  display: grid;
+  gap: 4px;
+}
+.vb-ask-option {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 32px;
+  padding: 0 10px 0 6px;
+  border: 0;
+  border-radius: var(--pf-r-sm, 8px);
+  background: var(--pf-card);
+  box-shadow: var(--pf-btn-shadow);
+  color: var(--pf-ink);
+  font: 500 13px/1.2 var(--pf-font);
+  text-align: left;
+  cursor: pointer;
+}
+.vb-ask-option:hover:not(:disabled) {
+  box-shadow: 0 0 0 1px var(--pf-line-strong), 0 1px 2px rgb(16 14 30 / 0.05);
+}
+.vb-ask-option:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+.vb-ask-hint {
+  margin: 0;
+  font: 500 12px/1.2 var(--pf-font);
+  color: var(--pf-muted);
+}
+
+/* --- Another agent's chat: one slim line at the top -------------------------------------------- */
+.vc-line {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin: 0 0 8px;
+  padding: 6px 8px 6px 12px;
+  border-radius: var(--pf-r-sm, 8px);
+  background: var(--pf-card);
+  box-shadow: var(--pf-btn-shadow);
+  font: 500 13px/1.2 var(--pf-font);
+  color: var(--pf-ink);
+}
+.vc-link {
+  height: 26px;
+  padding: 0 9px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--pf-accent);
+  font: 600 13px/1 var(--pf-font);
+  cursor: pointer;
+}
+.vc-link:hover {
+  background: var(--pf-accent-soft);
+}
+
+/* --- The chat's record of a call --------------------------------------------------------------- */
+.ac-call {
+  display: grid;
+  gap: 6px;
+  margin: 6px 0;
+}
+.ac-call-rule {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font: 500 12px/1.2 var(--pf-font);
+  color: var(--pf-muted);
+}
+.ac-call-rule::before,
+.ac-call-rule::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  /* The tablet hides --pf-line hairlines; kept edges use --hub-edge. */
+  background: var(--hub-edge, var(--pf-line-strong));
+}
+.ac-call-fold {
+  justify-self: center;
+  height: 24px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--pf-muted);
+  font: 500 12px/1 var(--pf-font);
+  cursor: pointer;
+}
+.ac-call-fold:hover {
+  background: var(--pf-card-2);
+  color: var(--pf-ink);
+}
+.ac-call-lines {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 10px 14px;
+  border-radius: var(--pf-r-sm, 8px);
+  background: var(--pf-card-2);
+  list-style: none;
+}
+.ac-call-lines li {
+  display: grid;
+  grid-template-columns: 64px minmax(0, 1fr);
+  gap: 10px;
+  font: 400 13px/1.45 var(--pf-font);
+}
+.ac-call-lines b {
+  font-weight: 600;
+  color: var(--pf-muted);
+}
+.ac-said {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font: 500 11px/1 var(--pf-font);
+  color: var(--pf-muted);
+}
+.ac-voice-answered {
+  margin: 4px 0;
+  font: 500 13px/1.3 var(--pf-font);
+  color: var(--pf-muted);
+}
+.ac-ask-voice {
+  margin: 8px 0 0;
+  font: 500 12px/1.2 var(--pf-font);
+  color: var(--pf-muted);
+}

@@ -7,7 +7,7 @@ plate, the front glass and the screen. The logo, the camera cluster, the front c
 buttons, the connector, the speaker grilles and the antenna lines are dropped or painted over,
 so what is left is a slab with a screen. A simple stand is added, the tablet is laid in
 landscape and leaned back on it, and the materials are renamed `Body`, `Bezel`, `Screen` and
-`Stand` (the office gives them their real look per theme).
+`Stand` (the office gives them their real look).
 
 Result: origin on the desk under the stand, +Y up, the screen facing +Z (the sitter), about
 0.30 m wide, under 5k triangles.

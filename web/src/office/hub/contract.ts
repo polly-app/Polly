@@ -84,9 +84,12 @@ export type HubEvent =
   | { type: "agent.message"; agentId: string; messageId: string; role: "user" | "agent"; text: string; done: boolean; files?: FileRef[] }
   | { type: "agent.activity"; agentId: string; text: string }
   | { type: "approval.requested"; approval: Approval }
-  | { type: "approval.resolved"; approvalId: string; decision: string }
+  /** `by: "voice"` and the option's `label` when the voice answered it (voice mode). */
+  | { type: "approval.resolved"; approvalId: string; decision: string; agentId?: string; by?: string; label?: string }
   /** An agent's memory (`scope` is its id) or the office memory (`office`) changed. */
   | { type: "memory.updated"; scope: string }
+  /** The office's skills changed (made, changed, given, removed). */
+  | { type: "skills.updated" }
   /** A space was made or changed (office/spaces). */
   | { type: "space.updated"; space: SpaceMeta }
   /** What the user saved in a space changed. */

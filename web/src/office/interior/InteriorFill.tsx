@@ -6,8 +6,7 @@
 // stand on a soft contact blob (world/shadows/BlobShadows).
 //
 // Both lights are mounted for the whole session and only their intensity and colour change (0
-// outdoors), so the light count never changes and no material recompiles when the player walks in
-// or the theme changes.
+// outdoors), so the light count never changes and no material recompiles when the player walks in.
 
 import { useFrame, useThree } from "@react-three/fiber";
 import { useRef } from "react";
@@ -15,14 +14,11 @@ import { type AmbientLight, Color, type DirectionalLight, type HemisphereLight }
 import { CAMERA_BLEND_TIME } from "./dimensions";
 import { interiorSession } from "./interiorStore";
 import { paletteFor } from "./palette";
-import type { Theme } from "./themes";
-import { useTheme } from "./themeStore";
+import { roomMood } from "./seasons/mood";
 
-/** Intensities inside, per theme: the Halloween office is dim and lit warm. */
-const LEVELS: Record<Theme, { ambient: number; key: number }> = {
-  default: { ambient: 0.24, key: 0.7 },
-  halloween: { ambient: 0.08, key: 0.3 },
-};
+/** Intensities inside. */
+const AMBIENT = 0.24;
+const KEY = 0.7;
 /** Direction the key light comes from (it is a directional light, so only the direction matters). */
 const KEY_FROM: [number, number, number] = [6, 20, 9];
 /**
@@ -30,14 +26,12 @@ const KEY_FROM: [number, number, number] = [6, 20, 9];
  * facing down (the ceiling looked olive). While inside, its ground colour eases to the warm
  * bounce of a lit office floor; only the colour changes, so no shader recompiles.
  */
-const INDOOR_GROUND: Record<Theme, Color> = { default: new Color("#d9cfc2"), halloween: new Color("#3a2c3e") };
+const INDOOR_GROUND = new Color("#d9cfc2");
 
 export function InteriorFill() {
   const scene = useThree((s) => s.scene);
   const hemi = useRef<{ light: HemisphereLight; outdoor: Color; k: number } | null>(null);
-  const theme = useTheme();
-  const { ambient: AMBIENT, key: KEY } = LEVELS[theme];
-  const palette = paletteFor(theme);
+  const palette = paletteFor();
   const ambient = useRef<AmbientLight>(null);
   const key = useRef<DirectionalLight>(null);
   useFrame((_, dt) => {
@@ -45,7 +39,7 @@ export function InteriorFill() {
     const k = Math.min(dt, 0.1) / CAMERA_BLEND_TIME;
     const ramp = (l: AmbientLight | DirectionalLight | null, full: number) => {
       if (!l) return;
-      const target = interiorSession.active ? full : 0;
+      const target = interiorSession.active ? full * roomMood.fill : 0;
       const step = full * k;
       l.intensity = l.intensity < target ? Math.min(l.intensity + step, target) : Math.max(l.intensity - step, target);
     };
@@ -65,7 +59,7 @@ export function InteriorFill() {
       const next = h.k < target ? Math.min(h.k + k, target) : Math.max(h.k - k, target);
       if (next !== h.k || next > 0) {
         h.k = next;
-        h.light.groundColor.copy(h.outdoor).lerp(INDOOR_GROUND[theme], next);
+        h.light.groundColor.copy(h.outdoor).lerp(INDOOR_GROUND, next);
       }
     }
   });

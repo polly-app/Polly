@@ -12,8 +12,10 @@ fact (from the Mac app) --> parse (rules) --> gate (local) --> model (text, no t
   cards, 2 minutes between cards of one kind, 6 an hour, the user is not typing, sharing or
   recording does not look likely (a conferencing app in front, a Meet tab, the mic open in another
   process). Only then the model is asked, and the gate runs again when it answers.
-- **Model.** One text-only call with no tools at all (`Request.tools` is always empty and the real
-  call passes no `tools`). The screen text goes inside `<untrusted_screen_text>`. It must answer
+- **Model.** One answer from Polly's scout, a hidden agent on the user's harness with no tools
+  at all and a fresh conversation each time (`brain.Brain.ask_scout`; `Request.tools` is always
+  empty). At most one ask every `SCOUT_GAP` seconds, so suggestions use little of the harness's
+  quota. The screen text goes inside `<untrusted_screen_text>`. It must answer
   `none` often; `none` is remembered so the same text is not sent twice.
 - **Cards.** To-do (Accept, Ignore), Draft reply (Apply, Copy, Ignore), Summarise (Copy, Ignore).
   Every card has "Don't show these". Two Ignores of one kind in a row mute it for a day.
@@ -115,32 +117,18 @@ def build_request(kind: str, item: Item, model: str) -> Request:
     return Request(model=model, system=SYSTEM, prompt=prompt, kind=kind, text=item.text)
 
 
-async def gemini_source(req: Request) -> str:
-    """The real call. No `tools`, no tool config, no code execution, no search: text in, JSON out."""
-    from google import genai
-    from google.genai import types
+# The fewest seconds between two asks of the scout (each is a run on the user's harness).
+SCOUT_GAP = 180.0
 
-    from ..chief import settings_store
 
-    voice = settings_store.voice_settings()
-    if not voice.ready:
-        raise RuntimeError(settings_store.not_ready_message())
-    if voice.provider == "vertex":
-        client = genai.Client(enterprise=True, project=voice.project, location=voice.location)
-    else:
-        client = genai.Client(api_key=settings_store.api_key()[0])
-    got = await client.aio.models.generate_content(
-        model=req.model,
-        contents=req.prompt,
-        config=types.GenerateContentConfig(
-            system_instruction=req.system,
-            temperature=0.2,
-            max_output_tokens=900,
-            response_mime_type="application/json",
-            thinking_config=types.ThinkingConfig(thinking_level="LOW"),
-        ),
-    )
-    return got.text or ""
+async def brain_source(req: Request) -> str:
+    """The real call: Polly's scout on the user's harness, text in, JSON out, no tools."""
+    from . import brain
+
+    current = brain.current
+    if current is None:
+        return ""
+    return await current.ask_scout(f"{req.system}\n\n{req.prompt}")
 
 
 _SENTENCE = re.compile(r"(?<=[.!?])\s+|\n+")
@@ -425,6 +413,8 @@ class Suggestions:
         self._svc = svc
         self.clock = clock
         self.source = source
+        # When the scout was last asked (see `SCOUT_GAP`).
+        self.last_scout = -SCOUT_GAP
         self.gate = Gate()
         self.seen: dict[str, float] = {}
         self.busy = False
@@ -507,17 +497,19 @@ class Suggestions:
             return self.source
         if getattr(self.svc, "fake", False):
             return fake_source
-        from ..chief import settings_store
+        from . import brain
 
-        return gemini_source if settings_store.voice_settings().ready else None
+        return brain_source if brain.current is not None else None
 
     async def _ask_model(self, fact: Fact, kc: KindConfig, item: Item, now: float, seen_key: str) -> str:
         source = self._source()
         if source is None:
-            return "no-key"
-        from ..config import load_settings
-
-        req = build_request(kc.kind, item, load_settings().companion_suggest_model)
+            return "no-brain"
+        if source is brain_source and now - self.last_scout < SCOUT_GAP:
+            return "cap"
+        if source is brain_source:
+            self.last_scout = now
+        req = build_request(kc.kind, item, "harness")
         self.busy = True
         try:
             raw = await source(req)

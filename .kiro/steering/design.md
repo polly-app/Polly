@@ -149,7 +149,7 @@ Polly is a serious work app that happens to be a 3D world. The 2D UI (tablet, pa
 
 ## Themes
 
-- `default` is the one to design for. A `data-theme="halloween"` night style exists, but Halloween is on hold. Keep it from breaking; do not polish it unless asked.
+- There is one theme: the light default. No `data-theme` variants and no dark styles.
 
 ## How to explore new looks
 

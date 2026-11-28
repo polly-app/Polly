@@ -15,7 +15,6 @@
 import { brand } from "../../shared/brand";
 import type { AgentState } from "../hub/contract";
 import type { Dashboard } from "./dashboardModel";
-import type { Theme } from "./themes";
 
 export const SCREEN_WIDTH = 2048;
 export const SCREEN_HEIGHT = 1024;
@@ -41,43 +40,23 @@ export type DashLook = {
   shadow: string;
 };
 
-export const DASH_LOOK: Record<Theme, DashLook> = {
-  default: {
-    page: "#eef0f4",
-    card: "#ffffff",
-    ink: "#16151d",
-    muted: "#6f6c7b",
-    faint: "#a3a0ad",
-    line: "#eceaf0",
-    headRow: "#f6f6f9",
-    purple: brand.purple,
-    blue: "#2f9bff",
-    amber: "#f5a524",
-    green: "#18b26b",
-    red: "#e5484d",
-    slate: "#8b8a99",
-    track: "#ebe9f5",
-    tile: "#eeecf6",
-    shadow: "rgba(16, 14, 30, 0.08)",
-  },
-  halloween: {
-    page: "#120f24",
-    card: "#1f1a3a",
-    ink: "#f6f2ff",
-    muted: "#a49cc8",
-    faint: "#7d75a6",
-    line: "#2d2752",
-    headRow: "#26204a",
-    purple: "#a48bff",
-    blue: "#5ab0ff",
-    amber: "#ff8a1f",
-    green: "#3ddc97",
-    red: "#ff6b6b",
-    slate: "#8a83b0",
-    track: "#2d2752",
-    tile: "#2d2752",
-    shadow: "rgba(0, 0, 0, 0.35)",
-  },
+export const DASH_LOOK: DashLook = {
+  page: "#eef0f4",
+  card: "#ffffff",
+  ink: "#16151d",
+  muted: "#6f6c7b",
+  faint: "#a3a0ad",
+  line: "#eceaf0",
+  headRow: "#f6f6f9",
+  purple: brand.purple,
+  blue: "#2f9bff",
+  amber: "#f5a524",
+  green: "#18b26b",
+  red: "#e5484d",
+  slate: "#8b8a99",
+  track: "#ebe9f5",
+  tile: "#eeecf6",
+  shadow: "rgba(16, 14, 30, 0.08)",
 };
 
 /** A face to draw for an agent id (its portrait, decoded), or none yet. */

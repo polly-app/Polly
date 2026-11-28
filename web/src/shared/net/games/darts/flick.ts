@@ -10,11 +10,14 @@ export type Throw = { power: number; wobble: number };
 
 /** Degrees of tilt for 0.2 m of aim. */
 export const TILT_RANGE = 20;
-/** The forward acceleration (m/s^2) a flick must pass, and the window it must rise in. */
-export const FLICK_MIN = 12;
+/**
+ * The forward acceleration (m/s^2) a flick must pass, and the window it must rise in. A firm wrist
+ * flick on a phone peaks around 20 to 35 m/s^2; a clean throw (power 0.62) is about 26.
+ */
+export const FLICK_MIN = 10;
 export const FLICK_WINDOW_MS = 250;
 /** Forward peak that gives full power. */
-export const FLICK_MAX = 40;
+export const FLICK_MAX = 36;
 
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 

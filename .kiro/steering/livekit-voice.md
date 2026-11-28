@@ -137,7 +137,6 @@ Other facts found on the way:
 
 - Three real people, and hearing by ear.
 - The Mac app's WKWebView with a real mic, a real camera, and a published share through the macOS picker.
-- The HUD pill and boardroom sign in the Halloween theme.
 
 ## Do not
 

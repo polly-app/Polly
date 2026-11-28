@@ -27,6 +27,15 @@ enum WebSurfaces {
         // predictions over them (they float over the chat composer and the search fields).
         config.writingToolsBehavior = .none
         config.allowsInlinePredictions = false
+        if transparent {
+            // The companion overlay speaks (Polly's voice) without any click in its page: it is a
+            // non-activating panel that never gets a user gesture, so playback must not wait for one.
+            config.mediaTypesRequiringUserActionForPlayback = []
+            // Idle, the companion's panel sits behind the hardware notch, which macOS counts as
+            // hidden: WebKit would then stop its timers and frames and the page could not wake up
+            // when a key is pressed. An overlay always runs as if in front.
+            config.preferences.inactiveSchedulingPolicy = .none
+        }
         config.setURLSchemeHandler(PollySchemeHandler(), forURLScheme: PollySchemeHandler.scheme)
         let coordinator = Coordinator(page: page, onMessage: onMessage, onLoadState: onLoadState)
         config.userContentController.add(coordinator, name: "polly")
@@ -40,6 +49,9 @@ enum WebSurfaces {
         if transparent {
             // No public API for a fully transparent WKWebView on macOS.
             webView.setValue(false, forKey: "drawsBackground")
+            // An overlay panel is never key, so every click on it is a "first mouse": take it, or
+            // its buttons (Allow, Stop, Next, a suggestion's Apply) would swallow the click.
+            webView.takesFirstMouse = true
         }
         // Keep the coordinator alive as long as the web view.
         objc_setAssociatedObject(webView, &Coordinator.key, coordinator, .OBJC_ASSOCIATION_RETAIN)
@@ -175,6 +187,13 @@ enum WebSurfaces {
 /// asks for 80 to 120 Hz, preferring 120. It does no work per frame: it only states the rate.
 /// No private WebKit preference is used (Requirement 4.3).
 final class SurfaceWebView: WKWebView {
+    /// Overlay surfaces act on the first click even though their window is never key.
+    var takesFirstMouse = false
+
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool {
+        takesFirstMouse || super.acceptsFirstMouse(for: event)
+    }
+
     /// Set by the owner while the surface is shown and animating (the office scene).
     var wantsHighFrameRate = false {
         didSet { updateDisplayLink() }

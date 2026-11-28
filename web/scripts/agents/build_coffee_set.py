@@ -6,7 +6,7 @@ What stands on the coffee point's credenza: a compact espresso machine (a steel 
 front panel, a group head and portafilter, a drip tray, a steam wand), a grinder with its bean
 hopper beside it, and an oak tray with four white cups and a milk jug. Nothing branded.
 
-Parts by material, which the office replaces per theme (interior/modelKit.ts): `Steel`, `Dark`,
+Parts by material, which the office replaces (interior/modelKit.ts): `Steel`, `Dark`,
 `Ceramic`, `Wood` and `Glass` (the hopper).
 
 Result: origin under the middle of the set on the credenza top, +Y up, the machine's front toward

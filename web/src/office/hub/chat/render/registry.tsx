@@ -5,6 +5,7 @@
 import type { ReactToolCallRenderer } from "@copilotkit/react-core/v2/headless";
 import type { Activity, Card } from "../../../agents/types";
 import { CallCard } from "../../../calls/CallCard";
+import { SkillCard } from "../../../skills/SkillCard";
 import { TeamProposalCard } from "../../../teams/TeamProposalCard";
 import { ChartCard, ChoiceCard, FormCard, TableCard } from "./cards";
 import { CommandBody, EditBody, LookBody, PlainBody } from "./steps";
@@ -35,6 +36,7 @@ export const RENDERERS: ReactToolCallRenderer<Activity>[] = [
   card("form", FormCard),
   card("team_proposal", TeamProposalCard),
   card("call", CallCard),
+  card("skill", SkillCard),
   // Thoughts and every other step: the step's own text.
   step("*", PlainBody),
 ];
