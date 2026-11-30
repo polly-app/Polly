@@ -24,6 +24,6 @@
   - [x] 5.3 Click zooms into the chat; Esc zooms back; reduced motion cross-fades
   - [x] 5.4 Try `keyboard_mouse.max` and report (a 3ds Max scene: Blender cannot read it and there is no 3ds Max here, so it is left out)
 - [x] 6. Hire and fire
-  - [x] 6.1 Staff panel: list, hire form, fire
+  - [x] 6.1 (Removed: replaced by the tablet's People tab, Marketplace hiring and "Let go" on the profile) Staff panel: list, hire form, fire
   - [x] 6.2 Staff and conversations survive a restart
 - [x] 7. Check both themes, a plain browser with no backend, and the whole path with the backend

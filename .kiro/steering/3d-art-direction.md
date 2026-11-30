@@ -1,5 +1,6 @@
 ---
-inclusion: manual
+inclusion: fileMatch
+fileMatchPattern: ["web/src/office/world/**", "web/src/office/interior/**", "web/src/office/characters/**", "web/src/office/heli/**", "web/src/office/departments/world/**", "web/src/office/departments/interior/**", "web/scripts/**"]
 ---
 
 # 3D world: quality bar and art direction

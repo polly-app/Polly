@@ -1,5 +1,7 @@
-// The office owner's key (spec in @polly/net protocol.ts, "office owner"): made by the Worker,
+// The office owner's key (spec in @polly/net protocol.ts, "office owner"): made by the server,
 // handed once to whoever made the office, and kept by the room only as its SHA-256.
+
+import { createHash } from "node:crypto";
 
 const hex = (b: ArrayBuffer | Uint8Array): string => {
   let s = "";
@@ -10,8 +12,9 @@ const hex = (b: ArrayBuffer | Uint8Array): string => {
 /** 16 random bytes as 32 hex characters (matches `OWNER_KEY`). */
 export const makeOwnerKey = (): string => hex(crypto.getRandomValues(new Uint8Array(16)));
 
+/** Synchronous underneath, so a room's run never waits on the thread pool. */
 export async function sha256Hex(text: string): Promise<string> {
-  return hex(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text)));
+  return createHash("sha256").update(text, "utf8").digest("hex");
 }
 
 /** Equal hex strings, compared without an early exit. */

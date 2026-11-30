@@ -13,7 +13,7 @@ The feature covers four areas, delivered as four phases. Each phase is shippable
 
 `OfficeScene.tsx` is shared between phases 1, 2 and 3; each phase edits it in one designated task. Phase 3 also moves collider builds in `world/colliders.ts` off the hot path (Requirement 19). The tasks are grouped by file area (`perf/`; `world/`; `characters/` with `scripts/`; `interior/` with `explore/`) so that the groups can be built in parallel without editing the same files.
 
-**Boundaries with other specs.** `character-explore-and-ui-revamp` owns Explore_Mode, the Movement_Controller and the Follow_Camera. `hq-interior-lobby-lift-floors` owns the Interior, the Lift, the Ride timeline (`RIDE` in `interior/ride.ts`) and `detailCull`. `hq-ceo-office-dollhouse-amenity` owns the Dollhouse and the Theme store. This feature changes how those parts render, load, collide and move. It does not change their rules (which floors exist, the Ride_Duration of 3.0 s, the mode toggle, the bridge messages, the Floor_Layout placements).
+**Boundaries with other specs.** `character-explore-and-ui-revamp` owns Explore_Mode, the Movement_Controller and the Follow_Camera. `hq-interior-lobby-lift-floors` owns the Interior, the Lift, the Ride timeline (`RIDE` in `interior/ride.ts`) and `detailCull`. `hq-ceo-office-dollhouse-amenity` owns the Dollhouse and the Theme store (Removed: `interior/themeStore.ts` and `interior/themes.ts` were deleted; seasons now dress the CEO office only, in `interior/seasons/`). This feature changes how those parts render, load, collide and move. It does not change their rules (which floors exist, the Ride_Duration of 3.0 s, the mode toggle, the bridge messages, the Floor_Layout placements).
 
 **Decisions taken in the clarify phase:**
 
@@ -23,7 +23,7 @@ The feature covers four areas, delivered as four phases. Each phase is shippable
 - LOD levels are generated automatically with meshoptimizer simplification. The far level is a billboard impostor.
 - The shared Perf_Overlay and Benchmark_Runner live in `web/src/office/perf/`.
 - Tests are TypeScript with vitest and fast-check. `pnpm test` runs `vitest --run`.
-- Every new visual works in both Themes and degrades without errors in a Plain_Browser. Colors come from Brand_Tokens only; no brand hex is hard-coded.
+- (Removed: the Theme store, `interior/themeStore.ts` and `interior/themes.ts` were deleted; seasons now dress the CEO office only, in `interior/seasons/`.) Every new visual works in both Themes and degrades without errors in a Plain_Browser. Colors come from Brand_Tokens only; no brand hex is hard-coded.
 - Release_App measurements load `polly://app/office.html` and cannot depend on the backend, because Release builds do not bundle Python.
 
 **Values to confirm against the code in design.** The following were not read while these requirements were written, so design SHALL confirm them: how the Perf_Overlay is enabled inside the Release_App (a URL parameter needs `PollySchemeHandler` and `WebSurfaces` to pass a query string; a key chord or a launch argument are alternatives); whether the Theme store in `interior/themeStore.ts` also restyles the outdoor world; which library `world/colliders.ts` uses for BVHs and where it builds them; how `characters/Character.tsx` positions its `<Html>` labels; and how `interior/Interior.tsx` mounts and unmounts floors today. `interior/ride.ts` `rideAdvance` already holds a Ride at 2.5 s while the destination is not ready; this feature widens what "ready" means rather than adding a second gate.
@@ -49,7 +49,7 @@ The "before" column holds the baseline measured on 2026-11-15 at `localhost:5173
 | Shader programs compiled after Loading_State | Benchmark_Path | ~100, on first use | 0 | |
 | Longest frame | Walk-in | 320 ms + 160 ms long tasks, then ~2 s at 15–20 fps | ≤ 50 ms | |
 | Longest frame | First Ride to an unvisited floor | 1.25 s freeze at door open | ≤ 50 ms | |
-| Longest frame | Theme_Switch | Not measured | ≤ 50 ms | |
+| Longest frame | (Removed: no Theme_Switch exists) Theme_Switch | Not measured | ≤ 50 ms | |
 | Blocked square around a plant | Interior collision | 1.36 m × 1.36 m | Visual bounds + Body_Radius | |
 
 ## Glossary
@@ -90,7 +90,7 @@ The "before" column holds the baseline measured on 2026-11-15 at `localhost:5173
 - **Shadow_System**: The outdoor sun light and the shadow maps it uses.
 - **Shadow_Cascade**: The single shadow map fitted to the area around the player and camera, re-positioned as they move.
 - **Static_Shadow_Map**: The shadow map that holds the shadows of static island geometry (terrain, buildings, Vegetation) across the whole island.
-- **Scene_Change**: An event that changes static shadows: a Theme_Switch, a change of static geometry, a change of sun direction, or Interior_Active becoming false.
+- **Scene_Change**: An event that changes static shadows: a change of static geometry, a change of sun direction, or Interior_Active becoming false.
 - **Dynamic_Caster**: An object that casts into the Shadow_Cascade: any object whose bounds intersect the Shadow_Cascade volume.
 - **Blob_Shadow**: A soft, flat contact shadow drawn under a character on the ground.
 - **Shadow_Texel_Size**: The width in metres of one shadow-map texel on the ground.
@@ -122,8 +122,8 @@ The "before" column holds the baseline measured on 2026-11-15 at `localhost:5173
 - **Ride**: The timed sequence in `interior/ride.ts` that moves the Player_Character between floors.
 - **Ride_Camera**: The Follow_Camera settings used during a Ride (`RIDE_CAM` in `interior/dimensions.ts`) and the blend into and out of them.
 - **Active_Floors**: The floors that exist, as defined by `hq-interior-lobby-lift-floors`.
-- **Theme**: `"default"` or `"halloween"`, from `interior/themes.ts`.
-- **Theme_Switch**: A change of Theme through the Theme store in `interior/themeStore.ts`.
+- **Theme**: (Removed: the Theme store, `interior/themeStore.ts` and `interior/themes.ts` were deleted; seasons now dress the CEO office only, in `interior/seasons/`.) `"default"` or `"halloween"`, from `interior/themes.ts`.
+- **Theme_Switch**: (Removed: there is no Theme store.) A change of Theme through the Theme store in `interior/themeStore.ts`.
 - **Brand_Tokens**: `Brand` in `Brand.swift`, `--polly-*` in `web/src/shared/base.css`, and `brand` in `web/src/shared/brand.ts`.
 
 ## Requirements
@@ -150,7 +150,7 @@ The "before" column holds the baseline measured on 2026-11-15 at `localhost:5173
 #### Acceptance Criteria
 
 1. THE Benchmark_Path SHALL consist of these segments in order: an outdoor segment of at least 10 s, a walk-in through the HQ Entrance, and one Ride from the Lobby to each Active_Floor that has not been visited in the run.
-2. WHEN the Benchmark_Runner is started twice with the same seed, Theme and window size, THE Benchmark_Runner SHALL drive the Player_Character and camera through the same positions at the same Benchmark_Path times in both runs.
+2. WHEN the Benchmark_Runner is started twice with the same seed and window size, THE Benchmark_Runner SHALL drive the Player_Character and camera through the same positions at the same Benchmark_Path times in both runs.
 3. WHEN a Benchmark_Runner run ends, THE Benchmark_Runner SHALL produce a Benchmark_Report that lists, for each segment, the average frames per second, Frame_P95, the longest Frame_Time, the count of Long_Frames, the peak draw calls, the peak triangles, the texture count, the Texture_Memory_Estimate, and the shader program count at the start and at the end of the segment.
 4. WHEN a Benchmark_Report is produced, THE Perf_Overlay SHALL show the Benchmark_Report as a table and SHALL offer the Benchmark_Report as JSON text that the developer can copy.
 5. THE Benchmark_Runner SHALL run in the Release_App, on the Dev_Server and in a Plain_Browser without a backend connection.
@@ -164,7 +164,7 @@ The "before" column holds the baseline measured on 2026-11-15 at `localhost:5173
 #### Acceptance Criteria
 
 1. WHEN phase 1 is complete, THE developer SHALL record the Benchmark_Report of the Release_App and of the Dev_Server, at full window size on the Reference_Mac, in the "before" rows marked "not measured" of the Measurements table.
-2. WHEN a phase is complete, THE developer SHALL run the Benchmark_Runner in the Release_App on the Reference_Mac in both Themes and record the results in the "after" column of the Measurements table.
+2. WHEN a phase is complete, THE developer SHALL run the Benchmark_Runner in the Release_App on the Reference_Mac and record the results in the "after" column of the Measurements table.
 3. WHEN a phase is complete, THE developer SHALL capture side-by-side screenshots, before and after the phase, from at least 5 fixed viewpoints of the Benchmark_Path that include outdoor Vegetation, a character in the Near_Zone, a shadow next to the player, and an Office_Floor.
 4. IF a recorded metric of a completed phase is worse than the same metric before the phase, THEN THE developer SHALL record the regression and its cause next to the metric.
 
@@ -189,7 +189,7 @@ The "before" column holds the baseline measured on 2026-11-15 at `localhost:5173
 1. WHILE the Release_App runs the Office_Scene at full window size on the Reference_Mac with the Player_Character outdoors, THE Office_Scene SHALL keep Frame_P95 at or below the Frame_Budget over each Benchmark_Path outdoor segment.
 2. WHILE the Release_App runs the Office_Scene at full window size on the Reference_Mac with Interior_Active true, THE Office_Scene SHALL keep Frame_P95 at or below the Frame_Budget over each Benchmark_Path interior segment.
 3. WHILE the Player_Character is outdoors, THE Office_Scene SHALL render at most 1.5 million triangles and at most 150 draw calls per frame, counted across all render passes.
-4. WHEN the Loading_State has ended, THE Office_Scene SHALL produce zero Long_Frames during a walk-in, during any Ride, and during a Theme_Switch.
+4. WHEN the Loading_State has ended, THE Office_Scene SHALL produce zero Long_Frames during a walk-in and during any Ride. (Removed: the Theme_Switch case; there is no Theme_Switch.)
 
 ### Requirement 6: Vegetation and city detail culling
 
@@ -214,8 +214,8 @@ The "before" column holds the baseline measured on 2026-11-15 at `localhost:5173
 2. WHILE a Cull_Unit lies outside the Near_Zone, THE Office_Scene SHALL draw the Cull_Unit at LOD1 or LOD2, chosen by distance from the camera.
 3. WHEN a Cull_Unit makes an LOD_Transition, THE Office_Scene SHALL blend the two LOD_Levels by dithered crossfade over a distance band of at least 2 m.
 4. WHILE the camera distance to a Cull_Unit stays within 1 m of an LOD boundary, THE Office_Scene SHALL keep the Cull_Unit at the LOD_Level that the Cull_Unit had when the camera entered that 1 m band (hysteresis).
-5. THE Impostor of each model SHALL match the model's silhouette and average color under the current Theme and sun direction.
-6. WHEN a Theme_Switch completes, THE Office_Scene SHALL show Impostors that match the new Theme.
+5. THE Impostor of each model SHALL match the model's silhouette and average color under the sun direction.
+6. (Removed: the Theme store, `interior/themeStore.ts` and `interior/themes.ts` were deleted; seasons now dress the CEO office only, in `interior/seasons/`.) WHEN a Theme_Switch completes, THE Office_Scene SHALL show Impostors that match the new Theme.
 
 ### Requirement 8: Rendering while inside the HQ
 
@@ -286,9 +286,9 @@ The "before" column holds the baseline measured on 2026-11-15 at `localhost:5173
 #### Acceptance Criteria
 
 1. WHILE a character stands outside the Shadow_Cascade, THE Character_Renderer SHALL draw a Blob_Shadow under the character instead of a real-time shadow.
-2. WHEN a character crosses the Shadow_Cascade border, THE Character_Renderer SHALL crossfade between the Blob_Shadow and the real-time shadow over at least 0.3 s.
+2. (Not built: the real-time shadow side. The real-time shadow is not faded; only the Blob_Shadow fades in and out, over 0.4 s.) WHEN a character crosses the Shadow_Cascade border, THE Character_Renderer SHALL crossfade between the Blob_Shadow and the real-time shadow over at least 0.3 s.
 3. THE Blob_Shadow SHALL follow the ground height under the character within 0.02 m.
-4. THE Blob_Shadow SHALL use Brand_Token-derived or neutral shadow colors that read in both Themes.
+4. THE Blob_Shadow SHALL use Brand_Token-derived or neutral shadow colors.
 
 ### Requirement 14: Adaptive resolution
 
@@ -297,8 +297,8 @@ The "before" column holds the baseline measured on 2026-11-15 at `localhost:5173
 #### Acceptance Criteria
 
 1. WHEN the Office_Scene starts, THE Adaptive_DPR SHALL set the device pixel ratio to Max_DPR.
-2. WHEN Frame_P95 over a 1 s window exceeds the Frame_Budget in 2 consecutive windows, THE Adaptive_DPR SHALL lower the device pixel ratio by 0.25, to no lower than 1.0.
-3. WHEN Frame_P95 over a 1 s window stays below 75 percent of the Frame_Budget in 3 consecutive windows, THE Adaptive_DPR SHALL raise the device pixel ratio by 0.25, to no higher than Max_DPR.
+2. WHEN Frame_P95 over a 1 s window exceeds 1.2 times the Frame_Budget in 2 consecutive windows, THE Adaptive_DPR SHALL lower the device pixel ratio by 0.25, to no lower than 1.0.
+3. WHEN Frame_P95 over a 1 s window stays at or below 1.1 times the Frame_Budget in 3 consecutive windows, THE Adaptive_DPR SHALL raise the device pixel ratio by 0.25, to no higher than Max_DPR. After a lowering, the lowered ratio is a ceiling for a back-off of 30 s that doubles up to 5 min.
 4. WHEN the Adaptive_DPR has changed the device pixel ratio, THE Adaptive_DPR SHALL keep the new ratio for at least 2 s before the next change.
 5. WHILE the Benchmark_Runner is running, THE Adaptive_DPR SHALL record every device pixel ratio change in the Benchmark_Report.
 6. THE Adaptive_DPR decision logic SHALL be a pure function of the Frame_Time history and the current ratio, so that fast-check property tests can check that a steady Frame_Time produces no more than one ratio change in each direction.
@@ -340,9 +340,9 @@ The "before" column holds the baseline measured on 2026-11-15 at `localhost:5173
 
 #### Acceptance Criteria
 
-1. WHILE the Loading_State is shown, THE Office_Scene SHALL load and Warmup every model, texture and material that the Benchmark_Path uses in the current Theme.
+1. WHILE the Loading_State is shown, THE Office_Scene SHALL load and Warmup every model, texture and material that the Benchmark_Path uses.
 2. WHEN the Loading_State ends, THE Office_Scene SHALL compile zero additional shader programs during the Benchmark_Path.
-3. WHEN a Theme_Switch is requested, THE Office_Scene SHALL Warmup the materials of the new Theme before the frame that first shows the new Theme.
+3. (Removed: the Theme store, `interior/themeStore.ts` and `interior/themes.ts` were deleted; seasons now dress the CEO office only, in `interior/seasons/`.) WHEN a Theme_Switch is requested, THE Office_Scene SHALL Warmup the materials of the new Theme before the frame that first shows the new Theme.
 4. WHILE a Warmup runs after the Loading_State has ended, THE Office_Scene SHALL split the Warmup work so that no frame becomes a Long_Frame.
 5. WHEN the Loading_State ends, THE Office_Scene SHALL keep the existing Loading_State behavior and SHALL extend the Loading_State duration by at most 1.5 s on the Reference_Mac compared with the phase 1 Release_App baseline.
 
@@ -357,7 +357,7 @@ The "before" column holds the baseline measured on 2026-11-15 at `localhost:5173
 3. WHEN a Floor_Entry is selected, THE Office_Scene SHALL start building and warming the destination floor in the same frame.
 4. WHILE a Ride is in progress, THE Office_Scene SHALL produce zero Long_Frames.
 5. IF Destination_Ready is false at 2.5 s into a Ride, THEN THE Lift SHALL keep the Lift_Doors closed until Destination_Ready becomes true, using the existing hold in `rideAdvance`.
-6. WHEN the Floor_Cache would hold more floors than the limit that design sets from the Texture_Memory_Estimate, THE Floor_Cache SHALL release the least recently visited floor other than the Current_Floor and the Lobby.
+6. WHEN the Floor_Cache would hold more floors than the limit that design sets from the Texture_Memory_Estimate, THE Floor_Cache SHALL release the least recently visited floor other than the Current_Floor, the Lobby and the Ride's destination.
 
 ### Requirement 19: Collider builds off the hot path
 
@@ -442,7 +442,7 @@ The "before" column holds the baseline measured on 2026-11-15 at `localhost:5173
 
 #### Acceptance Criteria
 
-1. THE Office_Scene SHALL render every visual of this feature (LOD_Levels, Impostors, Shadow_Cascade, Static_Shadow_Map, Blob_Shadows, Character_Labels and the Perf_Overlay) in both Themes.
+1. (Removed: the Theme store, `interior/themeStore.ts` and `interior/themes.ts` were deleted; seasons now dress the CEO office only, in `interior/seasons/`.) THE Office_Scene SHALL render every visual of this feature (LOD_Levels, Impostors, Shadow_Cascade, Static_Shadow_Map, Blob_Shadows, Character_Labels and the Perf_Overlay) in both Themes.
 2. WHEN the Office_Scene runs in a Plain_Browser, THE Office_Scene SHALL render the scene, the Perf_Overlay and the Benchmark_Runner without errors.
 3. THE code of this feature SHALL take every brand color from Brand_Tokens and SHALL contain no hard-coded brand hex value.
 4. WHEN `pnpm typecheck`, `pnpm test` and `make web-build` run after each phase, THE web project SHALL finish each command with exit code 0.

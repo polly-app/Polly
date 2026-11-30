@@ -1,13 +1,14 @@
 // A small WebSocket test client for any `{ t }` JSON protocol (office or match sockets).
 
-import { SELF } from "cloudflare:test";
+import { SELF } from "./harness";
+import type { TestSocket } from "./harness";
 
 export const ORIGIN = "https://polly.test";
 
 type Msg = { t: string } & Record<string, unknown>;
 
 export type Sock<M extends Msg = Msg> = {
-  ws: WebSocket;
+  ws: TestSocket;
   inbox: M[];
   next<T extends M["t"]>(t: T, ms?: number, where?: (m: Extract<M, { t: T }>) => boolean): Promise<Extract<M, { t: T }>>;
   /** Everything of type `t` that arrives within `ms`. */

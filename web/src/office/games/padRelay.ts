@@ -7,7 +7,6 @@
 // The relay id and its key live in localStorage, so the same Mac keeps its relay and a phone
 // paired earlier can come back. A relay held by another key (`r-bye taken`) is swapped for a new one.
 
-import { PartySocket } from "partysocket";
 import {
   type GameClientMessage,
   type GameEvent,
@@ -19,6 +18,7 @@ import {
   type RelayHostMessage,
 } from "../../shared/net";
 import { serverUrl } from "../multiplayer/config";
+import { ServerSocket } from "../multiplayer/serverSocket";
 
 export type RelayHooks = {
   name(): string;
@@ -60,7 +60,7 @@ const fresh = (): Saved => ({ id: makeCode(), key: hex(16) });
 export const relayUsedBefore = (): boolean => load()?.used === true;
 
 export class PadRelayLink {
-  private socket: PartySocket | null = null;
+  private socket: ServerSocket | null = null;
   private pinger: ReturnType<typeof setInterval> | null = null;
   private ready = false;
   private wantCode = false;
@@ -76,13 +76,13 @@ export class PadRelayLink {
   start(): void {
     if (this.socket) return;
     save(this.saved);
-    const s = new PartySocket({ host: serverUrl(), party: "pad-relay", room: this.saved.id, maxRetries: Infinity, minReconnectionDelay: 500, maxReconnectionDelay: 8000 });
+    const s = new ServerSocket({ host: serverUrl(), party: "pad-relay", room: this.saved.id });
     this.socket = s;
     s.addEventListener("open", () => this.send({ t: "r-hello", key: this.saved.key, name: this.hooks.name() }));
     s.addEventListener("close", () => {
       this.ready = false;
     });
-    s.addEventListener("message", (e: MessageEvent) => {
+    s.addEventListener("message", (e) => {
       if (e.data === "pong") return;
       const m = parseRelayServerMessage(e.data);
       if (!m) return;

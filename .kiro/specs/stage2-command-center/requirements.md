@@ -17,20 +17,20 @@ Words: the device is always "tablet". Never "iPad". The 3D model must not look l
 1. One key (Tab) opens the tablet from anywhere: outdoors, indoors, in world view. Esc (or Tab again) closes it.
 2. Opening plays a short camera zoom; closing undoes it. With "reduce motion" on, there is no zoom.
 3. While the tablet is open the player does not move, the mouse is free, and the world keys (C, H, P, WASD) do nothing.
-4. The tablet has tabs: People, Needs you, Chief, Map, Teams, Settings. Number keys 1 to 6 switch tabs when the cursor is not in a text field; Option with a number switches from a text field too.
+4. The tablet has tabs: People, Needs you, Chief, Map, Settings (in the sidebar with Home, Marketplace and Meetings). (Removed: the Teams tab; teams are group chats in the sidebar's Staff list, see teams-and-floors.) Number keys 1 upward switch tabs in the sidebar's order when the cursor is not in a text field; Option with a number switches from a text field too.
 5. People shows one live card per agent: name, state, current task. Agents that need the user come first, then stuck, working, idle, offline. A card updates as events arrive, without a reload.
 6. Needs you lists every pending approval and question from all agents. Each one can be answered inline with the keyboard alone: arrow keys move, a number or letter key picks an option, and a question takes typed text and Enter.
-7. The Needs you tab shows a count badge. The same count shows on a small button in the world HUD, so the user sees it with the tablet closed.
+7. The Needs you tab shows a count badge. The same count shows on the Tablet button in the world HUD's dock, so the user sees it with the tablet closed.
 8. Chief is a normal flat chat with the Chief of Staff: history, a text box, streaming replies, a Stop button while it works.
 9. Opening a card in People opens the same chat screen for that agent.
-10. Map and Teams are empty slots, clearly marked as coming later. Another stage can fill a slot by registering a component, without editing the tablet.
-11. A physical tablet sits on the user's desk in the top-floor office. Clicking it, or pressing E next to it, opens the same screen.
+10. Map and Teams are empty slots, clearly marked as coming later. Another stage can fill a slot by registering a component, without editing the tablet. (Removed: Map is now filled by map-and-teleport; Teams moved to the sidebar's Staff list in teams-and-floors.)
+11. A physical tablet sits on the user's desk in the CEO office (level 27). Clicking it opens the same screen. (Removed: E next to it; E at the desk now sits the user down, see work-floors-and-talk.)
 12. Done when every pending approval can be answered without walking.
 
 ### 2. Chief of Staff
 
 1. There is always exactly one agent with `role: chief`. It is created on backend start if missing and cannot be removed.
-2. The Chief sits at the assistant's desk in the user's top-floor office and shows its state through body language (sitting when idle or working, talking while it replies, waving when it needs the user).
+2. The Chief sits at the assistant's desk in the user's CEO office (level 27) and shows its state through body language (sitting when idle or working, talking while it replies, waving when it needs the user).
 3. The Chief can list agents, hire an agent, brief an agent and remove an agent. These are tools on an MCP tool server that is handed to the Chief's ACP session.
 4. Hiring goes through the contract's `POST /agents`. Briefing goes through `POST /agents/{id}/messages`. Removing goes through `DELETE /agents/{id}`.
 5. Hiring, briefing and listing run without asking. Removing an agent asks the user first (it shows up in Needs you).
@@ -49,15 +49,15 @@ Words: the device is always "tablet". Never "iPad". The 3D model must not look l
 ### 4. Voice with any agent
 
 1. The same voice layer works for any agent. T talks to the agent whose chat is open in the tablet; otherwise to the agent the player is standing at (within about 3 m of its desk); otherwise to the Chief.
-2. A small pill shows who the user is talking to and the state, with the tablet open or closed.
+2. (Removed: replaced by the voice card and the office bar in voice-mode.) A small pill shows who the user is talking to and the state, with the tablet open or closed.
 
 ### 5. General
 
 1. Everything works in both themes (default and Halloween) and uses only the brand tokens for colour.
 2. Nothing breaks in a plain browser: with no backend reachable the tablet runs on the built-in fake and says so.
-3. The fake lives only under `web/src/office/hub/fake/` and `backend/src/polly_backend/chief/fake/`, so it can be deleted when Stage 1 merges.
+3. The fake lives only under `web/src/office/hub/fake/` and `backend/src/polly_backend/chief/fake/`, so it can be deleted when Stage 1 merges. (The backend fake was deleted when Stage 1 merged; the web fake stays as the plain-browser fallback.)
 4. Edits to shared files are small and additive.
 
 ### Optional
 
-1. A headset shown on a character while it is in a voice conversation.
+1. (Not built) A headset shown on a character while it is in a voice conversation.

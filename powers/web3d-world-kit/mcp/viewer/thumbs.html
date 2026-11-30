@@ -1,0 +1,74 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>web3d thumbs</title>
+<style>html,body{margin:0;background:#eceef2}canvas{display:block}</style>
+<script type="importmap">
+{ "imports": { "three": "/node_modules/three/build/three.module.js", "three/addons/": "/node_modules/three/examples/jsm/" } }
+</script>
+</head>
+<body>
+<script type="module">
+// Renders a model from four views with neutral studio light and hands back PNG data URLs.
+// Loaded only from the tool's own 127.0.0.1 server; the model is served at /model.glb.
+import * as THREE from "three";
+import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { KTX2Loader } from "three/addons/loaders/KTX2Loader.js";
+import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
+import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
+
+window.renderThumbs = async (tile) => {
+  const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+  renderer.setPixelRatio(1);
+  renderer.setSize(tile, tile);
+  renderer.toneMapping = THREE.NeutralToneMapping;
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
+  document.body.appendChild(renderer.domElement);
+
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color(0xeceef2);
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+  const sun = new THREE.DirectionalLight(0xffffff, 1.6);
+  sun.position.set(3, 5, 4);
+  scene.add(sun, new THREE.HemisphereLight(0xffffff, 0x9a9a9a, 0.6));
+
+  const ktx2 = new KTX2Loader().setTranscoderPath("/node_modules/three/examples/jsm/libs/basis/").detectSupport(renderer);
+  const loader = new GLTFLoader().setKTX2Loader(ktx2).setMeshoptDecoder(MeshoptDecoder);
+  const gltf = await loader.loadAsync("/model.glb");
+  const model = gltf.scene;
+  scene.add(model);
+
+  const box = new THREE.Box3().setFromObject(model);
+  const size = box.getSize(new THREE.Vector3());
+  const centre = box.getCenter(new THREE.Vector3());
+  const radius = Math.max(size.length() / 2, 1e-4);
+  const camera = new THREE.PerspectiveCamera(35, 1, radius / 100, radius * 100);
+  const dist = radius / Math.sin(THREE.MathUtils.degToRad(35 / 2)) * 1.05;
+
+  // Ground contact line: where y=0 is, so a floating or sunken model shows at once.
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(radius * 6, radius * 6), new THREE.MeshBasicMaterial({ color: 0xd9dce3 }));
+  floor.rotation.x = -Math.PI / 2;
+  scene.add(floor);
+
+  const views = [
+    ["front", [0, 0.15, 1]],
+    ["side", [1, 0.15, 0]],
+    ["3/4", [0.8, 0.6, 0.8]],
+    ["back 3/4", [-0.8, 0.45, -0.8]],
+  ];
+  const out = [];
+  for (const [name, dir] of views) {
+    const d = new THREE.Vector3(...dir).normalize();
+    camera.position.copy(centre).addScaledVector(d, dist);
+    camera.lookAt(centre);
+    renderer.render(scene, camera);
+    out.push({ name, png: renderer.domElement.toDataURL("image/png") });
+  }
+  return { views: out, size: size.toArray().map((v) => Math.round(v * 1000) / 1000), renderer: renderer.getContext().getParameter(renderer.getContext().RENDERER) };
+};
+window.thumbsReady = true;
+</script>
+</body>
+</html>

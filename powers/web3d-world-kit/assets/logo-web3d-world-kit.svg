@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128" role="img" aria-label="web3d-world-kit">
+  <title>web3d-world-kit</title>
+  <defs>
+    <linearGradient id="w3d-light" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#ffe9a8" stop-opacity="0.55"/>
+      <stop offset="0.6" stop-color="#ffffff" stop-opacity="0"/>
+    </linearGradient>
+  </defs>
+  <!-- Card -->
+  <rect width="128" height="128" rx="28" fill="#5b4bff"/>
+  <!-- Dither corners: lightest pixel in each corner, fading inward -->
+  <rect x="96" y="12" width="6" height="6" fill="#8a7eff"/>
+  <rect x="104" y="12" width="6" height="6" fill="#aba2ff"/>
+  <rect x="112" y="12" width="6" height="6" fill="#d6c6ff"/>
+  <rect x="104" y="20" width="6" height="6" fill="#8a7eff"/>
+  <rect x="112" y="20" width="6" height="6" fill="#aba2ff"/>
+  <rect x="112" y="28" width="6" height="6" fill="#8a7eff"/>
+  <rect x="26" y="110" width="6" height="6" fill="#8a7eff"/>
+  <rect x="18" y="110" width="6" height="6" fill="#aba2ff"/>
+  <rect x="10" y="110" width="6" height="6" fill="#d6c6ff"/>
+  <rect x="18" y="102" width="6" height="6" fill="#8a7eff"/>
+  <rect x="10" y="102" width="6" height="6" fill="#aba2ff"/>
+  <rect x="10" y="94" width="6" height="6" fill="#8a7eff"/>
+  <!-- Lit cube: top, left, right faces -->
+  <path d="M64 26 L98 45 L64 64 L30 45 Z" fill="#ffffff"/>
+  <path d="M30 45 L64 64 L64 102 L30 83 Z" fill="#efebff"/>
+  <path d="M98 45 L64 64 L64 102 L98 83 Z" fill="#b8afff"/>
+  <!-- Warm light on the top face -->
+  <path d="M64 26 L98 45 L64 64 L30 45 Z" fill="url(#w3d-light)"/>
+  <!-- Light outline and inner edges: keep the cube apart from the card at small sizes -->
+  <path d="M64 26 L98 45 L98 83 L64 102 L30 83 L30 45 Z" fill="none" stroke="#ffffff" stroke-width="2.5" stroke-linejoin="round"/>
+  <path d="M30 45 L64 64 L98 45 M64 64 L64 102" fill="none" stroke="#ffffff" stroke-width="1.5" stroke-linejoin="round" opacity="0.9"/>
+</svg>

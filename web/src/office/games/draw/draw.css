@@ -278,3 +278,31 @@
 .dg-place {
   color: var(--pf-muted);
 }
+
+/* My phone plays: a small card at the bottom, the corner's big screen left in view. */
+.dg-phone {
+  position: absolute;
+  left: 50%;
+  bottom: 96px;
+  width: min(420px, calc(100vw - 32px));
+  translate: -50% 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.dg-phone .dg-time {
+  margin-left: auto;
+}
+.dg-phone-line {
+  font-size: 15px;
+  line-height: 1.35;
+}
+.dg-phone .dg-blanks {
+  margin: 0;
+}
+
+.dg-exit {
+  margin-left: 8px;
+  padding: 4px 12px;
+  align-self: center;
+}

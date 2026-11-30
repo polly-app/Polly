@@ -10,7 +10,7 @@
 import { useFrame } from "@react-three/fiber";
 import { useEffect, useRef } from "react";
 import { kindOf } from "../../shared/net";
-import { armMouseLook, releaseMouse } from "../explore/input";
+import { armMouseLook, lookStore, releaseMouse } from "../explore/input";
 import { modeStore } from "../explore/mode";
 import { hubUi } from "../hub/hubUi";
 import { playerControl, playerPose } from "../explore/Explorer";
@@ -73,11 +73,14 @@ export function GameDirector() {
       }
       wasMine.current = mine;
       // The cursor: free while a game's card wants clicks (cursorWanted), mouse look back after.
-      const want = cursorWanted(s, mine, corner);
+      const want = cursorWanted(s, mine, corner, id);
       if (want !== cursorFor.current) {
         if (want && !cursorFor.current) releaseMouse(true);
         else if (!want && cursorFor.current && modeStore.get() === "explore" && !hubUi.get().open && seatState().phase === "off") armMouseLook();
         cursorFor.current = want;
+      } else if (want && lookStore.get().looking) {
+        // A click on the world while a card waits (Start, after scanning the phone): the cursor stays.
+        releaseMouse(true);
       }
       // At a station (not the drawing corner, which is left by walking out) my keys are held.
       holdPlayer("station", !!mine && kindOf(mine) !== "draw");

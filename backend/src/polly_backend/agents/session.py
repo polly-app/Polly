@@ -13,6 +13,8 @@ import binascii
 import hashlib
 import json
 import os
+import shutil
+import sys
 from collections import deque
 from pathlib import Path
 from typing import Any, Protocol
@@ -21,7 +23,7 @@ import acp
 from acp import schema
 
 from .. import __version__
-from ..harnesses import Harness, search_path
+from ..harnesses import Harness, harness_env, search_path
 from .models import (
     Activity,
     ActivityStatus,
@@ -93,6 +95,16 @@ _KIND_TITLE = {
     "fetch": "Looked something up",
     "switch_mode": "Switched mode",
 }
+
+
+def tap_command(command: list[str], agent_id: str, harness_id: str) -> list[str]:
+    """The harness command, run through the dev tools' ACP tap (`acp_tap.py`) when
+    `POLLY_ACP_TAP` names a folder. A command that is not on the PATH is left as it is, so the
+    "Is it installed?" error still reads right."""
+    folder = os.environ.get("POLLY_ACP_TAP", "")
+    if not folder or not command or shutil.which(command[0], path=search_path()) is None:
+        return command
+    return [sys.executable, "-m", "polly_backend.agents.acp_tap", folder, agent_id, harness_id, "--", *command]
 
 
 def _text_of(content: Any) -> str:
@@ -320,13 +332,10 @@ class AcpSession:
 
     async def _run(self, ready: asyncio.Future[None]) -> None:
         """Owns the process for its whole life, so the transport is opened and closed in one task."""
-        command, *args = self.harness.command
-        env = {**os.environ, "PATH": search_path()}
-        for name, value in self.extra_env.items():
-            if value is None:
-                env.pop(name, None)
-            else:
-                env[name] = value
+        command, *args = tap_command(self.harness.command, self.agent_id, self.harness.id)
+        # Never Polly's own secrets (the backend token above all): the harness runs the agent's
+        # shell commands, which must not reach the backend's routes or Polly's keys.
+        env = harness_env(self.harness, self.extra_env)
         stderr_task: asyncio.Task[None] | None = None
         try:
             async with acp.spawn_agent_process(self, command, *args, env=env, cwd=self.cwd) as (conn, proc):

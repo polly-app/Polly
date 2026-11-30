@@ -1,6 +1,7 @@
 // Whether the tablet is open, which tab shows, and the keyboard selection in Needs you.
 
 import { useSyncExternalStore } from "react";
+import { registerDevArea } from "../dev/areas";
 
 export type HubTab = "home" | "people" | "needs" | "chief" | "map" | "teams" | "spaces" | "market" | "settings" | "meetings";
 /** The sidebar's tabs in key order, from 1. The sidebar lists Settings at its foot. */
@@ -136,3 +137,9 @@ export const chatDraft = {
 };
 
 export const useHubUi = (): HubUi => useSyncExternalStore(hubUi.subscribe, hubUi.get);
+
+// The dev hook's `tablet` area (spec dev-mcp).
+registerDevArea("tablet", () => {
+  const s = hubUi.get();
+  return { open: s.open, section: s.tab, layout: s.layout, chatAgentId: s.chatAgentId, chatTeamId: s.chatTeamId, profileId: s.profileId, nearDesk: s.nearDesk };
+});

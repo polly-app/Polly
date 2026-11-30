@@ -1,15 +1,17 @@
-// Voice and boardroom on the Worker: tickets, the LiveKit token route, the screen-share lock.
-// Fake keys come from vitest.config.ts; nothing here calls LiveKit.
-import { env, runInDurableObject, SELF } from "cloudflare:test";
+// Voice and boardroom: tickets, the LiveKit token route, the screen-share lock.
+// Fake keys come from the test harness; nothing here calls LiveKit.
+import { env, runInDurableObject, SELF } from "./harness";
+import type { TestSocket } from "./harness";
 import { TokenVerifier } from "livekit-server-sdk";
 import { describe, expect, it } from "vitest";
 import { PROTOCOL_VERSION, type PeerState, type ServerMessage, type Space } from "@polly/net";
 import { Tickets } from "../src/voice";
+import { Run } from "../src/runtime/room";
 
 const ORIGIN = "https://polly.test";
 const BOARD: Space = { k: "building", id: "hq", level: 27 };
 
-type Client = { ws: WebSocket; next<T extends ServerMessage["t"]>(t: T, ms?: number): Promise<Extract<ServerMessage, { t: T }>>; send(m: unknown): void; inbox: ServerMessage[] };
+type Client = { ws: TestSocket; next<T extends ServerMessage["t"]>(t: T, ms?: number): Promise<Extract<ServerMessage, { t: T }>>; send(m: unknown): void; inbox: ServerMessage[] };
 
 async function makeOffice(): Promise<string> {
   const res = await SELF.fetch(`${ORIGIN}/api/offices`, { method: "POST" });
@@ -56,18 +58,19 @@ const ticketFor = async (c: Client) => {
   return (await c.next("lk-ticket")).ticket;
 };
 
-describe("tickets (pure)", () => {
-  it("are single use and expire after 60 s", () => {
-    const t = new Tickets();
-    const a = t.issue("conn-a", 0);
+describe("tickets", () => {
+  it("are single use and expire after 60 s", async () => {
+    const run = new Run("office", "TEST", { meta: { version: 0, alarm: null, gameAt: null }, conns: [], kv: new Map() }, { createOffice: async () => false, log: () => {} });
+    const t = new Tickets(run.storage);
+    const a = await t.issue("conn-a", 0);
     expect(a).toMatch(/^[0-9a-f]{32}$/);
-    expect(t.redeem(a, 1000)).toBe("conn-a");
-    expect(t.redeem(a, 1000)).toBeNull();
-    const b = t.issue("conn-b", 0);
-    expect(t.redeem(b, 60_000)).toBeNull();
-    const c = t.issue("conn-c", 0);
-    t.drop("conn-c");
-    expect(t.redeem(c, 1)).toBeNull();
+    expect(await t.redeem(a, 1000)).toBe("conn-a");
+    expect(await t.redeem(a, 1000)).toBeNull();
+    const b = await t.issue("conn-b", 0);
+    expect(await t.redeem(b, 60_000)).toBeNull();
+    const c = await t.issue("conn-c", 0);
+    await t.drop("conn-c");
+    expect(await t.redeem(c, 1)).toBeNull();
   });
 });
 
@@ -78,7 +81,7 @@ describe("/livekit/token", () => {
     const res = await token({ code, ticket: await ticketFor(c) });
     expect(res.status).toBe(200);
     const body = (await res.json()) as { url: string; token: string };
-    // The fake keys from vitest.config.ts, never the real ones in .dev.vars.
+    // The harness's fake keys, never the real ones in .dev.vars.
     expect(body.url).toBe("wss://polly-test.livekit.invalid");
     const claims = await new TokenVerifier(env.LIVEKIT_API_KEY!, env.LIVEKIT_API_SECRET!).verify(body.token);
     expect(claims.sub).toBe(id);

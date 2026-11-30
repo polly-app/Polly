@@ -35,30 +35,30 @@ Run on 2026-11-24 against LiveKit Cloud with tokens minted exactly as `server/sr
 
 Not checked: a real microphone in WKWebView (the spike used tones), a locked pointer in a headed Chrome, hearing by ear.
 
-## Office room (`web/src/shared/net/meeting.ts`)
+## Office room (`web/src/shared/net/meetingAgent.ts`, room rules in `server/src/meeting.ts`)
 
 | Message | From | Rule |
 | --- | --- | --- |
-| `agent-floor-claim` | present person | granted when free, an agent is in, and the ask policy allows |
+| `agent-floor-claim` | present person | granted when free, an agent is in and can talk (`voice` on its face), and the ask policy allows (`floorVerdict`) |
 | `agent-floor-release` | holder | |
 | `agent-floor { holder \| null }` | server | to all |
 
-The 60 s cap and the disconnect and leave-hall releases ride the existing ghost alarm and presence updates. No new timer.
+The 60 s cap and the disconnect, leave-hall and agent-leaves releases ride the existing ghost alarm and presence updates (`floorNow`). No new timer. The host's `meeting-agent` carries `voice` (the host's backend has a key), kept on the agent's face.
 
 ## Backend (`chief/voice.py`)
 
 - `/voice?token=&agentId=&mode=meeting&meetingId=`: a meeting-mode session.
-- `system_instruction` gains a meeting variant: brief, roster, screens, the current talker (sent as `voice.context` text frames from the page when the floor changes), and the meeting rules.
-- `tell_agent` takes a sender: in meeting mode it calls `meetings.service.ask(meeting_id, text, by=talker)` and waits on the meeting session's turn, using the same timeout and "still working" line.
-- Transcript frames (`voice.transcript`) are forwarded by the page into the meeting chat through the bridge (`agent-say` for the voice side; a `meeting-chat` line "<Name> to <Agent>" for the user side).
+- A meeting variant of the instruction (`meeting_instruction`): brief, roster, screens and the meeting rules. The page sends `voice.context { talker }` when the floor changes; the backend then sends the room and the current talker (`room_update`). The page marks turns with `voice.activity { on }`; Gemini's own voice detection is off.
+- `tell_agent` takes a sender: in meeting mode `tell_meeting` calls `MeetingService.ask(meeting_id, talker_id, talker_name, instruction)` and waits for the `meeting.agent.answer` of that ask, using the same timeout and "still working" line.
+- Each finished line goes to the page as `voice.line { role, text, from, name }` and into the meeting's record (`voice_line`). The page puts it into the meeting chat through the room (`agent-say { voice }` for the voice side; `agent-heard { from, text }` for the user side, shown as "<Name> to <Agent>").
 - No new key handling: the key comes from `settings_store.py` as now.
 
-## Web (`web/src/office/meeting/agentVoice.ts`)
+## Web (`web/src/office/meeting/agentFloor.ts`, `web/src/office/meeting/agentVoiceHost.ts`)
 
 - **Everyone:** hold T → `agent-floor-claim`; on grant, unmute (remember the old state); on release, restore and `agent-floor-release`. Seated in a meeting, `hubKeys.ts` gets `inMeetingSeat: true` and returns `none` for T so the talk toggle does not fire.
-- **Host only:** on `agent-floor` with a holder, open (or reuse) the meeting `/voice` socket; take the holder's mic track (or the host's own), pipe it into `/voice`; on release, send end-of-turn. Speech frames play into a `MediaStreamDestination` whose track is published as `agent`. Interrupt: a new claim while speaking sends nothing new; the voice layer's own barge-in emits `voice.interrupted`, and the page stops playback.
-- **Hearing:** a track named `agent` from the host's identity is placed at the agent's seat and given gain 1 for people present in the hall, 0 for others (`hearing.ts` gets a `virtual` peer at the seat). `voiceStore`'s "agent voice mutes the LiveKit mic" rule is skipped in meeting mode.
-- **Close:** 30 s after the last speech with no holder, the host's page closes the `/voice` socket.
+- **Host only:** on `agent-floor` with a holder, open (or reuse) the meeting `/voice` socket, send `voice.context` and `voice.activity on`; take the holder's mic track (or the host's own), pipe it into `/voice`; on release, send `voice.activity off`. Speech frames play into a `MediaStreamDestination` whose track is published as `agent`. Interrupt: a new holder while the agent speaks stops its speech at once, on the page and in the room; `voice.interrupted` also stops playback.
+- **Hearing:** a track named `agent` from the host's identity is placed at the agent's seat and given gain 1 for people present in the hall, 0 for others (`agentVoiceHearing` in `hearing.ts`, a peer with id `agent` at the seat). The "agent voice mutes the LiveKit mic" rule (`agentVoiceMutes` in `voice/mix.ts`) is skipped while seated in a meeting.
+- **Close:** 5 minutes (`QUIET_CLOSE_MS`) after the last activity with no holder and nothing playing, the host's page closes the `/voice` socket. Once the agent is in with a voice, the page opens it ahead of the first ask (`warm`), and again after a close.
 
 ## Budget
 
@@ -70,3 +70,19 @@ One extra audio track at ~32 kbps while the agent speaks, heard by up to 15: abo
 - `voice.py` meeting mode with `POLLY_VOICE_FAKE=1`: instruction text, `tell_agent` routed to the meeting session.
 - `hubKeys` test: T seated in a meeting returns `none`; elsewhere unchanged.
 - Headless Chrome with fake media: a guest tab holds T, the host tab's fake voice answers on the `agent` track, the guest hears it.
+
+## Changed from plan (synced 2026-12-01, from code at c85d54e)
+
+- Floor messages in `web/src/shared/net/meeting.ts` -> in `web/src/shared/net/meetingAgent.ts` (`floorVerdict`, `floorNow`).
+- Floor granted when free, agent in, policy allows -> also needs the agent to have a voice (`voice` on `meeting-agent`); released too when the agent leaves. `web/src/shared/net/meetingAgent.ts`, `server/src/meeting.ts`
+- Talker sent as `voice.context` text frames -> `voice.context { talker }` from the page, and the backend sends the room (`room_update`); turns marked with `voice.activity { on }`. `backend/src/polly_backend/chief/voice.py`
+- `meetings.service.ask(meeting_id, text, by=talker)` -> `MeetingService.ask(meeting_id, talker_id, talker_name, instruction)` in `tell_meeting`. `backend/src/polly_backend/chief/voice.py`
+- `voice.transcript` frames and a `meeting-chat` line for the user side -> `voice.line` frames, kept in the record, and `agent-heard` / `agent-say { voice }` to the room. `backend/src/polly_backend/chief/voice.py`, `web/src/office/meeting/agentVoiceHost.ts`
+- `web/src/office/meeting/agentVoice.ts` -> `agentFloor.ts` (everyone) and `agentVoiceHost.ts` (host). `web/src/office/meeting/`
+- End-of-turn on release -> `voice.activity off`. `web/src/office/meeting/agentVoiceHost.ts`
+- Interrupt only through the voice layer's barge-in -> a new holder stops the speech at once on the page; `voice.interrupted` also stops it. `web/src/office/meeting/agentVoiceHost.ts`
+- `virtual` peer in `hearing.ts` -> `agentVoiceHearing` with a peer id `agent`. `web/src/office/voice/hearing.ts`
+- Mic rule in `voiceStore` -> `agentVoiceMutes` in `web/src/office/voice/mix.ts`.
+- Close 30 s after the last speech -> 5 minutes (`QUIET_CLOSE_MS`), and the socket opens ahead of the first ask (`warm`). `web/src/office/meeting/agentVoiceHost.ts`
+- Tag "Listening" -> "Listening to <Name>"; busy hint "<Name> is talking to the agent" -> "<Name> is talking to <Agent>". `web/src/office/meeting/agentRules.ts`
+- Task 4.2 "30 s close" -> "5 min quiet close", to match. `web/src/office/meeting/agentVoiceHost.ts`

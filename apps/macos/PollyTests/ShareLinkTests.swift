@@ -20,7 +20,7 @@ final class ShareLinkTests: XCTestCase {
         XCTAssertFalse(check("polly://agent/AbCdEfGhIjKlMnOpQrSt-_/more"))
         XCTAssertFalse(check("polly://agent/AbCdEfGhIjKlMnOpQrSt-_?x=1"))
         XCTAssertFalse(check("polly://agent/AbCdEfGhIjKlMnOpQrSt.."))
-        XCTAssertFalse(check("https://polly.pollyos.workers.dev/a/AbCdEfGhIjKlMnOpQrSt-_"))
+        XCTAssertFalse(check("https://d2xls5n65cxffj.cloudfront.net/a/AbCdEfGhIjKlMnOpQrSt-_"))
         XCTAssertFalse(check("polly://agent/"))
     }
 }

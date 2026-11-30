@@ -1,5 +1,6 @@
-// Which pages may talk to the server from a browser: the Mac app (`polly://app`), the Worker's own
-// origin (browser guests), and localhost in development (the Vite dev server, `wrangler dev`).
+// Which pages may talk to the server from a browser: the Mac app (`polly://app`), the site's own
+// origin (`PUBLIC_ORIGIN`: browser guests), and localhost in development (the Vite dev server,
+// `pnpm dev`).
 // This stops other web pages using the server from a visitor's browser. It is not access
 // control: the invite code is. Requests with no Origin (curl, wscat, tests) come from no page.
 

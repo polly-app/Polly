@@ -1,7 +1,7 @@
 // The Game Room's host in the office room (spec game-room-server): lobbies, starts, moves checked
 // by the shared rules, leaves, the agent seat's owner rule, draw & guess secrets and the corner
 // dwell, timers only while needed, phone pad pairing, the day's board, and the pad link.
-import { env, runInDurableObject, SELF } from "cloudflare:test";
+import { env, runInDurableObject, SELF } from "./harness";
 import { describe, expect, it } from "vitest";
 import { HQ_FRAME, PROTOCOL_VERSION, type PeerState, type Space, type StationView } from "@polly/net";
 import type { OfficeRoom } from "../src/officeRoom";
@@ -263,7 +263,9 @@ describe("draw & guess", () => {
     ps.forEach((p, i) => toCorner(p, i - 1));
     await viewOf(ps[0], "draw", (v) => v.seats.length === 3, 5000);
     ps[1].s.send({ t: "g-start", st: "draw" });
-    await sleep(300);
+    // Started (looked for, not taken: the drawer's copy of this view carries the choices).
+    const playing = () => ps[0].s.inbox.some((m) => m.t === "g-view" && (m.v as StationView).st === "draw" && (m.v as StationView).phase === "playing");
+    for (let t = 0; t < 50 && !playing(); t++) await sleep(100);
     const drawer = await inHost(code, (g) => (g.station("draw").state as { drawer: string }).drawer);
     const d = ps.find((p) => p.id === drawer)!;
     const guessers = ps.filter((p) => p !== d);
@@ -276,7 +278,9 @@ describe("draw & guess", () => {
     d.s.send({ t: "g-act", st: "draw", a: { k: "strokes", s: [{ c: 1, w: 0, p: [10, 10, 20, 20] }] } });
     guessers[0].s.send({ t: "g-act", st: "draw", a: { k: "guess", text: "definitely wrong" } });
     guessers[1].s.send({ t: "g-act", st: "draw", a: { k: "guess", text: word.slice(0, -1) + (word.endsWith("x") ? "y" : "x") } });
-    await sleep(300);
+    // Both guesses handled (the near one's "close" is in), however long a busy machine takes.
+    for (let t = 0; t < 50 && !guessers[1].s.inbox.some((m) => m.t === "g-event" && (m.ev as { k: string }).k === "close"); t++) await sleep(100);
+    await sleep(100);
     // A late joiner gets the drawing so far.
     const late = await join(code, "Di");
     const all = await late.s.next("g-strokes-all");

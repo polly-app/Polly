@@ -39,7 +39,7 @@ export function AddFromLink({ catalog, link: given = "", onClose }: Props) {
     const id = shareIdOf(text);
     if (!id) {
       setOpened(null);
-      setProblem(text && text.length > 12 ? "That is not a Polly agent link. It looks like https://polly.pollyos.workers.dev/a/…" : "");
+      setProblem(text && text.length > 12 ? "That is not a Polly agent link. It looks like https://d2xls5n65cxffj.cloudfront.net/a/…" : "");
       return;
     }
     if (asked.current === id) return;
@@ -151,7 +151,7 @@ export function AddFromLink({ catalog, link: given = "", onClose }: Props) {
               autoFocus
               value={link}
               spellCheck={false}
-              placeholder="https://polly.pollyos.workers.dev/a/…"
+              placeholder="https://d2xls5n65cxffj.cloudfront.net/a/…"
               aria-label="Share link"
               onChange={(e) => setLink(e.target.value)}
               onKeyDown={(e) => {
@@ -188,7 +188,7 @@ export function AddFromLink({ catalog, link: given = "", onClose }: Props) {
             <ol className="sh-how">
               <li>
                 <b>Paste</b>
-                <span>A link that starts with polly.pollyos.workers.dev/a/</span>
+                <span>A link that starts with d2xls5n65cxffj.cloudfront.net/a/</span>
               </li>
               <li>
                 <b>Review</b>

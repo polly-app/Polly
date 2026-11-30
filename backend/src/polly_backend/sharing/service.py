@@ -246,7 +246,7 @@ class SharingService:
     async def _fetch(self, link: str) -> tuple[str, dict, Package, int]:
         share = share_id(link)
         if share is None:
-            raise ShareError("That is not a Polly agent link. It looks like https://polly.pollyos.workers.dev/a/…")
+            raise ShareError("That is not a Polly agent link. It looks like https://d2xls5n65cxffj.cloudfront.net/a/…")
         try:
             data = await self.host.fetch(share)
         except HostError as e:

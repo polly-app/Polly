@@ -66,27 +66,27 @@ Notes on the order:
     - Check `PLATES[0]` equals `GLASS_HALF` and `GLASS_DIAG`, the three radii are 19.72, 15.83 and 11.94 to two decimals, and the floor and ceiling of levels 26 and 27 equal 112.71 and 116.28, and 161.28 and 164.84, to two decimals.
     - _Requirements: 1.2, 1.3, 1.4, 1.6_
 
-- [x] 2. Theme and amenity stores and per-theme palettes
-  - [x] 2.1 Create `interior/themes.ts` and `interior/amenity.ts` (pure)
+- [x] 2. (Theme part removed, see 2.1 to 2.6.) Theme and amenity stores and per-theme palettes
+  - [x] 2.1 (`themes.ts` removed with the themes; `amenity.ts` built.) Create `interior/themes.ts` and `interior/amenity.ts` (pure)
     - `themes.ts`: `Theme = "default" | "halloween"`, `THEME_KEY = "polly.interior.theme.v1"`, `parseTheme(raw)` (exactly the two strings, else null) and `resolveTheme(search, stored)` (first `theme` URL parameter if valid, else the stored value if valid, else `default`; never throws).
     - `amenity.ts`: `AMENITY_KEY = "polly.interior.amenity.v1"`, `parseAmenity(raw)` (`"on"` or `"off"`, else null), `serializeAmenity(on)` and `amenityListed(setting, currentLevel)` (`setting || currentLevel === AMENITY_LEVEL`).
     - No React, Three.js or DOM imports.
     - _Requirements: 2.1, 2.2, 2.6, 12.1, 12.2, 12.3, 12.5, 12.10_
 
-  - [x] 2.2 Edit `interior/palette.ts` (First_Spec edit 4 of 4)
+  - [x] 2.2 (Halloween mapping, `pumpkin`, `pumpkinStem`, `cobweb` and `applyTheme` removed; one `buildPalette()` and `paletteFor()`.) Edit `interior/palette.ts` (First_Spec edit 4 of 4)
     - Add the roles `statusBusy`, `statusIdle`, `screenBackground`, `screenText`, `pumpkin`, `pumpkinStem`, `cobweb`, `cabinet` and `felt` to `SurfaceRole`.
     - Turn `defaultPalette()` into `buildPalette("default")` (same values as today for the existing roles) and add `buildPalette("halloween")`, a memoised `paletteFor(theme)` and `applyTheme(theme)` (`setPalette(paletteFor(theme))`). The live `Palette` object and `setPalette` stay.
     - Halloween roles `floor`, `wall`, `ceiling` and `core` are darker than `default` and within 30 degrees of the hue of `brand.purple`. Pumpkin is `pink.lerp(yellow, 0.62)` and cobweb is a scaled-down white (design finding D14). Use only `Color.lerp`, `multiplyScalar` and `offsetHSL`, with no colour literal. `palette.ts` stays the only interior file that imports `shared/brand.ts`.
     - _Requirements: 13.1, 13.2, 13.3, 13.4, 13.5, 13.6, 13.7, 13.10_
 
-  - [x] 2.3 Create `interior/themeStore.ts` and `interior/amenityStore.ts`
+  - [x] 2.3 (`themeStore.ts` removed with the themes; `amenityStore.ts` built.) Create `interior/themeStore.ts` and `interior/amenityStore.ts`
     - Follow `characters/store.ts` (module state, listeners, `useSyncExternalStore`) and accept injectable `storage` and `search` for tests.
     - `themeStore`: `get`, `set`, `subscribe`, `useTheme()`. Initial value `resolveTheme(location.search, readStorage())`. The URL value is never written back. `set` writes `THEME_KEY` inside `try/catch` on every call, emits only on change, and calls `applyTheme(theme)` before emitting.
     - `amenityStore`: `get`, `set`, `subscribe`, `useAmenity()`. Initial value `parseAmenity(raw) ?? true`, writes inside `try/catch` on change.
     - Both swallow storage errors and keep working in memory.
     - _Requirements: 2.1, 2.2, 2.4, 2.5, 2.6, 12.1, 12.2, 12.4, 12.5, 12.7, 12.8_
 
-  - [x]* 2.4 Write property test for theme resolution
+  - [ ]* 2.4 (Removed: themes and the Halloween dressing were replaced by the seasonal CEO office decor in `interior/seasons/`.) Write property test for theme resolution
     - Create `interior/__tests__/theme.resolve.test.ts`.
     - **Property 19: Theme resolution follows the param, then storage, then the default**
     - **Validates: Requirements 12.2, 12.3, 12.8, 12.10**
@@ -96,13 +96,13 @@ Notes on the order:
     - **Property 20: Stored settings round-trip, bad data never breaks them, and the URL is never persisted**
     - **Validates: Requirements 2.1, 2.5, 2.6, 12.4, 12.5**
 
-  - [x]* 2.6 Write property test for the theme palettes
+  - [ ]* 2.6 (Removed: themes and the Halloween dressing were replaced by the seasonal CEO office decor in `interior/seasons/`.) Write property test for the theme palettes
     - Create `interior/__tests__/palette.themes.test.ts`.
     - **Property 21: Every theme maps every role, and the halloween shell is darker and purple**
     - **Validates: Requirements 13.1, 13.2, 13.3, 13.5, 13.6**
 
 - [x] 3. Plate shells
-  - [x] 3.1 Create `interior/panelPosts.ts` and `interior/floorKey.ts` (pure)
+  - [x] 3.1 (`floorKey(level, seed)` has no theme.) Create `interior/panelPosts.ts` and `interior/floorKey.ts` (pure)
     - `panelPosts(plate, opts?)`: one post per panel boundary of each edge, `max(1, round(edgeLength / 1.8))` panels per edge, all on the wall line, deterministic. `opts.skipSpan` on the back edge keeps only the two end posts of that edge.
     - `floorKey(level, seed, theme)` returns `${level}:${theme}` for special levels and `${level}:${seed}:${theme}` otherwise.
     - _Requirements: 9.2, 6.14, 15.2_
@@ -125,7 +125,7 @@ Notes on the order:
 - [x] 4. Checkpoint - Shared foundations
   - Ensure all tests pass, ask the user if questions arise.
 
-- [x] 5. CEO office and amenity floor layouts, furniture and Wall_Screen
+- [x] 5. (The amenity floor became the Game Room; the Wall_Screen became the agents dashboard of `ceo-office-pass`.) CEO office and amenity floor layouts, furniture and Wall_Screen
   - [x] 5.1 Create `interior/specialLayout.ts` (pure)
     - `specialLayout(level)` returns the two hand-authored layouts of the design, with an empty `desks` list, the Core, cabin walls, partition walls (`kind: "wall"`, `partition: true`, height 2.7) and furniture footprints in `walkable.blockers`, and the named zones with `approach` points. The result is equal for equal arguments and independent of any seed.
     - `validateSpecialLayout(layout)` returns violations for: footprints outside the plate octagon inset by `WALL_INSET`, footprints in the Core, overlapping footprints, anything in `LIFT_AISLE`, unreachable zone or Executive_Desk approach points (0.1 m flood fill from the Lift_Lobby centre with blockers grown by 0.42), overlapping zones, missing partitions, the content counts of Requirements 9 and 11, and a non-empty `desks` list.
@@ -137,16 +137,16 @@ Notes on the order:
     - `validateLayout(layout)` calls `validateSpecialLayout` when `isSpecialLevel(layout.level)`. In development, run `validateLayout` on each Special_Layout when it mounts and `console.error` every violation.
     - _Requirements: 4.9, 8.6, 8.7_
 
-  - [x] 5.3 Extend the furniture kit with six types and per-theme caches
+  - [x] 5.3 (Built differently: four types, `executiveDesk`, `wallScreen`, `coffeeTable` and `diningTable`, with budgets in `FURNITURE_TRIANGLES`; no `gameTable`, `arcadeCabinet` or per-theme cache.) Extend the furniture kit with six types and per-theme caches
     - In `furnitureKit.ts` add merged vertex-coloured geometries for `executiveDesk`, `wallScreen`, `coffeeTable`, `diningTable`, `gameTable` and `arcadeCabinet` (sizes from the design, each at most 200 triangles). Add `kitFor(theme)` that builds from `paletteFor(theme)` on first use and caches per theme (never disposed).
     - In `FurnitureKit.tsx` render one instanced mesh per type through `buildInstanceGroups`, taking the kit for the current theme.
     - _Requirements: 8.8, 13.1, 15.3_
 
-  - [x] 5.4 Create `interior/screenRows.ts` (pure)
+  - [ ] 5.4 (Removed: replaced by `dashboardModel.ts` in `ceo-office-pass`.) Create `interior/screenRows.ts` (pure)
     - `SCREEN_CAPACITY = 24`, the `ScreenRow` and `ScreenView` types and `screenRows(roster, capacity = SCREEN_CAPACITY)`: the first `min(n, capacity)` agents in roster order with name, Department, status and the text `"Busy"` or `"Idle"`, `more = max(0, n - capacity)` and `empty = n === 0`.
     - _Requirements: 10.1, 10.2, 10.3, 10.5, 10.6, 10.9_
 
-  - [x] 5.5 Create `interior/WallScreen.tsx`
+  - [x] 5.5 (Built differently: since `ceo-office-pass` it draws the agents dashboard from `hubStore`.) Create `interior/WallScreen.tsx`
     - Read the `wallScreen` placement from the layout. Draw a 2048 x 1024 `CanvasTexture` on a `MeshBasicMaterial({ map, toneMapped: false })` plane (3.0 x 1.5 m). Two columns of 12 rows with name, Department, status text and a swatch from the `statusBusy` and `statusIdle` roles, a "+N more" line, and "No agents" when empty. Colour strings come from `Color.getStyle()` of the Palette roles.
     - Draw once on mount and again on each `rosterStore` change, never per frame. Subscribe on mount and unsubscribe on unmount, and dispose the texture and material. A null 2D context leaves the plane blank without throwing. Make no backend call.
     - _Requirements: 10.2, 10.3, 10.4, 10.5, 10.6, 10.7, 10.8, 10.10_
@@ -171,17 +171,17 @@ Notes on the order:
     - **Property 6: Special layouts are valid, and the validator catches faults**
     - **Validates: Requirements 8.1, 8.3, 8.4, 8.5, 9.6, 11.1, 11.5, 11.7**
 
-  - [x]* 5.10 Write property test for the Wall_Screen rows
+  - [ ]* 5.10 (Removed: `screenRows` and its test are gone.) Write property test for the Wall_Screen rows
     - Create `interior/__tests__/screenRows.test.ts`.
     - **Property 18: The Wall_Screen rows list the roster in order up to the capacity**
     - **Validates: Requirements 10.1, 10.2, 10.3, 10.5, 10.6, 10.9**
 
-  - [x]* 5.11 Write unit tests for the fixed layout contents
+  - [x]* 5.11 (The Amenity_Floor content is now the Game Room's, see `special.content.test.ts`.) Write unit tests for the fixed layout contents
     - Create `interior/__tests__/special.content.test.ts`.
     - CEO_Office: one Executive_Desk and chair, a sofa and a coffee table, one screen wall, a window span of at least 6.0 m. Amenity_Floor: at least 3 dining tables and 12 cafeteria chairs, 2 meeting rooms each with a table, 4 or more chairs and a 1.6 m doorway, a game table, 4 arcade cabinets and a sofa. Spy that `layoutFloor` is never called for 26 or 27.
     - _Requirements: 8.6, 9.1, 9.2, 9.3, 9.4, 11.2, 11.3, 11.4_
 
-  - [x]* 5.12 Write unit tests for the Wall_Screen subscription
+  - [ ]* 5.12 (Removed: `wallscreen.test.ts` was deleted with `screenRows` in `ceo-office-pass`.) Write unit tests for the Wall_Screen subscription
     - Create `interior/__tests__/wallscreen.test.ts` with a fake roster and a fake canvas.
     - The screen subscribes once on mount, redraws once per roster change, unsubscribes on unmount, and does not throw when the 2D context is null.
     - _Requirements: 10.4, 10.7, 10.8_
@@ -214,7 +214,7 @@ Notes on the order:
     - Render the CEO_Entry and the Amenity_Entry above the Active_Floors, show the Floor_Key letter as visible text on each, use the accessible names from `tabletEntries`, and show no "New" on special entries. Handle `KeyP` and `KeyF` in the capture-phase handler through `tabletKey` and call `preventDefault` only when `handled`. Selecting the current special floor hides the tablet without a Ride. All colours use `var(--polly-*)`.
     - _Requirements: 3.1, 3.2, 3.4, 3.6, 3.8, 3.9, 3.10, 3.11, 3.12, 3.13, 3.14_
 
-  - [x] 6.7 Add the Amenity toggle, Theme switch and counts to `interior/DevPanel.tsx`
+  - [x] 6.7 (The Theme switch was removed with the themes.) Add the Amenity toggle, Theme switch and counts to `interior/DevPanel.tsx`
     - Add a toggle bound to `amenityStore` and a `default`/`halloween` switch bound to `themeStore`. Both update within 1 frame and persist within 1 s. Extend `window.__interior.counts()` to also report distinct materials and geometries found by traversing the scene (design finding D11). Neither control exists in production builds.
     - _Requirements: 2.3, 2.4, 12.6, 12.7, 16.7_
 
@@ -272,7 +272,7 @@ Notes on the order:
     - **Property 10: The Dollhouse state machine keeps its invariants**
     - **Validates: Requirements 5.7, 5.9, 6.11, 6.13, 6.16**
 
-  - [ ]* 8.6 Write property test for the mode store gate
+  - [x]* 8.6 Write property test for the mode store gate
     - Create `explore/__tests__/mode.dollhouse.test.ts` and delete `explore/__tests__/mode.lock.test.ts` if it exists. Use `createModeStore` with injected dependencies.
     - **Property 11: The mode store follows the Ride_Gate model**
     - **Validates: Requirements 5.3, 5.4, 5.5, 5.8, 5.10, 17.3**
@@ -334,21 +334,21 @@ Notes on the order:
 - [x] 12. Checkpoint - Dollhouse
   - Ensure all tests pass, ask the user if questions arise.
 
-- [x] 13. Halloween dressing layer
-  - [x] 13.1 Create `interior/dressing.ts` (pure)
+- [ ] 13. (Removed: themes and the Halloween dressing were replaced by the seasonal CEO office decor in `interior/seasons/`.) Halloween dressing layer
+  - [ ] 13.1 (Removed: themes and the Halloween dressing were replaced by the seasonal CEO office decor in `interior/seasons/`.) Create `interior/dressing.ts` (pure)
     - `DressingProp`, `PUMPKIN_TOP_OFFSET`, `octagonVertices(plate, shrink?)` and `selectDressing(layout, theme)`. For `default` it returns `[]`. For `halloween` it returns one pumpkin per placement of type `desk`, `executiveDesk` or `receptionDesk` (position plus the type's local offset turned by `rot` quarter turns with an integer table, at `y = placement.height`) and one cobweb per plate octagon vertex at `y = clearHeight(level)` with `yaw = atan2(-x, -z)`.
     - No random source, no mutation of the layout, no React or Three.js imports.
     - _Requirements: 14.1, 14.2, 14.3, 14.4_
 
-  - [x] 13.2 Create `interior/DressingLayer.tsx`
+  - [ ] 13.2 (Removed: themes and the Halloween dressing were replaced by the seasonal CEO office decor in `interior/seasons/`.) Create `interior/DressingLayer.tsx`
     - Two instanced meshes (`pumpkin` at most 64 triangles, `cobweb` at most 16 triangles) from `selectDressing(layout, theme)`, with module-level geometries and one vertex-coloured `MeshStandardMaterial` per theme from `paletteFor(theme)` roles `pumpkin`, `pumpkinStem` and `cobweb`. Dispose the instance buffers on unmount. Add no `walkable.blockers` and take no part in the camera ray test.
     - _Requirements: 14.5, 14.6, 14.7, 14.8, 14.9_
 
-  - [x] 13.3 Mount the Dressing_Layer in `interior/Interior.tsx`
+  - [ ] 13.3 (Removed: themes and the Halloween dressing were replaced by the seasonal CEO office decor in `interior/seasons/`.) Mount the Dressing_Layer in `interior/Interior.tsx`
     - Mount `DressingLayer` in `FloorInterior` for every floor with the current theme. A Theme change remounts the floor through `floorKey` and keeps the player position, level, mode and tablet state, which live in stores. When the interior is not active, the new theme applies at the next floor mount and nothing is mounted for the change.
     - _Requirements: 15.1, 15.2, 15.5, 15.6_
 
-  - [x] 13.4 Make `interior/InteriorFill.tsx` theme-aware
+  - [ ] 13.4 (Removed: themes and the Halloween dressing were replaced by the seasonal CEO office decor in `interior/seasons/`.) Make `interior/InteriorFill.tsx` theme-aware
     - Read `useTheme()`. Use the colour `paletteFor(theme).fill` and the intensity target 0.8 for `default` and 0.5 for `halloween`. The light stays mounted for every theme so the light count never changes.
     - _Requirements: 13.8, 13.9_
 
@@ -356,7 +356,7 @@ Notes on the order:
     - Edit `interior/__tests__/scan.test.ts` (create it if the First_Spec task 17.4 has not landed). Cover the new interior files, `WallScreen.tsx`, `DressingLayer.tsx` and `tablet.css`: no `#hex`, `rgb(`, `rgba(` or `hsl(` literal, no `shared/brand.ts` import outside `palette.ts`, no `react`, `three`, `@react-three/*` or `window` import in the pure modules (`specialFloors`, `specialLayout`, `dollhouseState`, `dollhouseCamera`, `screenRows`, `themes`, `amenity`, `dressing`, `panelPosts`, `floorKey`), no `lockExplore`, `isLocked` or `useModeLocked` in `mode.ts`, and no `shared/bridge` import in new files except `mode.ts` and `Hud.tsx`.
     - _Requirements: 8.10, 12.11, 13.4, 13.7, 16.1, 16.2, 17.1, 17.5_
 
-  - [x]* 13.6 Write property test for the Dressing selector
+  - [ ]* 13.6 (Removed: themes and the Halloween dressing were replaced by the seasonal CEO office decor in `interior/seasons/`.) Write property test for the Dressing selector
     - Create `interior/__tests__/dressing.select.test.ts`.
     - **Property 22: The Dressing selector is deterministic and follows the layout**
     - **Validates: Requirements 14.1, 14.2, 14.3, 14.4, 14.8**
@@ -366,7 +366,7 @@ Notes on the order:
     - **Property 23: Triangle budgets hold for every floor and theme**
     - **Validates: Requirements 8.8, 8.9, 14.6**
 
-  - [ ]* 13.8 Write property test for remounts and theme caches
+  - [ ]* 13.8 (Theme cache part removed with the themes.) Write property test for remounts and theme caches
     - Create `interior/__tests__/floorKey.remount.test.ts`.
     - **Property 24: Floors remount only when they must, and theme caches stay bounded**
     - **Validates: Requirements 6.14, 15.2, 15.3, 15.4**

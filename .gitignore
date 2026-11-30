@@ -35,3 +35,7 @@ __pycache__/
 
 # Demo videos (local only)
 demo-videos/
+
+# polly-dev tool server (tools/dev-mcp): run files and its own installs
+tools/dev-mcp/.runs/
+tools/dev-mcp/node_modules/

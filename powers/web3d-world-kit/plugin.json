@@ -1,0 +1,33 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "web3d-world-kit",
+  "version": "1.0.0",
+  "description": "Build 3D worlds, games and apps on the web with three.js and React Three Fiber: find and vet models and textures, turn downloads into web-ready GLBs (meshopt, KTX2), Blender run safely from scripts, lightmap and AO bakes, a vivid colour grade, performance rules that keep the look, and MCP tools that inspect models and let the agent screenshot and measure your running page.",
+  "author": {
+    "name": "AdithyaVardhanReddyM",
+    "url": "https://github.com/AdithyaVardhanReddyM"
+  },
+  "homepage": "https://github.com/polly-app/Polly/tree/main/powers/web3d-world-kit",
+  "repository": "https://github.com/polly-app/Polly",
+  "license": "MIT",
+  "keywords": [
+    "three.js",
+    "threejs",
+    "react three fiber",
+    "r3f",
+    "webgl",
+    "3d world",
+    "gltf",
+    "glb",
+    "ktx2",
+    "meshopt",
+    "blender",
+    "lightmap",
+    "draw calls",
+    "react-three-fiber",
+    "drei",
+    "3d game",
+    "webgl performance",
+    "lod"
+  ]
+}

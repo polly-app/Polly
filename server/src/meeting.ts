@@ -6,12 +6,12 @@
 //   inside the Meeting floor's hall. Each gets the next free seat, spread round the table (`SEAT_ORDER`, never the agent's) while they
 //   stay; with all 11 taken they stand.
 // - Once the last person leaves the hall the meeting waits 60 s, then ends. That is checked on the office's
-//   existing 5 s ghost alarm and on the next connect: no timer of its own, so an idle office still
-//   hibernates.
+//   existing 5 s ghost alarm and on the next connect: no timer of its own.
 // - The host leaving the office hands the role to the person present longest, else to the invited
 //   person connected longest; with nobody left to take it, the meeting ends.
-// - The meeting lives in storage under "meeting" (one put per change), so hibernation keeps it.
-//   Ending it deletes the key and forgets the asks.
+// - The meeting lives in storage under "meeting" (one put per change). What it keeps between
+//   messages (the asks to join, the chat lines, the pacing) is under "meeting:mem". Ending it
+//   deletes both.
 // - Screens (spec meeting-screens): the view's four `screens`, one share lock each. A claim
 //   (`screen-claim { screen }`, from the room's voice path) is granted to someone present when that
 //   screen holds no share and fewer shares run than the limit (one, or two with the host's
@@ -22,7 +22,7 @@
 // - The agent (spec meeting-agent): the host's page brings its agent into the agent's seat
 //   (`meeting-agent`, name and look only) and sends its state in words, its answers and its boards
 //   for it. The room never talks to an agent: it keeps the agent's face in the view, the last 200
-//   chat lines in memory (lost on hibernation; the host's backend keeps the record), and each
+//   chat lines (the host's backend keeps the record), and each
 //   board under `board:<id>` while it is on a screen or waits under a share. An ask is a chat line
 //   for everyone and, if "Who can ask" allows it, an `agent-asked` to the host alone. The agent
 //   leaves with its host: when the host role moves on, the agent is out.
@@ -92,15 +92,19 @@ import {
   type PeerState,
   samePresent,
 } from "@polly/net";
+import type { RoomStorage } from "./runtime/room";
 
 const KEY = "meeting";
 const BOARD_KEY = "board:";
+/** The asks, chat and pacing, kept between messages. */
+const MEM_KEY = "meeting:mem";
+type Mem = { asks: [string, number][]; chat: ChatLine[]; lastSent: [string, number][] };
 
 /** `under`: per screen, a board waiting under a share (kept here only; viewers see `view.screens`). */
 type Stored = { view: MeetingView; emptySince: number | null; under: ScreenSlots["under"]; floor?: AgentFloor | null; endedWith?: string[] };
 
 export type MeetingHost = {
-  storage: DurableObjectStorage;
+  storage: RoomStorage;
   /** People in the office now: id, name and last state. */
   people(): { id: string; name: string; s: PeerState | null }[];
   sendTo(id: string, msg: MeetingServerMessage): void;
@@ -116,10 +120,10 @@ const randomHex = (bytes: number): string => {
 
 export class OfficeMeeting {
   private stored: Stored | null = null;
-  /** Last ask to join per socket (in memory: losing it on hibernation only resets the wait). */
+  /** Last ask to join per socket. */
   private asks = new Map<string, number>();
   // meeting-agent --------------------------------------------------------------------------------
-  /** The last chat lines, oldest first (in memory only). */
+  /** The last chat lines, oldest first. */
   private chat: ChatLine[] = [];
   /** The boards on screens or waiting under a share, by id (in storage too, `board:<id>`). */
   private boards = new Map<string, BoardPayload>();
@@ -149,6 +153,10 @@ export class OfficeMeeting {
       st.floor ??= null;
       const saved = await this.host.storage.list<BoardPayload>({ prefix: BOARD_KEY });
       this.boards = new Map([...saved.values()].map((b) => [b.boardId, b]));
+      const mem = await this.host.storage.get<Mem>(MEM_KEY);
+      this.asks = new Map(mem?.asks ?? []);
+      this.chat = mem?.chat ?? [];
+      this.lastSent = new Map(mem?.lastSent ?? []);
     }
     this.stored = st;
     await this.checkGrace(now);
@@ -185,7 +193,13 @@ export class OfficeMeeting {
   }
 
   dropSocket(connId: string) {
-    this.asks.delete(connId);
+    if (this.asks.delete(connId)) this.saveMem();
+  }
+
+  /** Keeps the asks, chat and pacing for the next message. */
+  private saveMem() {
+    if (!this.stored) return;
+    void this.host.storage.put<Mem>(MEM_KEY, { asks: [...this.asks], chat: this.chat, lastSent: [...this.lastSent] });
   }
 
   /** Someone moved (a state message): the present list may change. */
@@ -235,6 +249,7 @@ export class OfficeMeeting {
       this.chat = [];
       this.boards.clear();
       this.refresh(now, true);
+      this.saveMem();
       return;
     }
     if (!st) return resend();
@@ -246,6 +261,7 @@ export class OfficeMeeting {
       const last = this.asks.get(connId);
       if (last !== undefined && now - last < ASK_JOIN_MS) return;
       this.asks.set(connId, now);
+      this.saveMem();
       this.host.sendTo(v.hostId, { t: "meeting-asked", id: from, name });
       return;
     }
@@ -438,6 +454,7 @@ export class OfficeMeeting {
     if (full.kind === "ask") full.askId = full.id;
     this.chat.push(full);
     if (this.chat.length > CHAT_KEEP) this.chat.splice(0, this.chat.length - CHAT_KEEP);
+    this.saveMem();
     this.host.broadcast({ t: "meeting-chat-line", line: full });
     return full;
   }
@@ -466,6 +483,7 @@ export class OfficeMeeting {
     const last = this.lastSent.get(key);
     if (last !== undefined && now - last < every) return false;
     this.lastSent.set(key, now);
+    this.saveMem();
     return true;
   }
 
@@ -572,7 +590,7 @@ export class OfficeMeeting {
     this.lastSent.clear();
     const boards = [...this.boards.keys()].map((id) => BOARD_KEY + id);
     this.boards.clear();
-    await this.host.storage.delete([KEY, ...boards]);
+    await this.host.storage.delete([KEY, MEM_KEY, ...boards]);
     this.host.broadcast({ t: "meeting", m: null });
   }
 }

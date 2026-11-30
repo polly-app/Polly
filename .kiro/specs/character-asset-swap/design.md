@@ -2,7 +2,7 @@
 
 ## Overview
 
-This is a one-off asset swap, not a feature with runtime code. The deliverable is a new `web/public/models/characters/Business_Male_02.glb`, its thumbnail, a licence file, and at most one label change in `catalog.ts`. The app code (`Character.tsx`, `pose.ts`, `materials.ts`, `appearance.ts`) stays as it is. The design is the procedure to get a character from the Creative Characters Free pack into that file safely, plus the checks that prove it works.
+(Not built) This is a one-off asset swap, not a feature with runtime code. The deliverable is a new `web/public/models/characters/Business_Male_02.glb`, its thumbnail, a licence file, and at most one label change in `catalog.ts`. The app code (`Character.tsx`, `pose.ts`, `materials.ts`, `appearance.ts`) stays as it is. The design is the procedure to get a character from the Creative Characters Free pack into that file safely, plus the checks that prove it works.
 
 Key decisions:
 
@@ -163,11 +163,11 @@ If a step fails after `Business_Male_02.glb` is replaced, restore it with `git c
 4. `git status --short` lists only the paths in the Files touched table. No other catalog entry, clip file or `appearance.ts` changed.
 5. Run `make web-dev` manually and open `localhost:5173/office.html`, or `make run`. Confirm the user avatar shows the new character with textures, feet on the floor, facing +Z, and with idle, walk and sit clips playing without a stretched or twisted skeleton. Check the browser console for errors from `prepareMaterial` or the GLTF loader.
 6. Open the avatar picker and check the new thumbnail.
-7. Check the Halloween theme. No theme switching code was found in `web/src`, so if no switch exists yet, record this check as blocked and verify only the default theme.
+7. Check the Halloween theme. It is switched under Settings, Seasonal decor (`web/src/office/settings/SeasonSettings.tsx`).
 
 ## Testing Strategy
 
-The repository has no test suite, and adding one is out of scope. Most criteria are one-off procedure steps or visual checks, so they are covered by the verification steps above, not by automated tests. Property-based testing does not fit asset conversion. One pure lookup is suited to a property check, and it can be run as a short script or added later when a test runner exists:
+The web app has a Vitest suite (`cd web && pnpm test`, for example `web/src/office/characters/__tests__/`). Most criteria are one-off procedure steps or visual checks, so they are covered by the verification steps above, not by automated tests. Property-based testing does not fit asset conversion. One pure lookup is suited to a property check, and it can be run as a short script or added later when a test runner exists:
 
 - **Property test:** for every id in `CATALOG`, `avatarById(id).id === id`. Tag: **Feature: character-asset-swap, Property 1: Catalog ids resolve to themselves**. The catalog is finite, so one pass over all ids is the full run (the 100-iteration minimum does not apply).
 - **Example checks:** `avatarById(DEFAULT_USER_APPEARANCE.avatar).id === "Business_Male_02"`, and the `check_avatar.py` result on the new GLB.
@@ -183,3 +183,9 @@ For any entry in `CATALOG` with `installed` set to true, `avatarById(entry.id)` 
 **Validates: Requirements 4.4, 6.6**
 
 The other requirements are procedural steps or visual checks and have no universally quantified property. They are covered by the Verification Steps section.
+
+## Changed from plan (synced 2026-12-01, from code at c85d54e)
+- Swap `Business_Male_02` for a Creative Characters Free character -> not built. `Business_Male_02` is still the Rocketbox "Navy suit", and the catalog lists only Rocketbox avatars. `web/src/office/characters/catalog.ts`.
+- `check_avatar.py`, `convert_creative_avatar.py` and `LICENSE-CreativeCharacters.txt` -> not built. `web/scripts/characters/` holds only `build.sh`, `convert_anim.py`, `convert_avatar.py`, `portraits.mjs`; `web/public/models/characters/` has only `LICENSE-Rocketbox.txt`.
+- "No test suite" -> the web app runs Vitest. `web/package.json`, `web/src/office/characters/__tests__/`.
+- "No theme switch in `web/src`" -> seasonal decor (Halloween) is a setting. `web/src/office/hub/SettingsTab.tsx`, `web/src/office/interior/seasons/`.

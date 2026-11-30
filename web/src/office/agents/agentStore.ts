@@ -8,6 +8,7 @@
 import { useMemo, useSyncExternalStore } from "react";
 import { applyEvent, applyTranscript, EMPTY_CONVERSATION, INITIAL_STATE } from "./agentEvents";
 import { api, type BackendInfo, discoverBackend, openSocket, type Socket } from "./backend";
+import { registerDevArea } from "../dev/areas";
 import type {
   AgentOptions,
   AgentPatch,
@@ -236,3 +237,14 @@ export const useApprovals = (agentId?: string | null): Approval[] => {
   const { approvals } = useAgentStore();
   return useMemo(() => (agentId ? approvals.filter((a) => a.agentId === agentId) : approvals), [approvals, agentId]);
 };
+
+// The dev hook's `agents` area (spec dev-mcp): the staff as the office shows them.
+registerDevArea("agents", () => {
+  const s = agentStore.get();
+  return {
+    connection: s.connection,
+    everConnected: s.everConnected,
+    agents: s.agents.map((a) => ({ id: a.id, name: a.name, state: a.state, task: a.currentTask, role: a.role, teamId: a.teamId, departmentId: a.departmentId ?? null })),
+    approvals: s.approvals.map((a) => ({ id: a.id, agentId: a.agentId })),
+  };
+});

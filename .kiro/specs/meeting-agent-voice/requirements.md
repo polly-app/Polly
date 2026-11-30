@@ -26,8 +26,8 @@ Builds on `meeting-agent` (the meeting session, the bridge, the chat), `meetings
 **User story:** As someone at the table, I want to hold a key and ask the agent out loud, so asking is as quick as talking to a person.
 
 1. While seated in a meeting with an agent, holding T (or holding the agent button in the meeting panel) SHALL claim the agent floor.
-2. If someone else holds it, the HUD SHALL say "<Name> is talking to the agent" and nothing else SHALL happen.
-3. While held: my mic SHALL be live in the room (unmuted if I was muted, muted again on release); my disc's rim SHALL turn the agent's colour; the agent SHALL turn to me and show "Listening".
+2. If someone else holds it, the HUD SHALL say "<Name> is talking to <Agent>" and nothing else SHALL happen.
+3. While held: my mic SHALL be live in the room (unmuted if I was muted, muted again on release); my disc's rim SHALL turn the agent's colour; the agent SHALL turn to me and show "Listening to <Name>".
 4. Letting go SHALL end the question and release the floor. The agent SHALL show "Thinking".
 5. The floor SHALL be released by the room if the holder disconnects, leaves the hall, or holds it more than 60 s.
 6. T outside a meeting seat SHALL keep its current job (talk to the nearby agent or the Chief, `hubKeys.ts`). Seated in a meeting, T SHALL be hold-to-ask instead; the old toggle SHALL not fire. Settings' keys list SHALL show both.
@@ -56,7 +56,7 @@ Builds on `meeting-agent` (the meeting session, the bridge, the chat), `meetings
 ### 5. Transcripts, cost and keys
 
 1. Each exchange SHALL be written into the meeting chat as "<Name> to <Agent>: …" and "<Agent>: …", from the voice session's own transcripts.
-2. The meeting voice SHALL use the host's Gemini key and SHALL run only while someone holds T or the agent is answering, then close after 30 s quiet.
+2. The meeting voice SHALL use the host's Gemini key. It SHALL open once the agent is in with a voice, ahead of the first ask, and close after 5 minutes quiet (nobody holding T, nothing being said).
 3. With no key, the T hint SHALL say "Agent voice needs a Gemini key in the host's Settings", and typed asks SHALL still work.
 4. In a meeting, the mic SHALL stay live while the agent listens (outside meetings agent voice mutes the LiveKit mic; that rule SHALL not apply here).
 5. `POLLY_VOICE_FAKE=1` SHALL cover the meeting voice in tests.

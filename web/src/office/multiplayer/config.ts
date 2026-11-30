@@ -1,14 +1,14 @@
 // Where the multiplayer server is.
 //
 // 1. `?server=<url>` on the page (testing against another server).
-// 2. A page served over http(s) by the Worker itself (a browser guest on workers.dev, or
-//    `wrangler dev` serving the built office): its own origin.
+// 2. A page served over http(s) by the server's site itself (a browser guest, or `pnpm dev` in
+//    server/ serving the built office): its own origin.
 // 3. `VITE_POLLY_SERVER_URL` from the Vite env (`web/.env.local` to point a dev build elsewhere).
-// 4. Defaults: `wrangler dev` on localhost:8787 in development, the deployed Worker in builds.
+// 4. Defaults: the local server on localhost:8787 in development, the deployed one in builds.
 //
 // No secrets here: the server holds none that the page needs.
 
-export const DEPLOYED_SERVER = "https://polly.pollyos.workers.dev";
+export const DEPLOYED_SERVER = "https://d2xls5n65cxffj.cloudfront.net";
 export const DEV_SERVER = "http://localhost:8787";
 
 const VITE_DEV_PORT = "5173";

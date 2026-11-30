@@ -36,22 +36,23 @@ Same shape as `meetings/` (`routes.py`, `service.py`, `session.py`, `tools.py`, 
 | File | Job |
 | --- | --- |
 | `gameStore.ts` | Views per station, the board, events, my pad code and pad state. Reads `g-*` frames from `extraHandlers`, sends with `sendExtra`. Exposes `useStation(st)`, `useBoard()`, `onGameEvent(st, cb)`, `sendGame(msg)`, `me()` (my presence id, or `"me"` alone). |
-| `localHost.ts` | Alone (no shared office): a host in the page for chess only, using the same shared rules and the same message shapes, so the chess code does not care. |
-| `stations.ts` | Which station I am near (`gameRoomLayout()` prompt circles), on a 5 Hz timer while I am on level 26; the draw corner by `inDrawCorner`. |
+| `localHost.ts` | Alone (no shared office): a host in the page for chess, darts and bowling, using the same shared rules and the same message shapes, so the game code does not care. Nothing is stored. A phone pad reaches it through the solo relay (`padRelay.ts`). |
+| `stations.ts` | Which station I am near (`gameRoomLayout()` prompt circles) and whether I am in the draw corner, pure; `GameDirector.tsx` asks five times a second while I am on level 26. |
 | `GameLayer.tsx` | Mounted with the level 26 interior. Mounts `ChessLayer` (both tables), `DartsLayer`, `BowlingLayer`, `DrawLayer` and `GameScreens`. Each child is cheap with no game. |
-| `GameScreens.tsx`, `screenCanvas.ts` | One `CanvasTexture` per game screen (`L26-G1`, `L26-DARTS`, `L26-BOWL`, `L26-DRAW`) on the pose from `gameRoomLayout()`, redrawn only when its painter's input changes. Painters: `paintBoard` (here), `paintDartsScore` (C2), `paintBowlingSheet` (C2), `paintDraw` (C1). |
+| `GameScreens.tsx`, `screenCanvas.ts` | One `CanvasTexture` per game screen (`L26-G1`, `L26-DARTS`, `L26-BOWL`, `L26-DRAW`) on the pose from `gameRoomLayout()`, redrawn only when its painter's input changes. Painters: `paintBoard` (`boardPaint.ts`), `paintDarts` (C2), `paintBowling` (C2), `paintDraw` (C1); the masking unit and arcade pictures in `roomArt.ts`. |
 | `GameHud.tsx`, `games.css` | The prompt, lobby card, leave confirm, pad card, callouts, and the active game's HUD (`ChessHud`, `DartsHud`, `BowlingHud`, `DrawHud`). |
 | `gameCamera.ts` | `setGameCamera(pose \| null)`: a camera override the follow camera eases to and back from (position, target, fov); used by chess, darts and bowling. Hooked into `explore/` the way the talk and meeting seat cameras are. |
-| `seatPlayer.ts` | Sit the player on a `SeatPose` (chess chairs, the drawing corner's sofa) with the sit clip, and stand up; reuse the meeting floor's sit code. |
-| `padCard.tsx` | "Use your phone": `g-pad-code` then a QR (`uqr`, MIT) of `<server>/pad/<code>` and the link in words; the pad state line. |
+| `seatPlayer.ts` | Sit the player on a `SeatPose` (the chess chairs) with the sit clip, and stand up; reuse the meeting floor's sit code. |
+| `padCard.tsx` | "Play with your phone": `g-pad-code` then a QR (`uqr`, MIT) of `<server>/pad/<code>` (alone: `<server>/pad/solo/<code>` from the solo relay) and the link in words; the pad state line. |
 | `registry.ts` | The four games' components and painters, imported statically. |
 
-Per-game folder contract (each `games/<game>/index.ts`):
+Per-game folder contract (`games/types.ts`, each `games/<game>/index.tsx` exports its parts, `registry.ts` maps them):
 
 ```ts
-export const XLayer: (p: { st: Station; view: StationView | null; me: string }) => JSX.Element | null;
-export const XHud: (p: { st: Station; view: StationView; me: string; send: (a: GameAction) => void }) => JSX.Element | null;
-export function paintX(ctx: CanvasRenderingContext2D, w: number, h: number, view: StationView | null, extra?: unknown): void;
+type LayerProps = { st: Station; view: StationView | null; me: string; floor: number };
+type HudProps = { st: Station; view: StationView; me: string; send: (a: GameAction) => void };
+type Painter = (ctx: CanvasRenderingContext2D, w: number, h: number, view: StationView | null, extra?: unknown) => void;
+type GameEntry = { Layer: FC<LayerProps>; Hud: FC<HudProps>; Lobby?: FC<HudProps>; paint?: Painter };
 ```
 
 B ships these four folders as stubs (render nothing, paint "Coming up") so C1 and C2 only replace their own folders and never touch the core.
@@ -65,13 +66,13 @@ Chess (`games/chess/`):
 - Picking: a ray onto the board plane gives the square; click-click or drag; legal targets as soft rings (a ring texture on instanced quads), last move squares tinted. Moves glide (180 ms) with a small hop for the knight.
 - Camera: above and behind your side (`gameCamera`), watchers keep their camera.
 - HUD: move list in two columns, whose turn, Offer draw / Accept / Decline, Resign, promotion picker, end card ("Checkmate. Sam wins").
-- Agent: "Play an agent" lists `GET /games/agents` (alone or in a shared office, from my own backend). Picked: `POST /games/chess`, then `g-agent` (or the local host). On the agent's turn (my page only, as owner): `POST .../turn` with `legal()` from the shared rules, then `g-act { asAgent, a: { k: "move", uci, fallback, remark } }`; `{ away }` sends `g-act { asAgent, a: { k: "away", text } }` and retries every 10 s. End: `DELETE`. The agent's character (its avatar from the roster) appears at the lift lobby, walks to the chair and sits; the remark is a speech bubble over its head (the existing label layer, 6 s). Without a backend (demo data) the agent plays a simple built-in pick (captures first, else random) and says so in the move list.
+- Agent: "Play an agent" lists `GET /games/agents` (alone or in a shared office, from my own backend). Picked: `POST /games/chess`, then `g-agent` (or the local host). On the agent's turn (my page only, as owner): `POST .../turn` with `legal()` from the shared rules, then `g-act { asAgent, a: { k: "move", uci, fallback, remark } }`; `{ away }` sends `g-act { asAgent, a: { k: "away", text } }` and retries every 10 s. End: `DELETE`. The agent's character (its avatar from the roster) appears at the lift lobby, walks to the chair and sits; the remark is a speech bubble over its head (the existing label layer, 6 s). Without a backend (demo data) the agent plays a simple built-in pick (mate, else the best capture, else random) and says so once.
 
 Draw & guess (`games/draw/`):
 - `DrawPanel.tsx`: the panel on each player's screen (the drawing, blanks, timer, the small leaderboard); the drawer's tools (6 colours, 2 sizes, eraser, undo, clear); the guess bar and feed; round reveal and the end's top three.
 - Strokes are drawn from the shared `Stroke` format on a 2D canvas, the same painter for the panel, the screen and the pad (put the shared part in `shared/net/games/draw/paint.ts` only if it is pure; else copy).
 - `paintDraw`: the corner screen: the drawing big, blanks, timer bar, leaderboard on the side.
-- Sitting on the corner's sofa or armchairs is optional (E at a seat).
+- (Not built) Sitting on the corner's sofa or armchairs is optional (E at a seat).
 
 ## C2. Darts and bowling
 
@@ -99,6 +100,21 @@ Pieces with no game: static, no `useFrame`. With a game: one `useFrame` per runn
 
 ## Tests
 
-- `web/src/office/games/__tests__/`: station proximity, store reducer for `g-view` and events, local host chess flow, chess picking math, bowling lane frame mapping, the camera follow plan, painters draw without throwing on a mock canvas (or a node canvas stub), pad card link shape.
+- `web/src/office/games/__tests__/core.test.ts` and each game's own `__tests__/` folder: station proximity, store reducer for `g-view` and events, local host chess flow, chess picking math, bowling lane frame mapping, the camera follow plan, painters draw without throwing on a mock canvas (or a node canvas stub), pad card link shape.
 - Backend: `tests/test_games_chess.py` (fallback after two wrong answers, SAN to UCI, away, timeout, hidden agent 404, busy 409).
 - By hand: two headless browsers on `wrangler dev` play each game to the end; a phone-sized headless browser plays the pad.
+
+## Changed from plan (synced 2026-12-01, from code at c85d54e)
+
+- Darts and bowling need a shared office -> every station but draw & guess plays alone: the page's host runs chess, darts and bowling (`web/src/office/games/localHost.ts`, `web/src/office/games/prompt.ts`); alone, the corner says "Draw & guess needs friends in a shared office" (`web/src/office/games/GameHud.tsx`).
+- The pad needs a shared office -> alone, a phone pad works through a solo relay: `PadRelay` Durable Object (`server/src/padRelay.ts`, migration `v5` in `server/wrangler.jsonc`), `GET /pad/solo/<code>` to `/pad.html?s=<code>` (`server/src/index.ts`), the page's side in `web/src/office/games/padRelay.ts`.
+- Esc leaves after a confirm -> in a game yes; in a lobby Esc only frees the cursor and the card's Leave leaves (`web/src/office/games/gameKeys.ts`).
+- "Use your phone" -> the button reads "Play with your phone" (`web/src/office/games/padCard.tsx`).
+- Darts on the pad: tilt aims -> where the phone points aims, a jab throws (`web/src/pad/Darts.tsx`, `web/src/pad/motion.ts`).
+- Keys E, Esc, Enter -> also the arrow keys or A and D to choose where to stand in bowling (`web/src/office/games/bowling/BowlingHud.tsx`).
+- `stations.ts` on its own 5 Hz timer -> pure; `GameDirector.tsx` asks five times a second and also sits and stands the chess player (`web/src/office/games/GameDirector.tsx`).
+- Per-game contract of `XLayer`, `XHud`, `paintX` -> `GameEntry { Layer, Hud, Lobby?, paint? }` with a `floor` prop on layers; painters `paintDarts`, `paintBowling` (`web/src/office/games/types.ts`, `web/src/office/games/registry.ts`).
+- More core files than planned: `gameKeys.ts`, `cursor.ts`, `prompt.ts`, `sound.ts`, `boardPaint.ts`, `roomArt.ts` (masking unit and arcade pictures) (`web/src/office/games/`).
+- Demo agent pick "captures first, else random" -> mate, else the best capture, else random, said once (`web/src/office/games/chess/agentBridge.ts`).
+- Sitting in the drawing corner (E at a seat) -> not built; `seatPlayer.ts` sits only the chess player (`web/src/office/games/seatPlayer.ts`, `web/src/office/games/draw/index.tsx`).
+- Tests all in `web/src/office/games/__tests__/` -> `core.test.ts` there plus a `__tests__/` folder per game (`web/src/office/games/*/__tests__/`).

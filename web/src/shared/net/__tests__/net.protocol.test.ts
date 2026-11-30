@@ -45,7 +45,7 @@ describe("codes", () => {
         const c = makeCode(() => bytes);
         expect(parseCode(c)).toBe(c);
         expect(parseCode(formatCode(c).toLowerCase())).toBe(c);
-        expect(parseCode(`https://polly.pollyos.workers.dev/join/${formatCode(c)}`)).toBe(c);
+        expect(parseCode(`https://d2xls5n65cxffj.cloudfront.net/join/${formatCode(c)}`)).toBe(c);
         expect(parseCode(`https://x.dev/office.html?join=${c}&a=1`)).toBe(c);
       }),
     );

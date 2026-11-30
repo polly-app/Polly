@@ -19,10 +19,10 @@ Five fixes that make the office practical to use, starting from the CEO office o
 
 **User story:** As the user, I want to cross a floor or the plaza quickly, so moving around does not waste time.
 
-1. Every player body SHALL walk at 2.2 m/s and run at 6.0 m/s.
+1. Every player body SHALL walk at 3.3 m/s and run at 7.8 m/s.
 2. Acceleration SHALL be 15 m/s² and deceleration 18 m/s².
-3. The run clip SHALL take over above 3.4 m/s and hand back to the walk clip below 2.9 m/s.
-4. The run SHALL play the sprint clip at about its own pace (`dash` in `rigTemplate.ts` all sprint at run speed).
+3. The run clip SHALL take over above 4.5 m/s and hand back to the walk clip below 4.0 m/s.
+4. The run SHALL play the sprint clip (`dash` in `rigTemplate.ts` all sprint at run speed), sped up by about a third.
 5. Clip playback SHALL follow actual speed, so feet do not slide while walking, running or stopping.
 6. The follow camera SHALL keep up at the new speeds.
 7. `slide.property.test.ts` SHALL still pass.
@@ -45,9 +45,9 @@ Five fixes that make the office practical to use, starting from the CEO office o
 
 **User story:** As the user, I want to see the person I talk to up close, with a wide chat beside them.
 
-1. In the talk view the tablet SHALL lie landscape (16:10) on the right, about two thirds of the window wide (`hub/device/device.css`, `[data-layout="talk"]`), with the chat filling it.
+1. In the talk view the tablet SHALL lie landscape (16:10) on the right, about three quarters of the window wide (`hub/device/device.css`, `[data-layout="talk"]`), with the chat filling it.
 2. The person SHALL sit in the clear strip on the left.
-3. The camera SHALL start from the user's left as before, then move in along its line of sight to at most 1.7 m from the face in a nook or sitting group, and 1.95 m across the CEO desk (`talk/talkCamera.ts`, `ShoulderRig.reach`).
+3. The camera SHALL start from the user's left as before, then move in along its line of sight to at most 2.25 m from the face in a nook or sitting group, and 2.4 m across the CEO desk (`talk/talkCamera.ts`, `ShoulderRig.reach`).
 4. The face SHALL be held in the upper part of the left strip (`ShoulderRig.lift`).
 5. The framing SHALL NOT be tighter than head to knees, and the whole head SHALL be in frame.
 6. The dimming behind the tablet SHALL start further left, at the tablet's new left edge.
@@ -59,17 +59,17 @@ Five fixes that make the office practical to use, starting from the CEO office o
 
 1. The agents wall SHALL draw from the tablet's live data (`hubStore`: agents, state, current task, latest activity, approvals waiting), not the old demo roster (`interior/roster.ts`).
 2. With staff on the books it SHALL NOT read "No agents".
-3. The wall SHALL be light and calm: white cards on a soft grey canvas, one accent (`--pf-*` tokens, brand purple), generous type, no status dots.
+3. The wall SHALL be light and calm: white cards on a soft grey canvas, generous type. Each state has its own colour (green working, amber needs you, red stuck, slate offline, blue idle) on chips and bars; brand purple comes from `brand.ts` (`DASH_LOOK` in `interior/wallScreenCanvas.ts`).
 4. It SHALL show:
-   1. A header: greeting, the date, and counts for working, waiting on you, stuck and idle.
+   1. A header: greeting, "Your office", the date, and how many agents are working.
    2. "Waiting on you": the oldest approvals and questions, who asks, how long ago.
-   3. "Working now": each working agent's portrait, current task and latest activity.
-   4. "Team": everyone by floor and state, compact.
-   5. Departments, when any exist: jobs being made and items waiting for review.
+   3. On the wall, an "Activity log" of the latest lines (time, agent, activity, floor, status, for how long). The full screen also has "Working now": each working agent's portrait, current task and latest activity.
+   4. "Team": counts for working, need you, stuck and idle; the full screen also lists everyone by floor and state.
+   5. Departments, when any have work on: jobs being made and items waiting for review (one line on the wall).
 5. The wall SHALL redraw only when what it shows changes, never per frame. Relative times ("4 min ago") MAY refresh at most once a minute.
 6. In front of the wall and within reach, a hint SHALL say "F View the dashboard", placed like `DepartmentHint`.
 7. F SHALL open the same dashboard full screen over the 3D, like `StudioFullScreen`. Esc SHALL close it.
-8. The full screen SHALL be interactive: open an agent's chat, answer an approval, teleport to someone.
+8. The full screen SHALL be interactive: open an agent's chat, answer an approval, teleport to someone, open a department.
 9. While it is open, the world SHALL hear no keys and the mouse SHALL be free.
 10. Its numbers SHALL match the tablet's People and Needs you, with the fake hub and with the backend.
 11. It SHALL work in both themes; `default` is the one to polish.

@@ -140,12 +140,17 @@ describe("draw & guess", () => {
     expect(draw.nextDeadline(s)).toBeNull();
   });
 
-  it("the drawer walking out ends the round; under two the game ends", () => {
+  it("the drawer walking out ends the round; with nobody left the game ends; one plays alone", () => {
     const s = drawing(0);
     const r = draw.removePlayer(s, s.drawer, 1000);
     expect(r.s.phase).toBe("reveal");
     const two = draw.init(people("a", "b"), {}, 1, 0);
-    expect(draw.removePlayer(two, "a", 0).s.phase).toBe("over");
+    const one = draw.removePlayer(two, "a", 0).s;
+    expect(one.phase).not.toBe("over");
+    expect(draw.removePlayer(one, "b", 0).s.phase).toBe("over");
+    const alone = draw.init(people("a"), {}, 1, 0);
+    expect(alone.phase).toBe("choosing");
+    expect(alone.drawer).toBe("a");
   });
 });
 

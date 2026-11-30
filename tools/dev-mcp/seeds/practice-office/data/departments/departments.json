@@ -1,0 +1,96 @@
+{
+ "version": 1,
+ "schema": 2,
+ "departments": [
+  {
+   "id": "dept-10a2d7c4",
+   "kindId": "media-studio",
+   "plotId": "plot-tower-11",
+   "name": "Media Studio",
+   "status": "ready",
+   "residentIds": [
+    "agent-2d7ff86a",
+    "agent-669da272",
+    "agent-116797bd"
+   ],
+   "roster": 3,
+   "extraResidents": [],
+   "grantIds": [],
+   "settings": {
+    "teamsWithoutAsking": false,
+    "maxSeconds": 60,
+    "formats": [
+     {
+      "width": 1080,
+      "height": 1080,
+      "seconds": null,
+      "name": "Square",
+      "id": "square"
+     },
+     {
+      "width": 1080,
+      "height": 1920,
+      "seconds": null,
+      "name": "Story",
+      "id": "story"
+     },
+     {
+      "width": 1920,
+      "height": 1080,
+      "seconds": null,
+      "name": "Landscape",
+      "id": "landscape"
+     }
+    ]
+   },
+   "createdAt": 1796048332.6979651
+  },
+  {
+   "id": "dept-08521174",
+   "kindId": "ui-studio",
+   "plotId": "plot-tower-10",
+   "name": "UI Studio",
+   "status": "ready",
+   "residentIds": [
+    "agent-8fd4efe9",
+    "agent-b6decf2a",
+    "agent-c3dac8a2"
+   ],
+   "roster": 2,
+   "extraResidents": [],
+   "grantIds": [],
+   "settings": {
+    "teamsWithoutAsking": false,
+    "maxSeconds": 60,
+    "formats": [
+     {
+      "width": 1080,
+      "height": 1080,
+      "seconds": null,
+      "name": "Square",
+      "id": "square"
+     },
+     {
+      "width": 1080,
+      "height": 1920,
+      "seconds": null,
+      "name": "Story",
+      "id": "story"
+     },
+     {
+      "width": 1920,
+      "height": 1080,
+      "seconds": null,
+      "name": "Landscape",
+      "id": "landscape"
+     }
+    ]
+   },
+   "createdAt": 1796048332.69979
+  }
+ ],
+ "jobs": [],
+ "items": [],
+ "notes": [],
+ "rendering": []
+}

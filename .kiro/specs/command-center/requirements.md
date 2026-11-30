@@ -1,5 +1,7 @@
 # Requirements Document
 
+> Superseded by stage2-command-center. Kept for history; see "Changed from plan" in design.md.
+
 ## Introduction
 
 This stage builds on real agents from `agents-one-real-agent`. The user gets their own tablet. One key opens it from anywhere, and it also sits on the user's office desk. It has three tabs: People, Needs you, and Chief of Staff. Map and Teams are left as empty slots. The Chief of Staff is a permanent agent that can create, brief and remove other agents when asked. Voice is added: a live voice layer (Gemini Live API) sits between the user and an agent like an interpreter. It passes on what the user says and speaks a short version of the reply. Long output stays on screen.

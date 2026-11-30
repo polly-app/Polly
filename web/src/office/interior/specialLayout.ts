@@ -299,7 +299,8 @@ function amenityFurniture(): Placement[] {
   add("barBottles", 0, 16.15, 2, "cafeteria");
   add("barCounter", 0, 14.2, 2, "cafeteria");
   for (const x of [-1.65, -0.55, 0.55, 1.65]) add("barStool", x, 13.05, 0, "cafeteria");
-  add("decanter", 1.4, 14.25, 2, "cafeteria");
+  // On the raised bar top (the customer side, 1.08 m); behind it the work top is lower.
+  add("decanter", 1.1, 13.78, 2, "cafeteria");
   for (const x of [-1.4, 0, 1.4]) add("pendantLight", x, 14.2, 0, "cafeteria");
   for (const x of [-5.4, 5.0]) {
     const z = 13.2;

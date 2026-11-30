@@ -2,7 +2,7 @@
 
 ## Overview
 
-The screens are layout data first. Each floor layout gets `pageScreens: PageScreen[]` (pure, tested), and the shell draws the walls and bezels from `features` as it already does for meeting rooms and the studio's review wall. One new component, `pages/screens/PagesScreens.tsx`, draws the faces from that list and puts the live HTML over the one the player walks up to. The Pages feature will later bind content to a screen by its id and floor; nothing here knows what a page is.
+The screens are layout data first. Each floor layout gets `spaceScreens: SpaceScreen[]` (pure, tested), and the shell draws the walls and bezels from `features` as it already does for meeting rooms and the studio's review wall. One new component, `spaces/screens/SpaceScreens.tsx`, draws the faces from that list and puts the live HTML over the one the player walks up to. The Pages feature will later bind content to a screen by its id and floor; nothing here knows what a page is.
 
 ## Where they go
 
@@ -23,8 +23,8 @@ In the cell frame of a work area (u across the cell, v outward from the tower ce
 - The wall stays inside the cell (the 2 m corridor between cells starts at u 4.3) and under the linear light fixtures (on the ceiling at 3.53 m on a 2.4 m grid; one row crosses x 4.1 in the front cell, so a wall to the ceiling would cut through it).
 - 2.9 m sits above the meeting rooms' 2.62 m glass: the Pages wall reads as its own piece, a media wall, not a room.
 - Nearest desk edge (u 0.805) to the screen (u 3.98): 3.2 m; farthest desk 6.4 m. Comfortable for a 3.3 m screen.
-- The accent is `accentLobby`, the building's own accent (the HQ's slate blue; a department's own colour in its tower), as the studio's review wall uses. The task board finds the meeting room's display by its `accentMeeting` wall (`teams/boardPlace.ts`), so it never lands on a Pages screen.
-- Ids: the cells in `DESK_ORDER` (c01, c21, c12) that hold desks, in that order: the first is `P1` (desks 1 to 4), the second `P2` (desks 5 to 8).
+- The accent is `accentLobby`, the building's own accent (the HQ's slate blue; a department's own colour in its tower), as the studio's review wall uses. (Removed: the task board and `teams/boardPlace.ts` are gone, replaced by the team board served from the backend.) The task board finds the meeting room's display by its `accentMeeting` wall (`teams/boardPlace.ts`), so it never lands on a Pages screen.
+- Ids: the cells in `DESK_ORDER` (c01, c21, c12) that hold desks, in that order: the first is `S1` (desks 1 to 4), the second `S2` (desks 5 to 8).
 
 ### Studio floors (`interior/deptLayouts.ts`)
 
@@ -46,11 +46,11 @@ The two walls face each other across the floor, the same length and height, so t
 
 ## Drawing
 
-- `PageScreen = { id, x, y, z, w, h, yaw }` in building-local metres, y above the floor, yaw so a plane facing +z at yaw 0 faces the room.
+- `SpaceScreen = { id, x, y, z, w, h, yaw }` in building-local metres, y above the floor, yaw so a plane facing +z at yaw 0 faces the room.
 - Walls and bezels: `features`, drawn and merged by `FloorShell` with the other features (painted plaster and display glass: no new material).
-- Faces: one merged geometry of every screen plane on the floor, one `MeshBasicMaterial` per theme (unlit, not tone mapped, like every screen), its map drawn once per theme by `pagesPicture.ts` at 1600 x 900. Always mounted with the floor, so the floor's warm-up compiles and uploads it before the floor shows.
-- Live HTML: `ScreenHtml` per screen, mounted only while the floor is the one shown (it then comes up by itself when the screen is large in view). `PagesScreenHtml.tsx` draws the same layout as the picture.
-- Content for now: a header ("Pages", "Kept up to date by your agents"), three faint skeleton page cards, "No pages yet" and one grey line. Studio screen colours (`#151518` ground), the brand purple only on the header mark.
+- Faces: (Removed: replaced in the `spaces` spec by one mesh per screen, each with its own 1024 x 576 picture in `spaces/screens/spaceCard.ts`.) One merged geometry of every screen plane on the floor, one `MeshBasicMaterial` per theme (unlit, not tone mapped, like every screen), its map drawn once per theme by `pagesPicture.ts` at 1600 x 900. Always mounted with the floor, so the floor's warm-up compiles and uploads it before the floor shows.
+- Live HTML: `ScreenHtml` per screen, mounted only while the floor is the one shown (it then comes up by itself when the screen is large in view). It shows the space's live page, or the empty screen running live (`EmptyScreenLive.tsx`), in place of a `PagesScreenHtml.tsx`.
+- Content for now: (Removed: replaced by the `spaces` spec's pictures and the sticker empty screen, `spaces/screens/emptyScreen.ts`.) A header ("Pages", "Kept up to date by your agents"), three faint skeleton page cards, "No pages yet" and one grey line. Studio screen colours (`#151518` ground), the brand purple only on the header mark.
 
 ## Cost
 
@@ -71,9 +71,20 @@ The HQ floor's own meshes went from 98 to 105 (the face mesh, the accent paint, 
 
 ## Tests
 
-- `pages.screens.test.ts`: two per office floor for several seeds and every level, ids, inside the plate, under the wall top, the bezel on its wall, the standing places reachable, the task board on the meeting room's wall; one per studio floor in every tower with both looks, the existing `studioScreen` unchanged, the space in front reachable.
+- `interior/__tests__/space.screens.test.ts`: two per office floor for several seeds and every level, ids, inside the plate, under the wall top, the bezel on its wall, the standing places reachable; one per studio floor in every tower with both looks, the existing `studioScreen` unchanged, the space in front reachable.
 - Existing: `layout.floor`, `reachability.property`, `deptLayouts`, `teams.floors`.
 
 ## Not verified here
 
 Headless screenshots on Windows Chrome only; the WKWebView app and a real Mac display are not checked.
+
+## Changed from plan (synced 2026-12-01, from code at c85d54e)
+
+- `FloorLayout.pageScreens`, `PageScreen`, ids `L{level}-P{n}` -> `FloorLayout.spaceScreens`, `SpaceScreen`, ids `L{level}-S{n}`. `web/src/office/interior/types.ts`, `web/src/office/interior/spaceScreens.ts`.
+- `interior/pageScreens.ts` -> `interior/spaceScreens.ts`. `web/src/office/interior/spaceScreens.ts`.
+- `pages/screens/PagesScreens.tsx`, `PagesScreenHtml.tsx`, `pagesPicture.ts` -> `spaces/screens/SpaceScreens.tsx` with `spaceCard.ts`, `emptyScreen.ts` and `EmptyScreenLive.tsx`. `web/src/office/spaces/screens/`.
+- One merged face mesh and one shared 1600 x 900 picture per theme -> one mesh per screen with its own 1024 x 576 picture (the `spaces` spec). `web/src/office/spaces/screens/SpaceScreens.tsx`.
+- "No pages yet" content -> a space's picture and live page, or the sticker empty screen. `web/src/office/spaces/screens/emptyScreen.ts`.
+- Task board kept on the meeting room's display (`teams/boardPlace.ts`) -> removed with the task board; the team board is served by the backend. `backend/src/polly_backend/teams/board.py`, `web/src/office/teams/` (no `boardPlace.ts`).
+- Tests `pages.screens.test.ts` -> `interior/__tests__/space.screens.test.ts`, without the task board check. `web/src/office/interior/__tests__/space.screens.test.ts`.
+- Office floors 1 to 25 -> 1 to 25 and 29 up; the Meeting floor (28) has no space screens. `web/src/office/interior/officeLevels.ts`, `web/src/office/interior/layouts.ts`.

@@ -64,13 +64,13 @@ Builds on `multiplayer-presence` (office room, presence), `voice-and-boardroom` 
 
 **User story:** As someone in a meeting, I want to see each person's face right above their avatar, so the avatar and the face read as one person.
 
-1. A person with their camera on SHALL show a round disc about 0.7 m across, just above the avatar's head with a small gap, so head and hair stay visible.
+1. A person with their camera on SHALL show a round disc about 0.62 m across, just above the avatar's head with a small gap (0.16 m, holding the disc's mic and camera marks), so head and hair stay visible.
 2. The disc SHALL have a thick light rim like a coin's edge.
 3. The person's name SHALL be written along the inside bottom edge, over the video, and SHALL replace their name tag while the camera is on.
 4. The disc SHALL turn to face the viewer around its upright axis only. The avatar SHALL keep facing the table.
 5. The rim SHALL light in the person's colour while they talk, replacing the talking ring.
 6. The disc SHALL follow the avatar sitting, standing and walking. Away from the table it SHALL shrink to the head bubble's size.
-7. Camera off: no disc; the usual name tag and talking ring.
+7. Camera off: a person present in the running meeting keeps their disc, showing their initials on their colour. Anyone else: no disc; the usual name tag and talking ring.
 8. A seated disc's top SHALL stay under the screens' bottom edge (`DISC_TOP_SEATED` from `meeting-floor`).
 9. Elsewhere in the office, the camera bubble SHALL keep its current shape.
 10. In a meeting, every present person's camera SHALL show (up to 16, low layer) instead of the 8 nearest. Cameras SHALL stay off until each person turns theirs on.

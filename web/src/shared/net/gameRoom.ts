@@ -165,7 +165,7 @@ export type PadServerMessage =
   | { t: "pad-bye"; why: "expired" | "used" | "owner-left" };
 
 // the solo relay (spec game-room-play): a phone pad for an office with no shared room. The page
-// hosts the games and talks to a small relay on the Worker; the pad speaks the pad protocol above.
+// hosts the games and talks to a small relay on the server; the pad speaks the pad protocol above.
 export type RelayHostMessage =
   /** First: claims the relay (the first host's key is kept) or comes back to it. */
   | { t: "r-hello"; key: string; name: string }

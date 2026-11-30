@@ -81,8 +81,8 @@ LiveKit keys stay in the Worker. The Worker gets a `/livekit/token` route that g
 1. The microphone already works (`WebSurface.swift` `requestMediaCapturePermission`, `NSMicrophoneUsageDescription`). It SHALL keep working.
 2. The app SHALL add camera permission (`NSCameraUsageDescription`) and grant camera to Polly's own pages only.
 3. The first task SHALL be a spike: does `getDisplayMedia` work in our WKWebView?
-4. IF it does not, the app SHALL capture the screen natively with ScreenCaptureKit and the LiveKit Swift SDK. It SHALL publish into the same room as an `<identity>-screen` participant.
-5. The native path SHALL reuse the Screen Recording permission the app already asks for (Companion).
+4. (Not built: the spike found `getDisplayMedia` works, so path A was used.) IF it does not, the app SHALL capture the screen natively with ScreenCaptureKit and the LiveKit Swift SDK. It SHALL publish into the same room as an `<identity>-screen` participant.
+5. (Not built: no native path.) The native path SHALL reuse the Screen Recording permission the app already asks for (Companion).
 6. The app sandbox SHALL stay off.
 
 ### 9. Agent voice

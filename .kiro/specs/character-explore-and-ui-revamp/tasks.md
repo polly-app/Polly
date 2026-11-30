@@ -13,7 +13,7 @@ Nothing under `web/src/office/world/` or `Crowd.tsx` changes, and `apps/macos/pr
 - [-] 1. Set up test tooling and constants
   - [x] 1.1 Add Vitest and fast-check
     - Add `vitest` (a release compatible with Vite 8) and `fast-check` as `devDependencies` in `web/package.json`, and a `"test": "vitest --run"` script
-    - Add a `make web-test` target to the root `Makefile` (tabs for indentation) that runs `pnpm test` in `web`
+    - (Not built) Add a `make web-test` target to the root `Makefile` (tabs for indentation) that runs `pnpm test` in `web`
     - Configure Vitest for the Node environment, scoped to `web/src/**/*.test.ts`
     - _Requirements: 8.9_
   - [x] 1.2 Create `web/src/office/explore/constants.ts`
@@ -136,7 +136,7 @@ Nothing under `web/src/office/world/` or `Crowd.tsx` changes, and `apps/macos/pr
   - Run `pnpm typecheck` and `pnpm test` in `web`. Ensure all tests pass, ask the user if questions arise.
 
 - [x] 8. Integrate explore mode into the Office scene
-  - [x] 8.1 Add the `playback` prop to `characters/Character.tsx`
+  - [x] 8.1 Add the `playback` prop to `characters/Character.tsx` (built as the `motion` prop)
     - Optional `playback?: { current: { rate: number; paused: boolean } }`, read each frame to set `rig.mixer.timeScale` (0 when paused)
     - Keep the existing 0.35 s cross-fade and all other behaviour unchanged
     - _Requirements: 3.2, 3.5, 4.4, 4.5, 9.3_
@@ -146,7 +146,7 @@ Nothing under `web/src/office/world/` or `Crowd.tsx` changes, and `apps/macos/pr
     - Add pointer drag and wheel listeners on `gl.domElement` (active only in Explore), the `FOCUS_EVENT` handler, `setAvailability("ready")` on mount and `"loading"` on unmount
     - `ExploreBoundary` logs one `console.error` and sets availability to `failed`
     - _Requirements: 1.1, 1.4, 1.5, 2.7, 2.8, 3.5, 5.1, 5.2, 5.3, 5.4, 5.5, 5.6, 6.3, 6.4, 6.5, 8.8, 9.4, 9.5_
-  - [x] 8.3 Create `explore/ModeToggle.tsx` and `explore/explore.css`
+  - [x] 8.3 Create `explore/ModeToggle.tsx` and `explore/explore.css` (built as `ViewToggle` in `explore/Hud.tsx` and `hud.css`)
     - Fixed bottom-centre button showing the mode name and a `C` chip; calls `modeStore.toggle()` then `blur()`; `tabIndex={-1}`, `aria-label="Switch camera mode"`; hidden when availability is `failed`
     - Colours only from `var(--polly-*)`, no colour literals
     - _Requirements: 6.1, 6.8, 13.1, 13.5_
@@ -159,39 +159,39 @@ Nothing under `web/src/office/world/` or `Crowd.tsx` changes, and `apps/macos/pr
 - [x] 9. Checkpoint - Web explore mode complete
   - Run `make web-build` and `pnpm test`. Ensure all tests pass, ask the user if questions arise.
 
-- [x] 10. Implement the native navigation and Office integration
+- [-] 10. Implement the native navigation and Office integration
   - [x] 10.1 Create `App/Navigation/NavItem.swift` and `Features/Office/OfficeMode.swift`
     - `NavItem` enum (office, companion, canvas, miniApps, agents) with `title`, `systemImage` (same symbols as `SidebarItem`) and `shortcutIndex`; confirm with a project-wide search that `SidebarItem` has no other users, then remove it
     - `OfficeMode` enum (`explore`, `world`) with `title`
     - _Requirements: 10.2, 10.3, 10.11, 12.1_
-  - [x] 10.2 Create `App/Navigation/NavStyle.swift`
+  - [ ] 10.2 Create `App/Navigation/NavStyle.swift`
     - The single type holding nav colours and fonts, using only `Brand` tokens and system colours; accent assignment (Office blue, Companion pink, Canvas yellow, Mini Apps blue, Agents & Harnesses pink); rounded title fonts
     - _Requirements: 11.1, 11.2, 11.3, 11.4, 13.1, 13.2, 13.3, 13.5_
   - [x] 10.3 Edit `App/AppState.swift`
     - Add `section: NavItem = .office`, `officeMode: OfficeMode = .explore` and `select(_:)` that ignores the current item and uses a 0.3 s spring, or no animation when `NSWorkspace.shared.accessibilityDisplayShouldReduceMotion` is true
     - _Requirements: 10.6, 10.7, 10.12, 12.3, 12.5, 12.6_
-  - [x] 10.4 Create `App/Navigation/NavRail.swift`
+  - [ ] 10.4 (Removed: no rail; a tab bar, `TabPill.swift`, was built and later deleted) Create `App/Navigation/NavRail.swift`
     - 188 pt rail with the `Wordmark` on top, divider and five items (accent chip, rounded title); selection indicator via `matchedGeometryEffect`, bold white title on purple when selected; hover transition 0.12 s (none with Reduce Motion)
     - Focus handling with `@FocusState`, Up/Down arrows, Return and Space to select, visible focus ring; VoiceOver label and `isSelected` trait on the selected item only
     - _Requirements: 10.1, 10.2, 10.4, 10.5, 10.6, 10.7, 10.8, 10.9, 10.10, 11.2, 11.3_
-  - [x] 10.5 Create `App/Navigation/PageHeader.swift` and apply it to the four Form pages
+  - [x] 10.5 Create `App/Navigation/PageHeader.swift` and apply it to the four Form pages (built as `PollyPage` in `PageScaffold.swift`)
     - Rounded title and subtitle on `NavStyle` background; wrap the existing content in `CompanionView`, `CanvasView`, `MiniAppsView` and `AgentsView` with the header, `.scrollContentBackground(.hidden)` and the shared background
     - _Requirements: 11.3, 11.6_
   - [x] 10.6 Edit `App/RootView.swift` and `App/PollyApp.swift`
-    - Replace `NavigationSplitView` with `HStack { NavRail; NavigationStack { content } }`, `switch app.section` over the five existing view types, `.tint(Brand.purple)`
-    - Add the Go menu with Command-1 to Command-5, and set the minimum window size to 900 x 600 (`.windowResizability(.contentMinSize)` and a minimum frame)
+    - Replace `NavigationSplitView` with `HStack { NavRail; NavigationStack { content } }`, `switch app.section` over the five existing view types, `.tint(Brand.purple)` (built as a `ZStack` with no rail; `OfficeView` stays alive underneath)
+    - Add the Go menu with Command-1 to Command-5, and set the minimum window size to 960 x 620 (`.windowResizability(.contentMinSize)` and a minimum frame)
     - _Requirements: 10.1, 10.3, 10.11, 10.12, 11.7, 11.8, 12.7_
   - [x] 10.7 Edit `Web/WebSurface.swift`
     - Add `WebLoadState`, an `onLoadState` callback (`.loaded` in `didFinish`; `.failed` after the single fallback fails, and in `didFail`) and an `onCreate` callback on `WebSurfaceView`, both defaulting to no-ops so `CanvasView` and the overlay are unchanged
     - _Requirements: 12.8, 12.9_
   - [x] 10.8 Edit `Features/Office/OfficeView.swift`
     - Handle `office.mode` (ignore invalid values) and `office.ready` (reply with `office.setMode` for `app.officeMode`); keep `office.agentSelected` as is
-    - Add the segmented toolbar `Picker` that writes `app.officeMode` and sends `office.setMode` through `WebSurfaces.send(_:to:)`, then returns first responder to the web view
-    - Add the loading overlay (Brand tokens only, hidden within 0.15 s after load) and the error overlay with Retry that leaves the toolbar and stored mode unchanged
+    - (Not built: there is no toolbar `Picker`) Add the segmented toolbar `Picker` that writes `app.officeMode` and sends `office.setMode` through `WebSurfaces.send(_:to:)`, then returns first responder to the web view
+    - Add the loading overlay (a spinner on `0x07060C`, fading over 0.35 s after load) and the error overlay with Try again that leaves the stored mode unchanged
     - _Requirements: 12.1, 12.2, 12.3, 12.4, 12.5, 12.6, 12.8, 12.9_
 
-- [x] 11. Static checks and verification
-  - [x] 11.1 Add `scripts/check-brand.sh` and a `make check` target
+- [ ] 11. Static checks and verification
+  - [ ] 11.1 Add `scripts/check-brand.sh` and a `make check` target
     - Fail if a brand hex appears outside `Brand.swift`, `base.css` and `brand.ts`, if the three files disagree, or if a hex, `rgb(` or `hsl(` literal appears in the new Swift and web files
     - Fail if `git diff` touches `web/src/office/world/`, `Crowd.tsx` or `apps/macos/project.yml`
     - _Requirements: 9.1, 9.2, 9.3, 11.1, 11.8, 13.1, 13.4_
@@ -201,10 +201,10 @@ Nothing under `web/src/office/world/` or `Crowd.tsx` changes, and `apps/macos/pr
     - _Requirements: 11.4, 13.5_
 
 - [x] 12. Final checkpoint - Everything builds
-  - Run `make web-build`, `pnpm test`, `make check` and `make build` (the last regenerates the project). Ensure all tests pass, ask the user if questions arise.
+  - Run `make web-build`, `pnpm test`, `make check` and `make build` (the last regenerates the project). (`make check` was not built.) Ensure all tests pass, ask the user if questions arise.
 
 - [x] 13. Mount the character picker (follow-up to D4)
-  - `Hud.tsx`: a bottom-right "Character" button (current avatar's face, `P` chip) toggles `AvatarPanel`; opening it calls `releaseMouse(true)` so the cursor can pick
+  - `Hud.tsx`: a "Character" button in the HUD dock (current avatar's face, `P`) toggles `AvatarPanel`; opening it calls `releaseMouse(true)` so the cursor can pick
   - `AvatarPanel.tsx`: controlled (`onClose`), avatars grouped Business and Casual, Esc closes, "Reshuffle agents" kept; restyled in the HUD glass (`panel.css`)
   - `Explorer.tsx`: `PlayerCharacter` loads a newly picked avatar behind its own Suspense boundary and keeps the last loaded one on screen, so the Explorer never suspends and the player is not sent back to the spawn
 

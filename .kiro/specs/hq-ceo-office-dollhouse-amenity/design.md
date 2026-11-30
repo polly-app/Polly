@@ -10,11 +10,11 @@ The design follows the style of the First_Spec design (`hq-interior-lobby-lift-f
 
 The five parts, in build order:
 
-1. **Plates and special slabs.** `specialFloors.ts` holds the three plate shells, the slab rows of levels 26 and 27, and `plateFor`. `floorY`, `ceilingY`, the wall octagon test and the camera ray test take the plate of the level.
-2. **State machine and Dollhouse.** A pure state machine replaces `lockExplore`. A clipping plane on the HQ materials hides everything above the current floor. A separate camera rig, driven from `Explorer`'s frame callback, blends to an orbit pose.
-3. **Special layouts and kit.** `specialLayout(level)` returns two hand-authored layouts. Six furniture types and a Wall_Screen are added.
+1. **Plates and special slabs.** `specialFloors.ts` holds the three plate shells, the slab rows of levels 26 (row 24, on Plate_0) and 27 (row 38), and `plateFor`. `floorY`, `ceilingY`, the wall octagon test and the camera ray test take the plate of the level.
+2. **State machine and Dollhouse.** A pure state machine replaces `lockExplore`. A clipping plane on the HQ materials hides everything above the current floor. The existing explore flight goes out to the scene's `OrbitControls`, which take the Dollhouse limits (`interior/dollhouse.ts`).
+3. **Special layouts and kit.** `specialLayout(level)` returns two hand-authored layouts. Four furniture types (`executiveDesk`, `wallScreen`, `coffeeTable`, `diningTable`) and a Wall_Screen are added.
 4. **Tablet and ride.** Two entries and two Floor_Keys are added. The ride counter steps once per entry.
-5. **Themes.** A theme store, one palette per theme, and an instanced Dressing_Layer.
+5. (Removed: themes and the Halloween dressing were replaced by the seasonal CEO office decor in `interior/seasons/`.) **Themes.** A theme store, one palette per theme, and an instanced Dressing_Layer.
 
 ## Findings in the code
 
@@ -67,25 +67,25 @@ These come from reading `world/city.ts`, `world/Buildings.tsx`, `world/towerKit.
 | Plate_1 | half 13.6, diagonal limit 21.7, chamfer 5.5, radius 15.8294, covers 110.2 to 159.6 m | `chamfer(27.2, 27.2, 5.5)`. |
 | Plate_2 | half 10.2, diagonal limit 16.4, chamfer 4.0, radius 11.9365, covers 159.6 to 190 m | `chamfer(20.4, 20.4, 4)`. |
 | Octagon identities | `diag = 2 * half - chamfer`, `radius = hypot(half, half - chamfer)` | Same chamfer function for all three plates. |
-| Amenity_Floor (level 26) | row 26, row start 112.2284, floor 112.7141, ceiling 116.2756 m above `baseY` | Lowest row start at or above 110.2. |
+| Amenity_Floor (level 26) | row 24 (storey 25, Plate_0), row start 104.1339, floor 104.6195, ceiling 108.1811 m above `baseY` | The Game Room is drawn in the office plate's top storey (`slabRow` in `specialFloors.ts`). |
 | CEO_Office (level 27) | row 38, row start 160.7953, floor 161.2810, ceiling 164.8425 m above `baseY` | Lowest row start at or above 159.6. Ceiling is 20.2 m under the 185 m limit. |
-| `rowStart(level)` | levels 1 to 25: `7 + (level - 1) * floorH`; level 26: `7 + 26 * floorH`; level 27: `7 + 38 * floorH` | See D3. |
+| `rowStart(level)` | levels 1 to 25: `7 + (level - 1) * floorH`; level 26: `7 + 24 * floorH`; level 27: `7 + 38 * floorH` | See D3. |
 | Cut_Plane height | `ceilingY(level)`: lobby 7.0, level `n` at `7 + n * floorH`, level 26 at 116.2756, level 27 at 164.8425 | The ceiling underside is the bottom of the next row's spandrel band, so the cut leaves a clean top edge on the glass. |
 | Plane representation | `Plane(normal (0, -1, 0), constant c)` keeps `y <= c`. Active: `c = baseY + ceilingY`. Off: `c = 1e6`. | Three.js clips points with negative signed distance. The plane stays on the three HQ materials at all times, so toggling never recompiles a shader. |
 | `LIFT_AISLE` | `x in [-1.5, 1.5]`, `z in [4.5, 9.5]` | 3 m wide, in front of the Lift_Lobby, inside Plate_2's wall line (10.1 m). The First_Spec design names the 3 m aisle but defines no rectangle. |
 | Special wall inset and margins | `WALL_INSET` 0.1, `BODY_MARGIN` 0.4, reachability growth 0.42 (as First_Spec Property 7) | Unchanged. |
-| Dollhouse_Bounds | pitch 15° to 70°, horizontal radius `plateRadius + 1.5` to 60 m | Requirement 7.3. Min radius: 21.22 m (Plate_0), 17.33 m (Plate_1), 13.44 m (Plate_2). |
-| Dollhouse start view | yaw of the follow camera, pitch 40°, radius `2.0 * plateRadius` (39.45, 31.66, 23.87 m), through `clampDollhouseView` | Requirement 7.6. |
-| Dollhouse orbit target | HQ axis (`LOTS[0].x`, `LOTS[0].z`) at `floorY(level) + 1.5` | Requirement 7.2 and glossary. |
-| Radius meaning | **Horizontal** distance from the axis. Camera height above the target is `radius * tan(pitch)`. | Keeps the "stay outside the glass" bound independent of pitch. At 60 m and 70° the camera is 165 m above the target (decision 11). |
-| Drag and zoom | drag: 0.005 rad per px for yaw and pitch (drag down raises the camera). Wheel: `radius *= exp(deltaY * 0.0015)`, line mode times 16, pinch (`ctrlKey`) times 4. | Same feel as the existing orbit controls. |
-| Dollhouse_Blend | 0.8 s, smoothstep `t * t * (3 - 2 * t)`, 0 s with Reduce Motion | Requirements 7.7 and 7.10. |
-| Camera guard | push out of every lot circle except the HQ (`radius + 3`) while below `baseY + height + 10`; keep `y >= max(groundHeight, 0) + 1.6` | Reuses the rules of `pushOutOfTowers` and `CameraBounds`. |
-| Special furniture sizes | `executiveDesk` 1.8 x 0.9 x 0.75, `wallScreen` 3.2 x 0.12 x 2.7 (display 0.9 to 2.7 m), `coffeeTable` 1.2 x 0.6 x 0.45, `diningTable` 1.6 x 0.9 x 0.75, `gameTable` 2.4 x 1.2 x 0.8, `arcadeCabinet` 0.8 x 0.8 x 1.8 | Each at or below 200 triangles. |
+| Dollhouse_Bounds | `OrbitControls` distance 12 m to 85 m, polar angle 8° to 72°, target within 4 m of `dollhouseCenter` | `DOLLHOUSE` in `interior/dollhouse.ts`, applied in `OfficeScene.tsx`. |
+| Dollhouse start view | yaw of the follow camera, pitch 54°, distance 44 m | `DOLLHOUSE.pitch`, `DOLLHOUSE.dist`; the fly-out in `explore/Explorer.tsx`. |
+| Dollhouse orbit target | the floor centre at `floorY(level) + 0.8` (`dollhouseCenter`) | Requirement 7.2 and glossary. |
+| (Not built: `OrbitControls` distance is spherical.) Radius meaning | **Horizontal** distance from the axis. Camera height above the target is `radius * tan(pitch)`. | Keeps the "stay outside the glass" bound independent of pitch. At 60 m and 70° the camera is 165 m above the target (decision 11). |
+| (Not built: `OrbitControls` handles drag and zoom.) Drag and zoom | drag: 0.005 rad per px for yaw and pitch (drag down raises the camera). Wheel: `radius *= exp(deltaY * 0.0015)`, line mode times 16, pinch (`ctrlKey`) times 4. | Same feel as the existing orbit controls. |
+| Dollhouse_Blend | the explore flight, 1.0 s to 2.0 s by distance (`FLIGHT.minTime`, `FLIGHT.maxTime`); no Reduce Motion case | Requirement 7.7. |
+| (Not built.) Camera guard | push out of every lot circle except the HQ (`radius + 3`) while below `baseY + height + 10`; keep `y >= max(groundHeight, 0) + 1.6` | Reuses the rules of `pushOutOfTowers` and `CameraBounds`. |
+| Special furniture sizes | `executiveDesk` 2.96 x 2.29 x 0.78, `wallScreen` 3.8 x 0.12 x 3.0, `coffeeTable` 1.2 x 0.6 x 0.45, `diningTable` 1.6 x 0.9 x 0.75; no `gameTable` or `arcadeCabinet` | `FURNITURE_SIZE` in `interior/furniture.ts`; triangle budgets per type in `FURNITURE_TRIANGLES` (for example 1550, 750, 1900, 1150). |
 | Footprints assumed for First_Spec types | chair 0.55 x 0.55, desk 1.6 x 0.8, sofa 2.0 x 0.9, kitchen counter 2.0 x 0.7, meeting table 2.4 x 1.0, plant 0.5 x 0.5 | The First_Spec kit is not written yet. `validateSpecialLayout` re-checks the layouts against the real sizes when it lands. |
-| Wall_Screen canvas | 2048 x 1024, two columns of 12 rows, 72 px rows, "+N more" line below the grid | `Screen_Capacity` 24. |
-| Fill light | colour `Palette.fill` of the theme, intensity 0.8 (`default`) and 0.5 (`halloween`) | Requirement 13.8. |
-| Storage keys | `polly.interior.amenity.v1` (`"on"` or `"off"`), `polly.interior.theme.v1` (`"default"` or `"halloween"`), both raw strings | Plain strings are easy to edit by hand. |
+| (Removed: the wall screen draws the agents dashboard, see `ceo-office-pass`.) Wall_Screen canvas | 2048 x 1024, two columns of 12 rows, 72 px rows, "+N more" line below the grid | `Screen_Capacity` 24. |
+| Fill light | colour `Palette.fill`, ambient 0.24 and key light 0.7 (`interior/InteriorFill.tsx`) | Requirement 13.8. |
+| Storage keys | `polly.interior.amenity.v1` (`"on"` or `"off"`), a raw string; the theme key was removed with the themes | Plain strings are easy to edit by hand. |
 | Amenity key and CEO key | `KeyF` and `KeyP`, matched by `KeyboardEvent.code` | Requirement 3, decided there. |
 
 ## Architecture
@@ -98,8 +98,8 @@ All interior code works in HQ-local metres, as in the First_Spec (origin at the 
 flowchart TB
   subgraph tower[HQ glass, one shell per tier]
     P2[Plate_2 20.4 m, 159.6 to 190 m<br/>CEO_Office, level 27, row 38]
-    P1[Plate_1 27.2 m, 110.2 to 159.6 m<br/>Amenity_Floor, level 26, row 26]
-    P0[Plate_0 34 m, 0 to 110.2 m<br/>Lobby, levels 1 to 25, rows 0 to 24]
+    P1[Plate_1 27.2 m, 110.2 to 159.6 m<br/>no interior floor]
+    P0[Plate_0 34 m, 0 to 110.2 m<br/>Lobby, levels 1 to 25, rows 0 to 24<br/>Amenity_Floor, level 26, drawn on row 24]
   end
   P0 --> P1 --> P2
 ```
@@ -108,7 +108,7 @@ flowchart TB
 | --- | --- | --- | --- | --- |
 | 0 (Lobby) | 0 | none | 0.02 | 7.0 |
 | 1 to 25 | 0 | `level - 1` | `7 + (level - 1) * floorH + slab` | `7 + level * floorH` |
-| 26 (Amenity) | 1 | 26 | 112.7141 | 116.2756 |
+| 26 (Amenity, the Game Room) | 0 | 24 | 104.6195 | 108.1811 |
 | 27 (CEO) | 2 | 38 | 161.2810 | 164.8425 |
 
 The Core, the cabin, the Lift_Lobby, the Lift_Cabin_Zone and the ride stand point are the same HQ-local rectangles on every level (Requirement 1.7). Plate_2 is the tightest fit. Its wall line is at 10.1 m, so a ring 5.6 m wide remains around the 9 m Core, and the Core corner `(4.5, 4.5)` has `|x| + |z| = 9`, well inside the 16.26 m diagonal limit.
@@ -171,6 +171,8 @@ useFrame((state, rawDt) => {
 
 ### Camera rig and blend
 
+*(Not built: there is no `DollhouseRig`, `dollhouseRig.ts` or `dollhouseCamera.ts`. `explore/Explorer.tsx` flies out with its existing flight to `DOLLHOUSE.dist` and `DOLLHOUSE.pitch`, looking at `dollhouseCenter`, and hands the camera to the scene's `OrbitControls`, which take the Dollhouse limits in `OfficeScene.tsx`. The text below is the plan.)*
+
 ```mermaid
 sequenceDiagram
   participant U as User
@@ -232,6 +234,8 @@ The ceiling plate of the current floor is a named mesh in `FloorShell`. It is hi
 Known visual limits, accepted: fins and parapet boxes cut by the plane show as open boxes (back faces are culled), and the interior is lit only by the hemisphere light and the fill light because the frozen sun shadow covers it (First_Spec F8). See decisions 4 and 5.
 
 ### Module map
+
+*(Built differently: `dollhouseCamera.ts` and `dollhouseRig.ts` became `dollhouse.ts`; `screenRows.ts` was replaced by `dashboardModel.ts` (`ceo-office-pass`); `themes.ts`, `themeStore.ts`, `dressing.ts` and `DressingLayer.tsx` were removed.)*
 
 ```mermaid
 flowchart LR
@@ -305,7 +309,7 @@ flowchart LR
 | `interior/types.ts` (exists) | Rename the existing union `CellId` to `GridCellId` and add `SpecialZoneId = "cafeteria" \| "meetingA" \| "meetingB" \| "gameRoom" \| "executive" \| "lounge" \| "common"`. `CellId = GridCellId \| SpecialZoneId`. Add to `ZoneType`: `"cafeteria" \| "meetingRoom" \| "gameRoom" \| "executive" \| "lounge"`. Add to `FurnitureType`: `executiveDesk`, `wallScreen`, `coffeeTable`, `diningTable`, `gameTable`, `arcadeCabinet`. `FloorLayout.zones[]` gets an optional `approach?: [number, number]`. `Blocker` gets an optional `partition?: true`. Code that needs the eight cells (`CELL_LINES`, `layoutFloor`) uses `GridCellId`. |
 | `interior/geom.ts` (exists) | `insideOctagon(x, z, shrink = 0, plate = PLATES[0])` and `rectInsideOctagon(r, shrink = 0, plate = PLATES[0])` use `plate.half` and `plate.diag` in place of `GLASS_HALF` and `GLASS_DIAG`. Default arguments keep every Plate_0 call as it is. |
 | `interior/dimensions.ts` (exists) | `floorY` and `ceilingY` call `rowStart(level)` for `level >= 1`. Add `clearHeight(level) = ceilingY - floorY`. Re-export `GLASS_HALF` and `GLASS_DIAG` as `PLATES[0].half` and `PLATES[0].diag`. `MAX_LEVEL` stays 25. Levels 1 to 25 return today's numbers. |
-| `interior/palette.ts` (exists) | `SurfaceRole` gains `statusBusy`, `statusIdle`, `screenBackground`, `screenText`, `pumpkin`, `pumpkinStem`, `cobweb`, `cabinet`, `felt`. `defaultPalette()` becomes `buildPalette("default")`; add `buildPalette("halloween")`, a memoised `paletteFor(theme)`, and `applyTheme(theme)` (`setPalette(paletteFor(theme))`). The live `Palette` object and `setPalette` stay. |
+| `interior/palette.ts` (exists) | `SurfaceRole` gains `statusBusy`, `statusIdle`, `screenBackground`, `screenText`, `cabinet`, `felt`. One `buildPalette()` and a memoised `paletteFor()`, with no theme argument. The live `Palette` object and `setPalette` stay. |
 | `interior/layouts.ts` (First_Spec design) | `layoutFor(level, seed)`: 0 is `lobbyLayout()`, 1 to 25 is `layoutFloor(HQ_SEED + level, level)`, 26 and 27 are `specialLayout(level)` for **every** seed, anything else throws `RangeError`. `layoutFloor` is never called for 26 or 27. The memo key is `(level)` for special levels and `(seed, level)` otherwise. |
 | `interior/layout.ts` (First_Spec design) | `validateLayout(layout)` calls `validateSpecialLayout(layout)` when `isSpecialLevel(layout.level)`. |
 | `interior/interiorWalkable.ts`, `interiorRay.ts` (First_Spec design) | The wall octagon comes from `plateFor(level)` (Requirement 1.8). |
@@ -313,13 +317,13 @@ flowchart LR
 | `interior/tabletEntries.ts`, `tabletKeys.ts`, `tabletState.ts`, `floorLabel.ts` (First_Spec design) | Extended, see below. |
 | `interior/interiorStore.ts` (First_Spec design) | State gains `dollhouse: boolean` and action `setDollhouse`. `startRide(to)` is refused while `dollhouse` is true (Requirement 6.11) and for `to === AMENITY_LEVEL` when the Amenity_Setting is off and the current level is not 26 (Requirement 2.9). `interiorSession` gains `dollhouse` and `ride` (true while a Ride runs), which `mode.ts` reads. |
 | `interior/InteriorRuntime.tsx` (First_Spec design) | Dollhouse step (above). `pinLevel = level in 1..25 ? level : 0` (Requirement 3.7). `clearBadge(level)` only for levels 1 to 25. The error boundary also calls `modeStore.set("explore")` when the mode is `"world"` (Requirement 5.9). |
-| `interior/Interior.tsx` (First_Spec design) | `FloorInterior key={floorKey(level, seed, theme)}`. Mounts `FloorShell` (plate and ceiling), `FurnitureKit`, `DressingLayer`, `Lift`, `InteriorAgents`, and `WallScreen` on level 27. |
-| `interior/InteriorFill.tsx` (First_Spec design) | Reads `useTheme()`. Colour `paletteFor(theme).fill`, intensity target 0.8 or 0.5. The light stays mounted. |
-| `interior/DevPanel.tsx` (First_Spec design) | Adds the Amenity toggle and the Theme switch. `window.__interior.counts()` also returns the distinct material and geometry counts found by traversing the scene (D11). |
+| `interior/Interior.tsx` (First_Spec design) | `FloorInterior key={floorKey(level, seed)}`. Mounts `FloorShell` (plate and ceiling), `FurnitureKit`, `Lift`, `InteriorAgents` (not on special floors), and on level 27 `WallScreen`, `SeasonDecor` and `ChiefOffice`. |
+| `interior/InteriorFill.tsx` (First_Spec design) | Colour `Palette.fill` and `Palette.lamp`, intensity targets 0.24 (ambient) and 0.7 (key). The lights stay mounted. |
+| `interior/DevPanel.tsx` (First_Spec design) | Adds the Amenity toggle (the Theme switch was removed with the themes). `window.__interior.counts()` also returns the distinct material and geometry counts found by traversing the scene (D11). |
 | `explore/mode.ts` | `Deps.worldBlocked?(): boolean`. `set("world")` honours it. `setAvailability("failed")` bypasses it. The singleton passes `worldBlocked: () => interiorSession.active && interiorSession.ride`. |
 | `explore/Hud.tsx` | World radio gets `disabled={ride}` from `useInterior()`. In the Dollhouse the controls card shows "Drag to orbit", "Scroll to zoom" and "C walk around as you" instead of the pan hint (decision 6). |
-| `explore/Explorer.tsx` | Wrapper and `followPose` (above). The mode subscription returns without starting a flight when `interiorSession.active` is true. Exports `followPose`. |
-| `OfficeScene.tsx` | `onCreated` sets `gl.localClippingEnabled = true`. `orbit = availability !== "ready" \|\| (mode === "world" && !flying && !dollhouse)`. |
+| `explore/Explorer.tsx` | While `interiorSession.active`, the out flight goes to `DOLLHOUSE.dist` and `DOLLHOUSE.pitch` over `dollhouseCenter(level)` and hands the orbit controls that target. No `followPose`. |
+| `OfficeScene.tsx` | `onCreated` sets `gl.localClippingEnabled = true`. While inside, `OrbitControls` gets the `DOLLHOUSE` limits and no panning, and the target is held within `DOLLHOUSE.targetRadius` of `dollhouseCenter`. |
 | `world/Buildings.tsx` | The four changes under "Cut plane" and a named `HQ_CROWN_H = 5` used by `buildCrown` and the dev check. |
 | `world/glass.ts`, `world/towerKit.ts`, `world/city.ts`, `explore/followCamera.ts`, `explore/input.ts`, `explore/constants.ts` | No change. |
 
@@ -376,7 +380,7 @@ export type DollEvent = "worldRequest" | "exploreRequest" | "focus" | "enter" | 
 export function step(c: ModeCtx, e: DollEvent): ModeCtx;
 ```
 
-**`interior/dollhouseCamera.ts`**. Imports `three` only for `Vector3` in the pose type, or none if it uses tuples (it uses tuples).
+**`interior/dollhouseCamera.ts`**. (Not built: replaced by `interior/dollhouse.ts`, the `DOLLHOUSE` limits and `dollhouseCenter(level)`.) Imports `three` only for `Vector3` in the pose type, or none if it uses tuples (it uses tuples).
 
 ```ts
 export type DollhouseView = { yaw: number; pitch: number; radius: number };
@@ -395,7 +399,7 @@ export function wheelFactor(deltaY: number, deltaMode: number, ctrlKey: boolean)
 
 `clampDollhouseView` clamps pitch and radius only. It leaves `yaw` alone (so a view inside the bounds is returned unchanged), and maps a non-finite pitch or radius to the start values. The yaw is wrapped by the caller with `wrapAngle`.
 
-**`interior/screenRows.ts`**.
+**`interior/screenRows.ts`**. (Removed: replaced by `dashboardModel.ts` in `ceo-office-pass`.)
 
 ```ts
 export type ScreenRow = { name: string; department: OfficeDepartment; status: AgentStatus; statusText: "Busy" | "Idle" };
@@ -404,7 +408,7 @@ export const SCREEN_CAPACITY = 24;
 export function screenRows(roster: readonly AgentSpec[], capacity = SCREEN_CAPACITY): ScreenView;
 ```
 
-**`interior/themes.ts`**, **`interior/amenity.ts`**.
+**`interior/themes.ts`**, **`interior/amenity.ts`**. (`themes.ts` removed with the themes; `amenity.ts` is built as below.)
 
 ```ts
 export type Theme = "default" | "halloween";
@@ -420,7 +424,7 @@ export const amenityListed = (setting: boolean, currentLevel: number): boolean =
 
 `resolveTheme` reads the first `theme` value of `new URLSearchParams(search)`. A value other than exactly `default` or `halloween` is ignored.
 
-**`interior/dressing.ts`**.
+**`interior/dressing.ts`**. (Removed: themes and the Halloween dressing were replaced by the seasonal CEO office decor in `interior/seasons/`.)
 
 ```ts
 export type DressingProp =
@@ -444,11 +448,11 @@ Posts sit on the wall line at the panel boundaries that `walls(...)` uses for th
 **`interior/floorKey.ts`**.
 
 ```ts
-export const floorKey = (level: number, seed: number, theme: Theme): string =>
-  isSpecialLevel(level) ? `${level}:${theme}` : `${level}:${seed}:${theme}`;
+export const floorKey = (level: number, seed: number): string =>
+  isSpecialLevel(level) ? `${level}` : `${level}:${seed}`;
 ```
 
-A seed change on a special floor does not remount it. A theme change remounts every floor (Requirement 15.2 allows it).
+A seed change on a special floor does not remount it. There is no theme in the key.
 
 ### Extended First_Spec pure modules
 
@@ -474,42 +478,42 @@ export function tabletEntries(top: number, newFloors: readonly number[], current
   labelOf: (level: number) => string, amenitySetting: boolean): TabletEntry[];
 ```
 
-Order: `[27, 26 (if amenityListed), top .. 1, 0]`. `key` is `"P"` for 27, `"F"` for 26, the digit for levels 0 to 9, else `null`. `isNew` is false for 26 and 27 even if they appear in `newFloors`. The accessible `name` is `Floor N, Label` plus `, key P` or `, key F` for specials, `, new` and `, current floor` when they apply.
+Order: `[27, 26 (if amenityListed), 28, office floors highest first, 0]` (`entryLevels`; the first argument is the list of office floors, not `top`). `key` is `"P"` for 27, `"F"` for 26, `"M"` for 28, else the floor's number in the list when it is 0 to 9, else `null`. `isNew` is false for 26 and 27 even if they appear in `newFloors`. The accessible `name` is `Floor N, Label` for office floors and `Label, key P` (or `F`, `M`) for specials, plus `, new` and `, current floor` when they apply.
 
-**`tabletKeys.ts`**. `tabletKey(ev, entries, editableFocus)` adds: `ev.code === "KeyP"` selects the entry of level 27, `ev.code === "KeyF"` selects the entry of level 26 when it is listed, both only without modifier keys and without editable focus. A handled Floor_Key sets `handled` (the caller calls `preventDefault`). An unlisted `KeyF` returns `null` and `handled: false`. Digit keys are unchanged, so levels 10 to 27 have no digit.
+**`tabletKeys.ts`**. `tabletKey(ev, entries, editableFocus)` adds: `ev.code === "KeyP"` selects the entry of level 27, `ev.code === "KeyF"` selects the entry of level 26 when it is listed, both only without modifier keys and without editable focus. A handled Floor_Key sets `handled` (the caller calls `preventDefault`). An unlisted `KeyF` returns `null` and `handled: false`. A digit selects the entry whose button shows it, so no special floor has a digit.
 
 **`tabletState.ts`**. State gains `dollhouse: boolean`. Events `dollhouseOn` and `dollhouseOff`. `shown = inZone && !dismissed && !ride && !dollhouse`. `dismissed` is not changed by either event, so returning from the Dollhouse restores a tablet that was not dismissed (Requirement 6.12). `rideStart` is refused while `dollhouse`.
 
-**`floorLabel.ts`**. `floorLabel(level, roster, assignment)` returns `specialLabel(level)` for 26 and 27 before the department rule.
+**`floorLabel.ts`**. `floorLabel(level, roster, assignment)` returns `specialLabel(level)` ("Game Room", "CEO Office") for 26 and 27 before the department rule.
 
 ### Stores
 
-`themeStore.ts` and `amenityStore.ts` follow `characters/store.ts` (module state, listeners, `useSyncExternalStore`). Both take injectable `storage` and `search` so tests can pass fakes.
+(`themeStore.ts` removed with the themes.) `themeStore.ts` and `amenityStore.ts` follow `characters/store.ts` (module state, listeners, `useSyncExternalStore`). Both take injectable `storage` and `search` so tests can pass fakes.
 
-- `themeStore`: `get`, `set(theme)`, `subscribe`, `useTheme()`. The initial value is `resolveTheme(location.search, readStorage())`. The URL value is **not** written back. `set` writes `THEME_KEY` inside `try/catch` on every call and emits only when the value changes. On a change it calls `applyTheme(theme)` before emitting.
+- (Removed: themes and the Halloween dressing were replaced by the seasonal CEO office decor in `interior/seasons/`.) `themeStore`: `get`, `set(theme)`, `subscribe`, `useTheme()`. The initial value is `resolveTheme(location.search, readStorage())`. The URL value is **not** written back. `set` writes `THEME_KEY` inside `try/catch` on every call and emits only when the value changes. On a change it calls `applyTheme(theme)` before emitting.
 - `amenityStore`: `get`, `set(on)`, `subscribe`, `useAmenity()`. Initial value `parseAmenity(raw) ?? true`. Writes inside `try/catch` within 1 s of the change (synchronously).
 
 Both swallow storage errors and keep working in memory (Requirements 2.6 and 12.5).
 
 ### New React and Three.js modules
 
-**`dollhouseRig.ts`**. `DollhouseRig` as described under "Camera rig and blend": `view`, `attach(el)`, `apply(camera, dt, ctx)`. It uses `guardCamera` with `LOTS.slice(1)` as circles (`{ x, z, r: radius + 3, top: baseY + height + 10 }`) and `groundHeight` from `world/island` as `groundAt`.
+**`dollhouseRig.ts`**. (Not built, see "Camera rig and blend".) `DollhouseRig` as described under "Camera rig and blend": `view`, `attach(el)`, `apply(camera, dt, ctx)`. It uses `guardCamera` with `LOTS.slice(1)` as circles (`{ x, z, r: radius + 3, top: baseY + height + 10 }`) and `groundHeight` from `world/island` as `groundAt`.
 
 **`cutPlane.ts`**. `CUT_PLANE`, `CUT_OFF`, and `cutConstant(dollhouse, level, baseY) = dollhouse ? baseY + ceilingY(level, 0) : CUT_OFF`, which is pure and is what Property 16 tests.
 
 **`FloorShell.tsx`** (First_Spec) takes `plate` and `layout`. Shared geometries are cached per `(plate.index, theme)`: floor and ceiling octagon caps (`octagonPlate(plate)` using the same `chamfer` outline as the exterior, inset by `WALL_INSET`), Core blocks, cabin walls, instanced posts from `panelPosts(plate)`, sills, and one merged partition mesh from `layout.walkable.blockers.filter(b => b.partition)`. The CEO_Office passes `skipSpan` for the back edge and draws no sill there. The ceiling plate is the named mesh the Dollhouse hides. The shell stays at or below 2,000 triangles per plate.
 
-**`FurnitureKit.tsx`** and **`furnitureKit.ts`** (First_Spec). `kitFor(theme)` returns `{ geometries, material }`, built from `paletteFor(theme)` on first use and cached per theme. Never disposed (at most two entries). The six new types are merged vertex-coloured geometries, one instanced mesh each.
+**`FurnitureKit.tsx`** and **`furnitureKit.ts`** (First_Spec). `kitFor()` (no theme) returns the kit's parts by type, built on first use. The four new types are in the kit, each within its budget in `FURNITURE_TRIANGLES`.
 
-**`DressingLayer.tsx`**. Two instanced meshes (`pumpkin`, `cobweb`) built from `selectDressing(layout, theme)`, with module-level geometries and a vertex-coloured `MeshStandardMaterial` per theme from `paletteFor(theme)`. Instance buffers are disposed on unmount. The geometry is: pumpkin, a squashed 8 by 4 sphere plus a stem (at most 64 triangles); cobweb, a flat fan of 16 triangles that droops 0.1 m at its tip.
+**`DressingLayer.tsx`**. (Removed: themes and the Halloween dressing were replaced by the seasonal CEO office decor in `interior/seasons/`.) Two instanced meshes (`pumpkin`, `cobweb`) built from `selectDressing(layout, theme)`, with module-level geometries and a vertex-coloured `MeshStandardMaterial` per theme from `paletteFor(theme)`. Instance buffers are disposed on unmount. The geometry is: pumpkin, a squashed 8 by 4 sphere plus a stem (at most 64 triangles); cobweb, a flat fan of 16 triangles that droops 0.1 m at its tip.
 
-**`WallScreen.tsx`**. Reads the `wallScreen` placement from the layout. A `MeshBasicMaterial({ map, toneMapped: false })` plane (3.0 x 1.5 m, centre at 1.8 m, 0.02 m in front of the bezel) with a `CanvasTexture` of 2048 x 1024. On mount it draws once and subscribes to `rosterStore`; on each roster change it calls `drawScreen(ctx, screenRows(roster), colours)` and sets `texture.needsUpdate`. On unmount it unsubscribes and disposes the texture and material, so no subscription exists while the CEO_Office is not mounted (Requirement 10.8). If `getContext("2d")` returns null the plane stays blank. `drawScreen` is a pure function of the canvas context and the `ScreenView`, with colour strings from `color.getStyle()` of the `statusBusy`, `statusIdle`, `screenBackground` and `screenText` roles.
+**`WallScreen.tsx`**. (Built differently: since `ceo-office-pass` it draws the agents dashboard from `hubStore` through `dashboardModel.ts` and `wallScreenCanvas.ts`, on a 3.6 x 1.8 m plane; there is no `rosterStore` subscription or `screenRows`.) Reads the `wallScreen` placement from the layout. A `MeshBasicMaterial({ map, toneMapped: false })` plane (3.0 x 1.5 m, centre at 1.8 m, 0.02 m in front of the bezel) with a `CanvasTexture` of 2048 x 1024. On mount it draws once and subscribes to `rosterStore`; on each roster change it calls `drawScreen(ctx, screenRows(roster), colours)` and sets `texture.needsUpdate`. On unmount it unsubscribes and disposes the texture and material, so no subscription exists while the CEO_Office is not mounted (Requirement 10.8). If `getContext("2d")` returns null the plane stays blank. `drawScreen` is a pure function of the canvas context and the `ScreenView`, with colour strings from `color.getStyle()` of the `statusBusy`, `statusIdle`, `screenBackground` and `screenText` roles.
 
 ### Special layouts
 
 Coordinates are HQ-local metres, +z toward the plaza. `rot` is quarter turns; "faces" is the direction a seated or standing user looks. All numbers were checked with a Node script (octagon fit, no overlap, aisle clear, 0.42 m reachability from the Lift_Lobby centre `(0, 3.1)`) using the assumed footprints in "Resolved values". `validateSpecialLayout` repeats those checks in the test suite.
 
-**CEO_Office (Plate_2, wall line half 10.1, diagonal limit 16.26).**
+**CEO_Office (Plate_2, wall line half 10.1, diagonal limit 16.26).** (Built differently: `ceoFurniture()` in `interior/specialLayout.ts`. The Big_Window is the whole front face (`bigWindowSpan`). Out of the lift: the assistant's desk and a waiting bench; across the room the CEO at the L-desk (`executiveDesk` at `(0, 6.7)`) facing the lift, with bookcases and a credenza in front of the window; west a lounge with two leather sofas facing the media wall (`wallScreen` at `(-10.03, 0)`); east a glass meeting room and a coffee bar. The table below is the plan.)
 
 | Item | Placement | Notes |
 | --- | --- | --- |
@@ -527,7 +531,7 @@ Coordinates are HQ-local metres, +z toward the plaza. `rot` is quarter turns; "f
 
 The route to the executive desk runs around the Core through the 5.6 m side strip. No `Desk`, no Interior_Agent.
 
-**Amenity_Floor (Plate_1, wall line half 13.5, diagonal limit 21.56).**
+**Amenity_Floor (Plate_1, wall line half 13.5, diagonal limit 21.56).** (Removed: level 26 is the Game Room on Plate_0, `amenityZones()` and `gameRoom.ts` in `interior/`: chess, darts, retro, bowling, drawing, sports and a bar. The table below is the plan.)
 
 | Zone | Rectangle | Contents | Approach |
 | --- | --- | --- | --- |
@@ -542,6 +546,8 @@ Partition walls (`kind: "wall"`, `partition: true`, height 2.7 m, 0.15 m thick):
 The "meeting rooms" zone of Requirement 11.1 is the two zone entries `meetingA` and `meetingB` (both of type `meetingRoom`).
 
 ### Triangle budgets
+
+*(Not built: there is no per-floor 12,000 budget check. Per-type budgets are `FURNITURE_TRIANGLES` in `interior/furniture.ts`, well above 200 for most types.)*
 
 | Floor | Furniture | Shell | Dressing (halloween) | Total |
 | --- | --- | --- | --- | --- |
@@ -679,11 +685,15 @@ For any level in `0 .. 27`, any `baseY` and any point height `y`, with `plane = 
 
 ### Property 14: clampDollhouseView keeps the camera in bounds and is idempotent
 
+(Not built.)
+
 For any view (any finite `yaw`, any `pitch` and `radius` including extreme and non-finite values) and any level in `0 .. 27`, the result has `pitch` in `[15°, 70°]` and `radius` in `[plateFor(level).radius + 1.5, 60]`; `clampDollhouseView(clampDollhouseView(v, l), l)` equals `clampDollhouseView(v, l)`; a view already inside the bounds is returned unchanged (including its `yaw`); and the yaw of the result equals the yaw of the input.
 
 **Validates: Requirements 7.3, 7.4**
 
 ### Property 15: The Dollhouse pose has the view's radius and pitch and looks at the target
+
+(Not built.)
 
 For any clamped view, level and HQ position, `dollhousePose` puts the camera at horizontal distance `radius` from the HQ axis on the bearing given by `yaw`, at height `radius * tan(pitch)` above the target, and the target is the HQ axis at `floorY(level) + 1.5`; the horizontal distance is at least `plateFor(level).radius + 1.5`, so the camera is outside the plate's glass; `rigFrom(target, position)` returns the view's yaw and pitch (round trip); and `initialView(followYaw, level)` has the follow yaw, a pitch of 40° and a radius of `2.0 * plateRadius`, each passed through the clamp. A drag or wheel update followed by the clamp always yields a view inside the bounds.
 
@@ -691,11 +701,15 @@ For any clamped view, level and HQ position, `dollhousePose` puts the camera at 
 
 ### Property 16: The blend is continuous, reaches its target and starts from the current pose
 
+(Not built: the Dollhouse uses the explore flight.)
+
 For any two rigs and pivots and any `k` in `[0, 1]`, the blend at `k = 0` equals the captured start pose and at `k = 1` equals the target pose (tolerance 1e-9); the smoothstep is non-decreasing with `smoothstep(0) = 0` and `smoothstep(1) = 1`; for any chain of interrupted blends, the pose in the first frame of a new blend equals the pose at the moment of interruption; with a duration of 0 (Reduce Motion) the pose after the first frame equals the target.
 
 **Validates: Requirements 7.7, 7.8, 7.10**
 
 ### Property 17: The camera guard keeps the Dollhouse camera clear of other towers and the ground
+
+(Not built.)
 
 For any camera position, any list of lot circles (which never includes the HQ) and any ground function, `guardCamera` returns a point that is outside every circle whose `top` is above the point's height, has `y >= groundAt(x, z) + 1.6`, equals the input when the input already satisfies both, and is idempotent.
 
@@ -703,11 +717,15 @@ For any camera position, any list of lot circles (which never includes the HQ) a
 
 ### Property 18: The Wall_Screen rows list the roster in order up to the capacity
 
+(Removed: `screenRows` replaced by `dashboardModel.ts`, `ceo-office-pass`.)
+
 For any roster of 0 to 60 agents with any names, departments and statuses, `screenRows(roster, 24)` returns the first `min(n, 24)` agents in roster order, each row carrying that agent's name and department and the text `"Busy"` for busy and `"Idle"` for idle; `more` equals `max(0, n - 24)`; `empty` is true exactly when `n = 0`; and calling it twice with equal arguments gives deeply equal results without changing the roster.
 
 **Validates: Requirements 10.1, 10.2, 10.3, 10.5, 10.6, 10.9**
 
 ### Property 19: Theme resolution follows the param, then storage, then the default
+
+(Removed: themes and the Halloween dressing were replaced by the seasonal CEO office decor in `interior/seasons/`.)
 
 For any query string and any stored value, `resolveTheme` returns the first `theme` parameter when it is exactly `"default"` or `"halloween"`; otherwise the stored value when it is exactly one of those two strings; otherwise `"default"`; it never throws; and the result is always a `Theme`.
 
@@ -715,11 +733,15 @@ For any query string and any stored value, `resolveTheme` returns the first `the
 
 ### Property 20: Stored settings round-trip, bad data never breaks them, and the URL is never persisted
 
+(The Theme part was removed with the themes; the Amenity part is built in `settings.storage.test.ts`.)
+
 For any `Theme`, `parseTheme(serialize(t))` equals `t`; for any `boolean`, `parseAmenity(serializeAmenity(b))` equals `b`; for any value of any type, both parsers return without throwing and return `null` unless the value is one of the valid strings; `parseAmenity(null)` combined with the store default is on. For any query string and any storage fake (including one whose `getItem` or `setItem` throws), creating a theme store never calls `setItem`, `set` calls `setItem` once per call, and the store keeps returning the last value set.
 
 **Validates: Requirements 2.1, 2.5, 2.6, 12.4, 12.5**
 
 ### Property 21: Every theme maps every role, and the halloween shell is darker and purple
+
+(Removed: themes and the Halloween dressing were replaced by the seasonal CEO office decor in `interior/seasons/`.)
 
 For any theme and any role, `paletteFor(theme)[role]` is defined with components in `[0, 1]`; for the roles that exist in the First_Spec, `paletteFor("default")` equals `defaultPalette()` of the First_Spec; for any of `floor`, `wall`, `ceiling` and `core`, the luminance in `halloween` is lower than in `default` and the circular hue distance to `brand.purple` (measured with the same `getHSL` call) is at most 30°.
 
@@ -727,17 +749,23 @@ For any theme and any role, `paletteFor(theme)[role]` is defined with components
 
 ### Property 22: The Dressing selector is deterministic and follows the layout
 
+(Removed: themes and the Halloween dressing were replaced by the seasonal CEO office decor in `interior/seasons/`.)
+
 For any layout (lobby, `layoutFloor(seed, level)` or either special layout) and any theme: with `default` the result is empty; with `halloween` the pumpkin count equals the number of placements of type `desk`, `executiveDesk` or `receptionDesk`, each pumpkin lies inside the footprint of its placement at `y = placement.height`, the cobweb count is exactly 8, the cobwebs sit on the 8 vertices of the plate octagon at `y = clearHeight(level)` with a yaw that turns toward the plate centre; two calls with equal arguments return deeply equal results; and the selector does not change a deeply frozen input layout.
 
 **Validates: Requirements 14.1, 14.2, 14.3, 14.4, 14.8**
 
 ### Property 23: Triangle budgets hold for every floor and theme
 
+(Not built: no triangle budget test.)
+
 For any layout (lobby, `layoutFloor(seed, level)` or either special layout) and any theme: each furniture type's geometry has at most 200 triangles; the pumpkin geometry has at most 64 and the cobweb at most 16; the Dressing_Layer of the floor has at most 900 triangles; the shell of every plate has at most 2,000; and the total of shell, furniture (counts times per-type triangles) and Dressing_Layer is at most 12,000.
 
 **Validates: Requirements 8.8, 8.9, 14.6**
 
 ### Property 24: Floors remount only when they must, and theme caches stay bounded
+
+(The theme cache part was removed with the themes; `floorKey` has no theme. Not built as a test.)
 
 For any level, seed and theme, `floorKey` differs from the key of another `(level, seed, theme)` exactly when the level or theme differs, or the level is not special and the seed differs; for any sequence of 20 or more theme values, a per-theme cache (`kitFor`, `paletteFor`, the dressing material cache) runs its builder at most once per distinct theme and returns the same object on every later request, so the number of cached geometries and materials after the second distinct theme equals the number after any longer sequence.
 
@@ -806,3 +834,26 @@ These are choices the design made that the requirements did not settle. Each has
 | 12 | Storage format | Raw strings `"on"`, `"off"`, `"default"`, `"halloween"`. | JSON values. |
 | 13 | Where the ride gate lives | `mode.ts` imports `interiorSession` from `interiorStore.ts` and `interiorStore.ts` never imports `mode.ts`. | A separate leaf file `interior/session.ts` for the mutable mirror. |
 | 14 | Blend in | The ceiling and upper tiers vanish in the same frame as the world request while the camera still starts inside. | Animate the cut upward during the blend. Not in the requirements. |
+
+## Changed from plan (synced 2026-12-01, from code at c85d54e)
+
+- Amenity_Floor on Plate_1, row 26 -> the Game Room on Plate_0, row 24 (the office plate's top storey); `plateFor(26)` is Plate_0. `web/src/office/interior/specialFloors.ts`
+- Floor surface = row start + `spandrel` -> row start + `grid.slab`. `web/src/office/interior/dimensions.ts`
+- Amenity floor content (cafeteria, two meeting rooms, game table, arcade cabinets) -> the Game Room zones (chess, darts, retro, bowling, drawing, sports, a bar). `web/src/office/interior/specialLayout.ts`, `web/src/office/interior/gameRoom.ts`
+- CEO office layout (Big_Window on the back face, desk at `(0, -7.4)` facing it, an L of two sofas) -> desk at `(0, 6.7)` facing the lift, the Big_Window on the whole front face, assistant's desk, lounge facing the media wall, meeting room, coffee bar, library. `web/src/office/interior/specialLayout.ts`
+- Tablet order `[27, 26, top .. 1, 0]` -> `[27, 26, 28, office floors highest first, 0]`; special names have no level number ("CEO Office, key P"); digits follow the number shown on each button. `web/src/office/interior/tabletEntries.ts`, `web/src/office/interior/tabletKeys.ts`
+- Floor_Label "Amenity" -> "Game Room". `web/src/office/interior/specialFloors.ts`
+- Lift counter shows the level number -> `levelMark`: "CEO", "Games", "L" or the floor number. `web/src/office/interior/liftCounter.ts`
+- Dollhouse camera rig (`dollhouseCamera.ts`, `dollhouseRig.ts`, `clampDollhouseView`, 0.8 s smoothstep blend, camera guard) -> not built; the explore flight goes out to the scene's `OrbitControls` with `DOLLHOUSE` limits (distance 12 to 85 m, polar 8° to 72°, target within 4 m of `dollhouseCenter`). `web/src/office/interior/dollhouse.ts`, `web/src/office/OfficeScene.tsx`, `web/src/office/explore/Explorer.tsx`
+- Dollhouse start view pitch 40°, radius 2 x Plate_Radius -> pitch 54°, distance 44 m; orbit target 1.5 m -> 0.8 m above the floor centre. `web/src/office/interior/dollhouse.ts`
+- Reduce Motion instant switch for the Dollhouse -> not built. `web/src/office/explore/Explorer.tsx`
+- Furniture kit: six types at 200 triangles each -> four types (`executiveDesk`, `wallScreen`, `coffeeTable`, `diningTable`) with budgets in `FURNITURE_TRIANGLES`; no `gameTable` or `arcadeCabinet`. `web/src/office/interior/furniture.ts`
+- Per-floor 12,000 triangle budget and its test -> not built. `web/src/office/interior/furniture.ts`
+- Wall_Screen roster list (`screenRows`, `rosterStore`) -> the agents dashboard from `hubStore` (`ceo-office-pass`). `web/src/office/interior/WallScreen.tsx`, `web/src/office/interior/dashboardModel.ts`
+- Theme store, per-theme palettes, `?theme=` and the Halloween Dressing_Layer -> removed; seasonal decor for the CEO office only (`?season=`, key `polly.ceo.season.v1`). `web/src/office/interior/seasons/season.ts`, `web/src/office/interior/seasons/seasonStore.ts`
+- `floorKey(level, seed, theme)` -> `floorKey(level, seed)`. `web/src/office/interior/floorKey.ts`
+- Fill light 0.8 / 0.5 by theme -> ambient 0.24 and key 0.7, one palette. `web/src/office/interior/InteriorFill.tsx`
+- `palette.ts` the only interior file importing `shared/brand.ts` -> also `screens.ts`, `liftCounter.ts`, `wallScreenCanvas.ts`, `LobbyDecor.tsx`. `web/src/office/interior/`
+- Scan test for the new files -> not built. `web/src/office/interior/__tests__/`
+- Mode store gate property test (Property 11) -> built. `web/src/office/explore/__tests__/mode.dollhouse.test.ts`
+

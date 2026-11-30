@@ -30,19 +30,19 @@ The first department is the Design Studio. It has resident specialist agents and
 4. A taken tower SHALL show the department cheaply: its name and colour on banners and a sign at the entrance, a lit lobby. Its residents work inside, at their desks on the studio floors, not outside the door. The existing tower meshes and their triangle counts SHALL NOT change. The department SHALL survive an app restart.
 5. A tower SHALL hold one department. A taken tower SHALL NOT take a second.
 6. IF no tower is free, the catalog SHALL say so and keep the choice disabled.
-7. The user SHALL be able to move a department out. This SHALL ask for confirmation, stop the residents, remove them from staff and free the tower. Files SHALL stay on disk.
+7. The user SHALL be able to move a department out. This SHALL ask for confirmation, stop the residents, remove them from staff and free the tower. Files SHALL stay on disk. A built-in kind (the Media Studio and the UI Studio) is placed at start-up and SHALL NOT be moved out (`rules.can_remove`).
 8. Both themes SHALL show free and taken towers.
 9. Moving in SHALL be a short moment on the tower itself, skipped under reduced motion.
 
 ### 3. Design Studio
 
 1. The Design Studio SHALL be one department kind defined by the config entry from Requirement 1.1. Its code SHALL use only what the kit offers.
-2. Placing it SHALL start its resident specialists. The first set SHALL be at least: an art director and an image maker.
-3. The studio SHALL have a shared flat canvas in the tablet. Image results SHALL land on it as items, each with its brief, picture, state and who made it.
+2. Placing it SHALL start its resident specialists. (Removed: the art director and image maker; the studio became the Media Studio with three peer media makers, see `media-studio`.) The first set SHALL be at least: an art director and an image maker.
+3. The studio SHALL have a shared flat canvas in the tablet. Image results SHALL land on it as items, each with its brief, picture, state and who made it. (Removed for this studio: the Media Studio shows its dashboard and editors instead, see `media-studio`. The kit's canvas, `StudioCanvas.tsx`, is kept for kinds that make neither media nor designs.)
 4. Item states SHALL be: making, ready for review, approved, commented, redo, failed.
 5. The user SHALL be able to approve an item, leave a comment on it, or ask for a redo. A comment SHALL go back to the maker as a message and SHALL make a new version, kept next to the old one.
 6. Items ready for review SHALL show in Needs you and in the review tray.
-7. The user SHALL be able to start a job from the canvas with a brief and a count.
+7. The user SHALL be able to start a job from the canvas with a brief and a count. (For the Media Studio, new work starts by messaging a maker in chat; the editor's "Another like this" also starts a job.)
 8. Images SHALL be made with the existing Gemini key and a model set in settings. The model name SHALL NOT be hard-coded.
 9. IF there is no Gemini key, the studio SHALL say so on the canvas and keep working for everything else.
 10. IF a picture fails, the item SHALL show failed with a plain reason and a Retry.
@@ -73,8 +73,8 @@ The first department is the Design Studio. It has resident specialist agents and
 
 1. The player SHALL be able to walk into a taken tower through its front door and find a lobby, a lift and floors that work like the HQ's. The HQ SHALL behave as before. Only one interior SHALL be live at a time.
 2. A department tower's interior SHALL use the HQ's structure (shell, layout logic, lift, floor loading) with the department's own palette and furniture dressing, set in the department config. Both themes SHALL work.
-3. Every studio floor SHALL have a large wall screen showing the department's canvas: the latest items, what waits for review and what is being made. It SHALL be redrawn only when that data changes.
-4. Walking up to the screen SHALL show a prompt with a key to view the canvas full screen. The full-screen view SHALL be the same canvas as in the tablet, with approve, comment and redo, and Esc to close.
+3. (Removed: replaced by the Video and Posters screens in `media-studio`, and the UI Studio's Designs screen.) Every studio floor SHALL have a large wall screen showing the department's canvas: the latest items, what waits for review and what is being made. It SHALL be redrawn only when that data changes.
+4. Walking up to the screen SHALL show a prompt with a key (F) to open what the screen shows full screen: the piece in its editor, or the studio's dashboard when there is none. The full-screen view SHALL be the same view as in the tablet, and Esc SHALL close it.
 5. Only towers the HQ shell fits SHALL take a department, or the design SHALL explain the choice.
 6. Entering a department tower and riding its lift SHALL be measured with the office's benchmark against the same in the HQ. Baked lighting SHALL be reused where the shell is the same; no new bake is run in this stage.
 

@@ -1,5 +1,7 @@
 ---
-inclusion: manual
+inclusion: auto
+name: 3d-verification
+description: How to check 3D work in Polly before calling it done - screenshots and contact sheets, frame time and triangle counts, the test gates, and how to run several 3D tasks in parallel. Use when verifying, measuring or reviewing changes to the 3D world, interiors, characters, lighting or models.
 ---
 
 # 3D world: verification and working process

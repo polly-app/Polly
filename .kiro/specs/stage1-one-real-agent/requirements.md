@@ -12,7 +12,7 @@ Stage 1 also owns the shared contract that Stages 2 and 3 code against (see `des
 
 ### 1. Run one agent
 
-1. The backend starts a real ACP agent from the catalog in `harnesses.py`, using a harness whose binary is installed (Claude Code preferred).
+1. The backend starts a real ACP agent from the catalog in `harnesses.py`. Every agent runs on the office's one harness, chosen in Settings; when none is chosen, the first installed one is used (Claude Code preferred).
 2. `POST /agents/{id}/messages` sends the user's text to that agent; the reply streams over `/ws` as it is written.
 3. The agent process starts on the first message, not at launch, and is stopped when the agent is removed or the backend exits.
 4. Each agent works in its own folder under Polly's data folder.
@@ -41,7 +41,7 @@ Stage 1 also owns the shared contract that Stages 2 and 3 code against (see `des
 2. The agent's state shows as body language, using only the clips that exist (`idle, walk, run, sit, talk, wave, phone`).
 3. The state-to-clip mapping lives in one file so new clips drop in later.
 4. A small status marker, drawn in code, floats over the head and shows the state.
-5. With no backend (plain browser), the demo roster stays as it is.
+5. With no backend (plain browser), the roster follows the tablet's demo staff, so agents hired there take a desk too.
 
 ### 5. Desk tablet
 
@@ -53,8 +53,8 @@ Stage 1 also owns the shared contract that Stages 2 and 3 code against (see `des
 
 ### 6. Hire and fire
 
-1. The user can hire an agent: name, look (character), harness and instructions.
-2. The user can fire an agent; its process stops and it leaves the office.
+1. The user can hire an agent from the Marketplace or by asking the Chief of Staff. Its name, look (character) and instructions are changed on its profile. There is no harness choice per agent: every agent runs on the office's harness.
+2. The user can let an agent go from its profile, after a confirm; its process stops and it leaves the office.
 3. The staff is saved and comes back after a restart of the app or the backend.
 
 ### 7. Shared contract

@@ -19,7 +19,7 @@ Related specs: `hq-interior-lobby-lift-floors` (the First_Spec), `hq-ceo-office-
 ### Decisions made on the user's behalf
 
 - **Which edge.** The back face (-z). It is straight ahead of anyone walking in through the lobby doorway, so the lift is the first thing they see, and the doors face the doorway (+z).
-- **One shaft per plate.** The three plates have different back faces (z = -16.9, -13.5 and -10.1 at the wall line). The Core sits against the back face of each plate, so it is at the centre of an edge on every floor. During a Ride the doors are closed while the floor is swapped, so the player is moved to the new cabin unseen.
+- **One shaft per plate.** The three plates have different back faces (z = -16.9, -13.5 and -10.1 at the wall line). The Core sits against the back face of each plate, so it is at the centre of an edge on every floor. During a Ride the doors are closed while the floor is swapped, so the player is moved to the new cabin unseen. (Level 26, now the Game Room, sits on Plate_0, so no floor uses Plate_1.)
 - **The CEO Big_Window moves to the front face.** The back face of Plate_2 now holds the Core. The CEO sits with the front glass (the plaza and the city) behind, facing the lift.
 - **Office floors keep their module code.** The seven outer cells keep the module generator of the First_Spec; the back cell becomes the lift lobby, and the freed centre becomes a seeded Commons module.
 
@@ -57,8 +57,8 @@ Related specs: `hq-interior-lobby-lift-floors` (the First_Spec), `hq-ceo-office-
 
 1. THE lobby SHALL show the lift straight ahead of the doorway under the lit wordmark, with the reception, a waiting lounge, the directory, reading lounges and a coffee point, and a clear walkway from the doorway to the lift.
 2. THE office floor generator SHALL keep its seven outer cells and module rules, use the back cell as the lift lobby with a clear 3.2 m aisle from the doors to the ring corridor, and fill the centre square with a seeded Commons module.
-3. FOR ALL seeds and office levels, THE layout SHALL keep exactly one kitchen, at least one meeting room, three desk pods and 12 to 18 desks, all reachable from the lift.
-4. THE Amenity floor SHALL keep its cafeteria (3 tables, 12 chairs), two meeting rooms (each with a table, 4 or more chairs and a doorway of 1.4 m or more) and its game room, laid out around the new Core.
+3. FOR ALL seeds and office levels, THE layout SHALL keep exactly one kitchen, at least one meeting room, two desk pods of four and 8 desks (`DESKS_PER_FLOOR`), all reachable from the lift.
+4. (Removed: level 26 is now the open-plan Game Room of game-room-floor, with no meeting rooms or partitions) THE Amenity floor SHALL keep its cafeteria (3 tables, 12 chairs), two meeting rooms (each with a table, 4 or more chairs and a doorway of 1.4 m or more) and its game room, laid out around the new Core.
 5. THE layouts of levels 0, 26 and 27 SHALL stay deterministic and independent of the seed.
 6. THE `layoutFor(level, seed).walkable.blockers` list SHALL keep the shape `{ rect, height, kind, partition?, glass?, angle? }`, with `height` equal to the height of the thing it blocks.
 
@@ -81,10 +81,10 @@ Related specs: `hq-interior-lobby-lift-floors` (the First_Spec), `hq-ceo-office-
 #### Acceptance Criteria
 
 1. THE Core faces SHALL carry a wood slat feature panel around the lift portal, plaster elsewhere, a skirting and a metal portal frame around the doors.
-2. THE office floors SHALL lay carpet tiles in work zones and wood in social zones (kitchen, lounge, library, Commons, arrival); the lobby SHALL lay stone and terrazzo; the Amenity floor terrazzo and wood; the CEO_Suite wood.
+2. THE office floors SHALL lay light oak in work zones, smoked oak in social zones (lounge, library, Commons, arrival) and polished concrete in the kitchens; the lobby SHALL lay Carrara stone with a terrazzo walkway and light oak under its lounges; the CEO_Suite smoked oak herringbone. (Removed: the Amenity floor's terrazzo and wood; the Game Room has its own dark finishes.)
 3. THE ceiling SHALL be an acoustic tile ceiling with linear light fixtures, a perimeter soffit along the glass and a wood slat feature over the arrival and the Commons.
-4. THE shell SHALL add columns at the facade corners and window reveals (a sill band and a head band) along the glass.
-5. THE Shell_Finish SHALL exist in both Themes.
+4. THE shell SHALL add columns at the facade corners and window reveals (a sill band and a head band) along the glass. (Not built: the head band; only the sill band is drawn.)
+5. (Removed: the Themes were removed; seasonal dressing now covers the CEO office only, in `interior/seasons/`) THE Shell_Finish SHALL exist in both Themes.
 
 ### Requirement 5: Natural lighting
 
@@ -126,7 +126,7 @@ Related specs: `hq-interior-lobby-lift-floors` (the First_Spec), `hq-ceo-office-
 
 #### Acceptance Criteria
 
-1. THE focus booths SHALL be upholstered acoustic pods, open at the front inside a frame, each with a cushioned bench, a ledge with a reading lamp and a light panel in the roof, and no glass; each pod's bench SHALL be a seat that agents can use.
+1. THE focus booths SHALL be two-seat booth sofas (a high upholstered back and side wings, no roof, nothing in front, no glass), set in pairs facing each other across a coffee table as meeting nooks; each booth's two seats SHALL be seats that agents can use.
 2. WHEN a piece hangs on a wall (the clock, framed art), THE piece SHALL hang from its back face on the surface in front of it (on the oak slats of the Core flanks, not the plaster behind them), so no part of it is sunk into the wall.
-3. THE Amenity floor game room SHALL hold a regulation table-tennis table (2.74 x 1.525 m, its top at 0.76 m, with net and lines) with run-off at both ends and seats to watch from on its long sides, and no arcade cabinets.
+3. (Removed: replaced by the Game Room of game-room-floor, which has arcade cabinets again) THE Amenity floor game room SHALL hold a regulation table-tennis table (2.74 x 1.525 m, its top at 0.76 m, with net and lines) with run-off at both ends and seats to watch from on its long sides, and no arcade cabinets.
 4. THE CEO_Suite library corners either side of the Core SHALL each hold their bookcases and one reading chair with a side table, with at least 1 m of clear floor between the chair and the shelves, and no credenza wedged between the bookcases and the glass.

@@ -1,0 +1,17 @@
+{
+  "name": "3D dev tools work on the office",
+  "description": "The hook's 3D calls answer on a real page: perf_top attributes draw calls, scene_query and pick find objects, a debug view and a frozen shot are taken and everything is put back, and a short clip is recorded.",
+  "stack": { "parts": ["web", "backend"] },
+  "page": {},
+  "steps": [
+    { "tool": "perf_top", "args": { "place": "entrance:hq", "seconds": 1, "n": 5 }, "save": "top", "expect": [{ "path": "byCalls.0.calls", "gt": 0 }] },
+    { "tool": "scene_query", "args": { "type": "Mesh", "limit": 3 }, "expect": [{ "path": "objects.0.type", "matches": "Mesh" }] },
+    { "tool": "pick", "args": { "x": 720, "y": 500 }, "save": "picked" },
+    { "tool": "screenshot", "args": { "debug": "wireframe", "name": "hook-wireframe" }, "expect": { "path": "ok", "equals": true } },
+    { "tool": "screenshot", "args": { "freeze": true, "name": "hook-frozen" }, "expect": { "path": "ok", "equals": true } },
+    { "tool": "perf", "args": { "seconds": 1, "warmupMs": 500 }, "expect": [{ "path": "frames", "gt": 0 }] },
+    { "tool": "clip", "args": { "seconds": 2, "fps": 5, "steps": [{ "key": "KeyW", "ms": 1500 }] }, "expect": { "path": "ok", "equals": true } },
+    { "tool": "asset_check", "args": { "limit": 3 } },
+    { "expectLogs": { "source": "page", "level": "error", "none": true, "ignore": "^Failed to load resource: the server responded with a status of 404" } }
+  ]
+}

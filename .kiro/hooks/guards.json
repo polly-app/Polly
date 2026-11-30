@@ -1,0 +1,29 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "Guard: generated files and secrets",
+      "description": "Blocks writes to Polly.xcodeproj, web/dist, models-opt, cdk.out and infra/.build; to .env, .dev.vars and settings.json; and any write whose content looks like a key (AIza..., sk-..., a Twilio SID with a token, a LiveKit secret, a private key).",
+      "trigger": "PreToolUse",
+      "matcher": "write",
+      "action": {
+        "type": "command",
+        "command": "node .kiro/hooks/scripts/polly-hooks.mjs guard-write"
+      },
+      "timeout": 10,
+      "enabled": false
+    },
+    {
+      "name": "Guard: AWS spend, process, Blender",
+      "description": "Blocks cdk deploy/destroy, make server-deploy and destructive aws calls; pkill/killall Polly (leaves the backend orphaned); blender without --disable-autoexec; shell writes to .env or .dev.vars.",
+      "trigger": "PreToolUse",
+      "matcher": "shell",
+      "action": {
+        "type": "command",
+        "command": "node .kiro/hooks/scripts/polly-hooks.mjs guard-shell"
+      },
+      "timeout": 10,
+      "enabled": false
+    }
+  ]
+}

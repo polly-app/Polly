@@ -50,7 +50,7 @@ Needs `multiplayer-presence` finished. Order: spike and confirm, tokens, hearing
     - _Requirements: 5.1, 5.2_
   - [x] 6.2 Talking ring and the muted mark (`VoiceMarks.tsx`)
     - _Requirements: 5.2, 5.3_
-  - [x] 6.3 Camera bubble (`VoiceMarks.tsx`), cap of 8, detail tiers
+  - [x] 6.3 Camera bubble (`VoiceMarks.tsx`), cap of 8, hidden past 28 m
     - _Requirements: 6.2, 6.4, 6.5_
   - [x] 6.4 Boardroom sign
     - _Requirements: 4.4_

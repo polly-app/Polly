@@ -42,13 +42,13 @@ Notes on the order:
 
   - [x] 3.2 Create `interior/types.ts` and `interior/dimensions.ts`
     - `types.ts`: `Rect`, `CellId`, `ZoneType`, `FurnitureType`, `DeskId`, `Placement`, `Desk`, `Blocker`, `WalkableData`, `FloorLayout`, as in the design's Data Models.
-    - `dimensions.ts`: `GLASS_HALF`, `GLASS_DIAG`, `WALL_INSET`, `BODY_MARGIN`, `CELL_LINES`, `CORE`, `LIFT_LOBBY`, `LIFT_CABIN_ZONE`, `ENTRANCE`, `ENTRANCE_THRESHOLD_Z = 19.0`, `FLOOR_H`, `LOBBY_H`, `MAX_LEVEL = 25`, `floorY`, `ceilingY`, `INTERIOR_CAM` (3.0 m, 22°), `RIDE_CAM` (1.9 m, 14°), `HQ_SEED_DEFAULT = 1000`, `DETAIL_CULL_DISTANCE = 110`.
+    - `dimensions.ts`: `GLASS_HALF`, `GLASS_DIAG`, `WALL_INSET`, `BODY_MARGIN` (now `BODY_RADIUS = 0.3`), `CELL_LINES`, `ENTRANCE`, `ENTRANCE_THRESHOLD_Z = 19.0`, `FLOOR_H`, `LOBBY_H` (the lift numbers moved to `liftFrame.ts`, and `MAX_LEVEL` is gone), `floorY`, `ceilingY`, `INTERIOR_CAM` (3.0 m, 22°), `RIDE_CAM` (1.9 m, 14°), `HQ_SEED_DEFAULT = 1000`, `DETAIL_CULL_DISTANCE = 110`.
     - Both files are pure: no React, Three.js or DOM imports.
     - _Requirements: 1.6, 4.1, 9.11, 18.3, 18.5_
 
   - [x] 3.3 Create `interior/palette.ts`
-    - Define `SurfaceRole`, `Palette` built only from `brand` tokens with `Color.lerp`, `multiplyScalar` and `offsetHSL`, and `setPalette(spec)`.
-    - This is the only interior file that imports `shared/brand.ts`. It contains no hex, RGB or HSL literal.
+    - Define `SurfaceRole` and `Palette` (`paletteFor()`): the material colours as hex values, the brand colours from `brand` as accents. (No `setPalette`: the Themes were removed.)
+    - It imports `shared/brand.ts` for the brand accents (so do `LobbyDecor.tsx`, `liftCounter.ts`, `screens.ts` and `wallScreenCanvas.ts`).
     - _Requirements: 11.4, 11.7, 18.1, 18.2_
 
   - [x]* 3.4 Write unit test for `HQ_GRID`
@@ -78,7 +78,7 @@ Notes on the order:
 
 - [x] 5. Implement the lobby layout, walkability and threshold crossing
   - [x] 5.1 Create `interior/lobby.ts`
-    - `lobbyLayout(): FloorLayout` with `level: 0`: reception desk at `(-9.2, 11.0)`, two sofas in `c22`, four plants, partition wall at `z = -4.5`, the Core, and `walkable.extensions` for the entrance corridor with jamb blockers.
+    - `lobbyLayout(): FloorLayout` with `level: 0`: reception desk at `(-9, 10.5)`, a waiting lounge, a reading lounge, a coffee point, window lounges, planters and plants, no partition wall, the Core, and `walkable.extensions` for the entrance corridor with jamb blockers.
     - Pure, deterministic, no seed.
     - _Requirements: 1.3, 1.5, 1.6_
 
@@ -155,7 +155,7 @@ Notes on the order:
   - [x] 9.2 Create `interior/InteriorRuntime.tsx` and mount it in `OfficeScene.tsx`
     - Per frame: read `playerPose`, run `entranceCrossing`, and on `"enter"` or `"exit"` toggle `active`, `level`, `gl.shadowMap.autoUpdate = !active`, `needsUpdate = true` on exit, `detailCull.apply` or `restore`, and the camera target. Call `detailCull.update` while active.
     - Mount `<InteriorRuntime/>`, `<Interior/>` and `<InteriorFill/>` inside `IslandWorld`.
-    - Unmount the lobby on exit within 1 s (design choice for Requirement 8.5).
+    - Keep the lobby mounted and hidden on exit (design choice for Requirement 8.5).
     - _Requirements: 1.1, 1.2, 3.2, 3.4, 8.5_
 
 - [x] 10. Checkpoint - Lobby and walk-in entrance
@@ -222,16 +222,16 @@ Notes on the order:
 
   - [x] 12.6 Mount floors by level in `interior/Interior.tsx`
     - `FloorInterior key={level:seed}` mounts `LobbyScene` or `PlaceholderFloor`, plus `Lift`. Add a `ReadyProbe` that calls `markReady(level)` from an effect, with a 5 s fallback timer.
-    - On unmount dispose instance buffers and non-shared geometries and materials. Keep exactly one floor mounted.
+    - On unmount dispose instance buffers and non-shared geometries and materials. Visited floors stay mounted and hidden in the Floor_Cache (`floorCache.ts`, from `office-performance-and-feel`).
     - _Requirements: 7.7, 7.8, 8.1, 8.2, 8.4_
 
   - [x] 12.7 Create `interior/Tablet.tsx` and `interior/tablet.css`
-    - Render after `<Hud/>` in `OfficeScene.tsx`. One focusable `<button>` per entry, highest first and Lobby last, with the accessible names from `tabletEntries`, a "You are here" marker, and a "New" badge. All colours from `var(--polly-*)`.
+    - Render after `<Hud/>` in `OfficeScene.tsx`. One focusable `<button>` per entry, highest first and Lobby last, with the accessible names from `tabletEntries`, a "You are here" marker, and a "New" badge. Drawn as a stainless lift panel with its own colour variables in `tablet.css`.
     - Capture-phase `keydown` using `tabletKey`, `preventDefault` for handled keys, block `Space` on a focused button, `blur()` after a pointer click. Call `releaseMouse(true)` on open and `armMouseLook()` on close without `Escape`. Labels are the placeholder "Floor N" until task 19.14.
     - _Requirements: 5.2, 5.3, 5.4, 5.6, 5.7, 5.9, 6.1, 6.2, 6.3, 6.4, 6.5, 6.6, 6.7, 6.8, 6.9, 6.10, 6.11_
 
   - [x] 12.8 Run rides in `interior/InteriorRuntime.tsx` and the ride camera in `explore/Explorer.tsx`
-    - Detect the Lift_Cabin_Zone and dispatch tablet events. On `startRide`: lock input, glide to the stand point `(0, 0.5)`, switch to `RIDE_CAM`, advance the ride clock with `rideAdvance`, call `setLevel` at 0.5 s, hold at 2.5 s until ready, then place the player facing out, unlock input and call `finishRide`.
+    - Detect the Lift_Cabin_Zone and dispatch tablet events. On `startRide`: lock input, glide to the stand point `liftFrame(level).rideStand`, switch to `RIDE_CAM`, advance the ride clock with `rideAdvance`, call `setLevel` at 0.5 s, hold at 2.5 s until ready, then place the player facing out, unlock input and call `finishRide`.
     - Read reduced motion with `matchMedia`.
     - _Requirements: 4.6, 5.5, 7.1, 7.2, 7.3, 7.7, 7.8, 7.9, 7.10, 7.12_
 
@@ -251,7 +251,7 @@ Notes on the order:
 
 - [x] 14. Build the furniture kit
   - [x] 14.1 Create `interior/furnitureKit.ts`
-    - One merged `BufferGeometry` per `FurnitureType` (desk, chair, monitor, meetingTable, sofa, kitchenCounter, plant, receptionDesk), coloured with vertex colours from `Palette`, one shared `MeshStandardMaterial({ vertexColors: true })`, within the triangle budgets of the design.
+    - Per `FurnitureType` (desk, chair, monitor, meetingTable, sofa, kitchenCounter, plant, receptionDesk and more), one merged `BufferGeometry` per surface with a shared material per surface (`surfaces.ts`), within the triangle budgets of `FURNITURE_TRIANGLES`.
     - Pure `buildInstanceGroups(layout)` that groups placements by type.
     - _Requirements: 11.1, 11.2, 11.3, 11.4, 11.5_
 
@@ -260,54 +260,54 @@ Notes on the order:
     - _Requirements: 11.2, 11.3, 8.2_
 
   - [x]* 14.3 Write property test and unit tests for instancing
-    - Create `interior/__tests__/kit.instances.test.ts`.
+    - Covered in `interior/__tests__/furnitureKit.test.ts`.
     - **Property 27: Instancing and mounts are bounded by the layout**
     - **Validates: Requirements 11.2, 11.3**
     - Add unit tests for the eight kit types and each geometry's triangle count against its budget.
 
 - [x] 15. Implement `layoutFloor`
   - [x] 15.1 Create `interior/layout.ts`
-    - `layoutFloor(seed, level)` per the design algorithm, seeded by `mulberry32(Math.imul(seed, 0x9e3779b1) ^ Math.imul(level, 0x85ebca6b))`. Throw `RangeError` for `level < 1` or non-integer arguments.
+    - `layoutFloor(seed, level)` per the design algorithm, seeded by `mulberry32(Math.imul(seed, 0x9e3779b1) ^ Math.imul(level, 0x85ebca6b))`. Throw `RangeError` for a level that is not an office level or a non-integer seed.
     - Also export `validateLayout(layout)` returning a list of violations. No React, Three.js or browser imports.
     - _Requirements: 9.1, 9.2, 9.5, 9.6, 9.7, 9.8, 9.9, 9.10, 10.1, 10.2, 10.3, 10.4, 10.5, 10.6, 10.7, 10.8_
 
   - [x]* 15.2 Write property test for determinism
-    - Create `interior/__tests__/layout.determinism.test.ts`, including equal `buildInstanceGroups` output.
+    - Covered in `interior/__tests__/layout.floor.test.ts`, including equal `buildInstanceGroups` output.
     - **Property 1: Layout is deterministic**
     - **Validates: Requirements 9.3, 8.4**
 
   - [x]* 15.3 Write property test for invalid arguments
-    - Create `interior/__tests__/layout.range.test.ts`.
+    - Covered in `interior/__tests__/layout.floor.test.ts`.
     - **Property 2: Invalid arguments throw RangeError**
     - **Validates: Requirements 9.10**
 
   - [x]* 15.4 Write property test for the fixed shell
-    - Create `interior/__tests__/layout.shell.test.ts`, also comparing with `lobbyLayout()`.
+    - Covered in `interior/__tests__/layout.floor.test.ts`, also comparing with `lobbyLayout()`.
     - **Property 3: The shell, the cells and the lift never change**
     - **Validates: Requirements 9.5, 5.1**
 
   - [x]* 15.5 Write property test for zone rules
-    - Create `interior/__tests__/layout.zones.test.ts`.
+    - Covered in `interior/__tests__/layout.floor.test.ts`.
     - **Property 4: Zone rules hold**
     - **Validates: Requirements 9.6, 10.1, 10.2, 10.3, 10.4**
 
   - [x]* 15.6 Write property test for desks
-    - Create `interior/__tests__/layout.desks.test.ts`.
+    - Covered in `interior/__tests__/layout.floor.test.ts`.
     - **Property 5: Desks are well formed**
     - **Validates: Requirements 9.7, 9.8, 9.9**
 
   - [x]* 15.7 Write property test for furniture placement
-    - Create `interior/__tests__/layout.furniture.test.ts`, using the per-type triangle counts of the kit.
+    - Covered by `validateOfficeLayout` in `interior/__tests__/layout.floor.test.ts`.
     - **Property 6: Furniture placement is valid**
     - **Validates: Requirements 10.5, 9.6, 11.5**
 
   - [x]* 15.8 Write property test for reachability
-    - Create `interior/__tests__/layout.reachable.test.ts` with a 0.1 m flood fill.
+    - Covered by `validateOfficeLayout` (a 0.2 m flood fill) in `interior/__tests__/layout.floor.test.ts`.
     - **Property 7: Every desk and zone is reachable**
     - **Validates: Requirements 10.6**
 
   - [x]* 15.9 Write property test for seed variation
-    - Create `interior/__tests__/layout.variation.test.ts`.
+    - Covered in `interior/__tests__/layout.floor.test.ts`.
     - **Property 8: Layouts vary with the seed**
     - **Validates: Requirements 10.7**
 
@@ -320,7 +320,7 @@ Notes on the order:
     - _Requirements: 9.4_
 
   - [x]* 15.12 Write property test for walkability
-    - Create `interior/__tests__/walkable.oracle.test.ts` with an independent oracle built from `layout.walkable`.
+    - Covered in `interior/__tests__/special.walkable.test.ts` with an independent oracle built from the plate and `layout.walkable`.
     - **Property 9: Walkability equals the layout data**
     - **Validates: Requirements 1.3, 1.8, 10.8**
 
@@ -362,7 +362,7 @@ Notes on the order:
 
 - [x] 19. Implement the roster, labels, desk assignment and the desk store
   - [x] 19.1 Create `interior/roster.ts`
-    - `OfficeDepartment`, `AgentStatus`, `AgentSpec`, the 8 demo agents (ids `agent-ava` to `agent-hal`; support x2, marketing x2, research x2, inbox, design; four busy, four idle), and `rosterStore` with `add`, `removeLast`, `setStatus` and a ticker that flips one random agent's status every 20 to 40 s while the page is visible.
+    - `OfficeDepartment`, `AgentStatus`, `AgentSpec`, `DEMO_ROSTER` with 8 sample agents for tests (ids `agent-ava` to `agent-hal`; support x2, marketing x2, research x2, inbox, design; four busy, four idle; the live roster starts empty and is filled from the backend), and `rosterStore` with `add`, `removeLast`, `setStatus` and a ticker that flips one random agent's status every 20 to 40 s while the page is visible.
     - _Requirements: 13.1, 13.2, 13.3, 13.8_
 
   - [ ]* 19.2 Write unit test for the roster
@@ -370,39 +370,39 @@ Notes on the order:
     - _Requirements: 13.1, 13.2_
 
   - [x] 19.3 Create `interior/floorLabel.ts`
-    - `floorLabel(level, roster, assignment)`: "Lobby" for 0, the majority department with ties broken by `support, inbox, marketing, research, design`, otherwise "Vacant".
+    - `floorLabel(level, roster, assignment, names, floors)`: "Lobby" for 0, a special floor's name, a team's floor name, otherwise "Open office", "Open office 2" and on.
     - _Requirements: 16.1, 16.2, 16.3, 16.4, 16.5_
 
-  - [x]* 19.4 Write property test for floor labels
+  - [ ]* 19.4 (Removed: the department labels were replaced; `floorLabel.test.ts` now checks the Open office labels) Write property test for floor labels
     - Create `interior/__tests__/floorLabel.test.ts`.
     - **Property 26: Floor labels follow the occupants**
     - **Validates: Requirements 16.1, 16.2, 16.3, 16.4**
 
-  - [x] 19.5 Create `interior/deskState.ts`
-    - `DeskState`, `parseDeskState(raw)` (total), `serializeDeskState`, and `finishRide(state, level)` that clears one badge. Storage key `polly.interior.desks.v1`.
+  - [x] 19.5 Desk state parsing (no separate `deskState.ts`)
+    - `DeskState` and `clearBadge(state, level)` in `assignment.ts`; `parseDeskState(raw)` (total) and `serializeDeskState` in `deskStore.ts`. Storage key `polly.interior.desks.v1`.
     - _Requirements: 13.4, 13.6, 7.11, 15.4_
 
   - [x] 19.6 Create `interior/assignment.ts`
-    - `assignDesks(prev, roster, layoutOf, pinLevel)`, `topFloor`, `activeFloors`, following normalise, place (same department pod, lowest active floor, new floor `top + 1`), prune. Pure.
+    - `assignDesks(prev, roster, layoutOf, pinLevel, teamSeats)` and `activeFloors`, following normalise, place (same department pod, lowest active floor, new floor at the lowest office level nobody uses), prune. No `topFloor`. Pure.
     - _Requirements: 14.1, 14.2, 14.3, 14.4, 14.5, 14.6, 14.7, 15.1, 15.2, 15.3, 15.5, 15.6, 15.7, 15.8, 15.9_
 
-  - [x]* 19.7 Write property test for assignment invariants
-    - Create `interior/__tests__/assignment.invariants.test.ts`.
+  - [ ]* 19.7 Write property test for assignment invariants
+    - Create `interior/__tests__/assignment.invariants.test.ts`. (Not built as a property test; examples are in `deskStore.test.ts` and `desk.levels.test.ts`.)
     - **Property 22: Desk assignment keeps its invariants**
     - **Validates: Requirements 14.3, 14.4, 14.5, 14.6, 14.7, 13.5, 12.5**
 
-  - [x]* 19.8 Write property test for the placement rule
-    - Create `interior/__tests__/assignment.placement.test.ts` with a brute-force oracle.
+  - [ ]* 19.8 Write property test for the placement rule
+    - Create `interior/__tests__/assignment.placement.test.ts` with a brute-force oracle. (Not built.)
     - **Property 23: A new agent gets the desk the placement rule names**
     - **Validates: Requirements 14.1, 14.2**
 
   - [x]* 19.9 Write property test for floor addition and removal
-    - Create `interior/__tests__/assignment.floors.test.ts`.
+    - Covered by examples in `interior/__tests__/deskStore.test.ts` and `interior/__tests__/desk.levels.test.ts`.
     - **Property 24: Floors appear and disappear with the occupants**
     - **Validates: Requirements 15.1, 15.2, 15.3, 15.5, 15.6, 15.7, 15.8, 15.9**
 
   - [x]* 19.10 Write property test for desk state storage
-    - Create `interior/__tests__/deskState.storage.test.ts` with `fc.jsonValue()` and `fc.anything()`.
+    - Covered in `interior/__tests__/deskStore.test.ts`.
     - **Property 25: Desk state survives storage and bad data never breaks it**
     - **Validates: Requirements 13.4, 13.6**
 
@@ -425,21 +425,21 @@ Notes on the order:
 
 - [x] 20. Add agents that sit or wander
   - [x] 20.1 Create `interior/nav.ts`
-    - `findPath(layout, from, to)`: A* on a 0.3 m grid, 8 neighbours, no corner cutting, cells free at margin 0.65 using `isInteriorWalkable`.
+    - `findPath(layout, from, to)`: A* on a 0.25 m grid (`NAV_STEP`), 8 neighbours, no corner cutting, cells free at margin 0.32 (`NAV_MARGIN`), then pulled tight with `clearLine`.
     - _Requirements: 17.3, 17.7_
 
-  - [x] 20.2 Create `characters/agentBehavior.ts`
-    - `AgentPhase`, `AgentState`, `initialAgent(id, level, status, desk, layout)` seeded by `mulberry32(hash(id, level))`, `stepAgent(s, ctx)`, and `agentsOnLevel(roster, assignment, level)`. Pure.
+  - [x] 20.2 Create `interior/agentBehavior.ts`
+    - The `AgentBrain` class, one per agent on the mounted floor, with its phases (rest, rise, walk, settle). Pure. (In the app every agent is kept at its desk, `agents/stateBody.ts`.)
     - Busy agents sit with `yaw = desk.facing`; idle agents leave the seat within 1 s, walk at `WALK_SPEED`, and pause 2 to 8 s with `idle` or `talk`; an agent with no desk behaves as idle.
     - _Requirements: 17.1, 17.2, 17.3, 17.4, 17.5, 17.6, 17.7, 17.8, 17.10_
 
   - [x]* 20.3 Write property test for agent movement
-    - Create `characters/__tests__/agent.walk.test.ts`.
+    - Covered in `interior/__tests__/agents.test.ts`.
     - **Property 28: Agents only walk where the floor is walkable**
     - **Validates: Requirements 17.7, 17.3**
 
   - [x]* 20.4 Write property test for sitting and wandering
-    - Create `characters/__tests__/agent.sitwander.test.ts`.
+    - Covered in `interior/__tests__/agents.test.ts`.
     - **Property 29: Agents sit when busy and wander when idle**
     - **Validates: Requirements 17.2, 17.4, 17.5, 17.6, 17.10**
 
@@ -452,8 +452,8 @@ Notes on the order:
     - Add a cleanup effect that disposes the materials cloned in `rig` (not textures). Behaviour for the Player_Character and the Crowd is otherwise unchanged.
     - _Requirements: 8.2, 8.3, 17.9_
 
-  - [x] 20.7 Create `characters/InteriorAgents.tsx` and mount it in `interior/Interior.tsx`
-    - Render a `<Character>` for each roster agent whose Desk_Id is on this level, inside the HQ-local group, with appearances from `assignAgentAvatars` and `HARNESS_COLORS`. Drive each agent with `stepAgent`.
+  - [x] 20.7 Create `interior/InteriorAgents.tsx` and mount it in `interior/Interior.tsx`
+    - Render a `<Character>` for each roster agent whose Desk_Id is on this level, inside the HQ-local group, with appearances from `assignAgentAvatars` and `HARNESS_COLORS`. Drive each agent with its `AgentBrain`.
     - Wrap in `<Suspense>` with `ReadyProbe` in the same boundary, and an error boundary that calls `markReady`.
     - _Requirements: 17.1, 17.2, 17.3, 17.8, 17.9, 7.8_
 
@@ -463,7 +463,7 @@ Notes on the order:
     - _Requirements: 12.6, 13.8_
 
   - [x] 21.2 Prewarm shaders in `interior/InteriorRuntime.tsx`
-    - After `Explorer` is ready, mount a hidden lobby once, call `gl.compileAsync` with the group visible, then unmount it, so the first entry has no visible stall.
+    - Keep the lobby mounted, hidden and warmed outdoors (`Interior.tsx`), so the first entry has no visible stall.
     - _Requirements: 1.1, 3.6_
 
 - [x] 22. Final checkpoint - Ensure all tests pass

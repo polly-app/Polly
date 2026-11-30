@@ -62,17 +62,6 @@ PERMISSION_MODES: dict[str, tuple[str, ...]] = {
     "test-agent": ("plan",),
 }
 
-# Keys the brain never gets, whatever Polly's own environment holds. A variable its harness uses to
-# sign in with (a Gemini key for Gemini CLI) is left alone.
-SECRET_ENV = (
-    "POLLY_TOKEN",
-    "POLLY_GEMINI_API_KEY",
-    "GEMINI_API_KEY",
-    "GOOGLE_API_KEY",
-    "DAYTONA_API_KEY",
-    "COMPOSIO_API_KEY",
-)
-
 INSTRUCTIONS = f"""You are Polly's brain: the mind of Polly, the user's desktop companion in the \
 notch of their Mac. Polly's voice only carries words to and from the user; everything they ask \
 comes to you, and Polly reads your reply aloud.
@@ -386,10 +375,7 @@ class Brain:
         office = harness_setup.run()
         same = office.harness.id == h.id
         env: dict[str, str | None] = dict(office.env) if same else {}
-        own = {name for p in h.providers for name in p.env}
-        for name in SECRET_ENV:
-            if name not in own:
-                env[name] = None
+        # Polly's own keys are dropped from every harness process (`harnesses.harness_env`).
         # The brain's own model and effort (Settings › Companion), whatever the office's are: the
         # office's variables for them are dropped first, so "auto" means the harness's default.
         if h.model_env:

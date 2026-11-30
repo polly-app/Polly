@@ -14,8 +14,8 @@ Part 3 of the Game Room. What people see and do on level 26: walking up to a sta
 2. Joined people SHALL see a small lobby card (who is in, Start with 2 or more, Leave). More can join until Start.
 3. In the drawing corner the lobby card SHALL show by being there; no key.
 4. Everyone else on the floor SHALL be able to watch: the 3D view and the game's screen. Watchers cannot send input.
-5. Esc SHALL leave after a confirm ("Leave the game?").
-6. Darts, bowling and draw & guess SHALL need a shared office; alone, their prompt SHALL say "Needs friends in a shared office". Chess against an agent SHALL also work alone.
+5. In a game, Esc SHALL leave after a confirm ("Leave the game?"). In a lobby, Esc SHALL only free the cursor; the card's Leave leaves.
+6. Draw & guess SHALL need a shared office; alone, the corner SHALL say "Draw & guess needs friends in a shared office". Chess against an agent, darts and bowling SHALL also work alone.
 7. The game board by the lift SHALL show what is being played now and today's bests (content only, no prompts).
 
 ### 2. Chess
@@ -34,7 +34,7 @@ Part 3 of the Game Room. What people see and do on level 26: walking up to a sta
 ### 3. Darts
 
 1. At the oche the camera stands behind the line looking at the board.
-2. With a phone pad: tilt aims a small cross on the board, a flick throws.
+2. With a phone pad: pointing the phone aims a small cross on the board, a quick jab throws.
 3. Without: move the mouse to aim, press, pull down and push up fast to throw.
 4. Darts stick where they land with a slight bounce; the score screen lists each player's remaining score, this turn's three darts and "Bust". After the third dart the darts are pulled and the next name comes up.
 
@@ -59,7 +59,7 @@ Part 3 of the Game Room. What people see and do on level 26: walking up to a sta
 
 ### 6. Phone pad pairing
 
-1. In a game that takes a phone, the HUD SHALL offer "Use your phone" with a QR (the pad link, 2 minutes, single use) and the link in words.
+1. In a game that takes a phone, the HUD SHALL offer "Play with your phone" with a QR (the pad link, 2 minutes, single use) and the link in words.
 2. When a pad connects the HUD says "Phone connected"; when it drops, "Phone disconnected, using the mouse".
 
 ### 7. Look and cost
@@ -67,4 +67,4 @@ Part 3 of the Game Room. What people see and do on level 26: walking up to a sta
 1. HUD parts follow the professional look (`#design`): white cards with soft shadows, system font, purple accent, state in words, no dots, no pink.
 2. Nothing runs per frame for a station with no game and nobody near; game screens redraw only on change.
 3. The floor SHALL stay inside the indoor budget with a game running (`?perf`).
-4. Keys used: E (join, sit), Esc (leave), Enter (guess bar). Check `onShortcut(` and `code === "Key` before taking a key.
+4. Keys used: E (join, sit), Esc (leave), Enter (guess bar), and in bowling the arrow keys or A and D to choose where to stand. Check `onShortcut(` and `code === "Key` before taking a key.

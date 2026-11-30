@@ -1,0 +1,25 @@
+{
+  "name": "web3d-world-kit-mcp",
+  "version": "1.0.0",
+  "private": true,
+  "description": "MCP tools for web 3D worlds: glTF inspect, optimize, thumbnails, licence records, and look and perf checks on any three.js or React Three Fiber page.",
+  "type": "module",
+  "license": "MIT",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "start": "node src/server.mjs",
+    "test": "node --test test/*.test.mjs"
+  },
+  "dependencies": {
+    "@gltf-transform/core": "4.5.1",
+    "@gltf-transform/extensions": "4.5.1",
+    "@gltf-transform/functions": "4.5.1",
+    "@modelcontextprotocol/sdk": "1.32.2",
+    "meshoptimizer": "1.3.0",
+    "sharp": "0.35.6",
+    "three": "0.187.0",
+    "zod": "3.25.76"
+  }
+}

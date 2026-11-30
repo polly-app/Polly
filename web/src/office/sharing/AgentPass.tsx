@@ -30,7 +30,7 @@ type Props = {
 
 const APPS_SHOWN = 5;
 
-/** `https://polly.pollyos.workers.dev/a/xZYa8E6A…` as host and id, for the stub. */
+/** `https://d2xls5n65cxffj.cloudfront.net/a/xZYa8E6A…` as host and id, for the stub. */
 function splitLink(link: string): { host: string; id: string } {
   try {
     const u = new URL(link);

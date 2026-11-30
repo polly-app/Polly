@@ -1,0 +1,9 @@
+{
+  "name": "seeded practice office",
+  "description": "The practice-office seed starts the backend on the practice harness with its Practice agent already there.",
+  "stack": { "parts": ["backend"], "seed": "practice-office" },
+  "steps": [
+    { "tool": "agents_list", "expect": [{ "path": "officeHarness", "equals": "practice" }, { "path": "agents", "matches": "\"name\":\"Practice\"" }] },
+    { "tool": "agent_send", "args": { "text": "hello", "timeoutMs": 60000 }, "expect": [{ "path": "created", "exists": false }, { "path": "turn.ended", "equals": "done" }] }
+  ]
+}

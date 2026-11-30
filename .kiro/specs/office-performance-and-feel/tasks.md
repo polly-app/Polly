@@ -73,7 +73,7 @@ Language: TypeScript (vitest + fast-check) for `web/`, Swift for `apps/macos`. E
     - File `perf/__tests__/report.property.test.ts`
     - **Property 3: Benchmark report round trip**
     - **Validates: Requirements 2.3, 2.4**
-  - [x] 3.6 Implement `perf/BenchmarkRunner.tsx`
+  - [x] 3.6 Implement `perf/BenchmarkRunner.ts` (run logic in `perf/benchmarkRun.ts`)
     - Drives the player only through `playerControl` and the `interiorStore` ride action; collects per-segment stats with `readRenderStats`
     - Sets `playerControl.locked` and `exploreInput.suspended` during a run; if either flag does not exist yet, add it in `explore/` as part of this task (the only phase 1 edit there)
     - Capture-phase Escape listener stops the run, restores both flags and shows the partial report; no backend or bridge use
@@ -81,11 +81,11 @@ Language: TypeScript (vitest + fast-check) for `web/`, Swift for `apps/macos`. E
   - [x]* 3.7 Write unit test for benchmark Escape handling
     - File `perf/__tests__/benchmarkRunner.test.ts`; fake input target, Escape restores both flags and yields a partial report
     - _Requirements: 2.6, 2.7_
-  - [x] 3.8 Implement `perf/PerfRoot.tsx`
-    - Mounts the overlay and the runner only when `perfEnabled()` or a run is active; mounts no stats `useFrame` and leaves `autoReset` untouched otherwise
+  - [x] 3.8 Implement `perf/PerfRoot.tsx` and `perf/PerfProbe.tsx`
+    - `PerfRoot` (DOM, next to the canvas) holds the ⌃⌥⌘P chord and mounts the overlay only when `perfEnabled()` or a run is active; `PerfProbe` (inside the canvas) mounts the stats `useFrame` and the benchmark tick only then, and leaves `autoReset` untouched otherwise
     - _Requirements: 1.3, 1.6, 2.4_
   - [x] 3.9 Mount phase 1 components in `OfficeScene.tsx`
-    - One-line mount of `<PerfRoot />`; no logic in `OfficeScene.tsx`
+    - One-line mounts of `<PerfRoot />` next to the canvas and `<PerfProbe />` inside it; no logic in `OfficeScene.tsx`
     - _Requirements: 1.1, 1.6, 2.5_
 
 - [x] 4. Group D: 120 Hz investigation
@@ -137,13 +137,14 @@ Language: TypeScript (vitest + fast-check) for `web/`, Swift for `apps/macos`. E
     - _Requirements: 7.3_
   - [x] 6.9 Implement `world/cull/registry.ts` and `world/cull/CullSystem.tsx`
     - Exported registry for Cull_Units (used by world components and later by `Character.tsx`)
-    - One `useFrame`: `detailCull` gate first while Interior_Active, then `selectAll`; compact visible instances per LOD into the InstancedMesh buffers and set `count`; `frustumCulled = false`
+    - One render hook in `scene.onBeforeRender` (`world/renderHooks.ts`), not a `useFrame`: `detailCull` gate first while Interior_Active, then `selectAll`; compact visible instances per LOD into the InstancedMesh buffers and set `count`; `frustumCulled = false`
     - Shadow-only LOD1 instanced mesh on layer `SHADOW_DYNAMIC` for units in the cascade but outside the camera frustum
     - Record culling CPU time with `recordSpan("cull", ms)` while a benchmark runs
     - _Requirements: 6.1, 6.2, 6.3, 6.4, 8.2, 8.3_
-  - [x] 6.10 Implement `world/impostors/bakeImpostor.ts` and `world/impostors/ImpostorMesh.tsx`
+  - [x] 6.10 Implement `world/impostors/bakeImpostor.ts` and `world/impostors/ImpostorMesh.ts`
     - 8-view octahedral atlas (256² per view) baked with the live sun direction and current Theme materials during the Loading_State
-    - Subscribe to the Theme store; rebake one model per frame after a Theme_Switch and swap the atlas in one frame when done; on bake failure keep LOD1
+    - (Removed: the Theme store was deleted; seasons now dress the CEO office only, in `interior/seasons/`.) Subscribe to the Theme store; rebake one model per frame after a Theme_Switch and swap the atlas in one frame when done
+    - On bake failure keep LOD1
     - _Requirements: 7.5, 7.6, 25.1_
   - [x] 6.11 Register Vegetation and city detail as Cull_Units
     - `world/Trees.tsx`, `world/Vegetation.tsx`, `world/Buildings.tsx` register with the cull registry instead of drawing one whole InstancedMesh
@@ -164,7 +165,7 @@ Language: TypeScript (vitest + fast-check) for `web/`, Swift for `apps/macos`. E
     - **Property 9: Cascade skip and blend**
     - **Validates: Requirements 11.5, 11.6, 11.7, 13.2**
   - [x] 7.4 Implement `world/shadows/sceneChange.ts`
-    - Dirty-flag scheduler as a pure state step: set by Theme store, `interiorStore` exit, sun change and static geometry registration; render within 2 frames; held while Interior_Active
+    - Dirty-flag scheduler as a pure state step: set by `interiorStore` exit, sun change and static geometry registration; render within 2 frames; held while Interior_Active
     - _Requirements: 8.5, 12.1, 12.2, 12.3_
   - [x]* 7.5 Write property test for static shadow scheduling
     - File `world/shadows/__tests__/sceneChange.property.test.ts`
@@ -173,15 +174,17 @@ Language: TypeScript (vitest + fast-check) for `web/`, Swift for `apps/macos`. E
   - [x] 7.6 Implement `world/shadows/ShadowSystem.tsx`
     - Sun light; Shadow_Cascade 2048² rendering only layer `SHADOW_DYNAMIC`, skipped by `cascadeNeedsRender`; Static_Shadow_Map 4096² over the existing ±330 m camera on layer `SHADOW_STATIC`; both `autoUpdate = false`
     - Shared dynamic-caster dirty counter exported for characters
-    - Patched `lights_fragment` chunk that blends cascade and static map by `cascadeBlend`
+    - Patched `lights_fragment_begin` chunk (`world/shadows/shadowChunks.ts`) that blends cascade and static map by `cascadeBlend`; the cascade and the static map are two directional lights
     - Export cascade bounds and `cascadeBlend` lookup for Group C blob shadows; document the CSM fallback path (11.8)
     - _Requirements: 11.4, 11.5, 11.6, 11.7, 11.8, 12.1, 12.4, 25.1_
 
 - [ ] 8. Group C: blob shadows
-  - [ ] 8.1 Implement `characters/BlobShadows.tsx` and register characters
-    - One InstancedMesh of soft discs, neutral black at 0.35 alpha (no brand hex); opacity `1 - cascadeBlend`, real shadow faded inversely over 0.4 s
-    - Height from `groundHeight(x, z)` outdoors or floor Y indoors, plus 0.01 m
-    - In `characters/Character.tsx`, register position with the blob shadow registry and bump the dynamic-caster dirty counter on move
+  - [x] 8.1 Implement `world/shadows/BlobShadows.tsx` and register characters
+    - One InstancedMesh of soft discs, neutral black at 0.35 alpha (no brand hex); opacity `1 - cascadeBlend`, eased over 0.4 s
+    - (Not built) Real shadow faded inversely over 0.4 s
+    - Height from `surfaceHeight(x, z)` outdoors or the character's feet indoors, plus 0.01 m
+    - In `characters/Character.tsx`, register position with the blob shadow registry (radius 0.45 m)
+    - (Not built) Bump the dynamic-caster dirty counter on move
     - _Requirements: 13.1, 13.2, 13.3, 13.4, 11.5, 25.1_
 
 - [x] 9. Group A: adaptive DPR
@@ -192,20 +195,20 @@ Language: TypeScript (vitest + fast-check) for `web/`, Swift for `apps/macos`. E
     - File `perf/__tests__/dprController.property.test.ts`
     - **Property 11: Adaptive_DPR bounds and hysteresis**
     - **Validates: Requirements 14.1, 14.2, 14.3, 14.4, 14.6**
-  - [x] 9.3 Implement `perf/AdaptiveDpr.tsx` and mount it from `PerfRoot.tsx`
-    - Always-on 1 s Frame_Time ring buffer, budget from `frameBudget(displayRate)`, R3F `setDpr`; append `{ pathTime, from, to }` to the report while a run is active
-    - Mount unconditionally inside `PerfRoot` so no `OfficeScene.tsx` edit is needed
+  - [x] 9.3 Implement `perf/AdaptiveDpr.tsx` and mount it from `PerfProbe.tsx`
+    - Always-on 1 s Frame_Time ring buffer, budget from `frameBudget(displayRate)`; the ratio lives in `perf/dprStore.ts` and the Canvas reads it as `dpr={useAdaptiveDpr()}`; append `{ pathTime, from, to }` to the report while a run is active
+    - Mount unconditionally inside `PerfProbe` so no `OfficeScene.tsx` edit is needed
     - _Requirements: 4.5, 14.1, 14.5_
 
 - [x] 10. Mount phase 2 components
   - [x] 10.1 Mount phase 2 components in `OfficeScene.tsx`
-    - Add `<CullSystem />` and `<BlobShadows />`; replace the inline `directionalLight` shadow block with `<ShadowSystem />`
+    - Add `<CullSystem />` and `<BlobShadows />` (from `world/shadows/`); replace the inline `directionalLight` shadow block with `<ShadowSystem />`
     - _Requirements: 6.2, 11.1, 12.1, 13.1_
 
 - [ ] 11. Checkpoint: phase 2 measured
   - Run `pnpm typecheck`, `pnpm test` and `make web-build`; all exit 0
-  - Run the Benchmark_Runner in the Release_App on the Reference_Mac in both Themes; record outdoor triangles and draw calls, Frame_P95, shadow rows and DPR changes in the "after" column; record any regression and its cause
-  - Capture the 5 fixed viewpoints after the phase (LOD0 parity near the camera, impostors per Theme, shadow next to the player, window composition indoors)
+  - Run the Benchmark_Runner in the Release_App on the Reference_Mac; record outdoor triangles and draw calls, Frame_P95, shadow rows and DPR changes in the "after" column; record any regression and its cause
+  - Capture the 5 fixed viewpoints after the phase (LOD0 parity near the camera, impostors, shadow next to the player, window composition indoors)
   - Ensure all tests pass, ask the user if questions arise.
   - _Requirements: 3.2, 3.3, 3.4, 5.1, 5.2, 5.3, 6.4, 7.1, 7.5, 8.4, 11.2, 11.8, 25.1, 25.4_
 
@@ -235,16 +238,16 @@ Language: TypeScript (vitest + fast-check) for `web/`, Swift for `apps/macos`. E
 
 - [x] 13. Group C: loaders, warmup and preload
   - [x] 13.1 Implement `characters/loaders.ts` and bundle decoders
-    - Copy the BasisU transcoder and meshopt decoder from `three/examples/jsm/libs` into `web/public/basis/` and `web/public/meshopt/`
+    - Copy the BasisU transcoder from `three/examples/jsm/libs` into `web/public/basis/`; the meshopt decoder is the three.js ES module, bundled by Vite
     - Idempotent `configureLoaders(gl)` with `KTX2Loader.setTranscoderPath("./basis/").detectSupport(gl)` and `MeshoptDecoder`; `extendGltf` for `useGLTF`; RGBA32 fallback; on decoder failure load the Source_Asset URL and log once
     - Point `avatarUrl` and catalog URLs at `models-opt/` when the optimized file exists; register loaded textures with the perf texture registry
     - _Requirements: 16.1, 16.2, 16.3, 16.5_
   - [x] 13.2 Implement `characters/warmup.ts`
     - `warmup(gl, scene, camera, roots, { sliceMs })`: `compileAsync` (fallback to sliced `gl.compile`), then `initTexture` per texture in slices of at most 4 ms per frame after the Loading_State
     - _Requirements: 17.1, 17.4_
-  - [x] 13.3 Implement `characters/preload.ts` and the Theme_Switch warmup hook
+  - [x] 13.3 Implement `characters/preload.tsx` and the Theme_Switch warmup hook
     - During the Loading_State, `useGLTF.preload` every Benchmark_Path model in the current Theme, mount them hidden and run `warmup`
-    - Register a `beforeThemeSwitch` hook (from task 16.4) that builds and warms the new Theme's materials before the store commits
+    - (Removed: the Theme store was deleted; seasons now dress the CEO office only, in `interior/seasons/`.) Register a `beforeThemeSwitch` hook (from task 16.4) that builds and warms the new Theme's materials before the store commits
     - _Requirements: 17.1, 17.2, 17.3, 17.5_
 
 - [x] 14. Group C: character detail tiers and labels
@@ -300,26 +303,27 @@ Language: TypeScript (vitest + fast-check) for `web/`, Swift for `apps/macos`. E
   - [x] 16.3 Implement `interior/destinationReady.ts`
     - `isDestinationReady({ mounted, compiled, texturesUploaded, collidersBuilt })`
     - _Requirements: 18.5_
-  - [x] 16.4 Add a `beforeThemeSwitch` hook to `interior/themeStore.ts`
+  - [ ] 16.4 (Removed: the Theme store was deleted; seasons now dress the CEO office only, in `interior/seasons/`.) Add a `beforeThemeSwitch` hook to `interior/themeStore.ts`
     - The setter awaits registered hooks, then commits; Theme values and rules unchanged
     - _Requirements: 17.3_
   - [x] 16.5 Render cached floors in `interior/Interior.tsx`
-    - Render every cached key as `FloorInterior` with `visible={key === current}`; disable colliders of hidden floors by flag
-    - Set `pendingLevel` in `interiorStore` on Floor_Entry selection and mount the destination hidden in the same call; run `warmup` and enqueue its colliders at high priority
-    - Call `markReady(level)` only when `isDestinationReady` is true; keep the 5 s fallback; clear the cache when `InteriorBoundary` leaves the building
+    - Render every cached key as `FloorInterior` with `shown={k === current}`; interior floors register no BVH colliders, so `collidersBuiltFor` (`interior/floorWarmup.ts`) is always true
+    - Set `pending` in `interiorStore` on Floor_Entry selection and mount the destination hidden in the same call; run `warmupFloor` (the shared `warmup()`)
+    - Call `markReady(level)` only when `rideReady` is true; keep the 5 s fallback; outdoors the cache holds only the lobby (and a pending floor)
     - _Requirements: 8.1, 18.1, 18.2, 18.3, 18.4, 18.5_
   - [x]* 16.6 Write unit test for cached floor arrival
     - File `interior/__tests__/floorCacheArrival.test.ts`; arriving at a cached floor constructs zero `Material` instances (spy)
     - _Requirements: 18.2_
 
 - [ ] 17. Mount phase 3 components
-  - [ ] 17.1 Mount phase 3 components in `OfficeScene.tsx`
-    - Call `configureLoaders()` once at module load; mount `<LabelLayer />`; one-line hooks for preload during the Loading_State and `drainSync()` / `startBackground()` at its end
+  - [x] 17.1 Mount phase 3 components in `OfficeScene.tsx`
+    - Call `configureLoaders(gl)` in the Canvas `onCreated`; mount `<LabelLayer />` and `<CharacterPreload />`
+    - (Not built) `drainSync()` / `startBackground()` hooks; the collider queue drains in background tasks from the start
     - _Requirements: 16.1, 17.1, 19.1, 10.2_
 
 - [ ] 18. Checkpoint: phase 3 measured
   - Run `pnpm typecheck`, `pnpm test` and `make web-build`; all exit 0
-  - Run the Benchmark_Runner in the Release_App on the Reference_Mac in both Themes; record character Texture_Memory_Estimate, programs compiled after the Loading_State, Long_Frames in walk-in, Rides and Theme_Switch, label CPU time and Loading_State duration in the "after" column; record any regression and its cause
+  - Run the Benchmark_Runner in the Release_App on the Reference_Mac; record character Texture_Memory_Estimate, programs compiled after the Loading_State, Long_Frames in walk-in and Rides, label CPU time and Loading_State duration in the "after" column; record any regression and its cause
   - Capture the 5 fixed viewpoints after the phase, including Hero_Asset parity in the Near_Zone and an Office_Floor
   - Ensure all tests pass, ask the user if questions arise.
   - _Requirements: 3.2, 3.3, 3.4, 5.4, 10.4, 16.3, 16.4, 17.2, 17.5, 18.4, 25.1, 25.4_
@@ -367,7 +371,7 @@ Language: TypeScript (vitest + fast-check) for `web/`, Swift for `apps/macos`. E
     - File `explore/__tests__/occlusionEase.property.test.ts`
     - **Property 19: Occlusion easing is smooth and monotone**
     - **Validates: Requirements 22.1, 22.2, 22.3, 22.4, 22.5, 22.6, 22.7**
-  - [x] 21.3 Use occlusion easing in `explore/followCamera.ts`
+  - [x] 21.3 Use occlusion easing in `explore/Explorer.tsx`, with `clearSpan` from `explore/followCamera.ts`
     - Ray test against BVH geometry of real height, filter with `isCameraOccluder`, apply `stepOcclusion`
     - _Requirements: 22.1, 22.2, 22.3_
 
@@ -394,7 +398,7 @@ Language: TypeScript (vitest + fast-check) for `web/`, Swift for `apps/macos`. E
     - `rideReady(parts, floorCached)` returning `isDestinationReady(parts)`
     - _Requirements: 18.5, 24.4_
   - [x] 23.3 Use `doorEase` in `interior/Lift.tsx`
-    - Door motion from `doorOffset` with durations and phase times from `RIDE` unchanged
+    - Door motion from `easedDoor` (smootherstep of the door's linear progress) with durations and phase times from `RIDE` unchanged
     - _Requirements: 24.1, 24.6_
   - [x] 23.4 Smooth the Ride_Camera and gate readiness in `interior/ride.ts`
     - Ride_Camera blend weight `smootherstep(clamp((rideTime - phaseStart) / phaseLength))` from Ride time; reduced motion keeps `rideSample` behavior; `RIDE` and Ride_Duration unchanged
@@ -412,7 +416,7 @@ Language: TypeScript (vitest + fast-check) for `web/`, Swift for `apps/macos`. E
 - [ ] 24. Checkpoint: phase 4 measured
   - Phase 4 mounts nothing new, so its designated `OfficeScene.tsx` task is empty; if wiring turns out to be needed, it goes into one task added here and no other
   - Run `pnpm typecheck`, `pnpm test` and `make web-build`; all exit 0
-  - Run the Benchmark_Runner in the Release_App on the Reference_Mac in both Themes; record the plant blocked area, Ride Long_Frames and Frame_P95 in the "after" column; record a Frame_Time trace comparison of native recentre versus Plain_Browser pointer lock (23.4); record any regression and its cause
+  - Run the Benchmark_Runner in the Release_App on the Reference_Mac; record the plant blocked area, Ride Long_Frames and Frame_P95 in the "after" column; record a Frame_Time trace comparison of native recentre versus Plain_Browser pointer lock (23.4); record any regression and its cause
   - Capture the 5 fixed viewpoints after the phase
   - Ensure all tests pass, ask the user if questions arise.
   - _Requirements: 3.2, 3.3, 3.4, 5.1, 5.2, 5.4, 20.4, 23.4, 25.1, 25.2, 25.4_
@@ -435,7 +439,7 @@ Language: TypeScript (vitest + fast-check) for `web/`, Swift for `apps/macos`. E
 
 - Tasks marked with `*` are optional and can be skipped for a faster MVP. They are still listed in the dependency graph.
 - Each phase is shippable on its own. Phase 2 LOD1 falls back to LOD0 geometry until phase 3 adds `MSFT_lod` meshes.
-- `OfficeScene.tsx` is touched only by tasks 3.9, 10.1 and 17.1. `Character.tsx` is touched by 8.1 (phase 2) and 14.6 (phase 3). `PerfRoot.tsx` is created in 3.8 and extended in 9.3.
+- `OfficeScene.tsx` is touched only by tasks 3.9, 10.1 and 17.1. `Character.tsx` is touched by 8.1 (phase 2) and 14.6 (phase 3). `PerfRoot.tsx` and `PerfProbe.tsx` are created in 3.8; `PerfProbe.tsx` is extended in 9.3.
 - Test files are named per property, so test tasks in the same wave never share a file.
 - Checkpoint measurements go into the Measurements table of `requirements.md` and into "Decisions recorded during implementation" in `design.md`.
 

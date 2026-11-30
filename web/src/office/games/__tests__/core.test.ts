@@ -169,7 +169,7 @@ describe("the page's chess host", () => {
     host.stop();
   });
 
-  it("plays darts and bowling alone, and has nothing for draw & guess", () => {
+  it("plays darts and bowling alone", () => {
     const out: GameServerMessage[] = [];
     const host = new LocalHost((m) => out.push(m), () => ({ id: "me", name: "Ada" }));
     expect(host.handle({ t: "g-join", st: "darts" })).toBe(true);
@@ -182,8 +182,55 @@ describe("the page's chess host", () => {
     host.handle({ t: "g-join", st: "bowling" });
     host.handle({ t: "g-start", st: "bowling", opts: { frames: 5 } });
     expect(host.soloStation("bowling").phase).toBe("playing");
-    expect(host.handle({ t: "g-join", st: "draw" })).toBe(false);
     expect(host.handle({ t: "g-pad-code" })).toBe(false);
+  });
+
+  it("plays draw & guess alone: the corner opens the lobby, the clock runs the rounds, walking out ends it", () => {
+    let t = 1000;
+    const out: GameServerMessage[] = [];
+    const host = new LocalHost((m) => out.push(m), () => ({ id: "me", name: "Ada" }), () => t);
+    host.handle({ t: "g-start", st: "draw" });
+    expect(host.drawStation().phase).toBe("idle");
+    host.setCorner(true);
+    expect(host.drawStation().phase).toBe("lobby");
+    host.handle({ t: "g-start", st: "draw" });
+    expect(host.drawStation().phase).toBe("playing");
+    expect(host.drawStation().state?.drawer).toBe("me");
+    host.handle({ t: "g-act", st: "draw", a: { k: "pick", i: 1 } });
+    expect(host.drawStation().state?.phase).toBe("drawing");
+    host.handle({ t: "g-act", st: "draw", a: { k: "strokes", s: [{ c: 0, w: 0, p: [1, 1, 2, 2] }] } });
+    expect(out.some((m) => m.t === "g-event" && m.st === "draw" && (m.ev as { k: string }).k === "strokes")).toBe(true);
+    // Each round runs out on its clock; two rounds, then the game is over.
+    for (let i = 0; i < 12 && host.drawStation().phase === "playing"; i++) {
+      t += 100_000;
+      host.tick();
+    }
+    expect(host.drawStation().phase).toBe("over");
+    host.setCorner(false);
+    expect(host.drawStation().phase).toBe("idle");
+    host.stop();
+  });
+
+  it("gives draw & guess to my phone alone: its view, its events, and the drawing so far when it comes mid-round", () => {
+    let t = 1000;
+    const views: { mode: string; d?: unknown }[] = [];
+    const events: { k: string }[] = [];
+    const host = new LocalHost(() => undefined, () => ({ id: "me", name: "Ada" }), () => t);
+    host.sink = { view: (v) => views.push(v), event: (_st, ev) => events.push(ev as { k: string }) };
+    host.setCorner(true);
+    host.handle({ t: "g-start", st: "draw" });
+    expect(views.at(-1)?.mode).toBe("draw");
+    // The phone picks and draws as me.
+    host.padInput({ t: "g-act", st: "draw", a: { k: "pick", i: 0 } });
+    expect(host.drawStation().state?.phase).toBe("drawing");
+    host.padInput({ t: "g-act", st: "draw", a: { k: "strokes", s: [{ c: 1, w: 0, p: [10, 10, 20, 20] }] } });
+    expect(events.some((e) => e.k === "strokes")).toBe(true);
+    // A phone that connects now gets the drawing so far.
+    events.length = 0;
+    host.setPad(true);
+    expect(events.map((e) => e.k)).toContain("strokes-all");
+    t += 1;
+    host.stop();
   });
 });
 
@@ -279,5 +326,10 @@ describe("the cursor in the Game Room", () => {
     expect(cursorWanted({ ...lobby, views: { draw: view({ st: "draw", phase: "lobby", seats: [bo] }) } }, null, false)).toBe(null);
     const playing: GameState = { ...base, views: { draw: view({ st: "draw", phase: "playing", seats: [ada, bo] }) } };
     expect(cursorWanted(playing, myStation(playing, "ada"), true)).toBe(null);
+    // My own turn to draw with the mouse wants it; with my phone connected the phone draws.
+    const myTurn = { ...playing, views: { draw: view({ st: "draw", phase: "playing", seats: [ada], game: { drawer: "ada", phase: "drawing" } as unknown as StationView["game"] }) } };
+    expect(cursorWanted(myTurn, "draw", true, "ada")).toBe("draw-turn");
+    const onPhone = { ...playing, views: { draw: view({ st: "draw", phase: "playing", seats: [ada], pads: ["ada"], game: { drawer: "ada", phase: "drawing" } as unknown as StationView["game"] }) } };
+    expect(cursorWanted(onPhone, "draw", true, "ada")).toBe(null);
   });
 });

@@ -10,12 +10,15 @@ slimmed to a triangle budget, its textures shrunk, and written as `<out>.glb` wi
 preview. Fixes that keep other people's work out of the room:
 
 - arcade_cabinet: the monitor's picture (a well-known fighting game's title screen) is painted
-  black and its faces get their own material, `ArcadeScreen`, so our own games show there.
+  black and its faces get their own material, `ArcadeScreen`, so our own games show there; the
+  marquee's faces get `ArcadeMarquee`, where the game's name is lit. The film title and the
+  slogan in the side art's neon signs are redrawn as our own words in the art's pixel lettering.
+  The download stands turned 37 degrees; it is turned so its screen faces front.
 - dart_cabinet: the cabinet's own board is cut out (the game hangs its regulation board in the
   hole), and the brand line at the top of the doors' chalk boards is painted out.
 
-`anchors.json` in the out dir records points the code needs: the arcade screen's centre, size and
-tilt, and the dart cabinet's board centre.
+`anchors.json` in the out dir records points the code needs: the arcade screen's and marquee's
+centre, size and tilt, and the dart cabinet's board centre.
 """
 
 import json
@@ -25,6 +28,7 @@ import sys
 
 import bmesh
 import bpy
+import numpy as np
 from mathutils import Matrix, Vector
 
 argv = sys.argv[sys.argv.index("--") + 1 :]
@@ -39,7 +43,8 @@ Q = math.pi / 2
 # after the turn) and to what, the triangle budget, the texture edge, and how it stands.
 MODELS = {
     "air_hockey": dict(src="air_hockey", yaw=Q, fit=("w", 2.13), tris=12000, tex=2048),
-    "arcade_cabinet": dict(src="arcade_machine", fit=("h", 1.86), tris=16000, tex=2048, fix="arcade"),
+    # Object_2 is the screen's tinted glass: drawn solid it hides the picture, so it goes.
+    "arcade_cabinet": dict(src="arcade_machine", drop_exact=["Object_2"], fit=("h", 1.86), tris=16000, tex=2048, fix="arcade"),
     "pendant_edison": dict(src="bar_ceiling_light_-_2048px2", fit=("h", 1.25), tris=6000, tex=1024, hang=True),
     "claw_machine": dict(src="claw_machine", fit=("h", 1.95), tris=16000, tex=1024),
     "dart_cabinet": dict(src="dartboard_cabinet", fit=("w", 1.19), tris=12000, tex=2048, fix="dart_cabinet", wall=True),
@@ -170,25 +175,121 @@ def faces_in_uv(o, test):
     return out
 
 
+def image_rgba(img):
+    """An image's pixels as an (h, w, 4) array, its top row first (as the file shows it)."""
+    w, h = img.size
+    a = np.empty(w * h * 4, np.float32)
+    img.pixels.foreach_get(a)
+    return np.flipud(a.reshape(h, w, 4)).copy()
+
+
+def set_image_rgba(img, a):
+    img.pixels.foreach_set(np.flipud(a).ravel())
+    img.update()
+
+
+# A 5 by 7 pixel face for the signs' new words, a row a string, top row first.
+PIXEL_FONT = {
+    "A": ["01110", "10001", "10001", "11111", "10001", "10001", "10001"],
+    "E": ["11111", "10000", "10000", "11110", "10000", "10000", "11111"],
+    "G": ["01110", "10001", "10000", "10111", "10001", "10001", "01111"],
+    "L": ["10000", "10000", "10000", "10000", "10000", "10000", "11111"],
+    "M": ["10001", "11011", "10101", "10101", "10001", "10001", "10001"],
+    "O": ["01110", "10001", "10001", "10001", "10001", "10001", "01110"],
+    "P": ["11110", "10001", "10001", "11110", "10000", "10000", "10000"],
+    "R": ["11110", "10001", "10001", "11110", "10100", "10010", "10001"],
+    "S": ["01111", "10000", "10000", "01110", "00001", "00001", "11110"],
+    "T": ["11111", "00100", "00100", "00100", "00100", "00100", "00100"],
+    "Y": ["10001", "10001", "01010", "00100", "00100", "00100", "00100"],
+}
+
+
+def pixel_word(a, word, x0, y0, bw, bh, rgb, flip):
+    """Draws `word` in the pixel face, its box's top-left at (x0, y0), blocks bw by bh pixels.
+    `flip`: the art is mapped upside down (its faces show the image's rows bottom to top)."""
+    for k, ch in enumerate(word):
+        rows = PIXEL_FONT[ch]
+        for g, row in enumerate(rows):
+            y = y0 + (len(rows) - 1 - g if flip else g) * bh
+            for c, bit in enumerate(row):
+                if bit == "1":
+                    x = x0 + (k * 6 + c) * bw
+                    a[y : y + bh, x : x + bw, :3] = rgb
+
+
+def fix_arcade_art():
+    """The side art's two neon signs that spell someone else's words get our own, in the art's
+    pixel lettering and colours: the film title becomes POLLY over GAMES, the slogan RETRO. The
+    side panels' art is mapped upside down, so the words are drawn that way. Pixel boxes are in
+    the 4096 px texture, measured from the file."""
+    img = next((i for i in bpy.data.images if i.name.startswith("lambert3SG_baseColor")), None)
+    if img is None or tuple(img.size) != (4096, 4096):
+        raise SystemExit("arcade: the side art is not the 4096 px texture these boxes were measured on")
+    a = image_rgba(img)
+    # The film title's two lines on a dark navy sign (x 423-578, y 1261-1379): the sign's ground
+    # over them, then the new lines, POLLY above GAMES as they show.
+    a[1256:1384, 418:584, :3] = (0.067, 0.033, 0.206)
+    red = (0.9, 0.09, 0.36)
+    pixel_word(a, "POLLY", 428, 1329, 5, 7, red, flip=True)
+    pixel_word(a, "GAMES", 428, 1263, 5, 7, red, flip=True)
+    # The slogan's red letters across three frosted panels (x 2112-2434, y 834-920): each red pixel
+    # takes the panel's colour from the row just above the letters, then RETRO goes on.
+    box = a[834:920, 2108:2438, :3]
+    above = a[826, 2108:2438, :3]
+    # Reddish: the letters and their soft edges against the panels and the dark gaps.
+    letters = (box[..., 0] > box[..., 1] + 0.15) & (box[..., 0] > box[..., 2] + 0.1)
+    box[letters] = np.broadcast_to(above, box.shape)[letters]
+    pixel_word(a, "RETRO", 2128, 838, 10, 11, (0.72, 0.05, 0.19), flip=True)
+    set_image_rgba(img, a)
+
+
 def fix_arcade(spec):
-    """The monitor's picture painted black; its faces become the `ArcadeScreen` material."""
+    """The monitor's picture painted black and its faces made the `ArcadeScreen` material; the
+    gray monitor surround painted black like a real cabinet's bezel; the marquee's faces made
+    `ArcadeMarquee`; the side art's signs redrawn."""
     rect = (0.325, 0.405, 0.75, 0.81)
     obj = next(o for o in meshes() if any(s.material and s.material.name == "lambert5SG" for s in o.material_slots))
     for img in bpy.data.images:
         if img.name.startswith("lambert5SG_baseColor"):
             paint_rect(img, *rect, (0.02, 0.02, 0.025, 1))
+            a = image_rgba(img)
+            rgb = a[..., :3]
+            gray = (rgb[..., 0] > 0.25) & (rgb[..., 0] < 0.9) & (np.ptp(rgb, axis=-1) < 0.05)
+            rgb[gray] = (0.022, 0.022, 0.026)
+            set_image_rgba(img, a)
+    fix_arcade_art()
+
+    def own_material(o, faces, name, rough):
+        mat = bpy.data.materials.new(name)
+        mat.use_nodes = True
+        bsdf = mat.node_tree.nodes["Principled BSDF"]
+        bsdf.inputs["Base Color"].default_value = (0.01, 0.01, 0.012, 1)
+        bsdf.inputs["Roughness"].default_value = rough
+        o.data.materials.append(mat)
+        idx = len(o.data.materials) - 1
+        for p in o.data.polygons:
+            if p.index in faces:
+                p.material_index = idx
+
     sel = set(faces_in_uv(obj, lambda u, v: rect[0] < u < rect[2] and rect[1] < v < rect[3]))
-    mat = bpy.data.materials.new("ArcadeScreen")
-    mat.use_nodes = True
-    bsdf = mat.node_tree.nodes["Principled BSDF"]
-    bsdf.inputs["Base Color"].default_value = (0.01, 0.01, 0.012, 1)
-    bsdf.inputs["Roughness"].default_value = 0.08
-    obj.data.materials.append(mat)
-    idx = len(obj.data.materials) - 1
-    for p in obj.data.polygons:
-        if p.index in sel:
-            p.material_index = idx
-    return sel, obj
+    own_material(obj, sel, "ArcadeScreen", 0.08)
+    # The marquee: one quad on the side art's texture, its picture laid on its side at the left edge.
+    side = next(o for o in meshes() if any(s.material and s.material.name == "lambert3SG" for s in o.material_slots))
+    marquee = set(faces_in_uv(side, lambda u, v: u < 0.045 and 0.615 < v < 0.772))
+    if len(marquee) != 2:
+        raise SystemExit(f"arcade: expected the marquee's 2 faces, found {len(marquee)}")
+    own_material(side, marquee, "ArcadeMarquee", 0.35)
+    return sel, obj, marquee, side
+
+
+def face_toward_front(obj, faces):
+    """Turns everything about up so these faces look along -y (three.js +z), the way the room's
+    pieces face."""
+    n = Vector((0.0, 0.0, 0.0))
+    for i in faces:
+        p = obj.data.polygons[i]
+        n += p.normal * p.area
+    transform_all(Matrix.Rotation(-math.pi / 2 - math.atan2(n.y, n.x), 4, "Z"))
 
 
 def screen_anchor(obj, sel):
@@ -341,6 +442,9 @@ for out, spec in MODELS.items():
         lo, hi = bounds(meshes())
         if hi.y - lo.y > hi.x - lo.x:
             transform_all(Matrix.Rotation(math.pi / 2, 4, "Z"))
+    # The arcade cabinet was saved turned: its screen sets which way is front.
+    if spec.get("fix") == "arcade":
+        face_toward_front(extra[1], extra[0])
     # Turn (Blender z up; a turn about up is the same in both frames), scale, and stand.
     transform_all(Matrix.Rotation(spec.get("yaw", 0.0), 4, "Z"))
     lo, hi = bounds(meshes())
@@ -357,8 +461,8 @@ for out, spec in MODELS.items():
     full = Matrix.Translation(Vector((-(lo.x + hi.x) / 2, dy, dz))) @ Matrix.Scale(k, 4) @ Matrix.Rotation(spec.get("yaw", 0.0), 4, "Z")
 
     if spec.get("fix") == "arcade":
-        sel, obj = extra
-        anchors["arcade_cabinet"] = {"screen": screen_anchor(obj, sel)}
+        sel, obj, marquee, side = extra
+        anchors["arcade_cabinet"] = {"screen": screen_anchor(obj, sel), "marquee": screen_anchor(side, marquee)}
     if spec.get("fix") == "dart_cabinet":
         pts = [full @ p for p in extra]
         lo2 = Vector(map(min, *pts))

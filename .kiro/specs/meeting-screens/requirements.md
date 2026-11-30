@@ -15,7 +15,7 @@ Phase 3 of `docs/plans/meeting-floor.md`. The four screens in the meeting hall (
 
 ### 1. What a screen shows
 
-1. Each of the four screens SHALL show one of: empty (the meeting title, the agenda when one is set, who's here), a board, or a person's shared desktop.
+1. Each of the four screens SHALL show one of: empty (the meeting title, its host and who's here), a board, or a person's shared desktop. (Not built: the agenda on the empty picture.)
 2. With no meeting, the screens SHALL show the floor's empty picture from `meeting-floor`.
 3. A share SHALL render as a video texture, as the boardroom display does.
 4. Only people present in the meeting SHALL subscribe to a meeting screen's share, and only while inside the hall.

@@ -42,21 +42,21 @@ Order: confirm, shared module, server, client logic, drawing, tablet, wiring, ch
 - [x] 4. Checkpoint: server tests pass, `wrangler dev` runs, two `wscat` sockets see each other
 
 - [x] 5. Client logic `web/src/office/multiplayer/`
-  - [x] 5.1 `config.ts`, `web/.env.development`, `web/.env.production`
+  - [x] 5.1 `config.ts` with its defaults (no `.env.development` / `.env.production`: the root `.gitignore` ignores `.env.*`)
     - _Requirements: 5.2_
-  - [x] 5.2 `connection.ts`: partysocket, hello, resume token, status, guards
+  - [x] 5.2 `session.ts`: partysocket, hello, resume token, status, guards
     - _Requirements: 3.5, 3.6_
-  - [x] 5.3 `presenceStore.ts` with tests
+  - [x] 5.3 The presence store, in `session.ts` (no tests of its own)
     - _Requirements: 3.1, 3.2, 3.3_
   - [x] 5.4 `space.ts` with tests
     - _Requirements: 2.1, 2.2_
   - [x] 5.5 `localState.ts`: on-change send, 10 Hz cap, thresholds; tests on the pure part
     - _Requirements: 4.1, 4.2_
-  - [x] 5.6 `interp.ts` with tests (fast-check): 100 ms buffer, clock offset, hold, snap
+  - [x] 5.6 `interp.ts` with tests (fast-check): 120 ms buffer, clock offset, hold, snap
     - _Requirements: 2.5, 2.6, 7.1_
 
 - [ ] 6. Drawing
-  - [x] 6.1 `RemotePeople.tsx`: Character per peer in my space, fade in and out
+  - [x] 6.1 `RemotePeople.tsx`: Character per peer in my space (no fade: they appear and disappear at once)
     - _Requirements: 2.2, 2.3, 3.3_
   - [x] 6.2 Person name tags through `LabelLayer.tsx`
     - _Requirements: 2.4_
@@ -64,7 +64,7 @@ Order: confirm, shared module, server, client logic, drawing, tablet, wiring, ch
     - _Requirements: 2.9_
   - [ ] 6.4 Check both themes
     - _Requirements: 2.8_
-  - [x] 6.5 Peer dots: `collectPeers`, `peer` dot kind, floor stack
+  - [x] 6.5 Peer dots: `collectPeers`, `OtherMarker` (`.map-peer`), on the island or the HQ floor plan
     - _Requirements: 2.7_
 
 - [x] 7. Tablet

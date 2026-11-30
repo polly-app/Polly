@@ -4,11 +4,11 @@
 
 This feature extends the HQ interior of `hq-interior-lobby-lift-floors` (the First_Spec) in the Office 3D world (`web/src/office`). It adds five things:
 
-1. **Two fixed floors in the upper tiers of the HQ.** An optional amenity floor (cafeteria, meeting rooms, game room) at about 110 m, and a CEO office at about 160 m. Both are reached by the existing lift and tablet.
-2. **A CEO office.** It holds the user's desk, a big window, a wall screen that shows every agent and its status live from the Agent_Roster, and a couch area.
+1. (Built differently: the amenity floor is the Game Room, drawn in the top office storey of Plate_0, see Requirement 1.) **Two fixed floors in the upper tiers of the HQ.** An optional amenity floor (cafeteria, meeting rooms, game room) at about 110 m, and a CEO office at about 160 m. Both are reached by the existing lift and tablet.
+2. **A CEO office.** It holds the user's desk, a big window, a wall screen that shows every agent and its status live (since `ceo-office-pass`, from the tablet's `hubStore`), and a couch area.
 3. **A dollhouse view.** Inside the HQ, the existing World mode (`C`, the HUD World radio, `office.setMode` with `"world"`) switches to an orbit camera over the current floor with the ceiling and everything above it hidden. This replaces the explore lock of the First_Spec.
-4. **A web-only theme store.** It selects between a `default` and a `halloween` theme for the interior.
-5. **A Halloween interior.** A dim, purple-heavy Palette mapping and a small Dressing_Layer of instanced props (pumpkins on desks, cobwebs in corners).
+4. (Removed: the interior themes and the Halloween dressing were replaced by the seasonal CEO office decor in `interior/seasons/` (Halloween and Christmas, CEO office only).) **A web-only theme store.** It selects between a `default` and a `halloween` theme for the interior.
+5. (Removed: the interior themes and the Halloween dressing were replaced by the seasonal CEO office decor in `interior/seasons/` (Halloween and Christmas, CEO office only).) **A Halloween interior.** A dim, purple-heavy Palette mapping and a small Dressing_Layer of instanced props (pumpkins on desks, cobwebs in corners).
 
 This feature adds no Swift code, no backend route, no `/ws` message and no Bridge message type. The First_Spec has not been implemented yet. This document therefore depends on the interfaces that the First_Spec design defines, not on code that exists today.
 
@@ -49,7 +49,7 @@ These were not decided by the user and are stated here so that they can be chang
 - **Floor keys.** `F` selects the Amenity_Entry and `P` selects the CEO_Entry. `A` was the suggested key for the amenity floor, but `A` is the explore move-left key in `explore/input.ts`, and the tablet does not stop movement keys, so pressing `A` would also strafe the Player_Character. `F` has no other binding. The keys are matched by physical position (`KeyboardEvent.code`), like the explore keys.
 - **Levels.** The Amenity_Floor is Level 26 and the CEO_Office is Level 27. The pure functions `activeFloors` and `topFloor` still cover levels 1 to `Top_Floor` only. Desk assignment, the Desk_Store and the New_Badge never see levels 26 and 27.
 - **Amenity setting.** "Optional" means a persisted on/off setting, on by default, toggled in the Dev_Panel only.
-- **Theme.** The theme is web-only, persisted in `localStorage`, set by a Dev_Panel switch and by the `?theme=` URL parameter, and limited to the Interior (Palette and Dressing_Layer).
+- (Removed: the interior themes and the Halloween dressing were replaced by the seasonal CEO office decor in `interior/seasons/` (Halloween and Christmas, CEO office only).) **Theme.** The theme is web-only, persisted in `localStorage`, set by a Dev_Panel switch and by the `?theme=` URL parameter, and limited to the Interior (Palette and Dressing_Layer).
 - **Ride gate.** A world request during a Ride is ignored. The tablet cannot open in the dollhouse, so no Ride can start while Dollhouse_Active.
 - **HUD label.** The World radio keeps the label "World" inside and outside the HQ.
 
@@ -67,7 +67,7 @@ The values below come from the clarify phase and from reading `world/Buildings.t
 - **Plate_Shell**: The fixed structure of one Plate: its wall octagon (half-width, diagonal limit, chamfer), its outer vertex radius, and the Core, which is the same on every Plate.
 - **Plate_Radius**: The distance from the HQ axis to the farthest vertex of a Plate's octagon: 19.72 m for Plate_0, 15.83 m for Plate_1, 11.94 m for Plate_2.
 - **Special_Floor**: The Amenity_Floor or the CEO_Office.
-- **Amenity_Floor**: The optional floor at Level 26 (`AMENITY_LEVEL`) on Plate_1, with a cafeteria, meeting rooms and a game room.
+- **Amenity_Floor**: The optional floor at Level 26 (`AMENITY_LEVEL`), built as the Game Room on Plate_0 (`interior/gameRoom.ts`).
 - **CEO_Office**: The floor at Level 27 (`CEO_LEVEL`) on Plate_2.
 - **Special_Floor_Module**: The pure module `interior/specialFloors.ts` that holds `AMENITY_LEVEL`, `CEO_LEVEL`, the slab rows, `plateFor(level)` and the Special_Floor heights and labels.
 - **Special_Layout**: The fixed, hand-authored Layout_Result of a Special_Floor. It is a pure function `specialLayout(level)` with no seed.
@@ -86,17 +86,17 @@ The values below come from the clarify phase and from reading `world/Buildings.t
 - **Dollhouse_Active**: The state in which Interior_Active is true and the mode is `"world"`.
 - **Cut_Plane**: The horizontal plane at the ceiling underside of the current floor (7.0 m above `baseY` for the Lobby).
 - **Upper_Geometry**: The ceiling of the current floor and the HQ exterior geometry above the Cut_Plane (upper tiers, terraces, crown).
-- **Dollhouse_Camera**: The camera rig used while Dollhouse_Active. It is separate from the Follow_Camera, the Ride camera and the outdoor orbit controls.
-- **Dollhouse_View**: The triple (yaw, pitch, horizontal radius) of the Dollhouse_Camera about the HQ axis. The orbit target is the HQ axis at 1.5 m above the current floor surface.
-- **Dollhouse_Bounds**: The allowed range of a Dollhouse_View: pitch 15° to 70°, horizontal radius from `Plate_Radius + 1.5 m` to 60 m.
-- **Dollhouse_Blend**: The camera transition between the Follow_Camera rig and the Dollhouse_Camera rig. Its duration is 0.8 s.
+- **Dollhouse_Camera**: The camera while Dollhouse_Active: the scene's `OrbitControls` with the Dollhouse_Bounds, no panning, looking at `dollhouseCenter(level)`.
+- (Not built: the Dollhouse uses the scene's `OrbitControls`, see Requirement 7.) **Dollhouse_View**: The triple (yaw, pitch, horizontal radius) of the Dollhouse_Camera about the HQ axis. The orbit target is the HQ axis at 1.5 m above the current floor surface.
+- **Dollhouse_Bounds**: The orbit limits of the Dollhouse (`DOLLHOUSE` in `interior/dollhouse.ts`): distance 12 m to 85 m, polar angle 8° to 72°, and the target within 4 m of the floor centre.
+- **Dollhouse_Blend**: The camera transition between the Follow_Camera rig and the Dollhouse orbit: the existing explore flight of `explore/Explorer.tsx`, 1.0 s to 2.0 s long (`FLIGHT` in `explore/constants.ts`).
 - **Ride_Gate**: The rule that a World_Request is ignored while a Ride is in progress.
-- **Theme**: One of `default` and `halloween`.
-- **Theme_Store**: The module that holds the current Theme, persists it in `localStorage` and notifies subscribers.
-- **Theme_Param**: The URL query parameter `theme`.
-- **Dressing_Layer**: The set of instanced decorative props that the halloween Theme adds to a floor.
-- **Dressing_Prop**: One entry of the Dressing_Layer: a pumpkin or a cobweb.
-- **Dressing_Selector**: The pure function `selectDressing(layout, theme)` that returns the Dressing_Props of a floor.
+- (Removed, see Requirement 12.) **Theme**: One of `default` and `halloween`.
+- (Removed, see Requirement 12.) **Theme_Store**: The module that holds the current Theme, persists it in `localStorage` and notifies subscribers.
+- (Removed, see Requirement 12.) **Theme_Param**: The URL query parameter `theme`.
+- (Removed, see Requirement 12.) **Dressing_Layer**: The set of instanced decorative props that the halloween Theme adds to a floor.
+- (Removed, see Requirement 12.) **Dressing_Prop**: One entry of the Dressing_Layer: a pumpkin or a cobweb.
+- (Removed, see Requirement 12.) **Dressing_Selector**: The pure function `selectDressing(layout, theme)` that returns the Dressing_Props of a floor.
 - **Fill_Light**: The always-mounted ambient light `InteriorFill` of the First_Spec.
 
 ## Requirements
@@ -108,11 +108,11 @@ The values below come from the clarify phase and from reading `world/Buildings.t
 #### Acceptance Criteria
 
 1. THE Special_Floor_Module SHALL define `AMENITY_LEVEL` as 26 and `CEO_LEVEL` as 27, and SHALL leave `MAX_LEVEL` of the First_Spec at 25.
-2. THE Special_Floor_Module SHALL place the Amenity_Floor slab on HQ_GRID row 26, whose row start is `lobbyH + 26 × floorH` (112.23 m above `baseY` for `floorH` 4.0472 m), being the lowest row start at or above the lower boundary of Plate_1 (110.2 m).
+2. THE Special_Floor_Module SHALL place the Amenity_Floor (the Game Room) slab on HQ_GRID row 24, the top office storey of Plate_0, whose row start is `lobbyH + 24 × floorH` (104.13 m above `baseY` for `floorH` 4.0472 m).
 3. THE Special_Floor_Module SHALL place the CEO_Office slab on HQ_GRID row 38, whose row start is `lobbyH + 38 × floorH` (160.81 m above `baseY`), being the lowest row start at or above the lower boundary of Plate_2 (159.6 m).
-4. THE Special_Floor_Module SHALL compute the floor surface of a Special_Floor as its row start plus `spandrel`, and the ceiling underside as its row start plus `floorH`, so that the clear height equals that of an Office_Floor (3.56 m, tolerance 0.01 m) and the slab edges line up with the spandrel bands of the HQ facade.
+4. THE Special_Floor_Module SHALL compute the floor surface of a Special_Floor as its row start plus `HQ_GRID.slab` (the spandrel band, 0.4857 m), and the ceiling underside as its row start plus `floorH`, so that the clear height equals that of an Office_Floor (3.56 m, tolerance 0.01 m) and the slab edges line up with the spandrel bands of the HQ facade.
 5. THE Special_Floor_Module SHALL keep the ceiling underside of the CEO_Office at or below 185.0 m above `baseY`, which is the top of Plate_2 (190 m) minus the HQ crown height (5 m).
-6. THE Special_Floor_Module SHALL expose a pure function `plateFor(level)` that returns the Plate_0 shell constants of the First_Spec for levels 0 to 25, the Plate_1 shell for level 26 (half-width 13.6 m, diagonal limit 21.7 m, chamfer 5.5 m) and the Plate_2 shell for level 27 (half-width 10.2 m, diagonal limit 16.4 m, chamfer 4.0 m).
+6. THE Special_Floor_Module SHALL expose a pure function `plateFor(level)` that returns the Plate_0 shell constants of the First_Spec for levels 0 to 25, the Plate_0 shell for level 26 as well, and the Plate_2 shell for level 27 (half-width 10.2 m, diagonal limit 16.4 m, chamfer 4.0 m).
 7. THE Core, the Lift_Lobby, the cabin, the Lift_Cabin_Zone and the Ride stand point SHALL have the same horizontal positions on both Special_Floors as on every floor of the First_Spec.
 8. THE Interior_Walkability and the interior camera ray test SHALL take the wall octagon of the floor from `plateFor(level)`, so that the Player_Character and the camera stay inside the Plate of the current floor.
 9. WHERE the build is a development build, IF the HQ tier boundaries or the crown height drawn by `world/Buildings.tsx` differ from 110.2 m, 159.6 m, 190 m and 5 m, THEN THE Special_Floor_Module SHALL log a console warning that names the differing value.
@@ -140,11 +140,11 @@ The values below come from the clarify phase and from reading `world/Buildings.t
 
 #### Acceptance Criteria
 
-1. THE Lift_Tablet SHALL list its Floor_Entries in this order from top to bottom: the CEO_Entry, the Amenity_Entry (when listed under Requirement 2), one Floor_Entry for each Active_Floor from the Top_Floor down to level 1, and the Lobby entry.
-2. THE Lift_Tablet SHALL show each Special_Floor entry with an accessible name that contains the level number, the Floor_Label, and the Floor_Key letter (for example "Floor 27, CEO Office, key P"), plus the text "current floor" when it is the current floor.
-3. THE Special_Floor_Module SHALL provide the Floor_Label "CEO Office" for level 27 and "Amenity" for level 26 as a pure function of the level.
+1. THE Lift_Tablet SHALL list its Floor_Entries in this order from top to bottom: the CEO_Entry, the Amenity_Entry (when listed under Requirement 2), the Meeting floor entry (level 28, from `meeting-floor`), one Floor_Entry for each office floor that exists from the highest down, and the Lobby entry (`entryLevels` in `interior/tabletEntries.ts`).
+2. THE Lift_Tablet SHALL show each Special_Floor entry with an accessible name that contains the Floor_Label and the Floor_Key letter, with no level number (for example "CEO Office, key P"), plus the text "current floor" when it is the current floor.
+3. THE Special_Floor_Module SHALL provide the Floor_Label "CEO Office" for level 27 and "Game Room" for level 26 as a pure function of the level (`specialLabel`).
 4. THE Lift_Tablet SHALL show the Floor_Key letter of each Special_Floor entry as visible text on that entry.
-5. THE functions `activeFloors` and `topFloor` of the First_Spec SHALL keep covering levels 1 to `Top_Floor` only, and THE Desk_Store SHALL NOT assign a Desk on level 26 or 27.
+5. Desk assignment and `activeFloors` SHALL cover office levels only (`isOfficeLevel` in `interior/officeLevels.ts`: 1 and up, except 26, 27 and 28), and THE Desk_Store SHALL NOT assign a Desk on level 26 or 27.
 6. THE Desk_Store SHALL NOT set a New_Badge on level 26 or 27, and THE Lift_Tablet SHALL NOT show "New" on a Special_Floor entry.
 7. WHILE the Player_Character is on a Special_Floor, THE Desk_Store SHALL use the pin level 0, so that no work floor is held open by that position.
 8. WHILE the Lift_Tablet is shown, WHEN the user presses `KeyP` with no modifier key held and no text input focused, THE Lift_Tablet SHALL select the CEO_Entry.
@@ -153,7 +153,7 @@ The values below come from the clarify phase and from reading `world/Buildings.t
 11. IF a text input has keyboard focus, THEN THE Lift_Tablet SHALL ignore the Floor_Keys.
 12. WHEN the Lift_Tablet handles a Floor_Key, THE Lift_Tablet SHALL call `preventDefault` on that key event.
 13. WHEN the user selects the Floor_Entry of the current Special_Floor, THE Lift_Tablet SHALL hide without starting a Ride, as First_Spec 6.7 requires for any floor.
-14. THE Lift_Tablet SHALL keep the digit keys `0` to `9` as in First_Spec 6.4 and 6.5, so that a digit selects only the Lobby and levels 1 to 9.
+14. THE Lift_Tablet SHALL keep the digit keys `0` to `9`, where a digit selects the entry whose button shows that number (floors are numbered by their place in the list, the Lobby is 0), so that no digit selects a Special_Floor.
 
 ### Requirement 4: Rides to and from the Special_Floors
 
@@ -164,7 +164,7 @@ The values below come from the clarify phase and from reading `world/Buildings.t
 1. WHEN a Ride starts whose origin or destination is a Special_Floor, THE Lift SHALL use the same timeline as every other Ride: doors close over 0 s to 0.5 s, the counter steps over 0.5 s to 2.5 s, doors open over 2.5 s to 3.0 s.
 2. WHILE a Ride is in progress, THE Lift SHALL update the floor counter once for each Floor_Entry that lies between the origin and the destination in the ordered entry list, including the destination, spaced evenly across the travel phase, using the entry list as it was when the Ride started.
 3. THE Lift SHALL NOT update the counter for a level that has no Floor_Entry, so that a Ride from level 3 to level 27 with the Amenity_Entry listed steps through 26 and 27 only.
-4. THE Lift SHALL show the level number of the current entry in the floor counter.
+4. THE Lift SHALL show the mark of the current entry in the floor counter: the floor number, "L" for the Lobby, "CEO" for level 27 and "Games" for level 26 (`levelMark` in `interior/specialFloors.ts`).
 5. WHILE the doors are fully closed during a Ride to a Special_Floor, THE Office_Scene SHALL unmount the interior of the origin floor and mount the Special_Layout of the destination.
 6. WHEN a Special_Floor interior is mounted, THE Office_Scene SHALL report it ready through the same readiness mechanism and the same 5 s fallback timer as an Office_Floor, so that First_Spec 7.8 applies.
 7. WHEN the doors have finished opening at a Special_Floor, THE Office_Scene SHALL place the Player_Character inside the Lift_Cabin_Zone, facing out of the Lift, with movement input enabled and the Lift_Tablet hidden.
@@ -217,16 +217,16 @@ The values below come from the clarify phase and from reading `world/Buildings.t
 
 #### Acceptance Criteria
 
-1. WHILE Dollhouse_Active is true, THE Office_Scene SHALL position the camera with the Dollhouse_Camera and SHALL disable the outdoor orbit controls.
-2. THE Dollhouse_Camera SHALL place the camera at the horizontal radius and the pitch of the Dollhouse_View, on the bearing given by the yaw, looking at the orbit target.
-3. THE Dollhouse_Camera SHALL provide a pure function `clampDollhouseView(view, level)` that returns a view with the pitch in 15° to 70° and the horizontal radius in `Plate_Radius(level) + 1.5 m` to 60 m, so that the camera stays outside the glass of the current Plate and near the HQ.
-4. THE function `clampDollhouseView` SHALL return a view equal to its own result when applied again to that result, and SHALL return a view unchanged when the input already lies within the Dollhouse_Bounds.
-5. WHILE Dollhouse_Active is true, WHEN the user drags the pointer on the canvas, THE Dollhouse_Camera SHALL change the yaw and the pitch of the Dollhouse_View, and WHEN the user scrolls or pinches, THE Dollhouse_Camera SHALL change the horizontal radius, in each case through `clampDollhouseView`.
-6. WHEN Dollhouse_Active becomes true, THE Dollhouse_Camera SHALL start from the yaw of the Follow_Camera, a pitch of 40° and a horizontal radius of 2.0 × `Plate_Radius`, each passed through `clampDollhouseView`.
-7. WHEN Dollhouse_Active changes, THE Office_Scene SHALL blend the camera between the Follow_Camera rig and the Dollhouse_Camera rig over the Dollhouse_Blend duration of 0.8 s with a smoothstep ease, with no jump in camera position at the start or at the end.
+1. WHILE Dollhouse_Active is true, THE Office_Scene SHALL drive the camera with the scene's `OrbitControls` set to the Dollhouse_Bounds, with no panning and no zoom to cursor (`OfficeScene.tsx`).
+2. THE Dollhouse_Camera SHALL look at `dollhouseCenter(level)`, the middle of the current floor 0.8 m above it, and `OfficeScene.tsx` SHALL keep the orbit target within 4 m of it.
+3. (Not built: the bounds are the `OrbitControls` limits of Requirement 7.1.) THE Dollhouse_Camera SHALL provide a pure function `clampDollhouseView(view, level)` that returns a view with the pitch in 15° to 70° and the horizontal radius in `Plate_Radius(level) + 1.5 m` to 60 m, so that the camera stays outside the glass of the current Plate and near the HQ.
+4. (Not built.) THE function `clampDollhouseView` SHALL return a view equal to its own result when applied again to that result, and SHALL return a view unchanged when the input already lies within the Dollhouse_Bounds.
+5. WHILE Dollhouse_Active is true, WHEN the user drags the pointer on the canvas, THE Dollhouse_Camera SHALL orbit, and WHEN the user scrolls or pinches, THE Dollhouse_Camera SHALL zoom, in each case within the `OrbitControls` limits.
+6. WHEN Dollhouse_Active becomes true, THE Dollhouse_Camera SHALL start from the yaw of the Follow_Camera, a pitch of 54° and a distance of 44 m from `dollhouseCenter(level)` (`DOLLHOUSE.pitch`, `DOLLHOUSE.dist`).
+7. WHEN Dollhouse_Active changes, THE Office_Scene SHALL fly the camera between the Follow_Camera rig and the Dollhouse orbit with the existing explore flight (1.0 s to 2.0 s, by distance), with no jump in camera position at the start or at the end.
 8. WHEN Dollhouse_Active changes again before a Dollhouse_Blend has finished, THE Office_Scene SHALL start the new blend from the current camera pose.
 9. WHILE a Dollhouse_Blend is running, THE Mode_Store SHALL report the flying state as true, so that the HUD treats the blend like the existing camera flight.
-10. WHERE the system setting "Reduce Motion" is on, THE Office_Scene SHALL replace the Dollhouse_Blend with an instant change of camera pose.
+10. (Not built: the flight in `explore/Explorer.tsx` does not read Reduce Motion.) WHERE the system setting "Reduce Motion" is on, THE Office_Scene SHALL replace the Dollhouse_Blend with an instant change of camera pose.
 11. WHILE Dollhouse_Active is true, THE Office_Scene SHALL NOT apply the Follow_Camera ray test (First_Spec 4.2 to 4.4) to the Dollhouse_Camera.
 12. WHILE Dollhouse_Active is true, THE mouse look of Explore_Mode SHALL stay inactive, so that the pointer is not locked.
 
@@ -243,7 +243,7 @@ The values below come from the clarify phase and from reading `world/Buildings.t
 5. THE Special_Layout SHALL list the Core, the cabin walls, partition walls and furniture footprints as `walkable.blockers`, so that the Interior_Walkability and the interior camera ray test use one source.
 6. THE function `layoutFor(level, seed)` SHALL return the Special_Layout of the level for levels 26 and 27 for every `seed`.
 7. WHERE the build is a development build, THE Office_Scene SHALL run `validateLayout` on each Special_Layout when it mounts and SHALL log a console error for every violation.
-8. THE Furniture_Kit SHALL add the types `executiveDesk`, `wallScreen`, `coffeeTable`, `diningTable`, `gameTable` and `arcadeCabinet`, each rendered by one instanced mesh and each at or below 200 triangles.
+8. THE Furniture_Kit SHALL add the types `executiveDesk`, `wallScreen`, `coffeeTable` and `diningTable`, each within its triangle budget in `FURNITURE_TRIANGLES` (`interior/furniture.ts`; for example `coffeeTable` 1900, `executiveDesk` 1550, `wallScreen` 750). `gameTable` and `arcadeCabinet` were not added; the Game Room has its own pieces (`gameRoom.ts`).
 9. THE Office_Scene SHALL keep the total rendered triangles of one floor, including the shell, the furniture and the Dressing_Layer, at or below 12,000, and the shell at or below 2,000.
 10. THE Special_Layout code SHALL import no React, Three.js or browser API.
 
@@ -263,6 +263,8 @@ The values below come from the clarify phase and from reading `world/Buildings.t
 
 ### Requirement 10: Wall screen
 
+**(Removed: replaced by the live agents dashboard on the wall screen in `ceo-office-pass` (`interior/dashboardModel.ts`, `interior/wallScreenCanvas.ts`). `screenRows` is gone.)**
+
 **User Story:** As a user, I want a wall screen that lists every agent and whether it is busy or idle, so that I can read the state of the team without leaving the office.
 
 #### Acceptance Criteria
@@ -280,6 +282,8 @@ The values below come from the clarify phase and from reading `world/Buildings.t
 
 ### Requirement 11: Amenity floor contents
 
+**(Removed: replaced by the Game Room (`interior/gameRoom.ts`, `game-room-floor`). Level 26 has a bar with high tables and stools, and no meeting rooms.)**
+
 **User Story:** As a user, I want an amenity floor with a cafeteria, meeting rooms and a game room, so that the building has places to gather as well as to work.
 
 #### Acceptance Criteria
@@ -293,6 +297,8 @@ The values below come from the clarify phase and from reading `world/Buildings.t
 7. THE partition walls of the meeting rooms SHALL be listed as `walkable.blockers` of kind `"wall"` with a height, so that the interior camera ray test treats them as colliders.
 
 ### Requirement 12: Theme selection
+
+**(Removed: the interior themes and the Halloween dressing were replaced by the seasonal CEO office decor in `interior/seasons/` (Halloween and Christmas, CEO office only).)**
 
 **User Story:** As a developer, I want to switch the interior between the default look and a Halloween look without a native change, so that I can test and show both.
 
@@ -316,18 +322,20 @@ The values below come from the clarify phase and from reading `world/Buildings.t
 
 #### Acceptance Criteria
 
-1. THE Palette module SHALL hold one mapping from every surface role to a colour for each Theme, and SHALL apply the mapping of the current Theme through `setPalette`.
+1. THE Palette module SHALL hold one mapping from every surface role to a colour (`buildPalette` in `interior/palette.ts`), applied through `setPalette`. There is no mapping per Theme.
 2. THE Palette mapping of the `default` Theme SHALL keep the shell roles `floorStone`, `wall`, `ceiling` and `core` light (luminance above 0.5) and neutral (saturation below 0.3), so that the brand colours read as accents.
-3. THE Palette SHALL add the roles `statusBusy`, `statusIdle`, `screenBackground`, `screenText`, `pumpkin`, `pumpkinStem`, `cobweb` and the roles that the Special_Layout furniture needs, for both Themes.
-4. THE Palette SHALL be the only interior TypeScript module that holds colour values. Brand colours come from Brand_Tokens; material colours (stone, oak, carpet, charcoal, glass) are defined in the Palette.
-5. THE halloween mapping SHALL give the roles `floor`, `wall`, `ceiling` and `core` a lower luminance than the `default` mapping gives the same roles.
-6. THE halloween mapping SHALL give the roles `floor`, `wall`, `ceiling` and `core` a hue within 30° of the hue of `brand.purple`.
-7. THE Palette module SHALL stay the only interior file that imports `shared/brand.ts`.
-8. WHILE Interior_Active is true, THE interior lights (an ambient fill and a soft key light from above, both always mounted so the light count never changes) SHALL use the colours of the roles `fill` and `lamp` of the current Theme, at intensities 0.3 and 0.9 for `default` and 0.16 and 0.45 for `halloween`.
+3. THE Palette SHALL add the roles `statusBusy`, `statusIdle`, `screenBackground`, `screenText` and the roles that the Special_Layout furniture needs. (Removed: `pumpkin`, `pumpkinStem` and `cobweb`, with the Halloween dressing.)
+4. THE Palette SHALL be the interior TypeScript module that holds the surface colour values, except the wall dashboard's `DASH_LOOK` in `wallScreenCanvas.ts`. Brand colours come from Brand_Tokens; material colours (stone, oak, carpet, charcoal, glass) are defined in the Palette.
+5. (Removed, see Requirement 12.) THE halloween mapping SHALL give the roles `floor`, `wall`, `ceiling` and `core` a lower luminance than the `default` mapping gives the same roles.
+6. (Removed, see Requirement 12.) THE halloween mapping SHALL give the roles `floor`, `wall`, `ceiling` and `core` a hue within 30° of the hue of `brand.purple`.
+7. THE interior files that import `shared/brand.ts` SHALL be `palette.ts`, `screens.ts`, `liftCounter.ts`, `wallScreenCanvas.ts` and `LobbyDecor.tsx`.
+8. WHILE Interior_Active is true, THE interior lights (an ambient fill and a soft key light from above, both always mounted so the light count never changes) SHALL use the colours of the roles `fill` and `lamp`, at intensities 0.24 and 0.7 (`interior/InteriorFill.tsx`).
 9. THE Fill_Light SHALL stay mounted for every Theme, so that the number of lights does not change when the Theme changes.
-10. THE Palette SHALL hold the status colours so that the Wall_Screen reads `statusBusy` and `statusIdle` from the Palette, and not from `brand.ts` directly.
+10. (Removed: the wall dashboard takes its colours from `DASH_LOOK` in `wallScreenCanvas.ts`, see `ceo-office-pass`.) THE Palette SHALL hold the status colours so that the Wall_Screen reads `statusBusy` and `statusIdle` from the Palette, and not from `brand.ts` directly.
 
 ### Requirement 14: Halloween dressing layer
+
+**(Removed: the interior themes and the Halloween dressing were replaced by the seasonal CEO office decor in `interior/seasons/` (Halloween and Christmas, CEO office only).)**
 
 **User Story:** As a user, I want the Halloween interior to have pumpkins and cobwebs, so that it looks like a different season and not only a different colour.
 
@@ -344,6 +352,8 @@ The values below come from the clarify phase and from reading `world/Buildings.t
 9. WHEN a floor interior is unmounted, THE Office_Scene SHALL dispose the instance buffers of its Dressing_Layer, as First_Spec 8.2 requires for the furniture.
 
 ### Requirement 15: Runtime theme swap
+
+**(Removed: the interior themes and the Halloween dressing were replaced by the seasonal CEO office decor in `interior/seasons/` (Halloween and Christmas, CEO office only).)**
 
 **User Story:** As a developer, I want to change the theme while I am inside the HQ, so that I can compare the two looks without walking out.
 
@@ -368,7 +378,7 @@ The values below come from the clarify phase and from reading `world/Buildings.t
 4. THE web project SHALL pass `pnpm typecheck` with strict TypeScript and zero errors after this feature is added.
 5. WHILE Interior_Active is true on the reference Mac for this project, THE Office_Scene SHALL sustain an average of at least 30 frames per second over a 60-second period, and SHALL NOT fall below 20 frames per second in any 1-second interval, for each of these views: the CEO_Office with the Wall_Screen, the Amenity_Floor, and the Dollhouse over a fully furnished Office_Floor with its Interior_Agents, each with the halloween Theme on.
 6. WHILE the Office_Scene runs in a plain browser outside the macOS app, THE Office_Scene SHALL support the full behavior of this document without throwing an uncaught error.
-7. THE production build SHALL contain neither the Amenity_Setting toggle nor the Theme switch of the Dev_Panel, because the Dev_Panel is absent from production builds (First_Spec 12.2).
+7. THE production build SHALL NOT contain the Amenity_Setting toggle of the Dev_Panel (the Theme switch was removed with Requirement 12), because the Dev_Panel is absent from production builds (First_Spec 12.2).
 
 ### Requirement 17: Verification
 
@@ -376,9 +386,9 @@ The values below come from the clarify phase and from reading `world/Buildings.t
 
 #### Acceptance Criteria
 
-1. THE Special_Floor_Module, `specialLayout`, `clampDollhouseView`, the Dollhouse state function, `screenRows`, `resolveTheme`, the Amenity_Setting parser, the Dressing_Selector and the extended `tabletEntries`, `tabletKey` and `ride.ts` functions SHALL be importable and executable in Node without a DOM.
-2. THE test suite SHALL contain at least one `fast-check` property, run with at least 100 runs, for each of: the slab heights and tier fit of Requirement 1, `plateFor`, `specialLayout` validity (Requirement 8 criteria 3 to 5), the tablet entry list and its order, the Floor_Keys, the entry-stepped ride counter, the Dollhouse state function, `clampDollhouseView` (range, idempotence, identity inside the bounds), `screenRows`, `resolveTheme`, the stored-value parsers of the Amenity_Setting and the Theme, the Dressing_Selector (counts, determinism, empty for `default`), and the Palette luminance and hue rules of Requirement 13.
+1. THE Special_Floor_Module, `specialLayout`, the Dollhouse state function, the Amenity_Setting parser and the extended `tabletEntries`, `tabletKey` and `ride.ts` functions SHALL be importable and executable in Node without a DOM.
+2. THE test suite SHALL contain at least one `fast-check` property, run with at least 100 runs, for each of: the slab heights and tier fit of Requirement 1, `plateFor`, `specialLayout` validity (Requirement 8 criteria 3 to 5), the tablet entry list and its order, the Floor_Keys, the entry-stepped ride counter, the Dollhouse state function, and the stored-value parser of the Amenity_Setting. (Removed or not built: `clampDollhouseView`, `screenRows`, `resolveTheme`, the Theme parser, the Dressing_Selector and the Palette theme rules.)
 3. THE test suite SHALL replace First_Spec Property 20 (the mode lock) with a property that, for any sequence of World_Requests, Explore_Requests and Ride state changes, the Mode_Store follows a reference model with the Ride_Gate and sends `office.mode` exactly when the mode changes.
 4. THE test suite SHALL update First_Spec Properties 14, 17 and 18 and their test files to cover the entry-stepped counter, the order with the CEO_Entry and the Amenity_Entry, and the Floor_Keys.
-5. THE scan test of the First_Spec SHALL cover the new interior files, and SHALL fail on any `#hex`, `rgb(`, `rgba(` or `hsl(` literal in them, on any `shared/brand.ts` import outside `palette.ts`, and on any `react`, `three` or `@react-three/*` import in a pure module.
+5. (Not built: there is no scan test in `interior/__tests__/`.) THE scan test of the First_Spec SHALL cover the new interior files, and SHALL fail on any `#hex`, `rgb(`, `rgba(` or `hsl(` literal in them, on any `shared/brand.ts` import outside `palette.ts`, and on any `react`, `three` or `@react-three/*` import in a pure module.
 6. THE manual check list SHALL cover: entering the Dollhouse from the Lobby, an Office_Floor and each Special_Floor; the ceiling and upper tiers hiding and returning; 20 Dollhouse switches and 20 Theme changes with `window.__interior.counts()`; the Wall_Screen updating when the Dev_Panel changes an agent status; the `?theme=halloween` parameter in a plain browser; and Reduce Motion on and off.

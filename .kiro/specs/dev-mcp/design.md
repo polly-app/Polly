@@ -4,7 +4,7 @@
 
 ```
 Kiro (dev agent) ──stdio MCP──► polly-dev (tools/dev-mcp, Node)
-                                   ├─ stack/   spawns: backend (uv), web (vite), server (wrangler dev)
+                                   ├─ stack/   spawns: backend (uv), web (vite), server (pnpm dev)
                                    ├─ page/    playwright-core ─► headless Chrome ─► office.html?dev
                                    │                                   └─ window.__polly (web/src/office/dev/)
                                    ├─ agents/  HTTP + /ws ─► backend (127.0.0.1, token)
@@ -58,7 +58,7 @@ In Kiro Crew the same server is added from the dashboard's MCP Servers page.
 | --- | --- | --- | --- |
 | backend | `uv run --project backend polly-backend` with `POLLY_PORT=0`, `POLLY_TOKEN=<uuid>`, `POLLY_DATA_DIR=<run>/data`, fakes | `POLLY_BACKEND_READY port=<n>` | random |
 | web | `pnpm --dir web dev` | HTTP 200 on `/office.html` | 5173 (strict) |
-| server | `pnpm --dir server exec wrangler dev --port 8787` | HTTP 200 on `/` | 8787 |
+| server | `pnpm --dir server dev` (`PORT=8787`) | 405 `{"error":"method"}` on `GET /api/offices` | 8787 |
 
 - Each child runs in its own process group; `stack_down` and exit kill the group.
 - Port 5173 or 8787 in use: probe it; if it answers as Polly, reuse and mark `owned: false` (never killed); else fail with the port named.
@@ -107,6 +107,35 @@ Areas registered from their own folders: `player` (explore), `tablet` (hub), `ma
 - `playwright-core` with the installed Chrome (`channel: "chrome"`), else Chrome for Testing if present; never a download at tool time.
 - Flags: `--use-fake-ui-for-media-stream`, `--use-fake-device-for-media-stream`, `--disable-features=AudioServiceOutOfProcess`, `--use-file-for-fake-audio-capture=<tone.wav>`, `--use-file-for-fake-video-capture=<card.y4m>` (both generated per run, one picture per page so cameras differ), `--autoplay-policy=no-user-gesture-required`.
 - GPU: task 1 picks the flags (Metal through ANGLE, else SwiftShader) and records draw-time numbers for both.
+
+### Probe findings
+
+Run on 2026-11-30: Apple M5, Google Chrome 158.0.8127.38 (`channel: "chrome"`, `headless: true`, which is new headless), `playwright-core`, Vite dev server, `office.html?skipIntro&perf` with no backend (demo data), 1280x800, DPR 1. The player spawns outdoors by the HQ. Signals: first frame = `perfState.frames.length > 0` (`perf/state.ts`, read through `import("/src/office/perf/state.ts")` in the page); ready = `window.__explore` set and `introStore.warm()` true (they land within 50 ms of each other). Frame times are rAF deltas over 10 s; draw calls and triangles are the median of `perfState.last`.
+
+| GPU flags | Renderer | First frame | Ready | Frames in 10 s | P50 / P95 frame | Draw calls | Triangles | Textures |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| `--use-angle=metal --enable-gpu --ignore-gpu-blocklist` | ANGLE Metal, Apple M5 | 0.57 s (1.08 s cold Vite) | 4.8 s | 576 | 16.7 / 16.8 ms (vsync 60) | 245 | 1.35 M | 854 MB |
+| `--use-angle=swiftshader --enable-unsafe-swiftshader` | SwiftShader (Vulkan, LLVM) | 0.55 s | 98.7 s | 11 | 1450 / 2750 ms | 251 | 1.74 M | 804 MB |
+
+- Metal through ANGLE works headless and runs at the display rate. SwiftShader renders the same picture but is unusable for perf or interaction (under 1 fps, ~100 s to ready); keep it only as a last resort for still screenshots, with long timeouts.
+- Fake media with the flags below: `getUserMedia({ audio, video })` returns live tracks `Fake Default Audio Input` and `fake_device_0` (640x480). An AnalyserNode on the mic reads RMS 0.08 from a 440 + 660 Hz tone WAV, so the audio is not silent. LiveKit itself was not exercised.
+- No page errors in either run.
+
+Chosen launch: `chromium.launch({ channel: "chrome", headless: true, args })` with
+
+```
+--use-angle=metal
+--enable-gpu
+--ignore-gpu-blocklist
+--use-fake-ui-for-media-stream
+--use-fake-device-for-media-stream
+--disable-features=AudioServiceOutOfProcess
+--use-file-for-fake-audio-capture=<tone.wav>
+--use-file-for-fake-video-capture=<card.y4m>
+--autoplay-policy=no-user-gesture-required
+```
+
+Fallback when the Metal renderer string is missing: `--use-angle=swiftshader --enable-unsafe-swiftshader`, with `perf` and `benchmark` refusing to run.
 
 ## Agents
 

@@ -1,8 +1,9 @@
-// The multiplayer wire protocol, shared by the web office and the Cloudflare Worker (`server/`).
-// Pure TypeScript: no DOM, Three.js or Workers APIs, so both sides compile it unchanged.
+// The multiplayer wire protocol, shared by the web office and the server (`server/`, on AWS).
+// Pure TypeScript: no DOM, Three.js or Node APIs, so both sides compile it unchanged.
 //
 // JSON over one WebSocket per person. Every message has a `t` field. The client also sends the
-// bare string "ping" every few seconds; the Durable Object answers "pong" without waking up.
+// bare string "ping" every few seconds; the server keeps the time and answers "pong" without
+// running the room. On AWS the server's closes and big frames arrive as messages (`frames.ts`).
 
 /** Bumped on any incompatible change; a mismatch is refused with `bad-version`. */
 export const PROTOCOL_VERSION = 1;
@@ -79,7 +80,9 @@ export type ErrorCode =
   // office-owner: the owner removed this person; this link was replaced; too many new links.
   | "removed"
   | "moved"
-  | "link-limit";
+  | "link-limit"
+  // aws-move: the office stayed busy with other changes and dropped this one (send it again).
+  | "busy";
 
 // --- office owner ---------------------------------------------------------------------------------
 // `POST /api/offices` answers an owner key next to the code. The room keeps only its SHA-256. A hello

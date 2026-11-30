@@ -2,13 +2,13 @@
 
 - [x] 1. Backend contract and fake
   - [x] 1.1 Contract models and the `AgentService` interface
-  - [x] 1.2 Fake store with the contract routes and `/ws` events
+  - [x] 1.2 Fake store with the contract routes and `/ws` events (Removed: deleted when Stage 1 merged)
   - [x] 1.3 Mount in `main.py` (CORS, routes, socket attach)
 - [x] 2. Chief of Staff
   - [x] 2.1 `ensure_chief` and the Chief's instructions
   - [x] 2.2 MCP tool server (list, hire, brief, remove)
   - [x] 2.3 Run the Chief over ACP with the tool server attached; permission requests become approvals
-  - [x] 2.4 Scripted responder for when no harness is installed
+  - [x] 2.4 Scripted responder for when no harness is installed (Removed: deleted with the backend fake)
   - [x] 2.5 Check: "hire me a researcher" creates an agent through `POST /agents` (checked with the scripted Chief and with a stand-in ACP agent calling the tool server; a real harness was not signed in on this machine)
 - [x] 3. The tablet
   - [x] 3.1 Contract types, connection, hub store, web fake
@@ -21,7 +21,7 @@
 - [x] 4. Voice (built and checked with a stand-in live session; not verified against Gemini: no key on this machine)
   - [x] 4.1 Voice settings (key storage, routes, Settings tab)
   - [x] 4.2 Interpreter bridge on the backend (`/voice`, `tell_agent`)
-  - [x] 4.3 Microphone capture, playback and the voice pill on the web
+  - [x] 4.3 Microphone capture, playback and the voice pill on the web (Removed: the pill, replaced by the voice card and bar in voice-mode)
   - [x] 4.4 Voice with any agent (target choice, T key)
 - [x] 5. Tests and checks
   - [x] 5.1 Backend tests (fake routes, MCP server, voice bridge with a stand-in session)

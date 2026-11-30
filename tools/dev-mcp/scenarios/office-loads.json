@@ -1,0 +1,15 @@
+{
+  "name": "office loads",
+  "description": "The office opens on the dev server with a backend, the hook says ready, the player stands free, and the page logs no errors. The browser's own /favicon.ico request 404s (office.html names no icon) and its console line carries no URL, so that line is ignored; every request the page itself makes is checked as an HTTP 4xx line.",
+  "stack": { "parts": ["web", "backend"] },
+  "page": {},
+  "steps": [
+    { "expect": { "area": "player", "path": "pos", "exists": true } },
+    { "expect": { "area": "player", "path": "locked", "equals": false } },
+    { "expect": { "area": "player", "path": "seated", "equals": false } },
+    { "tool": "state", "args": { "area": "agents" }, "expect": { "path": "state", "exists": true } },
+    { "screenshot": { "name": "office-loads" } },
+    { "expectLogs": { "source": "page", "level": "error", "none": true, "ignore": "^Failed to load resource: the server responded with a status of 404" } },
+    { "expectLogs": { "source": "page", "level": "warn", "none": true, "contains": "HTTP 4" } }
+  ]
+}

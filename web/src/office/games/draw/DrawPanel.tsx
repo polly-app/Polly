@@ -9,6 +9,13 @@
 //    feed of wrong guesses, who got it, and "close!" (only to whoever was close).
 //  - Between rounds: the word and the round's points. At the end: the top three and everyone.
 //
+// With my phone connected the phone is the paper, the word picker and the guess box: the panel
+// gives way to a small card (the round, the word or the blanks, the time, the scores) so the
+// corner's big screen stays in view, and mouse look stays on.
+//
+// The cursor: free while I pick, draw and see my round's end with the mouse (so a solo player
+// keeps it between rounds), and while I type a guess; mouse look comes back when that is over.
+//
 // The panel ticks four times a second only while a round's clock runs.
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -18,7 +25,7 @@ import { DRAW_COLOUR_NAMES, DRAW_COLOURS } from "../../../shared/net/games/draw/
 import { armMouseLook, releaseMouse } from "../../explore/input";
 import { modeStore } from "../../explore/mode";
 import { FOCUS_GUESS } from "../gameKeys";
-import { onGameEvent, useGames } from "../gameStore";
+import { exitDrawCorner, onGameEvent, useGames } from "../gameStore";
 import type { HudProps } from "../types";
 import "./draw.css";
 import { cutPieces, drawerLine, drawGame, type LiveStroke, leaderboard, namesOf, paintStroke, paintStrokes, timeLeft } from "./paint";
@@ -229,6 +236,11 @@ function Paper({ strokes, version, drawer, send }: { strokes: Stroke[]; version:
   );
 }
 
+/** Mouse look back, when the world is what has the screen. */
+const lookAgain = () => {
+  if (modeStore.get() === "explore") armMouseLook();
+};
+
 function GuessBar({ send, disabled }: { send: HudProps["send"]; disabled: boolean }) {
   const input = useRef<HTMLInputElement>(null);
   const [text, setText] = useState("");
@@ -240,6 +252,20 @@ function GuessBar({ send, disabled }: { send: HudProps["send"]; disabled: boolea
     addEventListener(FOCUS_GUESS, focus);
     return () => removeEventListener(FOCUS_GUESS, focus);
   }, []);
+  // Got it, or the round ended while typing: the box lets go and mouse look comes back.
+  useEffect(() => {
+    const el = input.current;
+    if (disabled && el && document.activeElement === el) {
+      el.blur();
+      lookAgain();
+    }
+  }, [disabled]);
+  useEffect(
+    () => () => {
+      if (input.current && document.activeElement === input.current) lookAgain();
+    },
+    [],
+  );
   const submit = () => {
     const t = text.trim();
     if (!t) return;
@@ -266,6 +292,7 @@ function GuessBar({ send, disabled }: { send: HudProps["send"]; disabled: boolea
           } else if (e.key === "Escape") {
             e.preventDefault();
             input.current?.blur();
+            lookAgain();
           }
         }}
       />
@@ -288,19 +315,20 @@ export function DrawHud({ view, me, send }: HudProps) {
   const playing = !!game && game.players.includes(me);
   const padOn = view.pads.includes(me);
 
-  // Picking a word and drawing need the cursor; give mouse look back when the turn ends.
-  const needsCursor = amDrawer && (game?.phase === "choosing" || game?.phase === "drawing");
+  // Picking a word and drawing with the mouse need the cursor, through my round's end (a solo
+  // player draws again next); mouse look comes back when someone else draws, or the phone does.
+  const needsCursor = !padOn && amDrawer && (game?.phase === "choosing" || game?.phase === "drawing" || game?.phase === "reveal");
   useEffect(() => {
     if (!needsCursor) return;
     releaseMouse(true);
-    return () => {
-      if (modeStore.get() === "explore") armMouseLook();
-    };
+    return lookAgain;
   }, [needsCursor]);
 
   if (!game) return null;
   const rows = leaderboard(game, names);
   const t = timeLeft(game, now);
+
+  if (padOn && game.phase !== "over") return <PhoneCard game={game} names={names} me={me} rows={rows} secs={clockRuns ? t.secs : null} gone={clockRuns ? t.gone : 1} />;
 
   if (game.phase === "over") {
     const top = rows.slice(0, 3);
@@ -330,6 +358,7 @@ export function DrawHud({ view, me, send }: HudProps) {
         </span>
         <strong className="dg-who">{game.phase === "reveal" ? "Round over" : drawerLine(game, names, me)}</strong>
         {clockRuns && <span className="dg-time">{t.secs} s left</span>}
+        <ExitButton />
       </div>
       <div className="dg-bar" aria-hidden="true">
         <span style={{ width: `${Math.round((clockRuns ? 1 - t.gone : 0) * 100)}%` }} />
@@ -376,6 +405,50 @@ export function DrawHud({ view, me, send }: HudProps) {
       {drawing && padOn && <p className="gm-quiet dg-note">Drawing on your phone. The mouse works here too.</p>}
       {!amDrawer && game.phase === "drawing" && (playing ? <GuessBar send={send} disabled={got} /> : <p className="gm-quiet dg-note">You join at the next round.</p>)}
       {!amDrawer && game.phase === "choosing" && <p className="gm-quiet dg-note">{playing ? "The drawing starts when a word is picked." : "You join at the next round."}</p>}
+    </div>
+  );
+}
+
+/** Out of the game: a step out of the corner (walking out does the same). */
+function ExitButton() {
+  return (
+    <button type="button" className="gm-btn dg-exit" tabIndex={-1} onClick={exitDrawCorner}>
+      Exit
+    </button>
+  );
+}
+
+/** My phone plays: the round in a small card, the big screen left in view. */
+function PhoneCard({ game, names, me, rows, secs, gone }: { game: NonNullable<ReturnType<typeof drawGame>>; names: Map<string, string>; me: string; rows: ReturnType<typeof leaderboard>; secs: number | null; gone: number }) {
+  const amDrawer = game.drawer === me;
+  const drawer = names.get(game.drawer) ?? "Someone";
+  const line =
+    game.phase === "reveal"
+      ? `The word was ${game.word ?? ""}`
+      : amDrawer
+        ? game.phase === "choosing"
+          ? "Pick a word on your phone"
+          : `Draw on your phone: ${game.word ?? ""}`
+        : game.phase === "choosing"
+          ? `${drawer} is picking a word`
+          : game.got.includes(me)
+            ? "You got it"
+            : `${drawer} is drawing. Guess on your phone`;
+  return (
+    <div className="gm-card dg-phone" role="region" aria-label="Draw & guess">
+      <div className="dg-head">
+        <span className="gm-kicker">
+          Round {game.round} of {game.rounds} · On your phone
+        </span>
+        {secs !== null && <span className="dg-time">{secs} s left</span>}
+        <ExitButton />
+      </div>
+      <div className="dg-bar" aria-hidden="true">
+        <span style={{ width: `${Math.round((1 - gone) * 100)}%` }} />
+      </div>
+      <strong className="dg-phone-line">{line}</strong>
+      {!amDrawer && game.phase === "drawing" && game.blanks && <p className="dg-blanks">{game.blanks}</p>}
+      <Board rows={rows} me={me} small roundPoints={game.phase === "reveal" ? game.roundPoints : null} />
     </div>
   );
 }

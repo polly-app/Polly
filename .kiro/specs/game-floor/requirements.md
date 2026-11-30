@@ -1,5 +1,7 @@
 # Requirements Document
 
+> Superseded by game-room-server and game-room-play. Kept for history; see "Changed from plan" in design.md.
+
 ## Introduction
 
 This spec builds on `multiplayer-presence`. Two people play table tennis in the HQ game room, at the existing table-tennis table (`interior/furniture.ts`, placed on the Amenity floor by `interior/specialLayout.ts`). A phone can be the paddle.

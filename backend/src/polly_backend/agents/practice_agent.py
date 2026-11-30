@@ -3,7 +3,8 @@
 It is a real ACP agent over stdio, driven exactly like Claude Code or any other harness, but
 it only acts out a turn: it thinks, plans, streams a reply and, when asked to write or make
 something, asks permission and writes a small file into its working folder. Say "slow" for a
-long turn (to try the stop button). As a UI Studio resident it does its part of a job with the
+long turn (to try the stop button); "script:<name>" plays a scripted turn for the dev tools
+(`practice_script.py`). As a UI Studio resident it does its part of a job with the
 real studio tools (`practice_studio.py`); asked for a space, a dashboard, a tracker or a report,
 it makes or changes its space with the real space tools (`practice_space.py`); in a meeting it
 answers asks and puts boards on the screens with the meeting tools (`practice_meeting.py`).
@@ -20,7 +21,7 @@ from typing import Any
 import acp
 from acp import schema
 
-from . import practice_meeting, practice_space, practice_studio
+from . import practice_meeting, practice_script, practice_space, practice_studio
 
 
 def _text(text: str) -> schema.TextContentBlock:
@@ -71,6 +72,10 @@ class PracticeAgent:
         said = asked.rsplit("The user says:", 1)[-1].strip()
         low = said.lower()
         update = self.conn.session_update
+
+        if practice_script.wants_script(said):
+            # The dev tools' scripted turn (practice_script.py): plays exactly the steps it names.
+            return await self._script(session_id, said)
 
         await update(
             session_id=session_id,
@@ -207,6 +212,32 @@ class PracticeAgent:
         if session_id in self.cancelled:
             return schema.PromptResponse(stop_reason="cancelled")
         return schema.PromptResponse(stop_reason="end_turn")
+
+    async def _script(self, session_id: str, said: str) -> schema.PromptResponse:
+        try:
+            steps = practice_script.load(said)
+        except (practice_script.ScriptError, ValueError) as e:
+            await self._say(session_id, f"I could not read that script: {e}")
+            return schema.PromptResponse(stop_reason="end_turn")
+
+        async def say(text: str) -> None:
+            await self._say(session_id, text)
+
+        player = practice_script.Player(
+            self.conn,
+            session_id,
+            self.cwd[session_id],
+            self.mcp.get(session_id, []),
+            lambda: session_id in self.cancelled,
+            say,
+        )
+        try:
+            stop = await player.play(steps)
+        except practice_script.ScriptError as e:
+            # A `fail` step, or a step that could not run: the prompt fails as a harness error
+            # does, with the step's words as the message (so "auth required" reads as signed out).
+            raise acp.RequestError(-32603, str(e), {"details": str(e)}) from e
+        return schema.PromptResponse(stop_reason=stop)
 
     async def ext_method(self, method: str, params: dict[str, Any]) -> dict[str, Any]:
         return {}

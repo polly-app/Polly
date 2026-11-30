@@ -1,10 +1,11 @@
 ---
-inclusion: manual
+inclusion: fileMatch
+fileMatchPattern: ["server/src/voice.ts", "web/src/office/voice/**", "web/src/shared/net/voice.ts"]
 ---
 
 # LiveKit (office voice, cameras, boardroom screen share)
 
-How Polly uses LiveKit, what changed while building it, and the rules to keep. Written from `server/src/voice.ts`, `web/src/office/voice/`, the `voice-and-boardroom` spec, and LiveKit's docs (checked 2026-11-18). The Worker side is in `#cloudflare-worker`.
+How Polly uses LiveKit, what changed while building it, and the rules to keep. Written from `server/src/voice.ts`, `web/src/office/voice/`, the `voice-and-boardroom` spec, and LiveKit's docs (checked 2026-11-18).
 
 Docs: https://docs.livekit.io/ . Any page as markdown: add `.md` (for example `https://docs.livekit.io/frontends/authentication/tokens.md`). Full index: `https://docs.livekit.io/llms.txt` (large; grep it). Read the page before using an API you are unsure about. Check the JS SDK at its release tag; the API moves between minor versions.
 
@@ -13,13 +14,13 @@ Docs: https://docs.livekit.io/ . Any page as markdown: add `.md` (for example `h
 ```
 presence (positions, spaces) -> hearing.ts (pure) -> lkSession.ts (10 Hz tick) -> LiveKit Cloud room
                                                           ^ token
-client --lk-ticket--> OfficeRoom --ticket--> client --POST /livekit/token--> Worker --redeemTicket--> OfficeRoom
+client --lk-ticket--> OfficeRoom --ticket--> client --POST /livekit/token--> http Lambda --redeemTicket--> OfficeRoom
 ```
 
-- LiveKit Cloud carries the media. The Worker only mints tokens. Media never passes through the Worker.
+- LiveKit Cloud carries the media. The server only mints tokens. Media never passes through the server.
 - Who hears whom is decided on each client from presence data. LiveKit has no idea about the office.
 - One LiveKit room per shared office. Room name = invite code. Identity = presence id.
-- Pinned: `livekit-client` 2.24.1 (web), `livekit-server-sdk` 2.20.0 (Worker). No Swift SDK.
+- Pinned: `livekit-client` 2.24.1 (web), `livekit-server-sdk` 2.20.0 (server). No Swift SDK.
 
 | File | Job |
 | --- | --- |
@@ -40,8 +41,8 @@ client --lk-ticket--> OfficeRoom --ticket--> client --POST /livekit/token--> Wor
 1. Client sends `{ t: "lk-ticket" }` on the presence socket.
 2. `OfficeRoom` answers with 128 random bits, single use, 60 s, tied to that connection.
 3. Client calls `POST /livekit/token { code, ticket }`.
-4. Worker calls `redeemTicket` on the room. It returns `{ id, name }` only if that connection is still open.
-5. Worker mints the token and returns `{ url, token }`.
+4. The server calls `redeemTicket` on the room. It returns `{ id, name }` only if that connection is still open.
+5. The server mints the token and returns `{ url, token }`.
 
 ```ts
 const at = new AccessToken(keys.key, keys.secret, { identity: who.id, name: who.name, ttl: "10m" });
@@ -52,10 +53,10 @@ at.addGrant({
 });
 ```
 
-- Always pass the key and secret, so the SDK never reads `process.env`. It runs in Workers with no `nodejs_compat`.
+- Always pass the key and secret, so the SDK never reads `process.env`. The keys come from Parameter Store, not the Lambda environment.
 - Always set `ttl`. The SDK default is 6 hours. TTL only gates the first connect; LiveKit refreshes tokens for connected clients every 5 minutes.
 - Omitted grants are granted. Set every grant on purpose. `canPublishData` is `false` because nothing uses data messages.
-- Secrets: `LIVEKIT_URL`, `LIVEKIT_API_KEY`, `LIVEKIT_API_SECRET`. Locally in `server/.dev.vars` (template `server/.dev.vars.example`). Deployed: `cd server && pnpm wrangler secret put <NAME>`. Missing keys answer 503 `no-voice`, and the page says voice is not set up.
+- Secrets: `LIVEKIT_URL`, `LIVEKIT_API_KEY`, `LIVEKIT_API_SECRET`. Locally in `server/.dev.vars` (template `server/.dev.vars.example`). Deployed: Parameter Store SecureStrings `/polly/<stage>/livekit/url`, `key` and `secret`, put by hand. Missing keys answer 503 `no-voice`, and the page says voice is not set up.
 
 ## Client patterns to keep
 
@@ -128,7 +129,7 @@ Other facts found on the way:
 
 - No test calls LiveKit. Fake keys sit in `server/vitest.config.ts` `miniflare.bindings`. Token tests decode the JWT with `TokenVerifier` and check room, identity and grants.
 - `hearing.ts` and `mix.ts` are pure, tested with vitest and fast-check.
-- Real check by hand: `wrangler dev` with `server/.dev.vars`; a minted token passed LiveKit Cloud's `/rtc/validate`. Headless Chrome with fake media devices covered talk, fade by distance, idle drop, cameras, boardroom and share.
+- Real check by hand: `pnpm dev` in `server/` with `server/.dev.vars`; a minted token passed LiveKit Cloud's `/rtc/validate`. Headless Chrome with fake media devices covered talk, fade by distance, idle drop, cameras, boardroom and share.
 - The in-dashboard browser pane blocks microphones. Use headless Chrome with fake devices instead.
 - Headless Chrome traps (found in the `meetings` check): its fake mic is silent unless the audio service runs in process, so add `--disable-features=AudioServiceOutOfProcess`; noise suppression removes a noise-like fake clip, so feed a tonal one with `--use-file-for-fake-audio-capture=<wav>` for active speakers to fire. `--use-file-for-fake-video-capture=<y4m>` gives each client its own camera picture.
 - `debugVoice()` in the console shows gains, subscriptions and the link state.
@@ -140,7 +141,7 @@ Other facts found on the way:
 
 ## Do not
 
-- Do not put LiveKit secrets in `web/`, the Mac app, `wrangler.jsonc` `vars`, or the repo.
+- Do not put LiveKit secrets in `web/`, the Mac app, the CDK stack, a Lambda's environment, or the repo.
 - Do not mint a token without a live ticket from the office room.
 - Do not turn on `autoSubscribe`, and do not connect while alone.
 - Do not put an `await` before `getDisplayMedia` in the share click.

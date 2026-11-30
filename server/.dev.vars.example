@@ -1,5 +1,5 @@
-# LiveKit Cloud keys for voice and boardroom (copy to .dev.vars, which git ignores).
-# Deployed: `pnpm wrangler secret put LIVEKIT_API_SECRET` (and the other two).
+# LiveKit Cloud keys for voice and boardroom when running `pnpm dev` (copy to .dev.vars, which git
+# ignores). Deployed: Parameter Store SecureStrings /polly/<stage>/livekit/{url,key,secret}.
 LIVEKIT_URL=
 LIVEKIT_API_KEY=
 LIVEKIT_API_SECRET=

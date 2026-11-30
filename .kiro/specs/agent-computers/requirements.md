@@ -24,7 +24,7 @@ Only the backend talks to Daytona. The web side gets a flat "Computer" view per 
 1. A computer SHALL auto-stop after a idle time set in settings (default 15 minutes). The app SHALL NOT set auto-stop to "never".
 2. A stopped computer SHALL start again on the next use. Its files and browser logins SHALL still be there.
 3. WHEN an agent is removed from staff, its computer SHALL be deleted.
-4. WHEN the backend starts, it SHALL list sandboxes labelled `polly=1` and delete any whose agent no longer exists.
+4. WHEN the backend starts, it SHALL list this install's sandboxes (labelled `polly=1` and `polly_home=<install id>`) and delete any whose agent no longer exists.
 5. WHEN the backend stops cleanly, it SHALL leave computers to auto-stop and SHALL NOT delete them.
 6. The Computer view SHALL show the state: none, starting, running, stopped, error.
 7. The user SHALL be able to stop and to delete a computer by hand. Delete SHALL ask for confirmation.
@@ -32,7 +32,7 @@ Only the backend talks to Daytona. The web side gets a flat "Computer" view per 
 ### 3. The agent uses its computer
 
 1. The agent SHALL have tools to: run a shell command, read and write files, open a web page, take a snapshot of the page, click, type, and take a screenshot.
-2. These tools SHALL be served on the same local tool server as the Chief and team tools. A call SHALL act only on the caller's own computer.
+2. These tools SHALL be served by a local tool server of the same kind as the Chief and team tools (`polly-computer`). A call SHALL act only on the caller's own computer.
 3. IF the computer is stopped, a tool call SHALL start it first and say so.
 4. IF the user has taken over, a tool call SHALL wait and tell the agent the user is in control. It SHALL NOT act.
 5. An agent SHALL be able to ask the user to log in. The ask SHALL name the site and show in Needs you with an "Open computer" button.

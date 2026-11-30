@@ -13,7 +13,7 @@ The design rests on one rule: **every decision that varies with input is a pure 
 | BVH library in `world/colliders.ts` | No library. A hand-written median-split BVH (`build`, leaf size 6) over world-space triangles. `addCollider` registers a mesh with a world box and `bvh: null`. `ensureBuilt` builds synchronously on first query, and queries within 40 m (`BUILD_NOW_RADIUS2`) build on the spot. | That on-demand build is the hot-path stall. Requirement 19 replaces it with a build queue and a box fallback. The `build` function is kept and reused, so results stay identical (Property 14). |
 | `<Html>` labels in `characters/Character.tsx` | `Character` takes `label?: ReactNode` and renders it through drei `<Html>`, one DOM node per character, positioned by drei every frame. Meshes set `frustumCulled = false`, and each character owns an `AnimationMixer`. | Labels move to one shared `LabelLayer` (Requirement 10). Characters get a detail tier that gates the mixer update (Requirement 9). |
 | Floor mount in `interior/Interior.tsx` | `Interior` mounts one `FloorInterior key={floorKey(level, seed, theme)}` at a time. A ride changes `level`, so React unmounts the old floor and mounts the new one, which rebuilds materials, clones characters and compiles programs. `ReadyProbe` calls `interiorStore.markReady(level)` after the Suspense content mounts. A 5 s fallback marks the floor ready anyway. | The Floor_Cache keeps several `FloorInterior` subtrees mounted and hides the inactive ones (Requirement 18). "Ready" is widened inside `markReady`'s caller, so `rideAdvance` keeps its single 2.5 s hold. |
-| Theme store and the outdoor world | `Interior` reads `useTheme()`. Not confirmed whether outdoor `world/*` components subscribe. | Impostor rebake and Static_Shadow_Map re-render subscribe to the Theme store directly, so they are correct whether or not the outdoor world restyles. |
+| Theme store and the outdoor world | (Removed: the Theme store was deleted; seasons now dress the CEO office only, in `interior/seasons/`.) `Interior` reads `useTheme()`. Not confirmed whether outdoor `world/*` components subscribe. | Impostor rebake and Static_Shadow_Map re-render subscribe to the Theme store directly, so they are correct whether or not the outdoor world restyles. |
 | Shadow setup in `OfficeScene.tsx` | One `directionalLight` with `castShadow`, `shadow-mapSize` 4096², an orthographic camera of ±330 m (`SHADOW_EXTENT`), re-rendered every frame. | Replaced by `ShadowSystem` in `world/shadows/` (Requirements 11 to 13). |
 | Perf_Overlay opt-in in the Release_App | `PollySchemeHandler` and `WebSurfaces` load `polly://app/office.html` without a query string. A URL parameter would need native changes. | Release opt-in is a key chord stored in `localStorage` (below). No native change and no bridge message. |
 
@@ -97,11 +97,11 @@ Four groups. Each group owns its files. No two groups edit the same file except 
 | `perf/textureMemory.ts` | Pure: `textureBytes(width, height, format, mips)`. |
 | `perf/PerfOverlay.tsx` | DOM overlay (React, outside the canvas via a portal), refreshes at 4 Hz, Brand_Token colors via `var(--polly-*)`. |
 | `perf/benchmarkPath.ts` | Pure: `samplePath(seed, t)` → player pose and camera pose; segment table. |
-| `perf/BenchmarkRunner.tsx` | Drives `playerControl` and the interior store; collects per-segment stats; Escape stops. |
+| `perf/BenchmarkRunner.ts`, `perf/benchmarkRun.ts` | Drives `playerControl` and the interior store; collects per-segment stats; Escape stops. The run logic is in `benchmarkRun.ts`, with no React or three.js. |
 | `perf/report.ts` | Pure: `buildReport(segments)` → `BenchmarkReport`, JSON serialiser. |
 | `perf/dprController.ts` | Pure Adaptive_DPR decision. |
 | `perf/AdaptiveDpr.tsx` | Applies the decision with `setDpr` from R3F. |
-| `perf/PerfRoot.tsx` | The one component mounted in `OfficeScene.tsx`: mounts the overlay and runner when enabled, and `AdaptiveDpr` always (added in phase 2). |
+| `perf/PerfRoot.tsx`, `perf/PerfProbe.tsx` | Two mounts in `OfficeScene.tsx`. `PerfRoot` (DOM, next to the canvas): the ⌃⌥⌘P chord and the overlay when enabled. `PerfProbe` (inside the canvas): stats sampling and the benchmark tick when enabled, and `AdaptiveDpr` always (added in phase 2). |
 | `perf/__tests__/` | vitest + fast-check. |
 
 ### Group B: `web/src/office/world/` (phase 2; collider files in phase 3)
@@ -113,11 +113,11 @@ Four groups. Each group owns its files. No two groups edit the same file except 
 | `world/cull/registry.ts` | Exported Cull_Unit registry used by world components and `Character.tsx`. |
 | `world/cull/CullSystem.tsx` | One `useFrame` that runs `lodSelect` and writes per-LOD `InstancedMesh.count` and instance order. |
 | `world/cull/ditherMaterial.ts` | `onBeforeCompile` patch adding a screen-door dither by per-instance fade attribute. One program per material, shared by every instance. |
-| `world/impostors/bakeImpostor.ts` | Renders a model into an octahedral 8-view atlas (256² per view) with the current Theme and sun direction. |
-| `world/impostors/ImpostorMesh.tsx` | Instanced camera-facing quads sampling the atlas. |
+| `world/impostors/bakeImpostor.ts` | Renders a model into an octahedral 8-view atlas (256² per view) with the sun direction. |
+| `world/impostors/ImpostorMesh.ts` | Instanced camera-facing quads sampling the atlas. |
 | `world/shadows/cascadeFit.ts` | Pure: fit and texel-snap the cascade; border blend weight. |
 | `world/shadows/ShadowSystem.tsx` | Sun light, Shadow_Cascade (2048², `autoUpdate = false`), Static_Shadow_Map (4096², `autoUpdate = false`), shader chunk that blends the two. |
-| `world/shadows/sceneChange.ts` | Dirty flag: set by Theme store, `interiorStore` exit, sun change, static geometry registration. |
+| `world/shadows/sceneChange.ts` | Dirty flag: set by `interiorStore` exit, sun change, static geometry registration. |
 | `world/colliders.ts` | Existing file. `ensureBuilt` no longer builds on demand after the Loading_State; queries fall back to the box. |
 | `world/bvhBuild.ts` | The existing median-split `build` (leaf size 6), moved into a module with no three.js import so the Worker and main thread share it. |
 | `world/colliderQueue.ts` | Build queue: drains during Loading_State, then in time slices outside rAF (`MessageChannel` tasks with a 4 ms budget, `requestIdleCallback` when present). |
@@ -136,9 +136,9 @@ Four groups. Each group owns its files. No two groups edit the same file except 
 | `characters/Character.tsx` | Existing file. Uses tier to gate `mixer.update`; registers its label with `LabelLayer` instead of `<Html>`; sets per-mesh bounds for culling. |
 | `characters/labelVisibility.ts` | Pure: shown/hidden and fade alpha. |
 | `characters/LabelLayer.tsx` | One DOM container, one `div` per label, one `useFrame` writer. |
-| `characters/BlobShadows.tsx` | One InstancedMesh of soft discs, crossfaded with real shadows. |
-| `characters/preload.ts` | Loading_State preloading of every Benchmark_Path model in the current Theme. |
-| `web/public/basis/`, `web/public/meshopt/` | Bundled transcoder and decoder files (copied from `three/examples/jsm/libs`). |
+| `world/shadows/BlobShadows.tsx` | One InstancedMesh of soft discs. Characters register through `registerBlob`. |
+| `characters/preload.tsx` | `<CharacterPreload />`: Loading_State preloading of every Benchmark_Path model. |
+| `web/public/basis/` | Bundled BasisU transcoder (copied from `three/examples/jsm/libs`). The meshopt decoder is the three.js ES module, bundled by Vite. |
 
 ### Group D: `web/src/office/interior/` + `explore/` + native Swift (phase 4, plus floor caching from phase 3)
 
@@ -146,7 +146,7 @@ Four groups. Each group owns its files. No two groups edit the same file except 
 | --- | --- |
 | `interior/floorCache.ts` | Pure LRU with pinned Current_Floor and Lobby, limit from Texture_Memory_Estimate. |
 | `interior/Interior.tsx` | Existing file. Renders all cached floors; inactive ones `visible={false}`. |
-| `interior/themeStore.ts` | Existing file. Gains a `beforeThemeSwitch` hook that the setter awaits; Theme values and rules unchanged. |
+| `interior/themeStore.ts` | (Removed: the Theme store was deleted; seasons now dress the CEO office only, in `interior/seasons/`.) Existing file. Gains a `beforeThemeSwitch` hook that the setter awaits; Theme values and rules unchanged. |
 | `interior/destinationReady.ts` | Pure: combines mounted, warmed, textures uploaded, colliders built. |
 | `interior/footprint.ts` | Pure: rotated Collision_Footprint from Visual_Bounds. |
 | `interior/doorEase.ts` | Pure: door offset over time. |
@@ -156,7 +156,7 @@ Four groups. Each group owns its files. No two groups edit the same file except 
 | `explore/slide.ts` | Pure: slide against circles, segments and rotated boxes. |
 | `explore/movement.ts` | Existing file. `stepPlayer` calls `slide` with substeps. |
 | `explore/occlusionEase.ts` | Pure: camera distance easing. |
-| `explore/followCamera.ts` | Existing file. Uses `occlusionEase` and the occluder filter. |
+| `explore/followCamera.ts` | Existing file. `clearSpan` returns the ease target and the near-plane limit. `explore/Explorer.tsx` applies `stepOcclusion`. |
 | `explore/mouseFilter.ts` | Pure: warp-aware delta filter and smoothing. |
 | `explore/input.ts` | Existing file. Feeds `mouseFilter`. |
 | `apps/macos/Polly/Features/Office/MouseRecenter.swift` | Warp without the local event suppression interval. |
@@ -166,7 +166,7 @@ Four groups. Each group owns its files. No two groups edit the same file except 
 
 `OfficeScene.tsx` is the only file that more than one group needs. The rule:
 
-1. **Each group mounts its own component.** Group A adds `<PerfRoot />` (overlay, benchmark, Adaptive_DPR). Group B adds `<CullSystem />` and replaces the inline `directionalLight` with `<ShadowSystem />`. Group C adds `<LabelLayer />` and `<BlobShadows />`, and calls `configureLoaders()` from `characters/loaders.ts` once at module load.
+1. **Each group mounts its own component.** Group A adds `<PerfRoot />` (overlay, benchmark, Adaptive_DPR). Group B adds `<CullSystem />` and replaces the inline `directionalLight` with `<ShadowSystem />`. Group C adds `<LabelLayer />` and `<CharacterPreload />`, and calls `configureLoaders(gl)` from `characters/loaders.ts` in the Canvas `onCreated`. `<BlobShadows />` comes from `world/shadows/`.
 2. **OfficeScene edits are one-line mounts or one-line removals**, plus the removal of the old shadow block, which Group B owns. No logic goes into `OfficeScene.tsx`.
 3. **One designated task per phase** ("Mount phase N components in OfficeScene") does the edit, after the group's components exist. No other task touches the file.
 4. Cross-group calls go through a module's exported functions, never by editing the other group's files. Example: `Character.tsx` (Group C) registers with `CullSystem` through `world/cull/registry.ts`, which Group B exports. `BenchmarkRunner` (Group A) drives the player only through the existing `playerControl` and `interiorStore` APIs.
@@ -265,7 +265,7 @@ export function selectAll(
 - `CullSystem` compacts visible instances per LOD into the InstancedMesh's instance buffer and sets `count`. The InstancedMesh keeps `frustumCulled = false` because culling is done per unit (Requirement 6.1, 6.2).
 - **Shadow casters (Requirement 6.3):** `CullSystem` runs a second `sphereInFrustum` test against the Shadow_Cascade's light-space box (as six planes). Units in the cascade but outside the camera frustum go into a separate "shadow-only" instanced mesh at LOD1 on a layer that only the cascade camera renders.
 - **Chunking:** small instances (bushes, grass clumps) are grouped into 16 m chunks, each one Cull_Unit with the chunk's bounding sphere. Trees and city detail are one unit per instance.
-- **Impostors (Requirement 7.5, 7.6):** `bakeImpostor` renders each Vegetation and city model into an 8-view octahedral atlas with the live sun direction and current Theme materials. Bakes run during the Loading_State and again, sliced one model per frame, after a Theme_Switch. The old atlas stays in use until the new one is ready, then swaps in one frame.
+- **Impostors (Requirement 7.5, 7.6):** `bakeImpostor` renders each Vegetation and city model into an 8-view octahedral atlas with the live sun direction and the model's materials. Bakes run during the Loading_State. (Removed: the Theme store was deleted; seasons now dress the CEO office only, in `interior/seasons/`.) Bakes ran again, sliced one model per frame, after a Theme_Switch. The old atlas stayed in use until the new one was ready, then swapped in one frame.
 - **Indoors (Requirement 8):** while Interior_Active, the existing `detailCull` distance gate runs first, then `selectAll`. Outdoor objects beyond 25 m are LOD1 or LOD2 by the same rules (8.2, 8.3). The Floor_Cache hides every floor other than the Current_Floor with `visible = false`, so only the Current_Floor and the Lift cabin issue draw calls (8.1). Composition through windows is unchanged because the selection rules are the same as outdoors (8.4).
 
 ### Shadow_System (Requirements 11, 12, 13)
@@ -290,7 +290,7 @@ export function cascadeNeedsRender(prev: CascadeFit | null, next: CascadeFit, dy
 - **Static map (12):** a 4096² map with the existing ±330 m orthographic camera renders terrain, buildings and Vegetation at LOD1 on layer `SHADOW_STATIC`. `shadow.autoUpdate = false`; the map renders once when the Loading_State ends and within 2 frames of a Scene_Change (`sceneChange.ts` sets `needsUpdate` and the next frame renders it). While Interior_Active is true the flag is held and no render happens (8.5); `interiorStore` exit is itself a Scene_Change.
 - **Blend (11.6, 11.7):** a patched `lights_fragment` chunk samples the cascade where `cascadeBlend > 0` and the static map elsewhere, blending over a 2.5 m border band.
 - **Fallback (11.8):** if the measured cascade render cost breaks the Frame_Budget at 0.08 m texels, the design switches to three cascades (three.js `CSM` addon). The reason is then recorded in this document under "Decisions recorded during implementation".
-- **Blob shadows (13):** `BlobShadows` draws one InstancedMesh of quads with a radial alpha falloff. Color is `brand`-free neutral black at 0.35 alpha, which reads on both Themes' ground (13.4). Each character's blob opacity is `1 - cascadeBlend` and its real `castShadow` contribution is faded by the inverse over 0.4 s (13.2). Height comes from `groundHeight(x, z)` (outdoors) or the floor Y (indoors) plus 0.01 m (13.3).
+- **Blob shadows (13):** `BlobShadows` draws one InstancedMesh of quads with a radial alpha falloff. Color is `brand`-free neutral black at 0.35 alpha (13.4). Each character's blob opacity is `1 - cascadeBlend`, eased over 0.4 s (13.2). (Not built) Its real `castShadow` contribution is faded by the inverse over 0.4 s. Height comes from `surfaceHeight(x, z)` (outdoors) or the character's feet (indoors) plus 0.01 m (13.3).
 
 ### Character detail tiers (Requirement 9)
 
@@ -323,13 +323,13 @@ export function wantLabel(distance: number, inFrustum: boolean, labelDistance: n
 
 `pnpm assets` runs `node scripts/assets/optimize.mjs`.
 
-1. Check `toktx --version`. Required: **KTX-Software 4.3.0 or newer**. If missing or older, print `toktx >= 4.3.0 required. Install: brew install ktx-software` and exit 1 (15.3).
+1. Check `toktx --version`. Required: **KTX-Software 4.3.0 or newer**. If missing or older, print `toktx >= 4.3.0 required. Install: brew install ktx-software (or set TOKTX, see scripts/assets/README.md)` and exit 1 (15.3). `$TOKTX` overrides the binary on `PATH`.
 2. For each entry in `manifest.json`, read the Source_Asset from `web/public/models/` with `@gltf-transform/core` `NodeIO` (no network IO is registered, 15.12).
 3. `dedup`, `prune`, `weld`, then textures: resize by role per manifest (2048² only when `hero: true`, 15.5), then `toktx` per texture:
    - Color (base color, emissive): `--encode etc1s --clevel 4 --qlevel 192 --genmipmap --assign_oetf srgb`. Hero color: `--encode uastc --uastc_quality 2 --zcmp 19 --genmipmap`.
-   - Normal and data (normal, metallic-roughness, occlusion): `--encode uastc --uastc_quality 2 --uastc_rdo_l 1 --zcmp 19 --genmipmap --assign_oetf linear --normal_mode` (normal only) (15.4, 15.6).
+   - Normal and data (normal, metallic-roughness, occlusion): `--encode uastc --uastc_quality 2 --uastc_rdo_l 1 --zcmp 19 --genmipmap --assign_oetf linear`. Hero normal: the same without RDO. No `--normal_mode` (15.4, 15.6). The per-role settings live in `web/scripts/assets/encoders.mjs`.
 4. LOD1: `@gltf-transform/functions` `simplify` with `meshoptimizer`'s `MeshoptSimplifier`, ratio 0.25, error 0.01, stored as a second mesh with the `MSFT_lod` extension (15.8). Skinned character meshes keep LOD0 only; their LOD is the texture mip bias above.
-5. LOD2 Impostor for `kind: vegetation | city`: the pipeline writes the impostor's mesh (one quad) and atlas metadata only. The atlas is baked at runtime (see Impostors) because it depends on Theme and sun direction (7.5).
+5. LOD2 Impostor for `kind: vegetation | city`: the pipeline writes the impostor's mesh (one quad) and atlas metadata only. The atlas is baked at runtime (see Impostors) because it depends on the sun direction (7.5).
 6. `meshopt` compression with `EXT_meshopt_compression`, level `medium` (15.7).
 7. Write to `web/public/models-opt/` with the same relative paths. Source files are never opened for writing (15.10).
 8. Determinism (15.9): fixed texture order, no timestamps in output (`asset.generator` set to a constant), `toktx` called with `--threads 1`, and sorted JSON keys.
@@ -354,16 +354,16 @@ export function extendGltf(loader: GLTFLoader): void;      // passed to useGLTF(
 export async function warmup(gl: WebGLRenderer, scene: Scene, camera: Camera, roots: Object3D[], opts: { sliceMs: number }): Promise<void>;
 ```
 
-- During the Loading_State, `preload.ts` calls `useGLTF.preload` for every Benchmark_Path model in the current Theme, then mounts them hidden under one group and runs `warmup` (`gl.compileAsync(root, camera, scene)` with `KHR_parallel_shader_compile`, then `gl.initTexture(tex)` for each texture) (17.1).
+- During the Loading_State, `preload.tsx` loads every Benchmark_Path model through `AssetGLTFLoader`, then mounts them hidden under one group and runs `warmup` (`gl.compileAsync(root, camera, scene)` with `KHR_parallel_shader_compile`, then `gl.initTexture(tex)` for each texture) (17.1).
 - After the Loading_State, `warmup` processes textures in slices of at most `sliceMs = 4` ms per frame (17.4).
-- Theme_Switch: the Theme store's setter awaits a `beforeThemeSwitch` hook. Group C registers a hook that builds the new Theme's materials off-screen and warms them; the store then commits, so the first frame of the new Theme has its programs (17.3).
+- (Removed: the Theme store was deleted; seasons now dress the CEO office only, in `interior/seasons/`.) Theme_Switch: the Theme store's setter awaits a `beforeThemeSwitch` hook. Group C registers a hook that builds the new Theme's materials off-screen and warms them; the store then commits, so the first frame of the new Theme has its programs (17.3).
 - The Loading_State gains at most the warmup time; the target of 1.5 s extra is checked by the benchmark (17.5).
 
 ### Floor_Cache and destination warm-up (Requirement 18)
 
 ```typescript
 // interior/floorCache.ts
-export type FloorKey = string;           // floorKey(level, seed, theme)
+export type FloorKey = string;           // floorKey(level, seed)
 export type CacheState = { order: FloorKey[]; bytes: Record<FloorKey, number> };
 export function touch(s: CacheState, key: FloorKey, bytes: number): CacheState;
 export function evict(s: CacheState, budgetBytes: number, pinned: ReadonlySet<FloorKey>): { state: CacheState; released: FloorKey[] };
@@ -373,9 +373,9 @@ export type ReadyParts = { mounted: boolean; compiled: boolean; texturesUploaded
 export function isDestinationReady(p: ReadyParts): boolean;  // all four
 ```
 
-- `Interior` renders every key in the cache as a `FloorInterior` with `visible={key === current}`. Leaving a floor keeps its subtree, so geometry, materials, agents and colliders stay (18.1, 18.2). Colliders of hidden floors are disabled by a flag on their entries rather than removed.
-- Budget: 256 MB of floor Texture_Memory_Estimate, which is about 4 office floors. The Current_Floor and the Lobby are pinned (18.6).
-- When a Floor_Entry is selected, `interiorStore` sets `pendingLevel` in the same call; `Interior` mounts the destination key at once (hidden), and the floor runs `warmup` on itself and enqueues its colliders at high priority (18.3).
+- `Interior` renders every key in the cache as a `FloorInterior` with `shown={k === current}`. Leaving a floor keeps its subtree, so geometry, materials and agents stay (18.1, 18.2). Interior floors register no BVH colliders; their collision is layout data. Outdoors the cache holds only the lobby (and a pending floor).
+- Budget: 256 MB of floor Texture_Memory_Estimate, which is about 4 office floors. The Current_Floor, the Lobby and the Ride's destination are pinned (18.6).
+- When a Floor_Entry is selected, `interiorStore` sets `pending` in the same call; `Interior` mounts the destination key at once (hidden), and the floor runs `warmupFloor` (`interior/floorWarmup.ts`, the shared `warmup()`) on itself (18.3).
 - `ReadyProbe` reports `mounted`; `warmup` resolution reports `compiled` and `texturesUploaded`; `colliderQueue` reports `collidersBuilt` for the floor's colliders. `interiorStore.markReady(level)` is called only when `isDestinationReady` is true. The existing 5 s fallback stays, so a ride never hangs (18.5).
 
 ### Collider builds off the hot path (Requirement 19)
@@ -388,7 +388,7 @@ export function startBackground(): void;           // after Loading_State
 export function isBuilt(mesh: Mesh): boolean;
 ```
 
-- `addCollider` enqueues instead of leaving the build to the first query. During the Loading_State `drainSync` builds everything queued. Afterwards, `startBackground` builds in `MessageChannel` tasks with a 4 ms budget per task, which run outside rAF callbacks (19.1, 19.2). Large meshes (over 20,000 triangles) are sent to a Worker running the same `build` function on a transferred `Float32Array`.
+- `addCollider` enqueues instead of leaving the build to the first query. Background draining is on from the start: the queue builds in `MessageChannel` tasks with a 4 ms budget per task, which run outside rAF callbacks (19.1, 19.2). Large meshes (over 20,000 triangles) are sent to a Worker running the same `build` function on a transferred `Float32Array`.
 - `ensureBuilt` no longer builds after the Loading_State. A query that meets an unbuilt collider tests the collider's world box (ray-AABB for rays, box-circle for body collision) (19.3).
 - The Worker and the main thread import the same `build` function from a module with no three.js dependency (`world/bvhBuild.ts`), so results are identical (19.4).
 
@@ -496,7 +496,7 @@ export type SegmentReport = {
   programsAtStart: number; programsAtEnd: number;
 };
 export type BenchmarkReport = {
-  version: 1; seed: number; theme: "default" | "halloween";
+  version: 1; seed: number; // theme field removed with the Theme store
   window: { width: number; height: number; dpr: number };
   displayRate: number; frameBudget: number; surface: "release" | "dev" | "browser";
   segments: SegmentReport[];
@@ -743,7 +743,7 @@ Outdoors every viewpoint is within Requirement 5.3 (≤ 1.5M triangles, ≤ 150 
 
 **Crossfade and hysteresis.** The drawn blend depends on distance only: inside the band [start, start + 2 m] both levels draw with complementary 4×4 Bayer dither codes (`ditherCode`), so nothing pops even when the held level flips. The held level, with 1 m hysteresis around the band's centre, drives the discrete choices: which mesh casts into the cascade (LOD0 or LOD1, no dither in shadow maps). The LOD0 band starts at 25 m, so everything nearer is pure LOD0 (7.1).
 
-**Impostors.** Hemi-octahedral, 8×8 views per model. Atlases: albedo 1024² sRGB, and a 512² atlas packing an octahedral normal, a visibility term and coverage. Lighting happens in the shader with the live sun and sky, so instances of any yaw are lit from the right side. Visibility is a shadow test against a depth map of the model seen from straight above; it does not depend on yaw and gives the canopy the dark interior the real model gets from its own shadows. The sun and sky factors (0.85 and 1.0) were calibrated against LOD1 at the same distance. The alpha test is stochastic, so sparse canopies stay see-through after mip averaging. Nine tree models use about 60 MB with mipmaps. Bakes run one row of views per frame. The first bake happens when the trees load, and after a Theme_Switch every model rebakes over about 150 frames with no frame above 28 ms in headless Chrome. Until a model's atlas exists it draws LOD1 at any distance.
+**Impostors.** Hemi-octahedral, 8×8 views per model. Atlases: albedo 1024² sRGB, and a 512² atlas packing an octahedral normal, a visibility term and coverage. Lighting happens in the shader with the live sun and sky, so instances of any yaw are lit from the right side. Visibility is a shadow test against a depth map of the model seen from straight above; it does not depend on yaw and gives the canopy the dark interior the real model gets from its own shadows. The sun and sky factors (0.85 and 1.0) were calibrated against LOD1 at the same distance. The alpha test is stochastic, so sparse canopies stay see-through after mip averaging. Nine tree models use about 60 MB with mipmaps. Bakes run one row of views per frame. The first bake happens when the trees load. (Removed: the Theme_Switch rebake; there is no Theme store.) After a Theme_Switch every model rebaked over about 150 frames with no frame above 28 ms in headless Chrome. Until a model's atlas exists it draws LOD1 at any distance.
 
 **Where culling runs.** `CullSystem` runs in `scene.onBeforeRender` (`world/renderHooks.ts`), not in `useFrame`: it sees this frame's camera after every camera mover ran, and before three.js culls objects and draws shadow maps. A tree entering the view at a turn is never a frame late. Renders by other cameras get every instance at its farthest level (`setFullView`). The towers' reflection probes are such renders: they used to draw 6 × 29M triangles in each probe frame at startup; they now draw impostors.
 
@@ -754,9 +754,9 @@ Outdoors every viewpoint is within Requirement 5.3 (≤ 1.5M triangles, ≤ 150 
 
 The patch applies only when exactly two directional lights cast shadows. Any other count falls back to stock three.js. When the camera is more than 140 m from its focus (the world-view orbit), the cascade parks after one empty render, and the static map shades everything.
 
-**Cascade skip rule (11.5) depends on characters.** The cascade skips a render when its texel-snapped fit is unchanged and no Dynamic_Caster reported movement through `markDynamicCasterMoved()`. Until the first such call it re-renders every frame, because characters animate and nothing reports them yet. Group C's Character wiring turns the rule on.
+**Cascade skip rule (11.5) depends on characters.** The cascade skips a render when its texel-snapped fit is unchanged and no Dynamic_Caster reported movement through `markDynamicCasterMoved()`. Until the first such call it re-renders every frame. Characters do not call it. The helicopter (`heli/Helicopter.tsx`) calls it while it is not parked.
 
-**Static map (12).** It renders once at start, then on each Scene_Change: Theme_Switch, cull model registered or removed, ShadowSystem mount (sun direction), and leaving the HQ. Several changes in one frame coalesce into one render, and nothing renders inside the HQ. Casters opt in with layer `SHADOW_STATIC`: the towers, plus every Vegetation instance at LOD1. Same ±330 m area as before (12.4).
+**Static map (12).** It renders once at start, then on each Scene_Change: cull model registered or removed, ShadowSystem mount (sun direction), and leaving the HQ. Several changes in one frame coalesce into one render, and nothing renders inside the HQ. Casters opt in with layer `SHADOW_STATIC`: the towers, plus every Vegetation instance at LOD1. Same ±330 m area as before (12.4).
 
 **Buildings.** Each lot's glass, solid and lights meshes were already culled per mesh by three.js, so each mesh is its own Cull_Unit (6.1). They get no LOD: towers are under 1 % of the triangles. They now cast into both maps.
 
@@ -803,7 +803,7 @@ The walk-in peak of 192 calls is at the doorway, where the outdoor scene and the
 
 ### Collision, sliding and camera (Requirements 20 to 23, tasks 20 to 22), 2026-11-15
 
-- **One adapter for interior collision**, `explore/interiorObstacles.ts`. It reads `layoutFor(level, seed).walkable.blockers` and treats each blocker as an oriented box at its own rect, with no margin grow. A future `angle` field (radians, three.js `rotation.y` about the rect's centre, `rect` being the unturned extent) is honoured. Walls are the outline of (wall octagon ∪ walkable extensions) as segments, so the lobby doorway and corridor are exact. Body_Radius is 0.3 m (`explore/constants.ts` `BODY_RADIUS`), replacing the old 0.4 m `BODY_MARGIN` grow for the player only. `interior/` still uses `BODY_MARGIN` for walkability, nav and `nearestWalkable`.
+- **One adapter for interior collision**, `explore/interiorObstacles.ts`. It reads `layoutFor(level, seed).walkable.blockers` and treats each blocker as an oriented box at its own rect, with no margin grow. A future `angle` field (radians, three.js `rotation.y` about the rect's centre, `rect` being the unturned extent) is honoured. Walls are the outline of (wall octagon ∪ walkable extensions) as segments, so the lobby doorway and corridor are exact. Body_Radius is 0.3 m (`explore/constants.ts` `BODY_RADIUS`), replacing the old 0.4 m `BODY_MARGIN` grow for the player only. `interior/dimensions.ts` keeps `BODY_MARGIN` as a deprecated alias equal to `BODY_RADIUS` (0.3 m).
 - **Outdoor obstacles**, `explore/outdoorObstacles.ts`. Tower ground-floor outlines come from the lot data: boxes, circles for round towers, and the chamfered octagon for `hq` and `chamfer` towers. Before this, their square footprints blocked the cut corners invisibly. Everything else (walls, columns, pilasters, planters, benches) is found by a 32-ray fan at knee and chest height against the collider BVH. Runs of hits on one flat surface merge into a single segment, so a flat wall has no vertices along it. `realWorld.isWalkable` is now water only (`onLand`); towers are slide obstacles instead of a 0.4 m-grown walkability test.
 - **`slideStep` solver.** Substeps of at most `radius / 2`. In each substep, touching contacts (and any contact the move would end inside) become linear bounds `m · n >= -gap`, solved exactly for one or two active bounds: one bound slides, two meet at the concave corner point. A push-out pass then catches the second-order part of curved contacts, and a substep that does not settle is cancelled. All obstacles are convex, so the bounds never let the body end inside one. The first version (push-out only) hopped between two near-corner spots at about 5 mm per frame, and bounding contacts that were still ahead made flat probed walls 5% slow at chain vertices. Both are fixed and covered by Property 18.
 - **Movement feedback.** `PlayerState.moved` (the distance actually covered per second) drives the walk/run clip, the playback rate and the camera recentre. `speed` keeps the speed asked for while sliding, so a slide along a wall runs at speed × sin θ. Before, the speed was clamped to the blocked speed whenever under 60% got through, which made oblique pushes nearly stop. Head-on pushes (under 10% gets through) still bring the legs to rest.
@@ -849,7 +849,7 @@ The walk-in peak of 192 calls is at the doorway, where the outdoor scene and the
 - **Floor warm-up** now calls the shared `warmup()` (compileAsync, then texture uploads sliced at 4 ms per frame and registered with the perf overlay), showing the hidden floor only for the synchronous start of the call. `collidersBuiltFor` stays `true`: interior floors register no BVH colliders.
 - **Blob shadows:** every `Character` registers a blob (radius 0.45 m) whose position is its outer group's world position. A blob is skipped while the character isn't drawn. The detail tier also treats a character on a hidden cached floor as off-screen, so those characters neither animate nor cast a blob.
 - **Interior models** (`FurnitureKit`, `Decor`) load through `AssetGLTFLoader` with `optimizedUrl`, so furniture uses the KTX2/meshopt files when the index lists them and the source otherwise. Trees stay on the plain `GLTFLoader`: their textures are separate image files the pipeline doesn't touch, so the optimized tree GLBs would only save download size, not VRAM. The runtime LOD from Group B is already in place.
-- **Theme-switch warm-up** is registered once, by `InteriorRuntime`. The character preload's copy was dropped, since both registered the same `prewarmInterior`.
+- (Removed: the Theme store was deleted; seasons now dress the CEO office only, in `interior/seasons/`.) **Theme-switch warm-up** is registered once, by `InteriorRuntime`. The character preload's copy was dropped, since both registered the same `prewarmInterior`.
 - **Manifest:** entries added for the seven CEO-suite models from the interior redesign (books, bust, guest_chair, lounge_mid, plant_pot, sofa_leather, vase_brass). Until the next `pnpm build` with toktx, they load from source.
 
 
@@ -911,3 +911,22 @@ It reuses the existing surface textures (CC0 oak and walnut veneer, marble). Eac
 
 **Trade-off.** Within about 27 m of the doors the outdoor view exceeds the 150-call, 1.5M-triangle outdoor target of Requirement 5.3 (the lobby's 87 calls, mostly instanced furniture). That is still less than standing in the lobby (about 100 calls and 2.8M triangles), which the budget already accepts, and the view costs it only while the lobby is in view.
 
+## Changed from plan (synced 2026-12-01, from code at c85d54e)
+
+- Theme store, Theme_Switch warm-up, impostor rebake on Theme_Switch, the Theme trigger of the static map and the report's `theme` field -> removed with the Theme store; seasons dress the CEO office only. Proof: `interior/themeStore.ts` and `interior/themes.ts` absent at HEAD, `web/src/office/interior/seasons/season.ts`, `web/src/office/world/impostors/impostorBaker.ts`, `web/src/office/perf/report.ts`.
+- Floor keys `floorKey(level, seed, theme)` -> `floorKey(level, seed)`. Proof: `web/src/office/interior/floorKey.ts`.
+- One `PerfRoot` mount -> `PerfRoot` (DOM) plus `PerfProbe` (in canvas), which mounts `AdaptiveDpr`. Proof: `web/src/office/perf/PerfRoot.tsx`, `web/src/office/perf/PerfProbe.tsx`, `web/src/office/OfficeScene.tsx`.
+- `perf/BenchmarkRunner.tsx` -> `perf/BenchmarkRunner.ts` with the run logic in `perf/benchmarkRun.ts`. Proof: those files.
+- Adaptive_DPR thresholds "above budget" and "below 75% of budget" -> above 1.2 x budget and at or below 1.1 x budget, with a 30 s to 5 min back-off ceiling. Proof: `web/src/office/perf/dprController.ts`.
+- `CullSystem` in one `useFrame` -> a `scene.onBeforeRender` render hook. Proof: `web/src/office/world/cull/CullSystem.tsx`, `web/src/office/world/renderHooks.ts`.
+- `world/impostors/ImpostorMesh.tsx` -> `ImpostorMesh.ts`. Proof: that file.
+- Patched `lights_fragment` -> `lights_fragment_begin` in `shadowChunks.ts`, with two directional lights. Proof: `web/src/office/world/shadows/shadowChunks.ts`, `web/src/office/world/shadows/ShadowSystem.tsx`.
+- `characters/BlobShadows.tsx` -> `world/shadows/BlobShadows.tsx`; ground from `surfaceHeight` or the feet; characters register a 0.45 m blob. The inverse fade of the real shadow and the characters' dynamic-caster report are not built; only the helicopter calls `markDynamicCasterMoved`. Proof: `web/src/office/world/shadows/BlobShadows.tsx`, `web/src/office/characters/Character.tsx`, `web/src/office/heli/Helicopter.tsx`.
+- `characters/preload.ts` with `useGLTF.preload` -> `characters/preload.tsx` (`<CharacterPreload />`) loading through `AssetGLTFLoader`. Proof: `web/src/office/characters/preload.tsx`.
+- `web/public/meshopt/` -> meshopt decoder bundled by Vite; only `web/public/basis/` is copied. Proof: `web/src/office/characters/loaders.ts`.
+- Normal maps with `--normal_mode` -> no `--normal_mode`; hero normals without RDO; settings per role in `encoders.mjs`; toktx can come from `$TOKTX`. Proof: `web/scripts/assets/encoders.mjs`, `web/scripts/assets/toktx.mjs`.
+- `configureLoaders()` at module load and `drainSync()` / `startBackground()` hooks -> `configureLoaders(gl)` in the Canvas `onCreated`; the collider queue drains in background tasks from the start and no caller runs `drainSync`. Proof: `web/src/office/OfficeScene.tsx`, `web/src/office/world/colliderQueue.ts`.
+- Floor_Cache `visible={key === current}`, `pendingLevel`, colliders disabled by flag, cache cleared by `InteriorBoundary` -> `shown={k === current}`, `pending`, no interior BVH colliders (`collidersBuiltFor` is true), destination pinned, outdoors only the lobby (and a pending floor) stays. Proof: `web/src/office/interior/Interior.tsx`, `web/src/office/interior/interiorStore.ts`, `web/src/office/interior/floorCache.ts`, `web/src/office/interior/floorWarmup.ts`.
+- Occlusion easing in `explore/followCamera.ts` -> applied in `explore/Explorer.tsx` with `clearSpan` from `followCamera.ts`. Proof: `web/src/office/explore/Explorer.tsx`.
+- Lift doors from `doorOffset` -> from `easedDoor`, a smootherstep of the door's linear progress. Proof: `web/src/office/interior/Lift.tsx`, `web/src/office/interior/doorEase.ts`.
+- `interior/` using the old `BODY_MARGIN` -> `BODY_MARGIN` is a deprecated alias equal to `BODY_RADIUS` (0.3 m). Proof: `web/src/office/interior/dimensions.ts`.

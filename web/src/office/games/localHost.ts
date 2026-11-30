@@ -1,7 +1,9 @@
 // The Game Room's host inside the page, for a solo office (spec game-room-play, part B): chess
 // against one of my agents, and darts and bowling on my own, with the same shared rules and the
 // same message shapes as the office room (server/src/games.ts), so the games never ask where their
-// moves go. Draw & guess needs friends, so its messages go nowhere here.
+// moves go. Draw & guess runs here too, alone: walking into the drawing corner opens its lobby
+// (`setCorner`), and I draw every round against the clock (for a demo; with friends it is a
+// shared office's game).
 //
 // Nothing is stored: a reload starts the tables over. One timer, only while a clock runs or a
 // notice shows.
@@ -10,8 +12,8 @@
 // own (`padInput`), views carry `pads: [me]` while one is connected, and the pad's view and my
 // station's events go out through `sink`.
 
-import { bowling, chess, darts, padViewFor, padWantsEvent, type PadStation } from "../../shared/net/games";
-import { type GameBoard, type GameClientMessage, type GameEvent, type GameServerMessage, type PadView, type Seat, type Station, type StationView } from "../../shared/net";
+import { bowling, chess, darts, draw, padViewFor, padWantsEvent, type PadStation } from "../../shared/net/games";
+import { type GameBoard, type GameClientMessage, type GameEvent, type GameServerMessage, type PadView, padStrokesFit, type Seat, type Station, type StationView, type Stroke } from "../../shared/net";
 
 /** Where the pad's view and events go (the solo relay), if anywhere. */
 export type PadSink = { view(v: PadView): void; event(st: "darts" | "bowling" | "draw", ev: GameEvent): void };
@@ -32,6 +34,12 @@ const isSolo = (st: Station): st is SoloStation => st === "darts" || st === "bow
 const newSeed = (): number => Math.floor(Math.random() * 0x7fffffff);
 const day = (now: number) => new Date(now).toISOString().slice(0, 10);
 
+/** Draw & guess, alone. */
+type DrawLive = { phase: StationView["phase"]; seats: Seat[]; state: draw.State | null };
+const blankDraw = (): DrawLive => ({ phase: "idle", seats: [], state: null });
+/** The drawing so far sent to a pad that comes mid-round fits one relay frame (16 KB). */
+const RELAY_STROKES_CHARS = 14_000;
+
 export class LocalHost {
   private stations = new Map<ChessStation, Live>([
     ["chess1", blank()],
@@ -41,6 +49,10 @@ export class LocalHost {
     ["darts", blankSolo()],
     ["bowling", blankSolo()],
   ]);
+  private drawing: DrawLive = blankDraw();
+  private corner = false;
+  /** The drawing so far this round, for a pad that comes mid-round. */
+  private strokes: Stroke[] = [];
   private wins = new Map<string, number>();
   private best: GameBoard["bests"]["chessWins"] = null;
   private bowlingHigh: GameBoard["bests"]["bowlingHigh"] = null;
@@ -63,6 +75,10 @@ export class LocalHost {
     if (msg.t === "g-pad-code") return false;
     if (isSolo(msg.st)) {
       this.handleSolo(msg.st, msg);
+      return true;
+    }
+    if (msg.st === "draw") {
+      this.handleDraw(msg);
       return true;
     }
     if (msg.t === "g-aim" || !isChess(msg.st)) return false;
@@ -94,7 +110,10 @@ export class LocalHost {
     this.pad = on;
     for (const st of this.stations.keys()) this.deliver({ t: "g-view", v: this.view(st) });
     for (const st of this.solo.keys()) this.deliver({ t: "g-view", v: this.soloView(st) });
+    this.deliver({ t: "g-view", v: this.drawView() });
     this.padRefresh(true);
+    // A pad that comes mid-round gets the drawing so far.
+    if (on && this.sink && this.drawing.phase === "playing" && this.strokes.length) this.sink.event("draw", { k: "strokes-all", s: padStrokesFit(this.strokes, RELAY_STROKES_CHARS) } as unknown as GameEvent);
   }
 
   get padConnected(): boolean {
@@ -123,7 +142,8 @@ export class LocalHost {
   }
 
   private padView(): PadView {
-    const get = (st: Station): PadStation | undefined => (isChess(st) ? this.stations.get(st) : isSolo(st) ? this.solo.get(st) : undefined);
+    const get = (st: Station): PadStation | undefined =>
+      isChess(st) ? this.stations.get(st) : isSolo(st) ? this.solo.get(st) : st === "draw" ? { ...this.drawing, opts: {} } : undefined;
     return padViewFor(this.self().id, get, true);
   }
 
@@ -138,7 +158,7 @@ export class LocalHost {
   }
 
   private padEvent(st: Station, ev: GameEvent): void {
-    if (!this.sink || (st !== "darts" && st !== "bowling") || !padWantsEvent(st, ev, this.self().id)) return;
+    if (!this.sink || (st !== "darts" && st !== "bowling" && st !== "draw") || !padWantsEvent(st, ev, this.self().id)) return;
     this.sink.event(st, ev);
   }
 
@@ -152,6 +172,7 @@ export class LocalHost {
   replay(): void {
     for (const st of this.stations.keys()) this.deliver({ t: "g-view", v: this.view(st) });
     for (const st of this.solo.keys()) this.deliver({ t: "g-view", v: this.soloView(st) });
+    this.deliver({ t: "g-view", v: this.drawView() });
     this.deliver({ t: "g-board", b: this.board() });
   }
 
@@ -175,7 +196,103 @@ export class LocalHost {
       .filter(([, l]) => l.phase === "playing")
       .map(([st, l]) => ({ st: st as Station, line: `Chess: ${l.seats[0]?.name ?? "?"} vs ${l.seats[1]?.name ?? "?"}` }));
     for (const [st, l] of this.solo) if (l.phase === "playing") now.push({ st, line: `${st === "darts" ? "Darts" : "Bowling"}: ${l.seats[0]?.name ?? "?"}` });
+    if (this.drawing.phase === "playing") now.push({ st: "draw", line: `Draw & guess: ${this.drawing.seats[0]?.name ?? "?"}` });
     return { day: day(this.now()), now, bests: { chessWins: this.best, bowlingHigh: this.bowlingHigh, dartsCheckout: this.dartsCheckout, drawTop: null } };
+  }
+
+  // --- draw & guess, alone --------------------------------------------------------------------------
+
+  /** For tests: the draw station as held. */
+  drawStation(): DrawLive {
+    return this.drawing;
+  }
+
+  /** I walked into the drawing corner or out of it: the lobby opens and closes; walking out ends a game. */
+  setCorner(on: boolean): void {
+    if (this.corner === on) return;
+    this.corner = on;
+    const me = this.self();
+    const d = this.drawing;
+    if (on && (d.phase === "idle" || d.phase === "over")) this.drawing = { ...blankDraw(), phase: "lobby", seats: [{ kind: "person", id: me.id, name: me.name }] };
+    else if (!on && d.phase === "playing" && d.state) {
+      const r = draw.removePlayer(d.state, me.id, this.now());
+      this.drawing = { ...d, state: r.s, phase: "over" };
+      this.drawEmit(r.events);
+      this.drawing = blankDraw();
+    } else if (!on) this.drawing = blankDraw();
+    else return;
+    this.drawChanged();
+  }
+
+  private drawView(): StationView {
+    const d = this.drawing;
+    return { st: "draw", phase: d.phase, seats: d.seats, game: d.state ? draw.view(d.state, this.self().id) : null, notice: null, pads: this.padsAt(d.seats), opts: {} };
+  }
+
+  private drawChanged(): void {
+    this.deliver({ t: "g-view", v: this.drawView() });
+    this.deliver({ t: "g-board", b: this.board() });
+    this.padRefresh();
+    this.schedule();
+  }
+
+  /** The game's events to the page and the pad; the drawing so far is kept for a pad that comes later. */
+  private drawEmit(events: draw.Event[]): void {
+    for (const ev of events) {
+      if (ev.k === "strokes") this.strokes.push(...ev.s);
+      else if (ev.k === "clear") this.strokes = [];
+      else if (ev.k === "undo") this.strokes = draw.undoStrokes(this.strokes);
+      const { to: _to, ...rest } = ev;
+      this.deliver({ t: "g-event", st: "draw", ev: rest as GameEvent });
+      this.padEvent("draw", ev as GameEvent & { to?: string[] });
+    }
+  }
+
+  private handleDraw(msg: GameClientMessage): void {
+    const d = this.drawing;
+    const now = this.now();
+    const me = this.self();
+    if (msg.t === "g-start") {
+      if ((d.phase !== "lobby" && d.phase !== "over") || !this.corner) return;
+      const seats: Seat[] = [{ kind: "person", id: me.id, name: me.name }];
+      this.drawing = { phase: "playing", seats, state: draw.init(seats, {}, newSeed(), now) };
+      this.drawEmit([{ k: "clear" }]);
+      return this.drawChanged();
+    }
+    if (msg.t === "g-leave") {
+      if (d.phase === "idle") return;
+      this.drawing = this.corner ? { ...blankDraw(), phase: "lobby", seats: [{ kind: "person", id: me.id, name: me.name }] } : blankDraw();
+      return this.drawChanged();
+    }
+    if (msg.t !== "g-act" || d.phase !== "playing" || !d.state || msg.asAgent) return;
+    const a = msg.a as draw.Action;
+    const r = draw.apply(d.state, me.id, a, now);
+    if (!r) return;
+    this.drawing = { ...d, state: r.s, phase: r.s.phase === "over" ? "over" : "playing" };
+    this.drawEmit(r.events);
+    // Stroke batches change nothing in the view.
+    if (a.k === "strokes" || a.k === "clear" || a.k === "undo") return;
+    this.drawChanged();
+  }
+
+  /** The draw game's clock: the auto pick, the hints, the round's end, the next round. */
+  private drawTick(now: number): void {
+    const d = this.drawing;
+    if (d.phase !== "playing" || !d.state) return;
+    let s = d.state;
+    let touched = false;
+    for (let i = 0; i < 8; i++) {
+      const r = draw.tick(s, now);
+      if (!r) break;
+      s = r.s;
+      touched = true;
+      this.drawEmit(r.events);
+    }
+    if (!touched) return;
+    this.drawing = { ...d, state: s, phase: s.phase === "over" ? "over" : "playing" };
+    this.deliver({ t: "g-view", v: this.drawView() });
+    this.deliver({ t: "g-board", b: this.board() });
+    this.padRefresh();
   }
 
   // --- darts and bowling, alone -----------------------------------------------------------------
@@ -356,6 +473,10 @@ export class LocalHost {
         if (at !== null) due.push(at);
       }
     }
+    if (this.drawing.phase === "playing" && this.drawing.state) {
+      const at = draw.nextDeadline(this.drawing.state);
+      if (at !== null) due.push(at);
+    }
     if (!due.length) return;
     this.timer = setTimeout(() => this.tick(), Math.max(0, Math.min(...due) - this.now()));
   }
@@ -382,6 +503,7 @@ export class LocalHost {
       }
       if (touched) this.changed(st);
     }
+    this.drawTick(now);
     this.schedule();
   }
 }

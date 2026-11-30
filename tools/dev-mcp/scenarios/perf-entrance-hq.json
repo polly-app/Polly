@@ -1,0 +1,10 @@
+{
+  "name": "perf at the HQ entrance",
+  "description": "perf at entrance:hq for 5 s stays within every #3d-performance budget. Needs Metal (refuses SwiftShader); run with tags [\"perf\"].",
+  "tags": ["perf"],
+  "stack": { "parts": ["web", "backend"] },
+  "page": {},
+  "steps": [
+    { "tool": "perf", "args": { "place": "entrance:hq", "seconds": 5, "name": "scenario-entrance-hq" }, "expect": { "path": "budgets.over", "equals": [] } }
+  ]
+}

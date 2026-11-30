@@ -40,10 +40,10 @@ Needs `command-center` and `teams-and-floors` finished. Web only. Order: read an
 
 - [x] 4. Map view
   - [x] 4.1 Add `MapTab.tsx` and `map.css`
-    - SVG island, floor stack, dots, team markers, player marker, hover card
+    - SVG island, floor plans and the sidebar, dots, player marker, hover card (team markers are in the model but not drawn)
     - _Requirements: 1.1, 1.2, 1.6, 1.7, 1.8_
   - [x] 4.2 Keyboard and focus
-    - Tab to a dot, Enter to teleport, Esc to close
+    - Arrows between dots, Enter to teleport, Esc to close
     - _Requirements: 5.2_
   - [x] 4.3 Dimmed dots and plain messages
     - _Requirements: 2.6, 5.3_

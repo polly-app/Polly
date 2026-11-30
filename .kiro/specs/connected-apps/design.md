@@ -82,7 +82,7 @@ Grant      { id, subject: {kind: "agent"|"team", id}, app, level: "read"|"write"
 ActionClass: read | write | ask      (ask = always-ask)
 ```
 
-Stored in `grants.json` in the data folder, atomic write like `staff.json`. "Once" answers are kept in memory only and consumed by the one call that waited. App link state comes from Composio, cached briefly for display only.
+Stored in `grants.json` in the data folder, atomic write like `agents.json`. "Once" answers are kept in memory only and consumed by the one call that waited. App link state comes from Composio, cached briefly for display only.
 
 ## Backend
 
@@ -94,9 +94,11 @@ Stored in `grants.json` in the data folder, atomic write like `staff.json`. "Onc
 
 `classify.py` is pure. Input: app slug, action name, optional tool metadata. Output: `read`, `write` or `ask`.
 
-1. Metadata first (a read-only hint means `read`, a destructive hint means `ask`), if Composio gives it. Confirmed in task 1.
-2. Otherwise by name words: `send`, `delete`, `remove`, `trash`, `archive`, `post message`, `reply`, `forward` are `ask`. `list`, `get`, `search`, `read`, `fetch` are `read`. `create`, `update`, `add`, `edit` are `write`.
-3. Anything else is `ask`. Unknown never becomes allowed.
+1. A destructive hint means `ask`.
+2. A sending or deleting word in the name (`send`, `reply`, `forward`, `delete`, `remove`, `trash`, `archive` and more, or posting a message) means `ask`, unless a read-only hint is on an action whose first word is a reading verb.
+3. A read-only hint means `read`; a create or update hint means `write`.
+4. With no hint, the first word decides: `list`, `get`, `search`, `read`, `fetch`... are `read`; `create`, `update`, `add`, `edit`... are `write`.
+5. Anything else is `ask`. Unknown never becomes allowed.
 
 Table-driven tests cover each app.
 
@@ -150,7 +152,7 @@ New folder `web/src/office/apps/`.
 | File | Job |
 | --- | --- |
 | `appsApi.ts`, `appsStore.ts` | HTTP, WS reducer, selectors. |
-| `ConnectedApps.tsx` | Section in `SettingsTab`: list, link, unlink, key field. |
+| `ConnectedApps.tsx` | Parts of the "Apps" section in `SettingsTab` (`AppActions` for link and unlink, `KeyField`, `AccessLayer`); `SettingsTab` draws the list itself as app cards. |
 | `AccessScreen.tsx` | Rows by agent and team, columns by app, remove button, add grant, team defaults. |
 | `accessRows.ts` | Pure: grants and staff to rows and cell labels. |
 | `askText.ts` | Pure: plain wording for an ask. |
@@ -221,8 +223,9 @@ grant}`, `grant.once {once}`, `grant.changed` (reload), plus the shared `approva
   `chief/settings_store`'s `_read` and `_write`, so that file keeps one writer.
 - **Web.** Files are in `web/src/office/apps/` as planned, plus `AppAsk.tsx` (the ask's card body),
   `appsState.ts` (the pure reducer), `appsKeys.ts` (arrow keys), `appIcons.tsx` and `apps.css`. The
-  Access screen is opened from the section and drawn over the Settings tab by a portal, so
-  `SettingsTab.tsx` gets one import and one line. The apps store loads and listens only while one
+  Access screen is opened from the section ("Who can use what") and drawn over the Settings tab
+  by a portal (`AccessLayer`). `SettingsTab.tsx` draws the "Apps" section itself, as app cards,
+  with `AppActions` and `KeyField` from `ConnectedApps.tsx`. The apps store loads and listens only while one
   of its views is mounted.
 - **Keys on these screens.** Tab closes the tablet, so these screens move focus with the arrows
   (nearest control in that direction), Enter or Space press, Delete removes the focused access, Esc
@@ -273,3 +276,10 @@ running an action, unlinking, and an agent's ask answered against a real account
 - Gate tests with `FakeClient`: each path in the Gate list, always-ask never saved, remove while waiting, unlink drops grants, two agents ask separately.
 - Route tests need the token. Restart test: grants stay, "once" does not.
 - Real Composio is never used in unit tests. A manual check with a real key is the last task.
+
+## Changed from plan (synced 2026-12-01, from code at c85d54e)
+
+- Five apps (Gmail, Notion, Slack, Linear, Drive) -> the list in the catalog, those five first, grouped by kind. `backend/src/polly_backend/apps/catalog.py`
+- A "Connected apps" section -> an "Apps" section under Connections in Settings, drawn by `SettingsTab.tsx` as app cards; `ConnectedApps.tsx` gives its parts. `web/src/office/hub/SettingsTab.tsx`, `web/src/office/apps/ConnectedApps.tsx`
+- Classify by metadata first, then name words -> a destructive hint, then a sending or deleting word (with one read-only exception), then the read-only, create and update hints, then the first word. `backend/src/polly_backend/apps/classify.py`
+- "Like `staff.json`" -> the staff file is `agents.json`. `backend/src/polly_backend/agents/store.py`

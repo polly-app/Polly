@@ -9,13 +9,13 @@ TypeScript (`web/`) and one Python constant (`backend/`). No Swift. No re-bake (
 - [x] 1. Work floors
   - [x] 1.1 Two pods of 4 on edge cells, a talk nook by each, `DESKS_PER_FLOOR = 8`, `FloorLayout.nooks`
     - _Requirements: 1.1_
-  - [x] 1.2 Floors 1 and 2 always exist; the next floor opens New when both are full
+  - [x] 1.2 Floor 1 always exists; the next floor opens New when the floors are full
     - _Requirements: 1.2, 1.3, 1.4_
   - [x] 1.3 Backend hands out 8 desks a floor
     - _Requirements: 1.5_
   - [x] 1.4 Update layout, desk-level and desk-store tests
     - _Requirements: 1.1, 1.2, 1.4_
-  - [x] 1.5 Team floors start at 3 (web and backend), with their tests
+  - [x] 1.5 Team floors start at 2 (web and backend), with their tests
     - _Requirements: 1.6_
 
 - [x] 2. Agents stay at their desks

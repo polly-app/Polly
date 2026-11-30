@@ -12,6 +12,7 @@ import { createDemoApi } from "./demo";
 import { createDepartmentApi, type DepartmentApi, type FilePart, type JobOptions, type NewNote } from "./departmentApi";
 import { type DepartmentsData, EMPTY_DEPARTMENTS, fromSnapshot, readDepartmentEvent, reduce } from "./departmentState";
 import type { Item, Note, RenderReport } from "./types";
+import { registerDevArea } from "../dev/areas";
 
 export type DepartmentsState = {
   data: DepartmentsData;
@@ -268,3 +269,17 @@ export const departmentStore = {
 };
 
 export const useDepartments = (): DepartmentsState => useSyncExternalStore(departmentStore.subscribe, departmentStore.get);
+
+// The dev hook's `departments` area (spec dev-mcp).
+registerDevArea("departments", () => {
+  const { data, status, notice, busy } = state;
+  return {
+    status,
+    notice,
+    busy: Object.keys(busy),
+    departments: Object.values(data.departments).map((d) => ({ id: d.id, kind: d.kindId, name: d.name, plotId: d.plotId, status: d.status, residents: d.residentIds.length })),
+    jobs: Object.values(data.jobs).map((j) => ({ id: j.id, departmentId: j.departmentId, status: j.status })),
+    items: Object.keys(data.items).length,
+    rendering: Object.keys(data.progress),
+  };
+});

@@ -13,7 +13,7 @@ Three areas matter most:
 
 Out of scope: driving the Mac app's `WKWebView` or its Swift (the computer-use tool covers a few hand checks), real-display numbers (ProMotion), shipping any part of this in the app or the web build for users, a test runner that replaces vitest or pytest.
 
-Builds on `agents-one-real-agent`, `office-performance-and-feel`, `multiplayer-presence`, `meetings`, `meeting-screens`, `map-and-teleport`. Must keep working if `aws-move` replaces the Worker.
+Builds on `agents-one-real-agent`, `office-performance-and-feel`, `multiplayer-presence`, `meetings`, `meeting-screens`, `map-and-teleport`. Works against the AWS server from `aws-move`, which replaced the Cloudflare Worker.
 
 **Terms.**
 - Dev agent: the coding agent that calls `polly-dev` (not one of Polly's staff).
@@ -118,7 +118,7 @@ Builds on `agents-one-real-agent`, `office-performance-and-feel`, `multiplayer-p
 4. Bots SHALL send at the same rate and with the same change rules as a client (100 ms, change-only).
 5. A bot that needs real media (a share, a voice) SHALL be a page from requirement 3 instead.
 6. `peers_remove(id?)` SHALL disconnect one bot or all.
-7. The bots SHALL work against the Cloudflare Worker now and the AWS server after `aws-move`, by address only.
+7. The bots SHALL work against the local server and the deployed AWS server, by address only.
 
 ### 10. The page hook
 
@@ -133,7 +133,7 @@ Builds on `agents-one-real-agent`, `office-performance-and-feel`, `multiplayer-p
 ### 11. Safety
 
 1. The tool server SHALL talk only to `127.0.0.1` addresses it started or was given.
-2. It SHALL NOT deploy, push, or call `wrangler deploy` or `wrangler secret`.
+2. It SHALL NOT deploy, push, or run `cdk`, `make server-deploy` or anything that touches AWS.
 3. It SHALL NOT read `settings.json`, `.env`, or `server/.dev.vars` values; it MAY check that they exist.
 4. Run files (pictures, reports, logs, data folders) SHALL go under `tools/dev-mcp/.runs/` (git-ignored), or `POLLY_DEV_OUT`.
 

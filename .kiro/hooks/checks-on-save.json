@@ -1,0 +1,41 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "Check: Polly rules",
+      "description": "On every saved file: brand hex or pink outside the token files, status dots and pulse effects (added lines only); the three brand token files match; companion routers use require_companion_on; no speech recognition API; shared/net stays pure; a new harness has its logo and a PERMISSION_MODES row; key clashes are a warning only.",
+      "trigger": "PostFileSave",
+      "matcher": "\\.(ts|tsx|css|html|swift|py)$",
+      "action": {
+        "type": "command",
+        "command": "node .kiro/hooks/scripts/polly-hooks.mjs check-rules \"{{filePath}}\""
+      },
+      "timeout": 20,
+      "enabled": false
+    },
+    {
+      "name": "Check: ruff and related tests",
+      "description": "ruff check on a saved backend .py file; vitest related (which includes the fast-check property tests) on a saved .ts/.tsx file in web, server, infra or tools/dev-mcp.",
+      "trigger": "PostFileSave",
+      "matcher": "^(.*/)?(backend|web|server|infra|tools/dev-mcp)/.*\\.(py|ts|tsx|mts)$",
+      "action": {
+        "type": "command",
+        "command": "node .kiro/hooks/scripts/polly-hooks.mjs check-tests \"{{filePath}}\""
+      },
+      "timeout": 180,
+      "enabled": false
+    },
+    {
+      "name": "Check: new model",
+      "description": "A new .glb under web/public/models needs a CREDITS.md entry (source, author, licence) and an entry in web/scripts/assets/manifest.json.",
+      "trigger": "PostFileCreate",
+      "matcher": "web/public/models/.*\\.glb$",
+      "action": {
+        "type": "command",
+        "command": "node .kiro/hooks/scripts/polly-hooks.mjs check-model \"{{filePath}}\""
+      },
+      "timeout": 10,
+      "enabled": false
+    }
+  ]
+}

@@ -71,7 +71,7 @@ Replace the `Business_Male_02` character with one from the Creative Characters F
 ## Notes
 
 - Tasks marked with `*` are optional and can be skipped for faster MVP.
-- Manual checks, not coding tasks, remain after task 6.1: run `make web-dev` or `make run`, then confirm the user avatar has textures, stands on the floor, faces +Z, and plays idle, walk and sit without skeleton distortion (Requirements 6.3, 6.4). Check the avatar picker thumbnail. Check the Halloween theme (Requirement 6.5). No theme switch exists in `web/src` yet, so record that check as blocked if it is still missing.
+- Manual checks, not coding tasks, remain after task 6.1: run `make web-dev` or `make run`, then confirm the user avatar has textures, stands on the floor, faces +Z, and plays idle, walk and sit without skeleton distortion (Requirements 6.3, 6.4). Check the avatar picker thumbnail. Check the Halloween theme (Requirement 6.5), switched under Settings, Seasonal decor.
 - Rollback if a step fails after the GLB is replaced: `git checkout -- web/public/models/characters/Business_Male_02.glb web/public/models/characters/thumbs/Business_Male_02.jpg`.
 
 ## Task Dependency Graph

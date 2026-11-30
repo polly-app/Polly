@@ -36,7 +36,7 @@ Additive: `stateDetail` (string, why the agent is `stuck` or `offline`; empty ot
 | Route | Body | Result |
 | --- | --- | --- |
 | `GET /agents` | | list of agent records |
-| `POST /agents` | `{ name, harness, appearance?, instructions?, role?, teamId?, desk? }` | 201, the record |
+| `POST /agents` | `{ name, harness?, appearance?, instructions?, role?, teamId?, desk? }` | 201, the record (`harness` is not used: the office's harness is) |
 | `DELETE /agents/{id}` | | 204 |
 | `POST /agents/{id}/messages` | `{ text }` | 202, `{ messageId }` |
 | `POST /agents/{id}/cancel` | | 202 |
@@ -91,7 +91,7 @@ Additive: on connect the server sends `{ type: "hello", agents, approvals }` (a 
 `main.py` changes are small: include the router, attach `/ws` to the hub, add CORS for the web surfaces, stop agents on shutdown.
 
 - **Data folder.** `POLLY_DATA_DIR`, default `~/Library/Application Support/Polly`. `agents.json` is the staff; `transcripts/<id>.json` the last 300 items of each conversation; `workspaces/<id>/` the agent's working folder.
-- **State.** `offline`: harness binary not found. `idle`: ready. `working`: a prompt is in flight. `needs_you`: an approval is pending. `stuck`: the last start or turn failed (`stateDetail` says why, for example "Claude Code is not signed in. Run `claude` in a terminal and sign in."). A new message from a stuck agent's user retries.
+- **State.** `offline`: the office's harness is missing or not set up (`stateDetail` ends with "Open Settings, Agent harness."). `idle`: ready. `working`: a prompt is in flight. `needs_you`: an approval is pending. `stuck`: the last start or turn failed (`stateDetail` says why, for example "Claude Code is not signed in. Run `claude` in a terminal and sign in."). A new message from a stuck agent's user retries.
 - **Instructions.** ACP has no system prompt field, so the first prompt of a session starts with a short preamble: who the agent is and its instructions.
 - **Approvals.** `request_permission` creates an approval, publishes `approval.requested` and awaits a future. `POST /approvals/{id}` resolves it with the agent's own option: the first `allow_once` (or `allow_always`) option for allow, the first reject option for deny, or the given `optionId`. Cancel resolves pending approvals as cancelled.
 - **Files.** Paths come from tool calls (locations and diffs of edit-type calls). After each turn the workspace folder is also compared with its state before the turn, so files made by shell commands are listed too.
@@ -107,8 +107,8 @@ Additive: on connect the server sends `{ type: "hello", agents, approvals }` (a 
 | `rosterSync.ts` | feeds real agents into the interior roster (and their desks) while connected |
 | `stateBody.ts` | the one mapping from agent state to body language and marker |
 | `StatusMarker.tsx` | the marker over the head, drawn in code |
-| `ChatScreen.tsx` | the flat chat screen |
-| `StaffPanel.tsx` | staff list, hire form, fire |
+| `ChatScreen.tsx` | (Removed: replaced by `DeskChat.tsx`, the tablet's chat `hub/ChatPane.tsx` beside the agent's files) the flat chat screen |
+| `StaffPanel.tsx` | (Removed: replaced by the tablet's People tab `hub/PeopleTab.tsx`, hiring in the Marketplace and "Let go" on the agent profile) staff list, hire form, fire |
 | `DeskTablets.tsx` | the tablet on each agent desk |
 | `tabletFocus.ts`, `TabletZoom.tsx` | which agent's tablet is open, and the camera move |
 | `AgentsLayer.tsx` | the DOM layer that mounts the panels |
@@ -119,15 +119,15 @@ Additive: on connect the server sends `{ type: "hello", agents, approvals }` (a 
 
   | State | Body | Marker |
   | --- | --- | --- |
-  | `idle` | wanders the floor as today | none |
+  | `idle` | sits at its desk (staff stay at their desks) | none |
   | `working` | sits at its desk (`sit`) | three dots |
   | `needs_you` | stands by its desk and waves (`wave`) | yellow `!` |
-  | `stuck` | stands by its desk on the phone (`phone`) | pink `?` |
+  | `stuck` | stands by its desk on the phone (`phone`) | purple `?` |
   | `offline` | sits at its desk, still | grey dash |
 
   `AgentBrain` gains one additive call, `setStance`, for "stand by your desk with this clip".
-- **Chat screen.** Messages, activity and files in one scrolling column in time order; pending approvals pinned above the text box; stop button while working. Colours come from the brand CSS variables; the Halloween theme swaps the surface colours through `[data-theme]` on the layer.
-- **Desk tablet.** `tablet.glb` (see below) drawn once per agent desk on the mounted floor, on the desk top beside the monitor. A click sets `tabletFocus`. `TabletZoom` then moves the camera from where it is to a point in front of the tablet over 0.7 s, the chat fades in at the end, and Esc reverses it. With `prefers-reduced-motion` the camera is left alone and the chat cross-fades. Opening the chat from the staff panel never moves the camera.
+- **Chat screen.** The desk tablet shows the tablet's own chat (`hub/chat/AgentChat.tsx`) with the agent's files in a list beside it (`DeskChat.tsx`). Steps are grouped between messages and folded once done; approvals show inline where they happen; Send turns into Stop while the agent works. Colours come from the brand CSS variables; the Halloween theme swaps the surface colours through `[data-theme]` on the layer.
+- **Desk tablet.** `tablet.glb` (see below) drawn once per agent desk on the mounted floor, at the sitter's right-hand end of the desk, turned toward them (`deskTabletPlace.ts`). A click sets `tabletFocus`. `TabletZoom` then moves the camera from where it is to a point in front of the tablet over 0.7 s, the chat fades in at the end, and Esc reverses it. With `prefers-reduced-motion` the camera is left alone and the chat cross-fades. Opening the chat from a list never moves the camera.
 
 ## Assets
 
@@ -141,3 +141,15 @@ Additive: on connect the server sends `{ type: "hello", agents, approvals }` (a 
 ## Not in Stage 1
 
 The user's own tablet and "Needs you" list, the Chief of Staff, voice (Stage 2); teams, leads and floors (Stage 3); resuming an ACP session after a restart (the conversation text comes back, the agent's memory of it does not); new animation clips.
+
+## Changed from plan (synced 2026-12-01, from code at c85d54e)
+
+- Harness per agent -> every agent runs on the office's one harness, chosen in Settings; a harness sent to `POST /agents` is not used. `backend/src/polly_backend/harness_setup.py`, `backend/src/polly_backend/agents/manager.py` (`create`)
+- `offline` meant "harness binary not found" -> it means the office's harness is missing or not set up, with "Open Settings, Agent harness." in `stateDetail`. `backend/src/polly_backend/agents/manager.py` (`_resting_state`)
+- No backend: the demo roster stays -> the roster follows the tablet's demo staff. `web/src/office/agents/rosterSync.ts`
+- Idle agents wander the floor -> every state keeps the agent at its desk. `web/src/office/agents/stateBody.ts`
+- Stuck marker pink `?` -> purple `?`. `web/src/office/agents/StatusMarker.tsx`
+- `ChatScreen.tsx` -> removed; the desk tablet shows the tablet's chat beside a files list. `web/src/office/agents/DeskChat.tsx`, `web/src/office/hub/chat/AgentChat.tsx`
+- Approvals pinned above the text box -> shown inline in the chat; Send turns into Stop. `web/src/office/hub/chat/AgentChat.tsx`
+- `StaffPanel.tsx` with a hire form and fire -> removed; staff are listed in the tablet's People tab, hired from the Marketplace or by the Chief, and let go from the profile with a confirm. `web/src/office/hub/PeopleTab.tsx`, `web/src/office/marketplace/HireSheet.tsx`, `web/src/office/agents/profile/sections.tsx`
+- Tablet beside the monitor -> at the sitter's right-hand end of the desk, turned toward them. `web/src/office/agents/deskTabletPlace.ts`

@@ -15,7 +15,7 @@ Where things are in the code now:
 
 1. **Spawn view.** The first view from the spawn point looks good: the HQ door ahead, a clear central axis, and framed green and light on both sides.
 2. **Seating.** Benches along the paths and around the ring, some facing the HQ, some facing each other in pairs. At least two small seating groups (bench, planter, lamp).
-3. **Lighting.** Lamp posts along the walking paths and around the ring. At night or in the Halloween theme they glow warm. Add low bollard lights at the entrance and uplights on the trees nearest the door. Emissive materials only; no new real-time lights.
+3. **Lighting.** Lamp posts along the walking paths and around the ring. They glow warm, always lit. (Removed: the Halloween theme was removed.) Add low bollard lights at the entrance and uplights on the trees nearest the door. Emissive materials only; no new real-time lights.
 4. **Planting.** Beds of low shrubs, flowers and grasses along the paths and around the planters. Mix of colours from the brand palette. Use instanced meshes in the same style as `Vegetation.tsx`.
 5. **Trees.** Keep the ring. Add a few larger feature trees near the entrance and smaller trees in planters between benches. Use the existing tree models in `Trees.tsx`.
 6. **Centre piece.** One focal point on the plaza, off the HQ's front axis so the door stays clear: a round fountain, or a sculpture on a plinth with a Polly mark.
@@ -23,7 +23,7 @@ Where things are in the code now:
 8. **Small details.** Bike racks, a bin or two, a signboard or wayfinding post, flag poles at the entrance, a few pots by the door.
 9. **Walkability.** Everything solid blocks the player and camera through the existing collider path. The main path and the door stay clear. Nothing sits on the spawn point.
 10. **Performance.** Use instancing and the existing cull and LOD system (`world/cull`). Triangles and draw calls added must stay small against the budgets in the `office-performance-and-feel` spec. Measure with its Perf overlay.
-11. **Themes.** Works in both themes (default and Halloween). Colours come from brand tokens or the existing palette. No hard-coded brand hex.
+11. (Removed: the default/Halloween theme was removed, `interior/themeStore.ts` deleted.) **Themes.** Works in both themes (default and Halloween). Colours come from brand tokens or the existing palette. No hard-coded brand hex.
 12. **Stable look.** Placement is seeded, so the plaza looks the same on every launch.
 
 ## Later ideas (not in v0.1)
@@ -38,5 +38,5 @@ Animated fountain water; birds or pigeons walking the plaza; outdoor cafe with t
 ## Decisions
 
 - Centre piece: a round two-tier fountain, front right of the door.
-- Lamps are always lit (self-lit diffusers); in the Halloween theme they glow amber.
+- Lamps are always lit (self-lit diffusers). (Removed: the Halloween theme, in which they glowed amber, was removed.)
 - Agents do not use the benches yet (later idea).

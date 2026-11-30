@@ -1,0 +1,48 @@
+{
+  "messages": [
+    {
+      "id": "msg-8f758b7d",
+      "role": "user",
+      "text": "hello",
+      "streaming": false,
+      "ts": 1796048338.822825,
+      "images": [],
+      "files": [],
+      "via": ""
+    },
+    {
+      "id": "msg-1869905d",
+      "role": "agent",
+      "text": "I am the practice agent, so I only act things out. You said: hello ",
+      "streaming": false,
+      "ts": 1796048339.263221,
+      "images": [],
+      "files": [],
+      "via": ""
+    }
+  ],
+  "activities": [
+    {
+      "id": "act-08587dcd",
+      "kind": "thought",
+      "title": "Thinking",
+      "status": "done",
+      "detail": "Reading the request.",
+      "files": [],
+      "ts": 1796048339.060147,
+      "tool": "",
+      "diffs": [],
+      "command": "",
+      "output": "",
+      "truncated": false,
+      "locations": [],
+      "input": null,
+      "entries": [],
+      "card": null,
+      "minutes": null,
+      "lines": []
+    }
+  ],
+  "files": [],
+  "approvals": []
+}

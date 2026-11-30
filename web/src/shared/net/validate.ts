@@ -27,7 +27,7 @@ const BUILDING_ID = /^[a-z0-9][a-z0-9_-]{0,31}$/;
 const AVATAR_ID = /^[A-Za-z0-9_]{1,48}$/;
 const PEER_ID = /^[A-Za-z0-9_-]{1,40}$/;
 const RESUME = /^[A-Za-z0-9_-]{16,64}$/;
-const ERROR_CODES: readonly ErrorCode[] = ["full", "no-office", "bad-version", "bad-hello", "too-big", "too-fast", "replaced", "removed", "moved", "link-limit"];
+const ERROR_CODES: readonly ErrorCode[] = ["full", "no-office", "bad-version", "bad-hello", "too-big", "too-fast", "replaced", "removed", "moved", "link-limit", "busy"];
 const MAX_LEVEL = 99;
 const MAX_SEQ = Number.MAX_SAFE_INTEGER;
 

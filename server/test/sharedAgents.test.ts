@@ -1,6 +1,6 @@
-// Agent share links on the Worker: storing a package, reading it back, changing and removing it
+// Agent share links: storing a package, reading it back, changing and removing it
 // with the key only, the limits, big packages in pieces, and the link's page.
-import { SELF } from "cloudflare:test";
+import { SELF } from "./harness";
 import { describe, expect, it } from "vitest";
 import { checkPackage, makeShareId, MAX_PACKAGE_BYTES, SHARE_ID, sharePage } from "../src/sharedAgents";
 
@@ -24,7 +24,7 @@ type Made = { id: string; link: string; key: string };
 async function share(body: unknown, addr = nextIp()): Promise<Response> {
   return SELF.fetch(`${ORIGIN}/api/agents`, {
     method: "POST",
-    headers: { "Content-Type": "application/json", "CF-Connecting-IP": addr },
+    headers: { "Content-Type": "application/json", "X-Forwarded-For": addr },
     body: JSON.stringify(body),
   });
 }
@@ -71,7 +71,7 @@ describe("share links", () => {
     expect((await share({ package: pkg({ version: 2 }) })).status).toBe(400);
     expect((await share({ package: pkg({ agent: { name: "" } }) })).status).toBe(400);
     expect((await share({ package: pkg({ agent: { name: "x".repeat(61) } }) })).status).toBe(400);
-    const notJson = await SELF.fetch(`${ORIGIN}/api/agents`, { method: "POST", headers: { "CF-Connecting-IP": nextIp() }, body: "{nope" });
+    const notJson = await SELF.fetch(`${ORIGIN}/api/agents`, { method: "POST", headers: { "X-Forwarded-For": nextIp() }, body: "{nope" });
     expect(notJson.status).toBe(400);
     expect((await SELF.fetch(`${ORIGIN}/api/agents`)).status).toBe(405);
     expect((await SELF.fetch(`${ORIGIN}/api/agents/short`)).status).toBe(404);

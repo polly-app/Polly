@@ -6,9 +6,9 @@ Some trees in the world do not read as trees (user image 2). Replace them with p
 
 ## Requirements
 
-1. Find which tree kind looks wrong (candidates: `Trees.tsx` stand-ins, the planter trees from `towerParts.ts`, the blob trees in `Vegetation.tsx`). Confirm with the user from image 2.
+1. The tree kind that looks wrong is the `gleditsia_3` model in `Trees.tsx`: flat triangular forks in its trunk.
 2. Remove that kind everywhere it is placed.
-3. Replace it with the real GLB trees already in `web/public/models/trees` (honey locust, leafy, pine, palms), or a new model the user supplies.
+3. Replace it with `leafy`, a real GLB tree already in `web/public/models/trees`.
 4. Same density and spacing as before, so the layout does not shift.
 5. Collision, culling and LOD still apply (`world/cull`).
-6. Works in both themes; colours from brand tokens or the existing palette.
+6. (Removed: the default/Halloween theme was removed, `interior/themeStore.ts` deleted.) Works in both themes; colours from brand tokens or the existing palette.

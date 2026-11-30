@@ -45,9 +45,9 @@ The Amenity floor (26) and the CEO office with its boardroom (27) are not change
 
 **User story:** As the user, I want four screens around the table, so everyone sees at least two without turning far.
 
-1. The hall SHALL have four screens: S1 on the front wall (about 4.8 x 2.7 m, the default share screen), S2 and S3 facing each other on the side walls, S4 on the back wall over a credenza.
+1. The hall SHALL have four screens: S1 on the hall's deep green wall between the two foyer doorways (4.1 x 2.31 m, 16:9, the default share screen; the storey's 3.56 m clear height leaves no room for the plan's 4.8 x 2.7 m), S2 and S3 facing each other on white panels in the side walls (3.6 x 2.03 m), S4 opposite S1 on a free-standing white panel by the glass, over a credenza (3.6 x 2.03 m).
 2. Screens SHALL be thin and frameless, on the painted wall and display glass the space screens use.
-3. Each screen's bottom edge SHALL sit above the top of a seated camera disc (see `meetings`), seen from every seat across the table. The layout SHALL export that height so `meetings` uses the same number.
+3. The screens SHALL be video walls topped out just under the ceiling, with their bottom edge at 1.15 m or higher (`SCREEN_BOTTOM_MIN`). They reach down past the seated camera discs (see `meetings`), so what stays clear is their upper part: seen from every seat, the disc of the seat across the table SHALL NOT cover any screen's top third. The layout SHALL export the disc's top (`DISC_TOP_SEATED`) so `meetings` uses the same number.
 4. From every seat, at least two screens SHALL be within 70° of the seat's facing.
 5. Each screen SHALL show an empty picture: "Meeting floor", "No meeting right now". Later specs replace it.
 6. `FloorLayout.meetingScreens` SHALL list the four slots (id, centre, size, facing) and `FloorLayout.meetingHall` the hall rect.

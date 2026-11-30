@@ -1,22 +1,22 @@
 # Implementation Plan
 
 - [x] 1. Backend records, drafter and floor picker (`models.py`, `drafter.py`, `floors.py`)
-- [x] 2. Agent gateway interface, event hub and the fake agent engine (`gateway.py`, `hub.py`, `fake_agents.py`)
+- [x] 2. Agent gateway interface, event hub and the fake agent engine (`gateway.py`, `hub.py`; the fake now lives in `backend/tests/fake_team_agents.py`)
 - [x] 3. Team service: proposals, approval, team and agent creation (`service.py`)
-- [x] 4. Team service: tasks, mailbox, turns, nudges, stuck detection
-- [x] 5. Team tools and permissions (`tools.py`), sign-off, deliver
-- [x] 6. Hand-over, keep, follow-up goal, dismiss and floor reuse
-- [x] 7. Direct-message notice to the Lead
-- [x] 8. Routes (`router.py`) and the small additive wiring in `main.py` (router, `/ws` forwarding, CORS for the dev page)
+- [x] 4. Team service: the group chat, one worker per agent, turns, the pause and stuck detection (tasks and nudges removed when teams became group chats)
+- [x] 5. Team tools and permissions (`tools.py`), report to the Chief (sign-off and deliver removed when teams became group chats)
+- [x] 6. Dismiss and floor reuse (hand-over, keep and follow-up goal removed when teams became group chats)
+- [ ] 7. (Removed: taken out when teams became group chats) Direct-message notice to the Lead
+- [x] 8. Routes (`router.py`) and the small additive wiring in `main.py` (`teams.install`; events reach `/ws` through the engine's hub)
 - [x] 9. MCP stdio tool server (`mcp_server.py`) and `mcp_config`
 - [x] 10. Backend tests: unit tests, a whole team run on the fake engine, MCP over stdio
 - [x] 11. Web records and teams store (`types.ts`, `teamsStore.ts`)
 - [x] 12. Web api, connect and the browser fake (`api.ts`, `connect.ts`, `fake/`)
-- [x] 13. Flat Teams view and temporary launcher (`TeamsView.tsx`, `TeamsPanel.tsx`, `teams.css`)
+- [x] 13. Team group chat view and the starter with no launcher (`TeamsView.tsx`, `TeamsPanel.tsx`, `teams.css`)
 - [x] 14. Team seats and reserved floors in `assignDesks` and the desk store; `upsert` and `remove` in the roster store
 - [x] 15. Floor sync and team floor names in the lift picker and the directory (`teamFloors.ts`, `floorSync.ts`, `floorNames.ts`, `floorLabel.ts`)
-- [x] 16. Wall task board (`boardRows.ts`, `boardCanvas.ts`, `boardPlace.ts`, `TaskBoard.tsx`, `TeamFloorExtras.tsx`)
-- [x] 17. Web tests for the store, seating, labels and board
+- [ ] 16. (Removed: replaced by the team board space on the floor's space screens) Wall task board (`boardRows.ts`, `boardCanvas.ts`, `boardPlace.ts`, `TaskBoard.tsx`, `TeamFloorExtras.tsx`)
+- [x] 17. Web tests for the store, seating and labels (board tests removed with the wall board)
 - [x] 18. Run backend and page together and walk the whole flow in both themes; run the page alone on the fake
-- [x] 19. Optional models: board frame and hand-over folders imported (`TeamProps.tsx`). Not done: desk clutter, break corner, meeting table
+- [ ] 19. (Removed: `TeamProps.tsx` went with the wall board) Optional models: board frame and hand-over folders imported (`TeamProps.tsx`). Not done: desk clutter, break corner, meeting table
 - [x] 20. Hand-over notes for the merge

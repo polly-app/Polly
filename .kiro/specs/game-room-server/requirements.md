@@ -36,14 +36,14 @@ All four games are turn-based or event-based: one move, throw, roll, stroke batc
 
 ### 3. Darts (301)
 
-1. 2 to 4 players, three darts a turn, from 301 down; reaching exactly 0 wins; going below 0 is a bust and the turn scores nothing; no double needed.
+1. 1 to 4 players, three darts a turn, from 301 down; reaching exactly 0 wins; going below 0 is a bust and the turn scores nothing; no double needed.
 2. A throw SHALL be sent as an aim point on the board (metres from the bull), a power and a wobble. The server SHALL work out where the dart lands from those and a seeded spread, score it, and send the result to everyone.
 3. Board geometry SHALL be regulation (bull 6.35 mm, outer bull 15.9 mm, treble ring 99 to 107 mm, double ring 162 to 170 mm, 20 at the top, the standard order).
 4. A pure helper SHALL turn phone motion samples (tilt and a forward flick) and a mouse pull-and-push into aim, power and wobble.
 
 ### 4. Bowling
 
-1. 2 to 6 players, standard ten-pin scoring: 10 frames, two rolls, three in the 10th after a strike or spare. A 5-frame quick game SHALL be an option.
+1. 1 to 6 players, standard ten-pin scoring: 10 frames, two rolls, three in the 10th after a strike or spare. A 5-frame quick game SHALL be an option.
 2. A throw SHALL be four numbers: where you stand, aim, speed, curve.
 3. The roll SHALL be a deterministic simulation of the ball and ten pins as discs on the lane (ball against pins, pin against pin, the gutter), with a pin hit hard enough tipping over. The same input SHALL give the same result on every engine.
 4. The server SHALL run the roll, stamp it with the pins standing before it and the result, and send it once; clients replay it.
@@ -66,7 +66,7 @@ All four games are turn-based or event-based: one move, throw, roll, stroke batc
 ### 6. The game host on the office room
 
 1. Each station SHALL have seats, spectators (everyone else), whose turn it is, and a phase: idle, lobby, playing, over.
-2. `E Join` adds you to a station's lobby; with 2 or more anyone in it can Start; more can join until then. Chess has two seats. Draw & guess joins by place.
+2. `E Join` adds you to a station's lobby; anyone in it can Start, chess with both seats filled (two people, or a person and an agent), darts and bowling with one or more; more can join until then. Chess has two seats. Draw & guess joins by place and starts with 2 or more in the corner.
 3. Joining SHALL need you on HQ level 26 (draw & guess: in the corner).
 4. Leaving a two-player game SHALL give the other player the win after a short "<name> left" notice. In a group game the rest play on; with one left the game ends.
 5. Every move SHALL be checked with the shared rules; a wrong move or a move out of turn SHALL be dropped.
@@ -81,7 +81,7 @@ All four games are turn-based or event-based: one move, throw, roll, stroke batc
 1. A joined person SHALL be able to ask for a pad code; the room SHALL answer with a single-use secret valid for 2 minutes.
 2. The QR link SHALL be `<worker>/pad/<code>`; the Worker SHALL send it to `/pad.html?p=<code>`.
 3. The phone SHALL redeem the secret on the office socket and get a pad token for reconnects. A pad socket SHALL not count as a person and SHALL act only for its owner.
-4. The pad page SHALL show the owner's name, connected or not, and the game's score line, and switch mode by the game the owner is in: darts (tilt to aim, flick to throw; motion permission asked with a "Tap to start" button), bowling (drag the ball to stand, swipe up to throw; faint trail afterwards; touch only), draw (a canvas with 6 colours, 2 sizes, eraser, undo, clear; only while the owner draws).
+4. The pad page SHALL show the owner's name, connected or not, and the game's score line, and switch mode by the game the owner is in: darts (point the phone to aim, a quick jab toward the board to throw; motion permission asked with a "Turn on motion" button; without motion, touch: press where you aim, pull down, flick up), bowling (drag the ball to stand, swipe up to throw; faint trail afterwards; touch only), draw (a canvas with 6 colours, 2 sizes, eraser, undo, clear while the owner draws; otherwise the drawing live and a guess box).
 5. When the phone drops, the owner's page SHALL be told, so control goes back to the mouse.
 6. The pad page SHALL work on iOS Safari and Android Chrome over HTTPS.
 7. The pad SHALL follow the app's professional look (system font, neutral surfaces, purple accent, no pink).

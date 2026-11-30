@@ -7,6 +7,7 @@ an adapter. Polly spawns the command as a child process per agent session.
 import os
 import shutil
 import sys
+from collections.abc import Mapping
 from dataclasses import dataclass, field
 
 from pydantic import BaseModel
@@ -334,6 +335,37 @@ _EXTRA_PATHS = [
 def search_path() -> str:
     parts = os.environ.get("PATH", "").split(os.pathsep)
     return os.pathsep.join(dict.fromkeys(parts + _EXTRA_PATHS))
+
+
+# Polly's own secrets, which no harness process inherits whatever Polly's environment holds: the
+# per-launch token that unlocks every backend route, the companion's native socket secret, and the
+# keys of the services Polly calls itself. Tool servers get the token through their own MCP entry.
+# A variable one of the harness's providers signs in with (a Gemini key for Gemini CLI) is left to
+# `harness_setup`, which sets or removes it.
+SECRET_ENV = (
+    "POLLY_TOKEN",
+    "POLLY_COMPANION_NATIVE_SECRET",
+    "POLLY_GEMINI_API_KEY",
+    "GEMINI_API_KEY",
+    "GOOGLE_API_KEY",
+    "DAYTONA_API_KEY",
+    "COMPOSIO_API_KEY",
+    "POLLY_FIGMA_TOKEN",
+)
+
+
+def harness_env(h: Harness, extra: Mapping[str, str | None] | None = None) -> dict[str, str]:
+    """The environment a harness process starts with: Polly's own without its secrets, on the full
+    search path, then `extra` (a value of None removes that variable)."""
+    own = {name for p in h.providers for name in p.env}
+    env = {k: v for k, v in os.environ.items() if k in own or k not in SECRET_ENV}
+    env["PATH"] = search_path()
+    for name, value in (extra or {}).items():
+        if value is None:
+            env.pop(name, None)
+        else:
+            env[name] = value
+    return env
 
 
 def detect() -> list[HarnessStatus]:

@@ -1,0 +1,71 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>web3d demo world</title>
+<style>html,body{margin:0;height:100%;overflow:hidden;background:#cfe3f3}</style>
+<script type="importmap">
+{ "imports": { "three": "/mcp/node_modules/three/build/three.module.js" } }
+</script>
+</head>
+<body>
+<script type="module">
+// A tiny world for testing the page tools: a ground, 400 boxes as separate meshes (so perf_top
+// has something to find), one InstancedMesh of 400 more, a sun with shadows, and the hook.
+import * as THREE from "three";
+import { installWeb3dHook } from "/hook/web3d-hook.js";
+
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setSize(innerWidth, innerHeight);
+renderer.shadowMap.enabled = true;
+document.body.appendChild(renderer.domElement);
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0xcfe3f3);
+const camera = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, 0.1, 500);
+camera.position.set(30, 25, 30);
+camera.lookAt(0, 0, 0);
+
+const sun = new THREE.DirectionalLight(0xffffff, 2.5);
+sun.position.set(20, 40, 10);
+sun.castShadow = true;
+Object.assign(sun.shadow.camera, { left: -40, right: 40, top: 40, bottom: -40 });
+scene.add(sun, new THREE.HemisphereLight(0xdde8f4, 0x8f9670, 1.2));
+
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(100, 100), new THREE.MeshStandardMaterial({ color: 0x9fb98a, name: "grass" }));
+ground.name = "ground";
+ground.rotation.x = -Math.PI / 2;
+ground.receiveShadow = true;
+scene.add(ground);
+
+const boxGeo = new THREE.BoxGeometry(1, 1, 1);
+const crateMat = new THREE.MeshStandardMaterial({ color: 0xc8a27a, name: "crate" });
+const crates = new THREE.Group();
+crates.name = "crates";
+for (let i = 0; i < 400; i++) {
+  const m = new THREE.Mesh(boxGeo, crateMat);
+  m.name = `crate_${i}`;
+  m.position.set((i % 20) * 2 - 19, 0.5, Math.floor(i / 20) * 2 - 19);
+  m.castShadow = true;
+  crates.add(m);
+}
+scene.add(crates);
+
+const rocks = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(0.4, 1), new THREE.MeshStandardMaterial({ color: 0x8a8f96, name: "rock" }), 400);
+rocks.name = "rocks";
+const m4 = new THREE.Matrix4();
+for (let i = 0; i < 400; i++) rocks.setMatrixAt(i, m4.makeTranslation((i % 20) * 2 - 19, 0.3, Math.floor(i / 20) * 2 + 22));
+rocks.castShadow = true;
+scene.add(rocks);
+
+installWeb3dHook({ renderer, scene, camera });
+
+let t = 0;
+renderer.setAnimationLoop(() => {
+  t += 0.01;
+  camera.position.set(Math.cos(t) * 40, 25, Math.sin(t) * 40); // the app moves its camera; a held view must win
+  camera.lookAt(0, 0, 0);
+  renderer.render(scene, camera);
+});
+</script>
+</body>
+</html>

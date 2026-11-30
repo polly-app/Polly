@@ -31,7 +31,7 @@ Needs `teams-and-floors` and `connected-apps` finished. Order: read and confirm,
     - _Requirements: 1.7_
 
 - [x] 3. Design Studio and images
-  - [x] 3.1 Add `kinds/design_studio.py`
+  - [x] 3.1 (Removed: renamed to `kinds/media_studio.py` in `media-studio`.) Add `kinds/design_studio.py`
     - Art director and image maker; know-how; allowed apps; tray actions
     - _Requirements: 3.1, 3.2_
   - [x] 3.2 Add `images.py`, `fake_images.py` and `POLLY_IMAGES_FAKE`
@@ -78,7 +78,7 @@ Needs `teams-and-floors` and `connected-apps` finished. Order: read and confirm,
     - _Requirements: 3.3, 3.4, 3.5, 3.7, 3.9, 3.10_
   - [x] 6.3 Show review items and job approvals in Needs you
     - _Requirements: 3.6, 4.4_
-  - [x] 6.4 Studio setting "teams may use without asking"
+  - [x] 6.4 Studio setting "teams may use without asking" (its switch is on the canvas rail, `StudioSide.tsx`, which the Media and UI Studios do not show)
     - _Requirements: 4.3, 4.4_
   - [x] 6.5 Themes, demo data in a plain browser, plain text
     - _Requirements: 5.5, 5.6_
@@ -108,7 +108,7 @@ Needs `teams-and-floors` and `connected-apps` finished. Order: read and confirm,
     - _Requirements: 6.2, 6.6_
 
 - [x] 10. The studio's wall screen
-  - [x] 10.1 A wall screen on every studio floor showing the canvas, redrawn only on change
+  - [x] 10.1 (Removed: replaced by the Video and Posters screens in `media-studio`.) A wall screen on every studio floor showing the canvas, redrawn only on change
     - _Requirements: 6.3_
   - [x] 10.2 Walk-up prompt and a full-screen canvas over the 3D (the tablet's canvas, Esc closes)
     - _Requirements: 6.4_
@@ -120,6 +120,6 @@ Needs `teams-and-floors` and `connected-apps` finished. Order: read and confirm,
     - _Requirements: 6.1_
   - [x] 11.2 The interior moves to the walk-in tower the camera is near, and back to the HQ; one interior live at a time
     - _Requirements: 6.1_
-  - [x] 11.3 Threshold, corridor and steps up to the lobby floor; E at the tower opens the department
+  - [x] 11.3 Threshold, corridor and steps up to the lobby floor (E later removed at walk-in towers: they are entered through the doorway)
     - _Requirements: 6.1_
 

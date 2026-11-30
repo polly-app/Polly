@@ -1,0 +1,401 @@
+{
+  "agentId": "agent-ebcc78b1",
+  "messageId": "msg-03e513ac",
+  "initialState": "idle",
+  "events": [
+    {
+      "type": "agent.message",
+      "agentId": "agent-ebcc78b1",
+      "message": {
+        "id": "msg-03e513ac",
+        "role": "user",
+        "text": "Do something slow",
+        "streaming": false,
+        "ts": 1796045302.505874,
+        "images": [],
+        "files": [],
+        "via": ""
+      },
+      "messageId": "msg-03e513ac",
+      "role": "user",
+      "delta": "Do something slow",
+      "done": true
+    },
+    {
+      "type": "agent.updated",
+      "agent": {
+        "id": "agent-ebcc78b1",
+        "name": "Practice",
+        "appearance": "",
+        "harness": "practice",
+        "instructions": "",
+        "role": "member",
+        "kind": "staff",
+        "teamId": null,
+        "departmentId": null,
+        "desk": {
+          "level": 1,
+          "index": 3
+        },
+        "state": "working",
+        "currentTask": "Do something slow",
+        "stateDetail": "",
+        "options": {},
+        "folder": "",
+        "workFolder": "<run>/data/workspaces/agent-ebcc78b1",
+        "lastChatAt": 1796045302.505874,
+        "title": "",
+        "profile": {
+          "summary": "",
+          "howItWorks": [],
+          "always": [],
+          "never": [],
+          "helpers": [],
+          "askUser": ""
+        },
+        "starters": [],
+        "access": {
+          "cloud": true,
+          "browser": "off",
+          "desktop": "off"
+        },
+        "banner": {
+          "color": "pink",
+          "pattern": "grid"
+        },
+        "templateId": "",
+        "templateVersion": 0,
+        "edited": []
+      }
+    },
+    {
+      "type": "agent.activity",
+      "agentId": "agent-ebcc78b1",
+      "activity": {
+        "id": "act-6bd07268",
+        "kind": "thought",
+        "title": "Thinking",
+        "status": "running",
+        "detail": "Reading the request.",
+        "files": [],
+        "ts": 1796045302.507207,
+        "tool": "",
+        "diffs": [],
+        "command": "",
+        "output": "",
+        "truncated": false,
+        "locations": [],
+        "input": null,
+        "entries": [],
+        "card": null,
+        "minutes": null,
+        "lines": []
+      }
+    },
+    {
+      "type": "agent.activity",
+      "agentId": "agent-ebcc78b1",
+      "activity": {
+        "id": "act-6bd07268",
+        "kind": "thought",
+        "title": "Thinking",
+        "status": "done",
+        "detail": "Reading the request.",
+        "files": [],
+        "ts": 1796045302.507207,
+        "tool": "",
+        "diffs": [],
+        "command": "",
+        "output": "",
+        "truncated": false,
+        "locations": [],
+        "input": null,
+        "entries": [],
+        "card": null,
+        "minutes": null,
+        "lines": []
+      }
+    },
+    {
+      "type": "agent.message",
+      "agentId": "agent-ebcc78b1",
+      "message": {
+        "id": "msg-25d80df3",
+        "role": "agent",
+        "text": "This ",
+        "streaming": true,
+        "ts": 1796045302.7094588,
+        "images": [],
+        "files": [],
+        "via": ""
+      },
+      "messageId": "msg-25d80df3",
+      "role": "agent",
+      "delta": "This ",
+      "done": false
+    },
+    {
+      "type": "agent.message",
+      "agentId": "agent-ebcc78b1",
+      "message": {
+        "id": "msg-25d80df3",
+        "role": "agent",
+        "text": "This will ",
+        "streaming": true,
+        "ts": 1796045302.7094588,
+        "images": [],
+        "files": [],
+        "via": ""
+      },
+      "messageId": "msg-25d80df3",
+      "role": "agent",
+      "delta": "will ",
+      "done": false
+    },
+    {
+      "type": "agent.message",
+      "agentId": "agent-ebcc78b1",
+      "message": {
+        "id": "msg-25d80df3",
+        "role": "agent",
+        "text": "This will take ",
+        "streaming": true,
+        "ts": 1796045302.7094588,
+        "images": [],
+        "files": [],
+        "via": ""
+      },
+      "messageId": "msg-25d80df3",
+      "role": "agent",
+      "delta": "take ",
+      "done": false
+    },
+    {
+      "type": "agent.message",
+      "agentId": "agent-ebcc78b1",
+      "message": {
+        "id": "msg-25d80df3",
+        "role": "agent",
+        "text": "This will take a ",
+        "streaming": true,
+        "ts": 1796045302.7094588,
+        "images": [],
+        "files": [],
+        "via": ""
+      },
+      "messageId": "msg-25d80df3",
+      "role": "agent",
+      "delta": "a ",
+      "done": false
+    },
+    {
+      "type": "agent.message",
+      "agentId": "agent-ebcc78b1",
+      "message": {
+        "id": "msg-25d80df3",
+        "role": "agent",
+        "text": "This will take a while. ",
+        "streaming": true,
+        "ts": 1796045302.7094588,
+        "images": [],
+        "files": [],
+        "via": ""
+      },
+      "messageId": "msg-25d80df3",
+      "role": "agent",
+      "delta": "while. ",
+      "done": false
+    },
+    {
+      "type": "agent.message",
+      "agentId": "agent-ebcc78b1",
+      "message": {
+        "id": "msg-25d80df3",
+        "role": "agent",
+        "text": "This will take a while. Press ",
+        "streaming": true,
+        "ts": 1796045302.7094588,
+        "images": [],
+        "files": [],
+        "via": ""
+      },
+      "messageId": "msg-25d80df3",
+      "role": "agent",
+      "delta": "Press ",
+      "done": false
+    },
+    {
+      "type": "agent.message",
+      "agentId": "agent-ebcc78b1",
+      "message": {
+        "id": "msg-25d80df3",
+        "role": "agent",
+        "text": "This will take a while. Press stop ",
+        "streaming": true,
+        "ts": 1796045302.7094588,
+        "images": [],
+        "files": [],
+        "via": ""
+      },
+      "messageId": "msg-25d80df3",
+      "role": "agent",
+      "delta": "stop ",
+      "done": false
+    },
+    {
+      "type": "agent.message",
+      "agentId": "agent-ebcc78b1",
+      "message": {
+        "id": "msg-25d80df3",
+        "role": "agent",
+        "text": "This will take a while. Press stop when ",
+        "streaming": true,
+        "ts": 1796045302.7094588,
+        "images": [],
+        "files": [],
+        "via": ""
+      },
+      "messageId": "msg-25d80df3",
+      "role": "agent",
+      "delta": "when ",
+      "done": false
+    },
+    {
+      "type": "agent.message",
+      "agentId": "agent-ebcc78b1",
+      "message": {
+        "id": "msg-25d80df3",
+        "role": "agent",
+        "text": "This will take a while. Press stop when you ",
+        "streaming": true,
+        "ts": 1796045302.7094588,
+        "images": [],
+        "files": [],
+        "via": ""
+      },
+      "messageId": "msg-25d80df3",
+      "role": "agent",
+      "delta": "you ",
+      "done": false
+    },
+    {
+      "type": "agent.message",
+      "agentId": "agent-ebcc78b1",
+      "message": {
+        "id": "msg-25d80df3",
+        "role": "agent",
+        "text": "This will take a while. Press stop when you have ",
+        "streaming": true,
+        "ts": 1796045302.7094588,
+        "images": [],
+        "files": [],
+        "via": ""
+      },
+      "messageId": "msg-25d80df3",
+      "role": "agent",
+      "delta": "have ",
+      "done": false
+    },
+    {
+      "type": "agent.message",
+      "agentId": "agent-ebcc78b1",
+      "message": {
+        "id": "msg-25d80df3",
+        "role": "agent",
+        "text": "This will take a while. Press stop when you have seen ",
+        "streaming": true,
+        "ts": 1796045302.7094588,
+        "images": [],
+        "files": [],
+        "via": ""
+      },
+      "messageId": "msg-25d80df3",
+      "role": "agent",
+      "delta": "seen ",
+      "done": false
+    },
+    {
+      "type": "agent.message",
+      "agentId": "agent-ebcc78b1",
+      "message": {
+        "id": "msg-25d80df3",
+        "role": "agent",
+        "text": "This will take a while. Press stop when you have seen enough. ",
+        "streaming": true,
+        "ts": 1796045302.7094588,
+        "images": [],
+        "files": [],
+        "via": ""
+      },
+      "messageId": "msg-25d80df3",
+      "role": "agent",
+      "delta": "enough. ",
+      "done": false
+    },
+    {
+      "type": "agent.message",
+      "agentId": "agent-ebcc78b1",
+      "message": {
+        "id": "msg-25d80df3",
+        "role": "agent",
+        "text": "This will take a while. Press stop when you have seen enough. ",
+        "streaming": false,
+        "ts": 1796045302.7094588,
+        "images": [],
+        "files": [],
+        "via": ""
+      },
+      "messageId": "msg-25d80df3",
+      "role": "agent",
+      "delta": "",
+      "done": true
+    },
+    {
+      "type": "agent.updated",
+      "agent": {
+        "id": "agent-ebcc78b1",
+        "name": "Practice",
+        "appearance": "",
+        "harness": "practice",
+        "instructions": "",
+        "role": "member",
+        "kind": "staff",
+        "teamId": null,
+        "departmentId": null,
+        "desk": {
+          "level": 1,
+          "index": 3
+        },
+        "state": "idle",
+        "currentTask": "",
+        "stateDetail": "",
+        "options": {},
+        "folder": "",
+        "workFolder": "<run>/data/workspaces/agent-ebcc78b1",
+        "lastChatAt": 1796045302.7094588,
+        "title": "",
+        "profile": {
+          "summary": "",
+          "howItWorks": [],
+          "always": [],
+          "never": [],
+          "helpers": [],
+          "askUser": ""
+        },
+        "starters": [],
+        "access": {
+          "cloud": true,
+          "browser": "off",
+          "desktop": "off"
+        },
+        "banner": {
+          "color": "pink",
+          "pattern": "grid"
+        },
+        "templateId": "",
+        "templateVersion": 0,
+        "edited": []
+      }
+    }
+  ]
+}

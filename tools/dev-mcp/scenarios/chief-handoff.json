@@ -1,0 +1,26 @@
+{
+  "name": "chief hands work to a studio",
+  "description": "A scripted Chief gives the UI Studio a job with give_studio_work; the trace shows a studio agent taking it, and the turn stops on that agent's review card.",
+  "stack": { "parts": ["backend"] },
+  "steps": [
+    {
+      "tool": "office_trace",
+      "args": {
+        "steps": [
+          { "think": "The UI Studio should do this." },
+          { "mcp": { "server": "polly", "tool": "give_studio_work", "args": { "studio": "ui", "brief": "A simple login screen" } } },
+          { "say": "I gave it to the UI Studio." }
+        ],
+        "quietMs": 5000,
+        "timeoutMs": 120000
+      },
+      "expect": [
+        { "path": "handoffs.0.tool", "matches": "give_studio_work" },
+        { "path": "handoffs.0.how", "equals": "timing" },
+        { "path": "turns.0.reply", "matches": "UI Studio" },
+        { "path": "turns.1.asked", "matches": "^New job job-" }
+      ]
+    },
+    { "expectLogs": { "source": "backend", "level": "error", "none": true } }
+  ]
+}

@@ -1,5 +1,5 @@
 // A seeded integer generator (mulberry32 on Math.imul), the only source of chance in the game
-// rules. The server picks the seed; the state carries it, so a replay (and a hibernation wake)
+// rules. The server picks the seed; the state carries it, so a replay (and a room read back from storage)
 // gives the same numbers. Integer ops and `+ - * /` only, so every engine agrees.
 
 export type Rng = {

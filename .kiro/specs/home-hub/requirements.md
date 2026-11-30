@@ -1,5 +1,7 @@
 # Requirements Document
 
+> Superseded by stage2-command-center (teleport: map-and-teleport). Kept for history; see "Changed from plan" in design.md.
+
 ## Introduction
 
 The Home Hub is a tab in the Polly app. When the user opens it, the 3D office camera zooms in and the Hub fills the whole window. It is the user's go-to screen: see what every agent is doing, answer what needs them, chat with any agent, and teleport to any agent in the office. This is a high-level, early-stage spec. Details are settled in design.

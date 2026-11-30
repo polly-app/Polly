@@ -1,4 +1,4 @@
-"""Where share links live: Polly's Worker (`server/src/sharedAgents.ts`), or a stand-in in memory
+"""Where share links live: Polly's server (`server/src/sharedAgents.ts`, on AWS), or a stand-in in memory
 for tests and `POLLY_SHARE_FAKE=1`. Links are read only from this one address, whatever address a
 pasted link shows, so a link can never make Polly fetch from somewhere else."""
 
@@ -11,7 +11,7 @@ from typing import Protocol
 
 import httpx
 
-DEFAULT_URL = "https://polly.pollyos.workers.dev"
+DEFAULT_URL = "https://d2xls5n65cxffj.cloudfront.net"
 TIMEOUT = 20.0
 SHARE_ID = re.compile(r"(?<![A-Za-z0-9_-])([A-Za-z0-9_-]{22})(?![A-Za-z0-9_-])")
 

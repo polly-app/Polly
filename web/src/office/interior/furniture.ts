@@ -109,7 +109,7 @@ export const FURNITURE_SIZE: Record<FurnitureType, { w: number; d: number; h: nu
   overheadScreen: { w: 1.6, d: 0.12, h: 3.55 },
   // The games that are just for fun: an arcade cabinet, an 8 ft pool table, a foosball table
   // (its rods' handles reach out over both long sides).
-  arcade: { w: 0.92, d: 0.92, h: 1.86 },
+  arcade: { w: 0.69, d: 0.68, h: 1.86 },
   poolTable: { w: 1.41, d: 2.49, h: 0.82 },
   foosball: { w: 1.6, d: 1.42, h: 0.88 },
   // The table is 1.525 m wide; the net posts clamp on just outside it.

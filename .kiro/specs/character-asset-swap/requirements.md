@@ -23,7 +23,7 @@ This feature defines how to replace one office character, the male user avatar `
 
 ## Requirements
 
-### Requirement 1: Inspect the asset pack
+### Requirement 1: (Not built) Inspect the asset pack
 
 **User Story:** As a developer, I want to list the contents of the Asset_Pack safely, so that I can choose the New_Character from facts instead of assumptions.
 
@@ -34,7 +34,7 @@ This feature defines how to replace one office character, the male user avatar `
 3. THE Developer_Procedure SHALL record, for each candidate character in the Asset_Pack, the file name, the file format, the bone names of the skeleton, the number of animation clips and the file size.
 4. IF an archive cannot be listed within the timeout, THEN THE Developer_Procedure SHALL report the failing file and fall back to the `.blend` file for inspection.
 
-### Requirement 2: Check and store the licence
+### Requirement 2: (Not built) Check and store the licence
 
 **User Story:** As a developer, I want the licence of the Asset_Pack checked and stored, so that the repository complies with the pack's terms.
 
@@ -44,7 +44,7 @@ This feature defines how to replace one office character, the male user avatar `
 2. IF the Asset_Pack licence does not permit redistribution inside a distributed macOS app, THEN THE Developer_Procedure SHALL stop the replacement and report the licence terms to the user.
 3. WHEN the New_Character is added to the repository, THE Developer_Procedure SHALL store the Asset_Pack licence text in `web/public/models/characters/` in a file named `LICENSE-CreativeCharacters.txt`.
 
-### Requirement 3: Match the character model format
+### Requirement 3: (Not built) Match the character model format
 
 **User Story:** As a developer, I want the New_Character converted to a GLB that matches the existing characters, so that the Office_Scene renders it correctly.
 
@@ -58,7 +58,7 @@ This feature defines how to replace one office character, the male user avatar `
 6. WHERE the New_Character skeleton uses Bone_Names that differ from the Rocketbox Bone_Names, THE Developer_Procedure SHALL rename the bones in the Character_Model to the Rocketbox Bone_Names or retarget the Shared_Clips to the New_Character skeleton.
 7. IF the New_Character skeleton lacks a bone that `findBones` requires, THEN THE Developer_Procedure SHALL report the missing bone and stop the replacement.
 
-### Requirement 4: Keep the catalog id
+### Requirement 4: (Not built) Keep the catalog id
 
 **User Story:** As a developer, I want the replacement to keep the existing catalog id, so that saved appearances and the default user appearance keep working without code changes.
 
@@ -70,7 +70,7 @@ This feature defines how to replace one office character, the male user avatar `
 4. THE Developer_Procedure SHALL keep `DEFAULT_USER_APPEARANCE.avatar` set to `Business_Male_02`.
 5. THE Developer_Procedure SHALL leave every Character_Catalog entry other than the Replaced_Character, and every Shared_Clips file, unchanged.
 
-### Requirement 5: Local conversion path
+### Requirement 5: (Not built) Local conversion path
 
 **User Story:** As a developer, I want a repeatable conversion path for local files, so that I can redo or repeat the swap without the Rocketbox download.
 
@@ -80,7 +80,7 @@ This feature defines how to replace one office character, the male user avatar `
 2. WHERE the Asset_Pack GLB does not meet Requirement 3, THE Developer_Procedure SHALL convert the `.blend` or FBX source through Blender using a script stored in `web/scripts/characters/`.
 3. THE Developer_Procedure SHALL read the Asset_Pack from a local path supplied as an argument and SHALL NOT download any file from the network.
 
-### Requirement 6: Verify the swap
+### Requirement 6: (Not built) Verify the swap
 
 **User Story:** As a developer, I want the swap verified, so that I know the app still builds and the New_Character looks right.
 

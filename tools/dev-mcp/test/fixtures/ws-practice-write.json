@@ -1,0 +1,816 @@
+{
+  "agentId": "agent-ebcc78b1",
+  "messageId": "msg-0576c538",
+  "initialState": "idle",
+  "events": [
+    {
+      "type": "agent.message",
+      "agentId": "agent-ebcc78b1",
+      "message": {
+        "id": "msg-0576c538",
+        "role": "user",
+        "text": "Please write a note about the launch plan",
+        "streaming": false,
+        "ts": 1796045301.254076,
+        "images": [],
+        "files": [],
+        "via": ""
+      },
+      "messageId": "msg-0576c538",
+      "role": "user",
+      "delta": "Please write a note about the launch plan",
+      "done": true
+    },
+    {
+      "type": "agent.updated",
+      "agent": {
+        "id": "agent-ebcc78b1",
+        "name": "Practice",
+        "appearance": "",
+        "harness": "practice",
+        "instructions": "",
+        "role": "member",
+        "kind": "staff",
+        "teamId": null,
+        "departmentId": null,
+        "desk": {
+          "level": 1,
+          "index": 3
+        },
+        "state": "working",
+        "currentTask": "Please write a note about the launch plan",
+        "stateDetail": "",
+        "options": {},
+        "folder": "",
+        "workFolder": "<run>/data/workspaces/agent-ebcc78b1",
+        "lastChatAt": 1796045301.254076,
+        "title": "",
+        "profile": {
+          "summary": "",
+          "howItWorks": [],
+          "always": [],
+          "never": [],
+          "helpers": [],
+          "askUser": ""
+        },
+        "starters": [],
+        "access": {
+          "cloud": true,
+          "browser": "off",
+          "desktop": "off"
+        },
+        "banner": {
+          "color": "pink",
+          "pattern": "grid"
+        },
+        "templateId": "",
+        "templateVersion": 0,
+        "edited": []
+      }
+    },
+    {
+      "type": "agent.activity",
+      "agentId": "agent-ebcc78b1",
+      "activity": {
+        "id": "act-2cd7d523",
+        "kind": "thought",
+        "title": "Thinking",
+        "status": "running",
+        "detail": "Reading the request.",
+        "files": [],
+        "ts": 1796045301.2563279,
+        "tool": "",
+        "diffs": [],
+        "command": "",
+        "output": "",
+        "truncated": false,
+        "locations": [],
+        "input": null,
+        "entries": [],
+        "card": null,
+        "minutes": null,
+        "lines": []
+      }
+    },
+    {
+      "type": "agent.activity",
+      "agentId": "agent-ebcc78b1",
+      "activity": {
+        "id": "plan-agent-ebcc78b1-2",
+        "kind": "plan",
+        "title": "Plan",
+        "status": "running",
+        "detail": "[~] Ask before writing\n[ ] Write notes-1.md\n[ ] Report back",
+        "files": [],
+        "ts": 1796045301.459718,
+        "tool": "",
+        "diffs": [],
+        "command": "",
+        "output": "",
+        "truncated": false,
+        "locations": [],
+        "input": null,
+        "entries": [
+          {
+            "content": "Ask before writing",
+            "status": "in_progress",
+            "priority": "medium"
+          },
+          {
+            "content": "Write notes-1.md",
+            "status": "pending",
+            "priority": "medium"
+          },
+          {
+            "content": "Report back",
+            "status": "pending",
+            "priority": "medium"
+          }
+        ],
+        "card": null,
+        "minutes": null,
+        "lines": []
+      }
+    },
+    {
+      "type": "agent.activity",
+      "agentId": "agent-ebcc78b1",
+      "activity": {
+        "id": "act-2cd7d523",
+        "kind": "thought",
+        "title": "Thinking",
+        "status": "done",
+        "detail": "Reading the request.",
+        "files": [],
+        "ts": 1796045301.2563279,
+        "tool": "",
+        "diffs": [],
+        "command": "",
+        "output": "",
+        "truncated": false,
+        "locations": [],
+        "input": null,
+        "entries": [],
+        "card": null,
+        "minutes": null,
+        "lines": []
+      }
+    },
+    {
+      "type": "agent.message",
+      "agentId": "agent-ebcc78b1",
+      "message": {
+        "id": "msg-8fdaa017",
+        "role": "agent",
+        "text": "I ",
+        "streaming": true,
+        "ts": 1796045301.460633,
+        "images": [],
+        "files": [],
+        "via": ""
+      },
+      "messageId": "msg-8fdaa017",
+      "role": "agent",
+      "delta": "I ",
+      "done": false
+    },
+    {
+      "type": "agent.message",
+      "agentId": "agent-ebcc78b1",
+      "message": {
+        "id": "msg-8fdaa017",
+        "role": "agent",
+        "text": "I will ",
+        "streaming": true,
+        "ts": 1796045301.460633,
+        "images": [],
+        "files": [],
+        "via": ""
+      },
+      "messageId": "msg-8fdaa017",
+      "role": "agent",
+      "delta": "will ",
+      "done": false
+    },
+    {
+      "type": "agent.message",
+      "agentId": "agent-ebcc78b1",
+      "message": {
+        "id": "msg-8fdaa017",
+        "role": "agent",
+        "text": "I will write ",
+        "streaming": true,
+        "ts": 1796045301.460633,
+        "images": [],
+        "files": [],
+        "via": ""
+      },
+      "messageId": "msg-8fdaa017",
+      "role": "agent",
+      "delta": "write ",
+      "done": false
+    },
+    {
+      "type": "agent.message",
+      "agentId": "agent-ebcc78b1",
+      "message": {
+        "id": "msg-8fdaa017",
+        "role": "agent",
+        "text": "I will write that ",
+        "streaming": true,
+        "ts": 1796045301.460633,
+        "images": [],
+        "files": [],
+        "via": ""
+      },
+      "messageId": "msg-8fdaa017",
+      "role": "agent",
+      "delta": "that ",
+      "done": false
+    },
+    {
+      "type": "agent.message",
+      "agentId": "agent-ebcc78b1",
+      "message": {
+        "id": "msg-8fdaa017",
+        "role": "agent",
+        "text": "I will write that down ",
+        "streaming": true,
+        "ts": 1796045301.460633,
+        "images": [],
+        "files": [],
+        "via": ""
+      },
+      "messageId": "msg-8fdaa017",
+      "role": "agent",
+      "delta": "down ",
+      "done": false
+    },
+    {
+      "type": "agent.message",
+      "agentId": "agent-ebcc78b1",
+      "message": {
+        "id": "msg-8fdaa017",
+        "role": "agent",
+        "text": "I will write that down in ",
+        "streaming": true,
+        "ts": 1796045301.460633,
+        "images": [],
+        "files": [],
+        "via": ""
+      },
+      "messageId": "msg-8fdaa017",
+      "role": "agent",
+      "delta": "in ",
+      "done": false
+    },
+    {
+      "type": "agent.message",
+      "agentId": "agent-ebcc78b1",
+      "message": {
+        "id": "msg-8fdaa017",
+        "role": "agent",
+        "text": "I will write that down in a ",
+        "streaming": true,
+        "ts": 1796045301.460633,
+        "images": [],
+        "files": [],
+        "via": ""
+      },
+      "messageId": "msg-8fdaa017",
+      "role": "agent",
+      "delta": "a ",
+      "done": false
+    },
+    {
+      "type": "agent.message",
+      "agentId": "agent-ebcc78b1",
+      "message": {
+        "id": "msg-8fdaa017",
+        "role": "agent",
+        "text": "I will write that down in a file. ",
+        "streaming": true,
+        "ts": 1796045301.460633,
+        "images": [],
+        "files": [],
+        "via": ""
+      },
+      "messageId": "msg-8fdaa017",
+      "role": "agent",
+      "delta": "file. ",
+      "done": false
+    },
+    {
+      "type": "agent.message",
+      "agentId": "agent-ebcc78b1",
+      "message": {
+        "id": "msg-8fdaa017",
+        "role": "agent",
+        "text": "I will write that down in a file. ",
+        "streaming": false,
+        "ts": 1796045301.460633,
+        "images": [],
+        "files": [],
+        "via": ""
+      },
+      "messageId": "msg-8fdaa017",
+      "role": "agent",
+      "delta": "",
+      "done": true
+    },
+    {
+      "type": "agent.activity",
+      "agentId": "agent-ebcc78b1",
+      "activity": {
+        "id": "tool-2ba288073e0643a78ff76f201785a940",
+        "kind": "tool",
+        "title": "Write notes-1.md",
+        "status": "pending",
+        "detail": "",
+        "files": [
+          "<run>/data/workspaces/agent-ebcc78b1/notes-1.md"
+        ],
+        "ts": 1796045301.797211,
+        "tool": "edit",
+        "diffs": [],
+        "command": "",
+        "output": "",
+        "truncated": false,
+        "locations": [
+          {
+            "path": "<run>/data/workspaces/agent-ebcc78b1/notes-1.md",
+            "line": null
+          }
+        ],
+        "input": null,
+        "entries": [],
+        "card": null,
+        "minutes": null,
+        "lines": []
+      }
+    },
+    {
+      "type": "approval.requested",
+      "approval": {
+        "id": "apr-0927af4e",
+        "agentId": "agent-ebcc78b1",
+        "title": "Write notes-1.md",
+        "detail": "{\n  \"path\": \"<run>/data/workspaces/agent-ebcc78b1/notes-1.md\",\n  \"text\": \"Please write a note about the launch plan\"\n}",
+        "options": [
+          {
+            "id": "allow",
+            "label": "Allow",
+            "kind": "allow_once"
+          },
+          {
+            "id": "reject",
+            "label": "Deny",
+            "kind": "reject_once"
+          }
+        ],
+        "ts": 1796045301.79755
+      }
+    },
+    {
+      "type": "agent.updated",
+      "agent": {
+        "id": "agent-ebcc78b1",
+        "name": "Practice",
+        "appearance": "",
+        "harness": "practice",
+        "instructions": "",
+        "role": "member",
+        "kind": "staff",
+        "teamId": null,
+        "departmentId": null,
+        "desk": {
+          "level": 1,
+          "index": 3
+        },
+        "state": "needs_you",
+        "currentTask": "Please write a note about the launch plan",
+        "stateDetail": "",
+        "options": {},
+        "folder": "",
+        "workFolder": "<run>/data/workspaces/agent-ebcc78b1",
+        "lastChatAt": 1796045301.460633,
+        "title": "",
+        "profile": {
+          "summary": "",
+          "howItWorks": [],
+          "always": [],
+          "never": [],
+          "helpers": [],
+          "askUser": ""
+        },
+        "starters": [],
+        "access": {
+          "cloud": true,
+          "browser": "off",
+          "desktop": "off"
+        },
+        "banner": {
+          "color": "pink",
+          "pattern": "grid"
+        },
+        "templateId": "",
+        "templateVersion": 0,
+        "edited": []
+      }
+    },
+    {
+      "type": "approval.resolved",
+      "id": "apr-0927af4e",
+      "approvalId": "apr-0927af4e",
+      "agentId": "agent-ebcc78b1",
+      "decision": "allow"
+    },
+    {
+      "type": "agent.updated",
+      "agent": {
+        "id": "agent-ebcc78b1",
+        "name": "Practice",
+        "appearance": "",
+        "harness": "practice",
+        "instructions": "",
+        "role": "member",
+        "kind": "staff",
+        "teamId": null,
+        "departmentId": null,
+        "desk": {
+          "level": 1,
+          "index": 3
+        },
+        "state": "working",
+        "currentTask": "Please write a note about the launch plan",
+        "stateDetail": "",
+        "options": {},
+        "folder": "",
+        "workFolder": "<run>/data/workspaces/agent-ebcc78b1",
+        "lastChatAt": 1796045301.460633,
+        "title": "",
+        "profile": {
+          "summary": "",
+          "howItWorks": [],
+          "always": [],
+          "never": [],
+          "helpers": [],
+          "askUser": ""
+        },
+        "starters": [],
+        "access": {
+          "cloud": true,
+          "browser": "off",
+          "desktop": "off"
+        },
+        "banner": {
+          "color": "pink",
+          "pattern": "grid"
+        },
+        "templateId": "",
+        "templateVersion": 0,
+        "edited": []
+      }
+    },
+    {
+      "type": "agent.activity",
+      "agentId": "agent-ebcc78b1",
+      "activity": {
+        "id": "plan-agent-ebcc78b1-2",
+        "kind": "plan",
+        "title": "Plan",
+        "status": "running",
+        "detail": "[x] Ask before writing\n[~] Write notes-1.md\n[ ] Report back",
+        "files": [],
+        "ts": 1796045301.8031309,
+        "tool": "",
+        "diffs": [],
+        "command": "",
+        "output": "",
+        "truncated": false,
+        "locations": [],
+        "input": null,
+        "entries": [
+          {
+            "content": "Ask before writing",
+            "status": "completed",
+            "priority": "medium"
+          },
+          {
+            "content": "Write notes-1.md",
+            "status": "in_progress",
+            "priority": "medium"
+          },
+          {
+            "content": "Report back",
+            "status": "pending",
+            "priority": "medium"
+          }
+        ],
+        "card": null,
+        "minutes": null,
+        "lines": []
+      }
+    },
+    {
+      "type": "agent.activity",
+      "agentId": "agent-ebcc78b1",
+      "activity": {
+        "id": "tool-2ba288073e0643a78ff76f201785a940",
+        "kind": "tool",
+        "title": "Write notes-1.md",
+        "status": "running",
+        "detail": "",
+        "files": [
+          "<run>/data/workspaces/agent-ebcc78b1/notes-1.md"
+        ],
+        "ts": 1796045301.797211,
+        "tool": "edit",
+        "diffs": [],
+        "command": "",
+        "output": "",
+        "truncated": false,
+        "locations": [
+          {
+            "path": "<run>/data/workspaces/agent-ebcc78b1/notes-1.md",
+            "line": null
+          }
+        ],
+        "input": null,
+        "entries": [],
+        "card": null,
+        "minutes": null,
+        "lines": []
+      }
+    },
+    {
+      "type": "agent.activity",
+      "agentId": "agent-ebcc78b1",
+      "activity": {
+        "id": "tool-2ba288073e0643a78ff76f201785a940",
+        "kind": "tool",
+        "title": "Write notes-1.md",
+        "status": "done",
+        "detail": "<run>/data/workspaces/agent-ebcc78b1/notes-1.md: new, 3 lines",
+        "files": [
+          "<run>/data/workspaces/agent-ebcc78b1/notes-1.md"
+        ],
+        "ts": 1796045301.797211,
+        "tool": "edit",
+        "diffs": [
+          {
+            "path": "<run>/data/workspaces/agent-ebcc78b1/notes-1.md",
+            "old": null,
+            "new": "# Notes\n\nPlease write a note about the launch plan\n",
+            "truncated": false
+          }
+        ],
+        "command": "",
+        "output": "",
+        "truncated": false,
+        "locations": [
+          {
+            "path": "<run>/data/workspaces/agent-ebcc78b1/notes-1.md",
+            "line": null
+          }
+        ],
+        "input": null,
+        "entries": [],
+        "card": null,
+        "minutes": null,
+        "lines": []
+      }
+    },
+    {
+      "type": "agent.activity",
+      "agentId": "agent-ebcc78b1",
+      "activity": {
+        "id": "plan-agent-ebcc78b1-2",
+        "kind": "plan",
+        "title": "Plan",
+        "status": "done",
+        "detail": "[x] Ask before writing\n[x] Write notes-1.md\n[x] Report back",
+        "files": [],
+        "ts": 1796045302.204364,
+        "tool": "",
+        "diffs": [],
+        "command": "",
+        "output": "",
+        "truncated": false,
+        "locations": [],
+        "input": null,
+        "entries": [
+          {
+            "content": "Ask before writing",
+            "status": "completed",
+            "priority": "medium"
+          },
+          {
+            "content": "Write notes-1.md",
+            "status": "completed",
+            "priority": "medium"
+          },
+          {
+            "content": "Report back",
+            "status": "completed",
+            "priority": "medium"
+          }
+        ],
+        "card": null,
+        "minutes": null,
+        "lines": []
+      }
+    },
+    {
+      "type": "agent.message",
+      "agentId": "agent-ebcc78b1",
+      "message": {
+        "id": "msg-5cefe82b",
+        "role": "agent",
+        "text": "Done. ",
+        "streaming": true,
+        "ts": 1796045302.204472,
+        "images": [],
+        "files": [],
+        "via": ""
+      },
+      "messageId": "msg-5cefe82b",
+      "role": "agent",
+      "delta": "Done. ",
+      "done": false
+    },
+    {
+      "type": "agent.message",
+      "agentId": "agent-ebcc78b1",
+      "message": {
+        "id": "msg-5cefe82b",
+        "role": "agent",
+        "text": "Done. I ",
+        "streaming": true,
+        "ts": 1796045302.204472,
+        "images": [],
+        "files": [],
+        "via": ""
+      },
+      "messageId": "msg-5cefe82b",
+      "role": "agent",
+      "delta": "I ",
+      "done": false
+    },
+    {
+      "type": "agent.message",
+      "agentId": "agent-ebcc78b1",
+      "message": {
+        "id": "msg-5cefe82b",
+        "role": "agent",
+        "text": "Done. I wrote ",
+        "streaming": true,
+        "ts": 1796045302.204472,
+        "images": [],
+        "files": [],
+        "via": ""
+      },
+      "messageId": "msg-5cefe82b",
+      "role": "agent",
+      "delta": "wrote ",
+      "done": false
+    },
+    {
+      "type": "agent.message",
+      "agentId": "agent-ebcc78b1",
+      "message": {
+        "id": "msg-5cefe82b",
+        "role": "agent",
+        "text": "Done. I wrote notes-1.md ",
+        "streaming": true,
+        "ts": 1796045302.204472,
+        "images": [],
+        "files": [],
+        "via": ""
+      },
+      "messageId": "msg-5cefe82b",
+      "role": "agent",
+      "delta": "notes-1.md ",
+      "done": false
+    },
+    {
+      "type": "agent.message",
+      "agentId": "agent-ebcc78b1",
+      "message": {
+        "id": "msg-5cefe82b",
+        "role": "agent",
+        "text": "Done. I wrote notes-1.md in ",
+        "streaming": true,
+        "ts": 1796045302.204472,
+        "images": [],
+        "files": [],
+        "via": ""
+      },
+      "messageId": "msg-5cefe82b",
+      "role": "agent",
+      "delta": "in ",
+      "done": false
+    },
+    {
+      "type": "agent.message",
+      "agentId": "agent-ebcc78b1",
+      "message": {
+        "id": "msg-5cefe82b",
+        "role": "agent",
+        "text": "Done. I wrote notes-1.md in my ",
+        "streaming": true,
+        "ts": 1796045302.204472,
+        "images": [],
+        "files": [],
+        "via": ""
+      },
+      "messageId": "msg-5cefe82b",
+      "role": "agent",
+      "delta": "my ",
+      "done": false
+    },
+    {
+      "type": "agent.message",
+      "agentId": "agent-ebcc78b1",
+      "message": {
+        "id": "msg-5cefe82b",
+        "role": "agent",
+        "text": "Done. I wrote notes-1.md in my folder. ",
+        "streaming": true,
+        "ts": 1796045302.204472,
+        "images": [],
+        "files": [],
+        "via": ""
+      },
+      "messageId": "msg-5cefe82b",
+      "role": "agent",
+      "delta": "folder. ",
+      "done": false
+    },
+    {
+      "type": "agent.message",
+      "agentId": "agent-ebcc78b1",
+      "message": {
+        "id": "msg-5cefe82b",
+        "role": "agent",
+        "text": "Done. I wrote notes-1.md in my folder. ",
+        "streaming": false,
+        "ts": 1796045302.204472,
+        "images": [],
+        "files": [],
+        "via": ""
+      },
+      "messageId": "msg-5cefe82b",
+      "role": "agent",
+      "delta": "",
+      "done": true
+    },
+    {
+      "type": "agent.updated",
+      "agent": {
+        "id": "agent-ebcc78b1",
+        "name": "Practice",
+        "appearance": "",
+        "harness": "practice",
+        "instructions": "",
+        "role": "member",
+        "kind": "staff",
+        "teamId": null,
+        "departmentId": null,
+        "desk": {
+          "level": 1,
+          "index": 3
+        },
+        "state": "idle",
+        "currentTask": "",
+        "stateDetail": "",
+        "options": {},
+        "folder": "",
+        "workFolder": "<run>/data/workspaces/agent-ebcc78b1",
+        "lastChatAt": 1796045302.204472,
+        "title": "",
+        "profile": {
+          "summary": "",
+          "howItWorks": [],
+          "always": [],
+          "never": [],
+          "helpers": [],
+          "askUser": ""
+        },
+        "starters": [],
+        "access": {
+          "cloud": true,
+          "browser": "off",
+          "desktop": "off"
+        },
+        "banner": {
+          "color": "pink",
+          "pattern": "grid"
+        },
+        "templateId": "",
+        "templateVersion": 0,
+        "edited": []
+      }
+    }
+  ]
+}

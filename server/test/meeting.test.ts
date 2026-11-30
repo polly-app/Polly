@@ -1,7 +1,7 @@
 // The office's meeting (spec meetings): start, one at a time, invite, ask and let in, seats from
 // presence, host-only actions, hand-off when the host leaves, the 60 s empty grace on the ghost
 // alarm, and state across a restart.
-import { env, runDurableObjectAlarm, runInDurableObject, SELF } from "cloudflare:test";
+import { env, runDurableObjectAlarm, runInDurableObject, SELF } from "./harness";
 import { describe, expect, it } from "vitest";
 import { HQ_FRAME, type MeetingServerMessage, type MeetingView, PROTOCOL_VERSION, type PeerState, type ServerMessage, type Space } from "@polly/net";
 import { open, ORIGIN, type Sock, sleep } from "./sock";

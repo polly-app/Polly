@@ -82,34 +82,34 @@ send_input(id, event)
 
 ### Service
 
-`service.py` keeps one record per agent: `{ agentId, sandboxId|null, state, control: "agent"|"user", lastActions[], lastError }`, saved to `computers.json` in the data folder, written atomically like `staff.json`.
+`service.py` keeps one record per agent: `{ agentId, sandboxId|null, state, control: "agent"|"user", lastActions[], lastError }`, saved to `computers.json` in the data folder, written atomically like `agents.json`.
 
 - `ensure(agent_id)`: find by labels first (restart safe), create if none, start if stopped. One lock per agent so two tools never create two sandboxes.
 - `stop`, `delete`, `takeover`, `handback`.
-- A cleanup pass at startup (Requirement 2.4): list `polly=1`, delete those without a live agent. Runs once, logs counts only.
-- Delete is also called from the agents manager's remove path.
+- A cleanup pass at startup (Requirement 2.4): list this install's sandboxes (`polly=1` and `polly_home=<install id>`), delete those without a live agent. Runs once, logs counts only.
+- Delete also runs when the service hears `agent.removed` on the event hub.
 - All state changes emit `computer.state` on the hub.
 
 ### Control model
 
-`control` is `agent` or `user`. `takeover` sets `user` and starts a 2 minute "lost user" timer that resets on any input or heartbeat. `handback` or a timeout sets `agent`, emits an event, and queues a short note to the agent ("The user finished. Control is yours."). While `control == user`, tools return `{ waiting: true, reason: "user in control" }` after waiting up to a short limit, so the agent turn is not stuck forever.
+`control` is `agent` or `user`. `takeover` sets `user` and starts a 2 minute "lost user" timer that resets on user input in the live view or Keep control. `handback` or a timeout sets `agent`, emits an event, and queues a short note to the agent ("The user finished. Control is yours."). While `control == user`, tools return `{ waiting: true, reason: "user in control" }` after waiting up to a short limit, so the agent turn is not stuck forever.
 
 ### Tools
 
-Served on the local tool server, caller identity from the per-session token (same as team tools).
+Served by `polly-computer` (`sandboxes/mcp_server.py`), which forwards each call to `POST /computer/tools/{name}`. Caller identity is the agent id the backend put in its environment (`POLLY_AGENT_ID`) plus the backend token.
 
 | Tool | Effect |
 | --- | --- |
 | `computer_run(command, cwd?)` | Shell command, timeout 60 s default, output capped. |
 | `computer_read_file(path)`, `computer_write_file(path, text)` | Files in the sandbox. |
 | `browser_open(url)`, `browser_snapshot()`, `browser_click(ref)`, `browser_type(ref, text)`, `browser_screenshot()` | Browser actions. `browser_type` refuses password fields. |
-| `request_login(site, why)` | Creates a Needs you ask and waits. Returns when the user hands back. |
+| `request_login(site, why)` | Same as `ask_user_on_computer` with "Sign in to <site>". Creates a Needs you ask and waits. Returns when the user hands back, or after 4 minutes says the ask is still waiting. |
 
 Output is truncated and wrapped as data. Tool replies never contain secrets or stream tokens.
 
 ### Login ask
 
-`request_login` uses the existing approvals flow (additions only): an `Approval` with one option "Open computer" and one "Not now". Pressing "Open computer" opens the Computer pane and starts take over. The ask resolves on hand back.
+`request_login` uses the existing approvals flow (additions only): the service keeps its own ask (id `login-<hex>`) in the shape of an approval, with one option "Open computer" and one "Not now", listed through `approval_sources` and answered through `approval_resolvers`. Pressing "Open computer" opens the Computer pane and starts take over. The ask resolves on hand back.
 
 ### Routes (all `require_token`)
 
@@ -137,7 +137,7 @@ New folder `web/src/office/computers/`.
 | `LiveView.tsx` | A canvas or image that draws frames, sends input while the user holds control. |
 | `controlState.ts` | Pure: which buttons show for a given state and control. |
 
-- The pane is a tab inside an agent's page in `PeopleTab`. It is a flat 2D view, not 3D.
+- The pane is a layer over the agent's chat in the tablet (`ComputerLayer` in `Hub.tsx`), opened from the chat header (`ComputerButton`) or the chip beside the agent's card in `PeopleTab` (`ComputerChip`). It is a flat 2D view, not 3D.
 - Needs you shows the login ask as any approval, with the "Open computer" button wired to the pane.
 - In a plain browser or with no backend, the pane shows the offline state.
 - Colors: `var(--polly-*)` in CSS. No brand hex.
@@ -159,3 +159,14 @@ New folder `web/src/office/computers/`.
 - Backend tests with `FakeProvider`: create once under two parallel tool calls, auto-restart a stopped computer, delete on agent removal, orphan cleanup, takeover blocks tools, handback notes the agent, password field refused.
 - Route tests need the token. WS stream test drops input when `control == agent`.
 - Real Daytona is never used in unit tests. A manual check with a real key is the last task.
+
+## Changed from plan (synced 2026-12-01, from code at c85d54e)
+
+- Startup cleanup lists every `polly=1` sandbox -> only this install's, by the extra label `polly_home`, so two Macs on one account never delete each other's computers. `backend/src/polly_backend/sandboxes/provider.py` (`labels_for`, `home_labels`), `backend/src/polly_backend/sandboxes/service.py` (`cleanup_orphans`)
+- Computer tools on the same tool server as the Chief and team tools -> their own stdio server `polly-computer`, forwarding to `POST /computer/tools/{name}`, caller fixed by `POLLY_AGENT_ID`. `backend/src/polly_backend/sandboxes/wiring.py` (`mcp_config`), `backend/src/polly_backend/sandboxes/routes.py`
+- Delete from the manager's remove path -> the service follows `agent.removed` on the hub. `backend/src/polly_backend/sandboxes/wiring.py` (`_follow_removals`)
+- Lost-user timer resets on input or heartbeat -> on input or Keep control only. `backend/src/polly_backend/sandboxes/service.py` (`touch`, `_watch_idle`), `backend/src/polly_backend/sandboxes/stream.py`
+- `request_login` waits until hand back -> it is an alias of `ask_user_on_computer` and returns "waiting" after 4 minutes while the ask stays open. `backend/src/polly_backend/sandboxes/tools.py`, `backend/src/polly_backend/sandboxes/service.py` (`LOGIN_WAIT`)
+- Login ask as an engine `Approval` -> the service's own `login-` ask, through `approval_sources` and `approval_resolvers`. `backend/src/polly_backend/sandboxes/service.py` (`_ask_wire`), `backend/src/polly_backend/sandboxes/wiring.py`
+- Pane as a tab in `PeopleTab` -> a layer over the agent's chat, opened from the chat header or a chip in People. `web/src/office/computers/ComputerEntry.tsx`, `web/src/office/hub/Hub.tsx`
+- "Like `staff.json`" -> the staff file is `agents.json`. `backend/src/polly_backend/agents/store.py`, `backend/src/polly_backend/sandboxes/store.py`

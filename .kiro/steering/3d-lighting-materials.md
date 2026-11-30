@@ -1,5 +1,6 @@
 ---
-inclusion: manual
+inclusion: fileMatch
+fileMatchPattern: ["web/src/office/world/**", "web/src/office/interior/**", "web/scripts/bake/**", "web/scripts/ao/**", "web/scripts/textures/**", "web/public/lightmaps/**"]
 ---
 
 # 3D world: lighting, materials, reflections, bakes

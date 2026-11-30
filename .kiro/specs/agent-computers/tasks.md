@@ -63,7 +63,7 @@ Needs `agents-one-real-agent`, `command-center` and `teams-and-floors` finished.
 - [x] 6. Web
   - [x] 6.1 Add `computerApi.ts`, `computerStore.ts`, `controlState.ts` with tests
     - _Requirements: 4.6, 6.1_
-  - [x] 6.2 Add `ComputerPane.tsx` and `LiveView.tsx`; add the pane to `PeopleTab`
+  - [x] 6.2 Add `ComputerPane.tsx` and `LiveView.tsx`; open the pane over the chat (`ComputerEntry.tsx`), with a chip in `PeopleTab`
     - States, buttons, last actions, delete confirm
     - _Requirements: 1.5, 1.6, 2.6, 2.7, 4.1, 4.2, 4.3, 4.7_
   - [x] 6.3 Wire the Needs you login ask to the pane

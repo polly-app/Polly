@@ -1,0 +1,561 @@
+{
+  "agentId": "agent-ebcc78b1",
+  "messageId": "msg-f692a555",
+  "initialState": "idle",
+  "events": [
+    {
+      "type": "agent.created",
+      "agent": {
+        "id": "agent-ebcc78b1",
+        "name": "Practice",
+        "appearance": "",
+        "harness": "practice",
+        "instructions": "",
+        "role": "member",
+        "kind": "staff",
+        "teamId": null,
+        "departmentId": null,
+        "desk": {
+          "level": 1,
+          "index": 3
+        },
+        "state": "idle",
+        "currentTask": "",
+        "stateDetail": "",
+        "options": {},
+        "folder": "",
+        "workFolder": "<run>/data/workspaces/agent-ebcc78b1",
+        "lastChatAt": 0,
+        "title": "",
+        "profile": {
+          "summary": "",
+          "howItWorks": [],
+          "always": [],
+          "never": [],
+          "helpers": [],
+          "askUser": ""
+        },
+        "starters": [],
+        "access": {
+          "cloud": true,
+          "browser": "off",
+          "desktop": "off"
+        },
+        "banner": {
+          "color": "pink",
+          "pattern": "grid"
+        },
+        "templateId": "",
+        "templateVersion": 0,
+        "edited": []
+      }
+    },
+    {
+      "type": "agent.message",
+      "agentId": "agent-ebcc78b1",
+      "message": {
+        "id": "msg-f692a555",
+        "role": "user",
+        "text": "Hello there, who are you?",
+        "streaming": false,
+        "ts": 1796045300.062645,
+        "images": [],
+        "files": [],
+        "via": ""
+      },
+      "messageId": "msg-f692a555",
+      "role": "user",
+      "delta": "Hello there, who are you?",
+      "done": true
+    },
+    {
+      "type": "agent.updated",
+      "agent": {
+        "id": "agent-ebcc78b1",
+        "name": "Practice",
+        "appearance": "",
+        "harness": "practice",
+        "instructions": "",
+        "role": "member",
+        "kind": "staff",
+        "teamId": null,
+        "departmentId": null,
+        "desk": {
+          "level": 1,
+          "index": 3
+        },
+        "state": "working",
+        "currentTask": "Hello there, who are you?",
+        "stateDetail": "",
+        "options": {},
+        "folder": "",
+        "workFolder": "<run>/data/workspaces/agent-ebcc78b1",
+        "lastChatAt": 1796045300.062645,
+        "title": "",
+        "profile": {
+          "summary": "",
+          "howItWorks": [],
+          "always": [],
+          "never": [],
+          "helpers": [],
+          "askUser": ""
+        },
+        "starters": [],
+        "access": {
+          "cloud": true,
+          "browser": "off",
+          "desktop": "off"
+        },
+        "banner": {
+          "color": "pink",
+          "pattern": "grid"
+        },
+        "templateId": "",
+        "templateVersion": 0,
+        "edited": []
+      }
+    },
+    {
+      "type": "agent.options",
+      "agentId": "agent-ebcc78b1",
+      "options": []
+    },
+    {
+      "type": "agent.activity",
+      "agentId": "agent-ebcc78b1",
+      "activity": {
+        "id": "act-1a5c9cf9",
+        "kind": "thought",
+        "title": "Thinking",
+        "status": "running",
+        "detail": "Reading the request.",
+        "files": [],
+        "ts": 1796045300.27927,
+        "tool": "",
+        "diffs": [],
+        "command": "",
+        "output": "",
+        "truncated": false,
+        "locations": [],
+        "input": null,
+        "entries": [],
+        "card": null,
+        "minutes": null,
+        "lines": []
+      }
+    },
+    {
+      "type": "agent.activity",
+      "agentId": "agent-ebcc78b1",
+      "activity": {
+        "id": "act-1a5c9cf9",
+        "kind": "thought",
+        "title": "Thinking",
+        "status": "done",
+        "detail": "Reading the request.",
+        "files": [],
+        "ts": 1796045300.27927,
+        "tool": "",
+        "diffs": [],
+        "command": "",
+        "output": "",
+        "truncated": false,
+        "locations": [],
+        "input": null,
+        "entries": [],
+        "card": null,
+        "minutes": null,
+        "lines": []
+      }
+    },
+    {
+      "type": "agent.message",
+      "agentId": "agent-ebcc78b1",
+      "message": {
+        "id": "msg-cd2b6a1a",
+        "role": "agent",
+        "text": "I ",
+        "streaming": true,
+        "ts": 1796045300.482066,
+        "images": [],
+        "files": [],
+        "via": ""
+      },
+      "messageId": "msg-cd2b6a1a",
+      "role": "agent",
+      "delta": "I ",
+      "done": false
+    },
+    {
+      "type": "agent.message",
+      "agentId": "agent-ebcc78b1",
+      "message": {
+        "id": "msg-cd2b6a1a",
+        "role": "agent",
+        "text": "I am ",
+        "streaming": true,
+        "ts": 1796045300.482066,
+        "images": [],
+        "files": [],
+        "via": ""
+      },
+      "messageId": "msg-cd2b6a1a",
+      "role": "agent",
+      "delta": "am ",
+      "done": false
+    },
+    {
+      "type": "agent.message",
+      "agentId": "agent-ebcc78b1",
+      "message": {
+        "id": "msg-cd2b6a1a",
+        "role": "agent",
+        "text": "I am the ",
+        "streaming": true,
+        "ts": 1796045300.482066,
+        "images": [],
+        "files": [],
+        "via": ""
+      },
+      "messageId": "msg-cd2b6a1a",
+      "role": "agent",
+      "delta": "the ",
+      "done": false
+    },
+    {
+      "type": "agent.message",
+      "agentId": "agent-ebcc78b1",
+      "message": {
+        "id": "msg-cd2b6a1a",
+        "role": "agent",
+        "text": "I am the practice ",
+        "streaming": true,
+        "ts": 1796045300.482066,
+        "images": [],
+        "files": [],
+        "via": ""
+      },
+      "messageId": "msg-cd2b6a1a",
+      "role": "agent",
+      "delta": "practice ",
+      "done": false
+    },
+    {
+      "type": "agent.message",
+      "agentId": "agent-ebcc78b1",
+      "message": {
+        "id": "msg-cd2b6a1a",
+        "role": "agent",
+        "text": "I am the practice agent, ",
+        "streaming": true,
+        "ts": 1796045300.482066,
+        "images": [],
+        "files": [],
+        "via": ""
+      },
+      "messageId": "msg-cd2b6a1a",
+      "role": "agent",
+      "delta": "agent, ",
+      "done": false
+    },
+    {
+      "type": "agent.message",
+      "agentId": "agent-ebcc78b1",
+      "message": {
+        "id": "msg-cd2b6a1a",
+        "role": "agent",
+        "text": "I am the practice agent, so ",
+        "streaming": true,
+        "ts": 1796045300.482066,
+        "images": [],
+        "files": [],
+        "via": ""
+      },
+      "messageId": "msg-cd2b6a1a",
+      "role": "agent",
+      "delta": "so ",
+      "done": false
+    },
+    {
+      "type": "agent.message",
+      "agentId": "agent-ebcc78b1",
+      "message": {
+        "id": "msg-cd2b6a1a",
+        "role": "agent",
+        "text": "I am the practice agent, so I ",
+        "streaming": true,
+        "ts": 1796045300.482066,
+        "images": [],
+        "files": [],
+        "via": ""
+      },
+      "messageId": "msg-cd2b6a1a",
+      "role": "agent",
+      "delta": "I ",
+      "done": false
+    },
+    {
+      "type": "agent.message",
+      "agentId": "agent-ebcc78b1",
+      "message": {
+        "id": "msg-cd2b6a1a",
+        "role": "agent",
+        "text": "I am the practice agent, so I only ",
+        "streaming": true,
+        "ts": 1796045300.482066,
+        "images": [],
+        "files": [],
+        "via": ""
+      },
+      "messageId": "msg-cd2b6a1a",
+      "role": "agent",
+      "delta": "only ",
+      "done": false
+    },
+    {
+      "type": "agent.message",
+      "agentId": "agent-ebcc78b1",
+      "message": {
+        "id": "msg-cd2b6a1a",
+        "role": "agent",
+        "text": "I am the practice agent, so I only act ",
+        "streaming": true,
+        "ts": 1796045300.482066,
+        "images": [],
+        "files": [],
+        "via": ""
+      },
+      "messageId": "msg-cd2b6a1a",
+      "role": "agent",
+      "delta": "act ",
+      "done": false
+    },
+    {
+      "type": "agent.message",
+      "agentId": "agent-ebcc78b1",
+      "message": {
+        "id": "msg-cd2b6a1a",
+        "role": "agent",
+        "text": "I am the practice agent, so I only act things ",
+        "streaming": true,
+        "ts": 1796045300.482066,
+        "images": [],
+        "files": [],
+        "via": ""
+      },
+      "messageId": "msg-cd2b6a1a",
+      "role": "agent",
+      "delta": "things ",
+      "done": false
+    },
+    {
+      "type": "agent.message",
+      "agentId": "agent-ebcc78b1",
+      "message": {
+        "id": "msg-cd2b6a1a",
+        "role": "agent",
+        "text": "I am the practice agent, so I only act things out. ",
+        "streaming": true,
+        "ts": 1796045300.482066,
+        "images": [],
+        "files": [],
+        "via": ""
+      },
+      "messageId": "msg-cd2b6a1a",
+      "role": "agent",
+      "delta": "out. ",
+      "done": false
+    },
+    {
+      "type": "agent.message",
+      "agentId": "agent-ebcc78b1",
+      "message": {
+        "id": "msg-cd2b6a1a",
+        "role": "agent",
+        "text": "I am the practice agent, so I only act things out. You ",
+        "streaming": true,
+        "ts": 1796045300.482066,
+        "images": [],
+        "files": [],
+        "via": ""
+      },
+      "messageId": "msg-cd2b6a1a",
+      "role": "agent",
+      "delta": "You ",
+      "done": false
+    },
+    {
+      "type": "agent.message",
+      "agentId": "agent-ebcc78b1",
+      "message": {
+        "id": "msg-cd2b6a1a",
+        "role": "agent",
+        "text": "I am the practice agent, so I only act things out. You said: ",
+        "streaming": true,
+        "ts": 1796045300.482066,
+        "images": [],
+        "files": [],
+        "via": ""
+      },
+      "messageId": "msg-cd2b6a1a",
+      "role": "agent",
+      "delta": "said: ",
+      "done": false
+    },
+    {
+      "type": "agent.message",
+      "agentId": "agent-ebcc78b1",
+      "message": {
+        "id": "msg-cd2b6a1a",
+        "role": "agent",
+        "text": "I am the practice agent, so I only act things out. You said: Hello ",
+        "streaming": true,
+        "ts": 1796045300.482066,
+        "images": [],
+        "files": [],
+        "via": ""
+      },
+      "messageId": "msg-cd2b6a1a",
+      "role": "agent",
+      "delta": "Hello ",
+      "done": false
+    },
+    {
+      "type": "agent.message",
+      "agentId": "agent-ebcc78b1",
+      "message": {
+        "id": "msg-cd2b6a1a",
+        "role": "agent",
+        "text": "I am the practice agent, so I only act things out. You said: Hello there, ",
+        "streaming": true,
+        "ts": 1796045300.482066,
+        "images": [],
+        "files": [],
+        "via": ""
+      },
+      "messageId": "msg-cd2b6a1a",
+      "role": "agent",
+      "delta": "there, ",
+      "done": false
+    },
+    {
+      "type": "agent.message",
+      "agentId": "agent-ebcc78b1",
+      "message": {
+        "id": "msg-cd2b6a1a",
+        "role": "agent",
+        "text": "I am the practice agent, so I only act things out. You said: Hello there, who ",
+        "streaming": true,
+        "ts": 1796045300.482066,
+        "images": [],
+        "files": [],
+        "via": ""
+      },
+      "messageId": "msg-cd2b6a1a",
+      "role": "agent",
+      "delta": "who ",
+      "done": false
+    },
+    {
+      "type": "agent.message",
+      "agentId": "agent-ebcc78b1",
+      "message": {
+        "id": "msg-cd2b6a1a",
+        "role": "agent",
+        "text": "I am the practice agent, so I only act things out. You said: Hello there, who are ",
+        "streaming": true,
+        "ts": 1796045300.482066,
+        "images": [],
+        "files": [],
+        "via": ""
+      },
+      "messageId": "msg-cd2b6a1a",
+      "role": "agent",
+      "delta": "are ",
+      "done": false
+    },
+    {
+      "type": "agent.message",
+      "agentId": "agent-ebcc78b1",
+      "message": {
+        "id": "msg-cd2b6a1a",
+        "role": "agent",
+        "text": "I am the practice agent, so I only act things out. You said: Hello there, who are you? ",
+        "streaming": true,
+        "ts": 1796045300.482066,
+        "images": [],
+        "files": [],
+        "via": ""
+      },
+      "messageId": "msg-cd2b6a1a",
+      "role": "agent",
+      "delta": "you? ",
+      "done": false
+    },
+    {
+      "type": "agent.message",
+      "agentId": "agent-ebcc78b1",
+      "message": {
+        "id": "msg-cd2b6a1a",
+        "role": "agent",
+        "text": "I am the practice agent, so I only act things out. You said: Hello there, who are you? ",
+        "streaming": false,
+        "ts": 1796045300.482066,
+        "images": [],
+        "files": [],
+        "via": ""
+      },
+      "messageId": "msg-cd2b6a1a",
+      "role": "agent",
+      "delta": "",
+      "done": true
+    },
+    {
+      "type": "agent.updated",
+      "agent": {
+        "id": "agent-ebcc78b1",
+        "name": "Practice",
+        "appearance": "",
+        "harness": "practice",
+        "instructions": "",
+        "role": "member",
+        "kind": "staff",
+        "teamId": null,
+        "departmentId": null,
+        "desk": {
+          "level": 1,
+          "index": 3
+        },
+        "state": "idle",
+        "currentTask": "",
+        "stateDetail": "",
+        "options": {},
+        "folder": "",
+        "workFolder": "<run>/data/workspaces/agent-ebcc78b1",
+        "lastChatAt": 1796045300.482066,
+        "title": "",
+        "profile": {
+          "summary": "",
+          "howItWorks": [],
+          "always": [],
+          "never": [],
+          "helpers": [],
+          "askUser": ""
+        },
+        "starters": [],
+        "access": {
+          "cloud": true,
+          "browser": "off",
+          "desktop": "off"
+        },
+        "banner": {
+          "color": "pink",
+          "pattern": "grid"
+        },
+        "templateId": "",
+        "templateVersion": 0,
+        "edited": []
+      }
+    }
+  ]
+}

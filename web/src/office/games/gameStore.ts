@@ -24,7 +24,9 @@ import { undoStrokes } from "../../shared/net/games/draw/rules";
 import { extraHandlers, presence, savedName, sendExtra } from "../multiplayer/session";
 import { LocalHost } from "./localHost";
 import { PadRelayLink, relayUsedBefore } from "./padRelay";
+import { DRAW_CORNER_RECT } from "../../shared/net/games/draw/corner";
 import { onGameFloorNow } from "./stations";
+import { registerDevArea } from "../dev/areas";
 
 export type Callout = { text: string; at: number; id: number };
 
@@ -120,6 +122,8 @@ export function sendGame(msg: GameClientMessage): boolean {
   if (msg.t === "g-join" && !onGameFloorNow()) return false;
   // A phone used here before can come back as soon as I join a game it plays.
   if (msg.t === "g-join" && (msg.st === "darts" || msg.st === "bowling") && relayUsedBefore()) padRelay().start();
+  // Draw & guess has no join (the corner is its lobby): its start brings the phone back.
+  if (msg.t === "g-start" && msg.st === "draw" && relayUsedBefore()) padRelay().start();
   return host().handle(msg);
 }
 
@@ -225,6 +229,20 @@ export function closeGame(st: Station): void {
   if (!state.closed.includes(st)) gameStore.set({ closed: [...state.closed, st], confirmLeave: false });
 }
 
+/**
+ * Out of draw & guess: the corner is its lobby (people play by standing in it), so leaving it is
+ * stepping out of it, just past its open side, the way I was facing.
+ */
+export function exitDrawCorner(): void {
+  // Loaded when used: the world's modules stay out of this store (and its tests).
+  void Promise.all([import("../explore/Explorer"), import("../interior/hqFrame")]).then(([{ playerControl, playerPose }, { localToWorld, worldToLocal }]) => {
+    const [, z] = worldToLocal(playerPose.x, playerPose.z);
+    const r = DRAW_CORNER_RECT;
+    const [x, wz] = localToWorld(r.x1 + 1.0, Math.min(r.z1 - 0.8, Math.max(r.z0 + 0.8, z)));
+    playerControl.place = { x, z: wz, yaw: playerPose.yaw };
+  });
+}
+
 /** Leaves the station I am in: a lobby at once, a running game through the room (the confirm comes first). */
 export function leaveStation(st: Station): void {
   const v = state.views[st];
@@ -263,4 +281,24 @@ export function wireGames(): void {
     }
     was = now;
   });
+  // Alone, the page host runs draw & guess: it needs to know when I am in the drawing corner.
+  let corner = false;
+  gameStore.subscribe(() => {
+    const c = gameStore.get().inCorner;
+    if (c === corner) return;
+    corner = c;
+    if (!shared()) host().setCorner(c);
+  });
 }
+
+// The dev hook's `games` area (spec dev-mcp): each station's phase and seats, and where I am.
+registerDevArea("games", () => ({
+  stations: Object.fromEntries(Object.entries(state.views).map(([st, v]) => [st, v ? { phase: v.phase, seats: v.seats, notice: v.notice } : null])),
+  mine: myStation(),
+  near: state.near,
+  inCorner: state.inCorner,
+  confirmLeave: state.confirmLeave,
+  board: state.board !== null,
+  shared: shared(),
+  callout: state.callout?.text ?? null,
+}));

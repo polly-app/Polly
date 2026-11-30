@@ -51,7 +51,7 @@ The message types (and, later, the game physics) live in one shared TypeScript m
 3. ON leave or disconnect, the server SHALL tell the others. Their avatar SHALL go within 5 seconds.
 4. A peer that sends nothing and whose socket dies without a close SHALL be removed within 5 seconds of the server noticing.
 5. The client SHALL reconnect by itself after a dropped socket, with backoff. It SHALL keep the same identity and SHALL NOT appear twice.
-6. WHILE reconnecting, the tablet SHALL show a small "reconnecting" state. Peers SHALL freeze, then fade if the reconnect takes longer than 5 seconds.
+6. WHILE reconnecting, the tablet SHALL show a small "reconnecting" state. Peers SHALL freeze, then hide if the reconnect takes longer than 5 seconds.
 
 ### 4. Traffic and limits
 
@@ -83,7 +83,7 @@ The message types (and, later, the game physics) live in one shared TypeScript m
 ### 7. Tests
 
 1. vitest SHALL cover the protocol (encode, decode, validate, clamp) and the interpolation buffer.
-2. `@cloudflare/vitest-pool-workers` SHALL cover the Durable Object: join, snapshot, cap of 16, leave, batching, size and rate limits, and bad codes.
+2. `@cloudflare/vitest-plugin` (the renamed pool-workers) SHALL cover the Durable Object: join, snapshot, cap of 16, leave, batching, size and rate limits, and bad codes.
 3. Tests SHALL need no Cloudflare account and no network.
 
 ### Done when

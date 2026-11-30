@@ -1,12 +1,12 @@
 // The pad's socket: an office room (`?p=<officeCode>.<secret>`, the office page's QR in a shared
-// office) or a solo office's relay (`?s=<relayId>.<secret>`, padRelay.ts on the Worker), both on
-// the Worker's own origin and speaking the same pad protocol. Redeems the pad code once
+// office) or a solo office's relay (`?s=<relayId>.<secret>`, padRelay.ts on the server), both on
+// the site's own origin and speaking the same pad protocol. Redeems the pad code once
 // (`pad-hello`), keeps the pad token for this tab in sessionStorage and resumes with it after a
 // reconnect. Pings like the office page so the room keeps it. Game events go to listeners, not
 // state, so a roll's replay never waits on a render.
 
-import { PartySocket } from "partysocket";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { ServerSocket } from "../office/multiplayer/serverSocket";
 import { type GameEvent, PAD_CODE, type PadClientMessage, type PadServerMessage, type PadView, parsePadServerMessage, PING, PING_INTERVAL_MS } from "../shared/net";
 
 export type { PadView };
@@ -24,7 +24,7 @@ export function readLink(search: string): PadLink | null {
   return { party: p ? "office" : "pad-relay", room: m[1], secret: m[2] };
 }
 
-/** Where the Worker is: this page's origin, or `?server=` when testing against another one. */
+/** Where the server is: this page's origin, or `?server=` when testing against another one. */
 function host(): string {
   const q = new URLSearchParams(location.search).get("server");
   return q && /^https?:\/\//.test(q) ? q.replace(/\/$/, "") : location.origin;
@@ -56,7 +56,7 @@ export function usePadSocket(link: PadLink | null) {
   const [bye, setBye] = useState<Bye | null>(link ? null : "bad-link");
   /** The sender's clock minus ours (draw & guess deadlines). */
   const [skew, setSkew] = useState(0);
-  const socket = useRef<PartySocket | null>(null);
+  const socket = useRef<ServerSocket | null>(null);
   const listeners = useRef(new Set<(e: PadEvent) => void>());
   const events = useRef<PadEvents>({
     on: (cb) => {
@@ -67,7 +67,7 @@ export function usePadSocket(link: PadLink | null) {
 
   useEffect(() => {
     if (!link) return;
-    const s = new PartySocket({ host: host(), party: link.party, room: link.room, maxRetries: Infinity, minReconnectionDelay: 500, maxReconnectionDelay: 8000 });
+    const s = new ServerSocket({ host: host(), party: link.party, room: link.room });
     socket.current = s;
     const hello = () => {
       const token = read(tokenKey(link));
@@ -76,7 +76,7 @@ export function usePadSocket(link: PadLink | null) {
     };
     s.addEventListener("open", hello);
     s.addEventListener("close", () => setConnected(false));
-    s.addEventListener("message", (e: MessageEvent) => {
+    s.addEventListener("message", (e) => {
       if (e.data === "pong") return;
       const m = parsePadServerMessage(e.data);
       if (!m) return;

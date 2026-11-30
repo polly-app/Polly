@@ -20,7 +20,7 @@ The working tree already holds most of fixes 1, 2, 3 and 5 (uncommitted, not yet
 
 ## 1. Speed
 
-Measured root motion: brisk walk ~1.5 m/s, run ~2.9 m/s, sprint 5.4 to 5.8 m/s. Walk at 2.2 plays the brisk clip ~1.45× fast. Run at 6.0 reaches the sprint near its own pace, so `dash` becomes all sprint. Clip rate already follows actual speed. The clip switch keeps a 0.5 m/s dead band (3.4 up, 2.9 down) so it does not flicker.
+Measured root motion: brisk walk ~1.5 m/s, run ~2.9 m/s, sprint 5.4 to 5.8 m/s. Walk at 3.3 plays the brisk clip about twice as fast. Run at 7.8 is past the sprint's own pace, so `dash` is all sprint, sped up by about a third. Clip rate already follows actual speed. The clip switch keeps a 0.5 m/s dead band (4.5 up, 4.0 down) so it does not flicker.
 
 ## 2. Laptop
 
@@ -40,7 +40,7 @@ build_laptop.py (Blender -b) ─▶ models/interior/laptop.glb ─▶ pnpm asset
 ```
 ┌──────────────── window ────────────────┐
 │  clear strip  │    tablet 16:10        │
-│   (face in    │    ~2/3 window wide    │
+│   (face in    │    ~3/4 window wide    │
 │   upper part) │    chat fills it       │
 │               │                        │
 └───────────────┴────────────────────────┘
@@ -48,7 +48,7 @@ build_laptop.py (Blender -b) ─▶ models/interior/laptop.glb ─▶ pnpm asset
 ```
 
 - `talkCamera.ts` reads where the tablet's left edge is, so the face is centred in what is left.
-- `ShoulderRig`: `reach` caps distance to the face (1.7 m nook, 1.95 m desk); `lift` holds the face above the middle of the window. A floor stops it going tighter than head to knees.
+- `ShoulderRig`: `reach` caps distance to the face (2.25 m nook, 2.4 m desk); `lift` (0.22) holds the face above the middle of the window. There is no separate floor; the `reach` values keep the whole seated figure in the strip.
 - Under 600 px wide the header's buttons already drop to icons (design steering).
 
 ## 4. Agents wall
@@ -57,20 +57,22 @@ build_laptop.py (Blender -b) ─▶ models/interior/laptop.glb ─▶ pnpm asset
 
 | Wall part | From `hubStore` |
 | --- | --- |
-| Header counts | agents by state: working, needs you, stuck, idle |
+| Header and Team counts | agents by state: working, needs you, stuck, idle |
 | Waiting on you | approvals and asks, oldest first, asker, age |
-| Working now | working agents: portrait, current task, latest activity line |
+| Working now | working agents: portrait, current task, latest activity line (full screen only) |
+| Activity log | the latest lines of `activityLog.ts`, with time, floor, status and how long (wall and full screen) |
 | Team | all agents grouped by floor, with state |
 | Departments | `departmentStore`: jobs in progress, items in review (hidden when none) |
 
-A pure function `dashboardModel(hub, departments, now)` returns a small plain object. The wall canvas and the full screen both read it, so their numbers match. It is tested with vitest.
+A pure function `dashboardModel(hub, departments, now, floorOf, log)` returns a small plain object. The wall canvas and the full screen both read it, so their numbers match. It is tested with vitest.
 
 ### Wall canvas
 
-- `wallScreenCanvas.ts` draws the model on the existing 2048×1024 canvas texture. Light: card-2 page, white cards, ink text, purple only for counts and the "waiting" number. Uses `brand` / palette tokens, no hex.
+- `wallScreenCanvas.ts` draws the model on the existing 2048×1024 canvas texture. Light: a soft grey page, white cards, ink text, a colour per state (green, amber, red, slate, blue) on chips and bars. The colours are `DASH_LOOK` in `wallScreenCanvas.ts`; only the purple comes from `brand`.
+- Near enough to read, the same layout shows over the texture as live HTML (`interior/WallDashboard.tsx` through `ScreenHtml`); the texture is what shows from afar.
 - Portraits come from `public/models/characters/portraits/*.webp`, `img.decode()`d before the first draw (perf rule 9).
-- Redraw rule: compare a cheap key of the model (ids, states, task text, approval ids, minute bucket) with the last one; draw only on change. Subscriptions to `hubStore` and `departmentStore`, no `useFrame`. A one-minute timer refreshes ages only while the floor is shown.
-- Halloween: same layout, theme palette swap only.
+- Redraw rule: compare a cheap key of the model (`dashboardKey`: counts, asks with ages to the minute, people, departments, log rows, date) with the last one; draw only on change. Subscriptions to `hubStore`, `departmentStore`, `deskStore` and `activityLog`, no `useFrame`. A 30 s timer redraws when the key has changed.
+- Halloween: (Not built) no theme palette swap; every theme uses the one light `DASH_LOOK`.
 
 ### Full screen and key
 
@@ -81,8 +83,8 @@ F ─▶ officeUi.open() ─▶ AgentsFullScreen over the 3D ─▶ Esc ─▶ c
 
 - New `interior/officeUi.ts` store (open flag, near flag) and `officeKey(e, editable)`, called from the same key path as `deptUi.departmentKey` in `hub/Hub.tsx`.
 - New `interior/AgentsFullScreen.tsx`, built like `departments/StudioFullScreen.tsx`: resets explore input, frees the mouse, focuses itself, re-arms mouse look on close.
-- Actions reuse what exists: open a chat (the tablet's chat route), answer an approval (the Needs you action), teleport (the map's teleport).
-- The hint sits next to `DepartmentHint` with the same style. Reach: in front of the wall, within ~3 m, facing it.
+- Actions reuse what exists: open a chat (`hubUi.openChat`), answer an approval (`hubStore.resolve`), teleport (`teleportTo` in `map/teleport`), open a department (`deptUi.openFullScreen`).
+- The hint (`OfficeHint` in `AgentsFullScreen.tsx`) sits next to `DepartmentHint` in `OfficeScene.tsx` with the same style. Reach: in front of the wall (more than 0.4 m out), within 4.6 m, on its floor (`REACH` in `WallScreen.tsx`).
 - Before taking F: search `onShortcut(` and `code === "Key` in `web/src`. F is already full screen and the studio walls' key; this is the same "F at a wall" path, so only one can fire at a time.
 
 ## 5. Call in
@@ -90,7 +92,7 @@ F ─▶ officeUi.open() ─▶ AgentsFullScreen over the 3D ─▶ Esc ─▶ c
 - `talkStore` arrival is `"cut"` (both seated behind the dip) or `"call"` (appears and sits).
 - `bindBrain.ts`: on `"call"`, burst at the old spot (the Chief), `appearBeside(guest chair)`, burst there, then the normal sit. Reduced motion skips the bursts.
 - `Visitors.tsx` mounts visitors beside the chair, not in the lift. Leaving walks them back to the lift as before.
-- Warm the dust material when the desk is staged (`compileAsync` + one hidden draw), so the first burst compiles nothing.
+- Warm the dust material when the desk is staged: `TalkDirector.tsx` calls `mapUi.warmUp()`, and `map/MapScene.tsx` compiles the dust shader on a probe mesh with `compileAsync`, so the first burst compiles nothing.
 
 ## Testing
 
@@ -106,3 +108,19 @@ F ─▶ officeUi.open() ─▶ AgentsFullScreen over the 3D ─▶ Esc ─▶ c
 
 - `pnpm assets` needs `toktx`; without it the build silently ships sources (`#3d-assets`). Check for it first.
 - The models-opt rerun touches every interior model, not only the laptop. Compare before and after.
+
+## Changed from plan (synced 2026-12-01, from code at c85d54e)
+
+- Walk and run speed 2.2 / 6.0 m/s -> 3.3 / 7.8 m/s; clip switch 3.4 / 2.9 -> 4.5 / 4.0 m/s; the sprint plays about a third fast. `web/src/office/explore/constants.ts`
+- Talk tablet about two thirds wide -> about three quarters (`min(76cqw, …)`). `web/src/office/hub/device/device.css`
+- `reach` 1.7 / 1.95 m -> 2.25 / 2.4 m; `lift` 0.3 -> 0.22; no separate head-to-knees floor. `web/src/office/talk/talkCamera.ts`
+- Agents wall, fix 4, was not started -> built: `dashboardModel.ts`, `officeUi.ts`, `AgentsFullScreen.tsx`, `WallScreen.tsx`, `wallScreenCanvas.ts` in `web/src/office/interior/`.
+- One accent and no status dots -> a colour per state on chips and bars, from `DASH_LOOK`. `web/src/office/interior/wallScreenCanvas.ts`
+- Wall layout: header, KPI cards, "Activity log" and "Team"; "Working now" and the full team list are on the full screen only. `web/src/office/interior/wallScreenCanvas.ts`, `web/src/office/interior/AgentsFullScreen.tsx`
+- `dashboardModel(hub, departments, now)` -> `dashboardModel(hub, departments, now, floorOf, log)`, with an activity log from `activityLog.ts`. `web/src/office/interior/dashboardModel.ts`
+- Near the wall, live HTML (`WallDashboard.tsx` through `ScreenHtml`) shows over the texture. `web/src/office/interior/WallScreen.tsx`
+- One-minute age timer -> a 30 s timer that redraws only on a changed key. `web/src/office/interior/WallScreen.tsx`
+- Halloween palette swap -> not built; one look for every theme. `web/src/office/interior/WallScreen.tsx`
+- Wall reach ~3 m -> 4.6 m, in front by more than 0.4 m. `web/src/office/interior/WallScreen.tsx`
+- Full screen also opens a department. `web/src/office/interior/AgentsFullScreen.tsx`
+- Dust warm-up: `compileAsync` plus a hidden draw -> `mapUi.warmUp()` at the desk, compiled on a probe mesh in `MapScene.tsx`. `web/src/office/talk/TalkDirector.tsx`, `web/src/office/map/MapScene.tsx`

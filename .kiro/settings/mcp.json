@@ -1,0 +1,25 @@
+{
+  "mcpServers": {
+    "polly-dev": {
+      "command": "pnpm",
+      "args": [
+        "--dir",
+        "tools/dev-mcp",
+        "start"
+      ],
+      "env": {
+        "POLLY_REPO_ROOT": "."
+      }
+    },
+    "aws-mcp": {
+      "command": "uvx",
+      "args": [
+        "mcp-proxy-for-aws-cli@latest",
+        "https://aws-mcp.us-east-1.api.aws/mcp",
+        "--metadata",
+        "INSTALL_SOURCE=aws-cli"
+      ],
+      "timeout": 100000
+    }
+  }
+}

@@ -3,7 +3,7 @@
 // it; refused as busy with who holds it; let go on release, when the holder leaves the hall or the
 // office, when the agent leaves, and after 60 s on the ghost alarm. The host's page writes the
 // spoken exchange into the chat.
-import { env, runDurableObjectAlarm, runInDurableObject, SELF } from "cloudflare:test";
+import { env, runDurableObjectAlarm, runInDurableObject, SELF } from "./harness";
 import { describe, expect, it } from "vitest";
 import { type AgentFloor, HQ_FRAME, type MeetingServerMessage, type MeetingView, PROTOCOL_VERSION, type PeerState, type ServerMessage, type Space } from "@polly/net";
 import { open, ORIGIN, type Sock } from "./sock";

@@ -2,7 +2,7 @@
 // with the host's setting), refusals that say who is sharing, the default screen, a board pushed
 // aside and put back, release on stop, leaving the hall, leaving the office and the end, the host's
 // clear, move and settings, and the boardroom's lock left as it was.
-import { env, runInDurableObject, SELF } from "cloudflare:test";
+import { env, runInDurableObject, SELF } from "./harness";
 import { describe, expect, it } from "vitest";
 import { HQ_FRAME, type MeetingServerMessage, type MeetingView, PROTOCOL_VERSION, type PeerState, type ServerMessage, type Space } from "@polly/net";
 import { open, ORIGIN, type Sock } from "./sock";
@@ -143,6 +143,8 @@ describe("meeting screens", () => {
     const { a, b, c } = await meeting();
     b.s.send({ t: "screen-claim", screen: 2 });
     await view(a, (v) => v?.screens[1].kind === "share");
+    // Views from before the share are still in the inbox: only a newer one says it ended.
+    a.s.inbox.splice(0);
     toFoyer(b);
     expect(kinds(await view(a, (v) => v?.screens[1].kind === "empty"))).toEqual(["empty", "empty", "empty", "empty"]);
 

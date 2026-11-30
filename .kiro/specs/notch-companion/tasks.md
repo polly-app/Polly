@@ -50,7 +50,7 @@ Order rule: a milestone starts when the ones in its "Needs" are committed. Indep
     5. **Mic start.** `AVAudioEngine` started at the first flag change versus `getUserMedia` in the page: record the first-word clip in ms for each. Pass for D5: native clips less than 100 ms.
     6. **Live activity.** With a key, a Live session with automatic detection off and manual activity start and end, and a non-blocking tool: Pass: Polly keeps talking while a 10 s tool runs. If not, record the SDK version and what works (D16 is rewritten from it).
     7. **AX in FL Studio and Blender.** Record how many labelled elements `AXUIElement` returns. Pass for D6: it matches the reviewer's reading (under 8); if it returns more, `locate` is still the fallback but the thin-tree rule changes.
-    8. **Locate accuracy.** Run the 10 fixture screenshots (from M9's set, taken by hand) through a Gemini vision call: Pass: 8 of 10 boxes contain the named element.
+    8. (Removed: `locate` was removed in e1bf195.) **Locate accuracy.** Run the 10 fixture screenshots (from M9's set, taken by hand) through a Gemini vision call: Pass: 8 of 10 boxes contain the named element.
   - Output: filled `NOTES.md`. Any Fail is fed back into the design before M2 (steps 1 to 3), M3 (4), M5 (6), M9 (7, 8).
   - _Requirements: 1.2, 1.5, 2.2, 4.3_
 - [x] 1. M1 Backend core and the off switch
@@ -102,7 +102,7 @@ Order rule: a milestone starts when the ones in its "Needs" are committed. Indep
 - [x] 5. M5 Live lifecycle
   - Needs: M1.
   - Owns: in `chief/voice.py` the lifted `LiveInterpreter(tools, system, connect)` (the Chief becomes one user of it; **the Chief's tests stay unchanged and green**); `companion/live.py` (lifecycle machine, system prompt, tool wiring from the registry, non-blocking declarations, image-then-result order), `companion/fake.py` (a scripted session that emits tool calls and replies), the `/companion/live` route in `live_routes.py`, `web/src/overlay/live/` (client, audio out, captions), `tests/test_companion_live.py`.
-  - Does: connect on first key-down, manual activity, linger 20 s, close, non-blocking `ask_brain` and `act` declarations, transcript save, error lines (no key, no network), the fake path.
+  - Does: connect on first key-down, manual activity, linger 20 s, close, a non-blocking `ask_brain` declaration (no `act` tool on the voice, see design "Talk layer tools"), transcript save, error lines (no key, no network), the fake path.
   - Windows, no key, no network: `uv run pytest tests/test_chief*.py tests/test_companion_live.py`; lifecycle with fake timers (open, hold, release, linger, brain run extends, close); a scripted tool loop; the transcript holds no audio and no AX dump; the route refuses when off.
   - Mac check:
     1. With a key: hold, say "what time is it", release. Pass: a spoken reply, and the Live session is closed 20 s later (backend log line).
@@ -151,15 +151,15 @@ Order rule: a milestone starts when the ones in its "Needs" are committed. Indep
     10. Fix-2, private titles. Check what title Safari, Chrome, Edge and Brave give to a private window in the AX tree, and that each is refused. Pass: the four give nothing.
     11. Fix-2, Chromium first read. Hold the keys in Chrome, cold, and ask about the page (accessibility is switched on at key-down now). Pass: Polly reads the page on the first try, not only on the second.
   - _Requirements: 3.1, 3.2, 3.3, 3.4, 3.5, 3.6, 9.5_
-- [x] 9. M9 Guide and locate
+- [x] 9. M9 Guide and locate (locate removed in e1bf195: the brain points on `look`'s picture)
   - Needs: M5, M8.
-  - Owns: `companion/guide.py`, `locate.py`, `tools_guide.py`, `tools_locate.py`; fixtures `backend/tests/fixtures/locate/` (10 screenshots and expected boxes); `GuideFeature.swift`, `Guide/GuideAnchors.swift` (uses `AXWatch` and `CoordinateMap`); `web/src/overlay/guide/` (guards, anchors, sequencer, layer, pointer, shapes, progress bar, `register.ts`, tests); `tests/test_companion_guide.py`, `test_companion_locate.py`.
+  - Owns: `companion/guide.py`, `locate.py`, `tools_guide.py`, `tools_locate.py`; fixtures `backend/tests/fixtures/locate/` (10 screenshots and expected boxes) (Removed: `locate.py`, `tools_locate.py`, `test_companion_locate.py` and the fixtures); `GuideFeature.swift`, `Guide/GuideAnchors.swift` (uses `AXWatch` and `CoordinateMap`); `web/src/overlay/guide/` (guards, anchors, sequencer, layer, pointer, shapes, progress bar, `register.ts`, tests); `tests/test_companion_guide.py`, `test_companion_locate.py`.
   - Does: the `guide` and `locate` tools, shapes, AX targets, image targets with the frame, the sequencer with the voice, walk mode, Esc, app-switch and idle clear, following a moved window, the ring drawn on once.
   - Windows, no key, no network: guards and clamps; `to_target` (y-first box to `{x, y}`) on canned model output for all 10 fixtures; anchor maths; sequencer with fake timers; walk advance; chip placement off-screen; a browser demo with screenshots.
   - Mac check:
-    1. Fixture accuracy with a key (the M0 step 8 run, now on the real tool). Pass: 8 of 10.
+    1. (Removed: no `locate`.) Fixture accuracy with a key (the M0 step 8 run, now on the real tool). Pass: 8 of 10.
     2. Ask Polly "where is the Save button" in Notes. Pass: the arrow lands on the button.
-    3. In FL Studio "where is the mixer". Pass: the arrow lands inside the mixer button (via `locate`).
+    3. In FL Studio "where is the mixer". Pass: the arrow lands inside the mixer button (via a point on `look`'s picture).
     4. A 3-step guide. Pass: shapes appear with the voice; a thin progress bar shows; clicks go through everywhere outside chips.
     5. Move the window mid-guide. Pass: AX-tied shapes follow; locate-tied shapes fade with a note.
     6. Esc. Pass: clears at once. Wait 60 s idle. Pass: clears.
@@ -187,7 +187,7 @@ Order rule: a milestone starts when the ones in its "Needs" are committed. Indep
     13. Fix-2, brain saved files. After a run that used `snapshot` on a window with known text, search `~/Library/Application Support/Polly` for that text (`grep -r`). Pass: it is not found in `transcripts/` or `companion/`.
     14. Fix-2, hold. Talk to Polly for 4 s during a run. Pass: you can finish the sentence. Then hold Control + Fn for 2 s with no speech during a run. Pass: the run stops.
   - _Requirements: 5.1 to 5.10, 9.5, 9.7_
-- [x] 11. M11 Explainers, 3D and interactive
+- [x] 11. M11 Explainers, 3D and interactive (Removed: replaced by lessons in e1bf195; `explain.py`, `builder.ts` and `test_companion_explain.py` are gone. Lessons: `companion/lesson.py`, `tools_explain.py`, `web/src/overlay/explain/`, `tests/test_companion_lesson.py`)
   - Needs: M5.
   - Owns: `companion/explain.py`, `tools_explain.py`, `tests/test_companion_explain.py`; `web/src/overlay/explain/` (line guards, `builder.ts`, scene, materials, controls, animations, 2D infographic kinds, card, drag, `register.ts`, canned scenes F-35 and Pi, tests).
   - Does: the `explain` tool, JSON lines with `anim` and the 2D kinds, the streaming builder, labels and arrows, steps with voice, controls, a new direction on retry, limits, mount-only-when-open, `frameloop` demand unless active.
@@ -239,7 +239,7 @@ Order rule: a milestone starts when the ones in its "Needs" are committed. Indep
 ## Not in this plan
 
 - **A macOS CI workflow.** It would cost runner minutes and needs a push. It is an owner choice, parked. The substitute is the Mac check list per milestone and the thin-Swift rule (D15).
-- Hand-off to office agents (Requirement 11; see the end of `design.md`).
+- Hand-off to office agents (Requirement 11; see the end of `design.md`). (Built later, outside these milestones, in c85d54e: `companion/office.py`, `tools_office.py`.)
 - Hand-drawn parrot frames per state (an owner choice; M2 ships the sprite made from the app icon).
 - Windows or Linux, hosted voice, usage plans, sending to-dos to a calendar, "keep as a space".
 - Site adapters beyond the config format (YouTube, GitHub, Notion, Docs): one file each, later.

@@ -29,7 +29,7 @@ Five fixes from `docs/plans/ceo-office-pass.md`. Fixes 1, 2, 3 and 5 are mostly 
     - _Requirements: 2.5, 2.9_
   - [x] 3.3 No stale `models-opt/interior/laptop.glb`, so the source loads
     - _Requirements: 2.1_
-  - [ ] 3.4 Fix laptop facing in `decorLayout.ts` if task 1 finds it wrong
+  - [x] 3.4 Fix laptop facing in `decorLayout.ts` if task 1 finds it wrong
     - _Requirements: 2.6_
   - [ ] 3.5 Run `pnpm assets` with `toktx`; compare every interior model before and after
     - _Requirements: 2.8_
@@ -47,17 +47,17 @@ Five fixes from `docs/plans/ceo-office-pass.md`. Fixes 1, 2, 3 and 5 are mostly 
     - _Requirements: 3.2, 3.7_
 
 - [ ] 5. Agents wall dashboard
-  - [ ] 5.1 Pure `dashboardModel(hub, departments, now)` with vitest tests
+  - [x] 5.1 Pure `dashboardModel(hub, departments, now)` with vitest tests
     - _Requirements: 4.1, 4.4, 4.10_
-  - [ ] 5.2 `WallScreen.tsx` reads `hubStore` and `departmentStore`, not `rosterStore`
+  - [x] 5.2 `WallScreen.tsx` reads `hubStore` and `departmentStore`, not `rosterStore`
     - _Requirements: 4.1, 4.2_
-  - [ ] 5.3 Redraw `wallScreenCanvas.ts` as the light card layout; portraits decoded first
+  - [x] 5.3 Redraw `wallScreenCanvas.ts` as the light card layout; portraits decoded first
     - _Requirements: 4.3, 4.4, 4.11_
-  - [ ] 5.4 Redraw only on a changed key; minute timer for ages; test it
+  - [x] 5.4 Redraw only on a changed key; minute timer for ages; test it
     - _Requirements: 4.5_
-  - [ ] 5.5 `officeUi.ts` store, `officeKey` in the `Hub.tsx` key path, "F View the dashboard" hint
+  - [x] 5.5 `officeUi.ts` store, `officeKey` in the `Hub.tsx` key path, "F View the dashboard" hint
     - _Requirements: 4.6, 4.7, 4.9_
-  - [ ] 5.6 `AgentsFullScreen.tsx`: open chat, answer approval, teleport; Esc closes
+  - [x] 5.6 `AgentsFullScreen.tsx`: open chat, answer approval, teleport; Esc closes
     - _Requirements: 4.7, 4.8, 4.9_
   - [ ] 5.7 Check with the fake hub and the backend: reads from the door, numbers match the tablet, no per-frame draws
     - _Requirements: 4.10, 6.1_
@@ -69,7 +69,7 @@ Five fixes from `docs/plans/ceo-office-pass.md`. Fixes 1, 2, 3 and 5 are mostly 
     - _Requirements: 5.1, 5.2, 5.5, 5.9_
   - [x] 6.3 `talk.test.ts` covers `appearBeside`
     - _Requirements: 5.10_
-  - [ ] 6.4 Warm the dust material when the desk is staged
+  - [x] 6.4 Warm the dust material when the desk is staged
     - _Requirements: 5.6, 6.1_
   - [ ] 6.5 Check: call the Chief and a floor agent, seated within a second, tablet after, leaving on foot
     - _Requirements: 5.7, 5.8_

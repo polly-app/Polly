@@ -4,6 +4,7 @@ import "./intro/introStore";
 import { installMeetingKeys } from "./meeting/seatKeys";
 // The Game Room's keys (E at a station, Esc to leave, Enter to guess) right after.
 import { installGameKeys } from "./games/gameKeys";
+import { devHookEnabled } from "./dev/enabled";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import "../shared/base.css";
@@ -16,6 +17,10 @@ import "./hub/openFromApp";
 
 installMeetingKeys();
 installGameKeys();
+
+// The dev tools' page hook (`window.__polly`, spec dev-mcp): only with ?dev in a dev build or a
+// VITE_POLLY_DEV_HOOK=1 build, and in its own chunk.
+if (devHookEnabled()) void import("./dev/install");
 
 // Inside the Mac app the page sits under a see-through toolbar: keep the HUD's top edge clear of
 // it. `?native` previews the same spacing in a browser.

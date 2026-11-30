@@ -37,7 +37,7 @@ Builds on `meetings`, `meeting-screens`, `spaces` (frame and kit), `agents-one-r
 **User story:** As a host, I want to choose exactly what the agent knows, so nothing private reaches a shared room.
 
 1. The host SHALL set a brief: title, goal and agenda, before or during the meeting.
-2. The brief's "Context" list SHALL let the host attach: their spaces, a team's or department's memory, office memory, files or folders on their Mac, and connected apps the agent may already use. Each SHALL be removable at any time.
+2. The brief's "Context" list SHALL let the host attach: their spaces, office memory or one of their agents' memory, files or folders on their Mac, and connected apps the agent may already use. Each SHALL be removable at any time. (Not built: a team's or department's memory.)
 3. The agent SHALL also get, automatically: the meeting chat, who's here (names only), and what each screen shows.
 4. Guests SHALL NOT attach anything. They SHALL be able to press "Suggest context" with a note; the host SHALL see it and add context or ignore it.
 5. Vault items SHALL never be given in a meeting.
@@ -61,7 +61,7 @@ Builds on `meetings`, `meeting-screens`, `spaces` (frame and kit), `agents-one-r
 
 ### 5. Boards on screens
 
-1. The `polly-meeting` tool server SHALL give: `meeting_context()`, `put_board(screen, title, html)`, `clear_board(screen)` and `write_notes(markdown)`.
+1. The `polly-meeting` tool server SHALL give: `meeting_context()`, `put_board(title, html, screen)` (with no `screen`, the board goes on a free screen), `clear_board(screen)` and `write_notes(markdown)`.
 2. The tool server SHALL take the meeting and agent ids from its environment, never from the arguments.
 3. The space kit SHALL gain board templates: dashboard (KPI tiles and charts), timeline, key takeaways, action items (owner and due date), decisions, compare table, agenda. The agent SHALL fill a template or write free HTML within the kit.
 4. A board SHALL render with the spaces frame as it is: a picture from afar, live HTML up close, sandboxed, no network.
@@ -73,6 +73,6 @@ Builds on `meetings`, `meeting-screens`, `spaces` (frame and kit), `agents-one-r
 ### 6. Record and limits
 
 1. The host's backend SHALL keep a meeting record: brief, attachments list, chat, asks and answers, boards, notes draft.
-2. Ask and board messages SHALL be rate-limited per person in the office room. Chat lines SHALL be at most 1,000 characters.
+2. Asks SHALL be rate-limited per person and boards per screen in the office room. Chat lines SHALL be at most 1,000 characters.
 3. Nothing the host did not attach SHALL reach the agent. No agent data SHALL pass through the Worker except the agent's name, look, state, answers and boards.
 4. Tests SHALL need no real key or harness (`POLLY_PRACTICE_HARNESS=1`).

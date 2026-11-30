@@ -7,7 +7,7 @@ import { useEffect, useState } from "react";
 import "./games.css";
 import { kindOf, type Station, STATION_NAMES, type StationView } from "../../shared/net";
 import { usePresence } from "../multiplayer/session";
-import { closeGame, gameStore, leaveStation, me, mySeat, sendGame, shared, useGames, useMyStation } from "./gameStore";
+import { closeGame, gameStore, leaveStation, me, mySeat, sendGame, shared, useGames, useMyStation, exitDrawCorner } from "./gameStore";
 import { PadCard } from "./padCard";
 import { GAMES } from "./registry";
 import { onGameFloorNow } from "./stations";
@@ -38,9 +38,9 @@ function LobbyCard({ view, id }: { view: StationView; id: string }) {
   const [clock, setClock] = useState(false);
   const [frames, setFrames] = useState<5 | 10>(10);
   const n = view.seats.length;
-  // Chess needs two (a person, or one of my agents); draw & guess two in the corner; darts and
-  // bowling start with whoever is in, alone too.
-  const ready = kind === "chess" ? n === 2 : kind === "draw" ? n >= 2 : n >= 1;
+  // Chess needs two (a person, or one of my agents); draw & guess, darts and bowling start with
+  // whoever is in, alone too.
+  const ready = kind === "chess" ? n === 2 : n >= 1;
   const isDraw = kind === "draw";
   const send = (a: Parameters<typeof sendGame>[0]) => void sendGame(a);
   const start = () => send({ t: "g-start", st: view.st, opts: kind === "chess" ? { clock } : kind === "bowling" ? { frames } : {} });
@@ -68,11 +68,9 @@ function LobbyCard({ view, id }: { view: StationView; id: string }) {
       {!ready && <p className="gm-quiet">{waiting}</p>}
       {ready && !isDraw && kind !== "chess" && n === 1 && <p className="gm-quiet">Play on your own, or wait for others to join.</p>}
       <div className="gm-row">
-        {!isDraw && (
-          <button type="button" className="gm-btn" tabIndex={-1} onClick={() => leaveStation(view.st)}>
-            Leave
-          </button>
-        )}
+        <button type="button" className="gm-btn" tabIndex={-1} onClick={() => (isDraw ? exitDrawCorner() : leaveStation(view.st))}>
+          {isDraw ? "Exit" : "Leave"}
+        </button>
         <button type="button" className="gm-btn is-primary" tabIndex={-1} disabled={!ready} onClick={start}>
           Start
         </button>
@@ -86,8 +84,17 @@ function OverBar({ view }: { view: StationView }) {
   return (
     <div className="gm-card gm-over">
       <div className="gm-row">
-        <button type="button" className="gm-btn" tabIndex={-1} onClick={() => closeGame(view.st)}>
-          Done
+        <button
+          type="button"
+          className="gm-btn"
+          tabIndex={-1}
+          onClick={() => {
+            closeGame(view.st);
+            // Draw & guess is played by standing in its corner: done is a step out of it.
+            if (isDraw) exitDrawCorner();
+          }}
+        >
+          {isDraw ? "Exit" : "Done"}
         </button>
         <button type="button" className="gm-btn is-primary" tabIndex={-1} onClick={() => sendGame(isDraw ? { t: "g-start", st: "draw" } : { t: "g-join", st: view.st })}>
           {isDraw ? "Play again" : "New game"}
@@ -165,9 +172,9 @@ export function GameHud() {
 
   const near = s.near;
   const prompt = !mine && near ? promptFor(near, s.views[near] ?? null, isShared, id) : null;
-  const drawPrompt = !mine && s.inCorner && (!drawView || drawView.phase === "idle") ? (isShared ? "Draw & guess: wait here a moment to join" : "Draw & guess needs friends in a shared office") : null;
-  // The phone pad: darts and bowling in any office (alone through the solo relay), draw & guess where it is played (shared).
-  const padGame = active && (kind === "darts" || kind === "bowling" || (kind === "draw" && isShared)) && active.phase !== "over" && mySeat(active, id) >= 0;
+  const drawPrompt = !mine && s.inCorner && (!drawView || drawView.phase === "idle") ? "Draw & guess: wait here a moment to join" : null;
+  // The phone pad: darts, bowling and draw & guess in any office (alone through the solo relay).
+  const padGame = active && (kind === "darts" || kind === "bowling" || kind === "draw") && active.phase !== "over" && mySeat(active, id) >= 0;
 
   return (
     <div className="pf gm-root">

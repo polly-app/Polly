@@ -4,7 +4,8 @@
 // - `peers` and `clock` are read every frame by RemotePeople; they are mutated in place.
 // - `sendState` is called by PresenceSender at most every 100 ms.
 //
-// The socket is a PartySocket: it reconnects with backoff on its own. Each open sends `hello`
+// The socket is a ServerSocket (a PartySocket that reconnects with backoff on its own, reading the
+// server's `closing` codes and big frames: serverSocket.ts). Each open sends `hello`
 // with the resume token from the last welcome (sessionStorage, per office), so the server gives
 // back the same id and a reconnect never shows a person twice. Closes the server marks final
 // (full, no such office, wrong version, replaced, removed, moved) stop the reconnecting.
@@ -13,7 +14,6 @@
 // with every hello, so the maker is the owner again after a restart. The owner may remove a person
 // or replace the link; on `moved` everyone present (owner or not) rejoins under the new code.
 
-import { PartySocket } from "partysocket";
 import { useSyncExternalStore } from "react";
 import {
   CLOSE,
@@ -33,6 +33,8 @@ import {
 } from "../../shared/net";
 import { createClock, createTrack, observe, push, serverNow, type Track } from "./interp";
 import { serverUrl } from "./config";
+import { ServerSocket } from "./serverSocket";
+import { registerDevArea } from "../dev/areas";
 
 export type Status = "idle" | "creating" | "connecting" | "live" | "reconnecting" | "refused";
 export type Person = { id: string; name: string; avatar: string; owner: boolean };
@@ -82,7 +84,7 @@ const set = (patch: Partial<PresenceState>) => {
 export const peers = new Map<string, LivePeer>();
 export const clock = createClock();
 
-let socket: PartySocket | null = null;
+let socket: ServerSocket | null = null;
 let pinger: ReturnType<typeof setInterval> | null = null;
 let seq = 0;
 let me: { name: string; look: Look } = { name: "", look: { avatar: "" } };
@@ -98,6 +100,7 @@ export const ERROR_TEXT: Record<ErrorCode | "unreachable" | "bad-code" | "too-ma
   removed: "The office owner took you out of this office.",
   moved: "This invite link no longer works. Ask the office owner for the new one.",
   "link-limit": "That's the most new links for this hour. Try again later.",
+  busy: "The office was busy and missed that. Try again.",
   unreachable: "Can't reach the Polly server right now.",
   "bad-code": "That doesn't look like an invite code.",
   "too-many": "Too many new offices from here. Wait a bit and try again.",
@@ -203,7 +206,16 @@ export function join(code: string, name: string, look: Look): void {
   write(NAME_KEY, clean, () => localStorage);
   set({ status: "connecting", code, selfId: null, owner: false, people: [], error: null, reconnectingSince: null, note: null });
 
-  const s = new PartySocket({ host: serverUrl(), party: "office", room: code, maxRetries: Infinity, minReconnectionDelay: 500, maxReconnectionDelay: 8000 });
+  const s = new ServerSocket({
+    host: serverUrl(),
+    party: "office",
+    room: code,
+    // The meeting's host sends boards and notes bigger than a frame.
+    bigFrames: () => {
+      const resume = read(resumeKey(code), () => sessionStorage);
+      return resume ? { code, resume } : null;
+    },
+  });
   socket = s;
   s.addEventListener("open", () => {
     if (socket !== s) return;
@@ -212,13 +224,13 @@ export function join(code: string, name: string, look: Look): void {
     const key = clientKey(code);
     s.send(JSON.stringify({ t: "hello", v: PROTOCOL_VERSION, name: me.name, look: me.look, ...(resume ? { resume } : {}), ...(key ? { key } : {}), ...(owner ? { owner } : {}) }));
   });
-  s.addEventListener("message", (e: MessageEvent) => {
+  s.addEventListener("message", (e) => {
     if (socket !== s || e.data === "pong") return;
     const msg = parseServerMessage(e.data);
     if (msg) onMessage(msg);
     else for (const h of extraHandlers) h(e.data); // other features' messages (the meeting's)
   });
-  s.addEventListener("close", (e: CloseEvent) => {
+  s.addEventListener("close", (e) => {
     if (socket !== s) return;
     if (FINAL_CLOSES.has(e.code)) {
       if (e.code === CLOSE.replaced || e.code === CLOSE.removed) write(resumeKey(code), null, () => sessionStorage);
@@ -334,3 +346,16 @@ export function sendVoice(msg: VoiceClientMessage): boolean {
   socket.send(JSON.stringify(msg));
   return true;
 }
+
+// The dev hook's `multiplayer` area (spec dev-mcp).
+registerDevArea("multiplayer", () => ({
+  status: state.status,
+  code: state.code,
+  selfId: state.selfId,
+  owner: state.owner,
+  people: state.people.map((p) => ({ id: p.id, name: p.name, owner: p.owner })),
+  peers: peers.size,
+  peerIds: [...peers.keys()],
+  error: state.error,
+  reconnecting: state.reconnectingSince !== null,
+}));

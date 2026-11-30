@@ -64,11 +64,11 @@ def _setup(server: str, agent_id: str) -> None:
 
 def test_link_ids_are_found_in_any_form() -> None:
     i = "AbCdEfGhIjKlMnOpQrStUv"
-    assert share_id(f"https://polly.pollyos.workers.dev/a/{i}") == i
+    assert share_id(f"https://d2xls5n65cxffj.cloudfront.net/a/{i}") == i
     assert share_id(f"https://evil.example/a/{i}?x=1") == i
     assert share_id(f"polly://agent/{i}") == i
     assert share_id(f"  {i} ") == i
-    for bad in ("", "https://polly.pollyos.workers.dev/a/short", "polly://agent/../x", "x" * 23):
+    for bad in ("", "https://d2xls5n65cxffj.cloudfront.net/a/short", "polly://agent/../x", "x" * 23):
         assert share_id(bad) is None
 
 

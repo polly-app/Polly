@@ -12,16 +12,16 @@ Needs `agents-one-real-agent` finished. Order: tablet and lists, then the Chief,
   - _Requirements: 1.1, 4.4, 5.1_
 
 - [ ] 2. Command tablet
-  - [ ] 2.1 Add pure helpers with tests
+  - [x] 2.1 Add pure helpers with tests
     - `sortPeople.ts`, `asks.ts`, `openKey.ts`
     - _Requirements: 1.1, 1.6, 2.2, 3.1, 3.3_
-  - [ ] 2.2 Build `CommandTablet.tsx` and `tabs.ts`
+  - [x] 2.2 Build `CommandTablet.tsx` and `tabs.ts`
     - Tabs, open and close, reduced motion, empty Map and Teams slots, focus trap
     - _Requirements: 1.1, 1.3, 1.4, 1.5_
-  - [ ] 2.3 Build `PeopleTab.tsx`
+  - [x] 2.3 Build `PeopleTab.tsx`
     - Cards, empty state, open chat or jump to desk
     - _Requirements: 2.1, 2.3, 2.4, 2.5_
-  - [ ] 2.4 Build `NeedsYouTab.tsx`
+  - [x] 2.4 Build `NeedsYouTab.tsx`
     - Inline keyboard answers, plain words
     - _Requirements: 3.1, 3.2, 3.4, 3.5, 3.6_
   - [ ] 2.5 Add `DeskTablet.tsx` on the user's desk and the count badge
@@ -29,20 +29,20 @@ Needs `agents-one-real-agent` finished. Order: tablet and lists, then the Chief,
     - _Requirements: 1.2, 3.3_
 
 - [ ] 3. Chief of Staff
-  - [ ] 3.1 Add the locked agent
+  - [x] 3.1 Add the locked agent
     - `chief/seed.py`, `locked` flag in the model, refuse hire and fire dialogs for it
     - _Requirements: 4.1, 4.2_
-  - [ ] 3.2 Add the tool server
+  - [x] 3.2 Add the tool server
     - `chief/tools.py` with the four tools; stdio shim if needed; per-session token on `127.0.0.1`
     - _Requirements: 4.4, 4.6, 4.7, 4.8_
-  - [ ] 3.3 Add confirm-to-remove
+  - [x] 3.3 Add confirm-to-remove
     - `remove_agent` creates an ask; remove only on allow
     - _Requirements: 4.5_
-  - [ ] 3.4 Write `chief/prompt.md` and hook it into the Chief session
+  - [x] 3.4 Write `chief/prompt.md` and hook it into the Chief session
     - _Requirements: 4.3, 4.4_
-  - [ ] 3.5 Build `ChiefTab.tsx`
+  - [x] 3.5 Build `ChiefTab.tsx`
     - _Requirements: 4.3, 4.8_
-  - [ ] 3.6 Backend tests for tools and locked agent
+  - [x] 3.6 Backend tests for tools and locked agent
     - _Requirements: 4.1, 4.5_
   - [ ] 3.7 Checkpoint: `uv run ruff check .`, backend tests, `make web-build`
 
@@ -58,15 +58,15 @@ Needs `agents-one-real-agent` finished. Order: tablet and lists, then the Chief,
 - [ ] 5. Voice
   - [ ] 5.1 Implement `voice/speakable.py` with tests
     - _Requirements: 5.4_
-  - [ ] 5.2 Implement `voice/session.py` and `WS /ws/voice`
+  - [x] 5.2 Implement `voice/session.py` and `WS /ws/voice`
     - Interpreter instruction, `send_to_agent`, `show_on_screen`, barge in, target message
     - _Requirements: 5.1, 5.3, 5.4, 5.5, 5.7_
-  - [ ] 5.3 Add a fake Live session and relay tests
+  - [x] 5.3 Add a fake Live session and relay tests
     - _Requirements: 5.3, 5.7, 5.9_
   - [ ] 5.4 Add Swift mic support
     - `NSMicrophoneUsageDescription` in `project.yml`, WebKit capture callback, `voice.permission` message; run `make project`
     - _Requirements: 5.10_
-  - [ ] 5.5 Build web voice
+  - [x] 5.5 Build web voice
     - `micWorklet.ts`, `player.ts`, `VoiceController.ts`, `voiceTarget.ts` with tests, `VoiceBar.tsx`, keys
     - _Requirements: 5.2, 5.5, 5.6, 5.8, 5.9_
   - [ ] 5.6 Add the confirm rule for asks by voice

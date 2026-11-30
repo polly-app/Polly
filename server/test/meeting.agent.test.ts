@@ -2,7 +2,7 @@
 // chat goes to everyone present and to joiners, asks reach the host alone under "Who can ask",
 // only the host sends the agent's state, answers and boards, the host's bigger frames, a board
 // waiting under a share, the agent leaving with its host, rates, and boards gone after the end.
-import { env, runInDurableObject, SELF } from "cloudflare:test";
+import { env, runInDurableObject, SELF } from "./harness";
 import { describe, expect, it } from "vitest";
 import { HQ_FRAME, type MeetingServerMessage, type MeetingView, PROTOCOL_VERSION, type PeerState, type ServerMessage, type Space } from "@polly/net";
 import { open, ORIGIN, type Sock, sleep } from "./sock";
@@ -76,6 +76,7 @@ describe("meeting agent", () => {
     // State words go out on their own, and joiners read them from the view.
     a.s.send({ t: "agent-state", words: "Thinking" });
     expect((await b.s.next("agent-state")).words).toBe("Thinking");
+    await c.s.next("agent-state");
 
     // A guest cannot bring, remove or speak for the agent.
     b.s.send({ t: "meeting-agent", agent: null });

@@ -1,0 +1,96 @@
+{
+ "version": 1,
+ "schema": 2,
+ "departments": [
+  {
+   "id": "dept-70f1d6e3",
+   "kindId": "media-studio",
+   "plotId": "plot-tower-11",
+   "name": "Media Studio",
+   "status": "ready",
+   "residentIds": [
+    "agent-7ad1b889",
+    "agent-067c0d9c",
+    "agent-48d058a5"
+   ],
+   "roster": 3,
+   "extraResidents": [],
+   "grantIds": [],
+   "settings": {
+    "teamsWithoutAsking": false,
+    "maxSeconds": 60,
+    "formats": [
+     {
+      "width": 1080,
+      "height": 1080,
+      "seconds": null,
+      "name": "Square",
+      "id": "square"
+     },
+     {
+      "width": 1080,
+      "height": 1920,
+      "seconds": null,
+      "name": "Story",
+      "id": "story"
+     },
+     {
+      "width": 1920,
+      "height": 1080,
+      "seconds": null,
+      "name": "Landscape",
+      "id": "landscape"
+     }
+    ]
+   },
+   "createdAt": 1796048325.960856
+  },
+  {
+   "id": "dept-7e65f8f1",
+   "kindId": "ui-studio",
+   "plotId": "plot-tower-10",
+   "name": "UI Studio",
+   "status": "ready",
+   "residentIds": [
+    "agent-db4613cb",
+    "agent-92ae2d22",
+    "agent-54682925"
+   ],
+   "roster": 2,
+   "extraResidents": [],
+   "grantIds": [],
+   "settings": {
+    "teamsWithoutAsking": false,
+    "maxSeconds": 60,
+    "formats": [
+     {
+      "width": 1080,
+      "height": 1080,
+      "seconds": null,
+      "name": "Square",
+      "id": "square"
+     },
+     {
+      "width": 1080,
+      "height": 1920,
+      "seconds": null,
+      "name": "Story",
+      "id": "story"
+     },
+     {
+      "width": 1920,
+      "height": 1080,
+      "seconds": null,
+      "name": "Landscape",
+      "id": "landscape"
+     }
+    ]
+   },
+   "createdAt": 1796048325.96325
+  }
+ ],
+ "jobs": [],
+ "items": [],
+ "notes": [],
+ "rendering": []
+}

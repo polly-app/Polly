@@ -9,7 +9,7 @@ This feature lets the user walk into the HQ tower (`LOTS[0]` in `web/src/office/
 3. Sticky desk assignment with automatic floor addition and removal.
 4. Agents that sit at their desks or wander the floor.
 
-The interior is driven by about 8 local demo agents. Each demo agent has a department and a busy or idle status. Each agent's `deskId` is persisted in `localStorage`, following the pattern of `web/src/office/characters/store.ts`. This feature adds no backend routes and no `/ws` messages.
+The interior is driven by the Agent_Roster. It starts empty: the staff come from the backend (`agents/rosterSync.ts`) or are hired in the demo; eight sample agents (`DEMO_ROSTER`) are kept for tests. Each agent has a department and a busy or idle status. Each agent's `deskId` is persisted in `localStorage`, following the pattern of `web/src/office/characters/store.ts`. This feature adds no backend routes and no `/ws` messages.
 
 **Separate spec (`hq-ceo-office-dollhouse-amenity`, not in this document):** the CEO office and its tablet entry, the dollhouse view, the amenity floor, and Halloween dressing of the interior. The Lift_Tablet entry list and the Palette in this feature are designed as data, so that the CEO entry and a Halloween re-skin are added there. This document defines no behavior for those items, except that the Dollhouse replaces the explore lock that an earlier version of Requirement 2 described.
 
@@ -20,7 +20,7 @@ The interior is driven by about 8 local demo agents. Each demo agent has a depar
 Assumptions made in this document, to be confirmed in design:
 
 - Level 0 is the lobby. Office floors are levels 1 and higher. `layoutFloor` applies to levels 1 and higher only. The lobby is a hand-authored interior.
-- Every floor, including the lobby, has the lift in the same horizontal position (the fixed core).
+- Every floor, including the lobby, has the lift in the same horizontal position (the fixed core). (Changed by `hq-interior-redesign`: the Core sits at the centre of the back face of each plate, so it is the same on the lobby and every office floor.)
 - While inside the HQ, a request for the World_View is accepted and shows the Dollhouse of `hq-ceo-office-dollhouse-amenity`, except during a Ride, when it is ignored.
 - A development-only panel is needed for the seed slider and for adding and removing demo agents, because 8 demo agents fit on one floor and cannot otherwise exercise automatic floor addition and removal.
 
@@ -51,11 +51,11 @@ Assumptions made in this document, to be confirmed in design:
 - **Floor_Shell**: The fixed structure shared by all Office_Floors: floor slab, outer walls, ceiling, and the fixed core.
 - **Core**: The fixed part of the Floor_Shell containing the Lift and the Lift_Lobby. The Core is identical on every Office_Floor.
 - **Lift_Lobby**: The open area in front of the Lift doors on a floor.
-- **Zone_Cell**: One of the 8 fixed rectangular cells into which the Floor_Shell is divided around the Core.
-- **Zone_Type**: The type assigned to a Zone_Cell by Floor_Layout: open, kitchen, meeting, or desk pod.
+- **Zone_Cell**: One of the 9 fixed rectangular cells of the Floor_Shell: the back cell holds the Core and the arrival lounge, the centre cell is the Commons.
+- **Zone_Type**: The type assigned to a Zone_Cell by Floor_Layout: open, kitchen, meeting, desk pod, lounge, focus, library, arrival or commons (and the special floors' own types, in `types.ts`).
 - **Desk**: A seat position with a desk surface, identified by a Desk_Id.
 - **Desk_Id**: A string that identifies a Desk by its level and its ordinal index in the Layout_Result of that level.
-- **Floor_Capacity**: The number of Desks in the Layout_Result of one Office_Floor. It is between 8 and 12 inclusive.
+- **Floor_Capacity**: The number of Desks in the Layout_Result of one Office_Floor. It is 8 (`DESKS_PER_FLOOR`).
 - **Furniture_Kit**: The set of low-poly furniture types rendered with instanced meshes.
 - **Palette**: The single module that maps interior surface roles to Brand_Tokens.
 - **Brand_Tokens**: `Brand` in `Brand.swift`, `--polly-*` in `web/src/shared/base.css`, and `brand` in `web/src/shared/brand.ts`.
@@ -64,10 +64,10 @@ Assumptions made in this document, to be confirmed in design:
 - **Department**: One of support, inbox, marketing, research, design.
 - **Agent_Status**: Either busy or idle.
 - **Desk_Store**: The module that holds each agent's Desk_Id and each floor's "New" badge state, persisted in `localStorage`.
-- **Active_Floors**: The Office_Floors that currently exist: levels 1 up to the Top_Floor.
-- **Top_Floor**: The highest level that holds at least one assigned Desk. If no Desk is assigned, the Top_Floor is level 1.
+- **Active_Floors**: The Office_Floors that currently exist: level 1, every office level someone sits on, and the level the Player_Character stands on.
+- **Top_Floor**: (Removed: there is no top floor; office levels go on without end, see `officeLevels.ts`) The highest level that holds at least one assigned Desk. If no Desk is assigned, the Top_Floor is level 1.
 - **New_Badge**: The "New" label shown on the Floor_Entry of a floor that was added automatically and has not yet been visited.
-- **Floor_Label**: The text shown for a floor in the Lift_Tablet, derived from the occupants of the floor.
+- **Floor_Label**: The text shown for a floor in the Lift_Tablet: the team's name for a team's floor, else "Open office", "Open office 2" and on.
 - **Dev_Panel**: A development-only overlay containing the seed slider and the controls to add and remove demo agents.
 - **Interior_Camera_Settings**: The follow-camera distance and pitch used while Interior_Active.
 - **Interior_Walkability**: The pure function from `(x, z, level)` to a boolean that tells whether a position is walkable inside the Interior.
@@ -142,7 +142,7 @@ Assumptions made in this document, to be confirmed in design:
 3. WHEN the Player_Character leaves the Lift_Cabin_Zone while the Lift_Tablet is shown, THE Office_Scene SHALL hide the Lift_Tablet within 200 ms.
 4. WHILE the Lift_Tablet is shown, WHEN the user presses `Escape` or activates the tablet close control, THE Lift_Tablet SHALL hide, and THE Lift_Tablet SHALL NOT reappear until the Player_Character leaves and re-enters the Lift_Cabin_Zone.
 5. WHEN a Ride completes, THE Office_Scene SHALL leave the Lift_Tablet hidden until the Player_Character leaves and re-enters the Lift_Cabin_Zone.
-6. THE Lift_Tablet SHALL be an HTML element rendered above the canvas, with all colors taken from `--polly-*` CSS variables.
+6. THE Lift_Tablet SHALL be an HTML element rendered above the canvas, drawn as a brushed stainless lift panel with its own colour variables in `tablet.css`.
 7. THE Lift_Tablet SHALL render each Floor_Entry as a keyboard-focusable button with an accessible name containing the floor number and the Floor_Label.
 8. WHILE the Lift_Tablet is shown, THE Office_Scene SHALL pass no movement input to the Player_Character that would move the Player_Character out of the Lift_Cabin_Zone unintentionally, and WHEN the user presses a movement key, THE Lift_Tablet SHALL remain shown until the Player_Character actually leaves the Lift_Cabin_Zone.
 9. IF the Office_Scene runs in a plain browser with no native bridge, THEN THE Lift_Tablet SHALL work identically using keyboard and pointer input.
@@ -156,7 +156,7 @@ Assumptions made in this document, to be confirmed in design:
 1. WHILE the Lift_Tablet is shown, THE Lift_Tablet SHALL list one Floor_Entry for the Lobby and one Floor_Entry for each Active_Floor, ordered with the highest level at the top and the Lobby at the bottom.
 2. WHILE the Lift_Tablet is shown, THE Lift_Tablet SHALL mark the Floor_Entry of the Player_Character's current floor as current, using an indicator that does not rely on color alone.
 3. WHILE a floor has a New_Badge, THE Lift_Tablet SHALL show the text "New" on that floor's Floor_Entry.
-4. WHILE the Lift_Tablet is shown, WHEN the user presses a digit key from `0` to `9`, THE Lift_Tablet SHALL select the Floor_Entry whose level equals that digit, where `0` selects the Lobby.
+4. WHILE the Lift_Tablet is shown, WHEN the user presses a digit key from `0` to `9`, THE Lift_Tablet SHALL select the Floor_Entry whose shown number equals that digit (floors are numbered by their place in the list, without gaps), where `0` selects the Lobby.
 5. IF the user presses a digit key for a level that has no Floor_Entry, THEN THE Lift_Tablet SHALL ignore the key press.
 6. WHEN the user presses `Enter` on a focused Floor_Entry, or activates a Floor_Entry by pointer, THE Lift_Tablet SHALL select that Floor_Entry.
 7. WHEN the user selects the Floor_Entry of the current floor, THE Lift_Tablet SHALL hide without starting a Ride.
@@ -174,7 +174,7 @@ Assumptions made in this document, to be confirmed in design:
 1. WHEN a Ride starts, THE Lift SHALL close its doors, then show a floor counter that steps from the origin level to the destination level, then open its doors, with a Ride_Duration of 3.0 seconds regardless of how many floors are travelled.
 2. WHEN a Ride starts, THE Lift SHALL close its doors within 0.5 s and SHALL open its doors over the final 0.5 s of the Ride_Duration.
 3. WHILE the doors are closing, closed, or opening, THE Office_Scene SHALL keep the Player_Character inside the Lift_Cabin_Zone and ignore movement input.
-4. WHILE a Ride is in progress, THE Lift SHALL update the floor counter once for each level between the origin and the destination (including the destination), spaced evenly across the travel phase between door closing and door opening.
+4. WHILE a Ride is in progress, THE Lift SHALL update the floor counter once for each listed floor between the origin and the destination (including the destination), spaced evenly across the travel phase between door closing and door opening.
 5. WHEN the floor counter updates, THE Lift SHALL play a short ding sound.
 6. IF the browser blocks audio playback, THEN THE Lift SHALL continue the Ride without sound and SHALL NOT throw an uncaught error.
 7. WHILE the doors are fully closed, THE Office_Scene SHALL unmount the interior of the origin floor and mount the interior of the destination floor.
@@ -190,7 +190,7 @@ Assumptions made in this document, to be confirmed in design:
 
 #### Acceptance Criteria
 
-1. THE Office_Scene SHALL keep exactly one floor interior mounted at a time while Interior_Active is true.
+1. (Removed: replaced by the Floor_Cache of `office-performance-and-feel`, which keeps visited floors mounted and hidden within a memory budget) THE Office_Scene SHALL keep exactly one floor interior mounted at a time while Interior_Active is true.
 2. WHEN a floor interior is unmounted, THE Office_Scene SHALL dispose its geometries, materials, and instance buffers that are not shared with other mounted objects.
 3. FOR ALL sequences of 20 Rides between any floors, THE Office_Scene SHALL end with the same number of live geometries and materials as after the first Ride that mounted a floor (invariant: no resource growth per floor swap).
 4. WHEN a floor interior is mounted, THE Office_Scene SHALL build it from the Layout_Result of that level for the current HQ_Seed, so that two mounts of the same level and seed produce the same placements.
@@ -206,12 +206,12 @@ Assumptions made in this document, to be confirmed in design:
 2. THE Floor_Layout SHALL be a pure function with no side effects, no random source other than a seeded generator derived from its arguments, and no import of React, Three.js, or browser APIs.
 3. FOR ALL integer `seed` and `level >= 1`, THE Floor_Layout SHALL return a Layout_Result equal in value to the result of a second call with the same arguments (determinism).
 4. THE Office_Scene SHALL call `layoutFloor` with the seed `HQ_Seed + level` for every Office_Floor.
-5. THE Floor_Shell SHALL have the same outer dimensions, the same Core position, and the same 8 Zone_Cell rectangles for every `seed` and `level`.
-6. THE Layout_Result SHALL assign exactly one Zone_Type to each of the 8 Zone_Cells and SHALL list every furniture placement with its type, position, rotation, and the Zone_Cell that contains the placement.
+5. THE Floor_Shell SHALL have the same outer dimensions, the same Core position, and the same 9 Zone_Cell rectangles for every `seed` and `level`.
+6. THE Layout_Result SHALL assign exactly one Zone_Type to each of the 9 Zone_Cells and SHALL list every furniture placement with its type, position, rotation, and the Zone_Cell that contains the placement.
 7. THE Layout_Result SHALL list every Desk with its Desk_Id, position, seat position, facing direction, and Zone_Cell.
 8. THE Floor_Layout SHALL form each Desk_Id from the level and the Desk's ordinal index in the Layout_Result, so that the Desk_Id is the same for repeated calls with the same arguments.
-9. FOR ALL integer `seed` and `level >= 1`, THE Floor_Layout SHALL produce a Floor_Capacity between 12 and 18 inclusive (three desk pods of 4 or 6).
-10. IF `level` is outside 1 to 25, or `level` or `seed` is not an integer, THEN THE Floor_Layout SHALL throw a `RangeError`.
+9. FOR ALL integer `seed` and office `level`, THE Floor_Layout SHALL produce a Floor_Capacity of 8 (two desk pods of 4).
+10. IF `level` is not an office level (1 and up, except 26, 27 and 28), or `seed` is not an integer, THEN THE Floor_Layout SHALL throw a `RangeError`.
 11. THE exact dimensions of the Floor_Shell and the Zone_Cell grid SHALL be derived in design from the HQ footprint confirmed against `world/city.ts`.
 
 ### Requirement 10: Floor layout rules
@@ -220,13 +220,13 @@ Assumptions made in this document, to be confirmed in design:
 
 #### Acceptance Criteria
 
-1. FOR ALL integer `seed` and `level >= 1`, THE Floor_Layout SHALL make the Zone_Cell that shares an edge with the Lift_Lobby the arrival area, with an aisle at least 3 m wide from the lift to the glass that holds no furniture footprint.
+1. FOR ALL integer `seed` and `level >= 1`, THE Floor_Layout SHALL make the Zone_Cell that holds the Lift_Lobby (the back cell `c10`) the arrival area, with an aisle 3.2 m wide from the lift doors to the ring corridor that holds no furniture footprint.
 2. FOR ALL integer `seed` and `level >= 1`, THE Floor_Layout SHALL assign the kitchen Zone_Type to exactly one Zone_Cell.
 3. FOR ALL integer `seed` and `level >= 1`, THE Floor_Layout SHALL assign the meeting Zone_Type to at least one Zone_Cell.
-4. FOR ALL integer `seed` and `level >= 1`, THE Floor_Layout SHALL assign the desk pod Zone_Type to exactly three Zone_Cells, and the remaining cells to the kitchen, the meeting room and two of lounge, focus, library or a second meeting room.
+4. FOR ALL integer `seed` and `level >= 1`, THE Floor_Layout SHALL assign the desk pod Zone_Type to exactly two of the three outer edge cells, the centre cell to the Commons, and the remaining five cells to the kitchen, the meeting room and three of lounge, focus, library or a second meeting room.
 5. FOR ALL integer `seed` and `level >= 1`, THE Floor_Layout SHALL place every furniture item and every Desk fully inside the Floor_Shell, outside the Core, and without overlapping another furniture item's footprint.
 6. FOR ALL integer `seed` and `level >= 1`, THE Floor_Layout SHALL leave a walkable route from the Lift_Lobby to every Desk seat approach point and to the approach point of every seat or standing spot it lists for idle agents, with a clear width of at least the Player_Character's collision width plus 0.2 m.
-7. THE Floor_Layout SHALL vary the Zone_Type assignment of the 8 Zone_Cells and the furniture arrangement with the seed, so that at least two different seeds in the range 0 to 99 produce different Layout_Results for the same level.
+7. THE Floor_Layout SHALL vary the Zone_Type assignment of the 7 module cells and the furniture arrangement with the seed, so that at least two different seeds in the range 0 to 99 produce different Layout_Results for the same level.
 8. THE Layout_Result SHALL contain the walkable area as data, so that the Interior_Walkability and the interior camera ray test use the same source.
 
 ### Requirement 11: Instanced low-poly furniture kit
@@ -238,7 +238,7 @@ Assumptions made in this document, to be confirmed in design:
 1. THE Furniture_Kit SHALL include at least these types: desk, chair, monitor, meeting table, sofa, kitchen counter, plant, and reception desk.
 2. THE Furniture_Kit SHALL render all placements of one furniture type and material with a single instanced mesh.
 3. WHEN a Layout_Result is mounted, THE Furniture_Kit SHALL create one instanced mesh per furniture type and material present in that Layout_Result, regardless of the number of placements.
-4. THE Furniture_Kit SHALL take every color from the Palette. THE Palette SHALL be the only interior TypeScript module that holds color values: the material colors of the office (stone, oak, carpet, charcoal, glass) are defined there, and the brand colors come from Brand_Tokens and are used as accents (sofas, rugs, status lights, lift trim), so that the brand reads without tinting every surface.
+4. THE Furniture_Kit SHALL take every color from the Palette. THE Palette SHALL hold the interior's surface colours (a few modules keep their own, for example `shellMaterials.ts`, `InteriorFill.tsx` and the laptop in `modelKit.ts`): the material colors of the office (stone, oak, carpet, charcoal, glass) are defined there, and the brand colors come from Brand_Tokens and are used as accents (sofas, rugs, status lights, lift trim), so that the brand reads without tinting every surface.
 5. THE Furniture_Kit SHALL keep the triangle count of each furniture type at or below a budget set in design, so that one floor stays within the frame-rate target of Requirement 3.
 6. THE Floor_Shell SHALL render its floor slab, walls, ceiling, and Core with colors from the Palette and with windows or openings that show the city outside.
 7. THE Palette SHALL be the only place in the interior code that maps surface roles to Brand_Tokens, so that a later theme can replace the mapping in one place.
@@ -264,8 +264,8 @@ Assumptions made in this document, to be confirmed in design:
 
 #### Acceptance Criteria
 
-1. THE Agent_Roster SHALL contain about 8 demo agents at start, each with a unique id, a name, one Department, and one Agent_Status.
-2. THE Agent_Roster SHALL include agents in at least 3 different Departments and at least one agent of each Agent_Status.
+1. (Removed: the roster starts empty and is filled from the backend, `agents/rosterSync.ts`; `DEMO_ROSTER` keeps eight sample agents for tests) THE Agent_Roster SHALL contain about 8 demo agents at start, each with a unique id, a name, one Department, and one Agent_Status.
+2. (Removed: as criterion 1) THE Agent_Roster SHALL include agents in at least 3 different Departments and at least one agent of each Agent_Status.
 3. THE Agent_Roster SHALL run entirely in the web code, with no backend request and no `/ws` message.
 4. THE Desk_Store SHALL persist each agent's Desk_Id and each floor's New_Badge state in `localStorage` under a versioned key, using the pattern of `web/src/office/characters/store.ts` (in-memory state, listeners, `useSyncExternalStore`).
 5. WHEN the Office_Scene loads, THE Desk_Store SHALL read the persisted state and give each agent the stored Desk_Id if that Desk exists in the Layout_Result of its level.
@@ -293,12 +293,12 @@ Assumptions made in this document, to be confirmed in design:
 
 #### Acceptance Criteria
 
-1. THE Office_Scene SHALL define Active_Floors as every level from 1 up to the Top_Floor.
-2. WHEN an agent needs a Desk and every Desk on every Active_Floor is occupied, THE Desk_Store SHALL add the floor at level Top_Floor plus 1 and assign the agent to a Desk on it.
+1. THE Office_Scene SHALL define Active_Floors as level 1, every office level that holds an assigned Desk, and the level the Player_Character stands on.
+2. WHEN an agent needs a Desk and every Desk on every Active_Floor is occupied, THE Desk_Store SHALL add the lowest office level that nobody uses and assign the agent to a Desk on it.
 3. WHEN the Desk_Store adds a floor automatically, THE Desk_Store SHALL set a New_Badge on that floor.
 4. WHEN a Ride completes at a floor that has a New_Badge, THE Desk_Store SHALL clear that floor's New_Badge, as stated in Requirement 7.
-5. WHEN the last agent leaves the Top_Floor, THE Desk_Store SHALL remove the Top_Floor from the Active_Floors, and SHALL continue removing the new Top_Floor while it holds no agent, down to level 1.
-6. WHILE a middle floor (a floor below the Top_Floor) holds no agent, THE Desk_Store SHALL keep that floor in the Active_Floors.
+5. WHEN the last agent leaves a floor, THE Desk_Store SHALL remove that floor from the Active_Floors, except level 1.
+6. (Removed: an empty floor is removed wherever it is; see criterion 5 and `assignment.ts`) WHILE a middle floor (a floor below the Top_Floor) holds no agent, THE Desk_Store SHALL keep that floor in the Active_Floors.
 7. THE Desk_Store SHALL keep level 1 in the Active_Floors even when no agent has a Desk.
 8. IF the Player_Character is on a floor that the Desk_Store would remove, THEN THE Desk_Store SHALL keep that floor in the Active_Floors until the Player_Character leaves it, and SHALL then remove it.
 9. WHEN a floor is removed, THE Desk_Store SHALL discard that floor's New_Badge state.
@@ -309,9 +309,9 @@ Assumptions made in this document, to be confirmed in design:
 
 #### Acceptance Criteria
 
-1. WHEN a floor has at least one occupant, THE Lift_Tablet SHALL show the Department with the most occupants on that floor as the Floor_Label.
-2. IF two or more Departments tie for the most occupants on a floor, THEN THE Lift_Tablet SHALL use the tied Department that comes first in the fixed order support, inbox, marketing, research, design.
-3. WHEN a floor has no occupant, THE Lift_Tablet SHALL show the Floor_Label "Vacant".
+1. (Removed: replaced by team floor names and "Open office N" labels, see `floorLabel.ts`) WHEN a floor has at least one occupant, THE Lift_Tablet SHALL show the Department with the most occupants on that floor as the Floor_Label.
+2. (Removed: as criterion 1) IF two or more Departments tie for the most occupants on a floor, THEN THE Lift_Tablet SHALL use the tied Department that comes first in the fixed order support, inbox, marketing, research, design.
+3. (Removed: as criterion 1) WHEN a floor has no occupant, THE Lift_Tablet SHALL show the Floor_Label "Vacant".
 4. THE Lobby Floor_Entry SHALL show the Floor_Label "Lobby".
 5. THE Floor_Label function SHALL be a pure function of the Agent_Roster and the assignment, with no dependency on React or Three.js.
 6. WHEN an occupant joins, leaves, or changes Department, THE Lift_Tablet SHALL update the affected Floor_Label within 200 ms if the Lift_Tablet is shown.
@@ -324,14 +324,14 @@ Assumptions made in this document, to be confirmed in design:
 
 1. WHILE the Player_Character is on an Office_Floor, THE Office_Scene SHALL render each Interior_Agent whose Desk_Id is on that floor, and SHALL NOT render Interior_Agents whose Desk is on another floor.
 2. WHILE an Interior_Agent is rendered and its Agent_Status is busy, THE Interior_Agent SHALL sit at its Desk seat position, face the Desk's facing direction, and play the `sit` clip.
-3. WHILE an Interior_Agent is rendered and its Agent_Status is idle, THE Interior_Agent SHALL wander by walking to successive target points inside the walkable area of the current floor, using the `walk` clip at the existing `WALK_SPEED` constant of `explore/constants.ts`.
-4. WHEN a wandering Interior_Agent reaches a target point, THE Interior_Agent SHALL pause between 2 s and 8 s, playing the `idle` or `talk` clip, before choosing the next target point.
-5. WHEN an Interior_Agent's Agent_Status changes from busy to idle, THE Interior_Agent SHALL leave its seat and start walking within 1 s.
-6. WHEN an Interior_Agent's Agent_Status changes from idle to busy, THE Interior_Agent SHALL walk to its Desk seat approach point, then sit, and SHALL play the `sit` clip once seated.
+3. (Removed: every agent stays at its desk in every state, see `agents/stateBody.ts`) WHILE an Interior_Agent is rendered and its Agent_Status is idle, THE Interior_Agent SHALL wander by walking to successive target points inside the walkable area of the current floor, using the `walk` clip at the existing `WALK_SPEED` constant of `explore/constants.ts`.
+4. (Removed: every agent stays at its desk in every state, see `agents/stateBody.ts`) WHEN a wandering Interior_Agent reaches a target point, THE Interior_Agent SHALL pause between 2 s and 8 s, playing the `idle` or `talk` clip, before choosing the next target point.
+5. (Removed: every agent stays at its desk in every state, see `agents/stateBody.ts`) WHEN an Interior_Agent's Agent_Status changes from busy to idle, THE Interior_Agent SHALL leave its seat and start walking within 1 s.
+6. (Removed: every agent stays at its desk in every state, see `agents/stateBody.ts`) WHEN an Interior_Agent's Agent_Status changes from idle to busy, THE Interior_Agent SHALL walk to its Desk seat approach point, then sit, and SHALL play the `sit` clip once seated.
 7. FOR ALL positions that an Interior_Agent has while walking, THE Interior_Walkability SHALL accept the position (invariant: agents do not pass through walls or furniture).
 8. WHEN a floor interior is mounted, THE Office_Scene SHALL place each busy Interior_Agent at its seat and each idle Interior_Agent at a walkable point chosen by a generator seeded from the agent's id and the level, so that two mounts of the same floor start from the same positions.
 9. THE Interior_Agent SHALL use the same character model pipeline and appearance generation as the existing agent characters in `web/src/office/characters`, with no change to the Player_Character or to the existing Crowd.
-10. IF an Interior_Agent has no valid Desk (for example during reassignment), THEN THE Interior_Agent SHALL wander as if idle until a Desk is assigned.
+10. (Removed: every agent stays at its desk in every state, see `agents/stateBody.ts`) IF an Interior_Agent has no valid Desk (for example during reassignment), THEN THE Interior_Agent SHALL wander as if idle until a Desk is assigned.
 
 ### Requirement 18: Brand tokens, theme readiness, and verification
 
@@ -339,7 +339,7 @@ Assumptions made in this document, to be confirmed in design:
 
 #### Acceptance Criteria
 
-1. THE interior source files and styles SHALL take every brand color from Brand_Tokens (`brand` in TypeScript through the Palette, `var(--polly-*)` in CSS). Non-brand material colors live only in the Palette; CSS may use neutral black or white with alpha for shadows and scrims.
+1. THE interior source files and styles SHALL take every brand color from Brand_Tokens (`brand` in TypeScript through the Palette, `var(--polly-*)` in CSS). Non-brand material colors live mainly in the Palette; CSS may use neutral black or white with alpha for shadows and scrims, and `tablet.css` defines its own stainless panel colours.
 2. THE interior code SHALL add no change to the values of Brand_Tokens in `Brand.swift`, `base.css`, or `brand.ts`.
 3. THE interior code SHALL keep all 3D scenery in `web/src/office/world/` and all agent code in `web/src/office/characters/` where the project structure rules require it, and SHALL place the new interior modules under a folder `web/src/office/interior/`.
 4. THE web project SHALL pass `pnpm typecheck` with strict TypeScript and zero errors after this feature is added.

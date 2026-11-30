@@ -15,7 +15,7 @@ Phase 6 of `docs/plans/meeting-floor.md`. Captions, notes as a space, action ite
   - [x] 2.1 Messages, guards, room pass-through, stop flag, rate limit
   - [x] 2.2 `captions.ts` source; "Transcript on"; live captions setting
   - [x] 2.3 `POST /meetings/{id}/captions`; recent transcript in `meeting_context()`
-  - [x] 2.4 Mac app permission if option A
+  - [ ] 2.4 Mac app permission if option A
     - _Requirements: 1.1 to 1.6, 6.1_
 - [x] 3. Notes
   - [x] 3.1 Notes turn on end, saved as a space; fallback to the draft

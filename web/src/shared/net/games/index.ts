@@ -1,4 +1,4 @@
-// The Game Room's rules (spec game-room-server), pure and shared by the Worker and the web office.
+// The Game Room's rules (spec game-room-server), pure and shared by the server and the web office.
 // Namespaced so each game keeps its own State, Action, apply and view names.
 export * as chess from "./chess/rules";
 export * as darts from "./darts/rules";

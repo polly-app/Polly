@@ -126,8 +126,8 @@ describe("config", () => {
     const u = new URL(href);
     return { protocol: u.protocol, host: u.host, origin: u.origin, port: u.port, search: u.search };
   };
-  it("uses the page's own origin when the Worker serves it", () => {
-    expect(serverUrl(loc("https://polly.pollyos.workers.dev/office.html?join=X"))).toBe("https://polly.pollyos.workers.dev");
+  it("uses the page's own origin when the server's site serves it", () => {
+    expect(serverUrl(loc("https://d2xls5n65cxffj.cloudfront.net/office.html?join=X"))).toBe("https://d2xls5n65cxffj.cloudfront.net");
     expect(serverUrl(loc("http://localhost:8787/office.html"))).toBe("http://localhost:8787");
   });
   it("lets ?server= win, and falls back to the defaults", () => {

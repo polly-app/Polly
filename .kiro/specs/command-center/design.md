@@ -151,3 +151,31 @@ Voice cannot answer an ask on its own. If the user says "allow", the page highli
 - Backend: Chief tools against a fake `service`; remove needs confirm; locked agent refuses fire.
 - Voice: a fake Live session to test relay and barge in. One manual run with a real key.
 - Manual: both themes, keyboard only, plain browser, mic denied, no key.
+
+## Changed from plan (synced 2026-12-01, from code at c85d54e)
+
+This plan was built as stage2-command-center. Ticked tasks were built in the form below.
+
+- New folder `web/src/office/command/` -> the tablet lives in `web/src/office/hub/` (`Hub.tsx`, `PeopleTab.tsx`, `NeedsYouTab.tsx`, `ChatPane.tsx`, `SlotTab.tsx`, `SettingsTab.tsx`). `web/src/office/hub/Hub.tsx`
+- `sortPeople.ts`, `asks.ts`, `openKey.ts` -> `sortPeople` in `hubState.ts` and pure key handling in `hubKeys.ts`. `web/src/office/hub/hubState.ts`, `web/src/office/hub/hubKeys.ts`
+- Open key backtick -> Tab (Esc closes). `web/src/office/hub/hubKeys.ts`
+- Map and Teams as disabled "Coming soon" tabs -> `registerHubSlot` slots; Map is filled by map-and-teleport, and there is no Teams tab (teams are group chats in the sidebar's Staff list). `web/src/office/hub/slots.ts`, `web/src/office/hub/hubUi.ts`
+- Badge through a `needsYou.count` bridge message and a Dock badge -> not built; the count shows on the Needs you tab, the desk tablet and the HUD dock's Tablet button. `web/src/office/explore/Hud.tsx`, `web/src/office/hub/office/DeskTablet.tsx`
+- `chief/seed.py` and a `locked` flag -> `ensure_chief` in `chief/chief.py` makes the one agent with `role: chief`; a removal guard keeps it. `backend/src/polly_backend/chief/chief.py`, `backend/src/polly_backend/chief/__init__.py`
+- HTTP tool server with a per-session token, stdio shim if needed -> a stdio MCP server (`chief/mcp_server.py`) that calls the backend's routes with `POLLY_URL` and `POLLY_TOKEN`. `backend/src/polly_backend/chief/mcp_server.py`, `backend/src/polly_backend/chief/chief.py`
+- Tool `create_agent` -> `hire_agent` (also `list_harnesses`). `backend/src/polly_backend/chief/mcp_server.py`
+- `remove_agent` confirmation ask `kind: "polly.remove_agent"` -> the harness's own permission request, which the Chief's auto-approver leaves to the user (`_ASK_FIRST`). `backend/src/polly_backend/chief/__init__.py`
+- `chief/prompt.md` -> `CHIEF_INSTRUCTIONS` in `chief/chief.py`. `backend/src/polly_backend/chief/chief.py`
+- Backend `voice/` package and `WS /ws/voice` -> `chief/voice.py` on `WS /voice?token=&agentId=`, later `chief/call/` (voice-mode). `backend/src/polly_backend/chief/voice.py`
+- Live tools `send_to_agent` and `show_on_screen` -> one tool `tell_agent` (four in voice-mode). `backend/src/polly_backend/chief/call/tools.py`
+- `speakable.py` (400 characters, code fence, table, 5 list lines) -> not built; the reply is cut to 900 characters and the system instruction keeps long text off the voice. `backend/src/polly_backend/chief/call/tools.py`
+- `voice.target` message -> the target is the socket's `agentId`. `backend/src/polly_backend/chief/voice.py`
+- `voice.transcript` -> `voice.caption` for calls (`voice.transcript` stays for meetings). `backend/src/polly_backend/chief/call/session.py`
+- Web `command/voice/` (`VoiceController.ts`, `micWorklet.ts`, `player.ts`, `VoiceBar.tsx`) -> `hub/voice/` (`voiceClient.ts`, `voiceStore.ts`, `voiceTarget.ts`, `VoiceCard.tsx`, `VoiceBar.tsx`). `web/src/office/hub/voice/voiceClient.ts`
+- Voice keys `V` and `Cmd+Shift+V` -> T. `web/src/office/hub/hubKeys.ts`
+- Voice target: Chief tab, else the standing agent -> the open chat, else the Chief tab, else the desk within 3 m, else the Chief. `web/src/office/hub/voice/voiceTarget.ts`
+- Voice answers to asks with "confirm" or Enter -> the voice-mode `answer` tool, which says the choice back first. `backend/src/polly_backend/chief/call/tools.py`
+- `KeychainStore.swift`, a native settings row and `PUT`/`DELETE /settings/gemini-key` -> not built; the key is set in Settings › Voice (`web/src/office/settings/VoiceForm.tsx`) and kept in `settings.json` in the app-support folder (mode 600), or comes from `POLLY_GEMINI_API_KEY` / `GEMINI_API_KEY`; `GET`/`PUT /settings/voice` never return it. `backend/src/polly_backend/chief/settings_store.py`
+- `GET /settings/voice` `{available, reason}` -> `{hasKey, source, model, voiceName, provider, project, location, signedIn, ready}`. `backend/src/polly_backend/chief/settings_store.py`
+- Mic capture only for `polly://` after the first voice start -> granted for `polly://`, `localhost` and `127.0.0.1` pages; `NSMicrophoneUsageDescription` is in `Info.plist`; no `voice.permission` bridge message. `apps/macos/Polly/Web/WebSurface.swift`, `apps/macos/Polly/Resources/Info.plist`
+

@@ -6,9 +6,9 @@ Laptops on desks have the screen and keyboard the wrong way round (images 6 and 
 
 ## Requirements
 
-1. Use a downloaded model in place of the current laptop (`modelKit.ts` entry `laptop`).
+1. (Removed: the downloaded EC-0002 model was replaced by a laptop built from simple shapes by `web/scripts/agents/build_laptop.py`, in `ceo-office-pass`.) Use a downloaded model in place of the current laptop (`modelKit.ts` entry `DECOR_SPECS.laptop`).
 2. Screen faces the seated user, keyboard nearest the user, hinge at the back.
 3. Open at a natural angle (about 100 to 110 degrees).
 4. One fix applies on every floor, since all use the same kit entry.
-5. Convert to GLB, reduce triangles, compress textures like the tree pipeline (about 5k to 20k triangles).
+5. A GLB of about 5.9k triangles with no textures; the office swaps in its own finishes by material name.
 6. Keep the screen content slot if the current laptop shows a screen texture.

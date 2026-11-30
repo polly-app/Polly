@@ -1,0 +1,105 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "Morning brief",
+      "description": "At session start: the branch, unsaved work by area, anything already on 8765 / 5173 / 8787 (a stale backend), and which stand-in (fake) switches are on.",
+      "trigger": "SessionStart",
+      "action": {
+        "type": "command",
+        "command": "node .kiro/hooks/scripts/polly-hooks.mjs session-start"
+      },
+      "timeout": 20,
+      "enabled": false
+    },
+    {
+      "name": "Remember the ask",
+      "description": "Keeps the last five prompts and when they came (for compaction memory and Polly says done). Never blocks.",
+      "trigger": "UserPromptSubmit",
+      "action": {
+        "type": "command",
+        "command": "node .kiro/hooks/scripts/polly-hooks.mjs prompt-submit"
+      },
+      "timeout": 5,
+      "enabled": false
+    },
+    {
+      "name": "Test log",
+      "description": "Notes each test, typecheck or ruff command and its area, so the finish check knows what was really run.",
+      "trigger": "PostToolUse",
+      "matcher": "shell",
+      "action": {
+        "type": "command",
+        "command": "node .kiro/hooks/scripts/polly-hooks.mjs after-shell"
+      },
+      "timeout": 5,
+      "enabled": false
+    },
+    {
+      "name": "Finish check",
+      "description": "When the agent stops: typechecks only the projects changed this session (once per new change), flags changed areas with no test run since, and lists the steering docs and open specs that cover the changed files.",
+      "trigger": "Stop",
+      "action": {
+        "type": "command",
+        "command": "node .kiro/hooks/scripts/polly-hooks.mjs finish-check"
+      },
+      "timeout": 300,
+      "enabled": false
+    },
+    {
+      "name": "Polly says done",
+      "description": "A Mac notification and a sound when a turn took longer than two minutes.",
+      "trigger": "Stop",
+      "action": {
+        "type": "command",
+        "command": "node .kiro/hooks/scripts/polly-hooks.mjs polly-done"
+      },
+      "timeout": 5,
+      "enabled": false
+    },
+    {
+      "name": "Spec task: before",
+      "description": "Shows the task's requirement IDs, its design.md and the steering docs that name the spec.",
+      "trigger": "PreTaskExec",
+      "action": {
+        "type": "command",
+        "command": "node .kiro/hooks/scripts/polly-hooks.mjs pre-task"
+      },
+      "timeout": 10,
+      "enabled": false
+    },
+    {
+      "name": "Spec task: after",
+      "description": "Runs the related tests for the files the task changed, reminds the agent to tick the task in the same change, and asks for a polly-dev look and draw-call check when 3D files changed.",
+      "trigger": "PostTaskExec",
+      "action": {
+        "type": "command",
+        "command": "node .kiro/hooks/scripts/polly-hooks.mjs post-task"
+      },
+      "timeout": 300,
+      "enabled": false
+    },
+    {
+      "name": "Compaction memory: save",
+      "description": "Before compaction: the branch, files changed, the owner's last asks, the current spec task and the last checks, kept for the summary.",
+      "trigger": "PreCompact",
+      "action": {
+        "type": "command",
+        "command": "node .kiro/hooks/scripts/polly-hooks.mjs pre-compact"
+      },
+      "timeout": 10,
+      "enabled": false
+    },
+    {
+      "name": "Compaction memory: restore",
+      "description": "After compaction: gives the saved note back to the agent.",
+      "trigger": "PostCompact",
+      "action": {
+        "type": "command",
+        "command": "node .kiro/hooks/scripts/polly-hooks.mjs post-compact"
+      },
+      "timeout": 10,
+      "enabled": false
+    }
+  ]
+}

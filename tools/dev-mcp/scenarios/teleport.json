@@ -1,0 +1,20 @@
+{
+  "name": "teleport round trip",
+  "description": "go_to the plaza (outdoors), the Meeting floor 28 (indoors, HQ), and back to spawn; the player area agrees each time.",
+  "stack": { "parts": ["web", "backend"] },
+  "page": {},
+  "steps": [
+    { "goTo": "plaza" },
+    { "expect": { "area": "player", "path": "indoors", "equals": false } },
+    { "goTo": "floor:28" },
+    { "expect": { "area": "player", "path": "indoors", "equals": true } },
+    { "expect": { "area": "player", "path": "floor", "equals": 28 } },
+    { "expect": { "area": "player", "path": "building", "equals": "hq" } },
+    { "screenshot": { "name": "teleport-floor-28" } },
+    { "goTo": "spawn" },
+    { "expect": { "area": "player", "path": "indoors", "equals": false } },
+    { "expect": { "area": "player", "path": "floor", "exists": false } },
+    { "expectLogs": { "source": "page", "level": "error", "none": true, "ignore": "^Failed to load resource: the server responded with a status of 404" } },
+    { "expectLogs": { "source": "page", "level": "warn", "none": true, "contains": "HTTP 4" } }
+  ]
+}

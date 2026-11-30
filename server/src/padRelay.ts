@@ -1,6 +1,6 @@
 // The solo pad relay (spec game-room-play): a phone pad for an office that has no shared room. The
-// Mac's page hosts the games itself (web/src/office/games/localHost.ts); this Durable Object, named
-// by a relay id the page keeps, only passes messages between that page and its phones.
+// Mac's page hosts the games itself (web/src/office/games/localHost.ts); this room, named by a
+// relay id the page keeps, only passes messages between that page and its phones.
 //
 // - Host: the page. Its first message is `r-hello` with a key; the first host keeps the relay (its
 //   SHA-256 is stored) and later ones must bring the same key, else `r-bye taken`. A second socket
@@ -9,14 +9,14 @@
 //   (`r-event`), and gets the pad count (`r-pads`) and the pads' throws, aims and strokes (`r-input`).
 // - Pad: the phone, speaking the office's pad protocol (pad-hello / pad-resume, pad-ok, pad-view,
 //   pad-event, pad-bye). While the host is away its pads see the last view, "Waiting for your Mac".
-// - Ghosts: everyone pings every 2 s (answered without waking the object); an alarm every 5 s,
+// - Ghosts: everyone pings every 2 s (answered without running the room); an alarm every 5 s,
 //   while anyone is connected, closes sockets silent for `RELAY_SILENT_MS` and ones that never said
 //   hello. That is longer than an office's: a Mac app behind other windows, or a phone whose screen
 //   dimmed for a moment, has its timers slowed, and a closed socket already says it left at once.
 // - Limits: the office room's per-socket rate and size limits (a host may send bigger frames), and
 //   at most `RELAY_PADS_MAX` pads (a new one replaces the oldest).
 
-import { type Connection, Server } from "partyserver";
+import { type Conn as RoomConn, Room, type Run } from "./runtime/room";
 import {
   CLOSE,
   codeHint,
@@ -27,21 +27,19 @@ import {
   type PadView,
   parsePadClientMessage,
   parseRelayHostMessage,
-  PING,
-  PONG,
   RELAY_HOST_FRAME_MAX,
   RELAY_PADS_MAX,
   type RelayServerMessage,
 } from "@polly/net";
-import { admit, createLimiter, type Limiter } from "./limits";
+import { admit, createLimiter } from "./limits";
 import { sameHex, sha256Hex } from "./owner";
 
 type RelayConn =
   | { role: "new"; at: number }
   | { role: "host"; at: number; last: number; closed?: true }
   | { role: "pad"; at: number; token: string; last: number; closed?: true };
-type Conn = Connection<RelayConn>;
-const stateOf = (c: Conn): RelayConn | null => c.state as RelayConn | null;
+type Conn = RoomConn<RelayConn>;
+const stateOf = (c: Conn): RelayConn | null => c.state;
 
 const ALARM_MS = 5000;
 /** A socket this long without a ping or a message has gone. */
@@ -63,25 +61,22 @@ const randomHex = (bytes: number): string => {
 const waitingView = (last: PadView | null): PadView =>
   last ? { ...last, ownerHere: false, myTurn: false } : { t: "pad-view", mode: "idle", line: "Waiting for your Mac", myTurn: false, ownerHere: false };
 
-export class PadRelay extends Server<Env> {
-  static options = { hibernate: true };
+export class PadRelay extends Room<RelayConn> {
+  constructor(run: Run) {
+    super(run);
+  }
 
   private keyHash: string | null = null;
   private hostName = "You";
   private lastView: PadView | null = null;
   private lastCode = 0;
-  private limiters = new Map<string, Limiter>();
 
   async onStart() {
-    this.ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair(PING, PONG));
-    const got = await this.ctx.storage.get<string | PadView>(["key", "name", "view"]);
+    const got = await this.ctx.storage.get<string | PadView | number>(["key", "name", "view", "lastCode"]);
     this.keyHash = (got.get("key") as string | undefined) ?? null;
     this.hostName = (got.get("name") as string | undefined) ?? "You";
     this.lastView = (got.get("view") as PadView | undefined) ?? null;
-  }
-
-  async onRequest(): Promise<Response> {
-    return new Response("Not found", { status: 404 });
+    this.lastCode = (got.get("lastCode") as number | undefined) ?? 0;
   }
 
   async onConnect(conn: Conn) {
@@ -90,22 +85,21 @@ export class PadRelay extends Server<Env> {
     await this.ensureAlarm();
   }
 
-  async onMessage(conn: Conn, message: string | ArrayBuffer | ArrayBufferView) {
+  async onMessage(conn: Conn, message: string) {
     const now = Date.now();
-    const size = typeof message === "string" ? message.length : message.byteLength;
-    let limiter = this.limiters.get(conn.id);
-    if (!limiter) this.limiters.set(conn.id, (limiter = createLimiter(now)));
+    const size = message.length;
+    const limiter = (conn.limiter ??= createLimiter(now));
     const st = stateOf(conn);
     const verdict = admit(limiter, size, now, st?.role === "host" || st?.role === "new" ? RELAY_HOST_FRAME_MAX : undefined);
     if (verdict === "close-big") return this.close(conn, CLOSE.tooBig, "too-big");
     if (verdict === "close-fast") return this.close(conn, CLOSE.tooFast, "too-fast");
-    if (verdict === "drop" || typeof message !== "string" || !st) return;
+    if (verdict === "drop" || !st) return;
 
     if (st.role === "new") {
       const hm = parseRelayHostMessage(message);
-      if (hm?.t === "r-hello") return void this.hostJoin(conn, hm.key, hm.name, now);
+      if (hm?.t === "r-hello") return this.hostJoin(conn, hm.key, hm.name, now);
       const pm = parsePadClientMessage(message);
-      if (pm && (pm.t === "pad-hello" || pm.t === "pad-resume")) return void this.padJoin(conn, pm, now);
+      if (pm && (pm.t === "pad-hello" || pm.t === "pad-resume")) return this.padJoin(conn, pm, now);
       return this.close(conn, CLOSE.badHello, "bad-hello");
     }
     if (now - st.last > 1000) conn.setState({ ...st, last: now });
@@ -113,7 +107,7 @@ export class PadRelay extends Server<Env> {
     if (st.role === "host") {
       const hm = parseRelayHostMessage(message);
       if (!hm) return;
-      if (hm.t === "g-pad-code") return void this.padCode(conn, now);
+      if (hm.t === "g-pad-code") return this.padCode(conn, now);
       if (hm.t === "r-view") {
         this.lastView = hm.v;
         void this.ctx.storage.put("view", hm.v);
@@ -129,10 +123,6 @@ export class PadRelay extends Server<Env> {
   }
 
   onClose(conn: Conn) {
-    this.gone(conn);
-  }
-
-  onError(conn: Conn) {
     this.gone(conn);
   }
 
@@ -179,12 +169,13 @@ export class PadRelay extends Server<Env> {
     conn.setState({ role: "host", at: now, last: now });
     this.send(conn, { t: "r-ok" });
     this.send(conn, { t: "r-pads", n: this.padCount() });
-    console.log(`[relay ${codeHint(this.name)}] host in, ${this.padCount()} pads`);
+    this.run.services.log(`[relay ${codeHint(this.name)}] host in, ${this.padCount()} pads`);
   }
 
   private async padCode(conn: Conn, now: number) {
     if (now - this.lastCode < RELAY_CODE_EVERY_MS) return;
     this.lastCode = now;
+    await this.ctx.storage.put("lastCode", now);
     const secret = randomHex(16);
     const exp = now + PAD_CODE_MS;
     await this.ctx.storage.put(`padcode:${secret}`, { exp, used: false });
@@ -284,7 +275,6 @@ export class PadRelay extends Server<Env> {
 
   /** A socket went: a host's pads wait for the Mac, a pad's host hears the new count. Once each. */
   private gone(conn: Conn) {
-    this.limiters.delete(conn.id);
     const st = stateOf(conn);
     if (!st || st.role === "new" || st.closed) return;
     conn.setState({ ...st, closed: true });

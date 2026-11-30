@@ -15,11 +15,11 @@ const ID = "AbCdEfGhIjKlMnOpQrSt-_";
 
 describe("share links", () => {
   it("finds the id in every form a link comes in", () => {
-    expect(shareIdOf(`https://polly.pollyos.workers.dev/a/${ID}`)).toBe(ID);
-    expect(shareIdOf(`https://polly.pollyos.workers.dev/a/${ID}/`)).toBe(ID);
+    expect(shareIdOf(`https://d2xls5n65cxffj.cloudfront.net/a/${ID}`)).toBe(ID);
+    expect(shareIdOf(`https://d2xls5n65cxffj.cloudfront.net/a/${ID}/`)).toBe(ID);
     expect(shareIdOf(`  polly://agent/${ID} `)).toBe(ID);
     expect(shareIdOf(ID)).toBe(ID);
-    expect(shareIdOf("https://polly.pollyos.workers.dev/a/short")).toBeNull();
+    expect(shareIdOf("https://d2xls5n65cxffj.cloudfront.net/a/short")).toBeNull();
     expect(shareIdOf("polly://agent/../../x")).toBeNull();
     expect(shareIdOf("")).toBeNull();
   });

@@ -1,5 +1,6 @@
 ---
-inclusion: manual
+inclusion: fileMatch
+fileMatchPattern: ["web/src/office/world/**", "web/src/office/interior/**", "web/src/office/characters/**", "web/src/office/perf/**", "web/src/office/OfficeScene.tsx", "web/scripts/assets/**"]
 ---
 
 # 3D world: performance

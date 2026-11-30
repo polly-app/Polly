@@ -71,38 +71,57 @@ they hold it: the meeting voice already writes what they say into the record (`v
 lines), so the transcript reads both. Who stopped captions is kept in the meeting view
 (`noCaptions`), so the host's page never sends their audio anywhere.
 
-## Messages (`web/src/shared/net/meeting.ts`)
+## Messages (`web/src/shared/net/meetingNotes.ts`, room rules in `server/src/meeting.ts`)
 
 | Message | From | Rule |
 | --- | --- | --- |
-| `caption { text, at }` | present person (A) or host (B, with `speaker`) | ≤ 500 chars; 2 a second per person; dropped for someone who stopped captions |
-| `caption-line { speaker, text, at }` | server | to host; to all with live captions on |
-| `caption-stop { on }` | person | per socket flag |
-| `meeting-notes { notes }` | host | ≤ 64 KB Markdown; to all present |
+| `caption { speaker, text, at }` | host (B) | ≤ 500 chars; 2 a second per speaker; dropped for someone who stopped captions or is not present, and while no agent is in or the transcript is off (`captionVerdict`) |
+| `caption-line { speaker, name, text, at }` | server | to host; to all present with live captions on |
+| `caption-stop { on }` | person | kept in the meeting view as `noCaptions` (person ids) |
+| `meeting-notes { title, notes }` | host | ≤ 64 KB Markdown; sent as `meeting-notes { title, notes, by }` to the host and everyone present at the end who is still in the office; then the meeting ends |
+| `agent-shown { screen }` | host | the room writes "<Host> showed the agent screen <n>" into the chat |
 
 The room keeps none of these in storage.
 
 ## Backend (`meetings/`)
 
+- `POST /meetings/{id}/hear` (host page): one spoken segment (16 kHz PCM, at most 15 s) to words with one Gemini call (`captions.py`); nothing is kept.
 - `POST /meetings/{id}/captions` (host page): appends to the record's transcript; the last ~10 minutes feed `meeting_context()`.
-- On `POST /meetings/{id}/end`: one more turn to the meeting session asking for the notes in a fixed Markdown shape (Summary, Decisions, Action items as `- [ ] owner: text (due)`), with a 60 s limit. The text is saved as a space through `spaces/service.py` (owner the host's office, title "Meeting notes: <Title>") and kept in the record. On timeout the notes draft from `write_notes` is used.
+- On `POST /meetings/{id}/end`: one more turn to the meeting session asking for the notes in a fixed Markdown shape (Summary, Decisions, Action items as `- [ ] owner: text (due)`), with a 60 s limit. The text is saved as a space through `spaces/service.py` (id `meeting-<id>`, title "Meeting notes: <Title>") and kept in the record. On timeout the notes draft from `write_notes` is used; with no draft, plain notes are made from the record (`notes.fallback`).
 - `POST /meetings/{id}/actions/{n}/task { agentId }`: sends the item to that agent as a chat message. Host only (it is the backend's own token).
-- `GET /meetings?past=1`, `DELETE /meetings/{id}`.
-- Show this screen: `POST /meetings/{id}/still` with a JPEG (≤ 1 MB) taken from the share's `<video>` on a canvas; passed to the meeting session as an ACP image content block. Checked against the harness's prompt capabilities; a harness without images gets "This agent can't see images".
+- `GET /meetings?past=1`, `DELETE /meetings/{id}`, `GET /meetings/{id}/boards/{boardId}` (a past board's page).
+- Show this screen: `POST /meetings/{id}/still` with a JPEG (≤ 1 MB) taken from the share's `<video>` on a canvas; passed to the meeting session as an ACP image content block. Checked against the harness's prompt capabilities; a harness without images gets "<Agent> can't see images: its harness takes text only".
 
 ## Web
 
 | File | Job |
 | --- | --- |
-| `meeting/captions.ts` | The chosen source; Stop my captions; rate limit |
+| `meeting/captions.ts`, `meeting/captionSegments.ts` | The chosen source (B): taps each present person's mic, cuts segments, `POST /hear`, sends `caption` |
 | `meeting/agentBridge.ts` | Host: `caption-line` → backend; notes → `meeting-notes` |
-| `meeting/NotesCard.tsx` | Notes view for people present; Download (a Markdown blob) |
+| `meeting/NotesCard.tsx`, `meeting/NotesView.tsx` | Notes view for people present; Download (a Markdown blob) |
 | `meeting/PastMeetings.tsx` | List and record view in the Meetings section |
-| `meeting/ScreenMenu.tsx` | Host's "Show the agent this screen" |
-| `meeting/MeetingPanel.tsx` | "Transcript on" header, live captions when on |
+| `meeting/screenActions.ts`, `meeting/stillShot.ts` | Host's "Show the agent this screen" |
+| `meeting/MeetingPanel.tsx` | "Transcript on" header, Stop my captions |
 
 ## Testing
 
 - Room: captions pass through and are not stored; stop flag; rate limit; notes to present people.
 - Backend: captions append; end writes a notes space with the practice agent; timeout falls back to the draft; action item to a task; past list and delete; still refused for a harness without images.
 - Web: caption source behind an interface with a fake.
+
+## Changed from plan (synced 2026-12-01, from code at c85d54e)
+
+- Messages in `web/src/shared/net/meeting.ts` -> in `web/src/shared/net/meetingNotes.ts`.
+- `caption { text, at }` from each person (A) -> `caption { speaker, text, at }` from the host only (B), also checked for presence, agent and transcript. `web/src/shared/net/meetingNotes.ts`
+- `caption-line` gained `name`. `web/src/shared/net/meetingNotes.ts`
+- `caption-stop` as a per socket flag -> `noCaptions` in the meeting view. `server/src/meeting.ts`
+- `meeting-notes { notes }` to all present -> `{ title, notes }`, sent with `by` to the host and those present at the end. `server/src/meeting.ts`
+- Added the built `agent-shown { screen }` for the chat note. `web/src/shared/net/meetingNotes.ts`
+- Added the built `POST /meetings/{id}/hear` (segment to words) and `GET /meetings/{id}/boards/{boardId}`. `backend/src/polly_backend/meetings/routes.py`, `captions.py`
+- Notes space owner "the host's office" -> space id `meeting-<id>`; with no draft, notes made from the record. `backend/src/polly_backend/meetings/service.py`, `wiring.py`
+- "This agent can't see images" -> "<Agent> can't see images: its harness takes text only". `backend/src/polly_backend/meetings/service.py`
+- `meeting/captions.ts` alone -> with `captionSegments.ts`. `web/src/office/meeting/`
+- `NotesCard.tsx` alone -> with `NotesView.tsx`. `web/src/office/meeting/`
+- `meeting/ScreenMenu.tsx` -> `screenActions.ts` and `stillShot.ts`. `web/src/office/meeting/`
+- Live captions shown by `MeetingPanel.tsx` -> by `NotesCard.tsx` (over the dock). `web/src/office/meeting/NotesCard.tsx`
+- Task 2.4 (Mac app permission) was ticked -> unticked: option B was chosen, so it was not built.

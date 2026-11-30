@@ -2,7 +2,7 @@
 
 ## Introduction
 
-This stage builds on `agents-one-real-agent`, `command-center` and `teams-and-floors`. The user links outside apps through Composio (Gmail, Notion, Slack, Linear, Drive) from a Settings page in the tablet. Agents then get tools for those apps by permission.
+This stage builds on `agents-one-real-agent`, `command-center` and `teams-and-floors`. The user links outside apps through Composio (Gmail, Notion, Slack, Linear, Drive and more) from a Settings page in the tablet. Agents then get tools for those apps by permission.
 
 Permissions work like this: each team has a default. An agent that needs more asks. The ask shows in "Needs you" and the user answers once, for this project, or always. If the app is not linked, the ask has a "Connect now" button. Sending and deleting always ask. One "Access" screen shows who can use what, with one tap to remove it, effective immediately.
 
@@ -14,7 +14,7 @@ Only the backend talks to Composio. Existing approvals and `/ws` events are reus
 
 ### 1. Link apps
 
-1. The tablet Settings tab SHALL have a "Connected apps" section listing Gmail, Notion, Slack, Linear and Drive.
+1. The tablet Settings tab SHALL have an "Apps" section (under Connections) listing the apps in `apps/catalog.py`: Gmail, Notion, Slack, Linear and Drive first, then the rest.
 2. Each app SHALL show: not linked, linking, linked (with account name) or error.
 3. The user SHALL be able to link and unlink an app from there.
 4. Linking SHALL open the app's sign-in page in the user's browser. The app SHALL NOT see the user's password.

@@ -257,3 +257,13 @@ A 10-minute match is about 1,900 requests. Duration: one object awake about 10 m
 | A full simulated match between two scripted bots, server only | pool-workers |
 
 No test needs an account, a phone or network.
+
+## Changed from plan (synced 2026-12-01, from code at c85d54e)
+
+- The whole table tennis game was built (`9f83b80`) and then removed (`f82ea3e`). Nothing of it is in the code now: no `web/src/shared/net/games/tableTennis/`, `kit.ts`, `registry.ts`, `vec.ts` or `shared/net/table.ts`.
+- The `GameRoom` Durable Object per match -> gone. `server/wrangler.jsonc` keeps migration `v2` (adds `GameRoom`) and adds `v3` with `deleted_classes: ["GameRoom"]`. The Worker routes `/parties/game/<match>`, `/paddle/<code>` and `/api/paddle/redeem` are gone from `server/src/index.ts`.
+- The office table messages (`table-take`, `table-leave`, `table`, `match`) -> gone from `server/src/officeRoom.ts` and `web/src/shared/net/`.
+- The client game layer (`tableStore.ts`, `matchClient.ts`, `predict.ts`, `mouseInput.ts`, the table tennis `GameLayer.tsx` and `GameHud.tsx`) -> gone. `web/src/office/games/` now holds the Game Room client of game-room-play.
+- The phone paddle page (`web/paddle.html`, `web/src/paddle/`) and its `paddle` Vite entry -> gone. The phone page is now the pad (`web/pad.html`, `web/src/pad/`) of game-room-server. `uqr` came back for the pad's QR (`web/package.json`).
+- The real-time game kit was replaced by turn-based rules in `web/src/shared/net/games/` (chess, darts, bowling, draw & guess), hosted inside the office room by `server/src/games.ts` (game-room-server).
+- The table on the Game Room floor is now a downloaded model (`pingPong`, file `table_tennis`) for looks only, in the `sports` zone (`web/src/office/interior/specialLayout.ts`, `web/src/office/interior/modelKit.ts`). No game is played at it.

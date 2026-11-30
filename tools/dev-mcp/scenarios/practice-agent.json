@@ -1,0 +1,25 @@
+{
+  "name": "practice agent approval",
+  "description": "A Practice agent asked to make a file raises a permission; allowing it finishes the turn and the agent reports the note it wrote.",
+  "stack": { "parts": ["backend"] },
+  "steps": [
+    {
+      "tool": "agent_send",
+      "args": { "text": "make a file", "timeoutMs": 60000 },
+      "save": "sent",
+      "expect": [
+        { "path": "agent.harness", "equals": "practice" },
+        { "path": "turn.approvals.0.status", "equals": "pending" },
+        { "path": "turn.ended", "exists": false }
+      ]
+    },
+    { "tool": "approvals_list", "expect": { "path": "approvals.0.id", "equals": "${sent.turn.approvals.0.id}" } },
+    {
+      "tool": "approval_answer",
+      "args": { "id": "${sent.turn.approvals.0.id}", "choice": "allow", "timeoutMs": 60000 },
+      "expect": [{ "path": "turn.ended", "equals": "done" }]
+    },
+    { "tool": "approvals_list", "expect": { "path": "approvals", "equals": [] } },
+    { "expectLogs": { "source": "backend", "level": "error", "none": true } }
+  ]
+}

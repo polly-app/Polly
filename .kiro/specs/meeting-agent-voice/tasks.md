@@ -22,7 +22,7 @@ Phase 5 of `docs/plans/meeting-floor.md`. Hold T to talk to the meeting agent; t
     - _Requirements: 2.4, 3.4, 4.1, 4.2, 5.2, 5.5_
 - [x] 4. Web
   - [x] 4.1 Hold T and the agent button; unmute and restore; T toggle off while seated (`hubKeys.ts`)
-  - [x] 4.2 Host: holder's track into `/voice`; speech out as the `agent` track; interrupt; 30 s close
+  - [x] 4.2 Host: holder's track into `/voice`; speech out as the `agent` track; interrupt; 5 min quiet close
   - [x] 4.3 Hearing for the `agent` track at the agent's seat; mic rule skipped in meetings
   - [x] 4.4 Rim colour, "Listening" and "Thinking", name tag lights while speaking
   - [x] 4.5 Exchanges into the meeting chat; no-key hint

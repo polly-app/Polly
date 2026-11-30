@@ -5,6 +5,7 @@
 
 import { useSyncExternalStore } from "react";
 import type { MeetingView } from "../../shared/net";
+import { registerDevArea } from "../dev/areas";
 
 /** The seated view: the table (0) or one of the four screens. */
 export type SeatLook = 0 | 1 | 2 | 3 | 4;
@@ -83,3 +84,20 @@ export function applyAsk(s: MeetingState, ask: MeetingAsk): MeetingState {
   if (s.view?.invited.includes(ask.id)) return s;
   return { ...s, asks: [...s.asks.filter((a) => a.id !== ask.id), ask] };
 }
+
+// The dev hook's `meeting` area (spec dev-mcp).
+registerDevArea("meeting", () => {
+  const s = meetingStore.get();
+  const v = s.view;
+  return {
+    meeting: v ? { id: v.id, title: v.title, hostId: v.hostId, invited: v.invited, present: v.present, agent: v.agent !== null, twoShares: v.twoShares } : null,
+    seat: s.seat,
+    phase: s.phase,
+    look: s.look,
+    joining: s.joining,
+    askedAt: s.askedAt,
+    asks: s.asks.map((a) => a.name),
+    atGate: s.atGate,
+    notice: s.notice,
+  };
+});

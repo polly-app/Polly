@@ -6,7 +6,7 @@ From `docs/plans/voice-mode.md` (2026-11-26). Voice mode lets the boss talk to a
 
 Today (`backend/src/polly_backend/chief/voice.py`, `web/src/office/hub/voice/`) the one tool, `tell_agent`, blocks the live conversation for up to 90 s. A probe on 2026-11-26 (plan section 2) showed: talking during that time gets no answer, a result can be lost, work past 90 s is never reported, approvals cannot be answered by voice, a status question starts new work, the Chief's team results are never told, long calls drop, the first call takes 30 to 72 s to connect, files cannot be given during a call, and the pill has a status dot.
 
-Out of scope: a voice picker, a language setting, a playback speed control. The voice stays the one in Settings › Voice. The meeting voice (`meeting-agent-voice`) and the notch companion (`notch-companion`) keep their own designs; shared code they use SHALL keep working for them.
+Out of scope: a voice picker, a language setting, a playback speed control. A call speaks in a voice that matches the agent's character (a woman's or a man's voice); without one, the voice in Settings › Voice. The meeting voice (`meeting-agent-voice`) and the notch companion (`notch-companion`) keep their own designs; shared code they use SHALL keep working for them.
 
 Builds on `agents-one-real-agent`, `command-center` (the Chief, its voice), `home-hub` (the agent chat), `teams-and-floors`.
 

@@ -37,7 +37,7 @@ export const MEASURED: Partial<Record<FurnitureType, VisualBounds>> = {
   // The Game Room's models.
   airHockey: { minX: -0.6, maxX: 0.6, minZ: -1.07, maxZ: 1.07, h: 1.08 },
   poolTable: { minX: -0.7, maxX: 0.7, minZ: -1.25, maxZ: 1.25, h: 0.82 },
-  arcade: { minX: -0.46, maxX: 0.46, minZ: -0.46, maxZ: 0.46, h: 1.86 },
+  arcade: { minX: -0.345, maxX: 0.345, minZ: -0.34, maxZ: 0.34, h: 1.86 },
   foosball: { minX: -0.8, maxX: 0.8, minZ: -0.71, maxZ: 0.71, h: 0.88 },
   barStool: { minX: -0.22, maxX: 0.22, minZ: -0.25, maxZ: 0.25, h: 1.02 },
   clawMachine: { minX: -0.44, maxX: 0.44, minZ: -0.54, maxZ: 0.54, h: 1.95 },

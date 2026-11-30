@@ -4,11 +4,13 @@
 
 ```
 web/src/shared/net/games/      pure rules, imported by server/ (through @polly/net) and web/
-  rand.ts                      seeded integer PRNG (xorshift32 / mulberry32 with Math.imul)
+  rand.ts                      seeded integer PRNG (mulberry32 with Math.imul)
+  types.ts                     Seat, SeatIndex, Step, seatOwner
+  padView.ts                   what an owner's phone pad shows (padViewFor), shared by the room and the page's own host
   chess/rules.ts               chess.js wrapper: state, apply, view
   darts/board.ts darts/rules.ts darts/flick.ts
   bowling/lane.ts bowling/sim.ts bowling/score.ts bowling/rules.ts bowling/swipe.ts
-  draw/corner.ts draw/words.ts draw/match.ts draw/rules.ts
+  draw/corner.ts draw/words.ts draw/match.ts draw/rules.ts draw/palette.ts
   index.ts                     namespaced: export * as chess from "./chess/rules" ...
 web/src/shared/net/gameRoom.ts messages, views, guards (exported from shared/net/index.ts)
 server/src/games.ts            OfficeGames: the game host, owned by OfficeRoom
@@ -47,21 +49,21 @@ export function view(s: State, forSeat: SeatIndex | null): GameView;
 
 - `scoreAt(x, y)`: metres from the bull, +y up. Returns `{ points, mult: 0 | 1 | 2 | 3, seg: number /* 1..20, 25 bull */, label: "T20" | "D16" | "25" | "BULL" | "5" | "MISS" }`. Uses `Math.atan2` (only the server scores; clients show the result).
 - `land(aim, power, wobble, rng)`: power 0..1 where 0.62 is a clean throw: below drops the dart (up to 0.12 m low at 0.2), above sends it high (up to 0.10 m at 1.0); wobble 0..1 adds a seeded normal spread (sigma 0.006 + 0.05 * wobble). Clamp the aim to a 0.25 m radius.
-- State: `{ players: number; scores: number[]; turn: number; darts: { at: [number, number]; label: string; points: number }[]; turnStartScore: number; bust: boolean; winner: number | null; best: number | null /* checkout */ }`.
+- State: `{ players: number; scores: number[]; turn: number; darts: { at: [number, number]; label: string; points: number }[]; turnStartScore: number; bust: boolean; winner: number | null; best: number | null /* checkout */; seed: number; prev: { seat; darts; bust } | null /* the last finished turn */ }`.
 - Action: `{ k: "throw"; aim: [number, number]; power: number; wobble: number }`. The server rolls the spread with its seed, so `apply` takes the rng from the state (`seed` advanced in state).
-- After the third dart (or a bust, or a win) the turn moves on; event `{ k: "dart", seat, at, label, points, bust, next }`.
+- After the third dart (or a bust, or a win) the turn moves on; event `{ k: "dart", seat, at, label, points, bust, next, win }`, and `{ k: "over", winner }` at the end.
 - `flick.ts`:
   - `tiltToAim(beta, gamma, calib)`: degrees to metres on the board (±20° = ±0.2 m), with a calibration taken at "Tap to start".
-  - `readFlick(samples: { t: number; ax: number; ay: number; az: number; beta: number; gamma: number }[])`: finds a forward flick (acceleration peak along the phone's forward axis over 12 m/s^2 within 250 ms), returns `{ power, wobble } | null`. Power from the peak (0..1), wobble from the sideways and twist motion at release.
+  - `readFlick(samples: { t: number; ax: number; ay: number; az: number; beta: number; gamma: number }[])`: finds a forward flick (acceleration peak along the phone's forward axis over 10 m/s^2 within 250 ms; 36 m/s^2 is full power), returns `{ power, wobble } | null`. Power from the peak (0..1), wobble from the sideways and twist motion at release.
   - `readPullPush(points: { t: number; x: number; y: number }[])`: the mouse fallback (press, pull down at least 30 px, push up fast); push speed 0.4 to 3 px/ms maps to power 0..1; sideways drift is wobble.
 
 ### Bowling (`bowling/lane.ts`, `sim.ts`, `score.ts`, `rules.ts`, `swipe.ts`)
 
-- `lane.ts` (in main already): `LANE = { length: 12, width: 1.05, gutter: 0.24, approach: 4, pinSpacing: 0.3048, pinHeight: 0.38, pinRadius: 0.0605, ballRadius: 0.109 }` and `PIN_SPOTS` (ten [x, y] in lane frame: x across, centre 0, y down the lane from the foul line, head pin at `length`).
+- `lane.ts` (in main already): `LANE = { length: 18.29, width: 1.05, gutter: 0.24, approach: 4.57, pinSpacing: 0.3048, pinHeight: 0.38, pinRadius: 0.0605, ballRadius: 0.109 }` (regulation 60 ft and 15 ft) and `PIN_SPOTS` (ten [x, y] in lane frame: x across, centre 0, y down the lane from the foul line, head pin at `length`).
 - Input: `{ stand: number /* -0.45..0.45 m across the approach */, aim: number /* -0.12..0.12 rad off straight, as a slope dx/dy, not an angle */, speed: number /* 4..11 m/s */, curve: number /* -1..1 */ }`.
-- `simulate(input, standing: number /* 10-bit mask */, seed: number)`: fixed step 1/240 s up to 8 s; the ball rolls down the lane, its hook grows after about 60% of the length (curve times a friction model), into the gutter if it crosses the lane edge (it then rolls in the gutter and hits nothing). Discs: ball radius, pins as discs of `pinRadius`; elastic-ish impulses with restitution 0.6 between ball and pin and 0.5 pin to pin; pins slide and slow with friction; a pin hit with impulse over a threshold or pushed off its spot over 0.05 m is down. Only `+ - * /`, `Math.sqrt`, `Math.abs`, `Math.min`, `Math.max`. Output: `{ frames: Float32Array /* ball x, y, spin + each pin x, y, tilt every 1/60 s */, fps: 60, pins: 10, downMask, standingAfter, gutter: boolean }`. A test asserts the source has no banned `Math.` calls (read the file text).
+- `simulate(input, standing: number /* 10-bit mask */, seed: number)`: fixed step 1/240 s up to 8 s; the ball rolls down the lane, its hook ramps in after 55% of the length and is full from 85% (curve times a friction model; aim and hook scaled back from the 12 m lane they were tuned on), into the gutter if it crosses the lane edge (it then rolls in the gutter and hits nothing). Discs: ball radius, pins as discs of `pinRadius`; elastic-ish impulses with restitution 0.6 between ball and pin and 0.5 pin to pin; pins slide and slow with friction; a pin hit with impulse over a threshold or pushed off its spot over 0.05 m is down. Only `+ - * /`, `Math.sqrt`, `Math.abs`, `Math.min`, `Math.max`. Output: `{ frames: Float32Array /* ball x, y, roll angle + each pin x, y, tilt every 1/60 s */, fps: 60, pins: 10, stride: 33, fallDir: Float32Array, downMask, standingAfter, gutter: boolean, hitX: number | null }`. A test asserts the source has no banned `Math.` calls (read the file text).
 - `score.ts`: standard ten-pin from a roll list, any frame count; `sheet(rolls, frames)` gives per-frame marks (`X`, `/`, `-`, digits) and running totals.
-- Rules state: `{ frames: 5 | 10; players: number; rolls: number[][]; turn: number; ball: 1 | 2 | 3; standing: number; seed; done: boolean }`. Action `{ k: "throw"; input }`. Event `{ k: "roll"; seat; input; seed; standingBefore; downMask; standingAfter; callout: "Strike" | "Spare" | "Split" | "Gutter" | null; reset: "full" | "standing" }`.
+- Rules state: `{ frames: 5 | 10; players: number; rolls: number[][]; turn: number; ball: 1 | 2 | 3; standing: number; seed; done: boolean; frame: number; winner?: number | null }`. Action `{ k: "throw"; input }`. Event `{ k: "roll"; seat; input; seed; standingBefore; downMask; standingAfter; callout: "Strike" | "Spare" | "Split" | "Gutter" | null; reset: "full" | "standing"; next; frame; ball }`, and `{ k: "over"; scores }`.
 - `swipe.ts`: `readSwipe(points: { t: number; x: number; y: number }[], box: { w: number; h: number })`: under 18% of the box height or 120 ms gives `null`; aim from start to end direction; speed from the last 60 ms of finger speed (mapped to 4..11 m/s); curve from the middle point's distance off the start-end line over the length (sign by side, clamped -1..1). `stand` is set separately by dragging the ball.
 
 ### Draw & guess (`draw/*`)
@@ -69,10 +71,10 @@ export function view(s: State, forSeat: SeatIndex | null): GameView;
 - `corner.ts` (in main already): `DRAW_CORNER_RECT` (HQ-local) and `inDrawCorner(s: Pick<PeerState, "p" | "sp">)` using `hqLocal` from `../meeting` (HQ level 26).
 - `words.ts`: about 500 everyday nouns and verbs, lower case, ASCII, one to two words.
 - `match.ts`: `norm(s)` (lower case, drop spaces and punctuation, drop one trailing "s"), `isRight(guess, word)`, `isClose(guess, word)` (Levenshtein distance 1 after `norm`).
-- State: `{ players: string[] /* person ids in order */; scores: Record<string, number>; round: number; rounds: number /* players * 2 */; drawer: string; choices: string[] | null; word: string | null; phase: "choosing" | "drawing" | "reveal" | "over"; deadline: number; startedAt: number; revealed: number[] /* letter indexes */; got: Record<string, number> /* id -> points this round */; used: string[]; seed }`.
+- State: `{ players: string[] /* person ids in order */; scores: Record<string, number>; round: number; rounds: number /* players * 2 */; drawer: string; choices: string[] | null; word: string | null; phase: "choosing" | "drawing" | "reveal" | "over"; deadline: number; startedAt: number; revealed: number[] /* letter indexes */; got: Record<string, number> /* id -> points this round */; used: string[]; seed; names: Record<string, string>; drawn: Record<string, number>; waiting: string[] /* came in during a round */ }`.
 - Points: right guess `max(20, round(100 - 80 * elapsed / 80 s))`; drawer 25 per right guess.
 - View for one id: `{ phase, drawer, round, rounds, scores, blanks: string /* "_ _ a _ _" */, word: only to the drawer or in reveal/over, choices: only to the drawer while choosing, got: ids, deadline }`.
-- Strokes: `Stroke = { c: number /* 0..5, -1 eraser */; w: 0 | 1; p: number[] /* flat x, y in 0..1000 ints */ }`; `{ k: "clear" }`, `{ k: "undo" }`. The server keeps the round's strokes in memory (not storage) so a late joiner or reload gets the drawing (`g-strokes-all`).
+- Strokes: `Stroke = { c: number /* 0..5, -1 eraser */; w: 0 | 1; p: number[] /* flat x, y in 0..1000 ints */; j?: 1 /* carries on the stroke before it */ }`; `{ k: "clear" }`, `{ k: "undo" }`. The server keeps the round's strokes in memory (not storage) so a late joiner or reload gets the drawing (`g-strokes-all`).
 
 ## Messages (`web/src/shared/net/gameRoom.ts`)
 
@@ -124,7 +126,9 @@ export type GameBoard = {
 export type PadClientMessage = { t: "pad-hello"; secret: string } | { t: "pad-resume"; token: string } | GameClientMessage /* g-act and g-aim only */;
 export type PadServerMessage =
   | { t: "pad-ok"; token: string; name: string }
-  | { t: "pad-view"; mode: "idle" | "darts" | "bowling" | "draw"; line: string; myTurn: boolean; ownerHere: boolean }
+  | { t: "pad-view"; mode: "idle" | "darts" | "bowling" | "draw"; line: string; myTurn: boolean; ownerHere: boolean; sub?: string; d?: PadBowling | PadDarts | PadDraw; phase?: "lobby" | "playing" | "over"; at?: number }
+  | { t: "pad-event"; st: "darts" | "bowling" | "draw"; ev: GameEvent }   // a roll to replay, a dart, a guess
+  | { t: "pad-strokes"; s: Stroke[] }                                    // the drawing so far, when a pad comes mid-round
   | { t: "pad-bye"; why: "expired" | "used" | "owner-left" };
 ```
 
@@ -142,7 +146,7 @@ export class OfficeGames {
     sendTo: (id: string, msg: GameServerMessage) => void;
     broadcast: (msg: GameServerMessage) => void;
     padSend: (owner: string, msg: PadServerMessage) => void;
-    now: () => number;
+    code: () => string;              // the office's invite code (the pad code's first part)
   });
   load(now): Promise<void>;
   welcome(id): void;                 // sends every station's view, the board, strokes if drawing
@@ -150,6 +154,10 @@ export class OfficeGames {
   moved(now): void;                  // draw corner membership (2 s dwell), "left the floor" checks
   gone(id, now): void;               // left the office: leave notices, agent seats of theirs
   padState(owner, connected): void;
+  redeemPad(secret, now): Promise<{ owner: string } | "expired" | "used">;
+  padView(owner): PadView;
+  tick(now): void;                   // runs whatever is due; also a backstop from the office's alarm
+  stop(): void;
 }
 ```
 
@@ -159,11 +167,11 @@ export class OfficeGames {
 - Timers: one `setTimeout` for the earliest deadline over all stations (draw phases, chess clocks, notices, the 2 s corner dwell), cleared when there is none.
 - Storage: `game:<station>` holds `{ phase, seats, opts, state }` after each change; `games:board` the day's board. Load on start; a stale day resets the board.
 - Darts and bowling `g-aim` are passed on to everyone (not stored), at most 10 a second per person.
-- Pad codes: `secret` 16 random bytes hex, kept in memory with owner id and expiry (2 min, single use). On `pad-hello` the room makes a `token` (16 bytes), stores `pad:<token> = owner` and sets the pad socket's state `{ pad: true; owner; token }` (survives hibernation). `pad-resume` checks storage. Tokens are deleted when the owner leaves the office.
+- Pad codes: `secret` 16 random bytes hex, stored as `padcode:<secret>` with owner id, expiry and a used flag (2 min, single use); one code per person every 3 s. On `pad-hello` the room makes a `token` (16 bytes), stores `pad:<token> = owner` (and the owner's last 8 tokens in `padtokens:<owner>`) and sets the pad socket's state `{ pad: true; owner; token }` (survives hibernation). `pad-resume` checks storage. Tokens are deleted when the owner leaves the office.
 
 ### `officeRoom.ts` changes
 
-- `ConnState` gains `{ pad: true; owner: string; token: string; last: number }`. Pad sockets are never in `people()`, never get presence messages, and are skipped by `sendAll` and `sendFeature` (check `present()` stays false for them).
+- `ConnState` gains `{ joined: false; at: number; pad: true; owner: string; token: string; last: number; closed?: true }`. A `pad-bye` closes with code 4010. Pad sockets are never in `people()`, never get presence messages, and are skipped by `sendAll` and `sendFeature` (check `present()` stays false for them).
 - In `onMessage`: before `hello` handling, an un-joined socket may send `pad-hello` or `pad-resume`. A pad socket's messages go through `parsePadClientMessage` and on to `games.onMessage` as its owner. Pad sockets count toward `MAX_SOCKETS`; the ghost alarm treats them like people (silent 6 s closes).
 - Game messages from joined people: `parseGameClientMessage` before the meeting's parser.
 - `welcome`, `moved`, `gone` call the games host as they call the meeting.
@@ -176,11 +184,11 @@ export class OfficeGames {
 
 - Own Vite entry (`vite.config.ts` input `pad`), built with `base: "./"`, served by the Worker from `web/dist`. Never loaded in the Mac app.
 - Reads `p`, connects with `PartySocket` to `/parties/office/<officeCode>` on its own origin (the Worker), sends `pad-hello`, keeps the token in `sessionStorage` and uses `pad-resume` on reconnect. Pings like the office page.
-- Screen: owner name, Connected / Reconnecting in words (no dots), score line, then the mode:
-  - **Darts**: "Tap to start" asks `DeviceMotionEvent.requestPermission()` (iOS) and calibrates; then a dart picture, live aim sent with `g-aim` (10 Hz), flick read with `readFlick` and sent as `g-act` throw.
+- Screen: owner name, Connecting / Reconnecting / Waiting for your Mac in words (no dots, nothing when all is well), score line, then the mode:
+  - **Darts**: "Turn on motion" asks `DeviceMotionEvent.requestPermission()` and `DeviceOrientationEvent.requestPermission()` (iOS) and takes where the phone points as the bull; then a board picture, live aim from where the back of the phone points (`pointing` in `web/src/pad/motion.ts`) sent with `g-aim` (10 Hz), flick read with `readFlick` and sent as `g-act` throw. Without motion, touch on the board with `readPullPush`.
   - **Bowling**: the ball at the bottom over a small lane picture; drag the ball sideways to stand (`g-aim` with `[stand, 0]`), swipe up read with `readSwipe` and sent as `g-act` throw; a faint trail of the swipe, then the frame score.
-  - **Draw**: a square canvas (0..1000 space), 6 colours, 2 brush sizes, eraser, undo, clear; strokes batched every 100 ms under 2 KB, only when `myTurn` in draw.
-  - **Idle**: "Join a game in the Game Room".
+  - **Draw**: for the drawer, the three words to pick from, then a square canvas (0..1000 space), 6 colours, 2 brush sizes, eraser, undo, clear; strokes batched every 100 ms under 2 KB. For everyone else, the drawing live, the blanks, a clock ring and a guess box.
+  - **Idle**: "Join a game on your Mac".
 - QR making stays on the office page (`game-room-play`), with the `uqr` package (MIT).
 - Style: system font, white cards on the page grey, purple accent from `brand.ts` / `base.css`, 44 px touch targets, `touch-action: none` on play areas, no zoom on double tap.
 
@@ -199,3 +207,21 @@ No alarm is added; one timeout runs only while a game needs it.
 
 - `web/src/shared/net/games/__tests__/`: chess end conditions and fallback marks; darts scoring at known points, bust, checkout; bowling sim determinism (same input twice gives the same frames), banned-math scan, strike on a pocket hit, gutter on a wide aim, straight vs curved paths differ; score sheets (perfect game 300, all spares, the 10th frame); swipe reader (short is null, curve sign); draw matching, close, hints, points, view never has the word for a guesser.
 - `server/test/games.test.ts`: join, start, moves, out-of-turn dropped, leave gives the win, agent seat owner rule, draw word never in a guesser's messages (scan every frame sent to them), the corner dwell, timers cleared when idle, pad pairing (single use, expiry, resume, owner-left), board per day.
+
+## Changed from plan (synced 2026-12-01, from code at c85d54e)
+
+- Darts and bowling need 2 or more to start -> they start with one player or more (1 to 4, 1 to 6); chess needs both seats; draw & guess needs 2 in the corner (`server/src/games.ts`, `web/src/shared/net/games/darts/rules.ts`, `web/src/shared/net/games/bowling/rules.ts`).
+- Shared files -> also `games/types.ts`, `games/padView.ts` (the pad's view, shared by the room and the page's host) and `draw/palette.ts`; the PRNG is mulberry32 only (`web/src/shared/net/games/`).
+- Flick threshold 12 m/s^2 -> 10 m/s^2, full power at 36 m/s^2 (`web/src/shared/net/games/darts/flick.ts`).
+- Darts state and event -> add `seed`, `prev` (the last finished turn), the event's `win`, and an `over` event (`web/src/shared/net/games/darts/rules.ts`).
+- `LANE` 12 m with a 4 m approach -> 18.29 m with a 4.57 m approach (`web/src/shared/net/games/bowling/lane.ts`).
+- Bowling hook after about 60% -> ramps in from 55%, full from 85%, scaled for the longer lane; the roll result adds `stride`, `fallDir` and `hitX`, and the third frame value is the roll angle (`web/src/shared/net/games/bowling/sim.ts`).
+- Bowling state and event -> add `frame`, `winner`, the event's `next`, `frame`, `ball`, and an `over` event (`web/src/shared/net/games/bowling/rules.ts`).
+- Draw state and strokes -> state adds `names`, `drawn`, `waiting`; a stroke may carry `j: 1` to continue the one before (`web/src/shared/net/games/draw/rules.ts`).
+- `pad-view { mode, line, myTurn, ownerHere }` -> adds `sub`, `d` (per-game detail), `phase`, `at`; new `pad-event` and `pad-strokes` messages (`web/src/shared/net/gameRoom.ts`).
+- `OfficeGames` hooks take `now()` -> take `code()`; the class also has `redeemPad`, `padView`, `tick`, `stop` (`server/src/games.ts`).
+- Pad codes kept in memory -> stored as `padcode:<secret>` with a used flag, one code per person every 3 s; tokens also listed in `padtokens:<owner>` (`server/src/games.ts`, `server/src/officeRoom.ts`).
+- Pad `ConnState` -> also `joined: false`, `at`, `closed?`; `pad-bye` closes with code 4010 (`server/src/officeRoom.ts`).
+- Pad page status "Connected / Reconnecting" -> "Connecting", "Reconnecting", "Waiting for your Mac", nothing when connected; idle line "Join a game on your Mac" (`web/src/pad/main.tsx`).
+- Darts pad: tilt to aim, "Tap to start" -> point the phone to aim (`pointing` in `web/src/pad/motion.ts`), "Turn on motion", jab to throw, and a touch fallback with `readPullPush` (`web/src/pad/Darts.tsx`).
+- Draw pad: canvas only while the owner draws -> the drawer picks a word and draws; everyone else watches the drawing live and guesses on the pad (`web/src/pad/Draw.tsx`).

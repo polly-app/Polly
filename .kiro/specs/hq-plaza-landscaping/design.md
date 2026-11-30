@@ -44,7 +44,7 @@ disc is 9 cm below the forecourt (`DISC_Y`).
   unit plants; the material breaks the surfaces up with world-space noise in colour and normal.
   Flower petals take the instance colour. Static shadow map only (`cascadeShadow: false`).
 - `Plaza.tsx`: the two-tone path paving (main path, ring path, spurs, granite edge bands, laid as
-  non-overlapping strips over the disc with a polygon offset), the glow mesh (tinted by theme) and
+  non-overlapping strips over the disc with a polygon offset), the glow mesh (fixed vertex colours) and
   the fountain water (translucent, rippled normals).
 
 - `PlazaModels.tsx`: furniture from real models in `public/models/plaza`, converted from the
@@ -65,12 +65,12 @@ real planting.
 ## Lighting
 
 - Self-lit lamp diffusers, bollard bands, uplights and sign panels; no real-time lights.
-- The glow material's colour follows the theme store: neutral by default, amber at Halloween.
+- (Removed: the default/Halloween theme was removed.) The glow material's colour follows the theme store: neutral by default, amber at Halloween.
 
 ## Themes
 
-- Default: flowers in brand colours softened toward white (pink, yellow, white, lavender, sky).
-- Halloween: the plant material turns petals orange or purple, a share of shrubs russet and the
+- Default: flowers in brand colours softened toward white (lime, yellow, white, lavender, sky).
+- (Removed: the default/Halloween theme was removed.) Halloween: the plant material turns petals orange or purple, a share of shrubs russet and the
   grasses straw; lamps glow amber. One uniform, no rebuild.
 
 ## Collision
@@ -96,3 +96,9 @@ LOD0 near the camera; the model benches add about 8 draw calls and 50k triangles
 `world/__tests__/plazaLayout.test.ts`: deterministic; no item or bed in a clear zone; no two items
 overlap; everything on the disc; plants only in beds; the expected pieces exist; the fountain is
 off the door axis; the spawn point stays open.
+
+## Changed from plan (synced 2026-12-01, from code at c85d54e)
+
+- Plan: the glow mesh is tinted by theme, amber at Halloween. Built now: one `MeshBasicMaterial` with vertex colours and a fixed warm lamp colour `PLAZA_COL.lamp`; there is no theme input (`web/src/office/world/plaza/Plaza.tsx`, `web/src/office/world/plaza/parts.ts`).
+- Plan: flowers in pink, yellow, white, lavender, sky. Built: `PETAL_COLORS` are lime, yellow, white, lavender (purple toward white) and sky (blue toward white) (`web/src/office/world/plaza/parts.ts`).
+- Plan: Halloween petals, russet shrubs and straw grasses from one uniform. Removed later: the plant material has no theme uniform, and `interior/themeStore.ts` is deleted (`web/src/office/world/plaza/Planting.tsx`).

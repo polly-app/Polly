@@ -1,4 +1,5 @@
-import { env, runDurableObjectAlarm, runInDurableObject, SELF } from "cloudflare:test";
+import { env, runDurableObjectAlarm, runInDurableObject, SELF } from "./harness";
+import type { TestSocket } from "./harness";
 import { describe, expect, it } from "vitest";
 import { CLOSE, formatCode, makeCode, MAX_PEOPLE, NEW_LINKS_PER_HOUR, OWNER_KEY, PROTOCOL_VERSION, type PeerState, type ServerMessage } from "@polly/net";
 
@@ -6,7 +7,7 @@ const ORIGIN = "https://polly.test";
 const worker = () => SELF;
 
 type Client = {
-  ws: WebSocket;
+  ws: TestSocket;
   inbox: ServerMessage[];
   next<T extends ServerMessage["t"]>(t: T, ms?: number): Promise<Extract<ServerMessage, { t: T }>>;
   closed: Promise<{ code: number; reason: string }>;
@@ -122,9 +123,13 @@ describe("office room", () => {
 
     b.c.send({ t: "state", s: state(1, 5) });
     b.c.send({ t: "state", s: state(2, 6) });
-    // Ada's own first state may share the batch; Bo has one entry per tick, the newest only.
+    // Each state goes out at once as a one-entry batch, never back to its sender.
     let mine: [string, PeerState][] = [];
-    while (mine.length === 0) mine = (await a.c.next("batch")).states.filter(([id]) => id === b.welcome.selfId);
+    while (!mine.some(([, s]) => s.seq === 2)) {
+      const batch = await a.c.next("batch");
+      expect(batch.states.length).toBe(1);
+      mine = batch.states.filter(([id]) => id === b.welcome.selfId);
+    }
     expect(mine).toEqual([[b.welcome.selfId, state(2, 6)]]);
 
     b.c.ws.close(1000, "bye");

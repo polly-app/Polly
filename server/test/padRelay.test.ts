@@ -1,6 +1,6 @@
 // The solo pad relay (padRelay.ts): the host claims it with a key, pad codes work once, pads pair,
 // see the host's views and events, and their throws reach the host; the host away, pads wait.
-import { SELF } from "cloudflare:test";
+import { SELF } from "./harness";
 import { describe, expect, it } from "vitest";
 import { makeCode } from "@polly/net";
 import { open, ORIGIN, sleep, type Sock } from "./sock";

@@ -1,5 +1,5 @@
 // Meeting messages (spec meetings), on the office socket. Pure, like the rest of this folder:
-// imported by the web office and by the Worker (`server/src/officeRoom.ts`), which keeps the one
+// imported by the web office and by the server (`server/src/officeRoom.ts`), which keeps the one
 // meeting an office may hold.
 //
 // - A meeting has a title, a host, the people the host asked in (`invited`), and who of them is in

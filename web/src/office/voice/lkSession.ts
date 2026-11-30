@@ -34,6 +34,7 @@ import { MEETING_AGENT_SEAT, MEETING_SPACE } from "../../shared/net";
 import { agentVoiceHearing, BOARDROOM, hearing, inBoardroom, LINK_START, type LinkState, linkStep, MEETING_HALL_ROOM, type PeerPlace, type Place, type VoiceRoom } from "./hearing";
 import { type AgentMute, agentMuteStep, agentVoiceMutes, CAMERA_CAP, easeGain, micLive, pickCameras, toggleMute as toggleMuteRule } from "./mix";
 import { bumpMedia, media, sameSet, type ShareTarget, voiceRoom } from "./voiceRoomStore";
+import { registerDevArea } from "../dev/areas";
 
 export const TICK_MS = 100;
 const TICKET_TIMEOUT_MS = 5000;
@@ -720,3 +721,23 @@ export function debugVoice() {
     remote: room ? [...room.remoteParticipants.values()].map((p) => ({ id: p.identity, tracks: [...p.trackPublications.values()].map((t) => `${t.source}${t.isSubscribed ? "+" : "-"}`) })) : [],
   };
 }
+
+// The dev hook's `voice` area (spec dev-mcp): the call as the page shows it, and the LiveKit link.
+registerDevArea("voice", () => {
+  const v = voiceRoom.get();
+  const d = debugVoice();
+  return {
+    status: v.status,
+    muted: v.muted,
+    micReady: v.micReady,
+    cameraOn: v.cameraOn,
+    talking: [...v.talking],
+    sharing: v.sharing,
+    shareTarget: v.shareTarget,
+    shareHolder: v.shareHolder,
+    inBoardroom: v.inBoardroom,
+    theater: v.theater,
+    notice: v.notice,
+    link: { connected: d.connected, ...d.link, subscribed: d.subscribed, remote: d.remote.map((r) => r.id) },
+  };
+});

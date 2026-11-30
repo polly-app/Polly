@@ -1,0 +1,18 @@
+{
+  "name": "multiplayer bots",
+  "description": "Three bots join a shared office on the local server; a page that joins sees all three as peers.",
+  "stack": { "parts": ["web", "server", "backend"] },
+  "steps": [
+    { "tool": "office_share", "expect": { "path": "codeHint", "exists": true } },
+    { "tool": "peers_add", "args": { "count": 3 } },
+    { "tool": "page_open", "args": { "join": true, "name": "watcher" }, "expect": { "path": "joined.status", "equals": "live" } },
+    { "wait": { "until": { "area": "multiplayer", "path": "peers", "equals": 3 }, "timeoutMs": 20000 } },
+    { "expect": { "area": "multiplayer", "path": "status", "equals": "live" } },
+    { "expect": { "area": "multiplayer", "path": "peerIds.length", "equals": 3 } },
+    { "expect": { "area": "people", "path": "people", "matches": "\"kind\":\"peer\"" } },
+    { "tool": "peers_do", "args": { "id": "b1", "steps": [{ "walk": [[2, 4], [4, 4]] }, { "talk": true }] } },
+    { "screenshot": { "name": "multiplayer-bots" } },
+    { "expectLogs": { "source": "page", "level": "error", "none": true, "ignore": "^Failed to load resource: the server responded with a status of 404" } },
+    { "expectLogs": { "source": "page", "level": "warn", "none": true, "contains": "HTTP 4" } }
+  ]
+}

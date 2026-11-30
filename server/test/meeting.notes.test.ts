@@ -2,7 +2,7 @@
 // (and everyone with live captions on) and are never stored; "Stop my captions"; pacing per
 // speaker; the transcript runs only with the agent in; the end waits for the notes, which go to the
 // people present at the end; the wait runs out after 60 s; "showed the agent screen" in the chat.
-import { env, runDurableObjectAlarm, runInDurableObject, SELF } from "cloudflare:test";
+import { env, runDurableObjectAlarm, runInDurableObject, SELF } from "./harness";
 import { describe, expect, it } from "vitest";
 import { HQ_FRAME, type MeetingServerMessage, type MeetingView, PROTOCOL_VERSION, type PeerState, type ServerMessage, type Space } from "@polly/net";
 import { open, ORIGIN, type Sock } from "./sock";

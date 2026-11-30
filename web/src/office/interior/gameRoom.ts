@@ -123,7 +123,10 @@ export const GAME_ROOM_PLAN = {
  * The arcade cabinet model's screen (scripts/agents/game_room_v3_anchors.json): its centre from the
  * cabinet's footprint centre (x, height, z), its size, and how far its top leans back.
  */
-export const ARCADE_SCREEN = { center: [0.0454, 1.2952, -0.0655], w: 0.5559, h: 0.7764, tilt: 0.2964 } as const;
+export const ARCADE_SCREEN = { center: [-0.0019, 1.2952, -0.0864], w: 0.5646, h: 0.6562, tilt: 0.2408 } as const;
+
+/** The cabinet's marquee face over the screen (same anchors file): the game's name is lit there. */
+export const ARCADE_MARQUEE = { center: [-0.0015, 1.7635, -0.0461], w: 0.612, h: 0.1824, tilt: 0.2627 } as const;
 
 /** Armchair seats: the sitter's hips a little forward of the chair's centre, at this height. */
 export const ARMCHAIR_SEAT = { forward: 0.08, y: 0.44 } as const;
@@ -218,8 +221,10 @@ export function gameRoomLayout(): GameRoomLayout {
     arcade: P.arcade.x.map((x, i) => {
       const a = ARCADE_SCREEN;
       const out = 0.004;
+      const m = ARCADE_MARQUEE;
       return {
         screen: { id: `L26-ARC${i + 1}`, x: x + a.center[0], y: a.center[1] + Math.sin(a.tilt) * out, z: P.arcade.z + a.center[2] + Math.cos(a.tilt) * out, yaw: 0, w: a.w * 0.96, h: a.h * 0.96, tilt: a.tilt },
+        marquee: { id: `L26-MARQ${i + 1}`, x: x + m.center[0], y: m.center[1] + Math.sin(m.tilt) * out, z: P.arcade.z + m.center[2] + Math.cos(m.tilt) * out, yaw: 0, w: m.w * 0.97, h: m.h * 0.94, tilt: m.tilt },
       };
     }),
     // On the Core's west face (its green cladding), above the jukebox: facing west.

@@ -1,4 +1,4 @@
-// Agent share links: one Durable Object per shared agent, keyed by the link's id. It keeps the
+// Agent share links: one stored package per shared agent, keyed by the link's id. It keeps the
 // agent's package (what Polly's backend built: look, instructions, apps by name, schedules,
 // skills; never memory, chats or sign-ins) and the SHA-256 of the key that may change or remove
 // it. The key is made here and handed once to whoever shared the agent; nobody signs in.
@@ -9,55 +9,57 @@
 // | PUT    /api/agents/<id>| Replaces the package (Authorization: Bearer <key>)             |
 // | DELETE /api/agents/<id>| Turns the link off (Authorization: Bearer <key>)               |
 // | GET    /a/<id>         | The link's page: the agent's card and "Add to Polly"            |
+//
+// Storage: the package is the blob `agents/<id>.json`; the key's hash and the times are the item
+// `AGENT#<id>` / `META`.
 
-import { DurableObject } from "cloudflare:workers";
+import { takeCreate } from "./createLimit";
 import { makeOwnerKey, sameHex, sha256Hex } from "./owner";
+import type { Ports } from "./ports";
 
 /** The biggest package a link holds, in bytes of JSON. */
 export const MAX_PACKAGE_BYTES = 1_000_000;
-/** Durable Object values are capped: a package is stored in pieces of this many bytes. */
-const CHUNK = 100_000;
 export const SHARE_ID = /^[A-Za-z0-9_-]{22}$/;
 
-type Meta = { keyHash: string; createdAt: number; updatedAt: number; chunks: number };
+type Meta = { keyHash: string; createdAt: number; updatedAt: number };
 export type Stored = { pkg: string; createdAt: number; updatedAt: number };
 
-export class SharedAgent extends DurableObject<Env> {
-  private async write(pkg: string, meta: Omit<Meta, "chunks">): Promise<void> {
-    const bytes = new TextEncoder().encode(pkg);
-    const old = await this.ctx.storage.get<Meta>("meta");
-    const chunks = Math.max(1, Math.ceil(bytes.length / CHUNK));
-    const entries: Record<string, unknown> = { meta: { ...meta, chunks } };
-    for (let i = 0; i < chunks; i++) entries[`c${i}`] = bytes.slice(i * CHUNK, (i + 1) * CHUNK);
-    await this.ctx.storage.put(entries);
-    if (old && old.chunks > chunks) await this.ctx.storage.delete(Array.from({ length: old.chunks - chunks }, (_, i) => `c${chunks + i}`));
+const META = (id: string) => [`AGENT#${id}`, "META"] as const;
+const BLOB = (id: string) => `agents/${id}.json`;
+
+/** One shared agent's package on the ports. */
+class SharedAgent {
+  constructor(
+    private readonly ports: Ports,
+    private readonly id: string,
+  ) {}
+
+  private meta() {
+    return this.ports.store.get<Meta>(...META(this.id));
+  }
+
+  private async write(pkg: string, meta: Meta) {
+    await this.ports.blobs.put(BLOB(this.id), pkg);
+    await this.ports.store.put(...META(this.id), meta);
   }
 
   /** Stores a new package; false when this id is already taken. */
   async create(pkg: string, keyHash: string, now: number): Promise<boolean> {
-    if (await this.ctx.storage.get<Meta>("meta")) return false;
+    if (await this.meta()) return false;
     await this.write(pkg, { keyHash, createdAt: now, updatedAt: now });
     return true;
   }
 
   async read(): Promise<Stored | null> {
-    const meta = await this.ctx.storage.get<Meta>("meta");
+    const meta = await this.meta();
     if (!meta) return null;
-    const parts = await this.ctx.storage.get<Uint8Array>(Array.from({ length: meta.chunks }, (_, i) => `c${i}`));
-    const total = new Uint8Array([...parts.values()].reduce((n, p) => n + p.length, 0));
-    let at = 0;
-    for (let i = 0; i < meta.chunks; i++) {
-      const p = parts.get(`c${i}`);
-      if (!p) return null;
-      total.set(p, at);
-      at += p.length;
-    }
-    return { pkg: new TextDecoder().decode(total), createdAt: meta.createdAt, updatedAt: meta.updatedAt };
+    const pkg = await this.ports.blobs.get(BLOB(this.id));
+    return pkg === null ? null : { pkg, createdAt: meta.createdAt, updatedAt: meta.updatedAt };
   }
 
   /** "ok", "missing" or "forbidden". */
   async update(pkg: string, keyHash: string, now: number): Promise<"ok" | "missing" | "forbidden"> {
-    const meta = await this.ctx.storage.get<Meta>("meta");
+    const meta = await this.meta();
     if (!meta) return "missing";
     if (!sameHex(meta.keyHash, keyHash)) return "forbidden";
     await this.write(pkg, { keyHash: meta.keyHash, createdAt: meta.createdAt, updatedAt: now });
@@ -65,10 +67,11 @@ export class SharedAgent extends DurableObject<Env> {
   }
 
   async remove(keyHash: string): Promise<"ok" | "missing" | "forbidden"> {
-    const meta = await this.ctx.storage.get<Meta>("meta");
+    const meta = await this.meta();
     if (!meta) return "missing";
     if (!sameHex(meta.keyHash, keyHash)) return "forbidden";
-    await this.ctx.storage.deleteAll();
+    await this.ports.store.delete(...META(this.id));
+    await this.ports.blobs.delete(BLOB(this.id));
     return "ok";
   }
 }
@@ -132,20 +135,18 @@ async function packageOf(request: Request): Promise<{ text: string } | { error: 
   return bad ? { error: bad, status: bad === "too-big" ? 413 : 400 } : { text };
 }
 
-export async function handleSharedAgents(request: Request, env: Env, url: URL, cors: Record<string, string>): Promise<Response | null> {
+export async function handleSharedAgents(request: Request, ports: Ports, url: URL, cors: Record<string, string>, ip: string): Promise<Response | null> {
+  const origin = ports.publicOrigin;
   if (url.pathname === "/api/agents") {
     if (request.method !== "POST") return json({ error: "method" }, 405, cors);
-    const ip = request.headers.get("CF-Connecting-IP") ?? "local";
-    const limit = env.CreateLimit.get(env.CreateLimit.idFromName(`share:${ip}`));
-    if (!(await limit.take(Date.now()))) return json({ error: "too-many" }, 429, cors);
+    if (!(await takeCreate(ports, `share:${ip}`, Date.now()))) return json({ error: "too-many" }, 429, cors);
     const got = await packageOf(request);
     if ("error" in got) return json({ error: got.error }, got.status, cors);
     const key = makeOwnerKey();
     const keyHash = await sha256Hex(key);
     for (let tries = 0; tries < 3; tries++) {
       const id = makeShareId();
-      const stub = env.SharedAgent.get(env.SharedAgent.idFromName(id));
-      if (await stub.create(got.text, keyHash, Date.now())) return json({ id, link: `${url.origin}/a/${id}`, key }, 200, cors);
+      if (await new SharedAgent(ports, id).create(got.text, keyHash, Date.now())) return json({ id, link: `${origin}/a/${id}`, key }, 200, cors);
     }
     return json({ error: "create-failed" }, 500, cors);
   }
@@ -154,7 +155,7 @@ export async function handleSharedAgents(request: Request, env: Env, url: URL, c
   if (api) {
     const id = decodeURIComponent(api[1]);
     if (!SHARE_ID.test(id)) return json({ error: "not-found" }, 404, cors);
-    const stub = env.SharedAgent.get(env.SharedAgent.idFromName(id));
+    const stub = new SharedAgent(ports, id);
     if (request.method === "GET") {
       const stored = await stub.read();
       if (!stored) return json({ error: "not-found" }, 404, cors);
@@ -169,7 +170,7 @@ export async function handleSharedAgents(request: Request, env: Env, url: URL, c
       const got = await packageOf(request);
       if ("error" in got) return json({ error: got.error }, got.status, cors);
       const done = await stub.update(got.text, await sha256Hex(key), Date.now());
-      return done === "ok" ? json({ id, link: `${url.origin}/a/${id}` }, 200, cors) : json({ error: done === "missing" ? "not-found" : "forbidden" }, done === "missing" ? 404 : 403, cors);
+      return done === "ok" ? json({ id, link: `${origin}/a/${id}` }, 200, cors) : json({ error: done === "missing" ? "not-found" : "forbidden" }, done === "missing" ? 404 : 403, cors);
     }
     if (request.method === "DELETE") {
       if (!key) return json({ error: "forbidden" }, 403, cors);
@@ -185,7 +186,7 @@ export async function handleSharedAgents(request: Request, env: Env, url: URL, c
   if (page) {
     if (request.method !== "GET" && request.method !== "HEAD") return new Response("Method not allowed", { status: 405 });
     const id = decodeURIComponent(page[1]);
-    const stored = SHARE_ID.test(id) ? await env.SharedAgent.get(env.SharedAgent.idFromName(id)).read() : null;
+    const stored = SHARE_ID.test(id) ? await new SharedAgent(ports, id).read() : null;
     return new Response(sharePage(id, stored), {
       status: stored ? 200 : 404,
       headers: {

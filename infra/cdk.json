@@ -1,0 +1,7 @@
+{
+  "app": "npx tsx bin/polly.ts",
+  "context": {
+    "stage": "live",
+    "reserved": 50
+  }
+}

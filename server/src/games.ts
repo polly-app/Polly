@@ -9,12 +9,13 @@
 // - Leaving: a lobby member off the floor for 10 s leaves the lobby; `g-leave` or leaving the
 //   office leaves a game. In a two-player game the other wins after a short "<name> left" notice,
 //   then the station goes back to idle; in a group game the rest play on, and one left ends it.
-// - Timers: one `setTimeout` for the earliest deadline over every station (draw phases, chess
-//   clocks, notices, the corner dwell, the off-floor wait), cleared when there is none, so a room
-//   with no live game hibernates.
-// - Storage: `game:<station>` after each change (not stroke batches; strokes stay in memory for
-//   late joiners), `games:board` the day's results (UTC), `padcode:<secret>` each pad code until
-//   used or stale.
+// - Timers: one wake for the earliest deadline over every station (draw phases, chess clocks,
+//   notices, the corner dwell, the off-floor wait), handed to the room (`wakeAt`), cleared when
+//   there is none.
+// - Storage: `game:<station>` after each change, `games:board` the day's results (UTC),
+//   `padcode:<secret>` each pad code until used or stale, `games:strokes` the drawing so far (for
+//   late joiners), and `games:mem` what the host keeps between messages (the corner and floor
+//   times, pads, pacing), written once per run when it changed (`persist`).
 // - Phone pads: `g-pad-code` gives a single-use secret valid for 2 minutes. The room redeems it
 //   (`redeemPad`), keeps the pad socket, and tells the host when a pad comes and goes.
 
@@ -39,6 +40,7 @@ import {
   type Stroke,
 } from "@polly/net";
 import { bowling, chess, corner, darts, draw, padViewFor, padWantsEvent, seatOwner } from "@polly/games";
+import type { RoomStorage } from "./runtime/room";
 
 type Phase = StationView["phase"];
 type AnyState = chess.State | darts.State | bowling.State | draw.State;
@@ -58,7 +60,7 @@ export type Live = {
 type StoredBoard = { day: string; bests: GameBoard["bests"]; chessCounts: Record<string, number> };
 
 export type GameHooks = {
-  storage: DurableObjectStorage;
+  storage: RoomStorage;
   /** People in the office now: id, name and last state. */
   people(): { id: string; name: string; s: PeerState | null }[];
   sendTo(id: string, msg: GameServerMessage): void;
@@ -67,6 +69,8 @@ export type GameHooks = {
   padSend(owner: string, msg: PadServerMessage): void;
   /** The office's invite code (the pad code's first part). */
   code(): string;
+  /** When the earliest deadline is due (null: none). The room wakes `tick` then. */
+  wakeAt?(at: number | null): void;
 };
 
 export const NOTICE_MS = 4000;
@@ -78,6 +82,16 @@ const STROKES_KEEP = 4000;
 const KEY = (st: Station) => `game:${st}`;
 const BOARD_KEY = "games:board";
 const PAD_KEY = "padcode:";
+const STROKES_KEY = "games:strokes";
+const MEM_KEY = "games:mem";
+type Mem = {
+  cornerSince: [string, number][];
+  offFloorSince: [string, number][];
+  pads: [string, number][];
+  lastPadView: [string, string][];
+  lastAim: [string, number][];
+  lastPadCode: [string, number][];
+};
 
 const randomHex = (bytes: number): string => {
   const b = crypto.getRandomValues(new Uint8Array(bytes));
@@ -95,7 +109,7 @@ export class OfficeGames {
   private stations = new Map<Station, Live>(STATIONS.map((st) => [st, blank()]));
   private board: StoredBoard = emptyBoard("1970-01-01");
   private lastBoard = "";
-  /** The drawing so far this round (memory only). */
+  /** The drawing so far this round. */
   private strokes: Stroke[] = [];
   private cornerSince = new Map<string, number>();
   private offFloorSince = new Map<string, number>();
@@ -104,8 +118,10 @@ export class OfficeGames {
   private lastPadView = new Map<string, string>();
   private lastAim = new Map<string, number>();
   private lastPadCode = new Map<string, number>();
-  private timer: ReturnType<typeof setTimeout> | null = null;
   private timerAt: number | null = null;
+  /** What `persist` last saw (JSON), to write only on change. */
+  private savedMem = "";
+  private savedStrokes = "";
 
   constructor(private readonly hooks: GameHooks) {}
 
@@ -125,8 +141,46 @@ export class OfficeGames {
     }
     const b = await this.hooks.storage.get<StoredBoard>(BOARD_KEY);
     this.board = b && b.day === dayOf(now) ? b : emptyBoard(dayOf(now));
+    const mem = await this.hooks.storage.get<Mem>(MEM_KEY);
+    if (mem) {
+      this.cornerSince = new Map(mem.cornerSince);
+      this.offFloorSince = new Map(mem.offFloorSince);
+      this.pads = new Map(mem.pads);
+      this.lastPadView = new Map(mem.lastPadView);
+      this.lastAim = new Map(mem.lastAim);
+      this.lastPadCode = new Map(mem.lastPadCode);
+    }
+    this.strokes = (await this.hooks.storage.get<Stroke[]>(STROKES_KEY)) ?? [];
+    this.savedMem = JSON.stringify(this.mem());
+    this.savedStrokes = JSON.stringify(this.strokes);
     this.lastBoard = JSON.stringify(this.boardMsg());
     this.tick(now);
+  }
+
+  private mem(): Mem {
+    return {
+      cornerSince: [...this.cornerSince],
+      offFloorSince: [...this.offFloorSince],
+      pads: [...this.pads],
+      lastPadView: [...this.lastPadView],
+      lastAim: [...this.lastAim],
+      lastPadCode: [...this.lastPadCode],
+    };
+  }
+
+  /** Writes what the host keeps between messages, when it changed (the room calls it before each commit). */
+  async persist() {
+    const mem = JSON.stringify(this.mem());
+    if (mem !== this.savedMem) {
+      this.savedMem = mem;
+      await this.hooks.storage.put(MEM_KEY, this.mem());
+    }
+    const strokes = JSON.stringify(this.strokes);
+    if (strokes !== this.savedStrokes) {
+      this.savedStrokes = strokes;
+      if (this.strokes.length) await this.hooks.storage.put(STROKES_KEY, this.strokes);
+      else await this.hooks.storage.delete(STROKES_KEY);
+    }
   }
 
   // --- views ------------------------------------------------------------------------------------
@@ -166,7 +220,7 @@ export class OfficeGames {
 
   // --- messages ---------------------------------------------------------------------------------
 
-  onMessage(id: string, name: string, s: PeerState | null, msg: GameClientMessage, now: number) {
+  onMessage(id: string, name: string, s: PeerState | null, msg: GameClientMessage, now: number): void | Promise<void> {
     switch (msg.t) {
       case "g-join":
         return this.join(msg.st, id, name, s, msg.seat, now);
@@ -181,7 +235,7 @@ export class OfficeGames {
       case "g-aim":
         return this.aim(msg.st, id, msg.v, now);
       case "g-pad-code":
-        return void this.padCode(id, now);
+        return this.padCode(id, now);
     }
   }
 
@@ -279,7 +333,7 @@ export class OfficeGames {
     if (kind === "draw") {
       if (l.phase !== "lobby" && l.phase !== "over") return;
       const here = this.cornerPeople(now);
-      if (!here.some((p) => p.id === id) || here.length < 2) return;
+      if (!here.some((p) => p.id === id)) return;
       seats = here;
       this.strokes = [];
     } else {
@@ -573,21 +627,9 @@ export class OfficeGames {
 
   private schedule(now: number) {
     const all = this.deadlines(now);
-    if (!all.length) {
-      if (this.timer) clearTimeout(this.timer);
-      this.timer = null;
-      this.timerAt = null;
-      return;
-    }
-    const at = Math.min(...all);
-    if (this.timer && this.timerAt === at) return;
-    if (this.timer) clearTimeout(this.timer);
+    const at = all.length ? Math.min(...all) : null;
     this.timerAt = at;
-    this.timer = setTimeout(() => {
-      this.timer = null;
-      this.timerAt = null;
-      this.tick(Date.now());
-    }, Math.max(0, at - now));
+    this.hooks.wakeAt?.(at);
   }
 
   /** Runs whatever is due: game deadlines, notices, the corner dwell and the off-floor wait. */
@@ -686,10 +728,8 @@ export class OfficeGames {
     }
   }
 
-  /** Stops the timer (shutdown, tests). */
+  /** Forgets the timer (tests). */
   stop() {
-    if (this.timer) clearTimeout(this.timer);
-    this.timer = null;
     this.timerAt = null;
   }
 }

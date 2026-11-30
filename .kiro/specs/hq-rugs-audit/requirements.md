@@ -10,4 +10,4 @@ Rugs have rendering bugs (image 8): z-fighting, flicker or bad placement. Commit
 2. No z-fighting or flicker at any camera distance or angle.
 3. Each rug sits flat on the floor, inside the room, not under furniture legs in a wrong way, not through walls.
 4. Rug edges look finished; texture is not stretched.
-5. Add a test that checks rug height offset and polygon offset values.
+5. (Not built) Add a test that checks rug height offset and polygon offset values.

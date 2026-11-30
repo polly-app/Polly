@@ -1,5 +1,6 @@
 ---
-inclusion: manual
+inclusion: fileMatch
+fileMatchPattern: ["web/scripts/**", "web/public/models/**", "web/src/office/interior/modelKit.ts", "web/src/office/interior/FurnitureKit.tsx", "**/CREDITS.md"]
 ---
 
 # 3D world: assets, models and placement

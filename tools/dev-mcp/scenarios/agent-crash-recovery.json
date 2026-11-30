@@ -1,0 +1,29 @@
+{
+  "name": "agent recovers from a failure and a crash",
+  "description": "A scripted failure shows its words, a harness that dies mid-turn leaves the agent stuck, and the next message starts a new session that answers.",
+  "stack": { "parts": ["backend"] },
+  "steps": [
+    {
+      "tool": "agent_script",
+      "args": { "steps": [{ "say": "about to fail" }, { "fail": "the disk is full" }], "timeoutMs": 30000 },
+      "expect": [
+        { "path": "turn.state", "equals": "stuck" },
+        { "path": "turn.error", "matches": "the disk is full" }
+      ]
+    },
+    {
+      "tool": "agent_script",
+      "args": { "steps": [{ "say": "dying" }, { "crash": 3 }], "timeoutMs": 30000 },
+      "expect": [{ "path": "turn.error", "matches": "Connection closed" }]
+    },
+    {
+      "tool": "agent_send",
+      "args": { "text": "still there?", "timeoutMs": 30000 },
+      "expect": [
+        { "path": "turn.state", "equals": "idle" },
+        { "path": "turn.reply", "matches": "still there" }
+      ]
+    },
+    { "tool": "acp_log", "expect": { "path": "files.1.exited", "equals": 3 } }
+  ]
+}

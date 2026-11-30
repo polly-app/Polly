@@ -2,7 +2,7 @@
 
 ## Overview
 
-A `MapTab` component fills the tablet's `map` slot. It reads agents, teams, asks and floors from stores that already exist, projects their world positions onto a flat map, and asks the explore code to move the player. A pure module decides dot positions, spread, order and landing spot. Nothing runs per frame while the map is closed.
+A `MapTab` component fills the tablet's `map` slot. It reads agents, teams, asks and floors from stores that already exist, projects their world positions onto a flat map (the island, or a floor's plan), lists every place and person in a sidebar, and asks the explore code to move the player. A pure module decides dot positions, spread, order and landing spot. Nothing runs per frame while the map is closed.
 
 ## Findings from the code (task 1)
 
@@ -18,7 +18,7 @@ What the code really does, read before building. Every later section follows the
 
 ### Floors and readiness
 
-- `interior/interiorStore.ts` holds `active` (inside the HQ), `level` (0 lobby, 1 to 25 offices, 26 Amenity, 27 CEO office), `ride`, `pending` and `ready` (level to boolean). `interiorSession` mirrors it for per-frame code.
+- `interior/interiorStore.ts` holds `active` (inside the HQ), `level` (0 lobby, 1 to 25 offices, 26 Amenity, 27 CEO office, 28 Meeting floor, 29 and up offices; `officeLevels.ts`), `ride`, `pending` and `ready` (level to boolean). `interiorSession` mirrors it for per-frame code.
 - A floor is mounted by `Interior.tsx` when the Floor_Cache (`floorCache.ts`) lists it: the current floor, the lobby, cached floors and the `pending` one. Outdoors only the lobby is mounted (hidden, warmed).
 - Readiness is `destinationReady.ts` through `rideGate.ts`: each mounted `FloorInterior` reports `interiorStore.markReady(level)` once it is mounted, its programs are compiled, its textures uploaded and its colliders built (with a 5 s fallback so nothing hangs). A lift ride holds its doors shut until `interiorStore.get().ready[to]` is true. That flag is the check the teleport waits on.
 - Moving between floors today is only the lift ride (`startRide`, `InteriorRuntime.stepRide`, 3 s, needs the player in the cabin). Entering and leaving is only the doorway crossing (`entrance.ts`). There was no way to warm a floor or change floor without a ride, and nothing warmed a floor while the player is outdoors.
@@ -33,7 +33,7 @@ What the code really does, read before building. Every later section follows the
 
 - Desk: `deskStore` (`assignment`: agent id to `L{level}-D{nn}`) plus `layoutFor(level, seed).desks` gives each agent's seat, facing and approach point in HQ-local metres. This is pure data in memory for every floor, mounted or not.
 - The Chief of Staff is not in the desk store: it sits at `CHIEF_SEAT` on level 27 (`hub/office/chiefSeat.ts`).
-- Agents do walk. `agents/stateBody.ts`: working and offline sit at the desk; needs you and stuck stand at the desk's approach point facing the room; idle agents wander their own floor (sofas, kitchen, a colleague's desk). The live pose is in an `AgentBrain` held in a React ref in `InteriorAgents.tsx`, and only for mounted floors. It was not readable from outside.
+- Agents stay at their desks. `agents/stateBody.ts`: every state has `atDesk: true` (since `work-floors-and-talk`); needs you and stuck stand at the desk to wave or take a call. The live pose is in an `AgentBrain` held in a React ref in `InteriorAgents.tsx`, and only for mounted floors. It was not readable from outside.
 - **Added:** `interior/agentPoses.ts`, a plain `Map` of agent id to `{ level, brain }`, filled where `InteriorAgents` creates and disposes brains. The map reads `brain.pose` (a few times a second, only while open); the teleport reads it once, after the floor is ready, so the player lands facing where the agent stands now. For a floor that is not mounted the dot is at the desk, which is where a non-idle agent is anyway.
 - Nobody on staff is outdoors. The plaza crowd is gone; the island part of the map shows places and the player, and every agent dot is on a floor of the HQ.
 - An agent can be in the tablet's data and have no desk in the building (the demo's "hire" adds one to the tablet only). That is the "has no place" case.
@@ -88,9 +88,11 @@ Triangles and texture memory are the same per segment (1.71M outdoor, 1.87M walk
 | `map/teleport.ts` | Orchestrates the move. |
 | `map/nextNeedAction.ts` | The G key: pick the next ask, teleport, show it. |
 | `map/mapKeyDown.ts` | The one function `Hub.tsx` calls for the map's keys. |
-| `map/MapTab.tsx` | The tab: island, floor stack, dots, hover card, focus. |
-| `map/IslandMap.tsx`, `FloorStack.tsx`, `StateSign.tsx` | Parts of the tab. |
-| `map/MapOverlay.tsx` | Outside the tablet: the "going there" pill, notices, the arrival prompt. Registers the slot. |
+| `map/MapTab.tsx` | The tab: a big map (the island or a floor's plan) and a sidebar, dots, hover card, focus. |
+| `map/IslandMap.tsx`, `FloorPlan.tsx`, `StateSign.tsx`, `AgentDot.tsx` | Parts of the tab: the island, one floor's plan, the state signs, one person's dot. |
+| `map/MapSide.tsx`, `MapBar.tsx`, `MapViewport.tsx` | The sidebar (search, places, people), the bar under the map with Go, and the pan and zoom window. |
+| `map/directory.ts`, `map/spots.ts`, `map/mapNav.ts` | Every place and person the map can go to, the island spots, and the tab's arrow and Enter handler. |
+| `map/MapOverlay.tsx` | Outside the tablet: the "going there" pill, notices, the arrival prompt. |
 | `map/MapScene.tsx`, `DustEffect.tsx` | In the canvas: dust bursts, mounted only while one plays. |
 | `map/map.css` | Styles with `var(--pf-*)` and `var(--polly-*)`. |
 | `map/index.ts` | Exports; `registerHubSlot("map", MapTab)`. |
@@ -113,3 +115,13 @@ Triangles and texture memory are the same per segment (1.71M outdoor, 1.87M walk
 - Key tests: ignored in text fields, with modifiers, and clash check against `hubKeys`.
 - Component test: dots match a store snapshot and update on a change.
 - Manual: frame rate with the map closed matches before this change.
+
+## Changed from plan (synced 2026-12-01, from code at c85d54e)
+
+- Floors as a list or stack beside the island (`FloorStack.tsx`) -> a sidebar of buildings and their floors, and a plan of the picked floor (`web/src/office/map/MapSide.tsx`, `web/src/office/map/FloorPlan.tsx`).
+- Team group marker drawn at its floor -> worked out in the model but not drawn by the tab (`web/src/office/map/mapModel.ts` `TeamMarker`; no use in `web/src/office/map/*.tsx`).
+- A click on a dot or place teleports -> a click picks it and the bar offers Go; a double click or Enter goes; quick trips go in one click (`web/src/office/map/MapBar.tsx`, `web/src/office/map/MapTab.tsx`).
+- Tab to a dot -> dots are not tab stops; arrows move between dots and floors (`web/src/office/map/AgentDot.tsx`, `web/src/office/map/mapNav.ts`, `web/src/office/map/mapKeys.ts`).
+- `MapOverlay.tsx` registers the slot -> `map/index.ts` does (`web/src/office/map/index.ts`).
+- Findings: levels 0 to 27 -> 28 is the Meeting floor and offices go on from 29 (`web/src/office/interior/officeLevels.ts`).
+- Findings: idle agents wander their floor -> every state stays at the desk (`web/src/office/agents/stateBody.ts`).

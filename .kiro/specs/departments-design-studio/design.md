@@ -116,8 +116,8 @@ Read on 2026-11-17 against `main` 465e10f (Stages 1 to 5 merged).
 - **Decision:** the kit gets one flat layer over the tablet screen, like an agent's computer pane
   (`computers/ComputerEntry.tsx`): "Buildings". It has two views, the **Build catalog** and a
   department's **canvas**. `Hub.tsx` gets one line to mount it and one line in its key handler.
-  Ways in: **B** from anywhere (opens the tablet on the layer); **E** at a tower's door (New
-  department with that tower chosen, or the canvas of the department inside); "Open the canvas" on
+  Ways in: **B** from anywhere (opens the tablet on the layer); **E** at a taken tower's door
+  that can't be walked into (the department inside; a free tower and a walk-in tower have no E); "Open the canvas" on
   a review in Needs you. The catalog is called "New department" on screen.
 - Needs you: studio asks come from the backend as approvals (`approval_sources`), so they join
   the existing list, its badge, its keys and G (go to who needs you). `NeedsYouTab.tsx` gets two
@@ -141,8 +141,8 @@ Read on 2026-11-17 against `main` 465e10f (Stages 1 to 5 merged).
 - raea (https://github.com/shinyobjectz/raea) renders a `.tsx` composition with
   `raea render edit.tsx -o out.mp4`; a composition imports from `"raea"` and calls
   `registerRoot(() => <Composition ... />)`. It prints `REFUSED <why>` and exits 1 when it will
-  not render. It is not installed on this Mac. `render_motion` is offered to residents only when
-  `raea` is on the PATH (`POLLY_RAEA_BIN` overrides the name); otherwise the catalog says it can
+  not render. It is not installed on this Mac. `render_motion` is offered to residents only with
+  `POLLY_RAEA=1` and `raea` on the PATH (`POLLY_RAEA_BIN` overrides the name); otherwise the catalog says it can
   be added.
 
 ## Architecture
@@ -181,13 +181,13 @@ One file per kind in `backend/.../departments/kinds/`, one list in `registry.py`
 ```
 DepartmentKind {
   id, name, summary,
-  look: { model: "workshop"|"studio"|..., color: token name, sign: text },
+  look: { model: "workshop"|"studio"|..., accent: token name, sign: text },
   workspace: "design-studio",
   allowedApps: [{ app, level }],          // via connected-apps grants
   knowHow: "text given to residents",
-  residents: [{ name, role, harness?, instructions }],
+  residents: [{ name, title, harness?, instructions }],
   tools: [ "generate_image", ... ],        // names from the tool table
-  tray: { itemKind: "image", actions: ["approve","comment","redo"] }
+  itemKind: "poster", trayActions: ["approve","comment","redo"]   // "image" reads as "poster"
 }
 ```
 
@@ -200,7 +200,7 @@ Department { id, kindId, plotId, status: starting|ready|removing, residentIds[],
 Plot       { id, x, z, rotation, departmentId|null }            // from island data, not saved
 Job        { id, departmentId, from: {kind:"user"|"team", id}, brief, count, status, itemIds[], needsApproval }
 JobStatus: waiting_approval | making | review | done | failed | cancelled
-Item       { id, jobId, departmentId, kind: "image", brief, versionOf?, path, state, comment?, madeBy, createdAt }
+Item       { id, jobId, departmentId, kind: "poster", brief, versionOf?, file, state, comment?, madeBy, createdAt }   // "image" reads as "poster"
 ItemState: making | review | approved | commented | redo | failed
 ```
 
@@ -211,14 +211,14 @@ Saved in `departments.json`, written atomically like `staff.json`. Files are in 
 | File | Job |
 | --- | --- |
 | `models.py` | Pydantic models above. |
-| `kinds/design_studio.py` | The first config entry. |
+| `kinds/design_studio.py` | (Removed: renamed to `kinds/media_studio.py` in `media-studio`.) The first config entry. |
 | `registry.py` | Lists kinds. Pure lookup. |
 | `rules.py` | Pure: can place (plot free, kind known), next version number, job done check, item state moves. |
 | `store.py` | Persist departments, jobs, items. |
 | `service.py` | Place: create department, hire residents with know-how, set default grants. Remove: stop residents, remove from staff, free plot, keep files. |
 | `jobs.py` | Create job from user or Lead, approval step, run, collect, report to the Lead. |
 | `tray.py` | Item review: approve, comment (new version), redo. |
-| `images.py` | `ImageMaker` Protocol: `make(brief, n) -> list[bytes]`. |
+| `images.py` | `ImageMaker` Protocol: `make(brief, n) -> list[Picture]`. |
 | `gemini_images.py` | Uses `google-genai` and the model setting. |
 | `fake_images.py` | Small canned pictures, picked by `POLLY_IMAGES_FAKE=1`. |
 | `tools.py` | Tool table below. |
@@ -230,16 +230,16 @@ Saved in `departments.json`, written atomically like `staff.json`. Files are in 
 | --- | --- | --- |
 | Lead | `send_job(department, brief, count)` | Creates a job. Returns the job id, or says the department is not built. |
 | Lead | `job_status(jobId)` | Status and approved items with file paths. |
-| Resident | `generate_image(brief, count)` | Calls the image maker, saves files, makes items in `making` then `review`. |
-| Resident | `list_items()`, `read_comments(itemId)` | For redo and comment work. |
-| Resident | `submit_for_review(itemId)` | Moves an item to `review`. |
+| Resident | `generate_image(job_id, brief, count)` | Calls the image maker, saves files, makes items in `making` then `review`. |
+| Resident | `list_items()`, `read_comments(itemId)` | For redo and comment work. (`read_comments`: not built.) |
+| Resident | `submit_for_review(itemId)` | (Not built; see change 6.) Moves an item to `review`. |
 
 Tool calls carry the caller's agent id from the session token. A Lead acts only for its team. A resident acts only in its own department. Tools are offered by the kind config; the kit registers only the names a kind lists.
 
 ### Job flow
 
 1. User or Lead creates a job. If it is from a team and the studio is not set to "teams may use without asking", status is `waiting_approval` and an ask shows in Needs you.
-2. Status `making`. The job is handed to the art director as a message with the brief and the count.
+2. Status `making`. The job is handed to its owner, one resident, as a message with the brief and the count.
 3. Residents call `generate_image`. Items go `making` then `review`.
 4. The user reviews. Approve moves an item to `approved`. Comment saves the text, moves the item to `commented`, and sends it to the maker, who makes a new version (`versionOf` set). Redo does the same without text.
 5. `rules.job_done` is true when every item is approved, or when the user takes the rest as they are.
@@ -267,10 +267,10 @@ New folder `web/src/office/departments/`.
 | `canvasLayout.ts` | Pure: items to grid, versions grouped. |
 | `ReviewTray.tsx` | Items waiting, shared with Needs you. |
 | `plots.ts` | Plot positions from island data. Pure. |
-| `PlotMarkers.tsx` | Empty plot ground and sign in the world. |
-| `DepartmentBuilding.tsx` | Draws a building from a `look`, no kind names. |
+| `world/VacantTowers.tsx` | The free towers' signs in the world. |
+| `world/DepartmentTower.tsx` | A taken tower's dressing from a `look`, no kind names. |
 
-- `PlotMarkers` and `DepartmentBuilding` live in `office/world/` style folders and obey colliders and culling rules from task 1. Colors use brand tokens and support both themes.
+- `VacantTowers` and `DepartmentTower` live in `office/world/` style folders and obey colliders and culling rules from task 1. Colors use brand tokens and support both themes.
 - Nothing in the web switches on a kind id. A grep for `"design-studio"` in `web/src` must return nothing (Requirement 1.2).
 - Needs you gets a "Review" card per item ready, using the existing ask list.
 - Plain browser: demo data with a fake studio and a few sample pictures.
@@ -300,8 +300,8 @@ New folder `web/src/office/departments/`.
    no-key state is "not set up" and names what is missing. (Was: "the existing Gemini key".)
 2. **Connected apps through its interfaces.** Default grants, removal and the department's name
    in asks go through `apps.wiring.installed` (gate, connections, staff), nothing lower.
-3. **raea as an optional studio tool** (`motion.py`, `render_motion`), offered only when the
-   program is on the PATH. Its results are `video` items with the same review actions.
+3. **raea as an optional studio tool** (`motion.py`, `render_motion`), offered only with
+   `POLLY_RAEA=1` and the program on the PATH. Its results are `video` items with the same review actions.
 4. **Plots are towers, and they are web data.** A department moves into an existing tower (the
    user's call; no new building). The tower list comes from the city's lots in the web
    (`plots.ts`); the backend checks a plot id's form and that no two departments share a tower. One building per kind: a
@@ -512,10 +512,11 @@ Built on 2026-11-17, on `dev/department-interiors-32c87d`.
   keys are unchanged), `theme|look` in a tower. `Theme` signatures are unchanged. Halloween's shell
   is taken darker in a tower, because live light lifts it well above the HQ's baked dusk.
 - **Residents** sit at the workplaces of the first studio floor, then the next, with their
-  names and titles. They are the office's characters seated with the sit clip; they do not walk
-  about (the HQ's agent behaviour needs the HQ's roster and desk store).
+  names and titles. Each is driven by an `AgentBrain`, as in the HQ: they work at their desk and
+  can walk to the floor's talk nook with the user, then back (`departments/interior/DeptFloor.tsx`).
 - **Wall screen** (`StudioWallScreen`) on every studio floor's review wall, sized to the ceiling;
-  F at it opens the canvas full screen.
+  F at it opens the canvas full screen. (Removed: replaced by the Video and Posters screens in
+  `media-studio`.)
 - **Benchmark.** The perf overlay has an "In" choice: the HQ, or a department's tower. A tower run
   plays the same outdoor loop, then goes in with E at the door (instead of the walk-in) and rides to
   every floor of the tower and back.
@@ -589,8 +590,9 @@ A department's tower is walked into as the HQ is, with no E and no fade. Built o
 - **Dressing** (`departmentGeometry.ts` `buildEntrance`). The steps, and a stone reveal round the
   window (a soffit at the lobby's ceiling and two sides) closing the gap behind the facade. Not a
   collider. The lit-lobby glow fades out as the real lobby shows.
-- **E** at a taken tower opens the department, as at a tower with no interior; the hint says "Open
-  the Design Studio". The doormat no longer takes the player out.
+- **E** at a walk-in tower was later removed: it is entered through its doorway, and E works only
+  at a taken tower that can't be walked into (`world/DepartmentsWorld.tsx`). The doormat no longer
+  takes the player out.
 
 Checked in the office (demo studio on tower 5, pane hidden, so frame times are not comparable):
 walking in switches the interior on at the threshold and climbs to the lobby floor; walking out
@@ -603,3 +605,20 @@ walked into as before.
 | 80 m from the studio (HQ current) | 176 · 1,711,108 · 143 |
 | 15 m from the studio, lobby shown | 217 · 1,381,808 · 143 |
 | 15 m from the HQ, lobby shown (for comparison) | 222 · 1,864,568 · 143 |
+
+## Changed from plan (synced 2026-12-01, from code at c85d54e)
+
+- `kinds/design_studio.py` with an art director and image maker -> renamed to `kinds/media_studio.py` (id `media-studio`, three peer media makers); `design-studio` is an alias (`backend/src/polly_backend/departments/registry.py`).
+- Moving a department out -> still in the kit, but built-in kinds (Media Studio, UI Studio) are placed at start-up and refused on move-out (`departments/rules.py` `can_remove`, `service.py` `ensure_built_in`).
+- The studio's flat canvas in the tablet -> the Media Studio shows its dashboard and editors; `StudioCanvas.tsx` stays for kinds that make neither media nor designs (`web/src/office/departments/editors/StudioViews.tsx`).
+- New job form on the canvas -> for the Media Studio, new work starts by messaging a maker; "Another like this" starts a job (`media/MediaView.tsx`, `editors/EditorShell.tsx`).
+- "Teams may use without asking" switch -> kept on the canvas rail (`StudioSide.tsx`), which the current kinds do not show; the setting itself still works (`departments/models.py` `DepartmentSettings`).
+- One wall screen showing the canvas -> replaced by the Video and Posters screens (`interior/DeptFloor.tsx`); F opens the shown piece in its editor (`deptUi.ts`).
+- E at a free tower (New department) and at a walk-in tower -> E only at a taken tower that can't be walked into (`world/DepartmentsWorld.tsx`).
+- Residents seated, not walking about -> driven by `AgentBrain`, with walks to the talk nook (`interior/DeptFloor.tsx`).
+- Config: `look.color`, resident `role`, `tray` -> `look.accent`, `title`, `itemKind` and `trayActions` (`departments/models.py`).
+- Item `kind: "image"`, `path` -> `poster` (old `image` read as poster) and `file` (`models.py`).
+- `ImageMaker.make` returns bytes -> returns `Picture` (`images.py`).
+- `generate_image(brief, count)` -> `generate_image(job_id, brief, count)`; `read_comments` was never built (`departments/tools.py`).
+- Web `PlotMarkers.tsx`, `DepartmentBuilding.tsx` -> `world/VacantTowers.tsx`, `world/DepartmentTower.tsx`.
+- `render_motion` when raea is on the PATH -> also needs `POLLY_RAEA=1` (`departments/motion.py`).

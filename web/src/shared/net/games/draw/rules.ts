@@ -119,7 +119,8 @@ function nextRound(s: State, now: number): { s: State; events: Event[] } {
   }
   const base = { ...s, players, waiting: [], drawn, scores, rounds: players.length * DRAWS_EACH, got: {}, revealed: [], word: null };
   const next = players.find((id) => drawn[id] === Math.min(...players.map((p) => drawn[p])));
-  if (players.length < 2 || next === undefined || drawn[next] >= DRAWS_EACH) {
+  // One player can play alone (they draw every round, against the clock).
+  if (players.length < 1 || next === undefined || drawn[next] >= DRAWS_EACH) {
     const over: State = { ...base, phase: "over", choices: null, deadline: 0 };
     return { s: over, events: [{ k: "over", scores }] };
   }
@@ -250,13 +251,13 @@ export function addPlayer(s: State, id: string, name: string): State {
   return { ...s, waiting: [...s.waiting, id], names: { ...s.names, [id]: name } };
 }
 
-/** Someone walked out: gone from the game; the round ends if they drew; under two, the game ends. */
+/** Someone walked out: gone from the game; the round ends if they drew; with nobody left, the game ends. */
 export function removePlayer(s: State, id: string, now: number): { s: State; events: Event[] } {
   if (!s.players.includes(id) && !s.waiting.includes(id)) return { s, events: [] };
   let n: State = { ...s, players: s.players.filter((p) => p !== id), waiting: s.waiting.filter((p) => p !== id) };
   const events: Event[] = [];
   if (n.phase === "over") return { s: n, events };
-  if (n.players.length + n.waiting.length < 2) {
+  if (n.players.length + n.waiting.length < 1) {
     n = { ...n, phase: "over", choices: null, deadline: 0 };
     return { s: n, events: [{ k: "over", scores: n.scores }] };
   }

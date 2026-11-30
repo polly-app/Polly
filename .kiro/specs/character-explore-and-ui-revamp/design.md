@@ -2,11 +2,11 @@
 
 ## Overview
 
-This design adds a walkable third-person character to the Office 3D world and replaces the macOS sidebar with a floating, brand-coloured navigation rail.
+This design adds a walkable third-person character to the Office 3D world and replaces the macOS sidebar with a floating, brand-coloured navigation rail. (As built, the sidebar was replaced and no rail or tab bar remains; see "Changed from plan".)
 
-**Web (`web/src/office`).** A new `explore/` folder holds the feature. A pure movement core (`movement.ts`, `walkable.ts`, `followCamera.ts`, `input.ts`, `mode.ts`) has no React or Three.js dependency, so it can be property-tested. Two thin React pieces sit on top of it: `Explorer` (one `useFrame` that steps the player, then the camera) and `ModeToggle` (a DOM button outside the `Canvas`). `Character.tsx` gets one small optional prop, `playback`. Nothing under `world/` changes.
+**Web (`web/src/office`).** A new `explore/` folder holds the feature. A pure movement core (`movement.ts`, `walkable.ts`, `followCamera.ts`, `input.ts`, `mode.ts`) has no React or Three.js dependency, so it can be property-tested. Two thin React pieces sit on top of it: `Explorer` (one `useFrame` that steps the player, then the camera) and `ModeToggle` (a DOM button outside the `Canvas`). `Character.tsx` gets one small optional prop, `playback`. (Built differently: the toggle is `ViewToggle` in the HUD dock, `explore/Hud.tsx` and `hud.css`, and the prop is `motion`.) Nothing under `world/` changes.
 
-**Native (`apps/macos/Polly`).** `NavigationSplitView` is replaced by an `HStack` of a `NavRail` and the content view. `AppState` gains the selected section and the Office mode. `OfficeView` gains a mode picker in the toolbar, a loading state and an error state. `WebSurface.swift` gains load-state and ready callbacks.
+**Native (`apps/macos/Polly`).** `NavigationSplitView` is replaced by an `HStack` of a `NavRail` and the content view. (Built differently: `RootView` shows the page edge to edge in a `ZStack`, with no rail or tabs, and the toolbar has no mode picker.) `AppState` gains the selected section and the Office mode. `OfficeView` gains a mode picker in the toolbar, a loading state and an error state. `WebSurface.swift` gains load-state and ready callbacks.
 
 ### Decisions
 
@@ -15,8 +15,8 @@ The four open questions were not answered. These defaults apply.
 | # | Question | Decision | Rationale |
 | --- | --- | --- | --- |
 | D1 | Halloween theme | Token-based visuals only. All nav colours live in one `NavStyle` type. No theme state, selector or handler. | No theme code exists. One type to edit later keeps the swap small (Req 13). |
-| D2 | Run animation | Run is the `walk` clip at playback rate `min(4.0 / 0.98, 2.5)` = 2.5. | No run clip exists. At 2.5x the feet cover about 2.45 m/s against 4.0 m/s of movement, so running will look like sliding. Adding a real run clip later only changes `animationFor()`. |
-| D3 | Navigation layout | Floating left rail: 188 pt wide, inset 12 pt, 22 pt corner radius, material background, Polly wordmark on top, one rounded chip + title per item. | Keeps titles visible at the 900 x 600 minimum and keeps the existing left-to-right reading order. |
+| D2 | Run animation | As built: real clips. The walk plays the `brisk` clip and the run the `sprint` clip, each sped up to match the ground speed (`locomotionFor` in `movement.ts`). | The first plan (the `walk` clip at 2.5x) slid the feet. |
+| D3 | Navigation layout | (Removed: a tab bar, `TabPill.swift`, was built and later deleted.) As built: no rail and no tabs. The office gets the whole window; the other sections are in the Go menu (Command-1 to Command-5). | The office takes the whole window. |
 | D4 | Avatar | No picker at first. The player uses `characterStore.get().user` (default `Business_Male_02`). Later mounted from the HUD (task 13). | Scope. The store already persists a choice, so a picker can be mounted later with no change here. |
 
 ### Findings in the current code that change how the requirements are met
@@ -123,29 +123,39 @@ New files are under `web/src/office/explore/` unless noted.
 #### `constants.ts`
 
 ```ts
-export const WALK_SPEED = 1.4;           // m/s
-export const RUN_SPEED = 4.0;
-export const CLIP_SPEED = 0.98;          // natural speed of the `walk` clip
-export const MAX_PLAYBACK_RATE = 2.5;
-export const TURN_RATE = (540 * Math.PI) / 180; // rad/s
+export const WALK_SPEED = 3.3;           // m/s
+export const RUN_SPEED = 7.8;
+export const ACCELERATION = 15;          // m/s^2
+export const DECELERATION = 18;
+export const RUN_CLIP_ABOVE = 4.5;       // m/s, run clip takes over (hysteresis down to 4.0)
+export const WALK_CLIP_BELOW = 4.0;
+export const TURN_RATE_SLOW = 12;        // rad/s
+export const TURN_RATE_FAST = 7;
 export const MAX_DT = 0.1;               // s, per-frame clamp
 export const SUBSTEP = 0.05;             // m, max horizontal travel per collision sub-step
 export const WATER_MARGIN = 0.3;         // m above sea level
-export const TOWER_MARGIN = 0.4;         // m, character radius added to tower footprints
+export const TOWER_MARGIN = 0.4;         // m, added to tower footprints for walkability
+export const BODY_RADIUS = 0.3;          // m, movement slides at this radius
 export const MAX_SLOPE = 1.0;
-export const MAX_GROUND_SNAP = 0.1;      // m per sub-step while grounded
+export const MAX_STEP = 0.32;            // m, kerbs walked up without a jump
+export const MAX_GROUND_SNAP = 0.34;     // m, drops followed without becoming airborne
 
 export const JUMP_ENABLED = true;
-export const JUMP_SPEED = 5.37;          // m/s -> apex 5.37^2 / (2*18) = 0.80 m
-export const GRAVITY = 18;               // m/s^2
-export const AIR_CONTROL = 0.3;
+export const GRAVITY = 20;               // m/s^2
+export const JUMP_HEIGHT = 0.85;         // m
+export const JUMP_SPEED = Math.sqrt(2 * GRAVITY * JUMP_HEIGHT);
+export const AIR_CONTROL = 0.35;
+export const LANDING_TIME = 0.28;        // s, landing squat
+export const SOFT_LANDING = 2.6;         // m/s down, softer landings skip the squat
 
-export const CAM = { distance: 5, height: 2.2, focusHeight: 1.5,
-  minPitch: 5°, maxPitch: 70°, minDistance: 2.5, maxDistance: 12,
-  floorClearance: 1.0, damping: 0.1 /* s */, transition: 0.6 /* s */ };
+export const CAM = { lookHeight: 1.55, shoulder: 0, defaultDist: 4.4, defaultPitch: 11°,
+  minPitch: -25°, maxPitch: 72°, wallPadding: 0.45, floorClearance: 0.45,
+  followTime: 0.05, followTimeVertical: 0.16, lookSpeed: 0.0024 /* rad per px */,
+  recentreDelay: 1.8, recentreRate: 1.6 };
+export const FLIGHT = { outPitch: 42°, outDist: 85, minTime: 1.0, maxTime: 2.0 };
 ```
 
-(`5°` is written as radians in the file.) The default follow pose in the requirements (5 m behind, 2.2 m above, looking at 1.5 m above the feet) maps to an orbit about the focus point: `pitch0 = atan2(0.7, 5)` = 7.97 degrees, `distance0 = hypot(5, 0.7)` = 5.05 m. Both lie inside the allowed ranges.
+(Degrees are written as radians in the file, `explore/constants.ts`.) The follow camera orbits a point 1.55 m above the feet at 4.4 m and 11 degrees.
 
 #### `walkable.ts`
 
@@ -155,9 +165,9 @@ export function isWalkable(x: number, z: number): boolean;
 export function findSpawn(): { x: number; z: number; y: number; heading: number };
 ```
 
-- `insideTowerFootprint` loops over `LOTS`. For each lot it converts the point to tower-local coordinates with the inverse of `lotPoint` (`lx = c*dx - s*dz`, `lz = s*dx + c*dz`, where `c = cos(lot.ry)`, `s = sin(lot.ry)`, `dx = x - lot.x`, `dz = z - lot.z`). It returns true when `|lx| <= w/2 + margin && |lz| <= d/2 + margin`. For `style === "round"` it tests `hypot(dx, dz) <= w/2 + margin`. Default margin is `TOWER_MARGIN`. Req 7.4's "margin 0" is the requirement-level behaviour; the extra 0.4 m keeps the character's body out of the wall.
+- `insideTowerFootprint` loops over `LOTS`. (As built its default margin is 0; `isWalkable` passes `TOWER_MARGIN`.) For each lot it converts the point to tower-local coordinates with the inverse of `lotPoint` (`lx = c*dx - s*dz`, `lz = s*dx + c*dz`, where `c = cos(lot.ry)`, `s = sin(lot.ry)`, `dx = x - lot.x`, `dz = z - lot.z`). It returns true when `|lx| <= w/2 + margin && |lz| <= d/2 + margin`. For `style === "round"` it tests `hypot(dx, dz) <= w/2 + margin`. Default margin is `TOWER_MARGIN`. Req 7.4's "margin 0" is the requirement-level behaviour; the extra 0.4 m keeps the character's body out of the wall.
 - `isWalkable(x, z)` is `groundHeight(x, z) > WATER_MARGIN && !insideTowerFootprint(x, z)`. It is a pure function of `(x, z)` (Req 7.8). Trees and bushes do not block (out of scope).
-- `findSpawn` tries local points `(0, d/2 + k)` on the HQ (`LOTS[0]`) for `k = 4, 3, 5, 6, 7, 8, 2.5, 9.5`. The first that is walkable and has `groundHeight` within `PLAZA_HEIGHT ± 0.5` wins. The HQ front (`+z` local) faces the first avenue, so `k = 4` is on the entrance plaza (about 21 m from the HQ centre). `heading = atan2(HQ.x - x, HQ.z - z)`, so the character faces the HQ centre exactly. If no candidate qualifies it throws; a unit test catches that at build time rather than at runtime.
+- `findSpawn` tries local points `(0, d/2 + k)` on the HQ (`LOTS[0]`) for `k` from 8 m to 14 m in 0.5 m steps. The first that is walkable and has `surfaceHeight` within `PLAZA_HEIGHT ± 0.5` wins; if none does, it returns `k = 8` (no throw). `yaw = atan2(x - HQ.x, z - HQ.z)`, so the HQ is behind the character and the city ahead. `spreadSpawn` then moves it to one spot of a ring (centre, 6 at 1.2 m, 8 at 2.1 m), picked once per page.
 
 #### `movement.ts`
 
@@ -168,7 +178,7 @@ export type PlayerState = {
   vy: number; grounded: boolean;
   vx: number; vz: number;        // take-off velocity, meaningful while airborne
 };
-export type MoveInput = { moveX: -1 | 0 | 1; moveZ: -1 | 0 | 1; run: boolean; jump: boolean };
+export type MoveInput = { forward: number; right: number; run: boolean; jump: boolean }; // as built
 export type World = { height(x: number, z: number): number; walkable(x: number, z: number): boolean };
 export const realWorld: World; // groundHeight + isWalkable
 
@@ -182,6 +192,8 @@ export function stepPlayer(s: PlayerState, input: MoveInput, camYaw: number, dtR
 export function animationFor(r: { moved: boolean; speed: number; grounded: boolean }):
   { clip: "idle" | "walk"; rate: number; paused: boolean };
 ```
+
+(As built, `stepPlayer(s, input, dt, camYaw, world)` returns `StepEvents` (`jumped`, `landed`, `impact`), speed eases with `ACCELERATION` and `DECELERATION`, and the clip comes from `locomotionFor(state, previous)`: `idle`, `walk` or `run`.)
 
 Algorithm of `stepPlayer`:
 
@@ -256,6 +268,8 @@ export function wireBridge(store: ModeStore, subscribe: typeof import("../../sha
 
 #### `followCamera.ts`
 
+(Built differently: `Rig` is `{ yaw, pitch, dist }`, mouse look is `lookRig`, there is no `zoomRig`, and the camera keeps clear of walls by ray casts, `clearSpan` and `clearDistance`. Mouse look comes from hovering the world, `attachMouseLook` in `input.ts`, not from a drag.)
+
 ```ts
 export type Rig = { yaw: number; pitch: number; distance: number };  // yaw = horizontal heading of the view direction
 export const defaultRig: (playerHeading: number) => Rig;   // yaw = heading, so the camera is behind the character
@@ -274,7 +288,7 @@ export function clampCameraPosition(pos: Vector3): void;  // floor and towers
 
 #### `Explorer.tsx`
 
-- Reads `characterStore.get().user` and renders `<Character appearance={user} action={clip} groupRef={group} playback={playback} />` with no `position` or `rotationY` props. This matters: Character passes `position` and `rotation-y` straight to its `<group>`, and `Explorer` writes the transform imperatively every frame. Omitting both props means a React re-render (when `clip` flips between `idle` and `walk`) cannot reset the transform.
+- (As built the prop is `motion`, and the camera flights take 1.0 s to 2.0 s, see `FLIGHT`.) Reads `characterStore.get().user` and renders `<Character appearance={user} action={clip} groupRef={group} playback={playback} />` with no `position` or `rotationY` props. This matters: Character passes `position` and `rotation-y` straight to its `<group>`, and `Explorer` writes the transform imperatively every frame. Omitting both props means a React re-render (when `clip` flips between `idle` and `walk`) cannot reset the transform.
 - On mount: `findSpawn()`, set the initial `PlayerState` (`vy = 0`, `grounded = true`), set `modeStore.setAvailability("ready")`, build `defaultRig`. On unmount: `setAvailability("loading")`.
 - `useFrame((state, rawDt) => ...)` does, in order:
   1. If mode is `explore`: `input = {...tracker.snapshot(), jump: tracker.takeJump()}`. Otherwise use zero input.
@@ -293,6 +307,8 @@ export function clampCameraPosition(pos: Vector3): void;  // floor and towers
 
 #### `ModeToggle.tsx`
 
+(Removed: built as `ViewToggle` in the HUD dock, `explore/Hud.tsx`: two icon radio buttons titled "Walk around (C)" and "World view (C)". `V` also switches.)
+
 A `<button>` fixed at the bottom centre. It shows the current mode name ("Explore" or "World view") and a `C` key chip. It calls `modeStore.toggle()` on click, then `blur()`, so a later Space press does not activate the button instead of jumping. It has `tabIndex={-1}` and `aria-label="Switch camera mode"`. Colours come only from `var(--polly-*)`: purple background with white text (contrast 6.7:1), and a white chip with purple text. It is not rendered when availability is `failed`.
 
 ### Native
@@ -302,9 +318,9 @@ New files under `apps/macos/Polly`. All are picked up by XcodeGen; run `make pro
 | File | Responsibility |
 | --- | --- |
 | `App/Navigation/NavItem.swift` | `NavItem` enum (renamed from `SidebarItem`): title, SF Symbol, accent slot, shortcut index. |
-| `App/Navigation/NavStyle.swift` | The only place nav colours and fonts are defined. |
-| `App/Navigation/NavRail.swift` | The rail view, keyboard focus, hover, selection indicator. |
-| `App/Navigation/PageHeader.swift` | Rounded title + subtitle header for the Form-based pages. |
+| `App/Navigation/NavStyle.swift` | (Not built.) The only place nav colours and fonts are defined. |
+| `App/Navigation/NavRail.swift` | (Not built.) The rail view, keyboard focus, hover, selection indicator. |
+| `App/Navigation/PageHeader.swift` | (Built differently: `PollyPage` in `App/Navigation/PageScaffold.swift`.) Rounded title + subtitle header for the Form-based pages. |
 | `Features/Office/OfficeMode.swift` | `OfficeMode` enum and message parsing. |
 | `App/RootView.swift` (edit) | `HStack { NavRail; content }`, no `NavigationSplitView`. |
 | `App/AppState.swift` (edit) | `section`, `officeMode`, `select(_:)`. |
@@ -319,9 +335,9 @@ New files under `apps/macos/Polly`. All are picked up by XcodeGen; run `make pro
 
 ```swift
 enum NavItem: String, CaseIterable, Identifiable {
-    case office, companion, canvas, miniApps, agents
+    case office, agents, companion, canvas, miniApps   // as built
     var id: String { rawValue }
-    var title: String        // "Office", "Companion", "Canvas", "Mini Apps", "Agents & Harnesses"
+    var title: String        // "Office", "Agents", "Companion", "Canvas", "Mini Apps"
     var systemImage: String  // unchanged from SidebarItem
     var shortcutIndex: Int   // 1...5, from allCases order
 }
@@ -341,6 +357,8 @@ enum NavItem: String, CaseIterable, Identifiable {
 `select` reads Reduce Motion from `NSWorkspace` because the Go menu commands have no SwiftUI environment. The rail's hover animation reads `@Environment(\.accessibilityReduceMotion)`.
 
 #### `NavStyle`
+
+(Not built. Section accents live on `NavItem.accent`: Office purple, Agents blue, Companion lime, Canvas yellow, Mini Apps blue.)
 
 The single type that Req 13.2 asks for. A later Halloween palette edits this file only.
 
@@ -378,6 +396,8 @@ White on the blue chip would miss the 3:1 icon threshold, so all three use black
 
 #### `NavRail`
 
+(Not built.)
+
 - Layout: `VStack(spacing: 6)`. Top: `Image("Wordmark")`, `scaledToFit`, max width 120 pt, `accessibilityLabel("Polly")`. Then a 1 pt divider (`NavStyle.divider`). Then five `NavRailItem`s. Rail width 188 pt, padding 12 pt, corner radius 22 pt, soft shadow.
 - `NavRailItem`: an `HStack` with a 28 pt rounded-square chip (`systemImage`, accent fill) and the title in `NavStyle.titleFont`, `lineLimit(1)`. At 188 pt the available title width is about 120 pt, enough for "Agents & Harnesses" at callout size; this is checked in a manual pass at 900 x 600.
 - Selected: a `RoundedRectangle` filled with `NavStyle.selectedHighlight` behind the item, shared between items with `matchedGeometryEffect(id: "selection", in: namespace)`. The title is bold and white. The animation comes from `AppState.select`'s `withAnimation` (spring, 0.3 s; Req 10.6).
@@ -390,6 +410,8 @@ White on the blue chip would miss the 3:1 icon threshold, so all three use black
 In `PollyApp`: `.commands { CommandMenu("Go") { ForEach(NavItem.allCases) { item in Button(item.title) { state.select(item) }.keyboardShortcut(KeyEquivalent(Character("\(item.shortcutIndex)")), modifiers: .command) } } }`. A menu command works whatever has focus, including the web view. `state` is `appDelegate.state`. A repeat of the current item is a no-op in `select`.
 
 #### `RootView`
+
+(Built differently: a `ZStack` with the `OfficeView` always alive underneath, hidden and not hit-testable while another section shows, and the other page on top. The toolbar holds the wordmark and `StatusChip`. The minimum window is 960 x 620.)
 
 ```swift
 HStack(spacing: 0) {
@@ -415,6 +437,8 @@ The coordinator reports `.loaded` in `didFinish`. It reports `.failed` in `didFa
 
 #### `OfficeView`
 
+(Built differently: no toolbar `Picker`. `office.ready` is always answered with `office.setMode` for `app.officeMode`. The loading state is a small spinner on `0x07060C` that fades over 0.35 s; the error says "The office couldn't load" with a Try again button.)
+
 - State: `@State webView: WKWebView?`, `@State load: WebLoadState = .loading`.
 - Message handler: `office.mode` → `OfficeMode(rawValue: body["mode"] as? String ?? "")`; if non-nil, set `app.officeMode`; otherwise ignore (Req 12.4). `office.ready` → send `office.setMode` with `app.officeMode`; the page ignores it when the mode is already equal. `office.agentSelected` handling is unchanged.
 - Toolbar: `ToolbarItem { Picker("Camera", selection: modeBinding) { ForEach(OfficeMode.allCases) { Text($0.title).tag($0) } }.pickerStyle(.segmented) }`. `modeBinding.set` writes `app.officeMode` and calls `WebSurfaces.send(["type": "office.setMode", "mode": mode.rawValue], to: webView)` (Req 12.2). After a selection, `onCreate`'s web view is made first responder again so WASD keeps working.
@@ -426,11 +450,13 @@ The coordinator reports `.loaded` in `didFinish`. It reports `.failed` in `didFa
 enum OfficeMode: String, CaseIterable, Identifiable {
     case explore, world
     var id: String { rawValue }
-    var title: String { self == .explore ? "Explore" : "World view" }
+    var title: String { self == .explore ? "Explore" : "World" }   // as built, plus systemImage
 }
 ```
 
 #### Page headers (Req 11.6)
+
+(Built differently: `PollyPage(item:)` in `PageScaffold.swift` gives each page an Anton title and an Urbanist subtitle from `NavItem.subtitle`, on the page's gradient.)
 
 `PageHeader(title:subtitle:)` renders a rounded title and subtitle on `NavStyle.canvasBackground`. Each of the four Form-based pages wraps its `Form` as `VStack(spacing: 0) { PageHeader(...); Form { ... }.scrollContentBackground(.hidden) }.background(NavStyle.canvasBackground)`. Titles and subtitles: Companion ("Companion", "Your screen-aware helper"), Canvas ("Canvas", "Video workspace"), Mini Apps ("Mini Apps", "Small tools that run alongside Polly"), Agents & Harnesses ("Agents & Harnesses", "Backend status and installed agent CLIs"). Wording can change without touching the design.
 
@@ -463,7 +489,7 @@ Existing convention: `{ type: string, ... }`.
 | Direction | Message | Fields | When |
 | --- | --- | --- | --- |
 | web → native | `office.mode` | `mode: "explore" \| "world"` | Once per actual mode change (Req 8.4). |
-| web → native | `office.ready` | `mode` | Once after the page subscribes to the bridge (decision 7). |
+| web → native | `office.ready` | none | Once after the page subscribes to the bridge (decision 7). |
 | native → web | `office.setMode` | `mode: "explore" \| "world"` | User picks a mode in the toolbar; reply to `office.ready`. Invalid or missing `mode` is ignored (Req 8.6). |
 | web → native | `office.agentSelected` | `agentId` | Existing, unchanged. |
 
@@ -627,3 +653,25 @@ For any JSON value `m` (objects, arrays, strings, numbers, null, objects with a 
 ### Why these choices
 
 Movement and camera maths take numbers in and give numbers out, with many edge cases (angles, sub-steps, slopes, shorelines) that random inputs cover better than a handful of examples. The input tracker is a small state machine, so a model-based property catches stuck keys. The native shell and the R3F components are rendering and wiring code, where snapshot or manual checks are the right tool.
+
+## Changed from plan (synced 2026-12-01, from code at c85d54e)
+- Speeds 1.4 / 4.0 m/s, instant -> 3.3 / 7.8 m/s with acceleration 15 and deceleration 18 m/s². `web/src/office/explore/constants.ts`.
+- Run as the `walk` clip at 2.5x -> real clips: `brisk` for the walk, `sprint` for the run, chosen by `locomotionFor`. `web/src/office/explore/movement.ts`, `web/public/models/characters/anims/`.
+- Turn rate 540 °/s -> 12 rad/s slow, 7 rad/s at a run. `web/src/office/explore/constants.ts`.
+- Jump 0.8 m under 18 m/s², 30% air control, walk clip paused -> 0.85 m under 20 m/s², 35% air control, a procedural jump pose and landing squat. `web/src/office/explore/constants.ts`, `web/src/office/characters/Character.tsx`.
+- Ground snap 0.1 m -> steps up to 0.32 m, drops up to 0.34 m. `web/src/office/explore/constants.ts`.
+- Spawn 2 to 10 m out, facing the HQ -> 8 to 14 m out from the front edge, facing away, spread over a ring. `web/src/office/explore/walkable.ts`.
+- Follow camera 5 m / 2.2 m, drag to orbit, scroll to zoom -> 4.4 m at 11°, mouse look by hovering, pitch -25° to 72°, no zoom, ray-cast wall clearance. `web/src/office/explore/constants.ts`, `web/src/office/explore/input.ts`, `web/src/office/explore/followCamera.ts`.
+- Mode switch: 0.6 s flight in, no flight out -> flights of 1.0 to 2.0 s both ways, out to 85 m at 42°. `C` or `V` switches. `web/src/office/explore/constants.ts`, `web/src/office/explore/input.ts`.
+- `ModeToggle.tsx` and `explore.css` -> `ViewToggle` in the HUD dock. `web/src/office/explore/Hud.tsx`, `web/src/office/explore/hud.css`.
+- `Character` prop `playback` -> `motion`. `web/src/office/characters/Character.tsx`.
+- `office.ready` carries a mode -> it carries none; native always replies with `office.setMode`. `web/src/office/explore/mode.ts`, `apps/macos/Polly/Features/Office/OfficeView.swift`.
+- Nav rail with `NavStyle` -> no rail and no tabs; the Go menu holds Command-1 to Command-5 in the order Office, Agents, Companion, Canvas, Mini Apps. `apps/macos/Polly/App/RootView.swift`, `apps/macos/Polly/App/Navigation/NavItem.swift`, `apps/macos/Polly/App/PollyApp.swift`.
+- Only one section view exists at a time -> `OfficeView` stays alive under the other pages. `apps/macos/Polly/App/RootView.swift`.
+- `PageHeader` with rounded system type -> `PollyPage` with Anton and Urbanist. `apps/macos/Polly/App/Navigation/PageScaffold.swift`.
+- Accents pink, yellow, blue -> `NavItem.accent` purple, blue, lime, yellow, blue. `apps/macos/Polly/App/Navigation/NavItem.swift`.
+- Toolbar mode picker -> none; the toolbar holds the wordmark and the status chip. `apps/macos/Polly/App/RootView.swift`.
+- `OfficeMode.world` title "World view" -> "World". `apps/macos/Polly/Features/Office/OfficeMode.swift`.
+- Loading state on brand tokens, error with Retry -> spinner on `0x07060C`, "The office couldn't load" with Try again. `apps/macos/Polly/Features/Office/OfficeView.swift`.
+- Minimum window 900 x 600 -> 960 x 620. `apps/macos/Polly/App/PollyApp.swift`.
+- `scripts/check-brand.sh`, `make check` and `make web-test` -> not built (no such script or targets). `Makefile`.

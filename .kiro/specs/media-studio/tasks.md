@@ -38,9 +38,9 @@ Needs `departments-design-studio` finished. Five steps from the plan, each shipp
     - _Requirements: 3.11_
 
 - [x] 4. Residents and the loop (step 1)
-  - [x] 4.1 Producer and Motion designer in config, with know-how
+  - [x] 4.1 (Removed: replaced by three peer media makers, Iris, Theo and Juno.) Producer and Motion designer in config, with know-how
     - _Requirements: 7.1, 7.2, 7.3_
-  - [x] 4.2 Tools: `write_plan`, `assign`, `new_composition`, `check`, `stills`, `render`
+  - [x] 4.2 Tools: `write_plan`, `assign`, `new_composition`, `check`, `stills`, `render` (`assign` later removed)
     - _Requirements: 4.1, 4.2, 4.3, 4.5_
   - [x] 4.3 Video and poster items land on the existing canvas; progress and cancel shown
     - _Requirements: 3.9, 4.3_
@@ -52,7 +52,7 @@ Needs `departments-design-studio` finished. Five steps from the plan, each shipp
     - _Requirements: 5.4, 5.5, 10.5_
   - [x] 5.2 `notes_for`, `mark_note`; a note makes a new version
     - _Requirements: 4.4, 5.5, 5.6_
-  - [x] 5.3 `sandboxFrame.ts` and signed file paths; token never in a frame
+  - [x] 5.3 Signed file paths; token never in a frame (`sandboxFrame.ts` later removed; the web plays files from blob URLs)
     - _Requirements: 10.3, 10.4_
   - [x] 5.4 `EditorShell`, `NotesLayer`, `notes.ts` with tests
     - _Requirements: 5.1, 5.2, 5.3, 5.4, 5.6_
@@ -66,29 +66,29 @@ Needs `departments-design-studio` finished. Five steps from the plan, each shipp
 - [ ] 6. Four screens per floor (step 3)
   - [x] 6.1 `screenLayout.ts` with tests: same on every floor
     - _Requirements: 6.1, 6.2_
-  - [x] 6.2 `StudioWallScreen` per group; `studioScreen.ts` draws making, waiting, newest
+  - [x] 6.2 `MediaWall` per wall; `MediaWallScreen.tsx` shows one piece in its editor's view (Video and Posters)
     - _Requirements: 6.3, 6.4_
-  - [x] 6.3 Live play near and facing; one live screen; current floor only
+  - [x] 6.3 Live play up close on the picked Video screen; current floor only
     - _Requirements: 6.5, 6.6_
-  - [x] 6.4 F prompt per screen, opens its tab; tabs for all four
+  - [x] 6.4 F prompt per screen, opens the shown piece in its editor; dashboard with a Videos / Posters switch
     - _Requirements: 6.7, 6.8_
   - [ ] 6.5 Benchmark against the single screen
     - _Requirements: 6.9, 11.2_
 
 - [x] 7. Audio (step 4)
-  - [x] 7.1 Sound designer; `voice_over`, `captions`, `audio_check`
+  - [x] 7.1 `voice_over`, `captions`, `audio_check` for the media makers (Sound designer removed)
     - _Requirements: 7.1, 8.1, 8.2_
-  - [x] 7.2 `AudioEditor`
+  - [x] 7.2 (Removed: with audio items.) `AudioEditor`
     - _Requirements: 5.9_
   - [x] 7.3 Music and effects tools answer "not set up"
     - _Requirements: 8.3_
 
 - [x] 8. Games (step 5)
-  - [x] 8.1 Game maker; game template; `play_test`
+  - [x] 8.1 (Removed: games are no longer made.) Game maker; game template; `play_test`
     - _Requirements: 7.1, 9.1, 9.2_
-  - [x] 8.2 Game lands with cover and controls help
+  - [x] 8.2 (Removed: with games.) Game lands with cover and controls help
     - _Requirements: 9.3_
-  - [x] 8.3 `GameEditor` with Note and restart
+  - [x] 8.3 (Removed: with games.) `GameEditor` with Note and restart
     - _Requirements: 5.10_
 
 - [ ] 9. Checks

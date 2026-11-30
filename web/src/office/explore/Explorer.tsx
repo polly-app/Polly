@@ -49,6 +49,7 @@ import { raycastBuildings } from "../world/colliders";
 import { playerBody, SEATED_BODY_HEIGHT, STANDING_BODY_HEIGHT } from "../characters/labelOcclusion";
 import { RIDE, RIDE_CAMERA } from "./ride/rideConstants";
 import { pressRideKey, RIDE_VIEW, rideControl, rideDebug } from "./ride/rideController";
+import { registerDevArea } from "../dev/areas";
 
 /** Where the player stands and the way it faces, shared with the world-view orbit target and the map. */
 export const playerPose = { x: 0, y: 0, z: 0, yaw: 0 };
@@ -698,3 +699,23 @@ function Loaded<T>({ value, onLoaded }: { value: T; onLoaded: (v: T) => void }) 
   useEffect(() => onLoaded(value), [value, onLoaded]);
   return null;
 }
+
+// The dev hook's `player` area (spec dev-mcp): where the player is and what holds the body.
+registerDevArea("player", () => {
+  const s = interiorStore.get();
+  return {
+    pos: [playerPose.x, playerPose.y, playerPose.z],
+    yaw: playerPose.yaw,
+    mode: modeStore.get(),
+    availability: modeStore.availability(),
+    indoors: s.active,
+    building: s.active ? s.building : null,
+    floor: s.active ? s.level : null,
+    riding: s.ride !== null,
+    seated: playerControl.puppet !== null,
+    pose: playerControl.puppet?.clip ?? playerMotion.clip,
+    speed: playerMotion.speed,
+    locked: playerControl.locked,
+    walking: playerControl.walk !== null,
+  };
+});

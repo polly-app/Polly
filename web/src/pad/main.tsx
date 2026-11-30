@@ -2,7 +2,7 @@
 // office) or `/pad/solo/<code>` (a solo office, through its relay) sends the phone here. One page,
 // three games picked by the one its owner is in: bowling (drag and swipe), darts (point and flick),
 // draw & guess (the canvas while drawing, the guess box otherwise). The page fills the screen
-// while playing and never scrolls or zooms. Served by the Worker for phone browsers; never loaded
+// while playing and never scrolls or zooms. Served by the server's site for phone browsers; never loaded
 // in the Mac app.
 
 import { createRoot } from "react-dom/client";

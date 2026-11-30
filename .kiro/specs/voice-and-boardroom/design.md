@@ -64,7 +64,7 @@ A Debug build (macOS 26, Xcode 27) ran a throwaway probe in `office.html`, which
 | East side | the facade, at x 9.9 |
 | Display | `displayOn(7.45, -1.8, 0, 1)`: 1.9 x 1.08 m, centre y 1.36, face at z -1.67, facing +z (into the room) |
 | Video plane | centre (7.45, 1.36, -1.66), yaw 0 (a plane faces +z at yaw 0), 1.9 x 1.08. Letterbox 16:9 into its 1.76:1 |
-| Sign (task 6.4) | a suggested spot: outside the doorway, near (4.8, 2.8), on the lift side |
+| Sign (task 6.4) | outside, on the west wall just beside the doorway: (4.75, 1.6), y 2.3 (`SIGN` in `voice/Boardroom.tsx`) |
 
 **Frames.** Presence sends **world** positions. The rect is HQ-local, so `hearing.ts` takes a `toLocal`; the session passes `hqWorldToLocal` from `interior/hqFrame.ts`. Floor distances are the same in either frame. This assumes presence levels match interior levels (HQ 0 lobby to 27 CEO), as Spec A says.
 
@@ -139,18 +139,18 @@ Simulcast and screen share are SDK features and are not plan-gated (the pricing 
 1. The client sends `{ t: "lk-ticket" }` over the presence socket (new message in `web/src/shared/net/protocol.ts`).
 2. `OfficeRoom` replies `{ t: "lk-ticket", ticket }`: 128 random bits, kept in memory with the connection id and a 60 s expiry, single use.
 3. The client calls `POST /livekit/token { code, ticket }`. (Path A, task 1: no `kind`; one token per person.)
-4. The Worker calls the office stub (`/internal/redeem`, not routed from outside). The room checks the ticket, that its connection is still open, and returns `{ id, name }`.
+4. The Worker calls `redeemTicket(ticket)` on the office stub (a Durable Object RPC, not an HTTP route). The room checks the ticket, that its connection is still open, and returns `{ id, name }`.
 5. The Worker mints the token with `livekit-server-sdk`:
 
 | identity | grants |
 | --- | --- |
-| `<id>` | `roomJoin`, `room = code`, `canPublish` with `canPublishSources: [MICROPHONE, CAMERA, SCREEN_SHARE, SCREEN_SHARE_AUDIO]` (`TrackSource`), `canSubscribe`, name |
+| `<id>` | `roomJoin`, `room = code`, `canPublish` with `canPublishSources: [MICROPHONE, CAMERA, SCREEN_SHARE, SCREEN_SHARE_AUDIO]` (`TrackSource`), `canSubscribe`, `canPublishData: false`, name |
 
 TTL 10 minutes (`ttl: "10m"`; the SDK default is 6 h). Pass the key and secret explicitly so the SDK never reads `process.env`. The share lock is enforced by the room and the clients (a client subscribes only to the holder's `screen_share`), not by the token. The `screen` kind with an `<id>-screen` identity was for path B and is dropped. Keys: `LIVEKIT_URL`, `LIVEKIT_API_KEY`, `LIVEKIT_API_SECRET` as Worker secrets. `server/.dev.vars` is added to `.gitignore`.
 
 ### Share lock in the room
 
-`OfficeRoom` holds `screenHolder: id | null`. Messages: `screen-claim` (granted only if empty and the sender reports the boardroom), `screen-release`, and a broadcast `screen { holder }`. Holder clears on release, leave or disconnect. This lives in the presence object because it already knows who is connected.
+`OfficeRoom` holds `screenHolder: id | null`, also kept in storage (`screen`) so hibernation keeps it. Messages: `screen-claim` (granted only if empty and the sender's state is on the boardroom's floor, `BOARDROOM_SPACE`), `screen-release`, and a broadcast `screen { holder }`. Holder clears on release, leaving that floor, leave or disconnect. This lives in the presence object because it already knows who is connected.
 
 The claim comes **after** the capture starts, because `getDisplayMedia` needs the click's user gesture (task 1). See Screen share.
 
@@ -181,7 +181,7 @@ Gain changes are eased over 150 ms to avoid clicks. Positions come from the inte
 - **Disconnect** when `want` turns false (30 s with nobody in range, or 30 s alone in the boardroom).
 - **Subscribe set.** For each remote mic publication, `setSubscribed(subscribe)`. `participant.setVolume(gain)`.
 - **Camera set.** For each camera publication, subscribe only when `camera` is true (in range or both in the boardroom), at `VideoQuality.LOW`. At most 8 camera subscriptions; nearest first.
-- **Publishing.** Mic: published on connect, muted until the person unmutes once. Camera: published only when the person turns it on, with simulcast.
+- **Publishing.** Mic: published on the first unmute, when the browser asks for it; until then the person is muted to everyone. Camera: published only when the person turns it on, with simulcast.
 - **Talking.** `ActiveSpeakersChanged` drives a `talking` set in `voiceRoomStore`.
 - **Reconnect.** The SDK retries by itself (`Reconnecting` / `Reconnected`, 10 tries). After `Disconnected` while still wanted, get a new ticket and token and reconnect with backoff.
 
@@ -196,7 +196,7 @@ Gain changes are eased over 150 ms to avoid clicks. Positions come from the inte
 | Walk past (connect at 10 m, 30 s idle tail) | about 2 per person |
 | A month of 1 meeting a workday (22) | about 3,960 |
 
-The 30 s idle disconnect and no connect while alone are what keep this inside the plan. One meeting every workday uses about 80% of the minutes, so heavy use runs out mid-month. The server logs a token count per office so this is visible.
+The 30 s idle disconnect and no connect while alone are what keep this inside the plan. One meeting every workday uses about 80% of the minutes, so heavy use runs out mid-month. The server logs one line per token minted, with the office's code hint, so this is visible.
 
 **Downstream data is the other limit.** These are estimates, not measurements:
 - A 1080p screen share at about 1.5 Mbps to 2 viewers is about 1.35 GB an hour.
@@ -208,11 +208,11 @@ So publish screen share at 720p, 15 fps, about 1 Mbps or less, and keep bubbles 
 ## Stores and UI
 
 - `voice/voiceRoomStore.ts`: status, muted, camera on, talking ids, muted ids, share holder, theater on.
-- `voice/MicControls.tsx`: mute button, camera button, share button (in the boardroom only), status dot. Lives in the existing explore HUD (`explore/Hud.tsx`), styled with brand tokens. Kept small (the user does not want HUD clutter): one pill that expands on hover.
+- `voice/MicControls.tsx`: mute button, camera button, share button (in the boardroom only), status dot. Mounted by `OfficeScene.tsx` under the "Shared office" chip, styled with brand tokens. Kept small (the user does not want HUD clutter): one pill that expands on hover.
 - **Mute key.** `X` (task 1), through `onShortcut("KeyX")` in `explore/input.ts`. Ignored while typing in a text field or with a modifier key.
-- **Avatar marks.** `voice/TalkingRing.tsx`: a ring at the feet of a talking avatar, and a small muted mark by the name tag. Colors from `brand.ts`. Works in both themes.
-- **Camera bubble.** `voice/CameraBubble.tsx`: an `HTMLVideoElement` from the track, a `THREE.VideoTexture` on a rounded plane above the head that faces the camera. Hidden when not subscribed. Uses the same detail tier as the avatar it belongs to; far tiers show no bubble.
-- **Boardroom sign.** A small label by the door with the names inside, through `LabelLayer.tsx`.
+- **Avatar marks.** `voice/VoiceMarks.tsx`: a ring at the feet of a talking avatar, and a small muted mark in the name tag (`VoiceTagMark`). Colors from `brand.ts`. Works in both themes.
+- **Camera bubble.** In `voice/VoiceMarks.tsx`: an `HTMLVideoElement` from the track (`voice/videoTexture.ts`), a `THREE.VideoTexture` on a rounded plane above the head that faces the camera. Hidden when not subscribed, and hidden more than 28 m from the camera.
+- **Boardroom sign.** A small label beside the door with the names inside, through `LabelLayer.tsx` (`registerLabel`), in `voice/Boardroom.tsx`.
 
 ## Screen share
 
@@ -220,10 +220,11 @@ So publish screen share at 720p, 15 fps, about 1 Mbps or less, and keep bubbles 
 
 The share button's click handler:
 1. If the latest `screen { holder }` names someone else, it says who is sharing and stops.
-2. Otherwise it calls `room.localParticipant.setScreenShareEnabled(true, { resolution: 720p, frameRate: 15 })` **first, inside the click**. Awaiting the claim first loses the user gesture, and WebKit then throws `InvalidStateError`.
+2. Otherwise it calls `navigator.mediaDevices.getDisplayMedia` (1280 x 720, 15 fps) **first, inside the click**. Awaiting the claim first loses the user gesture, and WebKit then throws `InvalidStateError`.
 3. Then it sends `screen-claim`. If the claim is refused (another person claimed first), it stops the track and says who is sharing.
+4. Only a granted claim publishes: `publishTrack(track, { source: ScreenShare, simulcast: false })` at about 1 Mbps.
 
-The SDK publishes as soon as capture starts. To keep a refused share from being seen, viewers subscribe only to the current holder's `screen_share` (they do that anyway). Uses the person's one token (`SCREEN_SHARE` is in its sources). A browser guest takes the same path; the share button is hidden when `getDisplayMedia` is missing.
+A refused share is never published. Viewers also subscribe only to the current holder's `screen_share`. Uses the person's one token (`SCREEN_SHARE` is in its sources). A browser guest takes the same path; the share button is hidden when `getDisplayMedia` is missing.
 
 ### Path B: native (not needed: kept in case path A breaks)
 
@@ -237,12 +238,12 @@ In a browser guest, only path A exists. If `getDisplayMedia` is missing there, t
 
 ### Showing it
 
-- `voice/BoardroomScreen.tsx`: subscribes to the holder's `screen_share` track only while I am in the boardroom, and maps it onto the boardroom display as a `THREE.VideoTexture` (`BOARDROOM.display` in `hearing.ts`). The texture uses the display's aspect, letterboxed.
-- **Theater view.** A button on the HUD while a share is live. It locks the camera on the display (an interior camera target like `explore/interiorCamera.ts` uses) and frees it on Esc. A second button opens a full-screen DOM `<video>` over the scene.
+- `BoardroomScreen` in `voice/Boardroom.tsx`: maps the holder's `screen_share` track (subscribed by `lkSession.ts` only while I am in the boardroom) onto the boardroom display as a `THREE.VideoTexture` (`BOARDROOM.display` in `hearing.ts`). The texture uses the display's aspect, letterboxed.
+- **Theater view.** A button on the HUD while a share is live. It locks the camera on the display (`theaterCamera` in `voice/theater.ts`, asked by `Explorer` before its follow camera) and frees it on Esc. A second button opens a full-screen DOM `<video>` over the scene.
 
 ## Agent voice
 
-`voiceRoomStore` subscribes to `voiceStore` (`office/hub/voice/voiceStore.ts`). When its status leaves `off`, remember `muted`, then mute the LiveKit mic. When it returns to `off`, restore. Peers see the muted mark meanwhile. Both use the mic in the same page, so no device fight.
+`startVoiceRuntime` in `lkSession.ts` subscribes to `voiceStore` (`office/hub/voice/voiceStore.ts`) and steps `agentMuteStep` (`voice/mix.ts`). When its status is anything but `off` or `error`, remember `muted`, then mute the LiveKit mic. When it returns to `off` or `error`, restore. Peers see the muted mark meanwhile. Both use the mic in the same page, so no device fight.
 
 ## Mac app changes
 
@@ -314,9 +315,26 @@ Decisions made while building:
 | What | Tool |
 | --- | --- |
 | `hearing.ts`: range, dead band, gain curve, boardroom in and out, spaces, connect head start | vitest + fast-check |
-| Idle-disconnect timer, camera cap ordering | vitest with fake timers |
+| Idle-disconnect timer, camera cap ordering | vitest + fast-check (`linkStep` takes the time as input, no fake timers) |
 | Agent-voice mute and restore | vitest |
 | Ticket issue and redeem, expiry, single use, share lock | pool-workers |
 | `/livekit/token`: refused without a live ticket; grants, room and identity correct (decode the JWT) | pool-workers, fake keys |
 
 No test calls LiveKit.
+
+## Changed from plan (synced 2026-12-01, from code at c85d54e)
+
+- Ticket redeem: an `/internal/redeem` stub route -> `redeemTicket(ticket)`, a Durable Object RPC. `server/src/voice.ts`, `server/src/officeRoom.ts`
+- Token grants: four sources and subscribe -> also `canPublishData: false`. `server/src/voice.ts`
+- Token log: a token count per office -> one log line per token minted, with the code hint. `server/src/voice.ts`
+- Share lock: holder in memory, granted when the sender reports the boardroom -> also kept in storage, granted by floor (`BOARDROOM_SPACE`), cleared when the holder leaves that floor. `server/src/officeRoom.ts`, `web/src/shared/net/voice.ts`
+- Mic: published on connect -> published on the first unmute. `web/src/office/voice/lkSession.ts`
+- Screen share: `setScreenShareEnabled` in the click, the SDK publishing before the claim -> `getDisplayMedia` in the click, then the claim, then `publishTrack` only when granted. `web/src/office/voice/lkSession.ts`
+- HUD: `MicControls` in `explore/Hud.tsx` -> mounted by `OfficeScene.tsx` under the presence chip. `web/src/office/OfficeScene.tsx`
+- Scene files: `TalkingRing.tsx`, `CameraBubble.tsx`, `BoardroomScreen.tsx` -> `VoiceMarks.tsx` (ring, bubble, tag mark) and `Boardroom.tsx` (screen and sign). `web/src/office/voice/VoiceMarks.tsx`, `web/src/office/voice/Boardroom.tsx`
+- Camera bubble: follows the avatar's detail tier -> hidden more than 28 m from the camera. `web/src/office/voice/VoiceMarks.tsx`
+- Boardroom sign: suggested near (4.8, 2.8) -> (4.75, 1.6), y 2.3, beside the doorway. `web/src/office/voice/Boardroom.tsx`
+- Theater view: an interior camera target like `explore/interiorCamera.ts` -> `theaterCamera` in `voice/theater.ts`, asked by `Explorer`. `web/src/office/voice/theater.ts`, `web/src/office/explore/Explorer.tsx`
+- Agent voice: `voiceRoomStore` subscribes, mutes when status leaves `off` -> `startVoiceRuntime` subscribes, mutes while status is not `off` or `error`. `web/src/office/voice/lkSession.ts`, `web/src/office/voice/mix.ts`
+- Connect-timing tests: fake timers -> pure `linkStep` with the time as input. `web/src/office/voice/__tests__/hearing.test.ts`
+- Requirements 8.4 and 8.5 (native capture): marked not built; the spike chose path A. `web/src/office/voice/lkSession.ts`

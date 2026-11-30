@@ -1,0 +1,26 @@
+{
+  "name": "polly-dev-mcp",
+  "private": true,
+  "version": "0.1.0",
+  "description": "polly-dev: a dev-only MCP tool server for the coding agent (spec .kiro/specs/dev-mcp). Never shipped.",
+  "type": "module",
+  "scripts": {
+    "start": "tsx src/main.ts",
+    "scenarios": "tsx src/scenario/cli.ts",
+    "test": "vitest --run",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "1.32.2",
+    "partysocket": "1.3.0",
+    "playwright-core": "1.65.1",
+    "sharp": "0.35.6",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "26.6.11",
+    "tsx": "4.23.15",
+    "typescript": "7.0.2",
+    "vitest": "5.1.2"
+  }
+}

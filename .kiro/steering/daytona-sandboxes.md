@@ -1,5 +1,6 @@
 ---
-inclusion: manual
+inclusion: fileMatch
+fileMatchPattern: ["backend/src/polly_backend/sandboxes/**", "web/src/office/computers/**", "web/src/office/vault/**"]
 ---
 
 # Daytona sandboxes
