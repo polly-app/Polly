@@ -59,6 +59,13 @@ public enum AXSnapshotCaps {
         }
     }
 
+    /// An element's name: its title, else its description, else its placeholder. An empty one counts
+    /// as missing, so an empty title does not hide a description. Calendar's notes field, for one,
+    /// has neither title nor description, only the placeholder "Add Notes".
+    public static func label(title: String?, description: String?, placeholder: String?) -> String {
+        [title, description, placeholder].lazy.compactMap { $0 }.first { !$0.isEmpty } ?? ""
+    }
+
     /// At most `maxValueChars` characters, counted in Unicode scalars (as Python counts them).
     public static func clip(_ text: String) -> String {
         String(String.UnicodeScalarView(text.unicodeScalars.prefix(maxValueChars)))

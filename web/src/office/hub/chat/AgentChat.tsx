@@ -323,10 +323,16 @@ function BlockView({ block, live, agentId }: { block: Exclude<ChatBlock, { kind:
     return (
       <div className="ac-user">
         {block.files && <SentFiles files={block.files} fetchFile={(id) => hubStore.file(`/agents/${encodeURIComponent(agentId)}/files/${encodeURIComponent(id)}`)} />}
-        {block.said && (
+        {block.said === "voice" && (
           <span className="ac-said" title="Passed on by the voice during a call">
             <Glyph d="M9 5a3 3 0 0 1 6 0v6a3 3 0 0 1-6 0zM5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21" />
             Said
+          </span>
+        )}
+        {block.said === "companion" && (
+          <span className="ac-said" title="Handed over from Polly in the notch, with your screen">
+            <Glyph d="M3.5 6.5h17v11h-17zM9 6.5v1.6a1.5 1.5 0 0 0 1.5 1.5h3a1.5 1.5 0 0 0 1.5-1.5V6.5" />
+            From Polly
           </span>
         )}
         {block.text && <div className="ac-user-bubble">{block.text}</div>}

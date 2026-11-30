@@ -92,6 +92,14 @@ final class AXSnapshotCapsTests: XCTestCase {
         }
     }
 
+    func testLabelFallsBackPastEmptyNames() {
+        XCTAssertEqual(AXSnapshotCaps.label(title: "Save", description: "Save file", placeholder: nil), "Save")
+        XCTAssertEqual(AXSnapshotCaps.label(title: "", description: "Investor call", placeholder: nil), "Investor call")
+        // Calendar's notes field: no title, no description, only a placeholder.
+        XCTAssertEqual(AXSnapshotCaps.label(title: "", description: nil, placeholder: "Add Notes"), "Add Notes")
+        XCTAssertEqual(AXSnapshotCaps.label(title: nil, description: "", placeholder: ""), "")
+    }
+
     func testThinTree() {
         let one = AXSnapshotCaps.Element(id: "e1", role: "AXWindow", label: "A", value: "", secure: false, frame: nil, depth: 0)
         XCTAssertTrue(AXSnapshotCaps.isThin([one]))

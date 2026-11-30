@@ -10,6 +10,7 @@ import { createElement } from "react";
 import type { Feature, FeatureContext } from "../features";
 import { onExplainMessage } from "./bus";
 import { ExplainLayer } from "./ExplainLayer";
+import { NATIVE_ZOOM } from "./LessonWindow";
 import { createExplainStore, type ExplainStore } from "./store";
 
 // The overlay is never focused, so the page's clipboard API is refused there: in the app the copy
@@ -24,6 +25,10 @@ export function createExplainFeature(store: ExplainStore): Feature {
       const offBus = onExplainMessage((m) => store.handle(m));
       const offApp = ctx.subscribe((m) => {
         if (m.type === "companion.explain.esc" || m.type === "companion.stopAll" || (m.type === "companion.ptt" && m.action === "cancel")) store.close();
+        // The user starts talking: their question comes first, the narration stops where it is.
+        else if (m.type === "companion.ptt" && m.action === "down") store.pause();
+        // A pinch or scroll the app saw over the window (the web view may not have): to the drawing.
+        else if (m.type === "companion.explain.zoom" && store.get().open) dispatchEvent(new CustomEvent(NATIVE_ZOOM, { detail: { pinch: m.pinch, dy: m.dy } }));
       });
       let watching = false;
       const offStore = store.subscribe(() => {

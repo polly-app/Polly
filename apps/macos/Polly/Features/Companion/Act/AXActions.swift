@@ -14,10 +14,11 @@ enum AXActions {
         let frame: [Double]?
     }
 
-    /// The nodes of the front app's focused window in `snapshot`'s order.
+    /// The nodes of the work app's window (`WorkApp`) in `snapshot`'s order.
     static func numbered(pid: pid_t) -> [AXUIElement] {
         let app = AXUIElementCreateApplication(pid)
-        guard let window = AXSnapshot.element(app, kAXFocusedWindowAttribute) else { return [] }
+        // The same window `snapshot` read, so the ids line up.
+        guard let window = WorkApp.window(of: app) else { return [] }
         AXUIElementSetMessagingTimeout(window, 0.1)
         var nodes: [AXUIElement] = []
         let clock = ContinuousClock()
@@ -69,19 +70,50 @@ enum AXActions {
 
     /// Puts text at the caret: focus the field, then set its selected text (which inserts), and
     /// paste when the field does not take that. Never called for a secure field.
+    ///
+    /// A table is typed into, not pasted into (see below). Only what the app says can be set is set. Setting the selected text of Numbers' table (which
+    /// it does not allow) raised an exception inside the accessibility client and crashed Polly.
+    /// Some fields say yes and do nothing: Mail's reply box (a web area) accepts the selected text
+    /// and stays empty. So a web area is always pasted into, and any other field must show the text
+    /// in its value afterwards, or it is pasted into too.
     static func insert(_ text: String, into found: Found) async -> Bool {
         guard !found.secure else { return false }
-        AXUIElementSetAttributeValue(found.node, kAXFocusedAttribute as CFString, kCFBooleanTrue)
-        if AXUIElementSetAttributeValue(found.node, kAXSelectedTextAttribute as CFString, text as CFString) == .success {
+        let role = AXSnapshot.string(found.node, kAXRoleAttribute) ?? ""
+        // A table (Numbers): typing goes into the selected cell, where "=" opens the formula editor
+        // and the user presses Return to keep it. Its focus is left alone: focusing the table selects
+        // it as an object and drops the cell, and a paste then lands as a text box on the canvas.
+        if role == "AXTable" {
+            // The press on Polly's card or its Allow card has just ended: let the app settle so the
+            // first key (the "=" that opens the formula editor) reaches the cell.
+            try? await Task.sleep(for: .milliseconds(300))
+            await EventSynth.type(text)
             return true
+        }
+        if canSet(found.node, kAXFocusedAttribute) {
+            AXUIElementSetAttributeValue(found.node, kAXFocusedAttribute as CFString, kCFBooleanTrue)
+        }
+        if role != "AXWebArea", canSet(found.node, kAXSelectedTextAttribute) {
+            let before = AXSnapshot.string(found.node, kAXValueAttribute)
+            if AXUIElementSetAttributeValue(found.node, kAXSelectedTextAttribute as CFString, text as CFString) == .success {
+                try? await Task.sleep(for: .milliseconds(80))
+                let after = AXSnapshot.string(found.node, kAXValueAttribute)
+                // A field whose value cannot be read is trusted; one that can must show a change.
+                if before == nil && after == nil || after != before { return true }
+            }
         }
         await EventSynth.paste(text)
         return true
     }
 
+    static func canSet(_ node: AXUIElement, _ attribute: String) -> Bool {
+        var settable: DarwinBoolean = false
+        return AXUIElementIsAttributeSettable(node, attribute as CFString, &settable) == .success && settable.boolValue
+    }
+
     static func select(_ found: Found, start: Int, length: Int) -> Bool {
         var range = CFRange(location: start, length: length)
         guard let value = AXValueCreate(.cfRange, &range) else { return false }
+        guard canSet(found.node, kAXSelectedTextRangeAttribute) else { return false }
         return AXUIElementSetAttributeValue(found.node, kAXSelectedTextRangeAttribute as CFString, value) == .success
     }
 

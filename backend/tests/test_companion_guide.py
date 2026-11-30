@@ -82,7 +82,8 @@ def test_ids_must_be_in_the_last_look() -> None:
 def test_extra_keys_never_pass_through() -> None:
     out = guide.clean(one([shape(onclick="alert(1)", html="<b>", __proto__=1)], run="x"))
     assert set(out["steps"][0]["shapes"][0]) == {"kind", "at"}
-    assert set(out) == {"steps", "mode", "dropped"}
+    # `targets` is the guide's own (what each element id is, from the last look), never the model's.
+    assert set(out) == {"steps", "mode", "dropped", "targets"} and out["targets"] == {}
 
 
 # --- The tool ---------------------------------------------------------------------------------

@@ -65,6 +65,9 @@ const Icon = ({ d }: { d: string }) => (
   </svg>
 );
 
+/** The app's copy of a pinch or scroll over the window (register.ts), for the drawing. */
+export const NATIVE_ZOOM = "polly-lesson-zoom";
+
 export function LessonWindow({ store, copy }: { store: ExplainStore; copy(text: string): void }): ReactNode {
   const view = useSyncExternalStore(store.subscribe, store.get, store.get);
   const frame = useRef<HTMLIFrameElement>(null);
@@ -90,11 +93,23 @@ export function LessonWindow({ store, copy }: { store: ExplainStore; copy(text: 
           ms: typeof m.ms === "number" ? m.ms : null,
         } satisfies FrameReport);
       } else if (m.type === "steps" && typeof m.max === "number") store.frameSteps(m.max);
-      else if (m.type === "interact") store.takeOver();
+      // Turning, zooming or sliding in the drawing never touches Polly's voice.
     };
     addEventListener("message", on);
     return () => removeEventListener("message", on);
   }, [store]);
+
+  // The app's pinches and scrolls go to the drawing (it drops them when it had them itself).
+  useEffect(() => {
+    const on = (e: Event) => {
+      const d = (e as CustomEvent<{ pinch?: unknown; dy?: unknown }>).detail ?? {};
+      const pinch = typeof d.pinch === "number" && Number.isFinite(d.pinch) ? d.pinch : undefined;
+      const dy = typeof d.dy === "number" && Number.isFinite(d.dy) ? d.dy : undefined;
+      if (pinch !== undefined || dy !== undefined) frame.current?.contentWindow?.postMessage({ type: "nativeZoom", pinch, dy }, "*");
+    };
+    addEventListener(NATIVE_ZOOM, on);
+    return () => removeEventListener(NATIVE_ZOOM, on);
+  }, []);
 
   // The step the window shows goes to the frame.
   useEffect(() => {
@@ -102,7 +117,6 @@ export function LessonWindow({ store, copy }: { store: ExplainStore; copy(text: 
   }, [view.step, view.status, view.id]);
 
   const zoom = (dir: number) => {
-    store.takeOver();
     frame.current?.contentWindow?.postMessage({ type: "zoom", dir }, "*");
   };
 
@@ -140,6 +154,17 @@ export function LessonWindow({ store, copy }: { store: ExplainStore; copy(text: 
         <PixelCanvas className="cp-ls-mascot" w={MASCOT.w} h={MASCOT.h} cell={1} running={view.status === "building" || view.status === "drawing"} tag={view.status} draw={(p, t) => drawMascot(p, view.status === "building" || view.status === "drawing" ? "thinking" : "idle", t)} />
         <h2>{view.title || "Lesson"}</h2>
         {lesson && max > 1 && <span className="cp-ls-chip">Step {Math.min(view.step, max)} of {max}</span>}
+        <button
+          type="button"
+          tabIndex={-1}
+          className={view.voice ? "cp-ls-icon is-on" : "cp-ls-icon"}
+          aria-pressed={view.voice}
+          aria-label={view.voice ? "Mute Polly's explanation" : "Let Polly explain aloud"}
+          title={view.voice ? "Mute Polly" : "Unmute Polly"}
+          onClick={() => store.setVoice(!view.voice)}
+        >
+          <Icon d={view.voice ? "M2 5.2h2.2L7.4 2.5v9L4.2 8.8H2zM9.6 4.6a3.2 3.2 0 0 1 0 4.8M11.2 3a5.4 5.4 0 0 1 0 8" : "M2 5.2h2.2L7.4 2.5v9L4.2 8.8H2zM9.6 5.2l3 3.6M12.6 5.2l-3 3.6"} />
+        </button>
         <button type="button" tabIndex={-1} className="cp-ls-icon" aria-label={view.full ? "Exit full screen" : "Full screen"} title={view.full ? "Exit full screen" : "Full screen"} onClick={() => store.setFull(!view.full)}>
           <Icon d={view.full ? "M5 1.5v3.5H1.5M9 1.5v3.5h3.5M5 12.5V9H1.5M9 12.5V9h3.5" : "M1.5 5V1.5H5M9 1.5h3.5V5M1.5 9v3.5H5M12.5 9v3.5H9"} />
         </button>
@@ -152,6 +177,7 @@ export function LessonWindow({ store, copy }: { store: ExplainStore; copy(text: 
         <div className="cp-ls-stage">
           {lesson && <iframe key={view.id} ref={frame} className="cp-ls-frame" title={lesson.title} sandbox={LESSON_SANDBOX} srcDoc={doc} referrerPolicy="no-referrer" tabIndex={-1} />}
           {(view.status === "building" || view.status === "drawing") && <Loader text={view.status === "building" ? "Polly is drawing the lesson" : "Checking the drawing"} />}
+          {view.status === "failed" && !lesson && <div className="cp-ls-loading cp-ls-failed">{view.note || "Polly couldn't draw this one."}</div>}
           {lesson && view.status !== "building" && (
             <div className="cp-ls-zoom">
               <button type="button" tabIndex={-1} aria-label="Zoom in" title="Zoom in" onClick={() => zoom(1)}>

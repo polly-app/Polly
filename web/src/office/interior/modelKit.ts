@@ -10,7 +10,10 @@ import { type ArtName, LANDSCAPE_PHOTOS, PORTRAIT_PHOTOS } from "./artPhotos";
 import { lookKey } from "./building";
 import { Box3, BufferGeometry, Color, Float32BufferAttribute, Matrix4, type Material, type Mesh, type MeshPhysicalMaterial, type MeshStandardMaterial, type Object3D, type Texture, Vector3 } from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
+import { clearHeight } from "./dimensions";
 import { DARTBOARD, FURNITURE_SIZE } from "./furniture";
+import { PLANT_POT } from "./gameRoomKit";
+import { AMENITY_LEVEL } from "./specialFloors";
 import { interiorTexture } from "./interiorTextures";
 import { MONITOR_BASE_Y } from "./furnitureKit";
 import { paletteFor } from "./palette";
@@ -51,6 +54,18 @@ export type ModelSpec = {
 };
 
 const Q = Math.PI / 2;
+/** The dart cabinet's board centre above its base (scripts/agents/game_room_v3_anchors.json). */
+const DART_CABINET_BOARD_Y = 0.3011;
+/** The Game Room's ceiling, where its lights hang from. */
+const GAME_CEILING = clearHeight(AMENITY_LEVEL);
+/** A light's bulb or lamp glass glows warm (its name says so); the rest stays as the file has it. */
+const LIGHT_PART = /bulb|lampochka|ampoule|glass_lamp|shade/i;
+function bulbGlow(name: string, m: MeshStandardMaterial): void {
+  if (!LIGHT_PART.test(name)) return;
+  m.emissive.setRGB(1.0, 0.78, 0.5);
+  m.emissiveIntensity = 1.4;
+  m.toneMapped = false;
+}
 /** The star's light rays: the oak veneer bleached (its grain kept, its colour lifted). */
 const BLEACHED = new Color(1.62, 1.55, 1.45);
 /** The place panels: frosted glass set in the oak (the partitions' glass tint, a little wood through it), glossy and a shade deeper than the top. */
@@ -141,10 +156,64 @@ export const MODEL_SPECS: Partial<Record<FurnitureType, ModelSpec>> = {
     fit: "width",
     size: { w: 2 * DARTBOARD.radius },
     mount: "wall",
-    keepKit: true,
+    // The cabinet (dartCabinet) is its surround now.
     copies: [{ x: 0, z: -FURNITURE_SIZE.dartboard.d / 2 + DARTBOARD.surroundDepth, y: DARTBOARD.bullY - DARTBOARD.radius }],
   },
   ballReturn: { file: "ball_return", fit: "box" },
+  // The Game Room v3 (docs/plans/game-room-v3.md, scripts/agents/convert_game_room_v3.py): each
+  // file is at its real size, front toward +z, standing on y = 0 (a wall piece's back on z = 0, a
+  // hanging light hung from y = 0); the footprints in FURNITURE_SIZE are their sizes. The long
+  // tables are turned a quarter so they run along z as the footprints do.
+  arcade: { file: "arcade_cabinet", fit: "box", adjust: (name, m) => name === "ArcadeScreen" && m.color.setRGB(0, 0, 0) },
+  // The table's one material is glass in the file (blended, with transmission): it is solid wood and felt.
+  poolTable: { file: "pool_table", fit: "box", yaw: Q, adjust: (name, m) => void (name === "pool_table_mat" && Object.assign(m, { transparent: false, opacity: 1, depthWrite: true, alphaTest: 0, transmission: 0 })) },
+  pingPong: { file: "table_tennis", fit: "box", yaw: Q },
+  foosball: { file: "foosball_table", fit: "box", yaw: Q },
+  airHockey: { file: "air_hockey", fit: "box", yaw: Q },
+  // The stool's mustard seat taken to a deep cognac leather, the bar's colour.
+  barStool: { file: "bar_stool", fit: "box", adjust: (name, m) => name === "Sedalo_LP" && m.color.setRGB(0.5, 0.27, 0.17) },
+  jukebox: { file: "jukebox", fit: "box" },
+  pinball: { file: "pinball", fit: "box" },
+  clawMachine: { file: "claw_machine", fit: "box" },
+  // Hung so its board's hole is on the bull (the converter measured the hole's centre, 0.30 m up).
+  dartCabinet: { file: "dart_cabinet", fit: "box", mount: "wall", y: DARTBOARD.bullY - DART_CABINET_BOARD_Y },
+  barCounter: { file: "bar_counter", fit: "box" },
+  backBar: { file: "back_bar", fit: "box" },
+  // The bean bags' red plaid taken to a deep navy.
+  beanBag: { file: "bean_bag", fit: "box", adjust: (_name, m) => void m.color.setRGB(0.16, 0.2, 0.42) },
+  // The white sectional in a charcoal fabric, so it sits in the dark room.
+  sectionalSofa: { file: "sofa_sectional", fit: "box", adjust: (_name, m) => void m.color.setRGB(0.075, 0.07, 0.068) },
+  // Hung from the ceiling: the bulbs glow warm.
+  poolLight: { file: "pool_light", fit: "box", y: GAME_CEILING - FURNITURE_SIZE.poolLight.h, adjust: bulbGlow },
+  pendantLight: { file: "pendant_edison", fit: "box", y: GAME_CEILING - FURNITURE_SIZE.pendantLight.h, adjust: bulbGlow },
+  trackSpot: { file: "track_spot", fit: "box", y: GAME_CEILING - FURNITURE_SIZE.trackSpot.h, adjust: bulbGlow },
+  // Small pieces stand on others: the trophies on the library's low bookcase, the globe and the
+  // banker's lamp on the side tables, the decanter on the bar.
+  trophy: { file: "trophy", fit: "box", y: FURNITURE_SIZE.bookcaseSmall.h },
+  globe: { file: "globe", fit: "box", y: FURNITURE_SIZE.antiqueSideTable.h },
+  bankersLamp: { file: "bankers_lamp", fit: "box", y: FURNITURE_SIZE.antiqueSideTable.h, adjust: bulbGlow },
+  decanter: { file: "decanter", fit: "box", y: FURNITURE_SIZE.barCounter.h },
+  shoeRack: { file: "shoe_rack", fit: "box" },
+  sportsBag: { file: "sports_bag", fit: "box" },
+  // Plants stand in the kit's glazed pot.
+  plantBanana: { file: "plant_banana", fit: "height", y: PLANT_POT.h - 0.04, keepKit: true },
+  plantPalm: { file: "plant_palm", fit: "height", y: PLANT_POT.h - 0.04, keepKit: true },
+  plantMonstera: { file: "plant_monstera", fit: "height", y: PLANT_POT.h - 0.04, keepKit: true },
+  plantFern: { file: "plant_fern", fit: "height", y: PLANT_POT.h - 0.04, keepKit: true },
+  chesterfield: { file: "chesterfield", fit: "box" },
+  bookcaseTall: { file: "bookcase_tall", fit: "box" },
+  bookcaseSmall: { file: "bookcase_small", fit: "box" },
+  brassFloorLamp: { file: "floor_lamp_brass", fit: "box", adjust: bulbGlow },
+  antiqueSideTable: { file: "side_table_antique", fit: "box" },
+  dinerBooth: { file: "diner_booth", fit: "box" },
+  drawingTable: { file: "drawing_table", fit: "box", adjust: bulbGlow },
+  chalkboard: { file: "chalkboard", fit: "box" },
+  cornerBooth: { file: "corner_booth", fit: "box" },
+  easel: { file: "easel", fit: "box" },
+  accentChair: { file: "accent_chair", fit: "box" },
+  pouf: { file: "pouf", fit: "box" },
+  // On the drawing corner's coffee table.
+  paintBrushes: { file: "paint_brushes", fit: "box", y: FURNITURE_SIZE.coffeeTable.h },
   planter: {
     file: "plant_calathea",
     fit: "height",

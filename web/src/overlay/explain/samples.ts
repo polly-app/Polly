@@ -126,6 +126,6 @@ export function playSample(store: ExplainStore, name: string, opts: { full?: boo
     store.handle({ type: "companion.explain.show", id: "sample", lesson });
     if (opts.full) store.setFull(true);
     if (opts.step) setTimeout(() => store.goStep(opts.step!), 1500);
-    if (opts.speak) setTimeout(() => store.handle({ type: "companion.explain.speak", id: "sample", lead: 0 }), 1500);
+    if (opts.speak) setTimeout(() => store.handle({ type: "companion.explain.speak", id: "sample", lead: "" }), 1500);
   }, 900);
 }

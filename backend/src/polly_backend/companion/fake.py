@@ -74,7 +74,19 @@ class ScriptedLive:
         self.log.append(("response", name, scheduling))
         self.responses.append((call_id, name, response, scheduling))
         if future := self._pending.get(call_id):
-            future.set_result(response)
+            future.set_result({**response, "_silent": True} if scheduling == "SILENT" else response)
+
+    async def send_news(self, text: str) -> None:
+        """A turn from the app (the lesson's narration): the scripted voice reads the line out."""
+        self.log.append(("news", text))
+        line = text.rsplit("\n", 1)[-1]
+        task = asyncio.create_task(self._read(line))
+        self._tasks.add(task)
+        task.add_done_callback(self._tasks.discard)
+
+    async def _read(self, line: str) -> None:
+        await self._say(line)
+        await self._events.put({"turn_complete": True})
 
     async def events(self) -> AsyncIterator[dict]:
         while True:
@@ -109,6 +121,8 @@ class ScriptedLive:
 
     async def _after(self, future: asyncio.Future[dict]) -> None:
         response = await future
+        if response.get("_silent"):
+            return
         line = str(response.get("reply") or response.get("error") or "Done.")
         await self._say(line.split(". ")[0][:140])
         await self._events.put({"turn_complete": True})

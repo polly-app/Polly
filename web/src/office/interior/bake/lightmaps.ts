@@ -18,6 +18,7 @@ import { floorMaterial, patchMaterial } from "../floorTextures";
 import { baseFinish, PATCH_FINISHES } from "../floorZones";
 import { themedMaterial } from "../sharedGfx";
 import { shellMaterial } from "../shellMaterials";
+import { AMENITY_LEVEL } from "../specialFloors";
 import { onInteriorEnvMap } from "../surfaces";
 import { BAKE_TYPES, type BakedShell, type BakeType, bakedShell, bakeTypeFor, type PartId } from "./bakeScene";
 import manifestJson from "./manifest.json";
@@ -134,7 +135,8 @@ export function shellPartMaterial(id: PartId, level: number): Material {
       return floorMaterial(baseFinish(level));
     case "ceiling":
     case "soffit":
-      return shellMaterial(id);
+      // The Game Room's ceiling and soffit are charcoal: the room reads as evening, lit in pools.
+      return shellMaterial(level === AMENITY_LEVEL ? (id === "ceiling" ? "ceilingDark" : "soffitDark") : id);
     case "columns":
       return shellMaterial("column");
     case "core":

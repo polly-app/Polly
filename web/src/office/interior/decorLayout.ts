@@ -35,9 +35,7 @@ const PENDANTS: Partial<Record<FurnitureType, [number, number][]>> = {
   receptionDesk: [[-0.8, 0], [0.8, 0]],
   // Over the main run of the L-desk.
   executiveDesk: [[-0.7, 0.62], [0.7, 0.62]],
-  // Three over the pool table's length, one over each chess board.
-  poolTable: [[0, -0.85], [0, 0], [0, 0.85]],
-  chessTable: [[0, 0]],
+  // The Game Room's tables (pool, chess) hang their own lamps: furniture pieces, in its light bake.
 };
 
 const COS = [1, 0, -1, 0] as const;

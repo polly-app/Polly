@@ -58,7 +58,7 @@ enum GenericReader {
 
     static func facts(for spec: AdapterSpec, appElement: AXUIElement, window: AXUIElement?, title: String) -> [String: String] {
         var out: [String: String] = [:]
-        let selection = AXSnapshot.selection(app: appElement)
+        let selection = AXSnapshot.selection(app: appElement, limit: valueCap)
         let tree = window.map { AXSnapshot.read(window: $0) }
         let elements = tree?.elements ?? []
         for name in spec.reads {
@@ -91,11 +91,20 @@ enum GenericReader {
         let value = secure ? "" : (AXSnapshot.string(focused, kAXValueAttribute) ?? "")
         return [
             "role": AXSnapshot.string(focused, kAXRoleAttribute) ?? "",
-            "label": AXSnapshot.string(focused, kAXTitleAttribute) ?? AXSnapshot.string(focused, kAXDescriptionAttribute) ?? "",
+            // A table's label carries the selected cell, so Apply refuses once another cell is picked.
+            "label": [AXSnapshot.label(focused), SheetsReader.address(focused: focused)].compactMap { $0 }.joined(separator: " "),
             "vh": hash(value),
             "empty": value.isEmpty,
+            // Takes text: a reply box can be set, a message being read cannot. A table takes what
+            // is typed into its selected cell.
+            "editable": settable(focused) || SheetsReader.address(focused: focused) != nil,
             "secure": secure,
         ]
+    }
+
+    private static func settable(_ element: AXUIElement) -> Bool {
+        var settable: DarwinBoolean = false
+        return AXUIElementIsAttributeSettable(element, kAXValueAttribute as CFString, &settable) == .success && settable.boolValue
     }
 
     /// SHA-256 as lower-case hex, 12 characters: the same shape `field_sig` expects (it only compares).

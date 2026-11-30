@@ -202,3 +202,55 @@ export function paintSign(ctx: CanvasRenderingContext2D, w: number, h: number): 
   ctx.stroke();
   ctx.shadowBlur = 0;
 }
+
+/** A lit neon word on a dark backer (the darts bay's DARTS): halo, tube and white-hot core. */
+export function paintNeonWord(ctx: CanvasRenderingContext2D, w: number, h: number, word: string, tube: string = PURPLE): void {
+  clear(ctx, w, h, "#0c0a14");
+  const size = h * 0.62;
+  const draw = (c: string, lw: number, blur: number) => {
+    ctx.shadowColor = c;
+    ctx.shadowBlur = blur;
+    ctx.strokeStyle = c;
+    ctx.lineWidth = lw;
+    ctx.lineJoin = "round";
+    ctx.font = font(800, size);
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.strokeText(word, w / 2, h * 0.54);
+  };
+  draw(tube, h * 0.06, h * 0.3);
+  draw("#c9b8ff", h * 0.026, h * 0.1);
+  draw("#ffffff", h * 0.008, 0);
+  ctx.shadowBlur = 0;
+}
+
+/**
+ * A framed poster of one of the arcade games (the retro corner's wall, the pinball backboxes): a
+ * black frame, a white mat, the game's own picture and its name under it.
+ */
+export function paintPoster(ctx: CanvasRenderingContext2D, w: number, h: number, i: number): void {
+  clear(ctx, w, h, "#121116");
+  const frame = Math.round(Math.min(w, h) * 0.035);
+  const mat = Math.round(Math.min(w, h) * 0.05);
+  ctx.fillStyle = "#f3f1ec";
+  ctx.fillRect(frame, frame, w - 2 * frame, h - 2 * frame);
+  const x0 = frame + mat;
+  const y0 = frame + mat;
+  const iw = w - 2 * (frame + mat);
+  const ih = h - 2 * (frame + mat);
+  const titleH = Math.round(ih * 0.2);
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(x0, y0, iw, ih - titleH);
+  ctx.clip();
+  ctx.translate(x0, y0);
+  paintArcade(ctx, iw, ih - titleH, i);
+  ctx.restore();
+  ctx.fillStyle = "#0c0a14";
+  ctx.fillRect(x0, y0 + ih - titleH, iw, titleH);
+  ctx.fillStyle = "#ffffff";
+  ctx.font = font(800, titleH * 0.42);
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillText(ARCADE_GAMES[((i % ARCADE_GAMES.length) + ARCADE_GAMES.length) % ARCADE_GAMES.length].toUpperCase(), x0 + iw / 2, y0 + ih - titleH / 2);
+}

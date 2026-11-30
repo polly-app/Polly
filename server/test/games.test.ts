@@ -363,6 +363,36 @@ describe("phone pad", () => {
     expect((await stale.next("pad-bye")).why).toBe("expired");
   });
 
+  it("a guesser's phone sees the drawing: live strokes, and the page so far when it pairs mid-round", { timeout: 15_000 }, async () => {
+    const code = await makeOffice();
+    const ps = [await join(code, "Ada"), await join(code, "Bo")];
+    ps.forEach((p, i) => toCorner(p, i - 0.5));
+    await viewOf(ps[0], "draw", (v) => v.seats.length === 2, 5000);
+    ps[0].s.send({ t: "g-start", st: "draw" });
+    await sleep(300);
+    const drawer = await inHost(code, (g) => (g.station("draw").state as { drawer: string }).drawer);
+    const d = ps.find((p) => p.id === drawer)!;
+    const guesser = ps.find((p) => p !== d)!;
+    await viewOf(d, "draw", (x) => !!(x.game as { choices: string[] | null } | null)?.choices);
+    d.s.send({ t: "g-act", st: "draw", a: { k: "pick", i: 0 } });
+    await viewOf(d, "draw", (x) => (x.game as { phase: string } | null)?.phase === "drawing");
+    d.s.send({ t: "g-act", st: "draw", a: { k: "strokes", s: [{ c: 1, w: 0, p: [10, 10, 20, 20] }] } });
+    await guesser.s.next("g-event", 3000, (m) => (m.ev as { k: string }).k === "strokes");
+    // The guesser pairs a phone now: it gets the page so far, then the next strokes live.
+    guesser.s.send({ t: "g-pad-code" });
+    const m = await guesser.s.next("g-pad-code");
+    const pad = await sock(`/parties/office/${code}`);
+    pad.send({ t: "pad-hello", secret: (m.code as string).split(".")[1] });
+    await pad.next("pad-ok");
+    const all = await pad.next("pad-strokes");
+    expect(all.s).toEqual([{ c: 1, w: 0, p: [10, 10, 20, 20] }]);
+    d.s.send({ t: "g-act", st: "draw", a: { k: "strokes", s: [{ c: 2, w: 1, p: [30, 30, 40, 40] }] } });
+    const live = await pad.next("pad-event", 3000, (x) => (x.ev as { k: string }).k === "strokes");
+    expect(live.ev).toMatchObject({ k: "strokes", s: [{ c: 2, w: 1, p: [30, 30, 40, 40] }] });
+    d.s.send({ t: "g-act", st: "draw", a: { k: "clear" } });
+    expect((await pad.next("pad-event", 3000, (x) => (x.ev as { k: string }).k === "clear")).st).toBe("draw");
+  });
+
   it("codes expire after 2 minutes; unknown codes are expired", async () => {
     const { code, secret } = await pairing();
     await runInDurableObject(stubOf(code), async (_room: OfficeRoom, state) => {

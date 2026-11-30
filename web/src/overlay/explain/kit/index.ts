@@ -6,7 +6,7 @@
 // The frame has no network (its policy blocks every fetch) and an opaque origin: it cannot reach
 // Polly's page, the bridge or the backend. It only posts messages to the window, which checks them.
 
-import { Core, errorText, post, stepOf, type Mode } from "./core";
+import { Core, errorText, loopGuard, loopsFrom, post, stepOf, type Mode } from "./core";
 import { colour, PAPER } from "./palette";
 import { Plot } from "./plot";
 import { Stage3D, THREE } from "./three3d";
@@ -14,6 +14,7 @@ import STYLE from "./style";
 
 declare global {
   interface Window {
+    __lp?: () => void;
     __lesson?: { mode?: Mode; id?: string };
     __runLesson?: (fn: (three: typeof THREE, kit: unknown) => unknown) => void;
     THREE?: typeof THREE;
@@ -85,6 +86,13 @@ const kit = {
   color: colour,
   add: (o: THREE.Object3D, opts?: Opts) => need3d("add").add(o, opts),
   mat: (c?: unknown, opts?: Opts) => need3d("mat").mat(c, opts),
+  roundedBox: (w?: number, h?: number, d?: number, r?: number) => need3d("roundedBox").roundedBox(w, h, d, r),
+  lathe: (profile: number[][], segments?: number) => need3d("lathe").lathe(profile, segments),
+  extrude: (outline: number[][], depth?: number, opts?: Opts) => need3d("extrude").extrude(outline, depth, opts),
+  surface: (f: (u: number, v: number) => number[], segments?: number) => need3d("surface").surface(f, segments),
+  around: (o: THREE.Object3D, count: number, opts?: Opts) => need3d("around").around(o, count, opts),
+  row: (o: THREE.Object3D, count: number, offset?: number[]) => need3d("row").row(o, count, offset),
+  cutaway: (o: THREE.Object3D, opts?: Opts) => need3d("cutaway").cutaway(o, opts),
   label(target: unknown, text: string, opts: Opts = {}) {
     // A 2D point goes on the plane when there is no 3D pane (or the plane is all there is).
     if (Array.isArray(target) && target.length === 2 && (!stage3d || opts.plot === true)) {
@@ -126,7 +134,6 @@ const kit = {
     show();
     input.addEventListener("input", () => {
       show();
-      post({ type: "interact" });
       if (typeof o.onChange === "function") core.safely(() => (o.onChange as (v: number) => void)(Number(input.value)));
     });
     box.append(name, input, out);
@@ -146,7 +153,6 @@ const kit = {
     btn.addEventListener("click", () => {
       on = !on;
       draw();
-      post({ type: "interact" });
       if (typeof o.onChange === "function") core.safely(() => (o.onChange as (v: boolean) => void)(on));
     });
     core.controlsBar.append(btn);
@@ -157,6 +163,7 @@ const kit = {
 
 window.THREE = THREE;
 window.kit = kit;
+window.__lp = loopGuard;
 
 
 async function snapshot(): Promise<string | null> {
@@ -201,6 +208,7 @@ async function finish(): Promise<void> {
   plot?.resize();
   core.tick();
   warnings.push(...core.labelWarnings());
+  if (core.firstError) warnings.unshift(`Code in kit.onFrame, kit.onStep or a control failed and was stopped: ${core.firstError}`);
   const picture = await snapshot();
   report(true, "", warnings, picture);
   core.setStep(wanted, false);
@@ -210,12 +218,20 @@ async function finish(): Promise<void> {
 window.__runLesson = (fn) => {
   core.run();
   Promise.resolve()
-    .then(() => fn(THREE, kit))
+    .then(() => {
+      loopsFrom();
+      return fn(THREE, kit);
+    })
     .then(finish, (e) => {
       ready = true;
       report(false, errorText(e));
     });
 };
+
+// When the page itself got a pinch or a scroll last: the app's copy of it is then ignored.
+const LOCAL_WINS_MS = 400;
+let lastLocalZoom = -Infinity;
+for (const type of ["wheel", "gesturestart", "gesturechange"]) addEventListener(type, () => (lastLocalZoom = performance.now()), { capture: true, passive: true });
 
 addEventListener("message", (e) => {
   if (e.source !== parent) return;
@@ -223,6 +239,15 @@ addEventListener("message", (e) => {
   if (m?.type === "step") {
     wanted = stepOf({ step: m.n });
     if (reported) core.setStep(wanted, true);
+  } else if (m?.type === "nativeZoom") {
+    // The app's copy of a pinch or scroll: only when this page did not get it itself.
+    if (performance.now() - lastLocalZoom < LOCAL_WINS_MS) return;
+    const n = m as { pinch?: unknown; dy?: unknown };
+    // NSEvent: a pinch's magnification (+ in); a scroll's dy is the opposite sign of the DOM's deltaY.
+    const factor = typeof n.pinch === "number" ? 1 / Math.max(0.2, 1 + n.pinch) : typeof n.dy === "number" ? Math.exp(-n.dy * 0.0025) : 1;
+    if (factor === 1) return;
+    if (stage3d) stage3d.dollyBy(factor);
+    plot?.zoomBy(factor);
   } else if (m?.type === "zoom") {
     const dir = Number(m.dir) || 0;
     stage3d?.zoom(dir);

@@ -29,6 +29,8 @@ KIT = """The drawing's code is JavaScript run in a sandboxed page (no network, n
 globals: THREE (three.js r187) and kit. It runs once; top-level await is fine. Build the picture for
 every step up front and give each part the step it appears in: the kit shows step 1, then reveals
 the rest as Polly speaks.
+Put braces on every loop. A loop that runs longer than 2.5 seconds in one go is stopped with an
+error: do heavy work in small pieces, or over frames in kit.onFrame.
 
 Colours: "purple" "blue" "sky" "teal" "green" "lime" "yellow" "orange" "red" "pink" "ink" "grey"
 "white", or any CSS colour. The page is light (paper white), so use strong colours on it.
@@ -36,7 +38,17 @@ Colours: "purple" "blue" "sky" "teal" "green" "lime" "yellow" "orange" "red" "pi
 3D (mode "3d", or the left half of "3d+2d"). Y is up; build around the origin, 4 to 10 units across
 (the camera fits itself to what you add).
 - kit.add(object3d, {step=1, outline=true}) -> object. Appears at its step and stays.
-- kit.mat(colour, {opacity, emissive, metalness, roughness, wireframe}) -> MeshStandardMaterial.
+- kit.mat(colour, {finish, opacity, emissive, metalness, roughness, wireframe}) -> a material.
+  finish: "metal" "brushed" "plastic" "rubber" "matte" "ceramic" "glass" (see-through, for casings
+  over the parts inside) "glow" (lit from within: sparks, signals, hot gas).
+- Building blocks for detailed shapes (each returns a geometry or a Group; add it with kit.add):
+  kit.roundedBox(w, h, d, radius); kit.lathe([[radius, height], ...]) for anything turned (pistons,
+  cylinders with grooves, bottles, nozzles, lenses); kit.extrude([[x, y], ...], depth, {bevel,
+  holes}) for anything cut from a profile (gears with teeth, brackets, a wing section, a connecting
+  rod); kit.surface((u, v) => [x, y, z]) for curved sheets and fields; kit.around(object, count,
+  {radius, axis}) for copies around a circle (bolts, blades, fins, teeth); kit.row(object, count,
+  [dx, dy, dz]) for copies in a line (cells, layers, cylinders); kit.cutaway(object, {axis, at,
+  keep, step}) opens a part along a plane from that step on, to show what is inside.
 - kit.label(target, text, {step, color}) -> label. target: an Object3D or [x,y,z]. A chip with a
   leader line; the kit places labels so they never overlap. Short plain text with Unicode (ρ, ∇·u, x²).
 - kit.arrow(from, to, {color, step, label, width}) -> Group. from, to: [x,y,z].
@@ -51,6 +63,7 @@ Colours: "purple" "blue" "sky" "teal" "green" "lime" "yellow" "orange" "red" "pi
 - kit.onStep(n => ...): when the step changes; kit.step is the step shown now.
 - kit.slider({label, min, max, value, step, onChange}); kit.toggle({label, value, onChange}).
 - Many repeated parts (neurons, particles, grid cells): use THREE.InstancedMesh.
+- Shadows and soft studio light are on: parts sit on a soft floor shadow by themselves.
 
 2D (mode "2d", or the right half of "3d+2d"):
 - const p = kit.plot({x: [min, max], y: [min, max], equal, grid=true, xLabel, yLabel, title})
@@ -104,6 +117,7 @@ async def begin(args: dict) -> dict:
     title = lesson._text(args.get("title"), 80) or "Lesson"
     if await _push({"type": "companion.explain.start", "id": "pending", "title": title}) == 0:
         return {"status": "failed", "error": NO_PAGE}
+    lesson.lessons.begun_run = _run_no()
     return {"status": "ok", "note": "The window is open with the title. Now build the lesson and call show_lesson."}
 
 
@@ -126,11 +140,13 @@ async def show(args: dict) -> dict:
             report = await waiting
     except TimeoutError:
         lesson.lessons.forget(lesson_id)
+        lesson.lessons.last_ok = True
         return {
             "status": "shown",
             "steps": len(data["steps"]),
             "note": "The page did not say how the drawing went. Finish with a one-line spoken lead-in.",
         }
+    lesson.lessons.last_ok = report["ok"]
     out: dict[str, Any] = {"status": "shown" if report["ok"] else "error", "steps": len(data["steps"])}
     if report["error"]:
         out["error"] = report["error"]
@@ -160,10 +176,10 @@ _STEP = {
     "properties": {
         "title": {"type": "string", "description": "A few words."},
         "say": {"type": "string", "description": "One or two spoken sentences: what Polly says while this step shows."},
-        "math": {"type": "array", "items": {"type": "string"}, "description": "LaTeX, shown typeset beside the drawing (up to 4)."},
+        "math": {"type": "array", "items": {"type": "string"}, "description": "Optional. LaTeX for a formula this step explains (up to 4). Leave it out when the step has none."},
         "code": {
             "type": "object",
-            "description": "A short example, shown with Copy. Nothing runs it: write its output too.",
+            "description": "Optional. Only when the user is learning to code it or asked for code. Shown with Copy; nothing runs it, so write its output too.",
             "properties": {
                 "lang": {"type": "string", "enum": list(lesson.LANGS)},
                 "text": {"type": "string"},
@@ -186,15 +202,16 @@ TOOLS = [
     ToolSpec(
         name="show_lesson",
         description=(
-            "Teach something visually: a window over the user's screen with a 3D model and/or a 2D "
-            "plot you draw in code, and steps that Polly narrates, each with optional math and code. "
+            "Teach something visually: a window over the user's screen with a 3D model you build in "
+            "code (a 2D plot beside it, or alone, only when the subject calls for one) and steps "
+            "that Polly narrates. Math and code on a step are optional: add them only when they help. "
             "Returns how it went and a picture of the last step: look at it and fix what is off.\n\n" + KIT
         ),
         schema={
             "type": "object",
             "properties": {
                 "title": {"type": "string"},
-                "mode": {"type": "string", "enum": list(lesson.MODES), "description": "3d, 2d, or both side by side."},
+                "mode": {"type": "string", "enum": list(lesson.MODES), "description": "3d (the usual), 3d+2d when a plot adds something, 2d only for subjects that are flat by nature."},
                 "code": {"type": "string", "description": "The drawing: JavaScript using THREE and kit."},
                 "steps": {"type": "array", "items": _STEP, "description": "3 to 7 steps, in order."},
             },

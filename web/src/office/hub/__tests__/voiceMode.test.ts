@@ -67,9 +67,14 @@ describe("the chat's record of a call", () => {
     expect(out.map((b) => b.kind)).toEqual(["call", "user", "reply", "user", "call"]);
     const [start, said, , typed, end] = out;
     expect(start).toMatchObject({ kind: "call", which: "started", ts: 100 });
-    expect(said).toMatchObject({ kind: "user", said: true });
+    expect(said).toMatchObject({ kind: "user", said: "voice" });
     expect(typed).not.toHaveProperty("said");
     expect(end).toMatchObject({ kind: "call", which: "ended", minutes: 1, lines: [{ role: "you" }] });
+  });
+
+  it("labels what Polly in the notch handed over", () => {
+    const out = blocks([message("m1", "user", "Bug report: Checkout button does nothing", 101, "companion"), message("m2", "agent", "Rhea is on it.", 102)]);
+    expect(out[0]).toMatchObject({ kind: "user", said: "companion" });
   });
 });
 

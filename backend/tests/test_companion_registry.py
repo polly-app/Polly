@@ -45,6 +45,7 @@ def test_the_real_registry_is_empty_in_m1() -> None:
         "tools_explain",
         "tools_act",
         "tools_brain",
+        "tools_office",
     )
 
 

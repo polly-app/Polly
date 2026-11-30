@@ -1,5 +1,6 @@
 import CryptoKit
 import Foundation
+import PollyCompanionCore
 
 /// What Polly did on the Mac, one JSON line each, in `companion/actions-app.jsonl` next to the
 /// backend's own log (requirement 5.3). It keeps the op, the app, the element's label, and for
@@ -39,7 +40,7 @@ enum ActionLog {
     }
 
     static func write(_ entry: [String: Any]) {
-        guard let data = try? JSONSerialization.data(withJSONObject: entry), var line = String(data: data, encoding: .utf8) else { return }
+        guard let data = JSONSafe.data(entry), var line = String(data: data, encoding: .utf8) else { return }
         line += "\n"
         do {
             try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)

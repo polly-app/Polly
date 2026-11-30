@@ -15,6 +15,7 @@ characters a value, 20 KB of label and value text, 400 ms to build. The rendered
 
 import base64
 import binascii
+import math
 import re
 import time
 from collections.abc import Callable
@@ -169,6 +170,25 @@ def from_wire(items: Any) -> Walk:
     return Walk(out.elements, out.truncated)
 
 
+MAX_MENU = 150
+
+
+def menus_from_wire(items: Any) -> list[Element]:
+    """The menu bar's titles and any open menu's items (`menu` in the app's answer), as elements
+    `m1`, `m2`... Names only (a menu has no values), capped like the window's."""
+    out: list[Element] = []
+    if not isinstance(items, list):
+        return out
+    for item in items[:MAX_MENU]:
+        if not isinstance(item, dict):
+            continue
+        role, label, frame = _clip(item.get("role")), _clip(item.get("label")), item.get("frame")
+        if not role or not (isinstance(frame, list) and len(frame) == 4 and all(isinstance(n, int | float) and not isinstance(n, bool) and math.isfinite(n) for n in frame)):
+            continue
+        out.append(Element(f"m{len(out) + 1}", role, label, "", [float(n) for n in frame], 0))
+    return out
+
+
 def is_thin(elements: list[Element]) -> bool:
     """Too little to read (a canvas, a game, a video): a picture is needed."""
     return sum(1 for e in elements if e.label) < THIN_LABELLED
@@ -191,9 +211,12 @@ def blocked_reason(settings: Any, name: str, bundle: str, title: str) -> str | N
     return None
 
 
-def request_args(settings: Any, image: str, scope: str = "window") -> dict[str, Any]:
-    """What the app is told with the op, so it can refuse before it reads anything."""
+def request_args(settings: Any, image: str, scope: str = "window", region: list[float] | None = None) -> dict[str, Any]:
+    """What the app is told with the op, so it can refuse before it reads anything. `region`
+    (global points): a close-up of that part of the screen instead of the window or display."""
+    extra: dict[str, Any] = {"region": region} if region else {}
     return {
+        **extra,
         "image": image,
         "scope": scope,
         "deny": list(settings.deny_apps),
@@ -225,8 +248,10 @@ def render(
     selection: str,
     elements: list[Element],
     truncated: bool = False,
+    menus: list[Element] | None = None,
 ) -> str:
-    """The context text. Pinned by a snapshot test; change it only with that test."""
+    """The context text. Pinned by a snapshot test; change it only with that test. The menu bar
+    and open menus follow the window's elements when the app sent them."""
     lines = [f"App: {_one_line(app)} ({_one_line(bundle)})" if bundle else f"App: {_one_line(app)}"]
     lines.append(f"Window: {_one_line(title)}")
     if selection:
@@ -243,6 +268,15 @@ def render(
         if e.frame:
             line += " [" + ",".join(str(round(n)) for n in e.frame) + "]"
         lines.append(line)
+    if menus:
+        lines.append(f"Menu bar and open menus ({len(menus)}):")
+        for m in menus:
+            line = f"{m.id} {m.role}"
+            if m.label:
+                line += f' "{_one_line(m.label)}"'
+            if m.frame:
+                line += " [" + ",".join(str(round(n)) for n in m.frame) + "]"
+            lines.append(line)
     out: list[str] = []
     size = 0
     for line in lines:
@@ -271,6 +305,12 @@ class ScreenContext:
     reason: str = ""
     thin: bool = False
     elements: int = 0
+    # The picture's size in pixels (positions on it are given in these), when there is one.
+    size: tuple[float, float] | None = None
+    # What each element id is ({role, label, frame}): guides find their targets again by it.
+    targets: dict[str, dict[str, Any]] = field(default_factory=dict)
+    # Why there is no picture when one was asked for: "no-permission" (Screen Recording), "failed".
+    image_error: str = ""
 
     @property
     def empty(self) -> bool:
@@ -310,14 +350,19 @@ def parse(reply: dict[str, Any], settings: Any) -> ScreenContext:
     if blocked:
         return ScreenContext(reason=blocked)
     tree = from_wire(reply.get("elements"))
+    menus = menus_from_wire(reply.get("menu"))
     selection = "" if reply.get("focusedSecure") is True else _clip(reply.get("selection"))
+    size = reply.get("imageSize")
     return ScreenContext(
-        text=render(name, bundle, title, selection, tree.elements, tree.truncated),
+        size=(float(size[0]), float(size[1])) if isinstance(size, list) and len(size) == 2 and all(isinstance(n, int | float) and not isinstance(n, bool) and n > 0 for n in size) else None,
+        targets={e.id: {"role": e.role, "label": e.label, "frame": e.frame} for e in [*tree.elements, *menus] if not e.secure},
+        text=render(name, bundle, title, selection, tree.elements, tree.truncated, menus),
         app=name,
         bundle=bundle,
         title=title,
         frame=_frame(reply.get("imageFrame")),
         image=_image(reply),
+        image_error=reply.get("imageError") if reply.get("imageError") in ("no-permission", "failed") else "",
         image_mime=reply.get("imageMime") if reply.get("imageMime") in ("image/jpeg", "image/png") else "image/jpeg",
         thin=is_thin(tree.elements),
         elements=len(tree.elements),
@@ -327,11 +372,11 @@ def parse(reply: dict[str, Any], settings: Any) -> ScreenContext:
 Call = Callable[[str, dict[str, Any]], Any]
 
 
-async def read_context(call: Call, settings: Any, image: str = "auto", scope: str = "window") -> ScreenContext:
+async def read_context(call: Call, settings: Any, image: str = "auto", scope: str = "window", region: list[float] | None = None) -> ScreenContext:
     """Asks the app (`call("snapshot", args)`). `image` is `auto` (a picture only when the tree is
     thin), `always` (`look`) or `never`. One more call is made when the tree turned out thin and
     the app sent no picture."""
-    ctx = parse(await call("snapshot", request_args(settings, image, scope)), settings)
+    ctx = parse(await call("snapshot", request_args(settings, image, scope, region)), settings)
     if image == "auto" and not ctx.empty and ctx.thin and ctx.image is None:
         again = parse(await call("snapshot", request_args(settings, "always", scope)), settings)
         if not again.empty:

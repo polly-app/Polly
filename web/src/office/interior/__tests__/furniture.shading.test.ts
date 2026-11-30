@@ -12,13 +12,28 @@ import { visualBoundsOf } from "../visualBounds";
 type Stamp = { rect: [number, number, number, number]; size: [number, number]; shade: string };
 const stamps = (STAMPS as unknown as { types: Partial<Record<FurnitureType, Stamp>> }).types;
 
-/** Pieces that cast no stamp: rugs lie flat, a monitor stands on a desk. */
-const UNSTAMPED: ReadonlySet<FurnitureType> = new Set(["rug", "rugAlt", "rugLarge", "monitor"]);
+/**
+ * Pieces that cast no stamp: rugs lie flat, the bar's bottles stand on its shelves, and every model
+ * raised off the floor (a monitor on a desk, a globe on a side table, a lamp hung from the ceiling)
+ * or hung on a wall, as the bake decides (scripts/ao/bake-ao.mjs).
+ */
+const UNSTAMPED: ReadonlySet<FurnitureType> = new Set([
+  "rug",
+  "rugAlt",
+  "rugLarge",
+  "barBottles",
+  ...FURNITURE_TYPES.filter((t) => (MODEL_SPECS[t]?.y ?? 0) > 0 || MODEL_SPECS[t]?.mount === "wall"),
+]);
 
 describe("contact-shadow stamps", () => {
   it("cover every piece that stands on the floor", () => {
     const missing = FURNITURE_TYPES.filter((t) => !UNSTAMPED.has(t) && !stamps[t]);
     expect(missing).toEqual([]);
+  });
+
+  it("leave the floor clear under hung and raised models (a kept kit piece, a plant's pot, still casts one)", () => {
+    const stray = [...UNSTAMPED].filter((t) => stamps[t] && !MODEL_SPECS[t]?.keepKit);
+    expect(stray).toEqual([]);
   });
 
   it("decode to their size and reach round the piece", () => {

@@ -21,10 +21,13 @@ vi.mock("../../multiplayer/session", () => ({
 }));
 
 // On the Game Room floor for the page's own host (joining needs it).
+// The keys free the cursor through the world's mouse look, which needs a browser window.
+vi.mock("../../explore/input", () => ({ releaseMouse: () => undefined, armMouseLook: () => undefined }));
 vi.mock("../stations", async (load) => ({ ...(await load<typeof import("../stations")>()), onGameFloorNow: () => true }));
 
 import { gameRoomLayout } from "../../interior/gameRoom";
 import { gameKeyAction } from "../gameKeys";
+import { cursorWanted } from "../cursor";
 import { promptFor } from "../prompt";
 import { paintBoard } from "../boardPaint";
 import { aimOf, gameStore, type GameState, myStation, onGameEvent, receive, sendGame } from "../gameStore";
@@ -204,7 +207,8 @@ describe("prompt and keys", () => {
     expect(gameKeyAction("Escape", s, "ada", true, true)).toEqual({ kind: "confirm" });
     expect(gameKeyAction("Escape", { ...s, confirmLeave: true }, "ada", true, true)).toEqual({ kind: "stay" });
     s = { ...s, views: { darts: view({ st: "darts", phase: "lobby", seats: [ada] }) } };
-    expect(gameKeyAction("Escape", s, "ada", true, true)).toEqual({ kind: "leave" });
+    // In a lobby Esc frees the cursor, it never leaves.
+    expect(gameKeyAction("Escape", s, "ada", true, true)).toEqual({ kind: "free" });
     const drawing = view({ st: "draw", phase: "playing", seats: [ada, bo], game: { phase: "drawing", drawer: "bo" } as never });
     s = { ...gameStore.get(), views: { draw: drawing } };
     expect(gameKeyAction("Enter", s, "ada", true, true)).toEqual({ kind: "guess" });
@@ -252,5 +256,28 @@ describe("pad and board", () => {
     paintBoard(ctx, 1280, 720, null);
     paintBoard(ctx, 1280, 720, { day: "2026-11-24", now: [{ st: "chess1", line: "Chess: Ada vs Bo" }], bests: { chessWins: { name: "Ada", n: 2 }, bowlingHigh: null, dartsCheckout: { name: "Bo", n: 81 }, drawTop: null } });
     expect(calls.some((c) => c.startsWith("fillText"))).toBe(true);
+  });
+});
+
+describe("the cursor in the Game Room", () => {
+  it("is freed as soon as I join any station, lobby, game or end card", () => {
+    const base = gameStore.get();
+    for (const st of ["chess1", "darts", "bowling"] as const) {
+      for (const phase of ["lobby", "playing", "over"] as const) {
+        const s: GameState = { ...base, views: { [st]: view({ st, phase, seats: [ada] }) } };
+        expect(cursorWanted(s, myStation(s, "ada"), false)).toBe(st);
+      }
+    }
+    expect(cursorWanted({ ...base, views: {} }, null, false)).toBe(null);
+  });
+
+  it("is freed in the drawing corner for its Start and end cards, not mid-round", () => {
+    const base = gameStore.get();
+    const lobby: GameState = { ...base, views: { draw: view({ st: "draw", phase: "lobby", seats: [ada] }) } };
+    expect(cursorWanted(lobby, myStation(lobby, "ada"), true)).toBe("draw-card");
+    expect(cursorWanted({ ...lobby, views: { draw: view({ st: "draw", phase: "lobby", seats: [bo] }) } }, null, true)).toBe("draw-card");
+    expect(cursorWanted({ ...lobby, views: { draw: view({ st: "draw", phase: "lobby", seats: [bo] }) } }, null, false)).toBe(null);
+    const playing: GameState = { ...base, views: { draw: view({ st: "draw", phase: "playing", seats: [ada, bo] }) } };
+    expect(cursorWanted(playing, myStation(playing, "ada"), true)).toBe(null);
   });
 });

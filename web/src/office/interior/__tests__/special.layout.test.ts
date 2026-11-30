@@ -23,9 +23,6 @@ function setFootprint(l: FloorLayout, i: number, r: Rect): void {
   l.walkable.blockers[blockerIndex(l, i)].rect = { ...r };
 }
 
-/** Index of the first placement of a type that has a footprint. */
-const firstOf = (l: FloorLayout, type: string): number => l.furniture.findIndex((p) => p.type === type && p.footprint);
-
 function addFurniture(l: FloorLayout, type: "plant" | "chair", x: number, z: number): void {
   const p = place(type, x, z, 0, "common");
   l.furniture.push(p);
@@ -34,27 +31,31 @@ function addFurniture(l: FloorLayout, type: "plant" | "chair", x: number, z: num
 
 type Fault = { name: string; levels: number[]; apply: (l: FloorLayout) => void; message: RegExp };
 
+/** The plant types: the CEO office's tall plants, the Game Room's potted ones. */
+const PLANTS: string[] = ["tallPlant", "plantBanana", "plantPalm", "plantMonstera", "plantFern"];
+const firstPlant = (l: FloorLayout): number => l.furniture.findIndex((p) => PLANTS.includes(p.type));
+
 const FAULTS: Fault[] = [
   {
     name: "a footprint moved into the Core",
     levels: [26, 27],
     apply: (l) => {
       const z = liftFrame(l.level).core.z0 + 1;
-      setFootprint(l, firstOf(l, "tallPlant"), { x0: 2.75, z0: z - 0.25, x1: 3.25, z1: z + 0.25 });
+      setFootprint(l, firstPlant(l), { x0: 2.75, z0: z - 0.25, x1: 3.25, z1: z + 0.25 });
     },
     message: /overlaps the Core/,
   },
   {
     name: "a footprint moved outside the octagon",
     levels: [26, 27],
-    apply: (l) => setFootprint(l, firstOf(l, "tallPlant"), { x0: 29.75, z0: 9.75, x1: 30.25, z1: 10.25 }),
+    apply: (l) => setFootprint(l, firstPlant(l), { x0: 29.75, z0: 9.75, x1: 30.25, z1: 10.25 }),
     message: /outside the plate octagon/,
   },
   {
     name: "two footprints made to overlap",
     levels: [26, 27],
     apply: (l) => {
-      const plants = l.furniture.flatMap((p, i) => (p.type === "tallPlant" ? [i] : []));
+      const plants = l.furniture.flatMap((p, i) => (PLANTS.includes(p.type) ? [i] : []));
       setFootprint(l, plants[1], l.furniture[plants[0]].footprint as Rect);
     },
     message: /overlaps furniture block/,
@@ -100,7 +101,7 @@ const FAULTS: Fault[] = [
     name: "the oche moved off the throw line",
     levels: [26],
     apply: (l) => {
-      // The board faces west: off the line is along x.
+      // The board faces east: off the line is along x.
       l.furniture.find((p) => p.type === "oche")!.x -= 0.1;
     },
     message: /from the board face, not 2\.37 m/,

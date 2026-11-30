@@ -88,6 +88,8 @@ export function usePadSocket(link: PadLink | null) {
         if (m.at !== undefined) setSkew(m.at - Date.now());
         setView(m);
       } else if (m.t === "pad-event") listeners.current.forEach((l) => l({ st: m.st, ev: m.ev }));
+      // The drawing so far (draw & guess, a pad that came mid-round): handed on as one event.
+      else if (m.t === "pad-strokes") listeners.current.forEach((l) => l({ st: "draw", ev: { k: "strokes-all", s: m.s } as unknown as GameEvent }));
       else if (m.t === "pad-bye") {
         // A stale token after a long sleep: try the code once more before giving up.
         if (m.why === "expired" && read(tokenKey(link))) {

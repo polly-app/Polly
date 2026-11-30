@@ -4,7 +4,7 @@
 // lights (a downward-facing ceiling otherwise shows the outdoor ground colour).
 
 import { lookKey } from "./building";
-import { CanvasTexture, Color, DoubleSide, MeshBasicMaterial, MeshStandardMaterial, RepeatWrapping, SRGBColorSpace } from "three";
+import { CanvasTexture, Color, DoubleSide, FrontSide, MeshBasicMaterial, MeshStandardMaterial, RepeatWrapping, SRGBColorSpace } from "three";
 import { mulberry32 } from "../world/noise";
 import { paletteFor } from "./palette";
 import { onInteriorEnvMap, surfaceMaterial, textureUrl, tilingTexture } from "./surfaces";
@@ -13,6 +13,8 @@ export type ShellMaterial =
   | "plaster"
   | "ceiling"
   | "soffit"
+  | "ceilingDark"
+  | "soffitDark"
   | "slats"
   | "dark"
   | "bronze"
@@ -30,6 +32,8 @@ export const SHELL_MATERIALS: readonly ShellMaterial[] = [
   "plaster",
   "ceiling",
   "soffit",
+  "ceilingDark",
+  "soffitDark",
   "slats",
   "dark",
   "bronze",
@@ -116,6 +120,14 @@ function build(kind: ShellMaterial): MeshStandardMaterial | MeshBasicMaterial {
       // Light bounced up from the floor and the desks: the ceiling never goes grey or green.
       m.emissive.copy(p.ceiling).multiplyScalar(0.22);
       if (m.map) m.emissiveMap = m.map;
+      return withEnv(m);
+    }
+    case "ceilingDark":
+    case "soffitDark": {
+      // The Game Room: a charcoal acoustic ceiling, matte, a hint of the room's warm light on it.
+      const m = new MeshStandardMaterial({ color: new Color("#2a2a30"), roughness: 0.97, metalness: 0, envMapIntensity: 0.4, side: kind === "soffitDark" ? DoubleSide : FrontSide });
+      m.normalMap = tilingTexture(textureUrl("plaster_grey_04", "nor"), 2.5, false);
+      if (m.normalMap) m.normalScale.set(0.25, 0.25);
       return withEnv(m);
     }
     case "soffit": {

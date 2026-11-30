@@ -20,6 +20,9 @@ export type SpecialZoneId =
   | "darts"
   | "bowling"
   | "drawing"
+  // The Game Room v3's retro corner (claw, pinball, jukebox) and its table sports.
+  | "retro"
+  | "sports"
   | "executive"
   | "lounge"
   | "boardroom"
@@ -116,7 +119,45 @@ export type FurnitureType =
   | "pingPong"
   | "airHockey"
   // The neon sign hung over the walk from the lift (its pictures are game screens).
-  | "neonSign";
+  | "neonSign"
+  // The Game Room v3 (docs/plans/game-room-v3.md): realistic models (modelKit.ts), and the
+  // darts bay's black brick wall (code-built).
+  | "jukebox"
+  | "pinball"
+  | "clawMachine"
+  | "dartCabinet"
+  | "barCounter"
+  | "backBar"
+  | "beanBag"
+  | "sectionalSofa"
+  | "poolLight"
+  | "pendantLight"
+  | "trackSpot"
+  | "trophy"
+  | "shoeRack"
+  | "plantBanana"
+  | "plantPalm"
+  | "plantMonstera"
+  | "plantFern"
+  | "chesterfield"
+  | "bookcaseTall"
+  | "bookcaseSmall"
+  | "bankersLamp"
+  | "brassFloorLamp"
+  | "antiqueSideTable"
+  | "globe"
+  | "decanter"
+  | "dinerBooth"
+  | "sportsBag"
+  | "drawingTable"
+  | "chalkboard"
+  | "dartsWall"
+  | "barBottles"
+  | "cornerBooth"
+  | "easel"
+  | "accentChair"
+  | "pouf"
+  | "paintBrushes";
 
 /** `L{level}-D{ordinal padded to two digits}`, for example "L3-D07". */
 export type DeskId = `L${number}-D${string}`;

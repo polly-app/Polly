@@ -156,7 +156,7 @@ class FakeBrain:
         return {"status": "done", "answer": "Here's how lift works."}
 
 
-def test_after_a_lesson_the_voice_gets_the_steps_and_the_page_starts_them(page, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_after_a_lesson_the_page_narrates_and_the_voice_stays_silent(page, monkeypatch: pytest.MonkeyPatch) -> None:
     async def draw(b) -> None:
         brain.current = b
         await tools_explain.show(GOOD)
@@ -164,9 +164,9 @@ def test_after_a_lesson_the_voice_gets_the_steps_and_the_page_starts_them(page, 
     fake = FakeBrain(draw)
     monkeypatch.setattr(brain, "current", fake)
     out = asyncio.run(tools_brain.ask_brain({"task": "how do wings lift"}))
-    assert out["steps"] == ["This is the wing.", "Air speeds up on top.", "That makes lift."] and "in order" in out["note"]
+    assert out["scheduling"] == "SILENT" and "steps" not in out
     speak = [m for m in page.sent if m["type"] == "companion.explain.speak"]
-    assert speak == [{"type": "companion.explain.speak", "id": lesson.lessons.shown["id"], "lead": 4}]
+    assert speak == [{"type": "companion.explain.speak", "id": lesson.lessons.shown["id"], "lead": "Here's how lift works."}]
 
 
 def test_a_later_answer_does_not_replay_an_old_lesson(page, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -175,7 +175,7 @@ def test_a_later_answer_does_not_replay_an_old_lesson(page, monkeypatch: pytest.
     lesson.lessons.shown = {"id": "ls_old", "title": "Old", "says": ["x"]}
     lesson.lessons.run_no = 0
     out = asyncio.run(tools_brain.ask_brain({"task": "what time is it"}))
-    assert "steps" not in out and not [m for m in page.sent if m["type"] == "companion.explain.speak"]
+    assert "scheduling" not in out and not [m for m in page.sent if m["type"] == "companion.explain.speak"]
 
 
 def test_after_a_guide_the_page_starts_it(page, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -243,3 +243,51 @@ def test_settings_offer_the_harness_models_and_the_recommended_pick(tmp_path: Pa
     assert client.put("/companion/settings", json={"brainModel": "claude-fable-5-2", "brainEffort": "max"}, headers=AUTH).json()["brainModel"] == "claude-fable-5-2"
     after = client.put("/companion/settings", json={"harness": "codex"}, headers=AUTH).json()
     assert after["brainModel"] == "" and after["brainEffort"] == ""
+
+
+# --- Edge cases: never silent, never stuck ------------------------------------------------------
+
+
+def test_a_window_left_drawing_is_told_the_brain_stopped(page, monkeypatch: pytest.MonkeyPatch) -> None:
+    async def began_only(b) -> None:
+        brain.current = b
+        await tools_explain.begin({"title": "Lift"})
+
+    monkeypatch.setattr(brain, "current", FakeBrain(began_only))
+    out = asyncio.run(tools_brain.ask_brain({"task": "explain lift"}))
+    assert "scheduling" not in out
+    assert {"type": "companion.explain.error", "id": "pending", "message": tools_brain.DRAW_FAILED} in page.sent
+
+
+def test_a_drawing_that_stayed_broken_is_not_narrated(page, monkeypatch: pytest.MonkeyPatch) -> None:
+    page.reply = {"ok": False, "error": "TypeError: x"}
+
+    async def broken(b) -> None:
+        brain.current = b
+        await tools_explain.begin({"title": "Lift"})
+        await tools_explain.show(GOOD)
+
+    monkeypatch.setattr(brain, "current", FakeBrain(broken))
+    out = asyncio.run(tools_brain.ask_brain({"task": "explain lift"}))
+    assert "scheduling" not in out
+    assert any(m["type"] == "companion.explain.error" for m in page.sent)
+    assert not any(m["type"] == "companion.explain.speak" for m in page.sent)
+
+
+def test_an_empty_answer_failure_and_a_busy_brain_are_all_said(page, monkeypatch: pytest.MonkeyPatch) -> None:
+    class Says:
+        run_no = 0
+
+        def __init__(self, result: dict) -> None:
+            self.result = result
+
+        async def ask(self, task: str) -> dict:
+            return self.result
+
+    for result, note in (
+        ({"status": "done", "answer": "  "}, tools_brain.EMPTY_NOTE),
+        ({"status": "failed", "error": "Claude Code is not signed in."}, tools_brain.FAILED_NOTE),
+        ({"status": "busy", "error": "still working"}, tools_brain.BUSY_NOTE),
+    ):
+        monkeypatch.setattr(brain, "current", Says(result))
+        assert asyncio.run(tools_brain.ask_brain({"task": "x"}))["note"] == note

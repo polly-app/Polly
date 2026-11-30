@@ -120,6 +120,9 @@ class Lessons:
         self.shown: dict[str, Any] | None = None
         # The brain run the current lesson was shown in (`brain.Brain.run_no`).
         self.run_no = -1
+        # The run that opened the window with `begin_lesson`, and whether the last drawing ran.
+        self.begun_run = -1
+        self.last_ok = True
         self._waiting: dict[str, asyncio.Future[dict[str, Any]]] = {}
 
     @staticmethod
@@ -146,6 +149,8 @@ class Lessons:
     def close(self) -> None:
         self.shown = None
         self.run_no = -1
+        self.begun_run = -1
+        self.last_ok = True
 
 
 lessons = Lessons()

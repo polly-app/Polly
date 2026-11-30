@@ -14,7 +14,7 @@
 
 import { DRAW_CORNER_RECT } from "../../shared/net/games/draw/corner";
 import { LANE } from "../../shared/net/games/bowling/lane";
-import { ARCADE, BALL_RETURN, BOWLING, CHESS_TABLE, DARTBOARD, FURNITURE_SIZE, GAME_SCREENS, NEON_SIGN, OCHE } from "./furniture";
+import { BALL_RETURN, BOWLING, CHESS_TABLE, DARTBOARD, DARTS_SIGN, FURNITURE_SIZE, GAME_SCREENS, NEON_SIGN, OCHE } from "./furniture";
 import { liftFrame } from "./liftFrame";
 import { FEATURE_T } from "./featureWalls";
 import { AMENITY_LEVEL } from "./specialFloors";
@@ -46,6 +46,8 @@ export type GameRoomLayout = {
     /** The throw line: its centre and the yaw toward the board. */
     oche: { x: number; z: number; yaw: number; halfWidth: number };
     score: ScreenPose; // id "L26-DARTS"
+    /** The lit DARTS sign over the cabinet. */
+    sign: ScreenPose; // id "L26-DARTS-SIGN"
     prompt: { x: number; z: number; r: number };
   };
   bowling: {
@@ -73,8 +75,12 @@ export type GameRoomLayout = {
     screen: ScreenPose; // id "L26-DRAW"
   };
   board: ScreenPose; // id "L26-G1", the game board on the Core's east face
+  /** Framed posters of the arcade games on the Core's west face, in the retro corner. */
+  posters: ScreenPose[];
+  /** The pinball machines' backbox pictures. */
+  pinballArt: ScreenPose[];
   /** The arcade cabinets' pictures: each one's screen and its marquee (just for fun, no station). */
-  arcade: { screen: ScreenPose; marquee: ScreenPose }[];
+  arcade: { screen: ScreenPose; marquee?: ScreenPose }[];
   /** The neon sign over the walk from the lift: its two faces (toward the lift, toward the room). */
   signs: [ScreenPose, ScreenPose];
 };
@@ -100,14 +106,24 @@ export const coreSides = (): { west: number; east: number; z0: number; z1: numbe
  * it. The game board hangs on the Core's east face.
  */
 export const GAME_ROOM_PLAN = {
-  chess: { x: [-14.0, -10.8] as const, z: -5.6, seat: 0.86 },
-  darts: { z: -15.15, throw: 2.37, scoreZ: -13.3 },
+  chess: { x: [-14.0, -10.8] as const, z: -5.6, seat: 0.92 },
+  // The darts bay: a freestanding black brick wall west of the walk from the lift, its east face
+  // at `wallX` from `wallZ0` to `wallZ1`; the board faces the lift across the room.
+  darts: { wallX: -8.6, wallZ: -9.0, z: -9.75, throw: 2.37, scoreZ: -7.75 },
   bowling: { x: 12.2, backZ: -12.72, returnZ: 13.05, screenAhead: 0.75 },
   draw: { screenX: -15.95, z: 5.0 },
   board: { z: -14.7 },
   arcade: { x: [5.3, 6.25, 7.2, 8.15] as const, z: -16.35 },
   sign: { x: 0, z: -6.6 },
+  // The retro corner (north-west pocket): the pinball machines, and the posters on the Core.
+  retro: { pinballX: [-8.6, -7.5] as const, pinballZ: -15.65, posterZ: [-15.9, -14.75, -13.6] as const },
 } as const;
+
+/**
+ * The arcade cabinet model's screen (scripts/agents/game_room_v3_anchors.json): its centre from the
+ * cabinet's footprint centre (x, height, z), its size, and how far its top leans back.
+ */
+export const ARCADE_SCREEN = { center: [0.0454, 1.2952, -0.0655], w: 0.5559, h: 0.7764, tilt: 0.2964 } as const;
 
 /** Armchair seats: the sitter's hips a little forward of the chair's centre, at this height. */
 export const ARMCHAIR_SEAT = { forward: 0.08, y: 0.44 } as const;
@@ -117,17 +133,19 @@ export function gameRoomPieces() {
   const P = GAME_ROOM_PLAN;
   const core = coreSides();
   const half = FURNITURE_SIZE.dartboard.d / 2;
-  // The board faces west (-x): its back face on the Core, its face DARTBOARD.face out from its centre.
-  const boardX = core.west - half;
-  const boardFace = boardX - DARTBOARD.face;
-  const ocheLine = boardFace - P.darts.throw;
+  // The board faces east (+x): its back face on the darts wall, its face DARTBOARD.face out from its centre.
+  const boardX = P.darts.wallX + half;
+  const boardFace = boardX + DARTBOARD.face;
+  const ocheLine = boardFace + P.darts.throw;
   const laneZ = P.bowling.backZ + BOWLING.depth / 2;
   return {
     chessTables: P.chess.x.map((x) => ({ x, z: P.chess.z })),
     /** The dartboard's placement centre (its back face on the Core), its face and the throw line. */
     dartboard: { x: boardX, z: P.darts.z, face: boardFace },
-    oche: { x: ocheLine - OCHE.depth / 2, z: P.darts.z, line: ocheLine },
-    scoreScreen: { x: core.west - FURNITURE_SIZE.scoreScreen.d / 2, z: P.darts.scoreZ },
+    oche: { x: ocheLine + OCHE.depth / 2, z: P.darts.z, line: ocheLine },
+    scoreScreen: { x: P.darts.wallX + FURNITURE_SIZE.scoreScreen.d / 2, z: P.darts.scoreZ },
+    /** The darts wall's centre (its east face at `wallX`). */
+    dartsWall: { x: P.darts.wallX - FURNITURE_SIZE.dartsWall.d / 2, z: P.darts.wallZ },
     lane: { x: P.bowling.x, z: laneZ },
     overheadScreens: BOWLING.lanes.map((dx) => ({ x: P.bowling.x + dx, z: laneZ + BOWLING.foulZ + P.bowling.screenAhead })),
     ballReturn: { x: P.bowling.x, z: P.bowling.returnZ },
@@ -169,10 +187,11 @@ export function gameRoomLayout(): GameRoomLayout {
   return {
     chess: [station("chess1", a.x, a.z), station("chess2", b.x, b.z)],
     darts: {
-      board: { x: at.dartboard.face, y: DARTBOARD.bullY, z: P.darts.z, yaw: -Q },
-      oche: { x: at.oche.line, z: P.darts.z, yaw: Q, halfWidth: OCHE.halfWidth },
-      score: { id: "L26-DARTS", x: at.scoreScreen.x - score.face, y: score.cy, z: P.darts.scoreZ, yaw: -Q, w: score.w, h: score.h },
-      prompt: { x: at.oche.line - 0.4, z: P.darts.z, r: 0.8 },
+      board: { x: at.dartboard.face, y: DARTBOARD.bullY, z: P.darts.z, yaw: Q },
+      oche: { x: at.oche.line, z: P.darts.z, yaw: -Q, halfWidth: OCHE.halfWidth },
+      score: { id: "L26-DARTS", x: at.scoreScreen.x + score.face, y: score.cy, z: P.darts.scoreZ, yaw: Q, w: score.w, h: score.h },
+      sign: { id: "L26-DARTS-SIGN", x: P.darts.wallX + 0.004, y: DARTS_SIGN.cy, z: P.darts.z, yaw: Q, w: DARTS_SIGN.w, h: DARTS_SIGN.h },
+      prompt: { x: at.oche.line + 0.4, z: P.darts.z, r: 0.8 },
     },
     bowling: {
       foul: { x: l1, z: foulZ },
@@ -194,16 +213,19 @@ export function gameRoomLayout(): GameRoomLayout {
     },
     // On the Core's east face, facing east.
     board: { id: "L26-G1", x: at.gameScreen.x + game.face, y: game.cy, z: P.board.z, yaw: Q, w: game.w, h: game.h },
+    // The cabinet model's own screen (its picture painted out by the converter): our games show
+    // on it, 4 mm proud of the glass along its tilt.
     arcade: P.arcade.x.map((x, i) => {
-      const [b0, b1] = [ARCADE.screen.bottom, ARCADE.screen.top];
-      const tilt = Math.atan2(b0[0] - b1[0], b1[1] - b0[1]);
-      const len = Math.hypot(b1[0] - b0[0], b1[1] - b0[1]);
-      const m = ARCADE.marquee;
+      const a = ARCADE_SCREEN;
+      const out = 0.004;
       return {
-        screen: { id: `L26-ARC${i + 1}`, x, y: (b0[1] + b1[1]) / 2, z: P.arcade.z + (b0[0] + b1[0]) / 2, yaw: 0, w: ARCADE.screen.w, h: len, tilt },
-        marquee: { id: `L26-ARC${i + 1}M`, x, y: m.cy, z: P.arcade.z + m.z, yaw: 0, w: m.w, h: m.h },
+        screen: { id: `L26-ARC${i + 1}`, x: x + a.center[0], y: a.center[1] + Math.sin(a.tilt) * out, z: P.arcade.z + a.center[2] + Math.cos(a.tilt) * out, yaw: 0, w: a.w * 0.96, h: a.h * 0.96, tilt: a.tilt },
       };
     }),
+    // On the Core's west face (its green cladding), above the jukebox: facing west.
+    posters: GAME_ROOM_PLAN.retro.posterZ.map((z, i) => ({ id: `L26-POSTER${i + 1}`, x: coreSides().west - 0.012, y: 1.95, z, yaw: -Q, w: 0.62, h: 0.88 })),
+    // The backbox's face of each pinball machine (pinball.glb: 0.65 by 0.48 m, its centre 1.665 m up, 0.444 m behind the middle).
+    pinballArt: GAME_ROOM_PLAN.retro.pinballX.map((x, i) => ({ id: `L26-PIN${i + 1}`, x, y: 1.665, z: GAME_ROOM_PLAN.retro.pinballZ - 0.44, yaw: 0, w: 0.62, h: 0.46 })),
     signs: ([Math.PI, 0] as const).map((yaw) => ({
       id: yaw ? "L26-SIGN-N" : "L26-SIGN-S",
       x: P.sign.x,
@@ -225,4 +247,4 @@ export function gameRoomPrompts(g: GameRoomLayout = gameRoomLayout()): [string, 
   ];
 }
 
-export const gameRoomScreens = (g: GameRoomLayout = gameRoomLayout()): ScreenPose[] => [g.darts.score, g.bowling.score, g.bowling.board, g.bowling.mask, g.draw.screen, g.board];
+export const gameRoomScreens = (g: GameRoomLayout = gameRoomLayout()): ScreenPose[] => [...g.posters, ...g.pinballArt, g.darts.score, g.darts.sign, g.bowling.score, g.bowling.board, g.bowling.mask, g.draw.screen, g.board];

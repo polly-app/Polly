@@ -32,8 +32,7 @@ final class ContextReader: CompanionFeature {
     /// At key-down: switch the front app's accessibility tree on ahead of the first `look`. Skips
     /// Polly itself and any app on the deny list, which is not touched at all.
     func prepare(deny: [String]) {
-        guard let app = NSWorkspace.shared.frontmostApplication,
-              app.bundleIdentifier != Bundle.main.bundleIdentifier,
+        guard let app = WorkApp.current,
               Self.blockedReason(args: ["deny": deny], name: app.localizedName ?? "", bundle: app.bundleIdentifier ?? "", title: "") == nil
         else { return }
         setManual(app.processIdentifier, element: AXUIElementCreateApplication(app.processIdentifier))
@@ -52,12 +51,14 @@ final class ContextReader: CompanionFeature {
             Permissions.requestAccessibility()
             return ["ok": false, "error": "no-permission"]
         }
-        guard let app = NSWorkspace.shared.frontmostApplication else { return ["ok": false, "error": "no-app"] }
+        // Polly in front (just opened, its window clicked): the app under it is the one to read.
+        guard let app = WorkApp.current else {
+            return ["ok": false, "error": WorkApp.pollyInFront ? "self" : "no-app"]
+        }
         let name = app.localizedName ?? ""
         let bundle = app.bundleIdentifier ?? ""
-        if bundle == Bundle.main.bundleIdentifier { return ["ok": true, "blocked": "self"] }
         let appElement = AXUIElementCreateApplication(app.processIdentifier)
-        let window = AXSnapshot.element(appElement, kAXFocusedWindowAttribute)
+        let window = WorkApp.window(of: appElement)
         let title = window.flatMap { AXSnapshot.string($0, kAXTitleAttribute) } ?? ""
         // Blocked: say nothing about the window, read nothing, take no picture.
         if let why = Self.blockedReason(args: args, name: name, bundle: bundle, title: title) {
@@ -69,6 +70,8 @@ final class ContextReader: CompanionFeature {
         let tree = window.map { AXSnapshot.read(window: $0) } ?? .init(elements: [], truncated: false)
         reply["elements"] = tree.elements.map(AXSnapshot.wire)
         reply["truncated"] = tree.truncated
+        // The menu bar and any open menu: guides point at menus too ("File, then Export").
+        reply["menu"] = AXSnapshot.menus(app: appElement).map { ["role": $0.role, "label": $0.label, "frame": $0.frame] }
         let selection = AXSnapshot.selection(app: appElement)
         reply["selection"] = selection.text
         reply["focusedSecure"] = selection.focusedSecure
@@ -77,13 +80,15 @@ final class ContextReader: CompanionFeature {
 
         let mode = args["image"] as? String ?? "auto"
         if mode == "always" || (mode == "auto" && AXSnapshotCaps.isThin(tree.elements)) {
-            await attachImage(to: &reply, pid: app.processIdentifier, title: title, scope: args["scope"] as? String ?? "window", rules: args)
+            // A region (global points): a close-up of one part of the screen, for small targets.
+            let r = (args["region"] as? [Double]).flatMap { $0.count == 4 && $0[2] > 0 && $0[3] > 0 ? CGRect(x: $0[0], y: $0[1], width: $0[2], height: $0[3]) : nil }
+            await attachImage(to: &reply, pid: app.processIdentifier, title: title, scope: args["scope"] as? String ?? "window", rules: args, region: r)
         }
         scheduleReset()
         return reply
     }
 
-    private func attachImage(to reply: inout [String: Any], pid: pid_t, title: String, scope: String, rules: [String: Any]) async {
+    private func attachImage(to reply: inout [String: Any], pid: pid_t, title: String, scope: String, rules: [String: Any], region: CGRect? = nil) async {
         guard Permissions.screenRecording else {
             // The row shows again in System Settings; the answer says why there is no picture.
             Permissions.requestScreenRecording()
@@ -92,11 +97,12 @@ final class ContextReader: CompanionFeature {
         }
         do {
             let ink = InkTrail.shared.recent
-            let shot = try await ScreenGrab.capture(pid: pid, windowTitle: title, scope: scope, rules: rules, ink: ink)
+            let shot = try await ScreenGrab.capture(pid: pid, windowTitle: title, scope: scope, rules: rules, ink: ink, region: region)
             if !ink.isEmpty { reply["inked"] = true }
             reply["image"] = shot.jpeg.base64EncodedString()
             reply["imageMime"] = "image/jpeg"
             reply["imageFrame"] = ["x": shot.frame.minX, "y": shot.frame.minY, "w": shot.frame.width, "h": shot.frame.height]
+            reply["imageSize"] = [Double(shot.size.width), Double(shot.size.height)]
         } catch {
             NSLog("companion: no picture: %@", String(describing: error))
             reply["imageError"] = "failed"

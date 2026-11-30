@@ -9,7 +9,20 @@ from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 
-from . import archive, engine, images, inputs, jobs, motion, notes, registry, signing, studio, tools, tray
+from . import (
+    archive,
+    engine,
+    images,
+    inputs,
+    jobs,
+    motion,
+    notes,
+    registry,
+    signing,
+    studio,
+    tools,
+    tray,
+)
 from .engine.refusal import Refusal
 from .models import (
     CommentBody,

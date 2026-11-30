@@ -69,8 +69,11 @@ KINDS: dict[str, KindInfo] = {
     "formula": KindInfo(
         "Formula for this cell",
         ("apply", "copy", "ignore"),
-        'Answer {"kind":"formula","title":"Formula","line":"<what it does>","text":"<the cell\'s '
-        'label>","body":"<the formula>"} or {"kind":"none"}.',
+        "Write one formula for the selected cell. Let its column header say what it should work out, "
+        "and use only the cell addresses given: the cells in its row, or the numbers above it. "
+        'Answer {"kind":"formula","title":"Formula","line":"<what it works out, in plain words>",'
+        '"text":"<the column header, or the cell address>","body":"<the formula, starting with =>"}. '
+        'If no formula fits, answer {"kind":"none"}.',
         "body",
         400,
     ),

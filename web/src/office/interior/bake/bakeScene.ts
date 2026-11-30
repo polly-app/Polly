@@ -133,13 +133,17 @@ export const BAKE_LIGHTS: BakeLights = {
     washer: { color: [1.0, 0.84, 0.64], power: 14 },
     cove: { color: [1.0, 0.78, 0.55], power: 450 },
     raft: { color: [1.0, 0.8, 0.58], power: 500 },
+    // The Game Room: warm bulbs (about 2700 K) in pools, narrower spots, and lamp shades.
+    pendant: { color: [1.0, 0.76, 0.5], power: 70 },
+    spot: { color: [1.0, 0.86, 0.7], power: 55 },
+    lamp: { color: [1.0, 0.72, 0.45], power: 22 },
   },
 };
 
 const lin = (c: { r: number; g: number; b: number }, k = 1): Rgb => [c.r * k, c.g * k, c.b * k];
 
 /** Average linear albedo of each finish's texture as the app draws it (measured from the scans). */
-const FLOOR_ALBEDO: Record<Finish, Rgb> = { stone: [0.52, 0.49, 0.45], oak: [0.55, 0.43, 0.3], smoked: [0.13, 0.1, 0.07], herringbone: [0.15, 0.11, 0.08], terrazzo: [0.5, 0.49, 0.46], concrete: [0.24, 0.235, 0.22], carpet: [0.032, 0.033, 0.05] };
+const FLOOR_ALBEDO: Record<Finish, Rgb> = { stone: [0.52, 0.49, 0.45], oak: [0.55, 0.43, 0.3], smoked: [0.13, 0.1, 0.07], herringbone: [0.15, 0.11, 0.08], terrazzo: [0.5, 0.49, 0.46], concrete: [0.24, 0.235, 0.22], carpet: [0.032, 0.033, 0.05], concreteDark: [0.07, 0.068, 0.066], herringboneDark: [0.09, 0.06, 0.04], carpetDark: [0.03, 0.028, 0.035], rubber: [0.04, 0.04, 0.04] };
 
 /** The bake's diffuse colour of each part (linear), so light bounces with the right tint. */
 export function partAlbedo(type: BakeType, id: PartId): Rgb {
@@ -150,7 +154,8 @@ export function partAlbedo(type: BakeType, id: PartId): Rgb {
       return FLOOR_ALBEDO[baseFinish(LEVEL[type])];
     case "ceiling":
     case "soffit":
-      return lin(p.ceiling, 0.95);
+      // The Game Room's ceiling is charcoal.
+      return LEVEL[type] === AMENITY_LEVEL ? [0.025, 0.025, 0.028] : lin(p.ceiling, 0.95);
     case "columns":
       return lin(p.wall);
     case "core":

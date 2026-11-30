@@ -12,13 +12,13 @@ extension NotchGeometry {
 }
 
 extension NSScreen {
-    /// The display of the focused window (the frontmost app's top window), else the one under the
+    /// The display of the focused window (the work app's top window, `WorkApp`), else the one under the
     /// pointer, else the first. The choice itself is `NotchGeometry.screenIndex`.
     static var focused: NSScreen? {
         let screens = NSScreen.screens
         guard let primary = screens.first else { return nil }
         var window: CGRect?
-        if let pid = NSWorkspace.shared.frontmostApplication?.processIdentifier,
+        if let pid = WorkApp.current?.processIdentifier,
            let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] {
             for info in list where (info[kCGWindowOwnerPID as String] as? Int32) == pid && (info[kCGWindowLayer as String] as? Int) == 0 {
                 if let dict = info[kCGWindowBounds as String] as? NSDictionary, let quartz = CGRect(dictionaryRepresentation: dict) {

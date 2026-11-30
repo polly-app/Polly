@@ -11,6 +11,8 @@ import { isNative, subscribe } from "../shared/bridge";
 import { OfficeScene } from "./OfficeScene";
 // Share links the Mac app hands over (`share.open`): listened for from the start.
 import "./sharing/shareUi";
+// Chats the notch's office cards ask to open (`office.openChat`).
+import "./hub/openFromApp";
 
 installMeetingKeys();
 installGameKeys();

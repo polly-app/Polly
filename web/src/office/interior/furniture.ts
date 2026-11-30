@@ -46,6 +46,11 @@ export const BOWLING = (() => {
   } as const;
 })();
 
+/** The darts bay's wall: black brick, freestanding, the board's cabinet on its face. */
+export const DARTS_WALL = { w: 4.2, t: 0.3, h: 3.1 } as const;
+/** The lit DARTS sign on the darts wall, over the cabinet: its size and the height of its centre. */
+export const DARTS_SIGN = { w: 1.5, h: 0.42, cy: 2.78 } as const;
+
 /** Footprint (w along x, d along z, before rotation) and height of each type, in metres. */
 export const FURNITURE_SIZE: Record<FurnitureType, { w: number; d: number; h: number }> = {
   desk: { w: 1.6, d: 0.8, h: 0.75 },
@@ -89,7 +94,7 @@ export const FURNITURE_SIZE: Record<FurnitureType, { w: number; d: number; h: nu
   // The Game Room (level 26): see the constants below and gameRoomKit.ts.
   chessTable: { w: 0.72, d: 0.72, h: 0.56 },
   floorLamp: { w: 0.46, d: 0.46, h: 1.62 },
-  barStool: { w: 0.42, d: 0.42, h: 0.78 },
+  barStool: { w: 0.44, d: 0.49, h: 1.02 },
   highTable: { w: 0.66, d: 0.66, h: 1.06 },
   oche: { w: 0.92, d: 0.05, h: 0.008 },
   // The board (a model) on a round black surround.
@@ -104,14 +109,56 @@ export const FURNITURE_SIZE: Record<FurnitureType, { w: number; d: number; h: nu
   overheadScreen: { w: 1.6, d: 0.12, h: 3.55 },
   // The games that are just for fun: an arcade cabinet, an 8 ft pool table, a foosball table
   // (its rods' handles reach out over both long sides).
-  arcade: { w: 0.8, d: 0.9, h: 1.9 },
-  poolTable: { w: 1.52, d: 2.72, h: 0.85 },
-  foosball: { w: 1.1, d: 1.42, h: 0.92 },
+  arcade: { w: 0.92, d: 0.92, h: 1.86 },
+  poolTable: { w: 1.41, d: 2.49, h: 0.82 },
+  foosball: { w: 1.6, d: 1.42, h: 0.88 },
   // The table is 1.525 m wide; the net posts clamp on just outside it.
-  pingPong: { w: 1.87, d: 2.74, h: 0.92 },
-  airHockey: { w: 1.2, d: 2.15, h: 0.89 },
+  pingPong: { w: 1.83, d: 2.74, h: 0.93 },
+  airHockey: { w: 1.2, d: 2.13, h: 1.08 },
   neonSign: { w: 3.2, d: 0.08, h: 3.55 },
+  // The Game Room v3's models, at their real sizes (scripts/agents/convert_game_room_v3.py).
+  jukebox: { w: 1.1, d: 0.89, h: 1.55 },
+  pinball: { w: 0.69, d: 1.3, h: 1.92 },
+  clawMachine: { w: 0.87, d: 1.07, h: 1.95 },
+  dartCabinet: { w: 1.19, d: 0.25, h: 1.03 },
+  barCounter: { w: 4.25, d: 1.3, h: 1.08 },
+  backBar: { w: 4.41, d: 0.45, h: 2.3 },
+  beanBag: { w: 1.04, d: 1.04, h: 0.62 },
+  sectionalSofa: { w: 3.82, d: 4.21, h: 0.86 },
+  poolLight: { w: 1.25, d: 0.31, h: 1.475 },
+  pendantLight: { w: 0.38, d: 0.38, h: 1.25 },
+  trackSpot: { w: 0.1, d: 0.13, h: 0.13 },
+  trophy: { w: 0.29, d: 0.18, h: 0.42 },
+  shoeRack: { w: 1.5, d: 0.57, h: 1.2 },
+  // Plants: the footprint is the pot; the leaves spread wider over it.
+  plantBanana: { w: 0.6, d: 0.6, h: 2.1 },
+  plantPalm: { w: 0.6, d: 0.6, h: 2.4 },
+  plantMonstera: { w: 0.55, d: 0.55, h: 1.15 },
+  plantFern: { w: 0.5, d: 0.5, h: 0.75 },
+  chesterfield: { w: 1.2, d: 1.04, h: 0.78 },
+  bookcaseTall: { w: 1.06, d: 0.4, h: 2.0 },
+  bookcaseSmall: { w: 1.0, d: 0.38, h: 1.25 },
+  bankersLamp: { w: 0.33, d: 0.25, h: 0.42 },
+  brassFloorLamp: { w: 0.46, d: 0.46, h: 1.65 },
+  antiqueSideTable: { w: 0.75, d: 0.46, h: 0.72 },
+  globe: { w: 0.37, d: 0.34, h: 0.5 },
+  decanter: { w: 0.28, d: 0.12, h: 0.3 },
+  dinerBooth: { w: 1.35, d: 3.07, h: 1.15 },
+  sportsBag: { w: 0.62, d: 0.33, h: 0.39 },
+  drawingTable: { w: 1.49, d: 1.73, h: 1.6 },
+  chalkboard: { w: 1.91, d: 0.76, h: 1.85 },
+  dartsWall: { w: DARTS_WALL.w, d: DARTS_WALL.t, h: DARTS_WALL.h },
+  // Bottles on the back bar's three open shelves (placed with the back bar, its frame).
+  barBottles: { w: 2.82, d: 0.45, h: 1.75 },
+  cornerBooth: { w: 2.59, d: 2.59, h: 1.1 },
+  easel: { w: 0.89, d: 0.72, h: 1.85 },
+  accentChair: { w: 0.7, d: 0.65, h: 0.9 },
+  pouf: { w: 0.96, d: 0.96, h: 0.42 },
+  paintBrushes: { w: 0.11, d: 0.05, h: 0.21 },
 };
+
+/** The back bar's open shelves (back_bar.glb): their tops, and how far they reach across. */
+export const BACK_BAR_SHELVES = { y: [0.78, 1.11, 1.43], half: 1.38 } as const;
 
 /** The neon sign's panel: its size and the height of its centre (its rods go up to the ceiling). */
 export const NEON_SIGN = { w: 3.0, h: 0.72, cy: 2.78, t: 0.03 } as const;
@@ -229,6 +276,43 @@ export const FURNITURE_TRIANGLES: Record<FurnitureType, number> = {
   pingPong: 3000,
   airHockey: 4000,
   neonSign: 500,
+  // Model pieces: the kit draws nothing for them (a plant's pot, at most).
+  jukebox: 20,
+  pinball: 20,
+  clawMachine: 20,
+  dartCabinet: 20,
+  barCounter: 20,
+  backBar: 20,
+  beanBag: 20,
+  sectionalSofa: 20,
+  poolLight: 20,
+  pendantLight: 20,
+  trackSpot: 20,
+  trophy: 20,
+  shoeRack: 20,
+  plantBanana: 400,
+  plantPalm: 400,
+  plantMonstera: 400,
+  plantFern: 400,
+  chesterfield: 20,
+  bookcaseTall: 20,
+  bookcaseSmall: 20,
+  bankersLamp: 20,
+  brassFloorLamp: 20,
+  antiqueSideTable: 20,
+  globe: 20,
+  decanter: 20,
+  dinerBooth: 20,
+  sportsBag: 20,
+  drawingTable: 20,
+  chalkboard: 20,
+  dartsWall: 1200,
+  barBottles: 9000,
+  cornerBooth: 20,
+  easel: 20,
+  accentChair: 20,
+  pouf: 20,
+  paintBrushes: 20,
 };
 
 /**
@@ -236,7 +320,28 @@ export const FURNITURE_TRIANGLES: Record<FurnitureType, number> = {
  * notch of its L-desk (whose footprint already covers it), the oche is set in the floor and the
  * overhead score screen hangs over the lane: none of them blocks anyone.
  */
-const NO_FOOTPRINT: ReadonlySet<FurnitureType> = new Set(["monitor", "rug", "rugAlt", "rugLarge", "executiveChair", "oche", "overheadScreen", "neonSign"]);
+const NO_FOOTPRINT: ReadonlySet<FurnitureType> = new Set([
+  "monitor",
+  "rug",
+  "rugAlt",
+  "rugLarge",
+  "executiveChair",
+  "oche",
+  "overheadScreen",
+  "neonSign",
+  // Hung from the ceiling, hung on a wall, or standing on another piece.
+  "poolLight",
+  "pendantLight",
+  "trackSpot",
+  "dartCabinet",
+  "trophy",
+  "bankersLamp",
+  "globe",
+  "decanter",
+  "sportsBag",
+  "barBottles",
+  "paintBrushes",
+]);
 
 export type Rot = 0 | 1 | 2 | 3;
 

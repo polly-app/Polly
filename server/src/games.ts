@@ -27,6 +27,7 @@ import {
   kindOf,
   MAX_SEATS,
   PAD_CODE_MS,
+  padStrokesFit,
   type PadServerMessage,
   type PadView,
   type PeerState,
@@ -652,6 +653,9 @@ export class OfficeGames {
     this.lastPadView.delete(owner);
     for (const st of STATIONS) if (this.stations.get(st)!.seats.some((x) => seatOwner(x) === owner)) this.sendView(st);
     if (n) this.padRefresh();
+    // A pad that comes mid-round sees the drawing so far.
+    const d = this.stations.get("draw")!;
+    if (connected && d.phase === "playing" && this.strokes.length && d.seats.some((x) => seatOwner(x) === owner)) this.hooks.padSend(owner, { t: "pad-strokes", s: padStrokesFit(this.strokes) });
   }
 
   /** What the owner's pad shows now (the shared builder, as the page's own host uses). */

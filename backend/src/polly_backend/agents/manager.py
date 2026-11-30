@@ -253,6 +253,9 @@ class AgentManager:
         self.hidden_approver: Callable[[AgentRecord, Approval], str | None] = _refuse
         self.plan_providers: list[Callable[[AgentRecord], harness_setup.Run | None]] = []
         self.session_hooks: list[Callable[[AgentRecord, AcpSession], Awaitable[None]]] = []
+        # Message id -> the turn it started, while that turn waits or runs (the companion follows
+        # the work it handed to the office this way).
+        self.turns: dict[str, asyncio.Task[None]] = {}
         self.folders = store.load_folders()
         office = harness_setup.harness_id()
         for record in store.load_agents():
@@ -535,7 +538,7 @@ class AgentManager:
                 listener(agent_id, text)
             except Exception:
                 log.exception("a message listener failed")
-        self._start_turn(rt, text, paths)
+        self._start_turn(rt, text, paths, message.id)
         return message.id
 
     def save_file(self, agent_id: str, name: str, data: bytes, mime: str = "") -> attachments.FileRef:
@@ -546,9 +549,14 @@ class AgentManager:
         except attachments.BadFile as e:
             raise BadRequest(str(e)) from e
 
-    def _start_turn(self, rt: _Runtime, text: str, files: list[Path] | None = None) -> asyncio.Task[None]:
+    def _start_turn(
+        self, rt: _Runtime, text: str, files: list[Path] | None = None, message_id: str = ""
+    ) -> asyncio.Task[None]:
         task = asyncio.create_task(self._turn(rt, text, rt.generation, files or []))
         task.add_done_callback(lambda t: t.exception() if not t.cancelled() else None)
+        if message_id:
+            self.turns[message_id] = task
+            task.add_done_callback(lambda _t: self.turns.pop(message_id, None))
         return task
 
     def prompt(
@@ -559,8 +567,9 @@ class AgentManager:
         transcript keeps in its place (the companion keeps the task, never the screen text).
         `files` are attached files (a team chat's), copied into the agent's folder."""
         rt = self._get(agent_id)
-        rt.message(Message(id=new_id("msg"), role="user", text=text if saved is None else saved))
-        return self._start_turn(rt, text, files)
+        message = Message(id=new_id("msg"), role="user", text=text if saved is None else saved)
+        rt.message(message)
+        return self._start_turn(rt, text, files, message.id)
 
     async def _turn(self, rt: _Runtime, text: str, generation: int, files: list[Path]) -> None:
         async with rt.lock:

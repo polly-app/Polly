@@ -44,12 +44,16 @@ class Clock:
         return self.now
 
 
+REPLY_BOX = {"role": "AXWebArea", "label": "", "vh": "e3b0", "empty": True, "editable": True}
+
+
 def mail_fact(trigger: str = "new-item", **over) -> dict:
     fact = {
         "type": "fact", "adapter": "apple_mail", "trigger": trigger,
         "app": {"name": "Mail", "bundle": "com.apple.mail"}, "title": "Window", "host": "",
         "values": {"subject": "Budget", "sender": "Ana", "body": BODY},
-        "field": {"role": "AXTextArea", "label": "Reply", "vh": "e3b0", "empty": True},
+        # A message being read: its text area is empty of typed text but cannot be set.
+        "field": {"role": "AXWebArea", "label": "", "vh": "e3b0", "empty": True, "editable": False},
         "idle": 12, "settledMs": 2000, "micOther": False,
         "front": {"name": "Mail", "bundle": "com.apple.mail", "title": "Window"},
     }  # fmt: skip
@@ -619,10 +623,25 @@ async def test_gmail_selected_text_can_give_a_draft_reply(s: Setup) -> None:
 @arun
 async def test_apple_mail_draft_reply_needs_a_focused_empty_field(s: Setup) -> None:
     todo_off(s)
-    full = mail_fact("switch", field={"role": "AXTextArea", "label": "Reply", "vh": "ab", "empty": False})
+    # `pause` (typing stopped) is a reply-only trigger, so the reply's own check is what answers.
+    full = mail_fact("pause", field={"role": "AXTextArea", "label": "Reply", "vh": "ab", "empty": False, "editable": True})
     assert await s.engine.on_fact(full) == "local"
-    assert await s.engine.on_fact(mail_fact("switch", field=None)) == "local"
-    assert await s.engine.on_fact(mail_fact("switch")) == "card" and s.cards()[0]["kind"] == "draft_reply"
+    assert await s.engine.on_fact(mail_fact("pause", field=None)) == "local"
+    assert await s.engine.on_fact(mail_fact("pause")) == "local"  # a message being read takes no text
+    assert await s.engine.on_fact(mail_fact("switch", field=REPLY_BOX)) == "card" and s.cards()[0]["kind"] == "draft_reply"
+
+
+@arun
+async def test_opening_the_reply_window_offers_the_reply_before_a_todo_and_reading_offers_the_todo(s: Setup) -> None:
+    # The reply window coming forward is a `new-item`; its empty box takes text, so the reply comes first.
+    assert await s.engine.on_fact(mail_fact("new-item", field=REPLY_BOX)) == "card"
+    assert s.cards()[0]["kind"] == "draft_reply"
+
+
+@arun
+async def test_a_message_being_read_never_offers_a_reply_it_could_not_fill(s: Setup) -> None:
+    assert await s.engine.on_fact(mail_fact("switch")) == "card"
+    assert s.cards()[0]["kind"] == "todo"
 
 
 @arun
@@ -775,3 +794,37 @@ def test_the_card_style_uses_tokens_only() -> None:
     # reduced-motion setting turns every animation off.
     assert not re.search(r"gradient|text-shadow|pink", css, re.IGNORECASE)
     assert "prefers-reduced-motion" in css
+
+LONG_UPDATE = (
+    "Hi all, here is where things stand at the end of November. Product: the new mobile ordering flow went live in "
+    "three stores and checkout time dropped from 74 seconds to 41. Stores: Riverside is two weeks behind because the "
+    "espresso machines arrived damaged; the new opening date is December 14. Marketing: the holiday campaign starts "
+    "December 1 and we move 30% of paid budget to local radio. Hiring: two shift leads accepted, the roaster has not "
+    "answered. What we need from you: approval of the Riverside date and a yes or no on the radio budget by Wednesday."
+)
+
+
+@arun
+async def test_mail_offers_a_summary_for_a_long_message_a_todo_for_a_short_ask_and_a_reply_in_the_box(s: Setup) -> None:
+    assert await s.engine.on_fact(mail_fact(values={"subject": "November update", "sender": "Dan", "body": LONG_UPDATE})) == "card"
+    assert s.cards()[-1]["kind"] == "summarise"
+    s.clock.now += 200
+    assert await s.engine.on_fact(mail_fact()) == "card" and s.cards()[-1]["kind"] == "todo"  # BODY is short with an ask
+    s.clock.now += 200
+    assert await s.engine.on_fact(mail_fact("new-item", values={"subject": "Re: Budget", "body": BODY}, field=REPLY_BOX)) == "card"
+    assert s.cards()[-1]["kind"] == "draft_reply"
+
+
+@arun
+async def test_calendar_event_notes_with_a_task_give_a_todo_and_a_busy_month_gives_no_summary(s: Setup) -> None:
+    def cal(trigger: str, values: dict) -> dict:
+        return {
+            "adapter": "apple_calendar", "trigger": trigger, "app": {"name": "Calendar", "bundle": "com.apple.iCal"}, "title": "",
+            "host": "", "values": values, "idle": 8, "settledMs": 1700, "front": {"name": "Calendar", "bundle": "com.apple.iCal", "title": ""},
+        }  # fmt: skip
+
+    month = "\n".join(f"{d} Nov: Standup, Lunch, Design review, Investor call prep, Gym" for d in range(1, 31))
+    assert await s.engine.on_fact(cal("switch", {"title": "Calendar", "events": month})) == "local"
+    notes = "Before this call: send Maya the updated Q3 revenue numbers and finish the last three slides of the pitch deck."
+    assert await s.engine.on_fact(cal("new-item", {"title": "", "notes": notes})) == "card"
+    assert s.cards()[-1]["kind"] == "todo"

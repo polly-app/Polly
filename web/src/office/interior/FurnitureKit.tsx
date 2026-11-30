@@ -14,7 +14,7 @@ import { BufferGeometry, Float32BufferAttribute, type InstancedMesh, type Materi
 import { type InstanceGroup, kitFor } from "./furnitureKit";
 import { AssetGLTFLoader, optimizedUrl } from "../characters/loaders";
 import { DECOR_SPECS, measuredBounds, MODEL_SPECS, modelUrl, partsBounds, prepareModel } from "./modelKit";
-import { visualBoundsOf } from "./visualBounds";
+import { POT_BLOCKED, visualBoundsOf } from "./visualBounds";
 import { SCREEN_ASPECT, SCREEN_VARIANTS, screenMaterial } from "./screens";
 import { isRug, rugGeometry, rugMaterial } from "./rugs";
 import { surfaceMaterial } from "./surfaces";
@@ -85,6 +85,7 @@ function ModelType({ group }: { group: InstanceGroup }) {
     if (!import.meta.env.DEV || measuredBounds.has(group.type)) return;
     const m = partsBounds(parts);
     measuredBounds.set(group.type, m);
+    if (POT_BLOCKED.has(group.type)) return;
     const v = visualBoundsOf(group.type);
     const off = Math.max(Math.abs(m.minX - v.minX), Math.abs(m.maxX - v.maxX), Math.abs(m.minZ - v.minZ), Math.abs(m.maxZ - v.maxZ));
     if (off > 0.02) console.warn(`[interior] ${group.type}: visual bounds differ from visualBounds.ts by ${off.toFixed(2)} m`, m);

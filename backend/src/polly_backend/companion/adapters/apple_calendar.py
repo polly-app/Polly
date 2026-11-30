@@ -1,5 +1,5 @@
 """Apple Calendar. Reads the window title, the event you have open (its title and notes) and text
-you select. Same rules as Google Calendar: a quiet day gives nothing."""
+you select. An event's notes give a to-do (the model decides); a long selected text gives a summary."""
 
 from . import Adapter, Item, KindConfig, Match, register
 
@@ -20,11 +20,13 @@ CONFIG = register(
         name="Apple Calendar",
         plain="The window title, the event you open (its title and notes), and text you select.",
         match=Match(bundles=("com.apple.ical",)),
-        triggers=("switch", "selection"),
+        # Opening an event shows its details in a window of their own (`new-item`).
+        triggers=("switch", "new-item", "selection"),
         reads=("title", "events", "notes", "selection"),
         kinds=(
-            KindConfig("todo", ("switch", "selection"), needs=("notes",), min_chars=20, wants="task"),
-            KindConfig("summarise", ("switch", "selection"), min_chars=600, wants="long"),
+            KindConfig("todo", ("switch", "new-item", "selection"), needs=("notes",), min_chars=20, wants="task"),
+            # Only a long text the user selected; a busy month view is not something to sum up.
+            KindConfig("summarise", ("selection",), needs=("selection",), min_chars=600, wants="long"),
         ),
         prepare=prepare,
     )

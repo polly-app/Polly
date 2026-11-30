@@ -12,7 +12,19 @@ export type Pt = { x: number; y: number };
 export type Target = { el: string } | { x: number; y: number };
 export type Shape = { kind: Kind; at: Target; to?: Target; text?: string; n?: number };
 export type Step = { say: string; shapes: Shape[] };
-export type Guide = { steps: Step[]; mode: "show" | "walk"; frame?: Rect };
+/** What an element is (from the brain's last look): the app finds it again by this. */
+export type TargetInfo = { role: string; label: string; frame: [number, number, number, number] | null };
+
+export type Guide = {
+  steps: Step[];
+  mode: "show" | "walk";
+  frame?: Rect;
+  /** A walkthrough step (one step, waited on by the brain): its id, for the report. */
+  stepId?: string;
+  /** The page has Polly say the step's line itself. */
+  narrate?: boolean;
+  targets?: Record<string, TargetInfo>;
+};
 
 export const MAX_STEPS = 8;
 export const MAX_SHAPES = 6;
@@ -20,7 +32,7 @@ export const MAX_TEXT = 40;
 export const MAX_SAY = 300;
 export const SCALE = 1000;
 
-const EL = /^e[1-9]\d{0,2}$/;
+const EL = /^[em][1-9]\d{0,2}$/;
 const num = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 const obj = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
@@ -72,7 +84,26 @@ export function parseGuide(v: unknown): Guide | null {
   const guide: Guide = { steps, mode: v.mode === "walk" ? "walk" : "show" };
   const frame = parseRect(v.frame);
   if (frame) guide.frame = frame;
+  if (typeof v.stepId === "string" && /^gs_[0-9a-f]{1,16}$/.test(v.stepId)) guide.stepId = v.stepId;
+  if (v.narrate === true) guide.narrate = true;
+  if (obj(v.targets)) {
+    const targets: Record<string, TargetInfo> = {};
+    for (const [id, t] of Object.entries(v.targets).slice(0, 64)) {
+      if (!EL.test(id) || !obj(t)) continue;
+      const f = Array.isArray(t.frame) && t.frame.length === 4 && t.frame.every(num) ? (t.frame as [number, number, number, number]) : null;
+      targets[id] = { role: flat(t.role, 60), label: flat(t.label, 120), frame: f };
+    }
+    guide.targets = targets;
+  }
   return guide;
+}
+
+/** What the app is told to follow: each element id with what it is. */
+export function watchTargets(guide: Guide): { id: string; role?: string; label?: string; frame?: number[] }[] {
+  return elementIds(guide).map((id) => {
+    const t = guide.targets?.[id];
+    return t ? { id, role: t.role, label: t.label, ...(t.frame ? { frame: t.frame } : {}) } : { id };
+  });
 }
 
 export function usesImage(guide: Guide): boolean {

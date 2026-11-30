@@ -37,8 +37,9 @@ export type Images = Record<string, ImageRef[]>;
 /** Your messages' attached files, by message id: AG-UI's user message has no place for them. */
 export type Files = Record<string, FileRef[]>;
 
-/** Your messages the voice passed on (`via: "voice"`), by message id. */
-export type Said = Record<string, true>;
+/** How your messages came in when not typed, by message id: the voice passed it on
+ * (`via: "voice"`), or Polly in the notch handed it over with screenshots (`via: "companion"`). */
+export type Said = Record<string, "voice" | "companion">;
 
 export type AgUi = { messages: Message[]; images: Images; files: Files; said: Said };
 
@@ -59,7 +60,7 @@ export function toAgUi(items: readonly ChatItem[]): AgUi {
       if (m.role === "user") {
         messages.push({ id: m.id, role: "user", content: m.text });
         if (m.files?.length) files[m.id] = m.files;
-        if (m.via === "voice") said[m.id] = true;
+        if (m.via === "voice" || m.via === "companion") said[m.id] = m.via;
       }
       else {
         messages.push({ id: m.id, role: "assistant", content: m.text });
@@ -111,7 +112,7 @@ export type Step = { call: ToolCall; result?: ToolMessage; activity: Activity };
 export type ChatBlock =
   /** `schedule`: sent by a schedule on its timing (then `text` is the message without its header).
    *  `team`: what was new in a team's chat when the agent was tagged there (teams/teamHeader.ts). */
-  | { kind: "user"; id: string; text: string; ts: number; schedule?: ScheduleHeader; team?: string; files?: FileRef[]; said?: boolean }
+  | { kind: "user"; id: string; text: string; ts: number; schedule?: ScheduleHeader; team?: string; files?: FileRef[]; said?: "voice" | "companion" }
   /** A voice call's start or end: a divider, the end one with the call's lines folded under it. */
   | { kind: "call"; id: string; ts: number; which: "started" | "ended"; minutes: number | null; lines: CallLine[] }
   | { kind: "reply"; id: string; text: string; streaming: boolean; ts: number; images: ImageRef[] }
@@ -187,7 +188,7 @@ export function chatBlocks(messages: readonly Message[], images: Images, meta: R
           ? { kind: "user", id: m.id, text: sent.text, ts, schedule: sent.schedule }
           : fromTeam
             ? { kind: "user", id: m.id, text: fromTeam.text, ts, team: fromTeam.team }
-            : { kind: "user", id: m.id, text, ts, ...(files[m.id]?.length ? { files: files[m.id] } : {}), ...(said[m.id] ? { said: true } : {}) },
+            : { kind: "user", id: m.id, text, ts, ...(files[m.id]?.length ? { files: files[m.id] } : {}), ...(said[m.id] ? { said: said[m.id] } : {}) },
       );
       continue;
     }

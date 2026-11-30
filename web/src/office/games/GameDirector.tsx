@@ -10,9 +10,13 @@
 import { useFrame } from "@react-three/fiber";
 import { useEffect, useRef } from "react";
 import { kindOf } from "../../shared/net";
+import { armMouseLook, releaseMouse } from "../explore/input";
+import { modeStore } from "../explore/mode";
+import { hubUi } from "../hub/hubUi";
 import { playerControl, playerPose } from "../explore/Explorer";
 import { worldToLocal } from "../interior/hqFrame";
 import { setGameCamera } from "./gameCamera";
+import { cursorWanted } from "./cursor";
 import { gameStore, me, mySeat, myStation } from "./gameStore";
 import { dropSeat, holdPlayer, seatState, sitAt, standUp, stepSeat } from "./seatPlayer";
 import { chessSeat, inCorner, nearStation, onGameFloorNow } from "./stations";
@@ -20,8 +24,15 @@ import { chessSeat, inCorner, nearStation, onGameFloorNow } from "./stations";
 export function GameDirector() {
   const every = useRef(0);
   const wasMine = useRef<string | null>(null);
+  const cursorFor = useRef<string | null>(null);
 
-  useEffect(() => () => dropSeat(), []);
+  useEffect(
+    () => () => {
+      dropSeat();
+      holdPlayer("station", false);
+    },
+    [],
+  );
 
   useFrame((_, rawDt) => {
     const here = onGameFloorNow();
@@ -29,6 +40,8 @@ export function GameDirector() {
     if (!here) {
       if (s.near !== null || s.inCorner) gameStore.set({ near: null, inCorner: false });
       if (seatState().phase !== "off") dropSeat();
+      if (cursorFor.current) cursorFor.current = null;
+      holdPlayer("station", false);
       return;
     }
     // A teleport or the lift took me away from the chair.
@@ -59,6 +72,15 @@ export function GameDirector() {
         holdPlayer("bowling", false);
       }
       wasMine.current = mine;
+      // The cursor: free while a game's card wants clicks (cursorWanted), mouse look back after.
+      const want = cursorWanted(s, mine, corner);
+      if (want !== cursorFor.current) {
+        if (want && !cursorFor.current) releaseMouse(true);
+        else if (!want && cursorFor.current && modeStore.get() === "explore" && !hubUi.get().open && seatState().phase === "off") armMouseLook();
+        cursorFor.current = want;
+      }
+      // At a station (not the drawing corner, which is left by walking out) my keys are held.
+      holdPlayer("station", !!mine && kindOf(mine) !== "draw");
     }
     stepSeat(rawDt);
   }, -1);

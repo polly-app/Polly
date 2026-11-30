@@ -140,8 +140,9 @@ final class NativeBridge: CompanionFeature {
             guard let askId = message["askId"] as? String else { return }
             pending.removeValue(forKey: askId)
             context?.send(["type": "companion.askEnded", "askId": askId])
-        } else if message["type"] as? String == "companion.suggest" {
-            // M12: a proactive card, a note or the to-do list, for the page.
+        } else if message["type"] as? String == "companion.suggest" || message["type"] as? String == "companion.office" {
+            // M12: a proactive card, a note or the to-do list; or work handed to the office and
+            // how it is going. For the page.
             context?.send(message)
         } else if message["type"] as? String == "act" {
             var event = decorateAct(message)
@@ -196,7 +197,7 @@ final class NativeBridge: CompanionFeature {
     /// A frame to the backend on the native socket (M10: `stop`).
     func sendFrame(_ object: [String: Any]) { sendJSON(object) }
     private func sendJSON(_ object: [String: Any]) {
-        guard let task, let data = try? JSONSerialization.data(withJSONObject: object),
+        guard let task, let data = JSONSafe.data(object),
               let text = String(data: data, encoding: .utf8) else { return }
         task.send(.string(text)) { _ in }
     }

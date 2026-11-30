@@ -9,6 +9,7 @@ import type { Feature, FeatureContext } from "../features";
 import type { AudioLike } from "./audioOut";
 import { emitExplainMessage } from "../explain/bus";
 import { setLessonLink } from "../explain/store";
+import { setGuideLink } from "../guide/store";
 import { emitGuideMessage } from "../guide/bus";
 import { createLiveClient, type SocketLike } from "./client";
 
@@ -75,7 +76,13 @@ export function createLiveFeature(deps: LiveDeps = {}): Feature {
         });
         // The lesson window reports its drawing to the brain and hushes Polly when the user takes over.
         const live = client;
-        setLessonLink({ report: (frame) => live.lessonReport(frame), hush: () => live.cancel() });
+        setLessonLink({
+          report: (frame) => live.lessonReport(frame),
+          narrate: (id, n, text) => live.narrate(id, n, text),
+          hush: () => live.hush(),
+          audioIdle: () => live.audioIdle(),
+        });
+        setGuideLink({ narrate: (id, n, text) => live.narrate(id, n, text), report: (stepId, event) => live.guideReport(stepId, event) });
         return client;
       };
 
@@ -109,6 +116,7 @@ export function createLiveFeature(deps: LiveDeps = {}): Feature {
         if (timer) clearInterval(timer);
         client?.stop();
         setLessonLink(null);
+        setGuideLink(null);
       };
     },
   };

@@ -360,8 +360,12 @@ class LiveInterpreter:
                 self.on_tool(name, False)
         if image := result.pop("image", None):
             await live.send_image(image, result.pop("image_mime", "image/jpeg"))  # type: ignore[attr-defined]
-        if tool.non_blocking:
-            await live.send_tool_response(call["id"], name, result, scheduling="WHEN_IDLE")  # type: ignore[call-arg]
+        # A result may ask to be taken in silently (the companion's lesson narrates itself).
+        scheduling = result.pop("scheduling", None)
+        if scheduling not in ("SILENT", "WHEN_IDLE", "INTERRUPT"):
+            scheduling = "WHEN_IDLE" if tool.non_blocking else None
+        if scheduling:
+            await live.send_tool_response(call["id"], name, result, scheduling=scheduling)  # type: ignore[call-arg]
         else:
             await live.send_tool_response(call["id"], name, result)
 

@@ -1,3 +1,4 @@
+import { gameRoomLights } from "../bake/fixtures";
 import { describe, expect, it } from "vitest";
 import { BoxGeometry, PlaneGeometry } from "three";
 import { ATLAS, BAKE_TYPES, bakedShell, bakeTypeFor, DOOR_TOP } from "../bake/bakeScene";
@@ -98,10 +99,12 @@ describe("baked shells", () => {
       // The Game Room's bowling lane lights its pin deck from under the masking unit.
       const lanes = layoutFor(shell.level, HQ_SEED_DEFAULT).furniture.filter((f) => f.type === "bowlingLane");
       const onLane = (x: number, z: number) => lanes.some((l) => l.footprint && x >= l.footprint.x0 && x <= l.footprint.x1 && z >= l.footprint.z0 && z <= l.footprint.z1);
+      // The Game Room's pendants, pool lamp and lamps hang or stand lower: their bulbs are their own (gameRoomLights).
+      const hung = new Set(gameRoomLights(layoutFor(shell.level, HQ_SEED_DEFAULT), shell.height).filter((e) => e.role === "pendant" || e.role === "lamp").map((e) => e.at.join(",")));
       for (const e of shell.fixtures.emitters) {
         const [x, y, z] = e.at;
         expect(y).toBeLessThan(shell.height);
-        if (!onSlats(x, y, z) && !onLane(x, z)) expect(y).toBeGreaterThan(shell.height - 0.5);
+        if (!onSlats(x, y, z) && !onLane(x, z) && !hung.has(e.at.join(","))) expect(y).toBeGreaterThan(shell.height - 0.5);
         expect(insideOctagon(x, z, 0.3, plate)).toBe(true);
         const inCore = x > core.x0 + 0.01 && x < core.x1 - 0.01 && z > core.z0 + 0.01 && z < core.z1 - 0.01;
         expect(inCore, JSON.stringify(e)).toBe(false);

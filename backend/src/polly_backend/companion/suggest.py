@@ -47,7 +47,7 @@ from typing import Any
 from . import adapters, brain, context, native, wiring
 from . import computer as computer_mod
 from .adapters import KINDS, Adapter, Item, KindConfig
-from .adapters.google_sheets import numbers_above
+from .adapters.google_sheets import formula_context, numbers_above
 from .models import SettingsPatch
 
 log = logging.getLogger("polly.companion.suggest")
@@ -78,7 +78,9 @@ MEET_TITLE = re.compile(r"google meet|meet\.google\.com|^meet\s[-\u2013]", re.IG
 
 TASK = re.compile(
     r"\b(please|can you|could you|would you|need to|needs to|have to|deadline|due\b|by (mon|tue|wed|thu|fri|sat|sun|tomorrow|today|tonight|eod|end of)|"
-    r"action item|to-?do|remind|follow up|don'?t forget|submit|send me|review|prepare|schedule|asap|rsvp|sign|confirm)",
+    r"action item|to-?do|remind|follow up|don'?t forget|submit|send me|review|prepare|schedule|asap|rsvp|sign|confirm|"
+    # Plain verbs that start a task in notes and chats ("send Maya the numbers", "book the room").
+    r"send|finish|book|bring|email|update|share|draft|buy|pay|reply to)",
     re.IGNORECASE,
 )
 REPLY = re.compile(r"\?|\b(please|can you|could you|would you|let me know|thoughts|what do you think|get back to)\b", re.IGNORECASE)
@@ -260,7 +262,7 @@ def parse_fact(raw: Any, settings: Any) -> tuple[Fact | None, str]:
         Fact(
             adapter=adapter, trigger=trigger, app=name, bundle=bundle, title=title, host=host,
             values=adapters.clean_values(adapter, raw.get("values")),
-            field={k: fld.get(k) for k in ("role", "label", "vh", "empty")} if fld else None,
+            field={k: fld.get(k) for k in ("role", "label", "vh", "empty", "editable")} if fld else None,
             idle=float(idle) if isinstance(idle, int | float) and not isinstance(idle, bool) else 0.0,
             mic_other=raw.get("micOther") is True,
             front=front,
@@ -270,13 +272,19 @@ def parse_fact(raw: Any, settings: Any) -> tuple[Fact | None, str]:
     )  # fmt: skip
 
 
+def field_ready(fact: Fact) -> bool:
+    """The focused field is empty and takes text: a reply box, a selected cell. A message being read
+    is not (the app says its value cannot be set); a fact from before `editable` counts as editable."""
+    return bool(fact.field) and fact.field.get("empty") is True and fact.field.get("editable") is not False
+
+
 def local_check(kc: KindConfig, fact: Fact, item: Item) -> bool:
     """The cheap check before the model (requirement 7.4)."""
     if not all(fact.values.get(n) for n in kc.needs):
         return False
     if len(item.text) < kc.min_chars:
         return False
-    if kc.needs_empty_field and not (fact.field and fact.field.get("empty") is True):
+    if kc.needs_empty_field and not field_ready(fact):
         return False
     body = item.text.split("\n", 1)[-1]
     if kc.wants == "task":
@@ -284,7 +292,7 @@ def local_check(kc: KindConfig, fact: Fact, item: Item) -> bool:
     if kc.wants == "reply":
         return REPLY.search(body) is not None
     if kc.wants == "numbers":
-        return numbers_above(body) is not None
+        return formula_context(body)
     return True
 
 
@@ -401,6 +409,9 @@ class TodoStore:
 
 # --- The engine ---------------------------------------------------------------------------------
 
+# Which reason `on_fact` reports when several kinds were tried; a gate reason beats the rest.
+REASON_RANK = {"no-kind": 0, "local": 1, "kind-muted": 2, "seen": 3}
+
 Emit = Callable[[dict[str, Any]], Awaitable[Any]]
 
 NEEDS_USE = "To fill a field, turn on \u201cLet Polly use my Mac\u201d in Settings."
@@ -470,18 +481,27 @@ class Suggestions:
             return "nothing"
         now = self.clock()
         last = "no-kind"
-        for kc in fact.adapter.kinds:
+
+        def note(why: str) -> None:  # the reason that says the most: a held-back card over a kind that does not apply
+            nonlocal last
+            if REASON_RANK.get(why, 9) >= REASON_RANK.get(last, 9):
+                last = why
+
+        # An empty field that takes text is where the user is about to write: a reply or a formula
+        # for it comes before a to-do about the same text.
+        kinds = sorted(fact.adapter.kinds, key=lambda k: not (k.needs_empty_field and field_ready(fact)))
+        for kc in kinds:
             if fact.trigger not in kc.triggers:
                 continue
             if not local_check(kc, fact, item):
-                last = "local"
+                note("local")
                 continue
             if (why := self.gate.blocked(kc.kind, now, self._muted())) is not None:
-                last = why
+                note(why)
                 continue
             seen_key = f"{fact.adapter.id}|{kc.kind}|{hashlib.sha1(item.text.encode()).hexdigest()[:16]}"
             if self.seen.get(seen_key, 0.0) > now:
-                last = "seen"
+                note("seen")
                 continue
             return await self._ask_model(fact, kc, item, now, seen_key)
         return last

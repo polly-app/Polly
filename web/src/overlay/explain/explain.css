@@ -386,3 +386,10 @@
     animation: none;
   }
 }
+.cp-ls-failed {
+  color: var(--cp-ls-ink);
+}
+.cp-ls-icon.is-on {
+  color: var(--cp-ls-accent);
+  background: color-mix(in srgb, var(--polly-purple) 10%, transparent);
+}

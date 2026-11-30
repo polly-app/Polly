@@ -288,14 +288,15 @@ export function DrawHud({ view, me, send }: HudProps) {
   const playing = !!game && game.players.includes(me);
   const padOn = view.pads.includes(me);
 
-  // Drawing needs the cursor; give mouse look back when the turn ends.
+  // Picking a word and drawing need the cursor; give mouse look back when the turn ends.
+  const needsCursor = amDrawer && (game?.phase === "choosing" || game?.phase === "drawing");
   useEffect(() => {
-    if (!drawing) return;
+    if (!needsCursor) return;
     releaseMouse(true);
     return () => {
       if (modeStore.get() === "explore") armMouseLook();
     };
-  }, [drawing]);
+  }, [needsCursor]);
 
   if (!game) return null;
   const rows = leaderboard(game, names);

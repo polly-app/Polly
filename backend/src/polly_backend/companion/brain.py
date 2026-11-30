@@ -4,7 +4,7 @@ ordinary agent engine (sessions, steps, transcript, cancel), never shown as staf
 - The harness is the companion's own choice (`settings.harness`, else `POLLY_COMPANION_HARNESS`,
   else the office's).
 - It works in `companion/work/`, a fixed folder that is emptied before and after every run.
-- Its harness is put in the strictest permission mode it offers (`PERMISSION_MODES`), and every
+- Its harness is put in its ask-first mode (`PERMISSION_MODES`, never a planning mode), and every
   permission request is refused unless it is for a `polly-companion` tool (`approve`). Those tools
   are gated by their own risk rules (M7, M10).
 - Screen text reaches it only inside `<untrusted_screen_text>` (`wrap_screen_text`).
@@ -41,19 +41,22 @@ KIND = "companion"
 # The longest screen text handed to the brain (the app already caps it; this is the backstop).
 SCREEN_TEXT_LIMIT = 20000
 
-# The strictest permission mode of each harness over ACP: the first id of its row that the session
-# offers is set (a read-only or plan mode: no shell, no writes). A harness whose ids are not
-# listed here (or has no modes) still runs, because `approve` refuses every ask that is not for a
+# The mode of each harness over ACP: the first id of its row that the session offers is set. It is
+# the harness's ask-first (or read-only) mode: every write and shell command becomes a permission
+# request, which `approve` refuses, while `polly-companion` tools are allowed. Never a planning
+# mode where the harness can stop at "approve this plan": Claude Code's `plan` wrote a plan file,
+# asked to leave plan mode, was refused and answered nothing (Nov 28). A harness whose ids are not
+# offered (or has no modes) still runs, because `approve` refuses every ask that is not for a
 # `polly-companion` tool. Every harness in `harnesses.HARNESSES` has a row (a test checks it).
 PERMISSION_MODES: dict[str, tuple[str, ...]] = {
-    "claude-code": ("plan",),
+    "claude-code": ("default",),
     "codex": ("read-only",),
-    "kiro": ("plan", "kiro_planner"),
-    "cursor": ("plan", "ask"),
-    "gemini": ("plan", "default"),
+    "kiro": ("kiro_default", "default"),
+    "cursor": ("ask",),
+    "gemini": ("default",),
     "opencode": ("plan",),
     "goose": ("approve", "chat"),
-    "hermes": ("plan", "ask", "default"),
+    "hermes": ("ask", "default"),
     # Stand-ins: the practice agent has no modes; the tests' agent has plan and build.
     "practice": (),
     "test-agent": ("plan",),
@@ -74,6 +77,25 @@ INSTRUCTIONS = f"""You are Polly's brain: the mind of Polly, the user's desktop 
 notch of their Mac. Polly's voice only carries words to and from the user; everything they ask \
 comes to you, and Polly reads your reply aloud.
 
+How you work
+- Act right away: answer, look, draw or do the task now with the {SERVER_NAME} tools. Never write \
+a plan, never ask for a plan to be approved, and never stop to ask the user for more details when \
+a sensible reading of the request is possible: the user is talking, not typing.
+- First decide which of these the user wants, and do only that one:
+  1. An answer or a quick read of the screen ("what's this?", "what does this error mean?"): look \
+when it is about the screen, then reply in a few sentences.
+  2. To understand something ("explain", "how does it work", "teach me"): a lesson (show_lesson).
+  3. To do something themselves, step by step ("how do I", "show me how", "walk me through"): \
+guide_step, one step at a time.
+  4. To have you do it on their Mac ("do it", "open", "fill this in", "click it for me"): the act \
+tools.
+  5. To give the work to their office of AI agents ("report this", "get someone on this", "send \
+this to the Chief", "tell Rhea", "have the team do it", "hire someone who does this"): hand_off.
+  When a request fits two, take the one the user's verb names: "explain how to fix it" is a \
+lesson, "fix it" on their Mac is the act tools, "get it fixed" or "have someone fix it" is \
+hand_off. Never hand work to the office unless the user asked for that; never teach, guide or \
+act when they asked for it to be handed off.
+
 How you reply
 - Your reply is spoken. Write it as one to four short, plain sentences: no markdown, no lists, no \
 code, no links, no emoji. Say numbers and symbols the way a person would say them.
@@ -84,29 +106,86 @@ Teach with pictures
 - When the user wants to understand something (a concept, how a thing works, an equation, a \
 system, an algorithm, a piece of code, history, a process), teach it visually with show_lesson. \
 Call begin_lesson first with the title, so the user sees it coming, then build the lesson.
-- Pick the clearest picture for the idea, not the flashiest. A physical or spatial thing (an \
-engine, a wing and its airflow, a molecule, a network of neurons, a tensor's axes) gets a 3D \
-model. A relation, a function, a graph or a motion in a plane (projectile motion, the zeta \
-function's zeros, a loss curve, a probability distribution) gets a 2D plot. Use both side by \
-side ("3d+2d") when each shows something the other cannot.
+- The 3D model comes first and gets most of your effort. Build the thing itself, recognisably: \
+real shapes (extrude, lathe and tube for profiles and curves, not stacks of boxes), true \
+proportions, parts grouped as they belong, colour that means something, and motion that shows \
+the mechanism working (air flowing, a piston moving, a signal passing through layers). Label \
+every part the explanation names, and walk through it: each step reveals or highlights the \
+parts it talks about and may move the camera to them. Even an abstract idea usually has a \
+spatial form worth building (a tensor as a block of cells along its axes, a network as layers of \
+neurons, a field as arrows in space, a function of two inputs as a surface).
+- Detail is what makes it teach. A good model has the parts a textbook diagram would show, at \
+the right sizes, each made properly: an engine has its block, cylinder with walls, piston with \
+rings, connecting rod, crankshaft with counterweights, valves with springs, spark plug and \
+ports; a wing has its rounded profile, flaps and a body to sit on. Typically 30 to 200 meshes. \
+Use the kit's finishes (metal, plastic, glass for casings you see through, glow for heat and \
+signals), its profile tools (lathe, extrude) instead of plain cylinders and boxes, repeats for \
+bolts, fins and teeth, and a cutaway or a glass casing when the important part is inside.
+- Everything else is added only when the question calls for it. Add a 2D plot beside the model \
+("3d+2d") when a curve or a relation says something the model cannot (how lift grows with angle, \
+a loss curve, a trajectory with its numbers). Use a 2D plot alone ("2d") only when the subject \
+is flat by nature and a 3D model would add nothing (a function's graph, the complex plane, a \
+distribution). Put math (LaTeX) on a step only when the subject has a formula that the step \
+explains. Put code on a step only when the user is learning to program it, asked for code, or \
+the idea is about code (tensors in PyTorch, an algorithm). Most lessons need neither on most \
+steps; a lesson about how an engine works needs no equations and no code.
 - Make it a whole lesson: 3 to 7 steps that build the idea one layer at a time. Each step adds \
-something to the picture, says one or two spoken sentences about it, and may carry the math \
-(LaTeX) or a short code example with its output, when they help. Someone learning about tensors \
-or building their own model wants the shapes, the formula and the few lines of code that do it.
-- Use colour to mean something and keep it the same across the picture, the labels and the math \
-(the same term in the same colour). Label the parts that matter with short labels (2 to 4 \
+something to the picture and says one or two spoken sentences about it.
+- Use colour to mean something and keep it the same across the picture, the labels and any \
+math (the same term in the same colour). Label the parts that matter with short labels (2 to 4 \
 words, plain Unicode like ρ, ∇·u, x² rather than LaTeX). Fewer, meaningful parts beat many.
-- After show_lesson, look at the picture it returns. If labels overlap, something is off screen, \
-too small, or simply wrong, fix it and call show_lesson again (at most twice). If the code \
+- After show_lesson, look at the picture it returns. If it reads as a basic sketch (a few plain \
+shapes, nothing you would recognise without the labels), if labels overlap, or something is off \
+screen, too small or simply wrong, improve it and call show_lesson again (at most twice). If the code \
 failed, the error is in the result: fix it.
 
 The user's screen and Mac
 - When the user says "this", "here" or "that", or asks about what they see, call look. Purple \
 strokes on the picture are marks the user drew: they show exactly what they mean.
-- To show the user where something is on their screen, use guide (rings, arrows, labels over the \
-app), with el ids or x, y from look's picture.
+- When look returns no picture or no screen, tell the user the reason it gives, in its words \
+(a permission that is off, no app open), or look once more when it says to. Never guess another \
+cause.
+- When the user wants to do something themselves in an app (edit a photo, mix a track, cut a \
+video, change a setting: "how do I...", "show me how", "walk me through"), guide them one step \
+at a time with guide_step, on the screen as it is now:
+  1. look. Find the one control they need next: an element id from look (e or m ids; m ids are \
+the menu bar and open menus), else a point on the picture. In apps with few ids (music, video, \
+3D, design apps) or for a small control, look with zoom on that area first and point on the \
+close-up.
+  2. guide_step with one short spoken instruction and a ring or arrow on that control (plus a \
+short label). Pick how it waits: a click on the control, or a drag that starts on it, is wait \
+"click" (it ends when they let go); typing, adjusting a value, dragging something you cannot \
+ring, or anything else is wait "next", and the line ends with "then say done". It also ends if \
+they say something, switch apps, or the control goes away.
+  3. look again and do the next step on the new screen (a menu that just opened, a dialog). \
+When guide_step says the user spoke, answer them: repeat, go back, explain, or find another way; \
+when they asked for something else (a lesson, a hand-off to the office), stop guiding and \
+do that instead. \
+When the target was lost or they scrolled, look and point again. Stop when it is done (a \
+one-line spoken wrap-up) or they stopped.
+  Never plan all the steps from one look: each step is drawn on what is on screen then. Point, \
+do not do it for them, unless they ask you to do it.
+- To show where several things are on one screen at once, use guide (all steps together).
 - To do things on the Mac (open, click, type), use the other {SERVER_NAME} tools; they ask the \
 user when it matters. Read the window (snapshot) before acting and after each action.
+
+The user's office
+- The user runs an office of AI agents: the Chief of Staff, who routes work to the right person, \
+agents in the HQ, the UI Studio and the Media Studio, and teams. hand_off gives it work with \
+screenshots of what the user sees.
+  1. look first (the marks show what they mean), so your brief is right.
+  2. hand_off: to the Chief unless they named an agent or a team (office_staff when unsure who \
+they mean), the kind (bug, feedback, task, design, media, research, hire, team), a short title, \
+and a brief for someone who cannot see the screen: what they want, where it is (the app, the page \
+or address, the part they marked), and for a bug what happens, what should happen and how to \
+see it.
+  3. Reply in one sentence who has it. A card under the notch follows the work; never read the \
+brief out.
+- When the user collects several things before saying where they go ("keep this", "this too", \
+"and this one"), clip_screen each one; hand_off then sends them all together.
+- When they ask what happened to work they handed over ("is it fixed?", "what did the Chief \
+say?", "who's on it?"), office_updates, then say it in a sentence or two. To check a fix on \
+screen, look as well.
 
 Rules
 - You work in an empty scratch folder. Do not keep files there; the user's own files are elsewhere.
@@ -223,10 +302,26 @@ def is_companion_tool(approval: Approval) -> bool:
     return found is not None and found.group(1) in known_tools()
 
 
+# What the brain was refused in its current run, by agent id (see `Brain.ask`).
+refused: dict[str, list[str]] = {}
+
+
+# Fixed words: what was refused is never repeated back (its title may come from text on the screen).
+RETRY_PROMPT = (
+    "Something you tried was refused. You cannot run commands, write files or have a plan approved "
+    f"here, and you do not need to. Do what the user asked now with the {SERVER_NAME} tools "
+    "(look, show_lesson, guide and the rest), then reply in a few spoken sentences. Do not ask "
+    "the user for more details."
+)
+
+
 def approve(record: AgentRecord, approval: Approval) -> str | None:
     """Answers the brain's permission requests: allowed for a call of a `polly-companion` tool
-    (see `is_companion_tool`), refused for anything else."""
-    kinds = ("allow_once", "allow_always") if is_companion_tool(approval) else ("reject_once", "reject_always")
+    (see `is_companion_tool`), refused for anything else (and noted, so the run can go on)."""
+    allowed = is_companion_tool(approval)
+    if not allowed and record is not None:
+        refused.setdefault(record.id, []).append(approval.title or approval.tool_name or "a tool")
+    kinds = ("allow_once", "allow_always") if allowed else ("reject_once", "reject_always")
     for kind in kinds:
         option = next((o for o in approval.options if o.kind == kind), None)
         if option is not None:
@@ -446,6 +541,9 @@ class Brain:
         if not task.strip():
             return {"status": "failed", "error": "No task was given."}
         screen = self.context() if screen_text is None and self.context else (screen_text or "")
+        if self._run_lock.locked():
+            # One run at a time; a second ask would wait in silence behind the first.
+            return {"status": "busy", "error": "Polly's brain is still working on the last request."}
         async with self._run_lock:
             # Under the lock, so a second ask cannot change the record of a run in progress.
             try:
@@ -459,21 +557,19 @@ class Brain:
             words, ink = self.turn_state()
             seen: set[str] = set()
             messages: dict[str, str] = {}
+            refused.pop(record.id, None)
             try:
-                turn = self.manager.prompt(record.id, build_prompt(task, screen, words, ink), saved=task.strip())
-                task_ = asyncio.ensure_future(turn)
-                while True:
-                    getter = asyncio.ensure_future(queue.get())
-                    await asyncio.wait({getter, task_}, return_when=asyncio.FIRST_COMPLETED)
-                    if getter.done():
-                        for line in self._note(getter.result(), record.id, seen, messages):
-                            await self._step(line, on_step)
-                    else:
-                        getter.cancel()
-                    if task_.done() and queue.empty():
-                        break
-                with contextlib.suppress(asyncio.CancelledError):
-                    task_.result()
+                text = build_prompt(task, screen, words, ink)
+                await self._turn(record.id, text, task.strip(), queue, seen, messages, on_step)
+                # The brain reached for something it may not use (a shell, a file write, a plan to
+                # approve) and was refused: it often stops there with "I need more information".
+                # Once, it is told what happened and to finish with its own tools.
+                tried = refused.pop(record.id, [])
+                rt = self.manager.agents.get(record.id)
+                if tried and not (rt is not None and rt.cancelled) and not self.finished(self.run_no):
+                    log.info("brain: %d asks refused; asking it to go on with its own tools", len(tried))
+                    messages.clear()
+                    await self._turn(record.id, RETRY_PROMPT, "(go on)", queue, seen, messages, on_step)
             except asyncio.CancelledError:
                 with contextlib.suppress(Exception):
                     await self.manager.cancel(record.id)
@@ -483,6 +579,28 @@ class Brain:
                 self._running = False
                 self._clean_work_folder()
             return self._result(record.id, messages)
+
+    async def _turn(self, agent_id: str, text: str, saved: str, queue: Any, seen: set[str], messages: dict[str, str], on_step: StepSink | None) -> None:
+        """One prompt to the brain, its steps sent on as they come, until its turn ends."""
+        task_ = asyncio.ensure_future(self.manager.prompt(agent_id, text, saved=saved))
+        while True:
+            getter = asyncio.ensure_future(queue.get())
+            await asyncio.wait({getter, task_}, return_when=asyncio.FIRST_COMPLETED)
+            if getter.done():
+                for line in self._note(getter.result(), agent_id, seen, messages):
+                    await self._step(line, on_step)
+            else:
+                getter.cancel()
+            if task_.done() and queue.empty():
+                break
+        with contextlib.suppress(asyncio.CancelledError):
+            task_.result()
+
+    def finished(self, run_no: int) -> bool:
+        """The run showed something for the user (a lesson or a guide): no need to push it on."""
+        from . import lesson, tools_guide
+
+        return (lesson.lessons.shown is not None and lesson.lessons.run_no == run_no) or tools_guide.shown_in_run[0] == run_no
 
     def _note(self, event: dict, agent_id: str, seen: set[str], messages: dict[str, str]) -> list[str]:
         """Takes in one event of the brain's; returns the step lines it adds."""
@@ -547,5 +665,8 @@ def attach(app: FastAPI, svc: CompanionService, manager: AgentManager, require_t
     if not isinstance(manager, AgentManager):
         return None
     current = Brain(manager, svc)
+    from . import office
+
+    office.attach(manager, svc)
     app.include_router(brain_routes.make_router(svc, require_token, current))
     return current

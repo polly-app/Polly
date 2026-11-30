@@ -574,3 +574,86 @@ def test_a_tap_with_no_audio_is_padded_muted_and_told(tmp_path: Path) -> None:
         assert any(m["code"] == "no-audio" for m in r.types("error"))
 
     run(go())
+
+
+# --- The lesson window's narration ---------------------------------------------------------------
+
+
+def test_narrate_says_one_line_and_tells_the_page_when_it_is_said(tmp_path: Path) -> None:
+    async def go() -> None:
+        r = Rig(tmp_path)
+        assert await r.live.narrate("ls_1", 2, "Air  speeds up over the top.") is True
+        await settle()
+        news = [e for e in r.session.log if e[0] == "news"]
+        assert len(news) == 1 and news[0][1].endswith("Air speeds up over the top.") and live.NARRATE_NOTE in news[0][1]
+        assert r.types("narrated") == [{"type": "companion.live.narrated", "id": "ls_1", "n": 2}]
+        assert any(m.get("text") == "Air speeds up over the top." for m in r.types("transcript"))
+        assert r.bytes  # her voice was heard
+        await r.live.close()
+
+    run(go())
+
+
+def test_a_new_line_mid_reply_drops_the_old_audio_until_that_reply_ends(tmp_path: Path) -> None:
+    async def go() -> None:
+        r = Rig(tmp_path)
+        await r.live.narrate("ls_1", 1, "First line.")
+        r.live.lifecycle.speaking()  # still giving the first line when the user presses Next
+        await r.live.narrate("ls_1", 2, "Second line.")
+        assert r.live._dropping is True
+        before = len(r.bytes)
+        r.live._on_event({"turn_complete": True})  # the old reply ends: nothing reported for it
+        assert r.live._dropping is False and r.live._narrating == ("ls_1", 2)
+        await settle()
+        assert len(r.bytes) > before
+        assert r.types("narrated")[-1] == {"type": "companion.live.narrated", "id": "ls_1", "n": 2}
+        await r.live.close()
+
+    run(go())
+
+
+def test_hush_stops_her_being_heard_and_the_next_line_is_heard_again(tmp_path: Path) -> None:
+    async def go() -> None:
+        r = Rig(tmp_path)
+        await r.live.narrate("ls_1", 1, "First line.")
+        r.live.lifecycle.speaking()
+        await r.live.hush()
+        assert r.types("hushed") and r.live._narrating is None and r.live._dropping is True
+        r.live._on_event({"turn_complete": True})
+        await settle()
+        heard = len(r.bytes)
+        await r.live.narrate("ls_1", 1, "Again.")
+        await settle()
+        assert len(r.bytes) > heard
+        await r.live.close()
+
+    run(go())
+
+
+def test_no_narration_while_the_user_holds_the_keys(tmp_path: Path) -> None:
+    async def go() -> None:
+        r = Rig(tmp_path)
+        await r.live.key_down()
+        assert await r.live.narrate("ls_1", 1, "x") is False
+        assert await r.live.narrate("ls_1", 1, "   ") is False
+        await r.live.close()
+
+    run(go())
+
+
+def test_a_silent_tool_result_is_taken_in_without_a_word(tmp_path: Path) -> None:
+    async def lesson_done(args: dict) -> dict:
+        return {"status": "done", "answer": "Here it is.", "scheduling": "SILENT"}
+
+    async def go() -> None:
+        tools = live.live_tools([spec("ask_brain", lesson_done)])
+        r = Rig(tmp_path, [[{"tool_call": {"id": "c1", "name": "ask_brain", "args": {}}}]], tools)
+        await r.turn()
+        await settle()
+        (resp,) = r.session.responses
+        assert resp[3] == "SILENT" and "scheduling" not in resp[2]
+        said = [m["text"] for m in r.types("transcript") if m.get("role") == "voice"]
+        assert said == ["On it."]  # only the line before the tool ran; nothing after
+        await r.live.close()
+
+    run(go())

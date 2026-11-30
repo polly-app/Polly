@@ -42,18 +42,3 @@ export const words = (s: string): number => s.trim().split(/\s+/).filter(Boolean
 
 /** Each spoken line takes about 0.4 s a word, at least 2 s and at most 14 s. */
 export const stepMs = (say: string): number => Math.min(14000, Math.max(2000, words(say) * 400));
-
-/**
- * The step Polly's voice has reached: after `lead` words of lead-in, step n begins once the words
- * of steps before it have been said (a little early, so the picture is there as she starts it).
- */
-export function stepForWords(steps: Pick<Step, "say">[], spoken: number, lead: number): number {
-  let said = spoken - lead;
-  let n = 1;
-  for (let i = 0; i < steps.length - 1; i++) {
-    said -= words(steps[i].say);
-    if (said >= -2) n = i + 2;
-    else break;
-  }
-  return n;
-}

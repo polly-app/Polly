@@ -57,27 +57,39 @@ describe("CEO office content", () => {
 describe("Game Room content", () => {
   const room = specialLayout(26);
 
-  it("keeps the snack bar: its counters, two tables and eight chairs", () => {
-    expect(count(room, "kitchenCounter", "cafeteria")).toBeGreaterThanOrEqual(2);
-    expect(count(room, "diningTable", "cafeteria")).toBeGreaterThanOrEqual(2);
-    expect(count(room, "chair", "cafeteria")).toBeGreaterThanOrEqual(8);
+  it("has the bar by the front glass: the back bar, the counter, stools and high tables", () => {
+    expect(count(room, "backBar", "cafeteria")).toBe(1);
+    expect(count(room, "barCounter", "cafeteria")).toBe(1);
+    expect(count(room, "barStool", "cafeteria")).toBeGreaterThanOrEqual(6);
+    expect(count(room, "highTable", "cafeteria")).toBe(2);
+    expect(count(room, "pendantLight", "cafeteria")).toBeGreaterThanOrEqual(3);
   });
 
   it("is one open floor: no partitions, every game area its own zone", () => {
     expect(room.walkable.blockers.filter((b) => b.partition)).toHaveLength(0);
     const cells = room.zones.map((z) => z.cell);
-    for (const c of ["cafeteria", "chess", "darts", "bowling", "drawing", "gameRoom"]) expect(cells).toContain(c);
+    for (const c of ["cafeteria", "chess", "darts", "bowling", "drawing", "gameRoom", "retro", "sports"]) expect(cells).toContain(c);
   });
 
-  it("has two chess tables with four armchairs, a lamp and a side table", () => {
+  it("has the chess library: two tables with four Chesterfields, bookcases, lamps and a globe", () => {
     expect(count(room, "chessTable", "chess")).toBe(2);
-    expect(count(room, "armchair", "chess")).toBe(4);
-    expect(count(room, "floorLamp", "chess")).toBe(1);
-    expect(count(room, "sideTable", "chess")).toBe(1);
+    expect(count(room, "chesterfield", "chess")).toBe(4);
+    expect(count(room, "bookcaseTall", "chess") + count(room, "bookcaseSmall", "chess")).toBe(3);
+    expect(count(room, "brassFloorLamp", "chess")).toBe(2);
+    expect(count(room, "globe", "chess")).toBe(1);
   });
 
-  it("keeps the plants few: two, in the front corners", () => {
-    expect(count(room, "tallPlant") + count(room, "plant") + count(room, "planter")).toBe(2);
+  it("has the retro corner: the claw machine, two pinball machines and the jukebox", () => {
+    expect(count(room, "clawMachine", "retro")).toBe(1);
+    expect(count(room, "pinball", "retro")).toBe(2);
+    expect(count(room, "jukebox", "retro")).toBe(1);
+  });
+
+  it("has real plants in glazed pots, a few, by the glass and between the areas", () => {
+    const plants = count(room, "plantBanana") + count(room, "plantPalm") + count(room, "plantMonstera") + count(room, "plantFern");
+    expect(plants).toBeGreaterThanOrEqual(6);
+    expect(plants).toBeLessThanOrEqual(10);
+    expect(count(room, "tallPlant") + count(room, "plant") + count(room, "planter")).toBe(0);
   });
 
   it("has the games for fun: arcade cabinets, a pool table and a foosball table", () => {
@@ -87,6 +99,8 @@ describe("Game Room content", () => {
   });
 
   it("has a dartboard, its score screen, the oche and bar stools with a high table", () => {
+    expect(count(room, "dartsWall", "darts")).toBe(1);
+    expect(count(room, "dartCabinet", "darts")).toBe(1);
     expect(count(room, "dartboard", "darts")).toBe(1);
     expect(count(room, "scoreScreen", "darts")).toBe(1);
     expect(count(room, "oche", "darts")).toBe(1);
@@ -94,16 +108,16 @@ describe("Game Room content", () => {
     expect(count(room, "highTable", "darts")).toBe(1);
   });
 
-  it("has one lane pair with a score screen over each lane, a ball return and two settees", () => {
-    for (const t of ["bowlingLane", "ballReturn"] as const) expect(count(room, t, "bowling"), t).toBe(1);
+  it("has one lane pair with a score screen over each lane, a ball return, two booths and the shoe rack", () => {
+    for (const t of ["bowlingLane", "ballReturn", "dinerBooth", "cornerBooth", "shoeRack"] as const) expect(count(room, t, "bowling"), t).toBe(1);
     expect(count(room, "overheadScreen", "bowling")).toBe(2);
     expect(count(room, "ballRack")).toBe(0);
-    expect(count(room, "sofa", "bowling")).toBe(2);
   });
 
   it("has the drawing corner's screen and seats, and the game board on the Core", () => {
     expect(count(room, "screenStand", "drawing")).toBe(1);
-    expect(count(room, "sofa", "drawing") + count(room, "armchair", "drawing")).toBe(3);
+    expect(count(room, "sofa", "drawing") + count(room, "accentChair", "drawing")).toBe(3);
+    expect(count(room, "easel", "drawing")).toBe(1);
     expect(count(room, "gameScreen")).toBe(1);
   });
 
@@ -120,7 +134,8 @@ describe("special layouts", () => {
   it("use the footprint sizes of the furniture module", () => {
     for (const level of [26, 27] as const) {
       for (const p of specialLayout(level).furniture) {
-        if (["monitor", "executiveChair", "rug", "rugAlt", "rugLarge", "oche", "overheadScreen", "neonSign"].includes(p.type)) expect(p.footprint).toBeNull();
+        const none = ["monitor", "executiveChair", "rug", "rugAlt", "rugLarge", "oche", "overheadScreen", "neonSign", "poolLight", "pendantLight", "trackSpot", "dartCabinet", "trophy", "bankersLamp", "globe", "decanter", "sportsBag", "barBottles", "paintBrushes"];
+        if (none.includes(p.type)) expect(p.footprint).toBeNull();
         else expect(p.footprint).toEqual(footprintOf(p.type, p.x, p.z, p.rot, p.yaw));
       }
     }

@@ -76,7 +76,7 @@ ERRORS = {
     "no-permission": "Polly needs Accessibility. Allow it in Privacy settings.",
     "stopped": STOPPED,
     "computer-use-off": USE_OFF,
-    "self": "Polly does not act in its own windows.",
+    "self": "No other app has a window open, only Polly's own. Ask the user to open the app they mean.",
     "not-found": "The Mac app could not find that element.",
     "unsupported": "The Mac app cannot do that yet.",
 }
@@ -327,9 +327,9 @@ class Computer:
         reply = await bridge.call("snapshot", context.request_args(svc.settings, "never"))
         ctx = context.parse(reply, svc.settings)
         if ctx.empty:
-            from .tools_look import EMPTY
+            from .tools_look import EMPTY, UNREADABLE
 
-            return {"status": "empty", "error": EMPTY.get(ctx.reason, "Polly could not read the screen.")}
+            return {"status": "empty", "error": EMPTY.get(ctx.reason, UNREADABLE)}
         tree = context.from_wire(reply.get("elements"))
         self.elements = {e.id: e for e in tree.elements}
         self.app, self.bundle = ctx.app, ctx.bundle

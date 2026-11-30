@@ -2,12 +2,15 @@ import { describe, expect, it } from "vitest";
 import { FURNITURE_SIZE, FURNITURE_TRIANGLES } from "../furniture";
 import { buildInstanceGroups, FURNITURE_TYPES, kitFor, triangleCount } from "../furnitureKit";
 import { layoutFor } from "../layouts";
+import { MODEL_SPECS } from "../modelKit";
 
 describe("furniture kit", () => {
   it("has one geometry per furniture type within its triangle budget", () => {
     const kit = kitFor();
     for (const type of FURNITURE_TYPES) {
       const tris = triangleCount(kit.geometries[type]);
+      // Replaced by its model (modelKit.ts): the kit's piece is not drawn.
+      if (MODEL_SPECS[type] && !MODEL_SPECS[type]!.keepKit) continue;
       expect(tris, type).toBeGreaterThan(0);
       expect(tris, type).toBeLessThanOrEqual(FURNITURE_TRIANGLES[type]);
     }
@@ -17,6 +20,8 @@ describe("furniture kit", () => {
   it("stays inside each type's footprint and height", () => {
     const kit = kitFor();
     for (const type of FURNITURE_TYPES) {
+      // Replaced by its model: the kit's own piece is not drawn, so its size does not matter.
+      if (MODEL_SPECS[type] && !MODEL_SPECS[type]!.keepKit) continue;
       const g = kit.geometries[type];
       g.computeBoundingBox();
       const box = g.boundingBox!;

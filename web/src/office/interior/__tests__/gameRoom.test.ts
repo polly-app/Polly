@@ -19,12 +19,12 @@ const dir = (yaw: number) => [Math.sin(yaw), Math.cos(yaw)] as const;
 describe("Game Room layout", () => {
   it("is the same every call and names every screen", () => {
     expect(gameRoomLayout()).toEqual(g);
-    expect(gameRoomScreens(g).map((s) => s.id).sort()).toEqual(["L26-BOWL", "L26-BOWL2", "L26-DARTS", "L26-DRAW", "L26-G1", "L26-MASK"]);
+    expect(gameRoomScreens(g).map((s) => s.id).sort()).toEqual(["L26-BOWL", "L26-BOWL2", "L26-DARTS", "L26-DARTS-SIGN", "L26-DRAW", "L26-G1", "L26-MASK", "L26-PIN1", "L26-PIN2", "L26-POSTER1", "L26-POSTER2", "L26-POSTER3"]);
     expect(g.arcade.map((a) => a.screen.id)).toEqual(["L26-ARC1", "L26-ARC2", "L26-ARC3", "L26-ARC4"]);
     expect(g.chess.map((c) => c.id)).toEqual(["chess1", "chess2"]);
   });
 
-  it("puts each chess board on its table top and the two seats on the armchairs across it", () => {
+  it("puts each chess board on its table top and the two seats on the Chesterfields across it", () => {
     for (const c of g.chess) {
       const table = of("chessTable").find((t) => near(t, c.board.x, c.board.z));
       expect(table, c.id).toBeDefined();
@@ -35,7 +35,7 @@ describe("Game Room layout", () => {
       const [dx, dz] = dir(c.board.yaw);
       expect((black.x - white.x) * dx + (black.z - white.z) * dz).toBeGreaterThan(1);
       for (const s of c.seats) {
-        const chair = of("armchair").find((a) => Math.hypot(a.x - s.x, a.z - s.z) < 0.15);
+        const chair = of("chesterfield").find((a) => Math.hypot(a.x - s.x, a.z - s.z) < 0.15);
         expect(chair, `${c.id} seat`).toBeDefined();
         // Seated facing the board, the way the chair faces.
         expect(Math.cos(yawOfPlacement(chair!) - s.yaw)).toBeCloseTo(1, 6);

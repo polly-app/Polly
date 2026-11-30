@@ -58,7 +58,8 @@ export function createSequencer(onChange: (s: SeqState) => void, onClear: (reaso
   const later = (ms: number, fn: () => void) => void timers.push(setTimeout(fn, ms));
   const touch = () => {
     if (idle) clearTimeout(idle);
-    idle = state.guide ? setTimeout(() => clear("idle"), IDLE_MS) : undefined;
+    // A walkthrough step has no idle end here: the brain waiting on it decides when to look again.
+    idle = state.guide && !state.guide.stepId ? setTimeout(() => clear("idle"), IDLE_MS) : undefined;
   };
 
   function begin(i: number) {
@@ -76,7 +77,15 @@ export function createSequencer(onChange: (s: SeqState) => void, onClear: (reaso
   function end(i: number) {
     const guide = state.guide;
     if (!guide) return;
-    if (i >= guide.steps.length - 1) {
+    // A walkthrough step stays until the brain waiting on it moves on (the user does it, says so,
+    // or stops), whatever its mode: "type this, then say done" must not vanish after its line.
+    if (guide.stepId) {
+      stopTimers();
+      set({ ...state, shown: guide.steps[i].shapes.length, waiting: true });
+      return;
+    }
+    // Walk mode waits for the user on every step, the last too (it ends when they do it).
+    if (i >= guide.steps.length - 1 && guide.mode === "show") {
       stopTimers();
       later(END_HOLD_MS, () => clear("end"));
     } else if (guide.mode === "show") begin(i + 1);

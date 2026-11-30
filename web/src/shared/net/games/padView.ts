@@ -38,6 +38,7 @@ export function padViewFor(owner: string, get: (st: Station) => PadStation | und
   const kind = kindOf(st);
   if (kind === "chess") return { ...idle, line: `Chess: ${l.seats[0]?.name ?? "?"} vs ${l.seats[1]?.name ?? "?"}`, sub: "Chess is played on the Mac" };
   const seat = l.seats.findIndex((x) => x.kind === "person" && x.id === owner);
+  const phase = l.phase === "lobby" || l.phase === "playing" || l.phase === "over" ? l.phase : undefined;
   const waiting = l.phase === "lobby" ? `Waiting for the game to start (${l.seats.length} in)` : undefined;
 
   if (kind === "darts") {
@@ -65,7 +66,7 @@ export function padViewFor(owner: string, get: (st: Station) => PadStation | und
       bust: prev ? !!s?.prev?.bust : !!s?.bust && (s?.darts.length ?? 0) > 0,
       winner: s?.winner ?? null,
     };
-    return { t: "pad-view", mode: "darts", line, myTurn, ownerHere, sub, d };
+    return { t: "pad-view", mode: "darts", line, myTurn, ownerHere, sub, d, phase };
   }
 
   if (kind === "bowling") {
@@ -90,11 +91,11 @@ export function padViewFor(owner: string, get: (st: Station) => PadStation | und
       totals: mine.totals,
       done: !!s?.done,
     };
-    return { t: "pad-view", mode: "bowling", line, myTurn, ownerHere, sub, d };
+    return { t: "pad-view", mode: "bowling", line, myTurn, ownerHere, sub, d, phase };
   }
 
   const s = l.state as draw.State | null;
-  if (!s) return { t: "pad-view", mode: "draw", line: "Draw & guess", myTurn: false, ownerHere, sub: waiting };
+  if (!s) return { t: "pad-view", mode: "draw", line: "Draw & guess", myTurn: false, ownerHere, sub: waiting, phase };
   const v = draw.view(s, owner);
   const mine = v.drawer === owner;
   const myTurn = l.phase === "playing" && mine && v.phase === "drawing";
@@ -131,15 +132,15 @@ export function padViewFor(owner: string, get: (st: Station) => PadStation | und
     got: v.got.includes(owner),
     top,
   };
-  return { t: "pad-view", mode: "draw", line, myTurn, ownerHere, sub, d };
+  return { t: "pad-view", mode: "draw", line, myTurn, ownerHere, sub, d, phase };
 }
 
-/** Whether a game event goes to a pad (strokes stay on the screens; draw events honour `to`). */
+/**
+ * Whether a game event goes to a pad. Draw & guess events honour `to`; its strokes, clears and
+ * undos go too, so a guesser sees the drawing on the phone.
+ */
 export function padWantsEvent(st: Station, ev: { k: string; to?: string[] }, owner: string): boolean {
   if (st === "chess1" || st === "chess2") return false;
-  if (st === "draw") {
-    if (ev.k === "strokes" || ev.k === "clear" || ev.k === "undo") return false;
-    if (ev.to && !ev.to.includes(owner)) return false;
-  }
+  if (st === "draw" && ev.to && !ev.to.includes(owner)) return false;
   return true;
 }

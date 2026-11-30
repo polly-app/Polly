@@ -150,6 +150,8 @@ export type PadView = {
   /** A second, smaller line (the frame score, "Your turn to draw"). */
   sub?: string;
   d?: PadDetail;
+  /** The game's phase: waiting in its lobby for Start, playing, or finished. */
+  phase?: "lobby" | "playing" | "over";
   /** The sender's clock when sent, for deadlines. */
   at?: number;
 };
@@ -158,6 +160,8 @@ export type PadServerMessage =
   | PadView
   /** A game event of the station the owner is in: a roll to replay, a dart that landed, a guess. */
   | { t: "pad-event"; st: "darts" | "bowling" | "draw"; ev: GameEvent }
+  /** Draw & guess: the drawing so far (when a pad comes, mid-round). */
+  | { t: "pad-strokes"; s: Stroke[] }
   | { t: "pad-bye"; why: "expired" | "used" | "owner-left" };
 
 // the solo relay (spec game-room-play): a phone pad for an office with no shared room. The page
@@ -527,8 +531,25 @@ export function cleanPadView(m: unknown): PadView | null {
   if (sub) out.sub = sub;
   const d = m.d === undefined ? null : cleanPadDetail(m.d);
   if (d) out.d = d;
+  if (m.phase === "lobby" || m.phase === "playing" || m.phase === "over") out.phase = m.phase;
   if (isNum(m.at)) out.at = m.at;
   return out;
+}
+
+/** A pad's whole drawing in one frame stays under this many characters of JSON. */
+export const PAD_STROKES_CHARS = 56_000;
+
+/** The latest strokes that fit one pad frame (the oldest drop first). */
+export function padStrokesFit(strokes: readonly Stroke[], max = PAD_STROKES_CHARS): Stroke[] {
+  let size = 0;
+  let i = strokes.length;
+  while (i > 0) {
+    const n = JSON.stringify(strokes[i - 1]).length + 1;
+    if (size + n > max) break;
+    size += n;
+    i--;
+  }
+  return strokes.slice(i);
 }
 
 /** A game event for a pad: its station, and an event with a kind (shape checked at the top only). */
@@ -551,6 +572,10 @@ export function parsePadServerMessage(raw: unknown): PadServerMessage | null {
     case "pad-event": {
       const e = cleanPadEvent(m);
       return e ? { t: "pad-event", ...e } : null;
+    }
+    case "pad-strokes": {
+      const strokes = cleanStrokes(m.s, 4000);
+      return strokes ? { t: "pad-strokes", s: strokes } : null;
     }
     case "pad-bye":
       return m.why === "expired" || m.why === "used" || m.why === "owner-left" ? { t: "pad-bye", why: m.why } : null;

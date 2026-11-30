@@ -10,7 +10,7 @@ import { elementIds, MAX_SHAPES, MAX_STEPS, parseGuide, parseShape, parseTarget,
 import { chipRect, clampToPage, MARGIN, placeChip } from "../placement";
 import { END_HOLD_MS, GAP_MS, IDLE_MS, MIN_STEP_MS, createSequencer, progress, stepDuration, type ClearReason, type SeqState } from "../sequencer";
 import { emitGuideMessage, onGuideMessage } from "../bus";
-import { ANCHOR_WAIT_MS, createGuideStore, HOLD_MS } from "../store";
+import { ANCHOR_WAIT_MS, createGuideStore, HOLD_MS, LOST_MS, setGuideLink } from "../store";
 
 const guide = (over: Partial<Guide> = {}): Guide => ({
   mode: "show",
@@ -281,10 +281,112 @@ describe("store", () => {
     const sent: { type: string; els?: string[] }[] = [];
     const store = createGuideStore((m) => void sent.push(m));
     store.handle({ type: "companion.guide", guide: guide() });
-    expect(sent[0]).toMatchObject({ type: "companion.guide.watch", els: ["e2", "e3"] });
+    expect(sent[0]).toMatchObject({ type: "companion.guide.watch", targets: [{ id: "e2" }, { id: "e3" }] });
     expect(store.get().items).toHaveLength(0);
     store.handle(anchorMsg());
     expect(store.get().items).toHaveLength(1);
+  });
+
+  describe("a walkthrough step", () => {
+    const step = (extra: Record<string, unknown> = {}) => ({
+      mode: "walk",
+      stepId: "gs_ab12",
+      narrate: true,
+      steps: [{ say: "Click Export.", shapes: [{ kind: "ring", at: { el: "e2" } }] }],
+      targets: { e2: { role: "AXButton", label: "Export", frame: [300, 200, 100, 40] } },
+      ...extra,
+    });
+    function walkthrough(g = step()) {
+      const reports: [string, string][] = [];
+      const said: string[] = [];
+      setGuideLink({ narrate: (_id, _n, text) => void said.push(text), report: (id, ev) => void reports.push([id, ev]) });
+      const sent: { type: string; [k: string]: unknown }[] = [];
+      const store = createGuideStore((m) => void sent.push(m));
+      store.handle({ type: "companion.guide", guide: g });
+      store.handle(anchorMsg());
+      return { store, sent, reports, said };
+    }
+    afterEach(() => setGuideLink(null));
+
+    it("is said by the page and tells the app what each target is", () => {
+      const { sent, said } = walkthrough();
+      expect(said).toEqual(["Click Export."]);
+      expect(sent[0]).toMatchObject({ type: "companion.guide.watch", walk: true, targets: [{ id: "e2", role: "AXButton", label: "Export", frame: [300, 200, 100, 40] }] });
+    });
+
+    it("waits for the click (it does not clear itself) and reports done when the user does it", () => {
+      const { store, reports } = walkthrough();
+      vi.advanceTimersByTime(30_000);
+      expect(store.get().items).toHaveLength(1);
+      store.handle({ type: "companion.guide.click", x: 350, y: 220 });
+      expect(reports).toEqual([["gs_ab12", "done"]]);
+      expect(store.get().active).toBe(false);
+    });
+
+    it("reports lost when the target stays gone, and only once", () => {
+      const { store, reports } = walkthrough();
+      store.handle(anchorMsg(0, "notes", { e2: null }));
+      vi.advanceTimersByTime(LOST_MS + 10);
+      store.handle(anchorMsg(0, "notes", { e2: null }));
+      store.handle(anchorMsg(0, "notes", { e2: null }));
+      expect(reports).toEqual([["gs_ab12", "lost"]]);
+    });
+
+    it("reports a scroll when it points at the picture, and the shape stops pointing", () => {
+      const { store, reports } = walkthrough(step({ frame: win, steps: [{ say: "Turn this knob.", shapes: [{ kind: "ring", at: { x: 500, y: 500 } }] }] }));
+      store.handle({ type: "companion.guide.scrolled" });
+      expect(reports).toEqual([["gs_ab12", "scrolled"]]);
+      expect(store.get().items[0].resolved.gone).toBe(true);
+    });
+
+    it("reports cleared on Esc, and keeps waiting past the idle time (the brain decides)", () => {
+      const a = walkthrough();
+      a.store.handle({ type: "companion.guide.esc" });
+      expect(a.reports).toEqual([["gs_ab12", "cleared"]]);
+      const b = walkthrough();
+      vi.advanceTimersByTime(IDLE_MS * 3);
+      expect(b.reports).toEqual([]);
+      expect(b.store.get().active).toBe(true);
+    });
+
+    it("a 'then say done' step (typing, dragging a wheel) stays up and reports nothing while the user works", () => {
+      const { store, reports } = walkthrough(step({ mode: "show", steps: [{ say: "Type pad in the search box, then say done.", shapes: [{ kind: "ring", at: { el: "e2" } }] }] }));
+      vi.advanceTimersByTime(60_000);
+      // Typing and clicking in the field do not end it either.
+      store.handle({ type: "companion.guide.click", x: 350, y: 220, phase: "down" });
+      store.handle({ type: "companion.guide.click", x: 350, y: 220, phase: "up" });
+      store.handle({ type: "companion.guide.focus", frame: [300, 200, 100, 40] });
+      store.handle(anchorMsg());
+      expect(reports).toEqual([]);
+      expect(store.get().items).toHaveLength(1);
+    });
+
+    it("a drag that starts on the target is done only when the button comes up", () => {
+      const { store, reports } = walkthrough();
+      store.handle({ type: "companion.guide.click", x: 350, y: 220, phase: "down" });
+      expect(reports).toEqual([]);
+      store.handle({ type: "companion.guide.click", x: 800, y: 600, phase: "up" });
+      expect(reports).toEqual([["gs_ab12", "done"]]);
+    });
+
+    it("a click elsewhere, and a release with no press on the target, do nothing", () => {
+      const { store, reports } = walkthrough();
+      store.handle({ type: "companion.guide.click", x: 900, y: 900, phase: "down" });
+      store.handle({ type: "companion.guide.click", x: 350, y: 220, phase: "up" });
+      expect(reports).toEqual([]);
+    });
+
+    it("switching apps is reported as a switch, not as the user stopping", () => {
+      const { store, reports } = walkthrough();
+      store.handle({ type: "companion.guide.appChanged" });
+      expect(reports).toEqual([["gs_ab12", "app"]]);
+    });
+
+    it("a new step replaces the last without reporting it", () => {
+      const { store, reports } = walkthrough();
+      store.handle({ type: "companion.guide", guide: step({ stepId: "gs_cd34" }) });
+      expect(reports).toEqual([]);
+    });
   });
 
   it("holds a guide the brain drew until Polly starts saying it", () => {

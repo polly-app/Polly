@@ -16,6 +16,7 @@ import { LANE, PIN_SPOTS } from "../shared/net/games/bowling/lane";
 import type { Event as BowlingEvent } from "../shared/net/games/bowling/rules";
 import { countPins, ROLL_LIMITS, type RollResult, simulate } from "../shared/net/games/bowling/sim";
 import { readSwipe, type SwipePoint } from "../shared/net/games/bowling/swipe";
+import { type Burst, BurstPop, WaitForStart } from "./common";
 import { BALL_Y, paintBall, paintGuide, paintLane, paintPin, paintRack, project, scaleAt, unproject, type View, viewFor } from "./lane";
 import { buzz, type PadEvents } from "./socket";
 
@@ -45,17 +46,38 @@ function frameAt(r: RollResult, t: number): number {
   return Math.max(0, Math.min(n - 1, Math.floor(t * r.fps)));
 }
 
-function calloutFor(ev: Roll, mine: boolean, name: string): string {
+/** The result of a roll, big for strikes and spares. */
+export function burstFor(ev: Roll, mine: boolean, name: string, id: number): Burst {
   const down = countPins(ev.downMask);
+  const left = countPins(ev.standingAfter);
   const who = mine ? "" : `${name}: `;
-  if (ev.callout === "Strike") return `${who}Strike!`;
-  if (ev.callout === "Spare") return `${who}Spare!`;
-  if (ev.callout === "Gutter") return `${who}Gutter ball`;
-  if (ev.callout === "Split") return `${who}Split, ${down} down`;
-  return `${who}${down === 0 ? "No pins" : down === 1 ? "1 pin" : `${down} pins`}`;
+  if (ev.callout === "Strike") return { id, title: `${who}Strike!`, sub: "All ten down", big: true };
+  if (ev.callout === "Spare") return { id, title: `${who}Spare!`, sub: "Picked them all up", big: true };
+  if (ev.callout === "Gutter") return { id, title: `${who}Gutter ball`, sub: "Keep it off the edges", big: false };
+  if (ev.callout === "Split") return { id, title: `${who}Split`, sub: `${down} down, ${left} left apart`, big: false };
+  return { id, title: `${who}${down === 0 ? "No pins" : down === 1 ? "1 pin" : `${down} pins`}`, sub: left ? `${left} left standing` : undefined, big: false };
 }
 
-export function Bowling({ view, myTurn: turnNow, send, events }: Props) {
+export function Bowling(props: Props) {
+  // The lobby has no lane: the game's canvas and its clock mount when the game starts.
+  if (props.view.phase === "lobby") {
+    const d = props.view.d?.k === "bowling" ? props.view.d : null;
+    return (
+      <section className="pad-play pad-bowl">
+        <WaitForStart game="Bowling" count={d?.players.length ?? null}>
+          <ol className="pad-steps-mini">
+            <li>Drag the ball left or right to choose your line.</li>
+            <li>Swipe up from the ball to bowl. A faster swipe rolls a faster ball.</li>
+            <li>Curve the swipe to hook it into the pins.</li>
+          </ol>
+        </WaitForStart>
+      </section>
+    );
+  }
+  return <BowlingGame {...props} />;
+}
+
+function BowlingGame({ view, myTurn: turnNow, send, events }: Props) {
   const latest = view.d?.k === "bowling" ? view.d : null;
   const latestRef = useRef(latest);
   latestRef.current = latest;
@@ -67,7 +89,10 @@ export function Bowling({ view, myTurn: turnNow, send, events }: Props) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const [stand, setStand] = useState(0);
   const [hint, setHint] = useState(!seen());
-  const [callout, setCallout] = useState<{ text: string; id: number; big: boolean } | null>(null);
+  const [burst, setBurst] = useState<Burst | null>(null);
+  /** The swipe so far, read as a throw: the readout while the finger is down. */
+  const [reading, setReading] = useState<{ speed: number; curve: number } | null>(null);
+  const preview = useRef<number>(0);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
   /** What the roll is doing, in words: the wind-up, then the roll. */
@@ -105,13 +130,13 @@ export function Bowling({ view, myTurn: turnNow, send, events }: Props) {
         setMsg(null);
         const mine = e.seat === live.current.me;
         const name = live.current.players[e.seat]?.name ?? "Someone";
-        const text = calloutFor(e, mine, name);
         const id = performance.now();
+        const result = burstFor(e, mine, name, id);
         const done = (RELEASE_T + settle) * 1000;
         setStage(mine ? "Bowling…" : `${name} is bowling…`);
         window.setTimeout(() => replay.current?.ev === e && setStage("Rolling…"), RELEASE_T * 1000);
         window.setTimeout(() => {
-          setCallout({ text, id, big: e.callout === "Strike" || e.callout === "Spare" });
+          setBurst(result);
           if (replay.current?.ev === e) {
             setHold(null);
             setStage(null);
@@ -119,7 +144,6 @@ export function Bowling({ view, myTurn: turnNow, send, events }: Props) {
           if (mine && e.callout === "Strike") buzz([30, 60, 30]);
         }, done);
         window.setTimeout(() => {
-          setCallout((c) => (c?.id === id ? null : c));
           if (replay.current?.ev === e) replay.current = null;
           setBusy(false);
         }, done + HOLD_MS);
@@ -186,7 +210,7 @@ export function Bowling({ view, myTurn: turnNow, send, events }: Props) {
         paintRack(g, v, L.standing);
         const waiting = sentAt.current !== null;
         if (L.myTurn && !waiting) {
-          if (!gesture.current || gesture.current.mode === "drag") paintGuide(g, v, L.stand);
+          paintGuide(g, v, L.stand, gesture.current?.mode === "swipe" ? preview.current : 0);
           paintBall(g, v, L.stand, BALL_Y, 0, BALLS[Math.max(0, L.me) % BALLS.length], 0);
         }
         if (waiting && now - sentAt.current! > SENT_TIMEOUT_MS) sentAt.current = null;
@@ -197,8 +221,11 @@ export function Bowling({ view, myTurn: turnNow, send, events }: Props) {
       const path = live2 ?? (tr && now - tr.at < TRAIL_MS ? tr.pts : null);
       if (path && path.length > 1) {
         const fade = live2 ? 1 : 1 - (now - tr!.at) / TRAIL_MS;
-        g.strokeStyle = `rgba(91, 75, 255, ${0.5 * fade})`;
-        g.lineWidth = 12;
+        const tg = g.createLinearGradient(path[0].x, path[0].y, path[path.length - 1].x, path[path.length - 1].y);
+        tg.addColorStop(0, `rgba(91, 75, 255, ${0.08 * fade})`);
+        tg.addColorStop(1, `rgba(91, 75, 255, ${0.6 * fade})`);
+        g.strokeStyle = tg;
+        g.lineWidth = 14;
         g.lineCap = "round";
         g.lineJoin = "round";
         g.beginPath();
@@ -224,13 +251,24 @@ export function Bowling({ view, myTurn: turnNow, send, events }: Props) {
           pts.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y)));
           g.stroke();
           const [fx, fy] = pts[pts.length - 1];
-          g.fillStyle = "rgba(255, 255, 255, 0.95)";
+          g.save();
+          g.shadowColor = "rgba(16, 14, 30, 0.35)";
+          g.shadowBlur = 10;
+          g.shadowOffsetY = 3;
+          g.fillStyle = "rgba(255, 255, 255, 0.96)";
+          g.beginPath();
+          g.arc(fx, fy, 18, 0, Math.PI * 2);
+          g.fill();
+          g.restore();
           g.strokeStyle = "rgba(91, 75, 255, 0.9)";
           g.lineWidth = 3;
           g.beginPath();
-          g.arc(fx, fy, 16, 0, Math.PI * 2);
-          g.fill();
+          g.arc(fx, fy, 18, 0, Math.PI * 2);
           g.stroke();
+          g.fillStyle = "rgba(91, 75, 255, 0.9)";
+          g.beginPath();
+          g.arc(fx, fy, 5, 0, Math.PI * 2);
+          g.fill();
         }
       }
     };
@@ -273,7 +311,12 @@ export function Bowling({ view, myTurn: turnNow, send, events }: Props) {
     if (!gst || !v) return;
     const p = point(e);
     gst.pts.push(p);
-    if (gst.mode !== "drag") return;
+    if (gst.mode === "swipe") {
+      const sw = gst.pts.length >= 3 ? readSwipe(gst.pts, { w: v.w, h: v.h }) : null;
+      preview.current = sw?.aim ?? 0;
+      setReading(sw ? { speed: sw.speed, curve: sw.curve } : null);
+      return;
+    }
     const first = gst.pts[0];
     // Moving up from the ball turns the drag into the throw.
     if (first.y - p.y > 28 && Math.abs(p.x - first.x) < (first.y - p.y) * 1.2) {
@@ -289,6 +332,8 @@ export function Bowling({ view, myTurn: turnNow, send, events }: Props) {
   const onUp = (e: ReactPointerEvent<HTMLCanvasElement>) => {
     const gst = gesture.current;
     gesture.current = null;
+    setReading(null);
+    preview.current = 0;
     if (!gst) return;
     if (gst.mode === "drag") return aim(stand, true);
     gst.pts.push(point(e));
@@ -326,11 +371,11 @@ export function Bowling({ view, myTurn: turnNow, send, events }: Props) {
         : view.sub?.startsWith("Waiting") || !view.ownerHere
           ? (view.sub ?? "Waiting")
           : `${bowler} is bowling`;
-  const tip = myTurn && !busy ? "Drag the ball to move. Swipe up to bowl, curve the swipe to hook." : !view.ownerHere ? "Open the Game Room on your Mac to carry on." : d?.done ? "Start a new game on your Mac." : "Watch the roll here and on your Mac.";
+  const tip = myTurn && !busy ? "Drag the ball sideways to line up. Swipe up from it to bowl: faster rolls harder, a curved swipe hooks." : !view.ownerHere ? "Open the Game Room on your Mac to carry on." : d?.done ? "Start a new game on your Mac." : "Watch the roll here and on your Mac.";
 
   return (
     <section className="pad-play pad-bowl">
-      <div className="pad-card pad-scorecard">
+      <div className="pad-card pad-scorecard pad-enter">
         <div className="pad-score-top">
           <div>
             <div className="pad-kicker">{d ? `Frame ${d.frame + 1} of ${d.frames}` : "Bowling"}</div>
@@ -351,12 +396,16 @@ export function Bowling({ view, myTurn: turnNow, send, events }: Props) {
       </div>
       <div ref={box} className="pad-lane-box">
         <canvas ref={canvas} className="pad-lane-canvas" style={{ touchAction: "none" }} onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={() => (gesture.current = null)} aria-label="The lane: drag the ball, swipe up to bowl" />
-        {callout && (
-          <div className="pad-callout" data-big={callout.big || undefined} key={callout.id}>
-            {callout.text}
+        <BurstPop burst={burst} ms={HOLD_MS + 600} />
+        {reading ? (
+          <div className="pad-reading">
+            <strong>{Math.round(reading.speed * 3.6)} km/h</strong>
+            <span>{Math.abs(reading.curve) < 0.15 ? "Straight" : `Hook ${reading.curve < 0 ? "left" : "right"}`}</span>
           </div>
+        ) : (
+          hint && myTurn && !busy && <div className="pad-hint-chip">Swipe up from the ball to bowl</div>
         )}
-        {hint && myTurn && !busy && <div className="pad-hint-chip">Swipe up from the ball to bowl</div>}
+        {stage && <div className="pad-stage">{stage}</div>}
       </div>
       <p className="pad-hint">{msg ?? tip}</p>
     </section>

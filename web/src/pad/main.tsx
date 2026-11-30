@@ -52,7 +52,7 @@ function App() {
       {view && mode === "darts" && <Darts view={view} myTurn={myTurn} send={send} events={events} />}
       {view && mode === "draw" && <Draw view={view} myTurn={myTurn} send={send} events={events} skew={skew} />}
       {mode === "idle" && (
-        <section className="pad-card pad-idle">
+        <section className="pad-card pad-idle pad-enter">
           {name ? (
             <>
               <h2 className="pad-h2">{view?.line && view.line !== "Join a game in the Game Room" ? view.line : "Join a game on your Mac"}</h2>
@@ -70,7 +70,7 @@ function App() {
                 </li>
                 <li>
                   <strong>Draw & guess</strong>
-                  <span>Draw on your phone, or type your guesses.</span>
+                  <span>Draw on your phone, or watch the drawing and type your guesses.</span>
                 </li>
               </ul>
             </>

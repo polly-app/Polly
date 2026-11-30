@@ -17,6 +17,7 @@ MODULES = (
     "tools_explain",
     "tools_act",
     "tools_brain",
+    "tools_office",
 )
 
 

@@ -31,6 +31,15 @@ final class OfficeModel {
         return true
     }
 
+    /// Has the page open a chat (`office.openChat`), once it is listening. Returns whether it was sent.
+    func sendOpenChat(_ chat: [String: Any]) -> Bool {
+        guard ready, let webView else { return false }
+        var message = chat
+        message["type"] = "office.openChat"
+        WebSurfaces.send(message, to: webView)
+        return true
+    }
+
     /// Tells the page where the backend is, so its agent screens can call it (`backend.info`).
     /// Sends nothing until the backend is running; the page asks again with `backend.get`.
     func sendBackend(_ backend: BackendProcess) {
@@ -120,6 +129,7 @@ struct OfficeView: View {
             if state != .loaded { model.ready = false }
         }
         .onChange(of: app.pendingShareLink) { _, _ in deliverShareLink() }
+        .onChange(of: app.pendingChat != nil) { _, _ in deliverChat() }
         .onChange(of: app.backend.state) { _, _ in
             // The backend came up (or came back on another port) after the page asked.
             model.sendBackend(app.backend)
@@ -186,9 +196,16 @@ struct OfficeView: View {
             if visible { model.focusWebView() }
             model.ready = true
             deliverShareLink()
+            deliverChat()
         default:
             break
         }
+    }
+
+    /// Opens the chat an office card in the notch asked for, once the page is listening.
+    private func deliverChat() {
+        guard let chat = app.pendingChat, model.sendOpenChat(chat) else { return }
+        app.pendingChat = nil
     }
 
     /// Gives the page the share link the user opened, if any, once it is listening.

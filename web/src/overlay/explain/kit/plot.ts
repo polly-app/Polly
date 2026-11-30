@@ -4,7 +4,7 @@
 // first arguments again, to animate it or follow a slider. Wheel zooms about the pointer, drag pans.
 
 import { colour, PALETTE } from "./palette";
-import { post, stepOf, type Core } from "./core";
+import { stepOf, type Core } from "./core";
 
 type P = [number, number];
 type Opts = { step?: unknown; color?: unknown; [k: string]: unknown };
@@ -110,7 +110,6 @@ export class Plot {
     let drag: { x: number; y: number; v: [number, number, number, number] } | null = null;
     this.svg.addEventListener("wheel", (e) => {
       e.preventDefault();
-      post({ type: "interact" });
       const r = this.svg.getBoundingClientRect();
       const fx = (e.clientX - r.left - PAD.l) / (this.w - PAD.l - PAD.r);
       const fy = 1 - (e.clientY - r.top - PAD.t) / (this.h - PAD.t - PAD.b);
@@ -119,7 +118,6 @@ export class Plot {
     this.svg.addEventListener("pointerdown", (e) => {
       drag = { x: e.clientX, y: e.clientY, v: [this.x0, this.x1, this.y0, this.y1] };
       this.svg.setPointerCapture(e.pointerId);
-      post({ type: "interact" });
     });
     this.svg.addEventListener("pointermove", (e) => {
       if (!drag) return;
@@ -127,6 +125,18 @@ export class Plot {
       const dy = ((e.clientY - drag.y) / (this.h - PAD.t - PAD.b)) * (drag.v[3] - drag.v[2]);
       [this.x0, this.x1, this.y0, this.y1] = [drag.v[0] - dx, drag.v[1] - dx, drag.v[2] + dy, drag.v[3] + dy];
       this.dirty = true;
+    });
+    // A trackpad pinch in Safari's engine (the Mac app): gesture events, zooming about the middle.
+    let last = 1;
+    const gesture = (type: string, fn: (scale: number) => void) =>
+      this.svg.addEventListener(type, (e: Event) => {
+        e.preventDefault();
+        fn(Number((e as Event & { scale?: number }).scale) || 1);
+      });
+    gesture("gesturestart", () => (last = 1));
+    gesture("gesturechange", (scale) => {
+      this.zoomAt(last / Math.max(0.05, scale));
+      last = scale;
     });
     const end = () => (drag = null);
     this.svg.addEventListener("pointerup", end);
@@ -139,6 +149,11 @@ export class Plot {
     [this.x0, this.x1] = [cx - (cx - this.x0) * k, cx + (this.x1 - cx) * k];
     [this.y0, this.y1] = [cy - (cy - this.y0) * k, cy + (this.y1 - cy) * k];
     this.dirty = true;
+  }
+
+  /** Zooms about the middle by a factor of the range (above 1 shows more). */
+  zoomBy(factor: number): void {
+    this.zoomAt(factor);
   }
 
   zoom(dir: number): void {

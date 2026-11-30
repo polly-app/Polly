@@ -18,10 +18,13 @@ final class CompanionController {
 
     init() {
         settings.controller = self
+        WorkApp.track()
     }
 
     /// Set by `AppState`. The overlay page asks where the backend is (`office.backendRequest`).
     @ObservationIgnored var backend: BackendProcess?
+    /// Set by `AppState`: shows the office with a chat open (an office card's Open button).
+    @ObservationIgnored var openOffice: (([String: Any]) -> Void)?
 
     @ObservationIgnored private var panel: OverlayPanel?
     @ObservationIgnored private var webView: WKWebView?
@@ -131,6 +134,13 @@ final class CompanionController {
                 NSPasteboard.general.clearContents()
                 NSPasteboard.general.setString(String(text.prefix(20_000)), forType: .string)
             }
+        case "companion.office.open":
+            // An office card in the notch: open the chat of whoever has the work.
+            var chat: [String: Any] = [:]
+            if let id = message.body["agentId"] as? String, Self.isId(id) { chat["agentId"] = id }
+            if let id = message.body["teamId"] as? String, Self.isId(id) { chat["teamId"] = id }
+            if message.body["chief"] as? Bool == true { chat["chief"] = true }
+            if !chat.isEmpty { openOffice?(chat) }
         case "companion.setOpen":
             open = message.body["open"] as? Bool ?? false
             layout()
@@ -139,6 +149,11 @@ final class CompanionController {
             let context = featureContext()
             for feature in features where feature.handle(message, context: context) { break }
         }
+    }
+
+    /// An agent or team id as the backend makes them: short, letters, digits, `-` and `_`.
+    static func isId(_ id: String) -> Bool {
+        !id.isEmpty && id.count <= 64 && id.allSatisfy { $0.isASCII && ($0.isLetter || $0.isNumber || $0 == "-" || $0 == "_") }
     }
 
     private static func rect(_ d: [String: Any]) -> CGRect? {
@@ -337,7 +352,7 @@ final class CompanionController {
                 let text: String
                 switch result {
                 case .success(let value):
-                    let data = (try? JSONSerialization.data(withJSONObject: value, options: [.fragmentsAllowed])) ?? Data("\(value)".utf8)
+                    let data = JSONSafe.data(value, options: [.fragmentsAllowed]) ?? Data("\(value)".utf8)
                     text = String(decoding: data, as: UTF8.self)
                 case .failure(let error):
                     text = "error: \(error)"

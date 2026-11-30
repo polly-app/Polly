@@ -7,12 +7,14 @@ distrust. Nothing here runs model-written code or HTML.
 ```
 guide  := {steps: [{say, shapes: [shape]}], mode: "show" | "walk"}
 shape  := {kind, at: Target, to?: Target, text?: str (<= 40), n?: int}
-Target := {el: "e12"} | {x: 0..1000, y: 0..1000}      # x first, a share of the last look image
+Target := {el: "e12" | "m3"} | {x, y}      # an element of the last look, or a point on its picture
 ```
 
-`{x, y}` is relative to the image of the last `look`. That image's display frame
-(`{x, y, w, h}` in points) travels with the guide (`remember_frame` keeps the latest), so the page
-maps it to screen points. Limits: 8 steps, 6 shapes a step."""
+`{x, y}` is in the pixels of the last `look`'s picture (what vision models point in best); it is
+turned into a share of the picture (0 to 1000, x first) here, and that picture's display frame
+(`{x, y, w, h}` in points) travels with the guide, so the page maps it to screen points. Each
+element id travels with what it is (role, name, where it was: `targets`), so the app finds it
+again by that and not by counting. Limits: 8 steps, 6 shapes a step."""
 
 import math
 import re
@@ -27,7 +29,7 @@ MAX_TEXT = 40
 MAX_SAY = 300
 MAX_BADGE = 99
 SCALE = 1000
-_EL = re.compile(r"e[1-9]\d{0,2}")
+_EL = re.compile(r"[em][1-9]\d{0,2}")
 # A shape that needs a second point to mean anything.
 NEEDS_TO = ("arrow",)
 
@@ -37,12 +39,33 @@ sinks: set[Callable[[dict], Awaitable[None]]] = set()
 # The frame of the latest image the model can have looked at, and which tool made it.
 _frame: dict[str, float] | None = None
 _source = ""
+# That picture's size in pixels, and what each element id of that look is.
+_size: tuple[float, float] | None = None
+_targets: dict[str, dict[str, Any]] = {}
 
 
 def remember_frame(frame: dict[str, float] | None, source: str) -> None:
     """`look` calls this with the display frame of the picture it returned."""
-    global _frame, _source
+    global _frame, _source, _size
     _frame, _source = (dict(frame), source) if _valid_frame(frame) else (None, "")
+    _size = None  # positions are a share of the picture unless a look gives its pixel size
+
+
+def remember_look(frame: dict[str, float] | None, size: tuple[float, float] | None, targets: dict[str, dict[str, Any]], source: str = "look") -> None:
+    """A look: its picture's frame and pixel size, and its element ids with what each one is."""
+    global _size, _targets
+    remember_frame(frame, source)
+    _size = size if _frame is not None and size else None
+    if targets:
+        _targets = dict(targets)
+
+
+def last_size() -> tuple[float, float] | None:
+    return _size
+
+
+def known_targets() -> dict[str, dict[str, Any]]:
+    return dict(_targets)
 
 
 def last_frame() -> dict[str, float] | None:
@@ -50,7 +73,17 @@ def last_frame() -> dict[str, float] | None:
 
 
 def forget_frame() -> None:
+    global _size
     remember_frame(None, "")
+    _size = None
+
+
+def to_share(x: float, y: float) -> tuple[float, float]:
+    """A point in the last picture's pixels as a share of it (0 to 1000). With no size known the
+    point is taken as a share already."""
+    if _size is None:
+        return x, y
+    return x / _size[0] * SCALE, y / _size[1] * SCALE
 
 
 def _valid_frame(frame: Any) -> bool:
@@ -86,7 +119,8 @@ def clean_target(raw: Any, known: set[str] | None = None) -> dict[str, Any] | No
     x, y = raw.get("x"), raw.get("y")
     if not (_num(x) and _num(y)):
         return None
-    return {"x": round(clamp(x), 1), "y": round(clamp(y), 1)}
+    sx, sy = to_share(float(x), float(y))
+    return {"x": round(clamp(sx), 1), "y": round(clamp(sy), 1)}
 
 
 def _text(raw: Any, limit: int) -> str:
@@ -122,9 +156,20 @@ def clean_shape(raw: Any, known: set[str] | None = None) -> dict[str, Any] | Non
 
 
 def known_elements(text: str) -> set[str] | None:
-    """The ids in the last `look` text (`eN role ...` lines), or None when there is no text."""
-    ids = set(re.findall(r"^(e[1-9]\d{0,2}) ", text, flags=re.MULTILINE))
+    """The ids in the last `look` text (`eN role ...` and `mN role ...` lines), or None when there
+    is no text."""
+    ids = set(re.findall(r"^([em][1-9]\d{0,2}) ", text, flags=re.MULTILINE))
     return ids or None
+
+
+def element_ids(guide: dict[str, Any]) -> set[str]:
+    return {
+        t["el"]
+        for step in guide["steps"]
+        for shape in step["shapes"]
+        for t in (shape["at"], shape.get("to") or {})
+        if "el" in t
+    }
 
 
 def uses_image(guide: dict[str, Any]) -> bool:
@@ -162,9 +207,12 @@ def clean(raw: Any, known: set[str] | None = None) -> dict[str, Any]:
             steps.append({"say": say, "shapes": shapes})
     if not any(s["shapes"] for s in steps):
         raise BadGuide(
-            "No shape could be drawn. Point at an element id from look (el: 'e12') or at a "
-            "position {x, y} from 0 to 1000 on the last look picture."
+            "No shape could be drawn. Point at an element id from look (el: 'e12' or 'm3') or at a "
+            "position {x, y} in pixels on the last look picture."
         )
     mode = raw.get("mode") if raw.get("mode") in MODES else "show"
     guide: dict[str, Any] = {"steps": steps, "mode": mode, "dropped": dropped}
+    # What each element is, so the app finds it again by that (role, name, where it was).
+    known = known_targets()
+    guide["targets"] = {i: known[i] for i in sorted(element_ids(guide)) if i in known}
     return guide

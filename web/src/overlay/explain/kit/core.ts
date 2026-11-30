@@ -27,6 +27,16 @@ type ToParent = { type: string; [k: string]: unknown };
 
 export const post = (m: ToParent) => parent.postMessage({ source: "polly-lesson", ...m }, "*");
 
+/** The longest a loop in the lesson's code may run in one go (lessonDoc.ts guards every loop). */
+export const LOOP_LIMIT_MS = 2500;
+let loopStart = performance.now();
+/** A new stretch of the lesson's code starts (its run, a frame, a step, a slider). */
+export const loopsFrom = () => void (loopStart = performance.now());
+/** Called at the top of every loop body in the lesson's code. */
+export function loopGuard(): void {
+  if (performance.now() - loopStart > LOOP_LIMIT_MS) throw new Error(`A loop ran for more than ${LOOP_LIMIT_MS / 1000} seconds. Make it end sooner, or spread the work over frames with kit.onFrame.`);
+}
+
 const SVG = "http://www.w3.org/2000/svg";
 
 export function stepOf(o: { step?: unknown } | undefined): number {
@@ -53,6 +63,8 @@ export class Core {
   private renderers: ((t: number) => void)[] = [];
   readonly controlsBar: HTMLDivElement;
   private failedFrame = false;
+  /** The first error thrown by the lesson's frame, step or slider code (for the brain). */
+  firstError = "";
   private animating = new Set<{ until: number }>();
 
   constructor(readonly mode: Mode) {
@@ -232,14 +244,19 @@ export class Core {
     this.animating.add(a);
   }
 
-  safely(fn: () => void): void {
+  /** Runs a piece of the lesson's code; false when it threw (said once to the window). */
+  safely(fn: () => void): boolean {
+    loopsFrom();
     try {
       fn();
+      return true;
     } catch (e) {
       if (!this.failedFrame) {
         this.failedFrame = true;
-        post({ type: "runtime-error", message: errorText(e) });
+        this.firstError = errorText(e);
+        post({ type: "runtime-error", message: this.firstError });
       }
+      return false;
     }
   }
 
@@ -248,7 +265,8 @@ export class Core {
     const t = (now - this.start) / 1000;
     const dt = Math.min(0.1, Math.max(0, (now - this.last) / 1000));
     this.last = now;
-    for (const fn of this.frameFns) this.safely(() => fn(t, dt));
+    // A frame function that throws is dropped: one that loops for ever would cost every frame.
+    this.frameFns = this.frameFns.filter((fn) => this.safely(() => fn(t, dt)));
     for (const r of this.renderers) this.safely(() => r(t));
     this.layout();
     for (const a of this.animating) if (a.until < now) this.animating.delete(a);

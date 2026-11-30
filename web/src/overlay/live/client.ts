@@ -97,6 +97,20 @@ export function createLiveClient(opts: LiveClientOptions) {
     keyUp: (ink = false) => control("keyup", ink ? { ink: true } : {}),
     /** The lesson window's report on a drawing (did it run, its warnings, a picture of it). */
     lessonReport: (frame: Record<string, unknown>) => control("lesson", frame),
+    /** The lesson window: say this step's line now (what she is saying stops first). */
+    narrate: (id: string, n: number, text: string) => {
+      out.flush();
+      control("narrate", { id, n, text });
+    },
+    /** How a walkthrough step ended (the brain waits on it). */
+    guideReport: (stepId: string, event: string) => control("guide", { stepId, event }),
+    /** The lesson's speaker was turned off: stop her being heard now. */
+    hush: () => {
+      out.flush();
+      control("hush");
+    },
+    /** Nothing of Polly's voice is still playing. */
+    audioIdle: () => out.queued === 0,
     /** Esc: stop speaking and cancel what is running. */
     cancel: () => {
       out.flush();

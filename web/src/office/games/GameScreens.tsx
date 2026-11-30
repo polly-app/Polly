@@ -14,7 +14,7 @@ import { useBoard, useGames } from "./gameStore";
 import { GAMES } from "./registry";
 import { canvasSize } from "./screenCanvas";
 import { paintBoard } from "./boardPaint";
-import { paintArcade, paintMarquee, paintMask, paintSign } from "./roomArt";
+import { paintArcade, paintMarquee, paintMask, paintNeonWord, paintPoster, paintSign } from "./roomArt";
 import { room } from "./stations";
 import type { Painter } from "./types";
 
@@ -67,6 +67,8 @@ const maskPainter: Painter = (ctx, w, h) => paintMask(ctx, w, h);
 const arcadePainter: Painter = (ctx, w, h, _v, extra) => paintArcade(ctx, w, h, extra as number);
 const marqueePainter: Painter = (ctx, w, h, _v, extra) => paintMarquee(ctx, w, h, extra as number);
 const signPainter: Painter = (ctx, w, h) => paintSign(ctx, w, h);
+const dartsSignPainter: Painter = (ctx, w, h) => paintNeonWord(ctx, w, h, "DARTS");
+const posterPainter: Painter = (ctx, w, h, _v, extra) => paintPoster(ctx, w, h, extra as number);
 
 export function GameScreens({ floor }: { floor: number }) {
   const g = room();
@@ -87,10 +89,17 @@ export function GameScreens({ floor }: { floor: number }) {
       {g.arcade.map((a, i) => (
         <group key={a.screen.id}>
           <Screen pose={a.screen} floor={floor} paint={arcadePainter} input={null} extra={i} version={i} />
-          <Screen pose={a.marquee} floor={floor} paint={marqueePainter} input={null} extra={i} version={i} />
+          {a.marquee && <Screen pose={a.marquee} floor={floor} paint={marqueePainter} input={null} extra={i} version={i} />}
         </group>
       ))}
       {GAMES.darts.paint && <Screen pose={g.darts.score} floor={floor} paint={GAMES.darts.paint} input={s.views.darts ?? null} version={s.views.darts} />}
+      <Screen pose={g.darts.sign} floor={floor} paint={dartsSignPainter} input={null} version={0} />
+      {g.posters.map((p, i) => (
+        <Screen key={p.id} pose={p} floor={floor} paint={posterPainter} input={null} extra={i} version={i} />
+      ))}
+      {g.pinballArt.map((p, i) => (
+        <Screen key={p.id} pose={p} floor={floor} paint={posterPainter} input={null} extra={i + 2} version={i + 2} />
+      ))}
       {GAMES.bowling.paint && <Screen pose={g.bowling.score} floor={floor} paint={GAMES.bowling.paint} input={bowlingShown} version={bowlingShown} />}
       {GAMES.draw.paint && <Screen pose={g.draw.screen} floor={floor} paint={GAMES.draw.paint} input={s.views.draw ?? null} extra={s.strokes} version={s.strokesVersion} />}
     </group>

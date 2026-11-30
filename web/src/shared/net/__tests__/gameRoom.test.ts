@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseGameClientMessage, parseGameServerMessage, parsePadClientMessage, parsePadServerMessage, parseRelayHostMessage, parseRelayServerMessage, PAD_CODE, type StationView } from "../gameRoom";
+import { padStrokesFit, parseGameClientMessage, parseGameServerMessage, parsePadClientMessage, parsePadServerMessage, parseRelayHostMessage, parseRelayServerMessage, PAD_CODE, type StationView } from "../gameRoom";
 import { bowling, darts, draw, padViewFor, padWantsEvent, type PadStation } from "../games";
 
 const j = (v: unknown) => JSON.stringify(v);
@@ -138,8 +138,35 @@ describe("pad views", () => {
     const guesser = d.drawer === "bo" ? padViewFor("ada", at({ draw: { phase: "playing", seats: [ada, bo], opts: {}, state: d } }), true) : g;
     expect(drawer.d).toMatchObject({ k: "draw", drawer: true });
     expect(guesser.d).toMatchObject({ k: "draw", drawer: false, choices: null, word: null });
-    expect(padWantsEvent("draw", { k: "strokes" }, "ada")).toBe(false);
+    // Guessers watch the drawing on their phones: strokes, clears and undos go to pads.
+    expect(padWantsEvent("draw", { k: "strokes" }, "ada")).toBe(true);
+    expect(padWantsEvent("draw", { k: "clear" }, "ada")).toBe(true);
     expect(padWantsEvent("draw", { k: "close", to: ["bo"] }, "ada")).toBe(false);
     expect(padWantsEvent("bowling", { k: "roll" }, "ada")).toBe(true);
+  });
+});
+
+describe("pad drawing and phase", () => {
+  const j = (v: unknown) => JSON.stringify(v);
+  it("takes the drawing so far, cleaned, and drops a bad one", () => {
+    expect(parsePadServerMessage(j({ t: "pad-strokes", s: [{ c: 1, w: 0, p: [1, 2, 3, 4] }, { c: 9, w: 0, p: [1, 2] }] }))).toEqual({ t: "pad-strokes", s: [{ c: 1, w: 0, p: [1, 2, 3, 4] }] });
+    expect(parsePadServerMessage(j({ t: "pad-strokes", s: "nope" }))).toBeNull();
+  });
+  it("keeps the newest strokes that fit one frame", () => {
+    const s = Array.from({ length: 400 }, (_, i) => ({ c: 0, w: 0 as const, p: Array.from({ length: 200 }, () => i % 1000) }));
+    const fit = padStrokesFit(s, 20_000);
+    expect(fit.length).toBeLessThan(s.length);
+    expect(fit[fit.length - 1]).toBe(s[s.length - 1]);
+    expect(JSON.stringify(fit).length).toBeLessThanOrEqual(20_000 + fit.length);
+  });
+  it("carries the game's phase on a pad view", () => {
+    const v = parsePadServerMessage(j({ t: "pad-view", mode: "darts", line: "", myTurn: false, ownerHere: true, phase: "lobby" }));
+    expect(v).toMatchObject({ phase: "lobby" });
+    expect(parsePadServerMessage(j({ t: "pad-view", mode: "darts", line: "", myTurn: false, ownerHere: true, phase: "sleeping" }))).not.toHaveProperty("phase");
+  });
+  it("tells a pad its game has not started", () => {
+    const ada = { kind: "person" as const, id: "ada", name: "Ada" };
+    const get = (st: string): PadStation | undefined => (st === "darts" ? { phase: "lobby", seats: [ada], opts: {}, state: null } : undefined);
+    expect(padViewFor("ada", get as never, true)).toMatchObject({ mode: "darts", phase: "lobby" });
   });
 });

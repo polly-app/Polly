@@ -3,15 +3,16 @@
 // text field has focus:
 //
 //   at a station   E joins (chess sits you at the table; darts and bowling alone or with others)
-//   in a game      Esc asks "Leave the game?" (Esc again keeps playing); in a lobby it leaves;
-//                  on a finished game it closes the end card
+//   in a game      Esc asks "Leave the game?" (Esc again keeps playing); in a lobby it only frees
+//                  the cursor (the card's Leave leaves); on a finished game it closes the end card
 //   draw & guess   Enter puts the cursor in the guess bar
 //
 // Keys are taken only in those states, so the talk, desk and screen keys keep E and Esc elsewhere.
 
 import { kindOf } from "../../shared/net";
 import { hubUi } from "../hub/hubUi";
-import { closeGame, gameStore, leaveStation, me, myStation, sendGame, shared } from "./gameStore";
+import { releaseMouse } from "../explore/input";
+import { closeGame, gameStore, me, myStation, sendGame, shared } from "./gameStore";
 import { onGameFloorNow } from "./stations";
 
 /** Fired on Enter in draw & guess; the guess bar takes focus. */
@@ -22,7 +23,7 @@ const isEditable = (t: EventTarget | null): boolean => {
   return !!el && !!el.tagName && (el.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(el.tagName));
 };
 
-export type GameKey = { kind: "join" } | { kind: "confirm" } | { kind: "stay" } | { kind: "leave" } | { kind: "close" } | { kind: "guess" } | null;
+export type GameKey = { kind: "join" } | { kind: "confirm" } | { kind: "stay" } | { kind: "free" } | { kind: "close" } | { kind: "guess" } | null;
 
 /** What a key does in the Game Room now (pure on the store's state; exported for the tests). */
 export function gameKeyAction(code: string, s = gameStore.get(), id = me(), _isShared = shared(), onFloor = onGameFloorNow()): GameKey {
@@ -34,7 +35,8 @@ export function gameKeyAction(code: string, s = gameStore.get(), id = me(), _isS
     if (v.phase === "over") return { kind: "close" };
     // Draw & guess is left by walking out of the corner.
     if (kindOf(mine) === "draw") return null;
-    return v.phase === "playing" ? { kind: "confirm" } : { kind: "leave" };
+    // In a lobby Esc only frees the cursor; the card's Leave leaves.
+    return v.phase === "playing" ? { kind: "confirm" } : { kind: "free" };
   }
   if (code === "KeyE") {
     if (!onFloor || mine || !s.near) return null;
@@ -69,8 +71,8 @@ function onKey(e: KeyboardEvent) {
     case "stay":
       gameStore.set({ confirmLeave: false });
       return;
-    case "leave":
-      if (mine) leaveStation(mine);
+    case "free":
+      releaseMouse(true);
       return;
     case "close":
       if (mine) closeGame(mine);

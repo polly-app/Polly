@@ -118,6 +118,40 @@ async def test_a_cell_that_already_has_something_in_it_gives_nothing(s: Setup) -
     assert s.cards() == [] and s.calls == []
 
 
+ROW_CELL = "E2\nheader=Margin after staff %\nrow=A2 Month: January | B2 Revenue: 18420 | C2 Cost of goods: 6630 | D2 Staff: 5200"
+
+
+def test_a_table_cell_is_read_with_its_column_header_and_its_row() -> None:
+    item = google_sheets.prepare({"title": "Brewline monthly figures", "cell": ROW_CELL})
+    assert item.text.splitlines() == [
+        "Sheet: Brewline monthly figures", "Cell: E2", "Column header: Margin after staff %",
+        "Same row: A2 Month: January | B2 Revenue: 18420 | C2 Cost of goods: 6630 | D2 Staff: 5200",
+    ]  # fmt: skip
+    assert google_sheets.formula_context(item.text) and google_sheets.numbers_above(item.text) is None
+    # a header with no number in its row, or a row with no header, is not enough
+    for cell in ["E2\nheader=Notes\nrow=A2 Month: January", "E2\nrow=B2 Revenue: 18420"]:
+        assert not google_sheets.formula_context(google_sheets.prepare({"title": "t", "cell": cell}).text), cell
+    # one line each, capped, and nothing rides in on a header
+    long = google_sheets.prepare({"title": "t", "cell": "E2\nheader=" + "x" * 500 + "\nheader=second"})
+    assert long.text.splitlines()[2] == "Column header: " + "x" * google_sheets.HEADER_CAP
+
+
+@arun
+async def test_an_empty_cell_beside_a_row_of_numbers_asks_for_a_formula_from_its_header(s: Setup) -> None:
+    async def source(req):
+        s.calls.append(req)
+        return json.dumps({"kind": "formula", "title": "Formula", "line": "Margin after costs and staff",
+                           "text": "Margin after staff %", "body": "=(B2-C2-D2)/B2"})  # fmt: skip
+
+    s.engine.source = source
+    fact = sheet_fact("numbers", values={"title": "Brewline monthly figures", "cell": ROW_CELL}, field={**FIELD, "label": "Table 1 E2"})
+    assert await s.engine.on_fact(fact) == "card"
+    card = s.cards()[-1]
+    assert card["body"] == "=(B2-C2-D2)/B2" and card["text"] == "Margin after staff %"
+    prompt = s.calls[0].prompt
+    assert "Column header: Margin after staff %" in prompt and "B2 Revenue: 18420" in prompt and "column header" in prompt
+
+
 @arun
 async def test_a_formula_must_start_with_an_equals_sign(s: Setup) -> None:
     async def source(req):  # a model that answers with prose

@@ -39,6 +39,12 @@ PREFIX = "companion.live"
 # Tools the model keeps talking through (D16): `ask_brain` runs the brain, for seconds to minutes.
 # The others (closing a lesson, a guide's next step) answer at once.
 NON_BLOCKING = frozenset({"ask_brain"})
+# The lesson window's narration: one step's line, said word for word.
+NARRATE_LIMIT = 700
+NARRATE_NOTE = (
+    "Read the next line aloud exactly as written, in your own voice, at a calm teaching pace. Say "
+    "nothing before or after it, and call no tools:\n"
+)
 # How long a connect may take. Polly never retries in silence past this (Requirement 2.7).
 CONNECT_TIMEOUT = 10.0
 LINE_LIMIT = 2000
@@ -54,14 +60,17 @@ SYSTEM_PROMPT = (
     "holds a key to talk and lets go when they are done. You only carry words: Polly's brain does "
     "all the thinking, looking, drawing and doing.\n"
     "- For anything with content (a question, an explanation, something on their screen, a task on "
-    "the Mac), call ask_brain at once with what the user wants, close to their own words. Before "
-    "it, say two to four words, like \"Let me look.\" or \"One sec, drawing it.\" Then wait.\n"
+    "the Mac, work for their office such as reporting a bug or getting someone on it), call "
+    "ask_brain at once with what the user wants, close to their own words. Before it, say two to "
+    "four words, like \"Let me look.\" or \"One sec, drawing it.\" Then wait.\n"
     "- Answer only greetings, thanks and small talk yourself, in one short sentence.\n"
-    "- When ask_brain returns, say its answer as written, in a natural voice. If it returns "
-    "steps, say its answer and then each step's line in order, as written, with a short pause "
-    "between them: the picture follows your voice.\n"
-    "- \"Close it\" or \"stop showing that\": explain_close or guide_clear. \"Next\" during a "
-    "guide: guide_next.\n"
+    "- When ask_brain returns, say its answer as written, in a natural voice. When it says a "
+    "lesson is on screen, say nothing: the lesson window asks you for each line itself.\n"
+    "- When a message asks you to read a line aloud exactly, read just that line, word for word.\n"
+    "- \"Close it\" or \"stop showing that\": explain_close or guide_clear. While Polly is guiding "
+    "the user on screen, pass anything they say about it (next, done, go back, I can't find it, "
+    "say that again, or a new request) to guide_next with their words, and say nothing yourself: "
+    "the brain is still with them.\n"
     "- Never answer a question about the world, the screen or the Mac yourself, and never make up "
     "what the brain found.\n"
     "- Speak the language the user speaks."
@@ -252,6 +261,10 @@ class CompanionLive:
         # The user's words of this turn (speech to text) and their marks, for the brain.
         self._words: list[str] = []
         self._ink = False
+        # The lesson window's narration: the step being said, and audio of an older reply being
+        # dropped until that reply ends (the user moved to another step, or muted the speaker).
+        self._narrating: tuple[str, int] | None = None
+        self._dropping = False
         # Called by Esc, to cancel a brain run (M6 sets it).
         self.on_cancel: Callable[[], Awaitable[None] | None] | None = None
         self.interpreter = LiveInterpreter(
@@ -268,7 +281,7 @@ class CompanionLive:
     # --- what goes to the page ---------------------------------------------------------------
 
     async def _json(self, message: dict) -> None:
-        if self._muted and message.get("type") == f"{PREFIX}.transcript":
+        if (self._muted or self._dropping) and message.get("type") == f"{PREFIX}.transcript":
             return
         # The interpreter says "listening" whenever the model's turn ends (that is when a Chief call
         # listens again). Here the key decides when Polly listens: after a reply she is idle, or
@@ -288,7 +301,7 @@ class CompanionLive:
         await self._send_json(message)
 
     async def _bytes(self, data: bytes) -> None:
-        if not self._muted:
+        if not self._muted and not self._dropping:
             await self._send_bytes(data)
 
     async def error(self, code: str, message: str) -> None:
@@ -310,6 +323,13 @@ class CompanionLive:
             self._watchdog = None
         if event.get("audio") and not self._muted:
             self.lifecycle.speaking()
+        if self._dropping and (event.get("interrupted") or event.get("turn_complete")):
+            # The older reply ended: what comes next is the line asked for.
+            self._dropping = False
+        elif event.get("turn_complete") and self._narrating is not None:
+            lesson_id, n = self._narrating
+            self._narrating = None
+            asyncio.ensure_future(self._send_json({"type": f"{PREFIX}.narrated", "id": lesson_id, "n": n}))
         if event.get("turn_complete"):
             self.lifecycle.turn_complete()
             if self.transcript:
@@ -488,6 +508,36 @@ class CompanionLive:
     def inked(self) -> bool:
         """The user drew on the screen during this turn."""
         return self._ink
+
+    async def narrate(self, lesson_id: str, n: int, text: str) -> bool:
+        """The lesson window asks Polly to say one step's line, word for word. A reply she is
+        still giving stops being heard first. When the line is said the page gets
+        `narrated {id, n}` (it moves on once her audio has played). False when no session could
+        open (the page says nothing and lets the user go on by hand)."""
+        line = " ".join(str(text).split())[:NARRATE_LIMIT]
+        if not line or self.lifecycle.holding:
+            return False
+        if not await self._connect():
+            return False
+        send = getattr(self._live, "send_news", None)
+        if send is None:
+            return False
+        if self.lifecycle.replying:
+            self._dropping = True
+        self._muted = False
+        self._narrating = (lesson_id[:40], n)
+        self.lifecycle.speaking()
+        self._sync()
+        await send(NARRATE_NOTE + line)
+        return True
+
+    async def hush(self) -> None:
+        """The lesson's speaker was turned off: Polly stops being heard now. Nothing else stops
+        (the brain's run, a guide); the next narrated line is heard again."""
+        if self.lifecycle.replying:
+            self._dropping = True
+        self._narrating = None
+        await self._send_json({"type": f"{PREFIX}.hushed"})
 
     async def _tap(self) -> None:
         """The keys were let go before Polly heard anything: close the activity with a little

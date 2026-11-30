@@ -13,10 +13,14 @@ from .registry import ToolSpec
 
 log = logging.getLogger("polly.companion.brain")
 
-STEPS_NOTE = (
-    "Say the answer, then each line in 'steps' in order, as written, with a short pause between "
-    "them. The picture moves on as you speak."
+DRAW_FAILED = "Polly couldn't draw this one."
+BUSY_NOTE = (
+    "Say in one short sentence that you are still on the last request and will answer it first; "
+    "they can press Esc twice to stop it and ask again."
 )
+FAILED_NOTE = "Tell the user in one short, plain sentence what went wrong (from 'error'), and what they can do."
+EMPTY_NOTE = "The brain came back with no answer. Tell the user in one short sentence and ask them to try again."
+LESSON_NOTE = "A lesson is on screen and Polly is narrating it. Say nothing about it now."
 
 
 async def _push(message: dict[str, Any]) -> None:
@@ -35,17 +39,33 @@ async def ask_brain(args: dict) -> dict:
     if not isinstance(task, str):
         return {"status": "failed", "error": "ask_brain needs a task."}
     result = await current.ask(task)
-    if result.get("status") != "done":
-        return result
     run = getattr(current, "run_no", None)
     shown = lesson.lessons.shown
-    if shown is not None and lesson.lessons.run_no == run:
-        # The lead-in's length in words: the page starts step 1 after it.
-        lead = len(str(result.get("answer") or "").split())
+    showed_lesson = shown is not None and lesson.lessons.run_no == run
+    # The window never left "drawing" (the brain stopped before show_lesson), or the last drawing
+    # failed and was not fixed: the page says so instead of waiting for ever.
+    if lesson.lessons.begun_run == run and (not showed_lesson or not lesson.lessons.last_ok):
+        await _push({"type": "companion.explain.error", "id": shown["id"] if showed_lesson else "pending", "message": DRAW_FAILED})
+        showed_lesson = False
+    if result.get("status") == "busy":
+        return {**result, "note": BUSY_NOTE}
+    if result.get("status") == "failed":
+        return {**result, "note": FAILED_NOTE}
+    if result.get("status") != "done":
+        return result
+    if showed_lesson:
+        # The lesson window narrates itself, one step at a time, lead-in first (so the steps
+        # follow Polly's voice exactly, and the user can mute, skip or go back). The voice takes
+        # this result in silence.
+        lead = " ".join(str(result.get("answer") or "").split())[:300]
         await _push({"type": "companion.explain.speak", "id": shown["id"], "lead": lead})
-        return {**result, "steps": shown["says"], "note": STEPS_NOTE}
+        return {"status": "done", "answer": lead, "note": LESSON_NOTE, "scheduling": "SILENT"}
     if tools_guide.shown_in_run[0] == run:
         await _push({"type": "companion.guide.speak"})
+        return result
+    if not str(result.get("answer") or "").strip():
+        # Nothing to say would be silence: the voice says the brain came back empty.
+        return {**result, "note": EMPTY_NOTE}
     return result
 
 
@@ -54,8 +74,10 @@ TOOLS = [
         name="ask_brain",
         description=(
             "Hand the user's request to Polly's brain: any question, explanation, anything about "
-            "their screen or a task on the Mac. It looks, thinks, draws lessons and guides, and "
-            "acts. It runs in the background; progress shows on screen. Read out its answer."
+            "their screen, a task on the Mac, or work for their office of AI agents (report a bug, "
+            "get someone on it, tell the Chief). It looks, thinks, draws lessons and guides, acts, "
+            "and hands work to the office. It runs in the background; progress shows on screen. "
+            "Read out its answer."
         ),
         schema={
             "type": "object",

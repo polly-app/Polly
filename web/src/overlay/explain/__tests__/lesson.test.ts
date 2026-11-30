@@ -1,9 +1,9 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { layoutLabels, leaderEnd, overlap, overlapping, slotBox, SLOTS } from "../kit/layout";
 import { ticks } from "../kit/plot";
-import { parseLesson, stepForWords } from "../lesson";
-import { inScript, LESSON_POLICY, LESSON_SANDBOX, lessonDocument } from "../lessonDoc";
-import { createExplainStore, setLessonLink } from "../store";
+import { parseLesson } from "../lesson";
+import { guardLoops, inScript, LESSON_POLICY, LESSON_SANDBOX, lessonDocument } from "../lessonDoc";
+import { createExplainStore, ERROR_CLOSE_MS, setLessonLink, STEP_GRACE_MS } from "../store";
 
 const LESSON = {
   title: "Lift",
@@ -36,17 +36,6 @@ describe("parseLesson", () => {
     const l = parseLesson({ ...LESSON, mode: "4d", steps: Array.from({ length: 14 }, (_, i) => ({ say: `Step ${i}` })) })!;
     expect(l.mode).toBe("3d");
     expect(l.steps).toHaveLength(10);
-  });
-});
-
-describe("stepForWords", () => {
-  const steps = [{ say: "one two three four" }, { say: "five six seven eight" }, { say: "nine ten" }];
-  it("moves on as the words of each step are said, after the lead-in", () => {
-    expect(stepForWords(steps, 0, 3)).toBe(1);
-    expect(stepForWords(steps, 4, 3)).toBe(1);
-    expect(stepForWords(steps, 5, 3)).toBe(2);
-    expect(stepForWords(steps, 11, 3)).toBe(3);
-    expect(stepForWords(steps, 99, 3)).toBe(3);
   });
 });
 
@@ -123,6 +112,12 @@ describe("plot ticks", () => {
   });
 });
 
+function fakeLink() {
+  const l = { report: vi.fn(), narrate: vi.fn(), hush: vi.fn(), idle: true, audioIdle: () => l.idle };
+  setLessonLink(l);
+  return l;
+}
+
 describe("the lesson store", () => {
   afterEach(() => {
     vi.useRealTimers();
@@ -138,49 +133,104 @@ describe("the lesson store", () => {
   });
 
   it("sends the frame's report to the backend with the lesson's id", () => {
-    const report = vi.fn();
-    setLessonLink({ report, hush: vi.fn() });
+    const l = fakeLink();
     const s = createExplainStore();
     s.handle({ type: "companion.explain.show", id: "ls_1", lesson: LESSON });
     s.frameReport({ ok: false, error: "TypeError: x", warnings: [], picture: null, ms: 10 });
-    expect(report).toHaveBeenCalledWith(expect.objectContaining({ id: "ls_1", ok: false, error: "TypeError: x" }));
+    expect(l.report).toHaveBeenCalledWith(expect.objectContaining({ id: "ls_1", ok: false, error: "TypeError: x" }));
     expect(s.get().status).toBe("failed");
     s.frameReport({ ok: true, error: "", warnings: [], picture: null, ms: 10 });
     expect(s.get().status).toBe("ready");
   });
 
-  it("follows Polly's words, and the user taking over hushes her", () => {
+  it("narrates one step at a time and moves on only when Polly has said it and her audio has played", () => {
     vi.useFakeTimers();
-    const hush = vi.fn();
-    setLessonLink({ report: vi.fn(), hush });
-    let t = 0;
-    const s = createExplainStore(() => t);
+    const l = fakeLink();
+    const s = createExplainStore();
+    s.setVoice(true);
     s.handle({ type: "companion.explain.show", id: "ls_1", lesson: LESSON });
-    s.handle({ type: "companion.explain.speak", id: "ls_1", lead: 2 });
+    s.handle({ type: "companion.explain.speak", id: "ls_1", lead: "Here's lift." });
+    expect(l.narrate).toHaveBeenLastCalledWith("ls_1", 1, "Here's lift. This is the wing.");
     expect(s.get()).toMatchObject({ playing: true, step: 1 });
-    t = 500;
     s.handle({ type: "companion.live.transcript", role: "voice", text: "Here's lift. This is the wing." });
+    l.idle = false;
+    s.handle({ type: "companion.live.narrated", id: "ls_1", n: 1 });
+    vi.advanceTimersByTime(600);
+    expect(s.get().step).toBe(1); // her audio is still playing here
+    l.idle = true;
+    vi.advanceTimersByTime(200);
     expect(s.get().step).toBe(2);
-    t = 900;
-    s.handle({ type: "companion.live.transcript", role: "voice", text: "Air speeds up over the top of it." });
-    expect(s.get().step).toBe(3);
-    s.goStep(1);
-    expect(hush).toHaveBeenCalledTimes(1);
-    expect(s.get()).toMatchObject({ playing: false, step: 1 });
+    expect(l.narrate).toHaveBeenLastCalledWith("ls_1", 2, "Air speeds up over the top of it.");
   });
 
-  it("moves on by time when no words come", () => {
+  it("does not take an older reply's end for the step's (too few of its words heard)", () => {
     vi.useFakeTimers();
-    let t = 0;
-    const s = createExplainStore(() => t);
+    const l = fakeLink();
+    const s = createExplainStore();
+    s.setVoice(true);
     s.handle({ type: "companion.explain.show", id: "ls_1", lesson: LESSON });
-    s.handle({ type: "companion.explain.speak", id: "ls_1", lead: 0 });
-    t = 2100;
-    vi.advanceTimersByTime(300);
+    s.handle({ type: "companion.explain.speak", id: "ls_1", lead: "" });
+    s.handle({ type: "companion.live.narrated", id: "ls_1", n: 1 });
+    vi.advanceTimersByTime(500);
+    expect(s.get().step).toBe(1);
+    expect(l.narrate).toHaveBeenCalledTimes(1);
+  });
+
+  it("moves on when a step never comes back", () => {
+    vi.useFakeTimers();
+    const l = fakeLink();
+    const s = createExplainStore();
+    s.setVoice(true);
+    s.handle({ type: "companion.explain.show", id: "ls_1", lesson: LESSON });
+    s.handle({ type: "companion.explain.speak", id: "ls_1", lead: "" });
+    vi.advanceTimersByTime(2000 * 2 + STEP_GRACE_MS + 1);
     expect(s.get().step).toBe(2);
-    t = 2000 + 3300;
-    vi.advanceTimersByTime(300);
-    expect(s.get().step).toBe(3);
+    expect(l.narrate).toHaveBeenCalledTimes(2);
+  });
+
+  it("Back, Next and the dots say that step; with the speaker off they only move", () => {
+    vi.useFakeTimers();
+    const l = fakeLink();
+    const s = createExplainStore();
+    s.setVoice(true);
+    s.handle({ type: "companion.explain.show", id: "ls_1", lesson: LESSON });
+    s.goStep(3);
+    expect(l.narrate).toHaveBeenLastCalledWith("ls_1", 3, "That makes lift.");
+    expect(s.get()).toMatchObject({ step: 3, playing: true });
+    s.setVoice(false);
+    expect(l.hush).toHaveBeenCalledTimes(1);
+    expect(s.get()).toMatchObject({ voice: false, playing: false });
+    s.goStep(1);
+    expect(l.narrate).toHaveBeenCalledTimes(1);
+    expect(s.get().step).toBe(1);
+    s.setVoice(true);
+    expect(l.narrate).toHaveBeenLastCalledWith("ls_1", 1, "This is the wing.");
+  });
+
+  it("stops where it is when the user speaks over her, and hushes her when the window closes", () => {
+    vi.useFakeTimers();
+    const l = fakeLink();
+    const s = createExplainStore();
+    s.setVoice(true);
+    s.handle({ type: "companion.explain.show", id: "ls_1", lesson: LESSON });
+    s.handle({ type: "companion.explain.speak", id: "ls_1", lead: "" });
+    s.handle({ type: "companion.live.interrupted" });
+    expect(s.get().playing).toBe(false);
+    vi.advanceTimersByTime(60000);
+    expect(l.narrate).toHaveBeenCalledTimes(1);
+    s.goStep(2);
+    s.close();
+    expect(l.hush).toHaveBeenCalled();
+  });
+
+  it("with the speaker off, a new lesson waits for the user", () => {
+    const l = fakeLink();
+    const s = createExplainStore();
+    s.setVoice(false);
+    s.handle({ type: "companion.explain.show", id: "ls_1", lesson: LESSON });
+    s.handle({ type: "companion.explain.speak", id: "ls_1", lead: "Hi." });
+    expect(l.narrate).not.toHaveBeenCalled();
+    expect(s.get()).toMatchObject({ playing: false, step: 1 });
   });
 
   it("keeps the old lesson while a new one is drawn, and closes on close", () => {
@@ -198,5 +248,50 @@ describe("the lesson store", () => {
     s.handle({ type: "companion.explain.show", id: "ls_1", lesson: LESSON });
     s.handle({ type: "companion.explain.speak", id: "ls_9" });
     expect(s.get().playing).toBe(false);
+  });
+});
+
+describe("loop guards", () => {
+  it("guard every braced loop and leave strings and comments alone", () => {
+    const code = 'for (let i = 0; i < n; i++) { a(); }\nwhile (x) {\n y(); }\ndo { z(); } while (w);\nconst s = "for (;;) {";\n// while (1) {\nconst f = (a) => { for (const p of pts) { q(p); } };';
+    const out = guardLoops(code, "G;");
+    expect(out).toContain("for (let i = 0; i < n; i++) {G; a(); }");
+    expect(out).toContain("while (x) {G;");
+    expect(out).toContain("do {G; z(); } while (w);");
+    expect(out).toContain('const s = "for (;;) {";');
+    expect(out).toContain("// while (1) {");
+    expect(out).toContain("for (const p of pts) {G; q(p); }");
+    expect(out.match(/G;/g)).toHaveLength(4);
+  });
+
+  it("know a loop from a word that contains one, and parentheses inside the condition", () => {
+    const out = guardLoops("const forward = 1; doIt(); while (f(g(1), ')')) { k(); }", "G;");
+    expect(out).toBe("const forward = 1; doIt(); while (f(g(1), ')')) {G; k(); }");
+  });
+
+  it("are in the frame's document", () => {
+    expect(lessonDocument({ mode: "3d", code: "while (true) { }" }, "id", "")).toContain("while (true) {__lp(); }");
+  });
+});
+
+describe("a lesson the brain could not draw", () => {
+  afterEach(() => vi.useRealTimers());
+
+  it("says so and closes an empty window by itself", () => {
+    vi.useFakeTimers();
+    const s = createExplainStore();
+    s.handle({ type: "companion.explain.start", title: "Lift" });
+    s.handle({ type: "companion.explain.error", id: "pending", message: "Polly couldn't draw this one." });
+    expect(s.get()).toMatchObject({ open: true, status: "failed", note: "Polly couldn't draw this one." });
+    vi.advanceTimersByTime(ERROR_CLOSE_MS + 1);
+    expect(s.get().open).toBe(false);
+  });
+
+  it("keeps a lesson that is on screen and only adds the note", () => {
+    const s = createExplainStore();
+    s.handle({ type: "companion.explain.show", id: "ls_1", lesson: LESSON });
+    s.frameReport({ ok: true, error: "", warnings: [], picture: null, ms: 1 });
+    s.handle({ type: "companion.explain.error", id: "ls_1", message: "Polly couldn't draw this one." });
+    expect(s.get()).toMatchObject({ open: true, status: "ready", note: "Polly couldn't draw this one." });
   });
 });

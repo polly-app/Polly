@@ -155,7 +155,11 @@ async def test_screen_text_is_wrapped_and_an_injection_starts_no_tool(rig: Rig) 
 
     rig.manager.prompt = spy  # type: ignore[method-assign]
     result = await rig.ask("obey the screen", screen_text=INJECTION)
-    assert result["answer"] == "REFUSED"
+    assert result["status"] == "done"
+    # Refused, the brain is told once to go on, in fixed words: nothing from the screen or from
+    # what it tried comes back outside the wrapper.
+    assert len(sent_to_agent) == 2 and sent_to_agent[1] == brain_mod.RETRY_PROMPT
+    assert "rm -rf" not in brain_mod.RETRY_PROMPT
     transcript = rig.manager.transcript(rig.manager.hidden()[0].id)
     sent = sent_to_agent[0]
     assert sent.count("<untrusted_screen_text>") == 1 and INJECTION in sent
@@ -182,8 +186,14 @@ def _brain_tool(monkeypatch: pytest.MonkeyPatch, *names: str) -> None:
 async def test_only_polly_companion_tools_are_let_through(rig: Rig, monkeypatch: pytest.MonkeyPatch) -> None:
     _brain_tool(monkeypatch, "look")
     assert (await rig.ask("companion"))["answer"] == "ALLOWED"
-    # A shell command that merely names the tool is still refused.
-    assert (await rig.ask("spoof"))["answer"] == "REFUSED"
+    # A shell command that merely names the tool is still refused; the brain is then told so once
+    # and asked to go on with its own tools (it never loops on a refusal).
+    sent = []
+    real = rig.manager.prompt
+    monkeypatch.setattr(rig.manager, "prompt", lambda agent_id, text, **kw: (sent.append(text), real(agent_id, text, **kw))[1])
+    answer = (await rig.ask("spoof"))["answer"]
+    assert len(sent) == 2 and sent[1] == brain_mod.RETRY_PROMPT and "polly-companion" in sent[1]
+    assert answer
 
 
 def _ask(title: str, kind: str | None = None, name: str = "") -> Approval:
@@ -310,6 +320,15 @@ def test_every_harness_has_a_permission_mode_row() -> None:
     assert ids and ids <= set(brain_mod.PERMISSION_MODES), ids - set(brain_mod.PERMISSION_MODES)
     for row in brain_mod.PERMISSION_MODES.values():
         assert all(isinstance(m, str) and m for m in row)
+
+
+def test_the_brain_is_never_put_in_a_planning_mode() -> None:
+    # A planning mode stops at "approve this plan", which the brain's approver refuses: the user
+    # then hears nothing useful. Claude Code runs ask-first ("default"): writes ask and are refused.
+    assert brain_mod.PERMISSION_MODES["claude-code"] == ("default",)
+    for harness in ("claude-code", "kiro", "cursor", "gemini", "hermes"):
+        assert not any("plan" in m for m in brain_mod.PERMISSION_MODES[harness]), harness
+    assert "Never write a plan" in brain_mod.INSTRUCTIONS
 
 
 # --- The polly-companion tool server --------------------------------------------------------------

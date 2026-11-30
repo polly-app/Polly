@@ -8,9 +8,10 @@
 // are drawn by the games (spec game-room-play). The rack balls are static and drawn here.
 
 import { BoxGeometry, type BufferGeometry, Color, CylinderGeometry, ExtrudeGeometry, LatheGeometry, Matrix4, Quaternion, Shape, SphereGeometry, TorusGeometry, Vector2, Vector3 } from "three";
+import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { LANE, PIN_SPOTS } from "../../shared/net/games/bowling/lane";
 import type { Builder } from "./furnitureKit";
-import { ARCADE, BALL_RETURN, BOWLING, CHESS_TABLE, DARTBOARD, GAME_SCREENS, NEON_SIGN } from "./furniture";
+import { ARCADE, BACK_BAR_SHELVES, BALL_RETURN, BOWLING, CHESS_TABLE, DARTBOARD, GAME_SCREENS, NEON_SIGN } from "./furniture";
 import { cube, flat, paint, slab, sweep } from "./kitParts";
 import type { Palette } from "./palette";
 import type { FurnitureType } from "./types";
@@ -588,7 +589,115 @@ export type GameRoomPiece = Extract<
   | "pingPong"
   | "airHockey"
   | "neonSign"
+  | "jukebox"
+  | "pinball"
+  | "clawMachine"
+  | "dartCabinet"
+  | "barCounter"
+  | "backBar"
+  | "beanBag"
+  | "sectionalSofa"
+  | "poolLight"
+  | "pendantLight"
+  | "trackSpot"
+  | "trophy"
+  | "shoeRack"
+  | "plantBanana"
+  | "plantPalm"
+  | "plantMonstera"
+  | "plantFern"
+  | "chesterfield"
+  | "bookcaseTall"
+  | "bookcaseSmall"
+  | "bankersLamp"
+  | "brassFloorLamp"
+  | "antiqueSideTable"
+  | "globe"
+  | "decanter"
+  | "dinerBooth"
+  | "sportsBag"
+  | "drawingTable"
+  | "chalkboard"
+  | "dartsWall"
+  | "barBottles"
+  | "cornerBooth"
+  | "easel"
+  | "accentChair"
+  | "pouf"
+  | "paintBrushes"
 >;
+
+/** Bottle shapes: [radius, height] profiles in metres (body, shoulder, neck, lip), and a pick of glass colours. */
+const BOTTLES: { body: number; h: number; neck: number; square?: boolean }[] = [
+  { body: 0.04, h: 0.3, neck: 0.012 },
+  { body: 0.045, h: 0.26, neck: 0.014 },
+  { body: 0.036, h: 0.32, neck: 0.011 },
+  { body: 0.05, h: 0.22, neck: 0.016 },
+  { body: 0.042, h: 0.28, neck: 0.013, square: true },
+];
+const GLASS = ["#5b3415", "#7a4a12", "#2f4a2a", "#c9c3b6", "#1d1a17", "#8c2d1e", "#3a2a5a", "#a87a2a"].map((c) => new Color(c));
+
+/** One bottle standing on y = 0: a turned body (or a square one), a shoulder, a neck and a lip. */
+function bottle(b: (typeof BOTTLES)[number], c: Color, x: number, y: number, z: number): BufferGeometry {
+  const neckH = b.h * 0.32;
+  const bodyH = b.h - neckH;
+  if (b.square) {
+    const body = new BoxGeometry(b.body * 1.6, bodyH, b.body * 1.6).translate(0, bodyH / 2, 0);
+    const neck = new CylinderGeometry(b.neck, b.neck * 1.3, neckH, 8, 1).translate(0, bodyH + neckH / 2, 0);
+    return paint(mergeGeometries([body.toNonIndexed(), neck.toNonIndexed()])!.translate(x, y, z), c, "lacquer");
+  }
+  const pts = [new Vector2(0, 0), new Vector2(b.body, 0), new Vector2(b.body, bodyH * 0.92), new Vector2(b.body * 0.55, bodyH), new Vector2(b.neck, bodyH + neckH * 0.25), new Vector2(b.neck, b.h - 0.012), new Vector2(b.neck * 1.25, b.h - 0.008), new Vector2(b.neck * 1.25, b.h), new Vector2(0, b.h)];
+  return paint(new LatheGeometry(pts, 10).translate(x, y, z), c, "lacquer");
+}
+
+/**
+ * The back bar's bottles: a row on each open shelf, mixed shapes and glass, a few gaps, as a
+ * stocked bar has them. In the back bar's frame (its front toward +z); the same every time.
+ */
+function barBottles(): BufferGeometry[] {
+  const out: BufferGeometry[] = [];
+  let k = 7;
+  const next = () => (k = (k * 1103515245 + 12345) % 2147483648) / 2147483648;
+  for (const y of BACK_BAR_SHELVES.y) {
+    for (let x = -BACK_BAR_SHELVES.half + 0.06; x < BACK_BAR_SHELVES.half - 0.06; x += 0.105 + next() * 0.05) {
+      if (next() < 0.12) continue;
+      const b = BOTTLES[Math.floor(next() * BOTTLES.length)];
+      out.push(bottle(b, GLASS[Math.floor(next() * GLASS.length)], x, y - BACK_BAR_SHELVES.y[0], 0.02 + next() * 0.06));
+    }
+  }
+  // The rows start at the lowest shelf: lift them all there.
+  return out.map((g) => g.translate(0, BACK_BAR_SHELVES.y[0], 0));
+}
+
+/** A model piece: the kit draws nothing of its own (the model is the piece, modelKit.ts). */
+const modelOnly: Builder = () => [];
+
+/** A plant's pot (the plant model stands in it): dark glazed ceramic, slightly tapered, with a rim. */
+export const PLANT_POT = { h: 0.42, r: 0.24 } as const;
+function plantPot(_p: Palette, w: number): BufferGeometry[] {
+  const r = Math.min(PLANT_POT.r, w / 2);
+  const glaze = new Color("#232227");
+  const soil = new Color("#2b2119");
+  return [
+    paint(new CylinderGeometry(r, r * 0.82, PLANT_POT.h - 0.03, 28, 1).translate(0, (PLANT_POT.h - 0.03) / 2, 0), glaze, "ceramic"),
+    paint(new CylinderGeometry(r * 1.03, r * 1.03, 0.03, 28, 1).translate(0, PLANT_POT.h - 0.015, 0), glaze, "ceramic"),
+    paint(new CylinderGeometry(r * 0.93, r * 0.93, 0.01, 24, 1).translate(0, PLANT_POT.h - 0.04, 0), soil),
+  ];
+}
+
+/**
+ * The darts bay's wall: black brick on both faces and its ends, a blackened steel cap along the top
+ * and a plinth at the floor. Centred on its footprint, its faces toward +z and -z.
+ */
+function dartsWall(_p: Palette, w: number, d: number, h: number): BufferGeometry[] {
+  const steel = new Color("#151518");
+  const white = new Color(1, 1, 1);
+  return [
+    cube(white, [-w / 2 + 0.008, w / 2 - 0.008], [0.08, h - 0.05], [-d / 2 + 0.008, d / 2 - 0.008], "brick"),
+    cube(steel, [-w / 2, w / 2], [h - 0.05, h], [-d / 2, d / 2], "metal"),
+    cube(steel, [-w / 2 + 0.005, w / 2 - 0.005], [0, 0.08], [-d / 2 + 0.005, d / 2 - 0.005], "metal"),
+  ];
+}
 
 export const GAME_ROOM_BUILDERS: Record<GameRoomPiece, Builder> = {
   chessTable,
@@ -610,4 +719,40 @@ export const GAME_ROOM_BUILDERS: Record<GameRoomPiece, Builder> = {
   pingPong,
   airHockey,
   neonSign,
+  jukebox: modelOnly,
+  pinball: modelOnly,
+  clawMachine: modelOnly,
+  dartCabinet: modelOnly,
+  barCounter: modelOnly,
+  backBar: modelOnly,
+  beanBag: modelOnly,
+  sectionalSofa: modelOnly,
+  poolLight: modelOnly,
+  pendantLight: modelOnly,
+  trackSpot: modelOnly,
+  trophy: modelOnly,
+  shoeRack: modelOnly,
+  plantBanana: plantPot,
+  plantPalm: plantPot,
+  plantMonstera: plantPot,
+  plantFern: plantPot,
+  chesterfield: modelOnly,
+  bookcaseTall: modelOnly,
+  bookcaseSmall: modelOnly,
+  bankersLamp: modelOnly,
+  brassFloorLamp: modelOnly,
+  antiqueSideTable: modelOnly,
+  globe: modelOnly,
+  decanter: modelOnly,
+  dinerBooth: modelOnly,
+  sportsBag: modelOnly,
+  drawingTable: modelOnly,
+  chalkboard: modelOnly,
+  dartsWall: dartsWall,
+  barBottles,
+  cornerBooth: modelOnly,
+  easel: modelOnly,
+  accentChair: modelOnly,
+  pouf: modelOnly,
+  paintBrushes: modelOnly,
 };

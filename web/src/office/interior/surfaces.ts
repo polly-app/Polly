@@ -47,7 +47,9 @@ export type Surface =
   | "concrete"
   | "glass"
   | "lampGlow"
-  | "neon";
+  | "neon"
+  // The Game Room's darts wall: black brick (ambientCG Bricks058).
+  | "brick";
 
 /** Every surface, for the prewarm (each one's shader program is compiled before anyone walks in). */
 export const SURFACES: readonly Surface[] = [
@@ -68,6 +70,7 @@ export const SURFACES: readonly Surface[] = [
   "plaster",
   "slats",
   "concrete",
+  "brick",
   "glass",
   "lampGlow",
   "neon",
@@ -86,6 +89,8 @@ export const SURFACE_MAPS: Partial<Record<Surface, MapSet>> = {
   // 16 slats per repeat: a 44 mm pitch.
   slats: { diff: "slats_oak", nor: "slats_oak", rough: "slats_oak", tile: 0.704, ext: "webp" },
   concrete: { diff: "concrete_polished", nor: "concrete_polished", rough: "concrete_polished", tile: 2.0, ext: "webp" },
+  // About 1.2 m a repeat: standard bricks, nine courses a repeat.
+  brick: { diff: "brick_black", nor: "brick_black", rough: "brick_black", tile: 1.2, ext: "webp" },
 };
 
 /**
@@ -218,6 +223,11 @@ function build(s: Surface): MeshStandardMaterial {
       break;
     case "painted":
       m.roughness = 0.75;
+      break;
+    case "brick":
+      // Matte painted brick: the scan's own black, a little reflection off the faces.
+      m.roughness = 1;
+      m.envMapIntensity = 0.35;
       break;
     case "lampGlow":
       // A lit lamp shade or light strip: warm light of its own, no live light (the bake or

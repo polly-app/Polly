@@ -1,12 +1,15 @@
 """Google Sheets in a browser, and the shared reading for Excel and Numbers. A selected cell next to
 numbers offers "Formula for this cell"; a long selected text offers "Summarise".
 
-The reader gives one `cell` fact of two lines: the cell's address, then the numbers above it:
+The reader gives one `cell` fact: the cell's address, then the numbers above it, and, where the app
+shows its table as cells (Numbers), the column's header and the other cells of the selected row:
 
-    C7
-    B2:B6=10,20,30,40,50
+    E2
+    E3:E6=10,20,30,40
+    header=Margin after staff %
+    row=A2 Month: January | B2 Revenue: 18420 | C2 Cost of goods: 6630
 
-Only that and the selection are read, never the whole sheet. Anything else is dropped here."""
+Only those lines and the selection are read, never the whole sheet. Anything else is dropped here."""
 
 import re
 
@@ -28,6 +31,25 @@ def numbers_above(text: str) -> tuple[str, list[str]] | None:
     return (m.group(1), nums) if len(nums) >= 2 else None
 
 
+HEADER_CAP = 60
+ROW_CAP = 600
+HEADER_LINE = re.compile(r"^Column header: (.+)$", re.MULTILINE)
+ROW_LINE = re.compile(r"^Same row: (.+)$", re.MULTILINE)
+
+
+def _one_line(text: str, cap: int) -> str:
+    return " ".join("".join(ch if ch.isprintable() else " " for ch in text).split())[:cap]
+
+
+def formula_context(text: str) -> bool:
+    """Enough to write a formula: two numbers above, or a column header and a number in its row."""
+    if numbers_above(text) is not None:
+        return True
+    row = ROW_LINE.search(text)
+    has_value = row is not None and re.search(r":\s*-?\d", row.group(1)) is not None  # a value, not an address
+    return HEADER_LINE.search(text) is not None and has_value
+
+
 def prepare(values: dict[str, str]) -> Item:
     title = values.get("title", "")
     selected = values.get("selection", "")
@@ -36,10 +58,23 @@ def prepare(values: dict[str, str]) -> Item:
     address = lines[0] if lines and ADDRESS.fullmatch(lines[0]) else ""
     if address:
         parts.append(f"Cell: {address}")
-        rng, _, raw = lines[1].partition("=") if len(lines) > 1 else ("", "", "")
-        nums = [n for n in raw.split(",") if NUMBER.fullmatch(n.strip())][-MAX_NUMBERS:]
-        if RANGE.fullmatch(rng) and len(nums) >= 2:
-            parts.append(f"Numbers above ({rng}): {', '.join(n.strip() for n in nums)}")
+        header = row = numbers = ""
+        for ln in lines[1:]:
+            if ln.startswith("header="):
+                header = header or _one_line(ln[len("header=") :], HEADER_CAP)
+            elif ln.startswith("row="):
+                row = row or _one_line(ln[len("row=") :], ROW_CAP)
+            elif not numbers:
+                rng, _, raw = ln.partition("=")
+                nums = [n.strip() for n in raw.split(",") if NUMBER.fullmatch(n.strip())][-MAX_NUMBERS:]
+                if RANGE.fullmatch(rng) and len(nums) >= 2:
+                    numbers = f"Numbers above ({rng}): {', '.join(nums)}"
+        if header:
+            parts.append(f"Column header: {header}")
+        if row:
+            parts.append(f"Same row: {row}")
+        if numbers:
+            parts.append(numbers)
     if selected:
         parts.append(f"Selected text: {selected}")
     if len(parts) == 1:

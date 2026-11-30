@@ -146,6 +146,9 @@ class FakeAgent(acp.Agent):
             return schema.PromptResponse(stop_reason="end_turn")
         if "Ask from " in text:
             return await self._meeting(session_id, text)
+        if "From Polly, the boss's desktop companion" in text:
+            # The notch's hand-off: a turn long enough for the test to brief someone during it.
+            await asyncio.sleep(1.0)
         if "The user attached th" in text:
             # attachments: opens each attached file from the path the prompt gives, and counts
             # the images sent along.

@@ -18,6 +18,7 @@ import { mapUi } from "../map/mapUi";
 import { type HudKey, onShortcut, releaseMouse, useHeldKeys, useLook } from "./input";
 import { useInterior } from "../interior/interiorStore";
 import { type Mode, modeStore, useAvailability, useFlying, useMode } from "./mode";
+import { useMyStation } from "../games/gameStore";
 
 type Popover = "keys" | "character" | null;
 
@@ -248,6 +249,8 @@ function Row({ label, children }: { label: string; children: ReactNode }) {
 
 function MouseHint() {
   const look = useLook();
+  // At a Game Room station the game has the cursor, so there is nothing to look around for.
+  const station = useMyStation();
   // Shown for a few seconds each time look is lost, then it gets out of the way.
   const [shown, setShown] = useState(true);
   useEffect(() => {
@@ -256,7 +259,7 @@ function MouseHint() {
     const t = window.setTimeout(() => setShown(false), 3500);
     return () => window.clearTimeout(t);
   }, [look.looking, look.armed]);
-  if (look.looking || !shown) return null;
+  if (look.looking || !shown || (station && station !== "draw")) return null;
   return (
     <div className="hud-hint" aria-live="polite">
       {look.armed ? "Move the mouse over the world to look around" : "Click the world to look around again"}

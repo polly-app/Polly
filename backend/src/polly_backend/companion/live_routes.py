@@ -91,6 +91,19 @@ async def _control(live: CompanionLive, text: str) -> bool:
         await live.key_up(ink=frame.get("ink") is True)
     elif kind == f"{PREFIX}.cancel":
         await live.cancel()
+    elif kind == f"{PREFIX}.narrate":
+        # The lesson window: say this step's line (`{id, n, text}`).
+        n = frame.get("n")
+        if isinstance(frame.get("id"), str) and isinstance(n, int) and not isinstance(n, bool) and isinstance(frame.get("text"), str):
+            await live.narrate(frame["id"], n, frame["text"])
+    elif kind == f"{PREFIX}.guide":
+        # The page: how a walkthrough step ended (`done`, `lost`, `scrolled`, `cleared`, `timeout`).
+        from .tools_guide import steps
+
+        if isinstance(frame.get("stepId"), str) and frame.get("event") in ("done", "lost", "scrolled", "cleared", "timeout", "app"):
+            steps.end(frame["stepId"], frame["event"])
+    elif kind == f"{PREFIX}.hush":
+        await live.hush()
     elif kind == f"{PREFIX}.lesson":
         # The page's report on a lesson's drawing (did it run, its warnings, a picture).
         from .lesson import lessons

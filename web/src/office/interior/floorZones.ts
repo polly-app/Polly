@@ -11,15 +11,27 @@ import { liftFrame } from "./liftFrame";
 import { AMENITY_LEVEL, CEO_LEVEL, MEETING_LEVEL, plateFor } from "./specialFloors";
 import type { CellId, FloorLayout, Rect, ZoneType } from "./types";
 
-export type Finish = "stone" | "oak" | "smoked" | "herringbone" | "terrazzo" | "concrete" | "carpet";
+export type Finish =
+  | "stone"
+  | "oak"
+  | "smoked"
+  | "herringbone"
+  | "terrazzo"
+  | "concrete"
+  | "carpet"
+  // The Game Room (docs/plans/game-room-v3.md): dark concrete field, dark herringbone, carpet, rubber.
+  | "concreteDark"
+  | "herringboneDark"
+  | "carpetDark"
+  | "rubber";
 
 /** The finish of the floor cap of a level. */
 export const baseFinish = (level: number): Finish =>
-  level === 0 ? "stone" : level === AMENITY_LEVEL ? "carpet" : level === CEO_LEVEL ? "herringbone" : "oak";
+  level === 0 ? "stone" : level === AMENITY_LEVEL ? "concreteDark" : level === CEO_LEVEL ? "herringbone" : "oak";
 
 /** The finishes of the floor caps, and of the patches laid over them (for the prewarm). */
-export const BASE_FINISHES: readonly Finish[] = ["stone", "oak", "carpet", "herringbone"];
-export const PATCH_FINISHES: readonly Finish[] = ["terrazzo", "oak", "smoked", "concrete"];
+export const BASE_FINISHES: readonly Finish[] = ["stone", "oak", "concreteDark", "herringbone"];
+export const PATCH_FINISHES: readonly Finish[] = ["terrazzo", "oak", "smoked", "concrete", "herringboneDark", "carpetDark", "rubber"];
 
 /** Office-floor zones with their own finish: the social ones. Work zones keep the light oak. */
 const SOCIAL: ReadonlySet<ZoneType> = new Set(["kitchen", "lounge", "library", "commons", "arrival", "cafeteria"]);
@@ -80,10 +92,15 @@ export function floorPatches(layout: FloorLayout): Patch[] {
     return out;
   }
   if (layout.level === AMENITY_LEVEL) {
-    // The Game Room: the game carpet throughout, light oak under the snack bar, the chess lounge,
-    // the drawing corner and the lounge in the middle.
+    // The Game Room: dark polished concrete throughout; dark herringbone under the bar, the chess
+    // library, the drawing corner and the lounge; carpet in the retro corner, the arcade and round
+    // the bowling seats; rubber under the table sports.
     for (const z of layout.zones) {
-      if (z.type === "cafeteria" || z.cell === "chess" || z.cell === "drawing" || z.cell === "common") add("oak", z.rect);
+      if (z.type === "cafeteria" || z.cell === "chess" || z.cell === "drawing" || z.cell === "common") add("herringboneDark", z.rect);
+      else if (z.cell === "retro") add("carpetDark", z.rect);
+      else if (z.cell === "sports") add("rubber", z.rect);
+      else if (z.cell === "gameRoom") add("carpetDark", { x0: 4.2, z0: -16.6, x1: 9.4, z1: -12.6 });
+      else if (z.cell === "bowling") add("carpetDark", { x0: 7.6, z0: 8.6, x1: 10.0, z1: 16.6 });
     }
     return out;
   }

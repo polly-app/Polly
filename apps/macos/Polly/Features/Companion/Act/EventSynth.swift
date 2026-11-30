@@ -90,6 +90,22 @@ enum EventSynth {
 
     /// The paste fallback for a field that does not take its text through accessibility: the
     /// pasteboard is filled, Cmd + V is pressed, and the old contents come back.
+    /// Types text one character at a time, as the keyboard would (no Return is ever sent: a line
+    /// break is dropped). For a spreadsheet cell, where a paste lands as a text box on the canvas
+    /// and typing "=" opens the cell's formula editor.
+    static func type(_ text: String) async {
+        for ch in text where !ch.isNewline {
+            let units = Array(String(ch).utf16)
+            for down in [true, false] {
+                let event = stamp(CGEvent(keyboardEventSource: source, virtualKey: 0, keyDown: down))
+                event?.keyboardSetUnicodeString(stringLength: units.count, unicodeString: units)
+                event?.post(tap: .cghidEventTap)
+            }
+            lastKeyAt = Date()
+            try? await Task.sleep(for: .milliseconds(12))
+        }
+    }
+
     static func paste(_ text: String) async {
         let board = NSPasteboard.general
         let saved = board.pasteboardItems?.map { item -> NSPasteboardItem in

@@ -334,6 +334,32 @@ def test_look_with_no_app_connected_is_a_plain_failure(monkeypatch: pytest.Monke
     assert result["status"] == "empty" and "Mac app" in result["error"]
 
 
+def test_a_look_that_cannot_see_says_why_in_plain_words(mac) -> None:
+    """The brain repeats what look says; a vague "could not read" made it blame permissions."""
+    # Only Polly's own windows on screen (it was just opened, nothing else is open).
+    mac.answer = {"ok": False, "error": "self"}
+    result = asyncio.run(tools_look.look({}))
+    assert result["status"] == "empty" and "Polly's own windows" in result["error"]
+    # Accessibility off: the app says so before reading anything.
+    mac.answer = {"ok": False, "error": "no-permission"}
+    assert "Accessibility" in asyncio.run(tools_look.look({}))["error"]
+    # An error word the backend does not know: look again, never a guessed cause.
+    mac.answer = {"ok": False, "error": "weird"}
+    assert "Look once more" in asyncio.run(tools_look.look({}))["error"]
+
+
+def test_a_look_without_a_picture_says_why(mac) -> None:
+    base = {k: v for k, v in reply().items() if k not in ("image", "imageFrame")}
+    mac.answer = {**base, "imageError": "no-permission"}
+    result = asyncio.run(tools_look.look({}))
+    assert result["status"] == "ok" and "image" not in result
+    assert "Screen Recording is off" in result["note"]
+    mac.answer = {**base, "imageError": "failed"}
+    assert "Look once more" in asyncio.run(tools_look.look({}))["note"]
+    mac.answer = base
+    assert "Look once more" in asyncio.run(tools_look.look({}))["note"]
+
+
 def test_the_brain_gets_the_screen_text_only_inside_the_wrapper(mac, monkeypatch: pytest.MonkeyPatch) -> None:
     holder = SimpleNamespace(context=None)
     monkeypatch.setattr(brain, "current", holder)

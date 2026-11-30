@@ -11,16 +11,16 @@
 import { BoxGeometry, BufferGeometry, CylinderGeometry } from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { LANE } from "../../../shared/net/games/bowling/lane";
-import { BOWLING, yawOfPlacement } from "../furniture";
+import { BOWLING, FURNITURE_SIZE, yawOfPlacement } from "../furniture";
 import { growRect, insideOctagon, rectContains } from "../geom";
 import { liftFrameFor } from "../liftFrame";
 import { wallLineCorners } from "../panelPosts";
 import { coveAllRound, FIXTURE, noLinearLights, raftRects, SOFFIT, shrinkOctagon } from "../shellFinish";
-import { MEETING_LEVEL, type Plate } from "../specialFloors";
+import { AMENITY_LEVEL, MEETING_LEVEL, type Plate } from "../specialFloors";
 import type { FloorLayout, Rect } from "../types";
 
 /** What a light is, for its colour and power (see `BAKE_LIGHTS` in bakeScene.ts). */
-export type LightRole = "panel" | "uplight" | "downlight" | "washer" | "cove" | "raft";
+export type LightRole = "panel" | "uplight" | "downlight" | "washer" | "cove" | "raft" | "pendant" | "spot" | "lamp";
 
 /** A rectangle of light facing down (or up), `sx` by `sz` metres before it is turned by `yaw` about y. */
 export type AreaEmitter = { kind: "area"; role: LightRole; at: [number, number, number]; sx: number; sz: number; yaw: number; up?: boolean };
@@ -79,8 +79,8 @@ export function channelRuns(layout: FloorLayout): [number, number, number, numbe
   }
   // The lobby: two runs either side of the raft, from the Core to the doors.
   if (l === 0) return [[-4.4, -11.2, -4.4, 13.5], [4.4, -11.2, 4.4, 13.5]];
-  // The Amenity floor and the CEO office: a run each side of the central raft.
-  if (l === 26) return [[-4.3, -6.5, -4.3, 8.0], [4.3, -6.5, 4.3, 8.0]];
+  // The Game Room is lit by its own pendants, spots and lamps (gameRoomLights), not channels.
+  if (l === AMENITY_LEVEL) return [];
   // The Meeting floor: a run down each side of the hall, between the slat ceiling and the side
   // screens (the screens are washed, nothing hangs in front of them), and two down the foyer.
   if (l === MEETING_LEVEL) {
@@ -202,7 +202,8 @@ export function buildFixtures(layout: FloorLayout, plate: Plate, height: number)
   const runClear = runs.map((r) => runRect(r, 0.45));
   const n = Math.ceil(plate.half / FIXTURE.pitchX);
   const L = FIXTURE.length / 2;
-  for (let i = -n; i <= n; i++)
+  // The Game Room has no office grid: it is lit in pools (gameRoomLights, below).
+  for (let i = -n; i <= (layout.level === AMENITY_LEVEL ? -n - 1 : n); i++)
     for (let j = -n; j <= n; j++) {
       const x = i * FIXTURE.pitchX;
       const z = j * FIXTURE.pitchZ + FIXTURE.pitchZ / 2;
@@ -244,6 +245,9 @@ export function buildFixtures(layout: FloorLayout, plate: Plate, height: number)
     emitters.push({ kind: "area", role: "cove", at, sx: LANE.width + 2 * LANE.gutter, sz: 0.08, yaw });
   }
 
+  // --- The Game Room's lights are its furniture (models, modelKit.ts): emitters only.
+  if (layout.level === AMENITY_LEVEL) emitters.push(...gameRoomLights(layout, height));
+
   // --- Recessed linear lights where nothing may hang: flush in the ceiling, no uplight.
   for (const [x, z, alongZ] of recessedLights(layout)) {
     const [hx, hz] = alongZ ? [FIXTURE.width / 2, L] : [L, FIXTURE.width / 2];
@@ -253,4 +257,28 @@ export function buildFixtures(layout: FloorLayout, plate: Plate, height: number)
   }
 
   return { glow: merge(glow), housing: merge(housing), emitters };
+}
+
+/**
+ * The Game Room's lights (docs/plans/game-room-v3.md), from its light pieces: each pendant's bulb
+ * shining down, the pool table lamp's three bulbs along its bar, each track spot raking 40 degrees
+ * toward what it faces (the dartboard, the arcade, the retro corner), and the lamps' warm shades.
+ */
+export function gameRoomLights(layout: FloorLayout, height: number): Emitter[] {
+  const out: Emitter[] = [];
+  const down: [number, number, number] = [0, -1, 0];
+  for (const p of layout.furniture) {
+    const yaw = yawOfPlacement(p);
+    const h = FURNITURE_SIZE[p.type].h;
+    if (p.type === "pendantLight") out.push({ kind: "spot", role: "pendant", at: [p.x, height - h + 0.14, p.z], dir: down, angle: 2.0, blend: 0.6, radius: 0.05 });
+    else if (p.type === "poolLight") {
+      // The bar runs along the placement's x (turned by its yaw).
+      for (const t of [-0.42, 0, 0.42]) out.push({ kind: "spot", role: "pendant", at: [p.x + Math.cos(yaw) * t, height - h + 0.12, p.z - Math.sin(yaw) * t], dir: down, angle: 1.6, blend: 0.5, radius: 0.06 });
+    } else if (p.type === "trackSpot") {
+      const tilt = 0.7;
+      out.push({ kind: "spot", role: "spot", at: [p.x, height - 0.12, p.z], dir: [Math.sin(yaw) * Math.sin(tilt), -Math.cos(tilt), Math.cos(yaw) * Math.sin(tilt)], angle: 0.75, blend: 0.4, radius: 0.03 });
+    } else if (p.type === "brassFloorLamp") out.push({ kind: "spot", role: "lamp", at: [p.x, 1.42, p.z], dir: down, angle: 2.6, blend: 0.8, radius: 0.12 });
+    else if (p.type === "bankersLamp") out.push({ kind: "spot", role: "lamp", at: [p.x, FURNITURE_SIZE.antiqueSideTable.h + 0.3, p.z], dir: down, angle: 2.0, blend: 0.8, radius: 0.08 });
+  }
+  return out;
 }

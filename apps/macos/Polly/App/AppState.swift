@@ -12,6 +12,7 @@ final class AppState {
 
     init() {
         companion.backend = backend
+        companion.openOffice = { [weak self] chat in self?.openChat(chat) }
     }
 
     /// The selected section of the app.
@@ -28,6 +29,17 @@ final class AppState {
     func openShareLink(_ url: URL) {
         guard Self.isShareLink(url) else { return }
         pendingShareLink = url.absoluteString
+        select(.office)
+        NSApp.activate()
+    }
+
+    /// A chat the notch's office card asked to open (`companion.office.open`), waiting for the
+    /// office page to take it: `["agentId": id]`, `["chief": true]` or `["teamId": id]`.
+    var pendingChat: [String: Any]?
+
+    /// Shows the office with a chat open: the one an office card in the notch points at.
+    func openChat(_ chat: [String: Any]) {
+        pendingChat = chat
         select(.office)
         NSApp.activate()
     }

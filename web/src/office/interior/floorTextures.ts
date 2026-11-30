@@ -41,6 +41,14 @@ export const SCANNED: Record<FloorFinish, Scan> = {
   // The Game Room's carpet (generated, scripts/textures): deep slate cut pile, fully matte, with a
   // sparse confetti in the brand's colours.
   carpet: { name: "carpet_game", tile: 3.2, roughness: 1, env: 0.12, ext: "webp", color: [0.95, 0.95, 0.95] },
+  // The Game Room v3. Dark polished concrete (ambientCG Concrete017, graded dark): a satin polish.
+  concreteDark: { name: "concrete_dark", tile: 2.4, roughness: 0.8, env: 0.8, ext: "webp", color: [1, 1, 1] },
+  // Dark oiled herringbone (ambientCG WoodFloor014, graded dark): about 0.45.
+  herringboneDark: { name: "herringbone_dark", tile: 1.6, roughness: 1, env: 0.5, ext: "webp", color: [1, 1, 1] },
+  // Dark cut-pile carpet (ambientCG Carpet004): matte.
+  carpetDark: { name: "carpet_dark", tile: 1.2, roughness: 1, env: 0.08, ext: "webp", color: [0.5, 0.47, 0.55] },
+  // Black rubber sports floor (ambientCG Rubber001).
+  rubber: { name: "rubber_floor", tile: 1.5, roughness: 1, env: 0.2, ext: "webp", color: [1, 1, 1] },
 };
 
 const materials = new Map<string, MeshStandardMaterial>();

@@ -100,8 +100,7 @@ final class ActFeature: CompanionFeature {
     // MARK: - Undo
 
     private func frontPid() -> pid_t? {
-        guard let app = NSWorkspace.shared.frontmostApplication, app.bundleIdentifier != Bundle.main.bundleIdentifier else { return nil }
-        return app.processIdentifier
+        WorkApp.current?.processIdentifier
     }
 
     /// The backend's `act` event on its way to the page: `done` gets `undo` when the front app has
@@ -120,7 +119,7 @@ final class ActFeature: CompanionFeature {
             context?.send(["type": "companion.actUndone", "ok": false])
             return
         }
-        ActionLog.write(ActionLog.entry(op: "undo", app: NSWorkspace.shared.frontmostApplication?.localizedName ?? "", label: "", text: nil, keys: nil, outcome: "ok"))
+        ActionLog.write(ActionLog.entry(op: "undo", app: WorkApp.current?.localizedName ?? "", label: "", text: nil, keys: nil, outcome: "ok"))
         context?.send(["type": "companion.actUndone", "ok": true])
     }
 
@@ -140,7 +139,7 @@ final class ActFeature: CompanionFeature {
             let bundle = AXActions.appURL(named: name).flatMap { Bundle(url: $0)?.bundleIdentifier } ?? ""
             return RiskAction(op: op, app: name, bundle: bundle)
         }
-        guard let front = NSWorkspace.shared.frontmostApplication else { return RiskAction(op: op, app: claimed) }
+        guard let front = WorkApp.current else { return RiskAction(op: op, app: claimed) }
         let pid = front.processIdentifier
         let name = front.localizedName ?? claimed
         let bundle = front.bundleIdentifier ?? ""
@@ -180,9 +179,17 @@ final class ActFeature: CompanionFeature {
             return ["ok": false, "error": "no-permission"]
         }
         if op == "open_app" { return await openApp(args["name"] as? String ?? "") }
-        guard let front = NSWorkspace.shared.frontmostApplication,
-              front.bundleIdentifier != Bundle.main.bundleIdentifier else {
-            return ["ok": false, "error": "self"]
+        guard let front = WorkApp.current else { return ["ok": false, "error": "self"] }
+        if WorkApp.pollyInFront {
+            // Polly's own window is in front: bring the user's app back first, so keys and clicks
+            // reach it and not Polly.
+            front.activate()
+            for _ in 0..<20 where NSWorkspace.shared.frontmostApplication?.processIdentifier != front.processIdentifier {
+                try? await Task.sleep(for: .milliseconds(50))
+            }
+            // Being the front app is not yet having its window take keys: typed keys sent at once
+            // were lost (Numbers, after the Allow card was clicked). Give it a moment.
+            try? await Task.sleep(for: .milliseconds(350))
         }
         // The typing check is `precheck`, done by `NativeBridge` before the grant is spent.
         let pid = front.processIdentifier

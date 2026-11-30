@@ -76,6 +76,42 @@ export const FURNITURE_TYPES: readonly FurnitureType[] = [
   "pingPong",
   "airHockey",
   "neonSign",
+  "jukebox",
+  "pinball",
+  "clawMachine",
+  "dartCabinet",
+  "barCounter",
+  "backBar",
+  "beanBag",
+  "sectionalSofa",
+  "poolLight",
+  "pendantLight",
+  "trackSpot",
+  "trophy",
+  "shoeRack",
+  "plantBanana",
+  "plantPalm",
+  "plantMonstera",
+  "plantFern",
+  "chesterfield",
+  "bookcaseTall",
+  "bookcaseSmall",
+  "bankersLamp",
+  "brassFloorLamp",
+  "antiqueSideTable",
+  "globe",
+  "decanter",
+  "dinerBooth",
+  "sportsBag",
+  "drawingTable",
+  "chalkboard",
+  "dartsWall",
+  "barBottles",
+  "cornerBooth",
+  "easel",
+  "accentChair",
+  "pouf",
+  "paintBrushes",
 ];
 
 /** A monitor stands on a desk: its geometry starts at this height (the desk top). */
@@ -476,6 +512,11 @@ function buildKit(): Kit {
       list.forEach((g) => g.dispose());
       if (!merged) throw new Error(`furnitureKit: could not merge the ${surface} parts of ${type}`);
       parts[type].push({ surface, geometry: boxUV(merged) });
+    }
+    // A model piece the kit draws nothing for (modelKit.ts draws it): an empty geometry.
+    if (parts[type].length === 0) {
+      geometries[type] = new BufferGeometry();
+      continue;
     }
     const all = mergeGeometries(parts[type].map((p) => p.geometry));
     if (!all) throw new Error(`furnitureKit: could not merge the parts of ${type}`);

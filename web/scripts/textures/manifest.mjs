@@ -69,6 +69,44 @@ export const TEXTURES = [
   // Floors (floorTextures.ts).
   // The Game Room's carpet: deep slate pile with a quiet confetti of brand colours, drawn here.
   { name: "carpet_game", maps: { diff: "webp", nor: "webp", rough: "webp" }, size: { diff: 1024, nor: 512, rough: 512 }, generate: "carpet" },
+  // The Game Room (docs/plans/game-room-v3.md): a dark room lit in pools over the games.
+  // Dark polished concrete, the floor's field: ambientCG Concrete017.
+  {
+    name: "concrete_dark",
+    maps: { diff: "webp", nor: "webp", rough: "webp" },
+    size: { diff: 1024, nor: 512, rough: 512 },
+    fetch: { from: "ambientcg", id: "Concrete017", files: { diff: "Color", nor: "NormalGL", rough: "Roughness" } },
+    derive: { diff: { grade: { mean: [74, 72, 70], sat: 0.3 } } },
+  },
+  // Dark herringbone under the lounge, the bar and the chess library: ambientCG WoodFloor014.
+  {
+    name: "herringbone_dark",
+    maps: { diff: "webp", nor: "webp", rough: "webp" },
+    size: { diff: 1024, nor: 1024, rough: 512 },
+    fetch: { from: "ambientcg", id: "WoodFloor014", files: { diff: "Color", nor: "NormalGL", rough: "Roughness" } },
+    derive: { diff: { grade: { mean: [86, 66, 50], sat: 0.6 } } },
+  },
+  // Rubber sports floor under table tennis and air hockey: ambientCG Rubber001.
+  {
+    name: "rubber_floor",
+    maps: { diff: "webp", nor: "webp", rough: "webp" },
+    size: { diff: 1024, nor: 512, rough: 512 },
+    fetch: { from: "ambientcg", id: "Rubber001", files: { diff: "Color", nor: "NormalGL", rough: "Roughness" } },
+  },
+  // Dark cut-pile carpet for the arcade alcove and the bowling concourse: ambientCG Carpet004.
+  {
+    name: "carpet_dark",
+    maps: { diff: "webp", nor: "webp", rough: "webp" },
+    size: { diff: 1024, nor: 512, rough: 512 },
+    fetch: { from: "ambientcg", id: "Carpet004", files: { diff: "Color", nor: "NormalGL", rough: "Roughness" } },
+  },
+  // Black brick for the darts wall: ambientCG Bricks058.
+  {
+    name: "brick_black",
+    maps: { diff: "webp", nor: "webp", rough: "webp" },
+    size: { diff: 1024, nor: 1024, rough: 512 },
+    fetch: { from: "ambientcg", id: "Bricks058", files: { diff: "Color", nor: "NormalGL", rough: "Roughness" } },
+  },
   { name: "marble_carrara", maps: { diff: "webp", nor: "webp", rough: "webp" } },
   { name: "terrazzo_white", maps: { diff: "webp", nor: "webp", rough: "webp" } },
   // Light white oak, wide planks with micro-bevelled joints: Poly Haven laminate_floor_02 (1.7 m

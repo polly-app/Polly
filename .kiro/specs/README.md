@@ -102,3 +102,19 @@ Each shared file of notch-companion has one owning milestone, named in the spec'
 | voice-mode | talk to an agent or the Chief while it works: non-blocking hand-off, `check_work`, `answer` and `stop_work` tools, news when work is done or needs you, long calls (compression, resumption), fast first connect, files during a call, the voice card above the composer and the bar in the office (replaces the pill) | agents-one-real-agent, command-center, home-hub, teams-and-floors |
 
 Run task 1 (the probe) first. Then the backend (2 to 4) and the page (5) can run in parallel.
+
+## AWS move (plan: `docs/plans/aws-move.md`)
+
+| Spec | What | Builds on |
+| --- | --- | --- |
+| aws-move | move the multiplayer server from the Cloudflare Worker to serverless AWS: CloudFront + S3 for the office, API Gateway HTTP and WebSocket APIs on Lambda, DynamoDB for rooms (version-checked commits), SQS wakes for alarms and game timers, `closing` messages for close codes, S3 `frame-ref` for frames over 32 KB, CDK in `infra/`, spend guards | multiplayer-presence, voice-and-boardroom, meetings, meeting-screens, meeting-agent, meeting-notes, game-room-server |
+
+Run task 1 (the socket probe) first, then 2. Tasks 4 and 5 can run beside 3 once `ports.ts` is fixed. The Worker stays live until the cut-over (task 7).
+
+## Dev tools
+
+| Spec | What | Builds on |
+| --- | --- | --- |
+| dev-mcp | `polly-dev`, a dev-only MCP tool server (`tools/dev-mcp/`) for the coding agent: start the stack with fakes, drive a headless office page, go places, read state, screenshots, perf against the budgets, drive agents over ACP, multiplayer bots; one page hook `window.__polly` behind `?dev` | agents-one-real-agent, office-performance-and-feel, multiplayer-presence, meetings, meeting-screens, map-and-teleport |
+
+Run task 1 (the headless Chrome probe) first. Then 2 and 3 in parallel, then 4, 6 and 7, then 5.

@@ -87,6 +87,72 @@
     ],
     "bytes": 681152
   },
+  "brick_black_diff": {
+    "hash": "d2898ad5cc70",
+    "ext": "webp",
+    "size": 1024,
+    "mean": [
+      96,
+      95,
+      93
+    ],
+    "bytes": 1218011
+  },
+  "brick_black_nor": {
+    "hash": "5110ca640c85",
+    "ext": "webp",
+    "size": 1024,
+    "mean": [
+      128,
+      127,
+      244
+    ],
+    "bytes": 1292999
+  },
+  "brick_black_rough": {
+    "hash": "4a3ad4024448",
+    "ext": "webp",
+    "size": 512,
+    "mean": [
+      150,
+      150,
+      150
+    ],
+    "bytes": 87648
+  },
+  "carpet_dark_diff": {
+    "hash": "0268db89afbd",
+    "ext": "webp",
+    "size": 1024,
+    "mean": [
+      114,
+      115,
+      116
+    ],
+    "bytes": 1265726
+  },
+  "carpet_dark_nor": {
+    "hash": "88398ddef983",
+    "ext": "webp",
+    "size": 512,
+    "mean": [
+      125,
+      123,
+      222
+    ],
+    "bytes": 326810
+  },
+  "carpet_dark_rough": {
+    "hash": "a36c18aaa294",
+    "ext": "webp",
+    "size": 512,
+    "mean": [
+      222,
+      222,
+      222
+    ],
+    "bytes": 68660
+  },
   "carpet_game_diff": {
     "hash": "cfe6cd435cda",
     "ext": "webp",
@@ -119,6 +185,39 @@
       240
     ],
     "bytes": 78760
+  },
+  "concrete_dark_diff": {
+    "hash": "0aaf992a9232",
+    "ext": "webp",
+    "size": 1024,
+    "mean": [
+      74,
+      72,
+      70
+    ],
+    "bytes": 907237
+  },
+  "concrete_dark_nor": {
+    "hash": "1e47127c1508",
+    "ext": "webp",
+    "size": 512,
+    "mean": [
+      128,
+      128,
+      246
+    ],
+    "bytes": 331319
+  },
+  "concrete_dark_rough": {
+    "hash": "535977a9ec6c",
+    "ext": "webp",
+    "size": 512,
+    "mean": [
+      197,
+      197,
+      197
+    ],
+    "bytes": 83798
   },
   "concrete_polished_diff": {
     "hash": "6289c51f7197",
@@ -185,6 +284,39 @@
       186
     ],
     "bytes": 89092
+  },
+  "herringbone_dark_diff": {
+    "hash": "59278d33c97c",
+    "ext": "webp",
+    "size": 1024,
+    "mean": [
+      85,
+      65,
+      49
+    ],
+    "bytes": 1180230
+  },
+  "herringbone_dark_nor": {
+    "hash": "79018910595e",
+    "ext": "webp",
+    "size": 1024,
+    "mean": [
+      126,
+      129,
+      250
+    ],
+    "bytes": 1160261
+  },
+  "herringbone_dark_rough": {
+    "hash": "d84d9c914d23",
+    "ext": "webp",
+    "size": 512,
+    "mean": [
+      93,
+      93,
+      93
+    ],
+    "bytes": 35117
   },
   "herringbone_smoked_diff": {
     "hash": "2eb4581e8ad2",
@@ -449,6 +581,39 @@
       212
     ],
     "bytes": 84493
+  },
+  "rubber_floor_diff": {
+    "hash": "3c779b0c728d",
+    "ext": "webp",
+    "size": 1024,
+    "mean": [
+      26,
+      28,
+      29
+    ],
+    "bytes": 1182355
+  },
+  "rubber_floor_nor": {
+    "hash": "d5014f436e09",
+    "ext": "webp",
+    "size": 512,
+    "mean": [
+      127,
+      128,
+      233
+    ],
+    "bytes": 320891
+  },
+  "rubber_floor_rough": {
+    "hash": "d46e3ec2b582",
+    "ext": "webp",
+    "size": 512,
+    "mean": [
+      151,
+      151,
+      151
+    ],
+    "bytes": 89366
   },
   "slats_oak_diff": {
     "hash": "83db5797df09",

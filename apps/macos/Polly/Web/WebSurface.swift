@@ -1,3 +1,4 @@
+import PollyCompanionCore
 import SwiftUI
 import WebKit
 import QuartzCore
@@ -62,7 +63,7 @@ enum WebSurfaces {
 
     /// Sends a message into the page (`window.polly.receive`).
     static func send(_ message: [String: Any], to webView: WKWebView) {
-        guard let data = try? JSONSerialization.data(withJSONObject: message),
+        guard let data = JSONSafe.data(message),
               let json = String(data: data, encoding: .utf8) else { return }
         webView.evaluateJavaScript("window.polly && window.polly.receive(\(json))")
     }

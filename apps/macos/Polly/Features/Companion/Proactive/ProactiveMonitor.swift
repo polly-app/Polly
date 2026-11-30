@@ -11,6 +11,9 @@ import CoreAudio
 /// - Observers (`AXWatch`) exist only for the front app, and only if an enabled adapter could match
 ///   it. An app or tab switch, a new window title, a selection and a selected cell are triggers.
 /// - A change waits 1.5 s without another one before it is read; a pause in typing is a trigger too.
+///   Every change in that wait counts: a click in a table that also moves the focus is still a cell.
+/// - While nothing changes, the same screen is read again every 15 s for 5 minutes, so a moment the
+///   backend had to let pass (the user typing, the scout's gap, another card) is offered again.
 /// - An app on the deny list, a private window and a secure field are never read (the same rules the
 ///   backend applies again).
 @MainActor
@@ -20,6 +23,9 @@ final class ProactiveMonitor {
     private static let notifications = [
         kAXFocusedUIElementChangedNotification, kAXSelectedTextChangedNotification, kAXTitleChangedNotification,
         kAXFocusedWindowChangedNotification, "AXSelectedCellsChanged",
+        // A click on a Numbers cell sends only this, not AXSelectedCellsChanged (a script's change
+        // sends both). It counts only while a table has the focus; typing elsewhere is not a cell.
+        kAXValueChangedNotification,
     ]
 
     var sendToBackend: (([String: Any]) -> Void)?
@@ -31,6 +37,13 @@ final class ProactiveMonitor {
     private var watchedPid: pid_t = 0
     private var activation: NSObjectProtocol?
     private var settleTask: Task<Void, Never>?
+    private static let again: Duration = .seconds(15)
+    private static let maxAgain = 20
+    /// The triggers seen since the last read, and those of the last read (for reading again).
+    private var pending: Set<String> = []
+    private var lastTriggers: Set<String> = []
+    private var againTask: Task<Void, Never>?
+    private var againCount = 0
     /// When the last change was seen: `settledMs` in a fact is the real quiet since then.
     private var lastChange = Date()
     private var refreshTask: Task<Void, Never>?
@@ -60,6 +73,7 @@ final class ProactiveMonitor {
         activation = nil
         refreshTask?.cancel()
         settleTask?.cancel()
+        againTask?.cancel()
         typingTimer?.invalidate()
         typingTimer = nil
         unwatch()
@@ -83,7 +97,7 @@ final class ProactiveMonitor {
         }
         specs = (json["adapters"] as? [[String: Any]] ?? []).compactMap(AdapterSpec.init)
         readArgs = json["read"] as? [String: Any] ?? [:]
-        frontChanged()
+        frontChanged(refresh: true)
     }
 
     // MARK: - Watching
@@ -101,7 +115,9 @@ final class ProactiveMonitor {
         return specs.filter { $0.bundles.contains(bundle.lowercased()) || ($0.browser && isBrowser) }
     }
 
-    private func frontChanged() {
+    /// `refresh`: the adapter list was loaded again. That is no change on screen, so it only starts
+    /// watching a new front app and reads nothing by itself.
+    private func frontChanged(refresh: Bool = false) {
         guard let app = NSWorkspace.shared.frontmostApplication,
               app.bundleIdentifier != Bundle.main.bundleIdentifier else { return }
         let bundle = app.bundleIdentifier ?? ""
@@ -109,15 +125,33 @@ final class ProactiveMonitor {
             unwatch()
             return
         }
-        if watchedPid != app.processIdentifier {
+        let isNew = watchedPid != app.processIdentifier
+        if isNew {
             unwatch()
             watchedPid = app.processIdentifier
             watch = AXWatch(pid: app.processIdentifier, notifications: Self.notifications) { [weak self] name in
-                self?.changed(trigger: Self.trigger(for: name))
+                guard let self else { return }
+                if name == kAXValueChangedNotification {
+                    guard self.tableHasFocus() else { return }
+                    self.changed(trigger: "cell")
+                    return
+                }
+                self.changed(trigger: Self.trigger(for: name))
             }
         }
+        if refresh && !isNew { return }
         changed(trigger: "switch")
     }
+
+    /// The watched app's focus is a table (or a cell in one): a value change there is a cell change.
+    private func tableHasFocus() -> Bool {
+        guard watchedPid != 0,
+              let focused = AXSnapshot.element(AXUIElementCreateApplication(watchedPid), kAXFocusedUIElementAttribute) else { return false }
+        return SheetsReader.table(around: focused) != nil
+    }
+
+    /// The most telling first: a selected cell or text says more than a window coming forward.
+    static let priority = ["cell", "selection", "new-item", "pause", "switch"]
 
     private static func trigger(for notification: String) -> String {
         switch notification {
@@ -130,12 +164,33 @@ final class ProactiveMonitor {
 
     /// A change: wait 1.5 s with no other change, then read.
     private func changed(trigger: String) {
+        // Typing stopping changes nothing on screen: what the last read was about still holds, so a
+        // selection made with ⌘A is still a selection once the key is let go.
+        if trigger == "pause" { pending.formUnion(lastTriggers) }
         lastChange = Date()
+        pending.insert(trigger)
         settleTask?.cancel()
+        againTask?.cancel()
+        againCount = 0
         settleTask = Task { [weak self] in
             try? await Task.sleep(for: Self.settle)
-            guard !Task.isCancelled else { return }
-            self?.read(trigger: trigger)
+            guard !Task.isCancelled, let self else { return }
+            let triggers = self.pending
+            self.pending = []
+            self.read(triggers: triggers)
+        }
+    }
+
+    /// Reads the same screen again later, while nothing changed and the same app is in front.
+    private func readAgainLater(_ triggers: Set<String>) {
+        guard againCount < Self.maxAgain else { return }
+        againTask?.cancel()
+        let pid = watchedPid
+        againTask = Task { [weak self] in
+            try? await Task.sleep(for: Self.again)
+            guard !Task.isCancelled, let self, self.watchedPid == pid, pid != 0 else { return }
+            self.againCount += 1
+            self.read(triggers: triggers, again: true)
         }
     }
 
@@ -155,7 +210,8 @@ final class ProactiveMonitor {
         EventSynth.secondsSinceUserKey()
     }
 
-    private func read(trigger: String) {
+    private func read(triggers: Set<String>, again: Bool = false) {
+        lastTriggers = triggers
         guard let front = NSWorkspace.shared.frontmostApplication,
               front.bundleIdentifier != Bundle.main.bundleIdentifier else { return }
         let name = front.localizedName ?? ""
@@ -168,14 +224,22 @@ final class ProactiveMonitor {
         // A deny-listed app, a private window, or a browser that is off is not read at all.
         guard ContextReader.blockedReason(args: args, name: name, bundle: bundle, title: title) == nil else { return }
         let host = GenericReader.host(of: window)
+        // A caret landing in a new box also says "selection changed": only real selected text makes
+        // it a selection, so a reply window opening stays a new window.
+        var triggers = triggers
+        if triggers.contains("selection"), AXSnapshot.selection(app: appElement).text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            triggers.remove("selection")
+            if triggers.isEmpty { triggers.insert("switch") }
+        }
         guard let spec = candidates(bundle: bundle).first(where: { $0.matches(bundle: bundle, host: host, title: title) }),
-              spec.triggers.contains(trigger) else { return }
+              let trigger = Self.priority.first(where: { triggers.contains($0) && spec.triggers.contains($0) }) else { return }
         let field = GenericReader.focusedField(app: appElement)
         if field?["secure"] as? Bool == true { return }
         let values = GenericReader.facts(for: spec, appElement: appElement, window: window, title: title)
-        // The same fact twice in a row is not sent again.
+        // The same fact twice in a row is not sent again, except when reading again on purpose.
         let key = "\(spec.id)|\(trigger)|\(values.hashValue)"
-        guard lastKey[spec.id] != key else { return }
+        readAgainLater(triggers)
+        guard again || lastKey[spec.id] != key else { return }
         lastKey[spec.id] = key
         var fact: [String: Any] = [
             "type": "fact", "adapter": spec.id, "trigger": trigger,

@@ -10,11 +10,14 @@ MCP over stdio is newline-delimited JSON-RPC 2.0. Only what a tool server needs 
 """
 
 import json
+import mimetypes
 import os
 import sys
 import urllib.error
+import urllib.parse
 import urllib.request
 from collections.abc import Callable
+from pathlib import Path
 from typing import Any
 
 SERVER_NAME = "polly"
@@ -68,6 +71,60 @@ def _brief(agent: dict) -> dict:
         "workFolder",
     )
     return {k: agent.get(k) for k in keys}
+
+
+# Files the Chief can pass on: only ones the boss attached in its chat (copied into its folder,
+# under `.polly/attachments/`), at most this many and this big.
+FORWARD_LIMIT = 10
+FORWARD_BYTES = 50 * 1024 * 1024
+
+
+def _forwardable(path: str) -> Path:
+    p = Path(str(path)).expanduser()
+    try:
+        real = p.resolve(strict=True)
+    except OSError as e:
+        raise ToolError(f"there is no file at {path}") from e
+    if not real.is_file() or real.parent.name != "attachments" or real.parent.parent.name != ".polly":
+        raise ToolError(f"{path} is not a file the boss attached; only those can be passed on")
+    if real.stat().st_size > FORWARD_BYTES:
+        raise ToolError(f"{real.name} is too big to pass on")
+    return real
+
+
+def _upload(agent_id: str, files: Any) -> list[str]:
+    """Copies attached files into another agent's chat; returns their ids for its message."""
+    paths = [str(f) for f in (files or []) if str(f).strip()] if isinstance(files, list) else []
+    if len(paths) > FORWARD_LIMIT:
+        raise ToolError(f"pass on at most {FORWARD_LIMIT} files at once")
+    found = [_forwardable(f) for f in paths]
+    ids: list[str] = []
+    base = (_config["url"] or os.environ.get("POLLY_URL", "")).rstrip("/")
+    token = _config["token"] or os.environ.get("POLLY_TOKEN", "")
+    for real in found:
+        mime = mimetypes.guess_type(real.name)[0] or "application/octet-stream"
+        request = urllib.request.Request(
+            f"{base}/agents/{urllib.parse.quote(agent_id)}/files?name={urllib.parse.quote(real.name)}",
+            method="POST",
+            data=real.read_bytes(),
+            headers={"Authorization": f"Bearer {token}", "Content-Type": mime},
+        )
+        try:
+            with urllib.request.urlopen(request, timeout=60) as response:
+                ids.append(json.loads(response.read())["id"])
+        except urllib.error.HTTPError as error:
+            raise ToolError(f"could not pass on {real.name} ({error.code}): {error.read().decode(errors='replace')[:200]}") from error
+        except urllib.error.URLError as error:
+            raise ToolError(f"cannot reach the Polly backend: {error.reason}") from error
+    return ids
+
+
+def _send(agent_id: str, message: str, files: Any = None) -> None:
+    body: dict = {"text": message}
+    ids = _upload(agent_id, files)
+    if ids:
+        body["files"] = ids
+    call_backend("POST", f"/agents/{agent_id}/messages", body)
 
 
 def _workplaces() -> dict[str, str]:
@@ -213,7 +270,7 @@ def list_harnesses() -> Any:
 
 
 def hire_agent(
-    name: str, instructions: str, harness: str = "", brief: str = "", folder: str = ""
+    name: str, instructions: str, harness: str = "", brief: str = "", folder: str = "", files: Any = None
 ) -> Any:
     """Creates the agent, then (optionally) sends it a first brief."""
     if not harness:
@@ -225,7 +282,7 @@ def hire_agent(
         body["folder"] = folder.strip()
     agent = call_backend("POST", "/agents", body)
     if brief.strip():
-        call_backend("POST", f"/agents/{agent['id']}/messages", {"text": brief})
+        _send(agent["id"], brief, files)
     return {"hired": _brief(agent), "briefed": bool(brief.strip())}
 
 
@@ -249,7 +306,7 @@ def list_templates() -> Any:
     ]
 
 
-def hire_from_template(template_id: str, name: str = "", brief: str = "", folder: str = "") -> Any:
+def hire_from_template(template_id: str, name: str = "", brief: str = "", folder: str = "", files: Any = None) -> Any:
     body: dict = {}
     if name.strip():
         body["name"] = name.strip()
@@ -258,7 +315,7 @@ def hire_from_template(template_id: str, name: str = "", brief: str = "", folder
     hired = call_backend("POST", f"/marketplace/{template_id}/hire", body)
     agent = hired["agent"]
     if brief.strip():
-        call_backend("POST", f"/agents/{agent['id']}/messages", {"text": brief})
+        _send(agent["id"], brief, files)
     return {
         "hired": _brief(agent),
         "appsToConnect": hired.get("toLink", []),
@@ -267,9 +324,9 @@ def hire_from_template(template_id: str, name: str = "", brief: str = "", folder
     }
 
 
-def brief_agent(agent_id: str, message: str) -> Any:
-    call_backend("POST", f"/agents/{agent_id}/messages", {"text": message})
-    return {"sent": True, "agentId": agent_id}
+def brief_agent(agent_id: str, message: str, files: Any = None) -> Any:
+    _send(agent_id, message, files)
+    return {"sent": True, "agentId": agent_id, "files": len(files) if isinstance(files, list) else 0}
 
 
 def remove_agent(agent_id: str) -> Any:
@@ -292,6 +349,15 @@ def _schema(properties: dict, required: list[str]) -> dict:
 
 
 _STR = {"type": "string"}
+
+_FILES = {
+    "type": "array",
+    "items": {"type": "string"},
+    "description": (
+        "Full paths of files the boss attached in your chat (screenshots, documents), to pass on "
+        "with the message. Optional."
+    ),
+}
 
 TOOLS: dict[str, tuple[str, dict, Callable[..., Any]]] = {
     "list_agents": (
@@ -425,6 +491,7 @@ TOOLS: dict[str, tuple[str, dict, Callable[..., Any]]] = {
                         "in the default folder from Settings."
                     ),
                 },
+                "files": {**_FILES, "description": "Attached files to send with the first brief. Optional."},
             },
             ["name", "instructions"],
         ),
@@ -453,6 +520,7 @@ TOOLS: dict[str, tuple[str, dict, Callable[..., Any]]] = {
                     "description": "First task to send right after hiring. Optional.",
                 },
                 "folder": {**_STR, "description": "A folder on this Mac to work in. Optional."},
+                "files": {**_FILES, "description": "Attached files to send with the first brief. Optional."},
             },
             ["template_id"],
         ),
@@ -463,7 +531,7 @@ TOOLS: dict[str, tuple[str, dict, Callable[..., Any]]] = {
             "Send an instruction to an existing agent. The agent's reply shows in its own chat. "
             "For new design or media work use give_studio_work instead."
         ),
-        _schema({"agent_id": _STR, "message": _STR}, ["agent_id", "message"]),
+        _schema({"agent_id": _STR, "message": _STR, "files": _FILES}, ["agent_id", "message"]),
         brief_agent,
     ),
     "remove_agent": (
