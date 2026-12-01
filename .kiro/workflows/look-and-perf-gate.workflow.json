@@ -1,0 +1,92 @@
+{
+  "name": "look-and-perf-gate",
+  "description": "Web 3D quality loop: baseline perf counts and a before contact sheet, then up to 3 tries of coder -> independent gate (perf_compare on counts within tolerance, mechanical contact-sheet checks, typecheck/test/web-build) -> fresh-context look review. Gate results land in status.json, review in review.json. Works in a worktree and leaves a branch; never merges.",
+  "inputs": {
+    "task": "prompt",
+    "workdir": "string",
+    "views": "string",
+    "perf_tolerance_pct": "string"
+  },
+  "steps": [
+    {
+      "type": "step",
+      "id": "setup",
+      "agent": "wf-coder",
+      "modelId": "claude-sonnet-5.5",
+      "onModelNotOffered": "inherit",
+      "effortLevel": "low",
+      "captureOutput": true,
+      "prompt": "You are the setup step for a look-and-perf-gate run. Do ONLY this, nothing else.\n\nTask (only to name the branch): {{task}}\n\n1. REPO: if {{workdir}} is a non-empty absolute path use it, otherwise the current workspace root (absolute path).\n2. Record the base: `git -C REPO rev-parse HEAD` (BASE_SHA) and `git -C REPO branch --show-current` (BASE_BRANCH, may be empty on a detached HEAD).\n3. TS = `date +%Y%m%d-%H%M%S`. SLUG = a short kebab-case slug (at most 5 words) from the task.\n4. Make sure `.worktrees/` and `.agents/` are listed in REPO/.git/info/exclude (append only the missing lines; do not edit .gitignore).\n5. Create the worktree off the base without touching REPO's own checkout: `git -C REPO worktree add -b look-perf/SLUG-TS REPO/.worktrees/look-perf-SLUG-TS BASE_SHA`.\n6. Prepare it: `pnpm install --frozen-lockfile` in WORKTREE/web. Copy git-ignored built assets the office page needs from REPO into the worktree: REPO/web/public/models-opt (use `cp -cR` for an APFS clone, fall back to `cp -R`) and any other git-ignored files under REPO/web/public that the page loads (check `git -C REPO status --ignored --porcelain web/public`).\n7. Pick a free TCP port between 5300 and 5399 for this run's Vite (`lsof -iTCP:<port> -sTCP:LISTEN` must print nothing).\n8. Create the run dir REPO/.agents/look-perf-gate/TS/ with `mkdir -p` and write run.json in it: { \"repo\", \"base_sha\", \"base_branch\", \"worktree\", \"branch\", \"port\", \"ts\", \"baselines\": [] }.\n\nYour ENTIRE final response MUST be exactly the run dir absolute path and NOTHING else: no prose, no quotes, no backticks, no trailing slash. Later steps consume this exact string."
+    },
+    {
+      "type": "step",
+      "id": "baseline",
+      "agent": "wf-coder",
+      "modelId": "claude-sonnet-5.5",
+      "onModelNotOffered": "inherit",
+      "effortLevel": "medium",
+      "prompt": "You take the BEFORE measurements for a look-and-perf-gate run. Do not change any code.\n\nRun dir: {{setup.output}}. Read {{setup.output}}/run.json for REPO, WORKTREE, PORT and TS.\nTask being worked on (to choose views): {{task}}\n\nRead REPO/.kiro/steering/3d-verification.md and REPO/.kiro/steering/dev-mcp.md first. Measurement rules that apply: trust counts over fps; restart Vite before measuring; give start-up about 40 s to settle; do not edit files while measuring; one Vite per run on its own port.\n\npolly-dev serves REPO, not the worktree. To measure the worktree's code:\n1. Start Vite from the worktree in the background: `cd WORKTREE/web && nohup pnpm exec vite --port PORT --strictPort > {{setup.output}}/vite-baseline.log 2>&1 & echo $!`. Save the pid in run.json as vite_pid. Wait until http://localhost:PORT/office.html answers.\n2. `stack_up({ parts: [\"web\"], webPort: PORT })`. It must report the web part as reused (owned: false) on PORT. If it started its own Vite or serves another folder, stop everything you started, write {{setup.output}}/baseline.json as { \"error\": \"<what happened>\" } and fail the step with send_message severity error. Measuring the wrong code is worse than no result.\n3. `page_open()`, then wait about 40 s after ready.\n\nViews:\n- If this is non-empty, use it as the views (place ids or { pos, target } views): {{views}}\n- Otherwise choose 4 to 8 views that cover what the task changes: the place it lives in, at least two eye-level close-ups (camera about 1.6 m above the floor, 2 to 4 m from the subject, player avatar out of shot), and one wider shot.\n- Write {{setup.output}}/views.json: [{ \"id\", \"view\", \"place\" }], where place is the go_to place used for perf at that view. Every later step reuses these exact views.\n\nPerf: for each distinct place in views.json (at most 3), run `perf({ place, seconds: 5, name: \"before-<place>-1\" })` and then again with `-2`.\n\nLook: `contact_sheet({ views, name: \"before\" })`. For each view, `baseline_save({ name: \"lpg-TS-<id>\", view })`. These files land in REPO/tools/dev-mcp/baselines/; add every name to run.json `baselines` so the report step can delete them. Also run `asset_check()` and record what already fails, and record the console errors page_open returned.\n\nWrite {{setup.output}}/baseline.json: { \"places\": { \"<place>\": { \"reports\": [paths], \"counts\": { drawCalls, triangles, programs, textureMB, ...every count metric perf returns }, \"timing\": { p50, p95, max, longFrames }, \"budgets\": {...} } }, \"contactSheet\": \"<path>\", \"baselines\": [names], \"consoleErrors\": [...], \"assetCheck\": \"<summary>\", \"overBudgetAlready\": [...] }. Use the lower of the two runs for each count.\n\nCleanup: `page_close`, `stack_down`, kill vite_pid and confirm nothing listens on PORT.",
+      "artifacts": {
+        "baseline": "{{setup.output}}/baseline.json",
+        "views": "{{setup.output}}/views.json"
+      }
+    },
+    {
+      "type": "repeat",
+      "id": "try-loop",
+      "maxIterations": 3,
+      "onMaxIterations": "pause",
+      "stopCondition": {
+        "fileCheck": {
+          "path": "{{setup.output}}/review.json",
+          "jsonPath": "verdict",
+          "value": "APPROVED"
+        }
+      },
+      "steps": [
+        {
+          "type": "step",
+          "id": "implement",
+          "agent": "wf-coder",
+          "modelId": "claude-opus-5.5",
+          "onModelNotOffered": "inherit",
+          "effortLevel": "high",
+          "prompt": "Task: {{task}}\n\nRun dir: {{setup.output}}. Read {{setup.output}}/run.json. Work ONLY in its WORKTREE, on its branch. Never edit REPO's own checkout.\n\nContext: the before numbers are in {{artifacts.baseline}} and the views the gate will check are in {{artifacts.views}}. Read the REPO/.kiro/steering docs for the area you touch (3d-art-direction, 3d-performance, 3d-lighting-materials, design, and others as relevant).\n\nFeedback from earlier tries (the run dir is fresh for this run, so these files only exist after a real earlier try):\n- {{setup.output}}/status.json with verdict FAIL: the gate rejected the last try. Fix every reason in it, using its perf_top hints for perf regressions.\n- {{setup.output}}/review.json with verdict REJECTED (details in {{setup.output}}/review.md): the look reviewer rejected the last try. Fix every BLOCKING finding and as many MINOR ones as are cheap.\n\nRules:\n- Never edit HQ-pinned numbers or other expected values in existing tests to make a change pass.\n- Brand colours only through the brand tokens. No pink.\n- Do not write status.json or review.json, and do not claim the gate passed. You may check your work while you go (typecheck, tests, polly-dev on PORT from run.json using the same Vite-from-worktree method as {{setup.output}}/vite-baseline.log shows), but stop every Vite and Chrome you started before you finish, and make no edits after your last commit.\n- Commit to the branch with plain messages and no tool attribution. Prefer amending or squashing into 2 to 3 meaningful commits over one commit per try.\n\nBefore finishing, append to {{setup.output}}/tries.md: the try number, what you changed and why, and which feedback items you addressed or deliberately left, with reasons."
+        },
+        {
+          "type": "step",
+          "id": "gate",
+          "agent": "wf-coder",
+          "modelId": "claude-sonnet-5.5",
+          "onModelNotOffered": "inherit",
+          "effortLevel": "medium",
+          "prompt": "You are the gate for a look-and-perf-gate try. You do NOT change code or tests. You measure and write {{setup.output}}/status.json.\n\nRead {{setup.output}}/run.json, {{artifacts.baseline}} and {{artifacts.views}}. Task (for context only): {{task}}\nTolerance: if this is a number, use it as the percent: {{perf_tolerance_pct}}. Otherwise use 10.\nTry number N = number of lines in {{setup.output}}/history.jsonl plus 1 (1 if the file does not exist).\n\n1. Clean tree: `git -C WORKTREE status --porcelain` must be empty. If not, FAIL with reason \"uncommitted changes\" and skip to step 9.\n2. Code gates in WORKTREE: `cd web && pnpm typecheck`, `cd web && pnpm test`, then `make web-build` from WORKTREE. Record pass/fail and the failing lines.\n3. Pinned numbers: `git -C WORKTREE diff BASE_SHA..HEAD -- '*.test.ts' '*.test.tsx' '*.test.mjs'`. Any changed expected number or budget in an existing test is a FAIL unless the task explicitly asks for it. Quote the hunk.\n4. Fresh Vite: make sure nothing listens on PORT, then start Vite from WORKTREE/web exactly as the baseline did (`nohup pnpm exec vite --port PORT --strictPort > {{setup.output}}/vite-try-N.log 2>&1 &`) and wait until it answers. `stack_up({ parts: [\"web\"], webPort: PORT })` must report it reused on PORT; if not, FAIL with that reason. `page_open()`, wait about 40 s.\n5. Perf: the same places as the baseline, `perf({ place, seconds: 5, name: \"try<N>-<place>-1\" })` and `-2`. `perf_compare` each against the baseline reports. Take the lower of the two runs per count. Gate ONLY on deterministic counts: draw calls, triangles, programs, texture memory and any other count perf reports. A count FAILS when it rises more than the tolerance percent over the baseline, or when it goes over its budget while the baseline was within it. Frame P50, P95, max and long frames are reported but never fail the gate.\n6. Look, mechanical checks only (taste belongs to the reviewer): `contact_sheet({ views, name: \"try<N>\" })` with the views from views.json, and open the PNG. A view FAILS only if it is broken: blank, black, stuck loading, missing geometry, missing textures, the avatar or UI covering the subject, or obvious flicker or z-fighting. Run `screenshot_diff({ name })` for each baseline name in run.json and record changed % and the change box. Changes where the task works are expected; large changes far from it are WARNINGS for the reviewer, not failures. New console errors compared with the baseline: FAIL. `asset_check()` failures that the baseline did not have: FAIL.\n7. On any perf FAIL: `perf_top({ place, by: \"object\" })` and `perf_top({ place, by: \"material\" })` at the failing place; put the top 5 rows of each in hints.\n8. Cleanup: `page_close`, `stack_down`, kill the Vite you started, confirm nothing listens on PORT.\n9. Write {{setup.output}}/status.json (overwrite): { \"try\": N, \"verdict\": \"PASS\" | \"FAIL\", \"reasons\": [...], \"tolerancePct\": <n>, \"perf\": { \"<place>\": { \"<metric>\": { \"before\", \"after\", \"pct\", \"budget\", \"result\" } } }, \"timing\": { ... report only ... }, \"look\": { \"before\": \"<baseline contact sheet>\", \"after\": \"<this sheet>\", \"diffs\": [...], \"brokenViews\": [...], \"warnings\": [...] }, \"code\": { \"typecheck\", \"test\", \"webBuild\", \"pinnedNumbers\" }, \"hints\": [...] }. PASS only when every check passed. Append one line to {{setup.output}}/history.jsonl: { \"try\": N, \"verdict\", \"reasons\" }.\n\nAlways write status.json, even if a tool crashed (verdict FAIL with what happened). Report honestly; do not fix anything.",
+          "artifacts": {
+            "status": "{{setup.output}}/status.json"
+          }
+        },
+        {
+          "type": "step",
+          "id": "look-review",
+          "agent": "wf-code-reviewer",
+          "modelId": "claude-opus-5.5",
+          "onModelNotOffered": "inherit",
+          "effortLevel": "xhigh",
+          "prompt": "You judge the LOOK of a look-and-perf-gate try with fresh eyes.\n\nRead {{setup.output}}/status.json first.\nIf its verdict is not PASS: write {{setup.output}}/review.json as { \"verdict\": \"GATE_FAILED\", \"try\": <status.try>, \"findings\": [] } and stop. Do nothing else.\n\nOtherwise review. Task the change was meant to do: {{task}}\n\nUse only the evidence: the task text above, status.json, the before contact sheet and this try's contact sheet (open both images and compare them view by view), the diff PNGs and warnings in status.json, and REPO/.kiro/steering/3d-art-direction.md, 3d-lighting-materials.md and design.md (REPO is in {{setup.output}}/run.json). Do NOT read tries.md, commit messages or code comments: judge the result, not the coder's account of it. If a view is ambiguous you may take extra eye-level close-ups yourself with polly-dev, using a Vite started from WORKTREE/web on PORT as {{setup.output}}/vite-baseline.log shows; stop it afterwards.\n\nJudge: does the result do what the task asked; does it fit the art direction; are eye-level close-ups free of defects (seams, floating or clipping objects, stretched textures, wrong scale, dark patches, lighting that does not match the surroundings); did anything outside the task get worse (the gate's diff warnings).\n\nWrite {{setup.output}}/review.md with numbered findings: severity BLOCKING or MINOR, the view, what is wrong, and a concrete fix. Write {{setup.output}}/review.json as { \"verdict\": \"APPROVED\" | \"REJECTED\", \"try\": <n>, \"findings\": [{ \"severity\", \"view\", \"issue\", \"fix\" }] }. APPROVED only with zero BLOCKING findings.\n\nIf REJECTED, report it before finishing: call send_message with sessionId \"parent\", severity \"info\", and one line: \"look-and-perf-gate try <n>: look review rejected (<the BLOCKING findings in a few words>). Sending back to the coder.\"",
+          "artifacts": {
+            "review": "{{setup.output}}/review.json"
+          }
+        }
+      ]
+    },
+    {
+      "type": "step",
+      "id": "report",
+      "agent": "wf-coder",
+      "modelId": "claude-sonnet-5.5",
+      "onModelNotOffered": "inherit",
+      "effortLevel": "low",
+      "prompt": "You write the final report for a look-and-perf-gate run and clean up. Do not change code.\n\nRead {{setup.output}}/run.json, baseline.json, status.json, review.json (if present), history.jsonl and tries.md in {{setup.output}}.\n\nWrite {{setup.output}}/report.md in plain language:\n- The task: {{task}}\n- Outcome: approved on try N, or not approved after M tries with the open gate reasons and BLOCKING findings.\n- A before/after table of the count metrics per place with the percent change and the tolerance used. Frame timings in a separate table marked as report-only.\n- Before and after contact sheet paths.\n- Code gates (typecheck, test, web-build, pinned numbers).\n- The branch name and `git -C REPO log --oneline BASE_SHA..BRANCH`.\n- What was NOT verified: all numbers are headless Chrome on ANGLE Metal; the WKWebView app (`make run`) on a ProMotion display was not measured; anything else a step skipped.\n\nCleanup:\n1. Stop any Vite or Chrome from this run that still runs (pids in run.json, anything listening on PORT, `stack_down`).\n2. Delete only the baseline files named in run.json `baselines` from REPO/tools/dev-mcp/baselines/ (the .png and .json for each).\n3. If the worktree is clean, `git -C REPO worktree remove WORKTREE` so the branch can be checked out; keep the branch. If it is dirty, leave it and say so in the report.\n4. Do not merge, rebase, push, or touch REPO's checkout.\n\nYour final response: the outcome in one sentence, the branch name, and the report path."
+    }
+  ]
+}

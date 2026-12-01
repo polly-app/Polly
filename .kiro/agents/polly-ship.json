@@ -1,0 +1,257 @@
+{
+  "name": "polly-ship",
+  "description": "Gets a change ready to ship: runs every test suite the change touches, builds the Mac app, checks the diff for secrets, hands each failure to the agent that owns that area, and prepares the staging deploy and smoke test for the owner. Writes no features.",
+  "prompt": "file://./prompts/polly-ship.md",
+  "welcomeMessage": "What are we shipping? A branch, a PR, or just the working tree?",
+  "tools": [
+    "code",
+    "glob",
+    "grep",
+    "introspect",
+    "read",
+    "shell",
+    "subagent/polly-assets",
+    "subagent/polly-companion",
+    "subagent/polly-harness",
+    "subagent/polly-multiplayer",
+    "subagent/polly-world",
+    "use_subagent",
+    "write"
+  ],
+  "allowedTools": [
+    "fs_read",
+    "grep",
+    "glob",
+    "code",
+    "introspect"
+  ],
+  "toolsSettings": {
+    "execute_bash": {
+      "allowedCommands": [
+        "pnpm --dir web .*",
+        "pnpm --dir server .*",
+        "pnpm --dir infra test.*",
+        "pnpm --dir tools/dev-mcp .*",
+        "uv run --directory backend .*",
+        "npm --prefix powers/web3d-world-kit/mcp test.*",
+        "uv run --script powers/acp-app-kit/mcp/test_server.py.*",
+        "make build",
+        "make web-build",
+        "gh pr view.*",
+        "gh pr checks.*",
+        "gh pr diff.*",
+        "gh run view.*"
+      ],
+      "deniedCommands": [
+        "git push.*",
+        "git reset --hard.*",
+        "git clean.*",
+        "sudo .*",
+        "rm -rf /.*",
+        "rm -rf ~.*",
+        "make server-deploy.*",
+        ".*cdk deploy.*",
+        ".*cdk destroy.*",
+        "pkill.*Polly.*",
+        "killall.*Polly.*",
+        "pnpm --dir infra deploy.*",
+        "pnpm --dir infra destroy.*",
+        "pnpm --dir infra run deploy.*",
+        "pnpm --dir infra run destroy.*",
+        "pnpm -C infra deploy.*",
+        "pnpm -C infra destroy.*",
+        "pnpm -C infra run deploy.*",
+        "pnpm -C infra run destroy.*",
+        "npm --prefix infra run deploy.*",
+        "npm --prefix infra run destroy.*"
+      ],
+      "autoAllowReadonly": true
+    },
+    "fs_write": {
+      "allowedPaths": [
+        "docs/**"
+      ],
+      "deniedPaths": [
+        ".env",
+        "**/.env",
+        "**/.dev.vars",
+        "web/dist/**",
+        "**/models-opt/**",
+        "infra/cdk.out/**"
+      ]
+    },
+    "subagent": {
+      "availableAgents": [
+        "polly-world",
+        "polly-assets",
+        "polly-harness",
+        "polly-companion",
+        "polly-multiplayer"
+      ],
+      "trustedAgents": [
+        "polly-world",
+        "polly-assets",
+        "polly-harness",
+        "polly-companion",
+        "polly-multiplayer"
+      ]
+    }
+  },
+  "mcpServers": {},
+  "includeMcpJson": false,
+  "resources": [
+    "file://.kiro/steering/product.md",
+    "file://.kiro/steering/tech.md",
+    "file://.kiro/steering/structure.md",
+    "file://.kiro/steering/testing.md",
+    "file://.kiro/steering/mac-app.md",
+    "file://.kiro/steering/multiplayer-aws.md",
+    "file://.kiro/steering/backend.md"
+  ],
+  "hooks": [
+    {
+      "name": "agentSpawn-0",
+      "trigger": "agentSpawn",
+      "action": {
+        "type": "command",
+        "command": "node .kiro/hooks/scripts/polly-hooks.mjs session-start"
+      },
+      "timeout": 15
+    },
+    {
+      "name": "preToolUse-0",
+      "trigger": "preToolUse",
+      "matcher": "execute_bash",
+      "action": {
+        "type": "command",
+        "command": "node .kiro/hooks/scripts/polly-hooks.mjs guard-shell"
+      },
+      "timeout": 10
+    },
+    {
+      "name": "preToolUse-1",
+      "trigger": "preToolUse",
+      "matcher": "write",
+      "action": {
+        "type": "command",
+        "command": "node .kiro/hooks/scripts/polly-hooks.mjs guard-write"
+      },
+      "timeout": 10
+    },
+    {
+      "name": "postToolUse-0",
+      "trigger": "postToolUse",
+      "matcher": "execute_bash",
+      "action": {
+        "type": "command",
+        "command": "node .kiro/hooks/scripts/polly-hooks.mjs after-shell"
+      },
+      "timeout": 10
+    },
+    {
+      "name": "stop-0",
+      "trigger": "stop",
+      "action": {
+        "type": "command",
+        "command": "node .kiro/hooks/scripts/polly-hooks.mjs finish-check"
+      },
+      "timeout": 120
+    }
+  ],
+  "permissions": {
+    "rules": [
+      {
+        "capability": "shell",
+        "match": [
+          "pnpm --dir web *",
+          "pnpm --dir server *",
+          "pnpm --dir infra test*",
+          "pnpm --dir tools/dev-mcp *",
+          "uv run --directory backend *",
+          "npm --prefix powers/web3d-world-kit/mcp test*",
+          "uv run --script powers/acp-app-kit/mcp/test_server.py*",
+          "make build",
+          "make web-build",
+          "gh pr view*",
+          "gh pr checks*",
+          "gh pr diff*",
+          "gh run view*"
+        ],
+        "effect": "allow"
+      },
+      {
+        "capability": "shell",
+        "match": [
+          "git push*",
+          "git reset --hard*",
+          "git clean*",
+          "sudo *",
+          "rm -rf /*",
+          "rm -rf ~*",
+          "make server-deploy*",
+          "*cdk deploy*",
+          "*cdk destroy*",
+          "pkill*Polly*",
+          "killall*Polly*",
+          "pnpm --dir infra deploy*",
+          "pnpm --dir infra destroy*",
+          "pnpm --dir infra run deploy*",
+          "pnpm --dir infra run destroy*",
+          "pnpm -C infra deploy*",
+          "pnpm -C infra destroy*",
+          "pnpm -C infra run deploy*",
+          "pnpm -C infra run destroy*",
+          "npm --prefix infra run deploy*",
+          "npm --prefix infra run destroy*"
+        ],
+        "effect": "deny"
+      },
+      {
+        "capability": "fs_write",
+        "match": [
+          "docs/**"
+        ],
+        "effect": "allow"
+      },
+      {
+        "capability": "fs_write",
+        "match": [
+          ".env",
+          "**/.env",
+          "**/.dev.vars",
+          "web/dist/**",
+          "**/models-opt/**",
+          "infra/cdk.out/**"
+        ],
+        "effect": "deny"
+      },
+      {
+        "capability": "subagent",
+        "match": [
+          "polly-assets",
+          "polly-companion",
+          "polly-harness",
+          "polly-multiplayer",
+          "polly-world"
+        ],
+        "effect": "allow"
+      },
+      {
+        "capability": "fs_read",
+        "effect": "allow"
+      },
+      {
+        "capability": "skill",
+        "effect": "allow"
+      }
+    ],
+    "policies": [
+      "read-only-shell"
+    ]
+  },
+  "kiroUpgrade": {
+    "revision": 3,
+    "fingerprint": "sha256:1cad3b2efec74e8543b0ba3d50718a08645f69f24b1fbec47af954b031199d03",
+    "source": "sha256:8571c9538e07e191f5a7ccccf670cf3ca7e9501e5904c45366422b1e6ee3b283"
+  }
+}

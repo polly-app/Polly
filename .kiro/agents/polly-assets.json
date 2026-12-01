@@ -1,0 +1,312 @@
+{
+  "name": "polly-assets",
+  "description": "Gets 3D assets into Polly: finds open models and textures (Poly Haven, ambientCG, Kenney, Quaternius, Sketchfab), downloads them to a quarantine inbox, fixes them in headless Blender, bakes light and occlusion, optimizes to KTX2 and meshopt, and checks them in place.",
+  "prompt": "file://./prompts/polly-assets.md",
+  "welcomeMessage": "What do you need? Describe the object, where it goes, and roughly how big it is.",
+  "tools": [
+    "@polly-dev",
+    "@web3d",
+    "code",
+    "glob",
+    "grep",
+    "introspect",
+    "read",
+    "shell",
+    "web",
+    "web_fetch",
+    "web_search",
+    "write"
+  ],
+  "allowedTools": [
+    "fs_read",
+    "grep",
+    "glob",
+    "code",
+    "introspect",
+    "web_search",
+    "web_fetch",
+    "@polly-dev",
+    "@web3d/gltf_inspect",
+    "@web3d/toolchain_check",
+    "@web3d/licence_list",
+    "@web3d/page_open",
+    "@web3d/page_close",
+    "@web3d/page_info",
+    "@web3d/page_screenshot",
+    "@web3d/page_contact_sheet",
+    "@web3d/page_perf",
+    "@web3d/page_perf_top",
+    "@web3d/perf_compare",
+    "@web3d/page_find",
+    "@web3d/screenshot_diff",
+    "@web3d/gltf_thumbs"
+  ],
+  "toolsSettings": {
+    "execute_bash": {
+      "allowedCommands": [
+        "pnpm --dir web .*",
+        "blender -b --factory-startup --disable-autoexec .*",
+        "mkdir -p ~/.cache/polly-assets/.*",
+        "unzip .*",
+        "file .*"
+      ],
+      "deniedCommands": [
+        "git push.*",
+        "git reset --hard.*",
+        "git clean.*",
+        "sudo .*",
+        "rm -rf /.*",
+        "rm -rf ~.*",
+        "make server-deploy.*",
+        ".*cdk deploy.*",
+        ".*cdk destroy.*",
+        "pkill.*Polly.*",
+        "killall.*Polly.*",
+        "pnpm --dir infra deploy.*",
+        "pnpm --dir infra destroy.*",
+        "pnpm --dir infra run deploy.*",
+        "pnpm --dir infra run destroy.*",
+        "pnpm -C infra deploy.*",
+        "pnpm -C infra destroy.*",
+        "pnpm -C infra run deploy.*",
+        "pnpm -C infra run destroy.*",
+        "npm --prefix infra run deploy.*",
+        "npm --prefix infra run destroy.*"
+      ],
+      "autoAllowReadonly": true
+    },
+    "fs_write": {
+      "allowedPaths": [
+        "web/public/models/**",
+        "web/public/lightmaps/**",
+        "web/public/textures/**",
+        "web/scripts/**",
+        "web/src/office/interior/modelKit.ts",
+        "~/.cache/polly-assets/**"
+      ],
+      "deniedPaths": [
+        ".env",
+        "**/.env",
+        "**/.dev.vars",
+        "web/dist/**",
+        "**/models-opt/**",
+        "infra/cdk.out/**"
+      ]
+    }
+  },
+  "mcpServers": {
+    "polly-dev": {
+      "command": "pnpm",
+      "args": [
+        "--dir",
+        "tools/dev-mcp",
+        "start"
+      ],
+      "env": {
+        "POLLY_REPO_ROOT": ".",
+        "POLLY_DEV_FAKES_ONLY": "1"
+      },
+      "timeout": 120000
+    },
+    "web3d": {
+      "command": "bash",
+      "args": [
+        "powers/web3d-world-kit/mcp/start.sh"
+      ],
+      "timeout": 120000
+    }
+  },
+  "includeMcpJson": false,
+  "resources": [
+    "file://.kiro/steering/product.md",
+    "file://.kiro/steering/tech.md",
+    "file://.kiro/steering/structure.md",
+    "file://.kiro/steering/3d-assets.md",
+    "file://.kiro/steering/3d-lighting-materials.md",
+    "file://.kiro/steering/3d-art-direction.md",
+    "file://.kiro/steering/3d-performance.md",
+    "file://.kiro/steering/3d-verification.md",
+    "skill://powers/web3d-world-kit/skills/**/SKILL.md"
+  ],
+  "hooks": [
+    {
+      "name": "agentSpawn-0",
+      "trigger": "agentSpawn",
+      "action": {
+        "type": "command",
+        "command": "node .kiro/hooks/scripts/polly-hooks.mjs session-start"
+      },
+      "timeout": 15
+    },
+    {
+      "name": "preToolUse-0",
+      "trigger": "preToolUse",
+      "matcher": "execute_bash",
+      "action": {
+        "type": "command",
+        "command": "node .kiro/hooks/scripts/polly-hooks.mjs guard-shell"
+      },
+      "timeout": 10
+    },
+    {
+      "name": "preToolUse-1",
+      "trigger": "preToolUse",
+      "matcher": "write",
+      "action": {
+        "type": "command",
+        "command": "node .kiro/hooks/scripts/polly-hooks.mjs guard-write"
+      },
+      "timeout": 10
+    },
+    {
+      "name": "preToolUse-2",
+      "trigger": "preToolUse",
+      "matcher": "execute_bash",
+      "action": {
+        "type": "command",
+        "command": "node .kiro/hooks/scripts/polly-hooks.mjs guard-downloads"
+      },
+      "timeout": 10
+    },
+    {
+      "name": "preToolUse-3",
+      "trigger": "preToolUse",
+      "matcher": "@polly-dev/stack_up",
+      "action": {
+        "type": "command",
+        "command": "node .kiro/hooks/scripts/polly-hooks.mjs guard-fakes"
+      },
+      "timeout": 10
+    },
+    {
+      "name": "postToolUse-0",
+      "trigger": "postToolUse",
+      "matcher": "execute_bash",
+      "action": {
+        "type": "command",
+        "command": "node .kiro/hooks/scripts/polly-hooks.mjs after-shell"
+      },
+      "timeout": 10
+    },
+    {
+      "name": "stop-0",
+      "trigger": "stop",
+      "action": {
+        "type": "command",
+        "command": "node .kiro/hooks/scripts/polly-hooks.mjs finish-check"
+      },
+      "timeout": 120
+    }
+  ],
+  "permissions": {
+    "rules": [
+      {
+        "capability": "shell",
+        "match": [
+          "pnpm --dir web *",
+          "blender -b --factory-startup --disable-autoexec *",
+          "mkdir -p ~/.cache/polly-assets/*",
+          "unzip *",
+          "file *"
+        ],
+        "effect": "allow"
+      },
+      {
+        "capability": "shell",
+        "match": [
+          "git push*",
+          "git reset --hard*",
+          "git clean*",
+          "sudo *",
+          "rm -rf /*",
+          "rm -rf ~*",
+          "make server-deploy*",
+          "*cdk deploy*",
+          "*cdk destroy*",
+          "pkill*Polly*",
+          "killall*Polly*",
+          "pnpm --dir infra deploy*",
+          "pnpm --dir infra destroy*",
+          "pnpm --dir infra run deploy*",
+          "pnpm --dir infra run destroy*",
+          "pnpm -C infra deploy*",
+          "pnpm -C infra destroy*",
+          "pnpm -C infra run deploy*",
+          "pnpm -C infra run destroy*",
+          "npm --prefix infra run deploy*",
+          "npm --prefix infra run destroy*"
+        ],
+        "effect": "deny"
+      },
+      {
+        "capability": "fs_write",
+        "match": [
+          "web/public/models/**",
+          "web/public/lightmaps/**",
+          "web/public/textures/**",
+          "web/scripts/**",
+          "web/src/office/interior/modelKit.ts",
+          "~/.cache/polly-assets/**"
+        ],
+        "effect": "allow"
+      },
+      {
+        "capability": "fs_write",
+        "match": [
+          ".env",
+          "**/.env",
+          "**/.dev.vars",
+          "web/dist/**",
+          "**/models-opt/**",
+          "infra/cdk.out/**"
+        ],
+        "effect": "deny"
+      },
+      {
+        "capability": "fs_read",
+        "effect": "allow"
+      },
+      {
+        "capability": "web_fetch",
+        "effect": "allow"
+      },
+      {
+        "capability": "web_search",
+        "effect": "allow"
+      },
+      {
+        "capability": "mcp",
+        "match": [
+          "polly-dev/*",
+          "web3d/gltf_inspect",
+          "web3d/gltf_thumbs",
+          "web3d/licence_list",
+          "web3d/page_close",
+          "web3d/page_contact_sheet",
+          "web3d/page_find",
+          "web3d/page_info",
+          "web3d/page_open",
+          "web3d/page_perf",
+          "web3d/page_perf_top",
+          "web3d/page_screenshot",
+          "web3d/perf_compare",
+          "web3d/screenshot_diff",
+          "web3d/toolchain_check"
+        ],
+        "effect": "allow"
+      },
+      {
+        "capability": "skill",
+        "effect": "allow"
+      }
+    ],
+    "policies": [
+      "read-only-shell"
+    ]
+  },
+  "kiroUpgrade": {
+    "revision": 3,
+    "fingerprint": "sha256:9217ea9833f612456e8116280df2e707204f4bdf81dd09f0b2636d1f439bb53c",
+    "source": "sha256:3ceab3d7f9e349b2256eb15a9da3c0d31c44b88ba1fd244575c73374d28b6d43"
+  }
+}

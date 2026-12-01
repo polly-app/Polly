@@ -1,0 +1,122 @@
+{
+  "name": "acp-harness-matrix",
+  "description": "On-demand ACP conformance gate. Handshake check on every installed harness (no model call), optional replay refresh from real turns (only after user approval), then a scenario matrix of replays and fault cases on the practice harness. Up to 3 tries of coder fix -> independent gate (status.json) -> fresh-context review (review.json). Works in a worktree and leaves a branch; never merges.",
+  "inputs": {
+    "focus": "prompt",
+    "workdir": "string",
+    "refresh_replays": "string",
+    "harnesses": "string"
+  },
+  "steps": [
+    {
+      "type": "step",
+      "id": "setup",
+      "agent": "wf-coder",
+      "modelId": "claude-sonnet-5.5",
+      "onModelNotOffered": "inherit",
+      "effortLevel": "low",
+      "captureOutput": true,
+      "prompt": "You are the setup step for an acp-harness-matrix run. Do ONLY this, nothing else.\n\nFocus (only to name the branch; may be empty): {{focus}}\n\n1. REPO: if {{workdir}} is a non-empty absolute path use it, otherwise the current workspace root (absolute path).\n2. Record the base: `git -C REPO rev-parse HEAD` (BASE_SHA) and `git -C REPO branch --show-current` (BASE_BRANCH, may be empty).\n3. TS = `date +%Y%m%d-%H%M%S`. SLUG = a short kebab-case slug (at most 4 words) from the focus, or `matrix` if the focus is empty.\n4. Make sure `.worktrees/` and `.agents/` are listed in REPO/.git/info/exclude (append only the missing lines; do not edit .gitignore).\n5. Create the worktree off the base without touching REPO's own checkout: `git -C REPO worktree add -b acp-matrix/SLUG-TS REPO/.worktrees/acp-matrix-SLUG-TS BASE_SHA`.\n6. Install dependencies in the worktree: `uv sync` in WORKTREE/backend, `pnpm install --frozen-lockfile` in WORKTREE/web and in WORKTREE/tools/dev-mcp.\n7. Create the run dir REPO/.agents/acp-matrix/TS/ with `mkdir -p` and write run.json in it: { \"repo\", \"base_sha\", \"base_branch\", \"worktree\", \"branch\", \"ts\", \"refresh_replays\": \"{{refresh_replays}}\", \"harness_filter\": \"{{harnesses}}\", \"created_in_repo\": [] }. `created_in_repo` lists any file a later step creates inside REPO's checkout, so the report step can remove it.\n\nYour ENTIRE final response MUST be exactly the run dir absolute path and NOTHING else: no prose, no quotes, no backticks, no trailing slash. Later steps consume this exact string."
+    },
+    {
+      "type": "step",
+      "id": "inventory",
+      "agent": "wf-coder",
+      "modelId": "claude-sonnet-5.5",
+      "onModelNotOffered": "inherit",
+      "effortLevel": "medium",
+      "prompt": "You take the harness inventory for an acp-harness-matrix run. No model calls. Do not change application code.\n\nRun dir: {{setup.output}}. Read {{setup.output}}/run.json for REPO, WORKTREE and the harness filter.\nRead REPO/.kiro/steering/acp-harnesses.md and REPO/.kiro/steering/dev-mcp.md first.\n\n1. Installed harnesses: `harness_check({ harnesses: [\"installed\"] })` through polly-dev. Do NOT pass `prompt` or `real`: this must not call a model. If run.json harness_filter is non-empty (a comma-separated list), keep only those harnesses and note any in the filter that are not installed. Always include `practice`.\n2. For each harness record: installed or not, initialize ok, session/new ok, protocol version, capabilities, sign-in methods and whether it reads as signed in, modes and options, timings, and any error.\n3. Snapshots: committed snapshots live in WORKTREE/tools/dev-mcp/harness-snapshots/<harness>.json. For each harness compare the live result with its snapshot, ignoring timings and other values that change every run (pids, times, session ids). If a snapshot is missing, write it from the live result (stable fields only). Do not overwrite a snapshot that differs: record the difference instead, so a person decides whether the CLI change is expected.\n4. Write {{setup.output}}/inventory.json: { \"harnesses\": [{ \"id\", \"installed\", \"signedIn\", \"handshake\": \"ok\" | \"failed\", \"error\", \"snapshot\": \"new\" | \"same\" | \"changed\", \"changes\": [...] }], \"notInstalled\": [...], \"filteredOut\": [...] }.\n5. If you wrote new snapshots, commit them on the worktree branch: `chore(dev-mcp): harness handshake snapshots` (plain message, no tool attribution).\n\nA failed handshake or a changed snapshot is a finding, not a step failure: record it and finish. Stop anything polly-dev started (`stack_down`).",
+      "artifacts": {
+        "inventory": "{{setup.output}}/inventory.json"
+      }
+    },
+    {
+      "type": "step",
+      "id": "refresh-replays",
+      "agent": "wf-coder",
+      "modelId": "claude-sonnet-5.5",
+      "onModelNotOffered": "inherit",
+      "effortLevel": "medium",
+      "prompt": "You optionally refresh recorded replays from REAL harness turns for an acp-harness-matrix run.\n\nRun dir: {{setup.output}}. Read {{setup.output}}/run.json and {{artifacts.inventory}}.\nRefresh setting: \"{{refresh_replays}}\".\n\nIf the refresh setting is not `yes` (case-insensitive): write {{setup.output}}/refresh.json as { \"skipped\": true, \"reason\": \"refresh_replays not yes\" } and finish. Do nothing else.\n\nOtherwise:\n1. Candidates: harnesses in the inventory that are installed, handshake ok, signed in, and not `practice`. List the ones left out and why.\n2. ASK FIRST. Real turns run on the user's own accounts and cost money. Call send_message with sessionId \"parent\" and severity \"warning\" with: the candidate harnesses, exactly the two prompts below, that each runs in a throwaway data folder with every other fake still on (only `practice` is turned off), and an estimate of at most 2 short turns per harness. Ask the user to answer `approve`, `approve <harness,...>` for a subset, or `skip`. Then stop and wait for the answer. Do nothing real until it arrives.\n3. If the answer is `skip` or anything other than an approval: write refresh.json { \"skipped\": true, \"reason\": \"not approved\" } and finish with send_message severity success.\n4. If approved, for each approved harness only:\n   - `stack_up({ parts: [\"backend\"], fakes: { off: [\"practice\"] } })`, create or pick an agent on that harness (see dev-mcp.md and acp-harnesses.md for how).\n   - Turn A, read-only: `agent_send({ agentId, text: \"Reply in one short sentence, then list the files in your working folder. Do not change anything.\" })`.\n   - Turn B, one approval: `agent_send({ agentId, text: \"Create a file named matrix-note.txt in your working folder containing the word ok.\" })`. When it returns early with an approval, check `approvals_list()` and answer `allow` only if the request is for that file in the agent's own folder; deny anything else and record it.\n   - Turn each recorded turn into a replay: `acp_replay_make({ name: \"<harness>-readonly\", agentId, turn })` and `\"<harness>-approval\"`, with `replace: true`.\n   - `stack_down` before the next harness.\n5. acp_replay_make writes into REPO/tools/dev-mcp/replays/. Move each file you created there into WORKTREE/tools/dev-mcp/replays/ (only files you created; never touch others) and record every path you created in REPO in run.json `created_in_repo`. Check the moved replays contain no keys or tokens (env and headers are hidden by the tap; check anyway) and commit them on the worktree branch: `test(dev-mcp): refresh harness replays`.\n6. Write {{setup.output}}/refresh.json: { \"skipped\": false, \"approved\": [...], \"recorded\": [{ \"harness\", \"replay\", \"turn\", \"stopReason\", \"approvals\" }], \"failed\": [{ \"harness\", \"error\" }] }, then send_message severity success.\n\nNever turn off any fake other than `practice`. Never read settings.json, .env or key values.",
+      "artifacts": {
+        "refresh": "{{setup.output}}/refresh.json"
+      }
+    },
+    {
+      "type": "step",
+      "id": "build-matrix",
+      "agent": "wf-coder",
+      "modelId": "claude-opus-5.5",
+      "onModelNotOffered": "inherit",
+      "effortLevel": "high",
+      "prompt": "You write or update the ACP test matrix as polly-dev scenario files. Do not change application code in this step.\n\nRun dir: {{setup.output}}. Read {{setup.output}}/run.json, {{artifacts.inventory}} and {{artifacts.refresh}}. Work ONLY in WORKTREE.\nFocus from the user (may be empty; if set, add cases that cover it): {{focus}}\n\nRead first: REPO/.kiro/steering/acp-harnesses.md, dev-mcp.md, testing.md and backend.md; then the code that defines the contract: WORKTREE/backend/src/polly_backend/agents/ (including practice_script.py), harnesses.py, and WORKTREE/tools/dev-mcp/src/ (scenario runner, agents/script.ts) plus the existing scenarios in WORKTREE/tools/dev-mcp/scenarios/.\n\nWrite scenarios tagged `acp-matrix` in WORKTREE/tools/dev-mcp/scenarios/ (reuse and extend existing matrix files from earlier runs rather than duplicating). Use only step kinds and tools the runner supports. Cover at least:\n- Every replay in WORKTREE/tools/dev-mcp/replays/ for the harnesses kept in the inventory, played with `agent_script({ replay })`.\n- Fault cases on the practice harness: a plain reply with thought and plan; a tool step with a diff; a file write with permission allowed; a permission denied (`onDeny: \"stop\"`); a question card from `polly-ui` `ui_choice` answered through `approval_answer`; `fail` with \"auth\" in the words (reads as signed out); a plain `fail`; `crash` mid-turn, then a normal `agent_send` that must succeed (recovery); `hang`, then `agent_cancel`; `stop` with `max_tokens` and with `refusal`; `agent_kill` mid-turn, then recovery; a Chief hand-off with `office_trace` and `give_studio_work`.\n- One scenario with `web` that opens the chat for an agent after a scripted turn and checks the page state for it.\n\nExpectations come from the documented and coded contract, not from whatever the current build happens to output. If you are not sure what the right behaviour is, write the case anyway and mark it `\"tags\": [\"acp-matrix\", \"unsure\"]` with a description saying what is unclear.\n\nBackend-only scenarios must not need `web`, so most cases run without a browser.\n\nAlso write {{setup.output}}/matrix.md: one row per case with its scenario file, what it checks, and where the expected behaviour comes from (a steering doc section or a file and function). Commit the scenarios on the worktree branch: `test(dev-mcp): ACP harness matrix scenarios`.",
+      "artifacts": {
+        "matrix": "{{setup.output}}/matrix.md"
+      }
+    },
+    {
+      "type": "step",
+      "id": "first-run",
+      "agent": "wf-coder",
+      "modelId": "claude-sonnet-5.5",
+      "onModelNotOffered": "inherit",
+      "effortLevel": "medium",
+      "prompt": "Run the ACP matrix once before any fix and write the first status.json. Do not change code, tests or scenarios.\n\nFirst save the procedure below, verbatim from GATE PROCEDURE to END GATE PROCEDURE, as {{setup.output}}/gate-procedure.md so every later gate run is identical. Then follow it.\n\nGATE PROCEDURE\nRun dir: {{setup.output}}. Read run.json for REPO and WORKTREE. Try number N = number of lines in {{setup.output}}/history.jsonl (0 for this first run; the file may not exist).\n1. Clean tree: `git -C WORKTREE status --porcelain` must be empty, else FAIL with reason \"uncommitted changes\" and go to 6.\n2. Code gates in WORKTREE: `cd backend && uv run ruff check . && uv run pytest`, `cd tools/dev-mcp && pnpm typecheck && pnpm test`, and if WORKTREE/web changed since BASE_SHA, `cd web && pnpm typecheck && pnpm test`. Record pass/fail and failing lines.\n3. Run the matrix FROM THE WORKTREE, not REPO: `cd WORKTREE && POLLY_REPO_ROOT=WORKTREE POLLY_DEV_OUT={{setup.output}}/runs/try-N pnpm --dir tools/dev-mcp scenarios --tags acp-matrix`. Before trusting it, confirm the backend it started ran from WORKTREE (check its logs or the runner's code for how POLLY_REPO_ROOT is used). If it cannot be confirmed, FAIL with reason \"matrix did not run against the worktree\". If port 5173 is already in use, the web scenario would hit someone else's Vite: mark that case NOT RUN instead of trusting it.\n4. Read report.json from the scenarios output: per case pass or fail, the failing step and its words. Cases tagged `unsure` that fail are listed under `unsure`, not counted as failures. For each failed case, read the ACP tap files in that run (`acp/`) and the backend log around the failing step and write a one-paragraph diagnosis with file paths.\n5. Also check, from the run's data folder, that each completed turn left a transcript on disk where acp-harnesses.md says transcripts go. A missing transcript is a FAIL for that case.\n6. Write {{setup.output}}/status.json (overwrite): { \"try\": N, \"verdict\": \"PASS\" | \"FAIL\", \"reasons\": [...], \"cases\": [{ \"scenario\", \"harness\", \"result\": \"pass\" | \"fail\" | \"not run\", \"step\", \"words\", \"diagnosis\" }], \"unsure\": [...], \"code\": { \"ruff\", \"pytest\", \"devMcp\", \"web\" }, \"handshakeChanges\": <copy of changed entries from inventory.json> }. PASS only when every code gate passed and no non-unsure case failed. Handshake changes do not fail the gate by themselves. Append one line to {{setup.output}}/history.jsonl: { \"try\": N, \"verdict\", \"reasons\" }.\n7. Stop every process this run started. Always write status.json, even after a crash (verdict FAIL with what happened). Report honestly; do not fix anything.\nEND GATE PROCEDURE",
+      "artifacts": {
+        "status": "{{setup.output}}/status.json",
+        "gate_procedure": "{{setup.output}}/gate-procedure.md"
+      }
+    },
+    {
+      "type": "repeat",
+      "id": "fix-loop",
+      "maxIterations": 3,
+      "onMaxIterations": "pause",
+      "stopCondition": {
+        "fileCheck": {
+          "path": "{{setup.output}}/review.json",
+          "jsonPath": "verdict",
+          "value": "APPROVED"
+        }
+      },
+      "steps": [
+        {
+          "type": "step",
+          "id": "fix",
+          "agent": "wf-coder",
+          "modelId": "claude-opus-5.5",
+          "onModelNotOffered": "inherit",
+          "effortLevel": "xhigh",
+          "prompt": "You fix what the ACP matrix found. Run dir: {{setup.output}}. Read run.json; work ONLY in its WORKTREE on its branch, never in REPO's checkout.\nFocus from the user (may be empty): {{focus}}\n\nInputs: {{artifacts.status}} (the last gate result), {{artifacts.matrix}}, and, if it exists with verdict REJECTED, {{setup.output}}/review.json with details in {{setup.output}}/review.md. The run dir is fresh for this run, so these files only exist after a real earlier step.\n\nIf status.json is PASS and there is no REJECTED review: there is nothing to fix. Append \"try <n>: nothing to fix\" to {{setup.output}}/tries.md and finish without changes.\n\nOtherwise, for each failed case and each BLOCKING review finding:\n- Find the root cause in the backend, harness handling, web chat or tool servers, using the diagnosis, the ACP tap files and the logs. Fix the code, following REPO/.kiro/steering (acp-harnesses.md, backend.md, tech.md hard rules: tool servers take ids from their environment, harness processes start without Polly's secrets, tests never need a real key or network).\n- Add or extend a pytest or vitest test for the bug where the layer allows it.\n- Scenarios: you may change a matrix scenario ONLY when its expectation contradicts the documented contract. Never loosen an expectation just to make it pass. Every scenario change must be listed in tries.md with the contract source that justifies it.\n- Each bug fixed must stay covered by a matrix scenario.\n\nRules: do not write status.json or review.json; do not run real harnesses or turn off fakes; stop any process you started; make no edits after your last commit. Commit with plain messages and no tool attribution, keeping the branch to a few meaningful commits.\n\nBefore finishing, append to {{setup.output}}/tries.md: the try number, each failure addressed with its root cause and fix, scenario changes with their justification, and anything deliberately left with the reason."
+        },
+        {
+          "type": "step",
+          "id": "gate",
+          "agent": "wf-coder",
+          "modelId": "claude-sonnet-5.5",
+          "onModelNotOffered": "inherit",
+          "effortLevel": "medium",
+          "prompt": "You are the gate. Do not change code, tests or scenarios. Read {{artifacts.gate_procedure}} and follow it exactly for the run dir {{setup.output}}. It writes {{setup.output}}/status.json and appends to history.jsonl."
+        },
+        {
+          "type": "step",
+          "id": "review",
+          "agent": "wf-code-reviewer",
+          "modelId": "claude-opus-5.5",
+          "onModelNotOffered": "inherit",
+          "effortLevel": "high",
+          "prompt": "You review this acp-harness-matrix try with fresh context. Run dir: {{setup.output}}; REPO, WORKTREE, BASE_SHA and branch are in run.json.\n\nRead {{setup.output}}/status.json first. If its verdict is not PASS: write {{setup.output}}/review.json as { \"verdict\": \"GATE_FAILED\", \"try\": <status.try>, \"findings\": [] } and stop.\n\nOtherwise review the branch diff `git -C WORKTREE diff BASE_SHA..HEAD` against {{artifacts.matrix}} and REPO/.kiro/steering/acp-harnesses.md, backend.md and tech.md. Do not read tries.md or rely on commit messages to judge correctness; judge the code and the tests.\n\nIf the diff has no changes outside tools/dev-mcp (scenarios, replays, snapshots), the gate passed and the matrix files are sound, write APPROVED with a note that no fixes were needed.\n\nCheck: every fix addresses a root cause, not a symptom; no matrix expectation was loosened without a contract source; every fixed bug is covered by a scenario or test; hard rules hold (backend on 127.0.0.1 with the token check, harness env without Polly secrets, tool servers take ids from their environment, no real keys or network in tests); no unrelated changes; replays and snapshots hold no secrets.\n\nWrite {{setup.output}}/review.md with numbered findings (BLOCKING or MINOR, file and line, what is wrong, a concrete fix) and {{setup.output}}/review.json as { \"verdict\": \"APPROVED\" | \"REJECTED\", \"try\": <n>, \"findings\": [{ \"severity\", \"file\", \"issue\", \"fix\" }] }. APPROVED only with zero BLOCKING findings.\n\nIf REJECTED, call send_message with sessionId \"parent\", severity \"info\", and one line: \"acp-harness-matrix try <n>: review rejected (<the BLOCKING findings in a few words>). Sending back to the coder.\""
+        }
+      ]
+    },
+    {
+      "type": "step",
+      "id": "report",
+      "agent": "wf-coder",
+      "modelId": "claude-sonnet-5.5",
+      "onModelNotOffered": "inherit",
+      "effortLevel": "low",
+      "prompt": "You write the final report for an acp-harness-matrix run and clean up. Do not change code.\n\nRead run.json, inventory.json, refresh.json, matrix.md, status.json, review.json (if present), history.jsonl and tries.md in {{setup.output}}.\n\nWrite {{setup.output}}/report.md in plain language:\n- Focus: {{focus}} (or \"full matrix\").\n- Harnesses: a table of each installed harness with handshake result, signed in or not, and snapshot same, new or changed (with the changes). Harnesses filtered out or not installed.\n- Replays: refreshed or skipped, and for which harnesses.\n- Matrix: a table of case by harness with pass, fail or not run, first run versus final run.\n- Fixes: each bug found, its root cause, the fix, and the scenario or test that now covers it.\n- Open items: failing cases, `unsure` cases that need a person to decide the right behaviour, remaining review findings.\n- The branch name and `git -C REPO log --oneline BASE_SHA..BRANCH`.\n- What was NOT verified: replays run on the practice harness, so they test Polly's handling of recorded turns, not each live CLI today; real harnesses were only exercised in the refresh step, and only if approved; the Mac app's WKWebView and bridge were not tested; Daytona sandboxes and Spaces are not in this matrix.\n\nCleanup:\n1. Stop any process this run started that still runs (`stack_down`, leftover scenario runners).\n2. Delete only the files listed in run.json `created_in_repo` from REPO, if they are still there.\n3. If the worktree is clean, `git -C REPO worktree remove WORKTREE` and keep the branch. If it is dirty, leave it and say so.\n4. Do not merge, rebase, push, or touch REPO's checkout.\n\nYour final response: the outcome in one sentence, the branch name, and the report path."
+    }
+  ]
+}

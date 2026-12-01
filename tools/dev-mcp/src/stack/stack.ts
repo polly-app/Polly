@@ -5,7 +5,7 @@ import type { BackendAddress, StackContext, StackHandle } from "../context.ts";
 import { DevError, errorWords } from "../run.ts";
 import { applySeed, seedDir } from "../scenario/seeds.ts";
 import { startBackend } from "./backend.ts";
-import { planFakes, type FakesPlan } from "./fakes.ts";
+import { planFakes, realRunRefusal, type FakesPlan } from "./fakes.ts";
 import { probe } from "./probe.ts";
 import { startServer } from "./server.ts";
 import { stopChild, type Child } from "./spawn.ts";
@@ -97,6 +97,8 @@ export class Stack implements StackHandle {
   async up(opts: UpOptions) {
     const wanted = [...new Set(opts.parts?.length ? opts.parts : PART_NAMES)];
     const plan = planFakes(opts.fakes?.off ?? []);
+    const refusal = realRunRefusal(plan.off, process.env);
+    if (refusal) throw new DevError(refusal);
     // A wrong seed name fails before anything starts.
     if (opts.seed) seedDir(opts.seed);
     this.ctx.pruneRuns();

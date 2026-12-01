@@ -1,0 +1,271 @@
+{
+  "name": "polly-harness",
+  "description": "Owns how Polly runs agents: the backend's ACP client, every harness adapter (Kiro CLI, Claude Code, Codex, Gemini CLI, OpenCode, Cursor CLI), sessions, permissions, Polly's MCP tool servers and the AG-UI events the office draws. Works on fake and practice agents, reads the JSON-RPC wire to find bugs.",
+  "prompt": "file://./prompts/polly-harness.md",
+  "welcomeMessage": "Which harness or agent behaviour is this about? Paste the error or say what the agent did.",
+  "tools": [
+    "@acp",
+    "@polly-dev",
+    "code",
+    "glob",
+    "grep",
+    "introspect",
+    "read",
+    "shell",
+    "web",
+    "web_fetch",
+    "web_search",
+    "write"
+  ],
+  "allowedTools": [
+    "fs_read",
+    "grep",
+    "glob",
+    "code",
+    "introspect",
+    "web_search",
+    "web_fetch",
+    "@polly-dev",
+    "@acp/harness_list",
+    "@acp/tap_read",
+    "@acp/fake_agent_command"
+  ],
+  "toolsSettings": {
+    "execute_bash": {
+      "allowedCommands": [
+        "uv run --directory backend .*",
+        "pnpm --dir web .*",
+        "pnpm --dir tools/dev-mcp .*"
+      ],
+      "deniedCommands": [
+        "git push.*",
+        "git reset --hard.*",
+        "git clean.*",
+        "sudo .*",
+        "rm -rf /.*",
+        "rm -rf ~.*",
+        "make server-deploy.*",
+        ".*cdk deploy.*",
+        ".*cdk destroy.*",
+        "pkill.*Polly.*",
+        "killall.*Polly.*",
+        "pnpm --dir infra deploy.*",
+        "pnpm --dir infra destroy.*",
+        "pnpm --dir infra run deploy.*",
+        "pnpm --dir infra run destroy.*",
+        "pnpm -C infra deploy.*",
+        "pnpm -C infra destroy.*",
+        "pnpm -C infra run deploy.*",
+        "pnpm -C infra run destroy.*",
+        "npm --prefix infra run deploy.*",
+        "npm --prefix infra run destroy.*"
+      ],
+      "autoAllowReadonly": true
+    },
+    "fs_write": {
+      "allowedPaths": [
+        "backend/**",
+        "web/src/office/**",
+        "web/src/shared/**",
+        "tools/dev-mcp/**"
+      ],
+      "deniedPaths": [
+        ".env",
+        "**/.env",
+        "**/.dev.vars",
+        "web/dist/**",
+        "**/models-opt/**",
+        "infra/cdk.out/**"
+      ]
+    }
+  },
+  "mcpServers": {
+    "polly-dev": {
+      "command": "pnpm",
+      "args": [
+        "--dir",
+        "tools/dev-mcp",
+        "start"
+      ],
+      "env": {
+        "POLLY_REPO_ROOT": ".",
+        "POLLY_DEV_FAKES_ONLY": "1"
+      },
+      "timeout": 120000
+    },
+    "acp": {
+      "command": "bash",
+      "args": [
+        "powers/acp-app-kit/mcp/start.sh"
+      ],
+      "timeout": 120000
+    }
+  },
+  "includeMcpJson": false,
+  "resources": [
+    "file://.kiro/steering/product.md",
+    "file://.kiro/steering/tech.md",
+    "file://.kiro/steering/structure.md",
+    "file://.kiro/steering/acp-harnesses.md",
+    "file://.kiro/steering/backend.md",
+    "file://.kiro/steering/testing.md",
+    "file://.kiro/steering/dev-mcp.md",
+    "skill://powers/acp-app-kit/skills/**/SKILL.md"
+  ],
+  "hooks": [
+    {
+      "name": "agentSpawn-0",
+      "trigger": "agentSpawn",
+      "action": {
+        "type": "command",
+        "command": "node .kiro/hooks/scripts/polly-hooks.mjs session-start"
+      },
+      "timeout": 15
+    },
+    {
+      "name": "preToolUse-0",
+      "trigger": "preToolUse",
+      "matcher": "execute_bash",
+      "action": {
+        "type": "command",
+        "command": "node .kiro/hooks/scripts/polly-hooks.mjs guard-shell"
+      },
+      "timeout": 10
+    },
+    {
+      "name": "preToolUse-1",
+      "trigger": "preToolUse",
+      "matcher": "write",
+      "action": {
+        "type": "command",
+        "command": "node .kiro/hooks/scripts/polly-hooks.mjs guard-write"
+      },
+      "timeout": 10
+    },
+    {
+      "name": "preToolUse-2",
+      "trigger": "preToolUse",
+      "matcher": "@polly-dev/stack_up",
+      "action": {
+        "type": "command",
+        "command": "node .kiro/hooks/scripts/polly-hooks.mjs guard-fakes"
+      },
+      "timeout": 10
+    },
+    {
+      "name": "postToolUse-0",
+      "trigger": "postToolUse",
+      "matcher": "execute_bash",
+      "action": {
+        "type": "command",
+        "command": "node .kiro/hooks/scripts/polly-hooks.mjs after-shell"
+      },
+      "timeout": 10
+    },
+    {
+      "name": "stop-0",
+      "trigger": "stop",
+      "action": {
+        "type": "command",
+        "command": "node .kiro/hooks/scripts/polly-hooks.mjs finish-check"
+      },
+      "timeout": 120
+    }
+  ],
+  "permissions": {
+    "rules": [
+      {
+        "capability": "shell",
+        "match": [
+          "uv run --directory backend *",
+          "pnpm --dir web *",
+          "pnpm --dir tools/dev-mcp *"
+        ],
+        "effect": "allow"
+      },
+      {
+        "capability": "shell",
+        "match": [
+          "git push*",
+          "git reset --hard*",
+          "git clean*",
+          "sudo *",
+          "rm -rf /*",
+          "rm -rf ~*",
+          "make server-deploy*",
+          "*cdk deploy*",
+          "*cdk destroy*",
+          "pkill*Polly*",
+          "killall*Polly*",
+          "pnpm --dir infra deploy*",
+          "pnpm --dir infra destroy*",
+          "pnpm --dir infra run deploy*",
+          "pnpm --dir infra run destroy*",
+          "pnpm -C infra deploy*",
+          "pnpm -C infra destroy*",
+          "pnpm -C infra run deploy*",
+          "pnpm -C infra run destroy*",
+          "npm --prefix infra run deploy*",
+          "npm --prefix infra run destroy*"
+        ],
+        "effect": "deny"
+      },
+      {
+        "capability": "fs_write",
+        "match": [
+          "backend/**",
+          "web/src/office/**",
+          "web/src/shared/**",
+          "tools/dev-mcp/**"
+        ],
+        "effect": "allow"
+      },
+      {
+        "capability": "fs_write",
+        "match": [
+          ".env",
+          "**/.env",
+          "**/.dev.vars",
+          "web/dist/**",
+          "**/models-opt/**",
+          "infra/cdk.out/**"
+        ],
+        "effect": "deny"
+      },
+      {
+        "capability": "fs_read",
+        "effect": "allow"
+      },
+      {
+        "capability": "web_fetch",
+        "effect": "allow"
+      },
+      {
+        "capability": "web_search",
+        "effect": "allow"
+      },
+      {
+        "capability": "mcp",
+        "match": [
+          "acp/fake_agent_command",
+          "acp/harness_list",
+          "acp/tap_read",
+          "polly-dev/*"
+        ],
+        "effect": "allow"
+      },
+      {
+        "capability": "skill",
+        "effect": "allow"
+      }
+    ],
+    "policies": [
+      "read-only-shell"
+    ]
+  },
+  "kiroUpgrade": {
+    "revision": 3,
+    "fingerprint": "sha256:6621eadc1dd7ead572807db9f29c00542e25474a2efb0b697ff9b98002fc195f",
+    "source": "sha256:fc2cb307628746674d22fc28b370f2e94b28315e22c98bf62605411fc12bd1be"
+  }
+}

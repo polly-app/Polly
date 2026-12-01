@@ -43,6 +43,9 @@ docs/plans/              longer plans
 .kiro/specs/             one folder per feature: requirements.md, design.md, tasks.md; README.md indexes them
 .kiro/steering/          these docs
 .kiro/settings/mcp.json  the polly-dev MCP server for Kiro
+.kiro/agents/            custom agents, one per area: polly-world, -assets, -harness, -companion, -multiplayer, -ship;
+                         prompts in prompts/; guards and stop checks from .kiro/hooks/scripts/polly-hooks.mjs
+.kiro/hooks/             IDE hooks and the one hook script they and the agents share
 ```
 
 ## Conventions

@@ -1,0 +1,281 @@
+{
+  "name": "polly-multiplayer",
+  "description": "Owns live multiplayer: shared offices, presence, rooms, the phone pad, Game Room games and meeting state on the serverless AWS runtime (Lambda, API Gateway WebSockets, DynamoDB) and its CDK stack. Soaks it with polly-dev bot swarms; prepares deploys for the owner, never runs them.",
+  "prompt": "file://./prompts/polly-multiplayer.md",
+  "welcomeMessage": "What is wrong or wanted in multiplayer? Name the game, room or what people see differently.",
+  "tools": [
+    "@aws-mcp",
+    "@polly-dev",
+    "code",
+    "glob",
+    "grep",
+    "introspect",
+    "read",
+    "shell",
+    "web",
+    "web_fetch",
+    "web_search",
+    "write"
+  ],
+  "allowedTools": [
+    "fs_read",
+    "grep",
+    "glob",
+    "code",
+    "introspect",
+    "web_search",
+    "web_fetch",
+    "@polly-dev"
+  ],
+  "toolsSettings": {
+    "execute_bash": {
+      "allowedCommands": [
+        "pnpm --dir server .*",
+        "pnpm --dir infra test.*",
+        "pnpm --dir infra cdk synth.*",
+        "make server-dev",
+        "pnpm --dir web .*"
+      ],
+      "deniedCommands": [
+        "git push.*",
+        "git reset --hard.*",
+        "git clean.*",
+        "sudo .*",
+        "rm -rf /.*",
+        "rm -rf ~.*",
+        "make server-deploy.*",
+        ".*cdk deploy.*",
+        ".*cdk destroy.*",
+        "pkill.*Polly.*",
+        "killall.*Polly.*",
+        "pnpm --dir infra deploy.*",
+        "pnpm --dir infra destroy.*",
+        "pnpm --dir infra run deploy.*",
+        "pnpm --dir infra run destroy.*",
+        "pnpm -C infra deploy.*",
+        "pnpm -C infra destroy.*",
+        "pnpm -C infra run deploy.*",
+        "pnpm -C infra run destroy.*",
+        "npm --prefix infra run deploy.*",
+        "npm --prefix infra run destroy.*"
+      ],
+      "autoAllowReadonly": true
+    },
+    "fs_write": {
+      "allowedPaths": [
+        "server/**",
+        "infra/lib/**",
+        "infra/functions/**",
+        "infra/test/**",
+        "infra/bin/**",
+        "web/src/shared/net/**",
+        "web/src/office/multiplayer/**",
+        "web/src/office/games/**",
+        "web/src/pad/**"
+      ],
+      "deniedPaths": [
+        ".env",
+        "**/.env",
+        "**/.dev.vars",
+        "web/dist/**",
+        "**/models-opt/**",
+        "infra/cdk.out/**"
+      ]
+    }
+  },
+  "mcpServers": {
+    "polly-dev": {
+      "command": "pnpm",
+      "args": [
+        "--dir",
+        "tools/dev-mcp",
+        "start"
+      ],
+      "env": {
+        "POLLY_REPO_ROOT": ".",
+        "POLLY_DEV_FAKES_ONLY": "1"
+      },
+      "timeout": 120000
+    },
+    "aws-mcp": {
+      "command": "uvx",
+      "args": [
+        "mcp-proxy-for-aws-cli@latest",
+        "https://aws-mcp.us-east-1.api.aws/mcp",
+        "--metadata",
+        "INSTALL_SOURCE=aws-cli"
+      ],
+      "timeout": 100000
+    }
+  },
+  "includeMcpJson": false,
+  "resources": [
+    "file://.kiro/steering/product.md",
+    "file://.kiro/steering/tech.md",
+    "file://.kiro/steering/structure.md",
+    "file://.kiro/steering/multiplayer-aws.md",
+    "file://.kiro/steering/livekit-voice.md",
+    "file://.kiro/steering/testing.md",
+    "file://.kiro/steering/dev-mcp.md"
+  ],
+  "hooks": [
+    {
+      "name": "agentSpawn-0",
+      "trigger": "agentSpawn",
+      "action": {
+        "type": "command",
+        "command": "node .kiro/hooks/scripts/polly-hooks.mjs session-start"
+      },
+      "timeout": 15
+    },
+    {
+      "name": "preToolUse-0",
+      "trigger": "preToolUse",
+      "matcher": "execute_bash",
+      "action": {
+        "type": "command",
+        "command": "node .kiro/hooks/scripts/polly-hooks.mjs guard-shell"
+      },
+      "timeout": 10
+    },
+    {
+      "name": "preToolUse-1",
+      "trigger": "preToolUse",
+      "matcher": "write",
+      "action": {
+        "type": "command",
+        "command": "node .kiro/hooks/scripts/polly-hooks.mjs guard-write"
+      },
+      "timeout": 10
+    },
+    {
+      "name": "preToolUse-2",
+      "trigger": "preToolUse",
+      "matcher": "@polly-dev/stack_up",
+      "action": {
+        "type": "command",
+        "command": "node .kiro/hooks/scripts/polly-hooks.mjs guard-fakes"
+      },
+      "timeout": 10
+    },
+    {
+      "name": "postToolUse-0",
+      "trigger": "postToolUse",
+      "matcher": "execute_bash",
+      "action": {
+        "type": "command",
+        "command": "node .kiro/hooks/scripts/polly-hooks.mjs after-shell"
+      },
+      "timeout": 10
+    },
+    {
+      "name": "stop-0",
+      "trigger": "stop",
+      "action": {
+        "type": "command",
+        "command": "node .kiro/hooks/scripts/polly-hooks.mjs finish-check"
+      },
+      "timeout": 120
+    }
+  ],
+  "permissions": {
+    "rules": [
+      {
+        "capability": "shell",
+        "match": [
+          "pnpm --dir server *",
+          "pnpm --dir infra test*",
+          "pnpm --dir infra cdk synth*",
+          "make server-dev",
+          "pnpm --dir web *"
+        ],
+        "effect": "allow"
+      },
+      {
+        "capability": "shell",
+        "match": [
+          "git push*",
+          "git reset --hard*",
+          "git clean*",
+          "sudo *",
+          "rm -rf /*",
+          "rm -rf ~*",
+          "make server-deploy*",
+          "*cdk deploy*",
+          "*cdk destroy*",
+          "pkill*Polly*",
+          "killall*Polly*",
+          "pnpm --dir infra deploy*",
+          "pnpm --dir infra destroy*",
+          "pnpm --dir infra run deploy*",
+          "pnpm --dir infra run destroy*",
+          "pnpm -C infra deploy*",
+          "pnpm -C infra destroy*",
+          "pnpm -C infra run deploy*",
+          "pnpm -C infra run destroy*",
+          "npm --prefix infra run deploy*",
+          "npm --prefix infra run destroy*"
+        ],
+        "effect": "deny"
+      },
+      {
+        "capability": "fs_write",
+        "match": [
+          "server/**",
+          "infra/lib/**",
+          "infra/functions/**",
+          "infra/test/**",
+          "infra/bin/**",
+          "web/src/shared/net/**",
+          "web/src/office/multiplayer/**",
+          "web/src/office/games/**",
+          "web/src/pad/**"
+        ],
+        "effect": "allow"
+      },
+      {
+        "capability": "fs_write",
+        "match": [
+          ".env",
+          "**/.env",
+          "**/.dev.vars",
+          "web/dist/**",
+          "**/models-opt/**",
+          "infra/cdk.out/**"
+        ],
+        "effect": "deny"
+      },
+      {
+        "capability": "fs_read",
+        "effect": "allow"
+      },
+      {
+        "capability": "web_fetch",
+        "effect": "allow"
+      },
+      {
+        "capability": "web_search",
+        "effect": "allow"
+      },
+      {
+        "capability": "mcp",
+        "match": [
+          "polly-dev/*"
+        ],
+        "effect": "allow"
+      },
+      {
+        "capability": "skill",
+        "effect": "allow"
+      }
+    ],
+    "policies": [
+      "read-only-shell"
+    ]
+  },
+  "kiroUpgrade": {
+    "revision": 3,
+    "fingerprint": "sha256:16f2cc894c921e42f5d77ffe02313170818adea3ce9f7710da582ba94b5671c2",
+    "source": "sha256:4f28a3379fce8d018c22c94af49e564d008513b043ac076ced6a03c69fcc0c42"
+  }
+}

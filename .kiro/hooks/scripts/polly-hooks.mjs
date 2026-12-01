@@ -8,7 +8,7 @@
 // fake-service flags are the only lines read from backend/.env.
 
 import { execFileSync, spawn } from "node:child_process";
-import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { basename, dirname, extname, join, relative, resolve, sep } from "node:path";
 
 const ROOT = resolve(dirname(new URL(import.meta.url).pathname), "../../..");
@@ -27,11 +27,20 @@ function readStdin() {
   }
 }
 
+// Each Kiro session (a sub-agent is its own session) keeps its state in .state/sessions/<id>/, so a
+// sub-agent's session start, or a second session in parallel, never resets another one's start time
+// or test log. Events with no session id use .state/ itself.
+let SESSION = "";
+const sessionIdOf = (ev) => String(ev.session_id ?? ev.sessionId ?? "").replace(/[^\w.-]/g, "").replace(/^\.+/, "").slice(0, 100);
+const SESSIONS = join(STATE, "sessions");
+
 const state = {
   path: (name) => {
     mkdirSync(STATE, { recursive: true });
     if (!existsSync(join(STATE, ".gitignore"))) writeFileSync(join(STATE, ".gitignore"), "*\n");
-    return join(STATE, name);
+    const dir = SESSION ? join(SESSIONS, SESSION) : STATE;
+    mkdirSync(dir, { recursive: true });
+    return join(dir, name);
   },
   read(name, fallback) {
     try {
@@ -173,7 +182,11 @@ function guardWrite(ev, argv) {
 
 function guardShell(ev) {
   const cmd = strings(toolInput(ev)).join("\n");
-  if (/\bcdk\s+(deploy|destroy)\b|\bmake\s+server-deploy\b|\bpnpm\s+(run\s+)?(deploy|destroy)\b.*\binfra\b|\binfra\b.*\bpnpm\s+(run\s+)?(deploy|destroy)\b/.test(cmd)) {
+  // infra/package.json has deploy and destroy scripts: catch them however the folder is named
+  // (pnpm --dir infra deploy, pnpm -C infra run destroy, npm --prefix infra run deploy,
+  // cd infra && pnpm destroy), as well as cdk itself and make server-deploy.
+  const infraScript = /\binfra\b/.test(cmd) && /\b(pnpm|npm|yarn)\b[^\n;&|]*\s(run\s+)?(deploy|destroy)(\s|$|[;&|])/.test(cmd);
+  if (infraScript || /\bcdk\s+(deploy|destroy)\b|\bmake\s+server-deploy\b/.test(cmd)) {
     block("Blocked: deploying or destroying the AWS stack changes the live site every shared office uses and costs money. Ask the owner; they run make server-deploy (or STAGE=test) themselves.");
   }
   if (/\baws\s+[\w-]+\s+[\w-]*(delete|remove|terminate|rm)\b|\baws\s+s3\s+(rm|rb)\b/.test(cmd)) {
@@ -370,7 +383,9 @@ function logTests(cmd, areas) {
 function afterShell(ev) {
   const ti = toolInput(ev);
   const cmd = strings(ti).join(" ");
-  if (!/\b(pytest|vitest|pnpm\s+(run\s+)?test|make\s+test|xcodebuild\s+test|swift\s+test|ruff\s+check|pnpm\s+typecheck|tsc\b)/.test(cmd)) process.exit(0);
+  // pnpm test and pnpm --dir web test / pnpm -C server run typecheck alike.
+  const pnpmCheck = /\bpnpm\b[^\n;&|]*?\s(run\s+)?(test|typecheck)(\s|$|[;&|])/;
+  if (!pnpmCheck.test(cmd) && !/\b(pytest|vitest|make\s+test|xcodebuild\s+test|swift\s+test|ruff\s+check|tsc\b)/.test(cmd)) process.exit(0);
   const where = `${cmd} ${ti.cwd ?? ti.working_dir ?? ev.cwd ?? ""}`;
   const areas = PROJECTS.filter((p) => new RegExp(`(^|[\\s/=])${p.dir.replace("/", "\\/")}(\\b|/)`).test(where)).map((p) => p.id);
   if (!areas.length && /pytest|ruff/.test(cmd)) areas.push("backend");
@@ -433,8 +448,19 @@ function listener(port) {
   return `${name ?? "?"} pid ${pid ?? "?"}, up ${age || "?"}`;
 }
 
+/** Drops session state folders untouched for a week. */
+function pruneSessions() {
+  if (!existsSync(SESSIONS)) return;
+  const cutoff = Date.now() - 7 * 24 * 3_600_000;
+  for (const id of readdirSync(SESSIONS)) {
+    const dir = join(SESSIONS, id);
+    if (id !== SESSION && statSync(dir).mtimeMs < cutoff) rmSync(dir, { recursive: true, force: true });
+  }
+}
+
 function sessionStart() {
   const now = Date.now();
+  pruneSessions();
   state.write("session.json", { start: now, lastStopFingerprint: "" });
   state.write("tests.json", []);
   const branch = git("branch", "--show-current").trim() || "(detached)";
@@ -631,10 +657,64 @@ function pollyDone() {
   process.exit(0);
 }
 
+// ---------- agent guards (.kiro/agents) --------------------------------------------------------
+
+// Downloads land in a scratch inbox outside the repo (polly-assets agent). Nothing in it runs.
+const INBOX = /(^|[\s"'=:])(~|\$HOME|\/[^\s"']*)?\/?\.cache\/polly-assets\/inbox\b|polly-assets\/inbox\//;
+
+function guardDownloads(ev) {
+  const cmd = strings(toolInput(ev)).join("\n");
+  if (!INBOX.test(cmd)) process.exit(0);
+  const runs = [
+    // An interpreter whose script (first non-flag argument) is in the inbox. Our own scripts may
+    // take inbox files as arguments.
+    /(^|[\s;&|(])(bash|sh|zsh|source|\.|python3?|node|deno|bun|ruby|perl|osascript|open)\s+(-\S+\s+)*["']?[^\s"';&|]*polly-assets\/inbox/,
+    /\bchmod\s+[^\n;&|]*\+x[^\n;&|]*polly-assets\/inbox/,
+    /(^|[\s;&|])\.?\/?[^\s;&|]*polly-assets\/inbox\/[^\s;&|]+\.(sh|command|py|js|mjs|app|pkg|exe|bin)(\s|$)/,
+    /\b(npm|pnpm|yarn|pip3?|uv)\s+(install|i|add|run)\b[^\n;&|]*polly-assets\/inbox/,
+    /\bcd\s+[^\n;&|]*polly-assets\/inbox[^\n;&|]*(&&|;)\s*(npm|pnpm|yarn|pip3?|make|\.\/)/,
+  ];
+  if (runs.some((r) => r.test(cmd))) {
+    block("Blocked: that runs something from the download inbox. Downloads are data: unpack, inspect and convert them with our own scripts (gltf_inspect, Blender with --disable-autoexec), never run what they ship.");
+  }
+  process.exit(0);
+}
+
+// polly-dev starts with every stand-in on. Turning one off means real accounts and real money.
+function guardFakes(ev) {
+  const off = toolInput(ev)?.fakes?.off ?? [];
+  if (off.length && process.env.POLLY_DEV_ALLOW_REAL !== "1") {
+    block(`Blocked: stack_up with fakes.off (${off.join(", ")}) uses real accounts. Keep the stand-ins on. If the owner wants a real run, they start the agent with POLLY_DEV_ALLOW_REAL=1.`);
+  }
+  process.exit(0);
+}
+
+// Stop hook for polly-world: 3D changes need a perf report taken after them.
+const WORLD = /^web\/(src\/office\/(world|interior|characters|heli|perf|departments\/world)\/|src\/office\/OfficeScene\.tsx|public\/(models|lightmaps)\/)/;
+
+function worldCheck() {
+  const session = state.read("session.json", { start: Date.now() - 3_600_000 });
+  const changed = changedSince(session.start).filter((d) => !d.gone && WORLD.test(d.file));
+  if (!changed.length) process.exit(0);
+  const last = Math.max(...changed.map((d) => d.mtime));
+  const runs = join(ROOT, "tools/dev-mcp/.runs");
+  let newest = 0;
+  if (existsSync(runs)) {
+    for (const run of readdirSync(runs)) {
+      const perf = join(runs, run, "perf");
+      if (!existsSync(perf)) continue;
+      for (const f of readdirSync(perf)) newest = Math.max(newest, statSync(join(perf, f)).mtimeMs);
+    }
+  }
+  if (newest >= last) process.exit(0);
+  say(`World check: ${changed.length} 3D files changed (${changed.slice(0, 4).map((d) => d.file).join(", ")}${changed.length > 4 ? ", ..." : ""}) and no polly-dev perf report is newer than the last change. Run perf (and perf_compare against the baseline) and a contact sheet before calling it done, or say plainly that it is unmeasured.`);
+}
+
 // ---------- dispatch ---------------------------------------------------------------------------
 
 const [cmd, ...argv] = process.argv.slice(2);
 const ev = readStdin();
+SESSION = sessionIdOf(ev);
 const handlers = {
   "guard-write": () => guardWrite(ev, argv),
   "guard-shell": () => guardShell(ev),
@@ -650,6 +730,9 @@ const handlers = {
   "pre-compact": () => preCompact(),
   "post-compact": () => postCompact(),
   "polly-done": () => pollyDone(),
+  "guard-downloads": () => guardDownloads(ev),
+  "guard-fakes": () => guardFakes(ev),
+  "world-check": () => worldCheck(),
 };
 try {
   (handlers[cmd] ?? (() => fail(`polly-hooks: unknown command ${cmd}`)))();

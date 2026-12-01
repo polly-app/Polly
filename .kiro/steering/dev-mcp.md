@@ -207,6 +207,8 @@ Why: the practice fake alone only lists the practice harness. The office, the Ch
 
 Turn one off only by name in `fakes.off` (env name or alias: `practice`, `voice`, `sandbox`, `apps`, `images`, `companion`). The result lists the real services now in use. Only do it when the owner asks.
 
+The custom agents in `.kiro/agents/` start polly-dev with `POLLY_DEV_FAKES_ONLY=1`. That polly-dev refuses any `fakes.off`, from `stack_up` or a scenario's `stack`, unless the owner started the agent with `POLLY_DEV_ALLOW_REAL=1` (`realRunRefusal` in `src/stack/fakes.ts`). The polly-dev from `.kiro/settings/mcp.json` has no such lock.
+
 ## Check loops
 
 ### 3D look

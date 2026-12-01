@@ -1,0 +1,283 @@
+{
+  "name": "polly-companion",
+  "description": "Owns Polly in the notch: the Swift companion, the overlay web app, the harness brain that looks, guides and teaches, lessons, voice mode and hand-off to the office. Tests on stand-ins and the notch debug hook; asks before anything touches the user's Mac.",
+  "prompt": "file://./prompts/polly-companion.md",
+  "welcomeMessage": "What should the companion do differently? Say whether it is the notch, voice, guides, lessons or hand-off.",
+  "tools": [
+    "@polly-dev",
+    "code",
+    "glob",
+    "grep",
+    "introspect",
+    "read",
+    "shell",
+    "subagent/polly-harness",
+    "use_subagent",
+    "web",
+    "web_fetch",
+    "web_search",
+    "write"
+  ],
+  "allowedTools": [
+    "fs_read",
+    "grep",
+    "glob",
+    "code",
+    "introspect",
+    "web_search",
+    "web_fetch",
+    "@polly-dev"
+  ],
+  "toolsSettings": {
+    "execute_bash": {
+      "allowedCommands": [
+        "make build",
+        "make project",
+        "xcodebuild .*",
+        "uv run --directory backend .*",
+        "pnpm --dir web .*",
+        "osascript -e 'quit app \"Polly\"'"
+      ],
+      "deniedCommands": [
+        "git push.*",
+        "git reset --hard.*",
+        "git clean.*",
+        "sudo .*",
+        "rm -rf /.*",
+        "rm -rf ~.*",
+        "make server-deploy.*",
+        ".*cdk deploy.*",
+        ".*cdk destroy.*",
+        "pkill.*Polly.*",
+        "killall.*Polly.*",
+        "pnpm --dir infra deploy.*",
+        "pnpm --dir infra destroy.*",
+        "pnpm --dir infra run deploy.*",
+        "pnpm --dir infra run destroy.*",
+        "pnpm -C infra deploy.*",
+        "pnpm -C infra destroy.*",
+        "pnpm -C infra run deploy.*",
+        "pnpm -C infra run destroy.*",
+        "npm --prefix infra run deploy.*",
+        "npm --prefix infra run destroy.*"
+      ],
+      "autoAllowReadonly": true
+    },
+    "fs_write": {
+      "allowedPaths": [
+        "apps/macos/**",
+        "web/src/overlay/**",
+        "web/src/shared/**",
+        "backend/src/polly_backend/companion/**",
+        "backend/tests/**"
+      ],
+      "deniedPaths": [
+        ".env",
+        "**/.env",
+        "**/.dev.vars",
+        "web/dist/**",
+        "**/models-opt/**",
+        "infra/cdk.out/**"
+      ]
+    },
+    "subagent": {
+      "availableAgents": [
+        "polly-harness"
+      ],
+      "trustedAgents": [
+        "polly-harness"
+      ]
+    }
+  },
+  "mcpServers": {
+    "polly-dev": {
+      "command": "pnpm",
+      "args": [
+        "--dir",
+        "tools/dev-mcp",
+        "start"
+      ],
+      "env": {
+        "POLLY_REPO_ROOT": ".",
+        "POLLY_DEV_FAKES_ONLY": "1"
+      },
+      "timeout": 120000
+    }
+  },
+  "includeMcpJson": false,
+  "resources": [
+    "file://.kiro/steering/product.md",
+    "file://.kiro/steering/tech.md",
+    "file://.kiro/steering/structure.md",
+    "file://.kiro/steering/companion.md",
+    "file://.kiro/steering/mac-app.md",
+    "file://.kiro/steering/agent-voice-and-calls.md",
+    "file://.kiro/steering/backend.md",
+    "file://.kiro/steering/design.md",
+    "file://.kiro/steering/dev-mcp.md"
+  ],
+  "hooks": [
+    {
+      "name": "agentSpawn-0",
+      "trigger": "agentSpawn",
+      "action": {
+        "type": "command",
+        "command": "node .kiro/hooks/scripts/polly-hooks.mjs session-start"
+      },
+      "timeout": 15
+    },
+    {
+      "name": "preToolUse-0",
+      "trigger": "preToolUse",
+      "matcher": "execute_bash",
+      "action": {
+        "type": "command",
+        "command": "node .kiro/hooks/scripts/polly-hooks.mjs guard-shell"
+      },
+      "timeout": 10
+    },
+    {
+      "name": "preToolUse-1",
+      "trigger": "preToolUse",
+      "matcher": "write",
+      "action": {
+        "type": "command",
+        "command": "node .kiro/hooks/scripts/polly-hooks.mjs guard-write"
+      },
+      "timeout": 10
+    },
+    {
+      "name": "preToolUse-2",
+      "trigger": "preToolUse",
+      "matcher": "@polly-dev/stack_up",
+      "action": {
+        "type": "command",
+        "command": "node .kiro/hooks/scripts/polly-hooks.mjs guard-fakes"
+      },
+      "timeout": 10
+    },
+    {
+      "name": "postToolUse-0",
+      "trigger": "postToolUse",
+      "matcher": "execute_bash",
+      "action": {
+        "type": "command",
+        "command": "node .kiro/hooks/scripts/polly-hooks.mjs after-shell"
+      },
+      "timeout": 10
+    },
+    {
+      "name": "stop-0",
+      "trigger": "stop",
+      "action": {
+        "type": "command",
+        "command": "node .kiro/hooks/scripts/polly-hooks.mjs finish-check"
+      },
+      "timeout": 120
+    }
+  ],
+  "permissions": {
+    "rules": [
+      {
+        "capability": "shell",
+        "match": [
+          "make build",
+          "make project",
+          "xcodebuild *",
+          "uv run --directory backend *",
+          "pnpm --dir web *",
+          "osascript -e 'quit app \"Polly\"'"
+        ],
+        "effect": "allow"
+      },
+      {
+        "capability": "shell",
+        "match": [
+          "git push*",
+          "git reset --hard*",
+          "git clean*",
+          "sudo *",
+          "rm -rf /*",
+          "rm -rf ~*",
+          "make server-deploy*",
+          "*cdk deploy*",
+          "*cdk destroy*",
+          "pkill*Polly*",
+          "killall*Polly*",
+          "pnpm --dir infra deploy*",
+          "pnpm --dir infra destroy*",
+          "pnpm --dir infra run deploy*",
+          "pnpm --dir infra run destroy*",
+          "pnpm -C infra deploy*",
+          "pnpm -C infra destroy*",
+          "pnpm -C infra run deploy*",
+          "pnpm -C infra run destroy*",
+          "npm --prefix infra run deploy*",
+          "npm --prefix infra run destroy*"
+        ],
+        "effect": "deny"
+      },
+      {
+        "capability": "fs_write",
+        "match": [
+          "apps/macos/**",
+          "web/src/overlay/**",
+          "web/src/shared/**",
+          "backend/src/polly_backend/companion/**",
+          "backend/tests/**"
+        ],
+        "effect": "allow"
+      },
+      {
+        "capability": "fs_write",
+        "match": [
+          ".env",
+          "**/.env",
+          "**/.dev.vars",
+          "web/dist/**",
+          "**/models-opt/**",
+          "infra/cdk.out/**"
+        ],
+        "effect": "deny"
+      },
+      {
+        "capability": "subagent",
+        "match": [
+          "polly-harness"
+        ],
+        "effect": "allow"
+      },
+      {
+        "capability": "fs_read",
+        "effect": "allow"
+      },
+      {
+        "capability": "web_fetch",
+        "effect": "allow"
+      },
+      {
+        "capability": "web_search",
+        "effect": "allow"
+      },
+      {
+        "capability": "mcp",
+        "match": [
+          "polly-dev/*"
+        ],
+        "effect": "allow"
+      },
+      {
+        "capability": "skill",
+        "effect": "allow"
+      }
+    ],
+    "policies": [
+      "read-only-shell"
+    ]
+  },
+  "kiroUpgrade": {
+    "revision": 3,
+    "fingerprint": "sha256:d0bf846fa691b89c39ab90e214f2fb6359e261e9db106c44839532c8a9c99146",
+    "source": "sha256:49a9f936ddc9a39b1120d3710f8057cb22792869ea394f1dce476243cda8b283"
+  }
+}

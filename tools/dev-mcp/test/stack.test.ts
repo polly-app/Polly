@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { backendEnv, parseReadyLine } from "../src/stack/backend.ts";
-import { FAKE_NAMES, fakesEnv, planFakes, resolveFakeName } from "../src/stack/fakes.ts";
+import { FAKE_NAMES, fakesEnv, planFakes, realRunRefusal, resolveFakeName } from "../src/stack/fakes.ts";
 import { looksLikePollyServer } from "../src/stack/server.ts";
 import { groupAlive, spawnGroup, stopChild } from "../src/stack/spawn.ts";
 import { looksLikePollyWeb } from "../src/stack/web.ts";
@@ -40,6 +40,18 @@ describe("fakes", () => {
     expect(env.POLLY_VOICE_FAKE).toBeUndefined();
     expect(env.POLLY_APPS_FAKE).toBe("1");
     expect(env.PATH).toBe("/bin");
+  });
+
+  it("stay on under POLLY_DEV_FAKES_ONLY unless the owner set POLLY_DEV_ALLOW_REAL", () => {
+    const off = planFakes(["practice", "voice"]).off;
+    expect(realRunRefusal(off, { POLLY_DEV_FAKES_ONLY: "1" })).toMatch(/practice, voice.*POLLY_DEV_ALLOW_REAL=1/s);
+    expect(realRunRefusal(off, { POLLY_DEV_FAKES_ONLY: "1", POLLY_DEV_ALLOW_REAL: "1" })).toBeNull();
+    // An empty ${POLLY_DEV_ALLOW_REAL} expansion is not a go-ahead.
+    expect(realRunRefusal(off, { POLLY_DEV_FAKES_ONLY: "1", POLLY_DEV_ALLOW_REAL: "" })).not.toBeNull();
+    // Without the lock (the default polly-dev from .kiro/settings/mcp.json) nothing changes.
+    expect(realRunRefusal(off, {})).toBeNull();
+    // All fakes on is always fine.
+    expect(realRunRefusal([], { POLLY_DEV_FAKES_ONLY: "1" })).toBeNull();
   });
 
   it("reject an unknown name in words", () => {

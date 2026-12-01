@@ -1,0 +1,316 @@
+{
+  "name": "polly-world",
+  "description": "Builds and tunes Polly's 3D world (island, HQ floors, studios, Game Room, characters) in React Three Fiber, and keeps look and frame rate both at the bar: measures before and after every change, judges contact sheets, fixes whoever draws the most.",
+  "prompt": "file://./prompts/polly-world.md",
+  "welcomeMessage": "What should change in the world? Name the place (a floor, the plaza, the Game Room) and what feels wrong or missing.",
+  "tools": [
+    "@polly-dev",
+    "@web3d",
+    "code",
+    "glob",
+    "grep",
+    "introspect",
+    "read",
+    "shell",
+    "subagent/polly-assets",
+    "use_subagent",
+    "web",
+    "web_fetch",
+    "web_search",
+    "write"
+  ],
+  "allowedTools": [
+    "fs_read",
+    "grep",
+    "glob",
+    "code",
+    "introspect",
+    "web_search",
+    "web_fetch",
+    "@polly-dev",
+    "@web3d/gltf_inspect",
+    "@web3d/toolchain_check",
+    "@web3d/licence_list",
+    "@web3d/page_open",
+    "@web3d/page_close",
+    "@web3d/page_info",
+    "@web3d/page_screenshot",
+    "@web3d/page_contact_sheet",
+    "@web3d/page_perf",
+    "@web3d/page_perf_top",
+    "@web3d/perf_compare",
+    "@web3d/page_find",
+    "@web3d/screenshot_diff"
+  ],
+  "toolsSettings": {
+    "execute_bash": {
+      "allowedCommands": [
+        "pnpm --dir web .*",
+        "pnpm --dir tools/dev-mcp .*"
+      ],
+      "deniedCommands": [
+        "git push.*",
+        "git reset --hard.*",
+        "git clean.*",
+        "sudo .*",
+        "rm -rf /.*",
+        "rm -rf ~.*",
+        "make server-deploy.*",
+        ".*cdk deploy.*",
+        ".*cdk destroy.*",
+        "pkill.*Polly.*",
+        "killall.*Polly.*",
+        "pnpm --dir infra deploy.*",
+        "pnpm --dir infra destroy.*",
+        "pnpm --dir infra run deploy.*",
+        "pnpm --dir infra run destroy.*",
+        "pnpm -C infra deploy.*",
+        "pnpm -C infra destroy.*",
+        "pnpm -C infra run deploy.*",
+        "pnpm -C infra run destroy.*",
+        "npm --prefix infra run deploy.*",
+        "npm --prefix infra run destroy.*"
+      ],
+      "autoAllowReadonly": true
+    },
+    "fs_write": {
+      "allowedPaths": [
+        "web/src/office/**",
+        "web/public/**",
+        "web/scripts/**",
+        "tools/dev-mcp/baselines/**"
+      ],
+      "deniedPaths": [
+        ".env",
+        "**/.env",
+        "**/.dev.vars",
+        "web/dist/**",
+        "**/models-opt/**",
+        "infra/cdk.out/**"
+      ]
+    },
+    "subagent": {
+      "availableAgents": [
+        "polly-assets"
+      ],
+      "trustedAgents": [
+        "polly-assets"
+      ]
+    }
+  },
+  "mcpServers": {
+    "polly-dev": {
+      "command": "pnpm",
+      "args": [
+        "--dir",
+        "tools/dev-mcp",
+        "start"
+      ],
+      "env": {
+        "POLLY_REPO_ROOT": ".",
+        "POLLY_DEV_FAKES_ONLY": "1"
+      },
+      "timeout": 120000
+    },
+    "web3d": {
+      "command": "bash",
+      "args": [
+        "powers/web3d-world-kit/mcp/start.sh"
+      ],
+      "timeout": 120000
+    }
+  },
+  "includeMcpJson": false,
+  "resources": [
+    "file://.kiro/steering/product.md",
+    "file://.kiro/steering/tech.md",
+    "file://.kiro/steering/structure.md",
+    "file://.kiro/steering/3d-art-direction.md",
+    "file://.kiro/steering/3d-performance.md",
+    "file://.kiro/steering/3d-lighting-materials.md",
+    "file://.kiro/steering/3d-verification.md",
+    "file://.kiro/steering/dev-mcp.md",
+    "skill://powers/web3d-world-kit/skills/**/SKILL.md"
+  ],
+  "hooks": [
+    {
+      "name": "agentSpawn-0",
+      "trigger": "agentSpawn",
+      "action": {
+        "type": "command",
+        "command": "node .kiro/hooks/scripts/polly-hooks.mjs session-start"
+      },
+      "timeout": 15
+    },
+    {
+      "name": "preToolUse-0",
+      "trigger": "preToolUse",
+      "matcher": "execute_bash",
+      "action": {
+        "type": "command",
+        "command": "node .kiro/hooks/scripts/polly-hooks.mjs guard-shell"
+      },
+      "timeout": 10
+    },
+    {
+      "name": "preToolUse-1",
+      "trigger": "preToolUse",
+      "matcher": "write",
+      "action": {
+        "type": "command",
+        "command": "node .kiro/hooks/scripts/polly-hooks.mjs guard-write"
+      },
+      "timeout": 10
+    },
+    {
+      "name": "preToolUse-2",
+      "trigger": "preToolUse",
+      "matcher": "@polly-dev/stack_up",
+      "action": {
+        "type": "command",
+        "command": "node .kiro/hooks/scripts/polly-hooks.mjs guard-fakes"
+      },
+      "timeout": 10
+    },
+    {
+      "name": "postToolUse-0",
+      "trigger": "postToolUse",
+      "matcher": "execute_bash",
+      "action": {
+        "type": "command",
+        "command": "node .kiro/hooks/scripts/polly-hooks.mjs after-shell"
+      },
+      "timeout": 10
+    },
+    {
+      "name": "stop-0",
+      "trigger": "stop",
+      "action": {
+        "type": "command",
+        "command": "node .kiro/hooks/scripts/polly-hooks.mjs world-check"
+      },
+      "timeout": 15
+    },
+    {
+      "name": "stop-1",
+      "trigger": "stop",
+      "action": {
+        "type": "command",
+        "command": "node .kiro/hooks/scripts/polly-hooks.mjs finish-check"
+      },
+      "timeout": 120
+    }
+  ],
+  "permissions": {
+    "rules": [
+      {
+        "capability": "shell",
+        "match": [
+          "pnpm --dir web *",
+          "pnpm --dir tools/dev-mcp *"
+        ],
+        "effect": "allow"
+      },
+      {
+        "capability": "shell",
+        "match": [
+          "git push*",
+          "git reset --hard*",
+          "git clean*",
+          "sudo *",
+          "rm -rf /*",
+          "rm -rf ~*",
+          "make server-deploy*",
+          "*cdk deploy*",
+          "*cdk destroy*",
+          "pkill*Polly*",
+          "killall*Polly*",
+          "pnpm --dir infra deploy*",
+          "pnpm --dir infra destroy*",
+          "pnpm --dir infra run deploy*",
+          "pnpm --dir infra run destroy*",
+          "pnpm -C infra deploy*",
+          "pnpm -C infra destroy*",
+          "pnpm -C infra run deploy*",
+          "pnpm -C infra run destroy*",
+          "npm --prefix infra run deploy*",
+          "npm --prefix infra run destroy*"
+        ],
+        "effect": "deny"
+      },
+      {
+        "capability": "fs_write",
+        "match": [
+          "web/src/office/**",
+          "web/public/**",
+          "web/scripts/**",
+          "tools/dev-mcp/baselines/**"
+        ],
+        "effect": "allow"
+      },
+      {
+        "capability": "fs_write",
+        "match": [
+          ".env",
+          "**/.env",
+          "**/.dev.vars",
+          "web/dist/**",
+          "**/models-opt/**",
+          "infra/cdk.out/**"
+        ],
+        "effect": "deny"
+      },
+      {
+        "capability": "subagent",
+        "match": [
+          "polly-assets"
+        ],
+        "effect": "allow"
+      },
+      {
+        "capability": "fs_read",
+        "effect": "allow"
+      },
+      {
+        "capability": "web_fetch",
+        "effect": "allow"
+      },
+      {
+        "capability": "web_search",
+        "effect": "allow"
+      },
+      {
+        "capability": "mcp",
+        "match": [
+          "polly-dev/*",
+          "web3d/gltf_inspect",
+          "web3d/licence_list",
+          "web3d/page_close",
+          "web3d/page_contact_sheet",
+          "web3d/page_find",
+          "web3d/page_info",
+          "web3d/page_open",
+          "web3d/page_perf",
+          "web3d/page_perf_top",
+          "web3d/page_screenshot",
+          "web3d/perf_compare",
+          "web3d/screenshot_diff",
+          "web3d/toolchain_check"
+        ],
+        "effect": "allow"
+      },
+      {
+        "capability": "skill",
+        "effect": "allow"
+      }
+    ],
+    "policies": [
+      "read-only-shell"
+    ]
+  },
+  "kiroUpgrade": {
+    "revision": 3,
+    "fingerprint": "sha256:8903e6be320fd49b2abb8aa78e089e4d694da9d374d8ee62261d7a99fdba987b",
+    "source": "sha256:8613b4231a985409ffbf3914143602ced776e874cc06e9f391ed6dd15c27fc4a"
+  }
+}

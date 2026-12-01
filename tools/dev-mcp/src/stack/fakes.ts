@@ -37,6 +37,17 @@ export function planFakes(off: string[] = []): FakesPlan {
   return { on: FAKE_NAMES.filter((f) => !offSet.has(f)), off: offList, realServices: offList.map((f) => FAKES[f].real) };
 }
 
+/**
+ * Why turning these fakes off is refused, or null when it is allowed. A polly-dev started with
+ * `POLLY_DEV_FAKES_ONLY=1` (the custom agents in `.kiro/agents/` start it that way) keeps every
+ * fake on unless the owner also set `POLLY_DEV_ALLOW_REAL=1`. Every stack start goes through this,
+ * stack_up and scenario_run alike. The agent cannot change either value: they come from its config.
+ */
+export function realRunRefusal(off: FakeName[], env: NodeJS.ProcessEnv): string | null {
+  if (!off.length || env.POLLY_DEV_FAKES_ONLY !== "1" || env.POLLY_DEV_ALLOW_REAL === "1") return null;
+  return `Turning off ${off.map((f) => FAKES[f].alias).join(", ")} would use real accounts (${off.map((f) => FAKES[f].real).join("; ")}). This polly-dev keeps every fake on. If the owner wants a real run, they start the agent with POLLY_DEV_ALLOW_REAL=1.`;
+}
+
 /** `base` with each fake on set to `1` and each fake off removed (so an inherited `=1` cannot keep it on). */
 export function fakesEnv(plan: FakesPlan, base: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
   const env = { ...base };
