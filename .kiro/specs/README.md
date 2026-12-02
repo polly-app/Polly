@@ -95,6 +95,14 @@ Progress (2026-11-24): M1 to M13 and the docs part of M14 are built and ticked i
 
 Each shared file of notch-companion has one owning milestone, named in the spec's tasks.md. Milestones with no "Needs" link between them can run in parallel.
 
+## Private Intelligence
+
+| Spec | What | Builds on |
+| --- | --- | --- |
+| private-intelligence | a local, private mode of the companion: two downloaded models on MLX, a nightly encrypted memory from chosen sources, Ask at the notch, Fill with triple Control, suggestions on the local model, no network while on | notch-companion |
+
+Run task 1 first. Then 2 and 3 in parallel, then 4, then 5 and 6 in parallel, then 7.
+
 ## Voice mode (plan: `docs/plans/voice-mode.md`)
 
 | Spec | What | Builds on |

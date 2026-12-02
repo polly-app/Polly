@@ -515,6 +515,12 @@ class Suggestions:
     def _source(self) -> Source | None:
         if self.source is not None:
             return self.source
+        from . import local
+
+        if local.is_on():
+            from .local.suggest import local_source
+
+            return local_source
         if getattr(self.svc, "fake", False):
             return fake_source
         from . import brain

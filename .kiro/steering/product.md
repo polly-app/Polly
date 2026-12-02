@@ -26,6 +26,7 @@ Polly is a macOS app. It shows a 3D island with an HQ tower where the user's own
 | Connected apps | 50 Composio apps; agents ask, the user grants, one Access screen revokes | `#backend` |
 | Voice and phone calls | Live voice calls with any agent (Gemini Live); agents phone businesses through the user's ElevenLabs + Twilio, one approval per call | `#agent-voice-and-calls` |
 | Companion | Polly in the notch: hold Control + Fn and talk; a hidden brain on the user's harness looks, guides, teaches with lessons, uses the Mac with approvals, hands work to the office | `#companion` |
+| Private Intelligence | A mode of the companion that runs only on the Mac: local models, a memory built each night from the sources the user allows, Ask by typing at the notch, Fill any text field with three Control taps | `#companion` |
 | Multiplayer | Shared offices by invite link on serverless AWS: walk, ride, play, meet together | `#multiplayer-aws` |
 | Office voice | LiveKit proximity voice, cameras, screen share | `#livekit-voice` |
 | Meetings | HQ level 28: a meeting hall, four screens, an agent at the table that answers by text or voice, puts up boards and writes the notes | `#meetings` |

@@ -43,7 +43,7 @@ inclusion: always
 4. **The app stays unsandboxed** (`ENABLE_USER_SCRIPT_SANDBOXING: NO` is needed for the web copy script).
 5. **Never commit** `web/dist`, `apps/macos/build`, `.env`, `server/.dev.vars`, `infra/cdk.out`, `infra/.build`, or any key. Keys live in the Keychain, the user-only `settings.json`, or Parameter Store.
 6. **The server stays serverless and pay per use.** No always-on servers, no timers or polling while a room is idle, every resource goes with `cdk destroy`.
-7. **Untrusted content stays boxed.** Agent-written HTML (spaces, boards, lessons) runs only in a sandboxed frame with no network (`#spaces`). Screen text the companion reads is untrusted and never written to disk (`#companion`).
+7. **Untrusted content stays boxed.** Agent-written HTML (spaces, boards, lessons) runs only in a sandboxed frame with no network (`#spaces`). Screen text the companion reads is untrusted and never written to disk (`#companion`); Private Intelligence's memory is the one encrypted exception, from the sources the user turns on.
 8. **Tool servers take ids from their environment, never from arguments.** An agent cannot act as another agent, team or meeting.
 9. **Tests never need a real key, socket or network.** Every outside service has a `POLLY_*_FAKE` stand-in (`#testing`).
 10. **Privacy-sensitive features have their own rules.** Read `#companion` before touching the notch companion and `#meetings` before touching the meeting agent or captions.

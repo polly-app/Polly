@@ -61,6 +61,13 @@ final class CompanionController {
             bridge.denyApps = { [weak self] in self?.settings.wire.denyApps ?? [] }
             bridge.computerUse = { [weak self] in self?.settings.wire.computerUse ?? false }
         }
+        for case let local as LocalFeature in features {
+            local.privateMode = { [weak self] in self?.settings.wire.privateMode ?? false }
+            local.onModeChange = { [weak self] on in
+                guard let self else { return }
+                for case let hotkey as HotkeyFeature in self.features { hotkey.setPrivateMode(on) }
+            }
+        }
         applyHotkey(settings.hotkeyConfig)
         #if DEBUG
         startDebugHook()
@@ -69,7 +76,14 @@ final class CompanionController {
 
     /// M4: the hands-free choice and the second hotkey, from the settings.
     func applyHotkey(_ config: HotkeyConfig) {
+        var config = config
+        for case let local as LocalFeature in features { config.privateMode = local.isOn }
         for case let feature as HotkeyFeature in features { feature.apply(config: config) }
+    }
+
+    /// Settings › Private Intelligence changed (the tablet says so): read the mode again now.
+    func localChanged() {
+        for case let local as LocalFeature in features { Task { await local.refreshStatus() } }
     }
 
     /// "Let Polly use my Mac" turns on only here (review-3, finding 18): the user confirms in a
@@ -99,6 +113,7 @@ final class CompanionController {
         stopDebugHook()
         #endif
         features.forEach { $0.stop() }
+        streamPointer(false)
         observers.forEach { NotificationCenter.default.removeObserver($0); NSWorkspace.shared.notificationCenter.removeObserver($0) }
         observers = []
         watchEsc(false)
@@ -141,6 +156,9 @@ final class CompanionController {
             if let id = message.body["teamId"] as? String, Self.isId(id) { chat["teamId"] = id }
             if message.body["chief"] as? Bool == true { chat["chief"] = true }
             if !chat.isEmpty { openOffice?(chat) }
+        case "companion.takeover":
+            // Polly has the Mac's hands: the page draws its frame and cursor, so it needs the pointer.
+            streamPointer(message.body["on"] as? Bool ?? false)
         case "companion.setOpen":
             open = message.body["open"] as? Bool ?? false
             layout()
@@ -166,7 +184,56 @@ final class CompanionController {
         CompanionContext(send: { [weak self] in
             if let webView = self?.webView { WebSurfaces.send($0, to: webView) }
         }, backend: backend, displayFrame: { [weak self] in self?.screen?.frame },
-        catchMouse: { [weak self] on in self?.panel?.catchAll = on })
+        catchMouse: { [weak self] on in self?.panel?.catchAll = on },
+        takeKeys: { [weak self] on in self?.takeKeys(on) })
+    }
+
+    /// The ask box: the overlay takes the keyboard while it is open. The app that was in front is
+    /// remembered and gets its focus back when the box closes.
+    @ObservationIgnored private var keysFrom: NSRunningApplication?
+
+    private func takeKeys(_ on: Bool) {
+        guard let panel else { return }
+        if on {
+            keysFrom = WorkApp.current
+            panel.allowsKey = true
+            panel.makeKeyAndOrderFront(nil)
+            if let webView { panel.makeFirstResponder(webView) }
+        } else {
+            panel.allowsKey = false
+            panel.resignKey()
+            keysFrom?.activate()
+            keysFrom = nil
+        }
+    }
+
+    // MARK: - The pointer, while Polly has the Mac's hands
+
+    @ObservationIgnored private var pointerTimer: Timer?
+    @ObservationIgnored private var lastPointer: CGPoint?
+
+    /// While a takeover shows, the pointer's position goes to the page 60 times a second (only when
+    /// it moved), in page points, so Polly's cursor rides on it.
+    private func streamPointer(_ on: Bool) {
+        pointerTimer?.invalidate()
+        pointerTimer = nil
+        lastPointer = nil
+        guard on else { return }
+        let timer = Timer(timeInterval: 1.0 / 60.0, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated { self?.sendPointer() }
+        }
+        RunLoop.main.add(timer, forMode: .common)
+        pointerTimer = timer
+        sendPointer()
+    }
+
+    private func sendPointer() {
+        guard let webView, let screen else { return }
+        let m = NSEvent.mouseLocation
+        let p = CGPoint(x: m.x - screen.frame.minX, y: screen.frame.maxY - m.y)
+        if let last = lastPointer, abs(last.x - p.x) < 0.5, abs(last.y - p.y) < 0.5 { return }
+        lastPointer = p
+        WebSurfaces.send(["type": "companion.pointer", "x": p.x, "y": p.y], to: webView)
     }
 
     // MARK: - Esc twice: stop everything

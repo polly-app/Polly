@@ -1,0 +1,1235 @@
+/* Settings › Private Intelligence (LocalGroup.tsx). Light theme (--pf-*) throughout, the memory graph
+   on paper (memoryGraph.css) with light glass controls over it. Real app icons, the
+   Gemini mark on models, Polly's dither on the progress ring. No status dots: state is words. */
+
+.pi {
+  --pi-ink: var(--pf-ink);
+  display: grid;
+  gap: 14px;
+}
+.pi-card {
+  display: grid;
+  gap: 14px;
+  padding: 18px;
+  border-radius: 18px;
+  background: var(--pf-card);
+  box-shadow: var(--pf-card-shadow);
+}
+.pi-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.pi-card-head h4 {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+}
+.pi-quiet p {
+  margin: 0;
+  color: var(--pf-muted);
+  font-size: 13px;
+}
+.pi-fine {
+  margin: 0;
+  color: var(--pf-muted);
+  font-size: 12px;
+  line-height: 1.45;
+}
+.pi-warn {
+  margin: 0;
+  color: color-mix(in srgb, var(--pf-warn) 80%, var(--pf-ink));
+  font-size: 12.5px;
+  font-weight: 600;
+}
+.pi-note {
+  min-height: 16px;
+  margin: 0;
+  color: var(--pf-muted);
+  font-size: 12px;
+}
+.pi-appicon,
+.pi-gemini {
+  display: block;
+  flex: none;
+  user-select: none;
+}
+.pi-appicon {
+  filter: drop-shadow(0 2px 3px rgb(16 14 30 / 0.12));
+}
+
+/* --- Buttons ------------------------------------------------------------------------------- */
+.pi-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 34px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--pf-card);
+  box-shadow: var(--pf-btn-shadow);
+  color: var(--pf-ink);
+  font: 600 13px/1 var(--pf-font);
+  cursor: pointer;
+  transition: transform 0.12s var(--pf-ease), background 0.15s var(--pf-ease), opacity 0.15s;
+}
+.pi-btn:hover:not(:disabled) {
+  background: var(--pf-card-2);
+}
+.pi-btn:active:not(:disabled) {
+  transform: scale(0.97);
+}
+.pi-btn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.pi-btn.is-primary {
+  background: var(--pf-ink);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.14), 0 6px 14px -8px rgb(16 14 30 / 0.6);
+  color: #fff;
+}
+.pi-btn.is-primary:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--pf-ink) 86%, var(--pf-accent));
+}
+.pi-btn.is-big {
+  height: 42px;
+  padding: 0 22px;
+  border-radius: 12px;
+  font-size: 14px;
+}
+.pi-btn.is-small {
+  height: 28px;
+  padding: 0 10px;
+  border-radius: 8px;
+  font-size: 12px;
+}
+.pi-btn.is-danger {
+  color: #c2410c;
+}
+.pi-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.pi-actions.is-center {
+  justify-content: center;
+}
+
+/* --- Problem line (only when something is wrong) ----------------------------------------------- */
+.pi-problem {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 10px 10px 14px;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--pf-warn) 9%, var(--pf-card));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--pf-warn) 30%, transparent);
+  color: color-mix(in srgb, var(--pf-warn) 70%, var(--pf-ink));
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+/* --- The picture at the top ----------------------------------------------------------------------- */
+.pi-flow {
+  position: relative;
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 14px;
+  padding: 18px 20px;
+  overflow: hidden;
+  border-radius: 18px;
+  background:
+    radial-gradient(90% 140% at 100% 0%, color-mix(in srgb, var(--pf-accent) 12%, transparent) 0%, transparent 60%),
+    radial-gradient(60% 120% at 0% 100%, rgb(124 199 255 / 0.12) 0%, transparent 60%),
+    var(--pf-card);
+  box-shadow: var(--pf-card-shadow);
+}
+.pi-flow-apps {
+  display: grid;
+  grid-template-columns: repeat(4, 34px);
+  gap: 8px;
+}
+.pi-flow-app {
+  animation: pi-pop 0.5s cubic-bezier(0.3, 1.4, 0.5, 1) both;
+}
+@keyframes pi-pop {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.85);
+  }
+}
+.pi-flow-wire {
+  position: relative;
+  height: 2px;
+  min-width: 40px;
+  border-radius: 2px;
+  background: repeating-linear-gradient(90deg, color-mix(in srgb, var(--pf-ink) 22%, transparent) 0 3px, transparent 3px 7px);
+}
+.pi-flow-wire i {
+  position: absolute;
+  top: -2px;
+  left: 0;
+  width: 26px;
+  height: 6px;
+  border-radius: 6px;
+  background: linear-gradient(90deg, transparent, #a78bfa, #ec4899, transparent);
+  filter: blur(0.5px);
+  animation: pi-wire 2.4s cubic-bezier(0.45, 0, 0.55, 1) infinite;
+}
+@keyframes pi-wire {
+  from {
+    left: -10%;
+    opacity: 0;
+  }
+  15%,
+  85% {
+    opacity: 1;
+  }
+  to {
+    left: 100%;
+    opacity: 0;
+  }
+}
+.pi-flow-mac {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px 10px 10px;
+  border-radius: 14px;
+  background: var(--pf-card);
+  box-shadow: var(--pf-card-shadow);
+}
+.pi-flow-mac > span {
+  display: grid;
+  gap: 2px;
+}
+.pi-flow-mac b {
+  font-size: 13px;
+}
+.pi-flow-mac small {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--pf-muted);
+  font-size: 11.5px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .pi-flow-wire i,
+  .pi-flow-app {
+    animation: none;
+  }
+}
+
+/* --- Setup ------------------------------------------------------------------------------------------- */
+.pi-setup {
+  gap: 0;
+  padding: 0;
+  overflow: hidden;
+}
+.pi-stepper {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  margin: 0;
+  padding: 6px;
+  list-style: none;
+  background: var(--pf-card-2);
+  box-shadow: inset 0 -1px 0 var(--pf-line);
+}
+.pi-stepper button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  height: 38px;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  color: var(--pf-muted);
+  font: 600 12.5px/1 var(--pf-font);
+  cursor: pointer;
+}
+.pi-stepper button:disabled {
+  color: var(--pf-faint);
+  cursor: default;
+}
+.pi-stepper li.is-here button {
+  background: var(--pf-card);
+  box-shadow: var(--pf-btn-shadow);
+  color: var(--pf-ink);
+}
+.pi-stepper-n {
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--pf-ink) 8%, transparent);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+.pi-stepper li.is-here .pi-stepper-n {
+  background: var(--pf-ink);
+  color: #fff;
+}
+.pi-stepper li.is-done .pi-stepper-n {
+  background: color-mix(in srgb, var(--pf-good) 15%, var(--pf-card));
+  color: var(--pf-good);
+}
+.pi-setup-body {
+  display: grid;
+  gap: 16px;
+  padding: 20px;
+  animation: pi-in 0.28s var(--pf-ease) both;
+}
+@keyframes pi-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+.pi-head {
+  display: grid;
+  gap: 4px;
+}
+.pi-head h3,
+.pi-dl-side h3,
+.pi-ready h3 {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+.pi-head p,
+.pi-ready > p {
+  margin: 0;
+  color: var(--pf-muted);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+/* --- Model cards ------------------------------------------------------------------------------------- */
+.pi-models {
+  display: grid;
+  gap: 8px;
+}
+.pi-model-row {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.pi-model {
+  position: relative;
+  display: grid;
+  align-content: start;
+  gap: 4px;
+  min-width: 0;
+  padding: 14px;
+  border: 0;
+  border-radius: 14px;
+  background: var(--pf-card);
+  box-shadow: 0 0 0 1px var(--pf-line);
+  color: var(--pf-ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: box-shadow 0.18s var(--pf-ease), transform 0.18s var(--pf-ease);
+}
+.pi-model:hover:not(:disabled) {
+  box-shadow: 0 0 0 1px var(--pf-line-strong), 0 10px 22px -16px rgb(16 14 30 / 0.4);
+  transform: translateY(-1px);
+}
+.pi-model.is-chosen {
+  box-shadow: 0 0 0 2px var(--pf-ink), 0 14px 28px -18px rgb(16 14 30 / 0.55);
+}
+.pi-model:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.pi-model-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 6px;
+}
+.pi-model-mark {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  background: linear-gradient(140deg, #eef3ff, #f6eeff);
+  box-shadow: inset 0 0 0 1px rgb(66 133 244 / 0.12);
+}
+.pi-model-mark.is-small {
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+}
+.pi-model-top em {
+  padding: 3px 8px;
+  border-radius: 7px;
+  background: var(--pf-card-2);
+  color: var(--pf-muted);
+  font-size: 10.5px;
+  font-style: normal;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+.pi-model-top em.is-best {
+  background: var(--pf-ink);
+  color: #fff;
+}
+.pi-model b {
+  font-size: 15px;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+}
+.pi-model > small {
+  color: var(--pf-muted);
+  font-size: 12px;
+}
+.pi-fit {
+  height: 4px;
+  margin-top: 8px;
+  overflow: hidden;
+  border-radius: 4px;
+  background: var(--pf-card-2);
+}
+.pi-fit i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #4285f4, #9b72cb, #d96570);
+}
+.pi-fit-label {
+  color: var(--pf-faint);
+  font-size: 11px;
+}
+.pi-model-search {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--pf-card-2);
+}
+.pi-model-search > span:last-child {
+  display: grid;
+  gap: 1px;
+}
+.pi-model-search b {
+  font-size: 13px;
+}
+.pi-model-search small {
+  color: var(--pf-muted);
+  font-size: 12px;
+}
+
+/* --- Promises and consent ---------------------------------------------------------------------------- */
+.pi-promises {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px 14px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.pi-promises li {
+  display: flex;
+  gap: 10px;
+}
+.pi-promise-icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 30px;
+  height: 30px;
+  border-radius: 9px;
+  background: var(--pf-card-2);
+  color: var(--pf-ink);
+}
+.pi-promises li > span:last-child {
+  display: grid;
+  gap: 2px;
+}
+.pi-promises b {
+  font-size: 13px;
+}
+.pi-promises small {
+  color: var(--pf-muted);
+  font-size: 12px;
+  line-height: 1.4;
+}
+.pi-agree {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--pf-card-2);
+  font-size: 12.5px;
+  line-height: 1.45;
+  cursor: pointer;
+}
+.pi-agree input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+.pi-agree-box {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin-top: 1px;
+  border-radius: 5px;
+  background: var(--pf-card);
+  box-shadow: inset 0 0 0 1.5px var(--pf-line-strong);
+  color: transparent;
+  transition: background 0.15s var(--pf-ease);
+}
+.pi-agree input:checked + .pi-agree-box {
+  background: var(--pf-ink);
+  box-shadow: none;
+  color: #fff;
+}
+.pi-agree input:focus-visible + .pi-agree-box {
+  outline: 2px solid var(--pf-accent);
+  outline-offset: 2px;
+}
+.pi-agree a {
+  color: var(--pf-ink);
+  font-weight: 650;
+}
+
+/* --- Download ------------------------------------------------------------------------------------------ */
+.pi-dl {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  gap: 24px;
+}
+.pi-dl-ring {
+  position: relative;
+  display: grid;
+  place-items: center;
+}
+.pi-dl-center {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  gap: 6px;
+}
+.pi-dl-center b {
+  font-size: 17px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+}
+.pi-dl-side {
+  display: grid;
+  gap: 8px;
+}
+.pi-dl-meta {
+  margin: 0;
+  color: var(--pf-muted);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.pi-dl-files {
+  display: grid;
+  gap: 6px;
+  margin: 4px 0;
+  padding: 0;
+  list-style: none;
+}
+.pi-dl-files li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12.5px;
+  font-weight: 600;
+}
+.pi-dl-files small {
+  margin-left: auto;
+  color: var(--pf-muted);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+/* --- Ready ------------------------------------------------------------------------------------------------ */
+.pi-ready {
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  text-align: center;
+}
+.pi-ready-stack {
+  display: flex;
+  margin-bottom: 4px;
+}
+.pi-ready-stack span + span {
+  margin-left: -10px;
+}
+.pi-ready .pi-how {
+  width: 100%;
+  margin: 8px 0;
+  text-align: left;
+}
+
+/* --- How to use it ------------------------------------------------------------------------------------------ */
+.pi-how {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.pi-how > div {
+  display: grid;
+  align-content: start;
+  gap: 4px;
+  padding: 14px;
+  border-radius: 14px;
+  background: var(--pf-card-2);
+}
+.pi-how b {
+  margin-top: 6px;
+  font-size: 13.5px;
+}
+.pi-how small {
+  color: var(--pf-muted);
+  font-size: 12px;
+  line-height: 1.45;
+}
+.pi-how-visual {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 30px;
+  color: var(--pf-ink);
+}
+.pi-how-visual.is-notch i {
+  width: 74px;
+  height: 18px;
+  border-radius: 0 0 9px 9px;
+  background: #000;
+  box-shadow: 0 6px 14px -6px rgb(124 92 255 / 0.7);
+}
+.pi kbd {
+  display: inline-grid;
+  place-items: center;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 6px;
+  border-radius: 6px;
+  background: var(--pf-card);
+  box-shadow: 0 0 0 1px var(--pf-line), 0 2px 0 var(--pf-line);
+  color: var(--pf-ink);
+  font: 600 11px/1 var(--pf-font);
+}
+.pi-how small kbd {
+  min-width: 0;
+  height: 18px;
+  padding: 0 5px;
+  font-size: 10.5px;
+}
+
+/* --- Sources -------------------------------------------------------------------------------------------------- */
+.pi-sources-wrap {
+  display: grid;
+  gap: 10px;
+}
+.pi-sources {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.pi-sources.is-compact {
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+}
+.pi-source {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 64px;
+  padding: 10px 36px 10px 10px;
+  border: 0;
+  border-radius: 14px;
+  background: var(--pf-card);
+  box-shadow: 0 0 0 1px var(--pf-line);
+  color: var(--pf-ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: box-shadow 0.18s var(--pf-ease), background 0.18s var(--pf-ease), transform 0.12s var(--pf-ease);
+}
+.pi-sources.is-compact .pi-source {
+  min-height: 52px;
+  padding: 8px 32px 8px 8px;
+}
+.pi-source:hover:not(:disabled) {
+  box-shadow: 0 0 0 1px var(--pf-line-strong);
+}
+.pi-source:active:not(:disabled) {
+  transform: scale(0.985);
+}
+.pi-source .pi-appicon {
+  filter: grayscale(0.85) opacity(0.55) drop-shadow(0 1px 2px rgb(16 14 30 / 0.08));
+  transition: filter 0.2s var(--pf-ease);
+}
+.pi-source.is-on {
+  background: color-mix(in srgb, var(--pf-accent) 4%, var(--pf-card));
+  box-shadow: 0 0 0 2px var(--pf-ink);
+}
+.pi-source.is-on .pi-appicon {
+  filter: drop-shadow(0 2px 4px rgb(16 14 30 / 0.16));
+}
+.pi-source.is-err {
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--pf-warn) 60%, transparent);
+}
+.pi-source-text {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.pi-source-text b {
+  font-size: 13.5px;
+}
+.pi-source-text small {
+  color: var(--pf-muted);
+  font-size: 11.5px;
+  line-height: 1.35;
+}
+.pi-source-text .pi-source-err {
+  color: color-mix(in srgb, var(--pf-warn) 75%, var(--pf-ink));
+  font-weight: 650;
+}
+.pi-source-check {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1.5px var(--pf-line-strong);
+  color: transparent;
+  transition: background 0.18s var(--pf-ease), transform 0.25s cubic-bezier(0.3, 1.5, 0.5, 1);
+}
+.pi-source.is-on .pi-source-check {
+  background: var(--pf-ink);
+  box-shadow: none;
+  color: #fff;
+  transform: scale(1.05);
+}
+.pi-perm {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 12px 12px 14px;
+  border-radius: 14px;
+  background: linear-gradient(120deg, #f4f1ff, #fdf2f8);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--pf-accent) 16%, transparent);
+}
+.pi-perm-icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  background: var(--pf-card);
+  color: var(--pf-accent);
+  box-shadow: var(--pf-btn-shadow);
+}
+.pi-perm > span:nth-child(2) {
+  display: grid;
+  flex: 1;
+  gap: 2px;
+}
+.pi-perm b {
+  font-size: 13px;
+}
+.pi-perm small {
+  color: var(--pf-muted);
+  font-size: 12px;
+  line-height: 1.4;
+}
+.pi-folders {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  color: var(--pf-muted);
+}
+.pi-folder {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 28px;
+  padding: 0 4px 0 10px;
+  border-radius: 8px;
+  background: var(--pf-card-2);
+  color: var(--pf-ink);
+  font-size: 12px;
+  font-weight: 600;
+}
+.pi-folder button {
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--pf-muted);
+  cursor: pointer;
+}
+.pi-folder button:hover {
+  background: color-mix(in srgb, var(--pf-ink) 8%, transparent);
+}
+.pi-folder-form {
+  display: flex;
+  gap: 6px;
+}
+.pi-folder-form input {
+  height: 28px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--pf-card-2);
+  font: inherit;
+  font-size: 12px;
+}
+.pi-range {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  color: var(--pf-muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+.pi-range > span {
+  margin-right: 4px;
+}
+.pi-range button {
+  height: 28px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--pf-card-2);
+  color: var(--pf-muted);
+  font: 600 12px/1 var(--pf-font);
+  cursor: pointer;
+}
+.pi-range button.is-on {
+  background: var(--pf-ink);
+  color: #fff;
+}
+
+/* --- Every day: status and the memory --------------------------------------------------------------------------- */
+.pi-status {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 16px;
+}
+.pi-status-mark {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  background: linear-gradient(140deg, #eef3ff, #f6eeff);
+}
+.pi-status-text {
+  display: grid;
+  flex: 1;
+  gap: 2px;
+}
+.pi-status-text b {
+  font-size: 14px;
+}
+.pi-status-text small {
+  color: var(--pf-muted);
+  font-size: 12px;
+}
+.pi-memory-card {
+  position: relative;
+  border-radius: 18px;
+}
+.pi-memory-overlay {
+  position: absolute;
+  inset: 14px 14px auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  pointer-events: none;
+}
+.pi-memory-overlay > * {
+  pointer-events: auto;
+}
+.pi-memory-stats {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 10px;
+  border-radius: 9px;
+  background: rgb(255 255 255 / 0.72);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+  box-shadow: 0 0 0 1px var(--pf-line);
+  color: var(--pf-muted);
+  font: 500 10.5px/1 ui-monospace, "SF Mono", Menlo, monospace;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.pi-memory-stats b {
+  color: var(--pf-ink);
+  font-weight: 700;
+}
+.pi-memory-stats i {
+  width: 3px;
+  height: 3px;
+  border-radius: 1px;
+  background: var(--pf-line-strong);
+}
+.pi-memory-foot {
+  position: absolute;
+  inset: auto 14px 12px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  color: var(--pf-muted);
+  font-size: 11.5px;
+  pointer-events: none;
+}
+.pi-memory-foot > * {
+  pointer-events: auto;
+}
+.pi-memory-foot > span:first-child {
+  padding: 5px 9px;
+  border-radius: 8px;
+  background: rgb(255 255 255 / 0.72);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+}
+.pi-memory-building {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--pf-ink);
+}
+.pi-memory-foot-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.pi-hour {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.pi-hour select {
+  height: 28px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 8px;
+  background: rgb(255 255 255 / 0.85);
+  box-shadow: 0 0 0 1px var(--pf-line);
+  color: var(--pf-ink);
+  font: 500 11.5px/1 var(--pf-font);
+}
+.pi-glass {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 11px;
+  border: 0;
+  border-radius: 9px;
+  background: rgb(255 255 255 / 0.82);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+  box-shadow: 0 0 0 1px var(--pf-line), 0 4px 10px -6px rgb(30 20 60 / 0.25);
+  color: var(--pf-ink);
+  font: 600 12px/1 var(--pf-font);
+  cursor: pointer;
+  transition: background 0.15s var(--pf-ease);
+}
+.pi-glass:hover:not(:disabled) {
+  background: #fff;
+}
+.pi-glass:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.pi-glass.is-bright {
+  background: var(--pf-ink);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.14);
+  color: #fff;
+}
+.pi-glass.is-danger {
+  color: #c2410c;
+}
+
+/* --- Explore ----------------------------------------------------------------------------------------------------- */
+.pi-explore {
+  position: relative;
+}
+.pi-explore-top {
+  position: absolute;
+  inset: 14px 14px auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.pi-explore-search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: min(340px, 60%);
+  height: 30px;
+  padding: 0 12px;
+  border-radius: 10px;
+  background: rgb(255 255 255 / 0.85);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+  box-shadow: 0 0 0 1px var(--pf-line), 0 4px 10px -6px rgb(30 20 60 / 0.2);
+  color: var(--pf-muted);
+}
+.pi-explore-search input {
+  flex: 1;
+  border: 0;
+  outline: 0;
+  background: none;
+  color: var(--pf-ink);
+  font: 500 12.5px/1 var(--pf-font);
+}
+.pi-legend {
+  position: absolute;
+  inset: auto 14px 12px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  color: var(--pf-muted);
+  font: 600 10px/1 ui-monospace, "SF Mono", Menlo, monospace;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  pointer-events: none;
+}
+.pi-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.pi-legend i {
+  width: 7px;
+  height: 7px;
+  border-radius: 2px;
+}
+.pi-legend small {
+  color: var(--pf-faint);
+  font-size: inherit;
+}
+.pi-drawer {
+  position: absolute;
+  top: 54px;
+  right: 14px;
+  bottom: 40px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: min(340px, 46%);
+  padding: 18px 18px 14px;
+  overflow-y: auto;
+  border-radius: 16px;
+  background: rgb(255 255 255 / 0.9);
+  -webkit-backdrop-filter: blur(18px) saturate(1.3);
+  backdrop-filter: blur(18px) saturate(1.3);
+  box-shadow: 0 0 0 1px var(--pf-line), 0 24px 50px -24px rgb(30 20 60 / 0.35);
+  color: var(--pf-ink);
+  scrollbar-width: thin;
+  animation: pi-drawer-in 0.26s var(--pf-ease) both;
+}
+@keyframes pi-drawer-in {
+  from {
+    opacity: 0;
+    transform: translateX(14px);
+  }
+}
+.pi-drawer-close {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border: 0;
+  border-radius: 7px;
+  background: var(--pf-card-2);
+  color: var(--pf-muted);
+  cursor: pointer;
+}
+.pi-drawer-group {
+  font: 700 10px/1 ui-monospace, "SF Mono", Menlo, monospace;
+  letter-spacing: 0.3em;
+  text-transform: uppercase;
+}
+.pi-drawer h3 {
+  margin: 0;
+  padding-right: 28px;
+  font: 400 24px/1.15 ui-serif, "New York", Georgia, serif;
+}
+.pi-drawer h5 {
+  margin: 8px 0 0;
+  color: var(--pf-faint);
+  font: 700 10px/1 ui-monospace, "SF Mono", Menlo, monospace;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+}
+.pi-drawer-meta {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  color: var(--pf-muted);
+  font-size: 12px;
+}
+.pi-drawer-summary {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--pf-card-2);
+  font-size: 13px;
+  line-height: 1.5;
+}
+.pi-drawer-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.pi-drawer-links span {
+  padding: 4px 9px;
+  border-radius: 8px;
+  background: var(--pf-card-2);
+  font-size: 12px;
+  font-weight: 600;
+}
+.pi-drawer-links small {
+  color: var(--pf-muted);
+  font-weight: 500;
+}
+.pi-facts {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.pi-facts li {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 9px 0;
+}
+.pi-facts li + li {
+  box-shadow: 0 -1px 0 var(--pf-line);
+}
+.pi-fact-text {
+  display: grid;
+  gap: 4px;
+  font-size: 13px;
+  line-height: 1.45;
+}
+.pi-fact-text small {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--pf-faint);
+  font-size: 11px;
+}
+.pi-fact-actions {
+  display: flex;
+  flex: none;
+  gap: 2px;
+  opacity: 0;
+  transition: opacity 0.15s var(--pf-ease);
+}
+.pi-facts li:hover .pi-fact-actions,
+.pi-fact-actions:focus-within {
+  opacity: 1;
+}
+.pi-fact-actions button {
+  padding: 3px 7px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--pf-muted);
+  font: 600 11.5px/1 var(--pf-font);
+  cursor: pointer;
+}
+.pi-fact-actions button:hover {
+  background: var(--pf-card-2);
+  color: var(--pf-ink);
+}
+.pi-fact-edit {
+  display: flex;
+  gap: 6px;
+  width: 100%;
+}
+.pi-fact-edit input {
+  flex: 1;
+  height: 28px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--pf-card-2);
+  color: var(--pf-ink);
+  font: inherit;
+  font-size: 12.5px;
+}
+.pi-drawer-foot {
+  display: flex;
+  gap: 6px;
+  margin-top: auto;
+  padding-top: 10px;
+}
+
+@media (max-width: 620px) {
+  .pi-model-row,
+  .pi-how,
+  .pi-promises,
+  .pi-sources {
+    grid-template-columns: 1fr;
+  }
+  .pi-dl {
+    grid-template-columns: 1fr;
+    justify-items: center;
+  }
+  .pi-flow {
+    grid-template-columns: 1fr;
+  }
+  .pi-flow-wire {
+    display: none;
+  }
+}

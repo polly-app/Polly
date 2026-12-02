@@ -1,0 +1,78 @@
+/* The memory graph's stage: light paper with a faint dot grid, the dithered colour wash on a
+   canvas, and a light glass card on hover. */
+.mg-stage {
+  position: relative;
+  overflow: hidden;
+  border-radius: 18px;
+  background:
+    radial-gradient(circle at 1px 1px, rgb(23 21 31 / 0.07) 1px, transparent 1.4px) 0 0 / 18px 18px,
+    radial-gradient(120% 90% at 50% 45%, #ffffff 0%, #f7f6fb 70%, #f1f0f7 100%);
+  box-shadow: var(--pf-card-shadow, 0 0 0 1px rgb(23 21 31 / 0.09));
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+.mg-stage:active {
+  cursor: grabbing;
+}
+.mg-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.mg-empty {
+  position: absolute;
+  inset: auto 0 22px;
+  margin: 0;
+  color: rgb(23 21 31 / 0.45);
+  font: 400 15px/1.4 ui-serif, "New York", Georgia, serif;
+  text-align: center;
+}
+.mg-tip {
+  position: absolute;
+  z-index: 2;
+  display: grid;
+  gap: 6px;
+  width: 280px;
+  padding: 14px 16px 13px;
+  border-radius: 14px;
+  background: rgb(255 255 255 / 0.86);
+  -webkit-backdrop-filter: blur(14px) saturate(1.4);
+  backdrop-filter: blur(14px) saturate(1.4);
+  box-shadow: 0 0 0 1px rgb(23 21 31 / 0.08), 0 18px 40px -18px rgb(30 20 60 / 0.35);
+  color: #17151f;
+  pointer-events: none;
+  transform: translate(18px, -50%);
+  animation: mg-tip-in 0.18s cubic-bezier(0.2, 0, 0, 1) both;
+}
+.mg-tip.is-left {
+  transform: translate(calc(-100% - 18px), -50%);
+}
+@keyframes mg-tip-in {
+  from {
+    opacity: 0;
+    filter: blur(3px);
+  }
+}
+.mg-tip-group {
+  font: 700 10px/1 ui-monospace, "SF Mono", Menlo, monospace;
+  letter-spacing: 0.3em;
+  text-transform: uppercase;
+}
+.mg-tip-title {
+  font: 400 19px/1.18 ui-serif, "New York", Georgia, serif;
+  letter-spacing: -0.005em;
+}
+.mg-tip-snippet {
+  display: -webkit-box;
+  overflow: hidden;
+  color: rgb(23 21 31 / 0.68);
+  font: 400 13px/1.42 var(--pf-font, -apple-system, sans-serif);
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+.mg-tip-meta {
+  color: rgb(23 21 31 / 0.42);
+  font: 500 11px/1 var(--pf-font, -apple-system, sans-serif);
+}

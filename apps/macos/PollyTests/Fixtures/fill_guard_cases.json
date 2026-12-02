@@ -1,0 +1,347 @@
+{
+ "note": "Shared by FillGuardTests.swift. before = the field the draft was written for; now = the focused field when Tab is pressed.",
+ "cases": [
+  {
+   "name": "the same field takes the draft",
+   "before": {
+    "pid": 501,
+    "bundle": "com.apple.MobileSMS",
+    "window": "Jordan Lee",
+    "role": "AXTextArea",
+    "label": "Message",
+    "frame": [
+     400,
+     820,
+     600,
+     32
+    ],
+    "secure": false
+   },
+   "now": {
+    "pid": 501,
+    "bundle": "com.apple.MobileSMS",
+    "window": "Jordan Lee",
+    "role": "AXTextArea",
+    "label": "Message",
+    "frame": [
+     400,
+     820,
+     600,
+     32
+    ],
+    "secure": false
+   },
+   "deny": [],
+   "expect": "ok"
+  },
+  {
+   "name": "a field that grew as the user typed is the same field",
+   "before": {
+    "pid": 501,
+    "bundle": "com.apple.MobileSMS",
+    "window": "Jordan Lee",
+    "role": "AXTextArea",
+    "label": "Message",
+    "frame": [
+     400,
+     820,
+     600,
+     32
+    ],
+    "secure": false
+   },
+   "now": {
+    "pid": 501,
+    "bundle": "com.apple.MobileSMS",
+    "window": "Jordan Lee",
+    "role": "AXTextArea",
+    "label": "Message",
+    "frame": [
+     400,
+     820,
+     600,
+     96
+    ],
+    "secure": false
+   },
+   "deny": [],
+   "expect": "ok"
+  },
+  {
+   "name": "a small scroll is the same field",
+   "before": {
+    "pid": 501,
+    "bundle": "com.apple.MobileSMS",
+    "window": "Jordan Lee",
+    "role": "AXTextArea",
+    "label": "Message",
+    "frame": [
+     400,
+     820,
+     600,
+     32
+    ],
+    "secure": false
+   },
+   "now": {
+    "pid": 501,
+    "bundle": "com.apple.MobileSMS",
+    "window": "Jordan Lee",
+    "role": "AXTextArea",
+    "label": "Message",
+    "frame": [
+     400,
+     838,
+     600,
+     32
+    ],
+    "secure": false
+   },
+   "deny": [],
+   "expect": "ok"
+  },
+  {
+   "name": "another app refuses",
+   "before": {
+    "pid": 501,
+    "bundle": "com.apple.MobileSMS",
+    "window": "Jordan Lee",
+    "role": "AXTextArea",
+    "label": "Message",
+    "frame": [
+     400,
+     820,
+     600,
+     32
+    ],
+    "secure": false
+   },
+   "now": {
+    "pid": 777,
+    "bundle": "com.apple.mail",
+    "window": "Jordan Lee",
+    "role": "AXTextArea",
+    "label": "Message",
+    "frame": [
+     400,
+     820,
+     600,
+     32
+    ],
+    "secure": false
+   },
+   "deny": [],
+   "expect": "changed"
+  },
+  {
+   "name": "another window refuses",
+   "before": {
+    "pid": 501,
+    "bundle": "com.apple.MobileSMS",
+    "window": "Jordan Lee",
+    "role": "AXTextArea",
+    "label": "Message",
+    "frame": [
+     400,
+     820,
+     600,
+     32
+    ],
+    "secure": false
+   },
+   "now": {
+    "pid": 501,
+    "bundle": "com.apple.MobileSMS",
+    "window": "Maya Chen",
+    "role": "AXTextArea",
+    "label": "Message",
+    "frame": [
+     400,
+     820,
+     600,
+     32
+    ],
+    "secure": false
+   },
+   "deny": [],
+   "expect": "changed"
+  },
+  {
+   "name": "another element refuses",
+   "before": {
+    "pid": 501,
+    "bundle": "com.apple.MobileSMS",
+    "window": "Jordan Lee",
+    "role": "AXTextArea",
+    "label": "Message",
+    "frame": [
+     400,
+     820,
+     600,
+     32
+    ],
+    "secure": false
+   },
+   "now": {
+    "pid": 501,
+    "bundle": "com.apple.MobileSMS",
+    "window": "Jordan Lee",
+    "role": "AXTextArea",
+    "label": "Search",
+    "frame": [
+     400,
+     820,
+     600,
+     32
+    ],
+    "secure": false
+   },
+   "deny": [],
+   "expect": "changed"
+  },
+  {
+   "name": "a field that moved far refuses",
+   "before": {
+    "pid": 501,
+    "bundle": "com.apple.MobileSMS",
+    "window": "Jordan Lee",
+    "role": "AXTextArea",
+    "label": "Message",
+    "frame": [
+     400,
+     820,
+     600,
+     32
+    ],
+    "secure": false
+   },
+   "now": {
+    "pid": 501,
+    "bundle": "com.apple.MobileSMS",
+    "window": "Jordan Lee",
+    "role": "AXTextArea",
+    "label": "Message",
+    "frame": [
+     400,
+     300,
+     600,
+     32
+    ],
+    "secure": false
+   },
+   "deny": [],
+   "expect": "changed"
+  },
+  {
+   "name": "a secure field refuses",
+   "before": {
+    "pid": 501,
+    "bundle": "com.apple.MobileSMS",
+    "window": "Jordan Lee",
+    "role": "AXTextArea",
+    "label": "Message",
+    "frame": [
+     400,
+     820,
+     600,
+     32
+    ],
+    "secure": false
+   },
+   "now": {
+    "pid": 501,
+    "bundle": "com.apple.MobileSMS",
+    "window": "Jordan Lee",
+    "role": "AXTextArea",
+    "label": "Message",
+    "frame": [
+     400,
+     820,
+     600,
+     32
+    ],
+    "secure": true
+   },
+   "deny": [],
+   "expect": "secure"
+  },
+  {
+   "name": "an app on the deny list refuses",
+   "before": {
+    "pid": 501,
+    "bundle": "com.apple.MobileSMS",
+    "window": "Jordan Lee",
+    "role": "AXTextArea",
+    "label": "Message",
+    "frame": [
+     400,
+     820,
+     600,
+     32
+    ],
+    "secure": false
+   },
+   "now": {
+    "pid": 501,
+    "bundle": "com.apple.MobileSMS",
+    "window": "Jordan Lee",
+    "role": "AXTextArea",
+    "label": "Message",
+    "frame": [
+     400,
+     820,
+     600,
+     32
+    ],
+    "secure": false
+   },
+   "deny": [
+    "COM.APPLE.MOBILESMS"
+   ],
+   "expect": "denied"
+  },
+  {
+   "name": "no focused field refuses",
+   "before": {
+    "pid": 501,
+    "bundle": "com.apple.MobileSMS",
+    "window": "Jordan Lee",
+    "role": "AXTextArea",
+    "label": "Message",
+    "frame": [
+     400,
+     820,
+     600,
+     32
+    ],
+    "secure": false
+   },
+   "now": null,
+   "deny": [],
+   "expect": "missing"
+  },
+  {
+   "name": "a field with no frame is checked by the rest",
+   "before": {
+    "pid": 501,
+    "bundle": "com.apple.MobileSMS",
+    "window": "Jordan Lee",
+    "role": "AXTextArea",
+    "label": "Message",
+    "frame": [],
+    "secure": false
+   },
+   "now": {
+    "pid": 501,
+    "bundle": "com.apple.MobileSMS",
+    "window": "Jordan Lee",
+    "role": "AXTextArea",
+    "label": "Message",
+    "frame": [],
+    "secure": false
+   },
+   "deny": [],
+   "expect": "ok"
+  }
+ ]
+}

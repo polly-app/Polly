@@ -42,6 +42,8 @@ class CompanionService:
         # Called by "Delete my companion data" before the folder goes (M6 adds the deletion of
         # the `kind: "companion"` agents here).
         self.delete_hooks: list[Callable[[], Awaitable[None] | None]] = []
+        # Called when the companion is switched off (Private Intelligence stops its build and model).
+        self.off_hooks: list[Callable[[], Awaitable[None] | None]] = []
 
     @property
     def settings(self) -> CompanionSettings:
@@ -52,7 +54,9 @@ class CompanionService:
         return self._settings.enabled
 
     def wire(self) -> dict[str, Any]:
-        return {**self._settings.wire(), "fake": self.fake, "consentCurrent": CONSENT_VERSION}
+        from . import local
+
+        return {**self._settings.wire(), "fake": self.fake, "consentCurrent": CONSENT_VERSION, "privateMode": local.is_on()}
 
     async def update(self, patch: SettingsPatch) -> CompanionSettings:
         changes = patch.model_dump(exclude_unset=True, exclude_none=True)
@@ -75,6 +79,13 @@ class CompanionService:
         self._settings = new
         if not new.enabled:
             await self.close_sockets()
+            for hook in self.off_hooks:
+                try:
+                    result = hook()
+                    if inspect.isawaitable(result):
+                        await result
+                except Exception:
+                    log.exception("a companion off hook failed")
         return new
 
     async def accept_consent(self, version: int) -> CompanionSettings:

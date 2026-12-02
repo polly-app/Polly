@@ -7,7 +7,7 @@
 // held cancels. Three taps of Control toggle hands-free (a setting, off by default).
 
 export type Modifier = "control" | "fn" | "shift" | "option" | "command";
-export type HotkeyOutput = "mic.start" | "mic.stop" | "ptt.down" | "ptt.up" | "ptt.cancel" | "secure.lost";
+export type HotkeyOutput = "mic.start" | "mic.stop" | "ptt.down" | "ptt.up" | "ptt.cancel" | "secure.lost" | "fill";
 
 export type HotkeyInput =
   | { t: number; flags: Modifier[] }
@@ -19,11 +19,14 @@ export type HotkeyConfig = {
   handsFree: boolean;
   /** The second hotkey: modifiers held exactly, plus one key. Null turns it off. */
   hotkey2: { code: number; flags: Modifier[] } | null;
+  /** Private Intelligence: three Control taps within FILL_WINDOW_MS mean Fill, never hands-free. */
+  privateMode?: boolean;
 };
 
 export const HOLD_MS = 250;
 export const TAP_MAX_MS = 300;
 export const TAP_WINDOW_MS = 1000;
+export const FILL_WINDOW_MS = 600;
 export const ESC = 53;
 export const defaultConfig: HotkeyConfig = { handsFree: false, hotkey2: { code: 49, flags: ["control", "option"] } };
 
@@ -73,6 +76,8 @@ export function stepHotkey(s0: HotkeyState, input: HotkeyInput, config: HotkeyCo
       if (same(f, ["control", "fn"])) {
         s = { ...s, mode: "pending", source: "fn", since: t };
         resetTaps();
+      } else if (config.privateMode) {
+        if (tapFlags(s, f, prev, t, FILL_WINDOW_MS)) out.push("fill");
       } else if (config.handsFree && tapFlags(s, f, prev, t)) {
         s.mode = "handsFree";
         out.push("mic.start", "ptt.down");
@@ -109,7 +114,7 @@ export function stepHotkey(s0: HotkeyState, input: HotkeyInput, config: HotkeyCo
 }
 
 /** Counts Control taps. Returns true when the third one just finished. */
-function tapFlags(s: HotkeyState, f: Modifier[], prev: Modifier[], t: number): boolean {
+function tapFlags(s: HotkeyState, f: Modifier[], prev: Modifier[], t: number, window = TAP_WINDOW_MS): boolean {
   if (same(f, ["control"])) {
     s.tapStart = same(prev, []) ? t : null;
     return false;
@@ -117,7 +122,7 @@ function tapFlags(s: HotkeyState, f: Modifier[], prev: Modifier[], t: number): b
   if (f.length === 0 && s.tapStart !== null) {
     const quick = t - s.tapStart <= TAP_MAX_MS;
     s.tapStart = null;
-    s.taps = quick ? [...s.taps.filter((x) => t - x <= TAP_WINDOW_MS), t] : [];
+    s.taps = quick ? [...s.taps.filter((x) => t - x <= window), t] : [];
     if (s.taps.length >= 3) {
       s.taps = [];
       return true;

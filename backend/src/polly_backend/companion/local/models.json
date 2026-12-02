@@ -1,0 +1,251 @@
+{
+ "version": 1,
+ "models": [
+  {
+   "id": "gemma-4-e2b",
+   "kind": "assistant",
+   "name": "Gemma 4 E2B",
+   "repo": "mlx-community/gemma-4-e2b-it-4bit",
+   "revision": "238767527555cb75a05732a84dff5d6ba0dd6809",
+   "license": {
+    "name": "Apache 2.0",
+    "url": "https://www.apache.org/licenses/LICENSE-2.0"
+   },
+   "minRamGb": 8,
+   "files": [
+    {
+     "path": "chat_template.jinja",
+     "size": 17336,
+     "sha256": "2f1b4d75d067bae3fe44e676721c7f077d243bc007156cb9c2f8b5836613d082"
+    },
+    {
+     "path": "config.json",
+     "size": 6395,
+     "sha256": "6397cb6eca41b911d1dcab74e17941351057bd759284052a2331918ff6f9246c"
+    },
+    {
+     "path": "generation_config.json",
+     "size": 208,
+     "sha256": "d4226bbe3117d2d253ba4609720ba82c6c4ce4627a9a6ae05387c78983ac03de"
+    },
+    {
+     "path": "model.safetensors",
+     "size": 3550670554,
+     "sha256": "038e39a37a7667373d2c3991375446b10c96ae1d717a68674870343db376b76e"
+    },
+    {
+     "path": "model.safetensors.index.json",
+     "size": 218323,
+     "sha256": "edb157dbf495e23f37377af4a628a9ad13c4ee7937f93ccb36ec9e9a19940f16"
+    },
+    {
+     "path": "processor_config.json",
+     "size": 1316,
+     "sha256": "de3e580aebdc98272d4c4547daffe6525fcbae18a83a0e0bcf0d7444d4ee6f37"
+    },
+    {
+     "path": "tokenizer.json",
+     "size": 32169626,
+     "sha256": "cc8d3a0ce36466ccc1278bf987df5f71db1719b9ca6b4118264f45cb627bfe0f"
+    },
+    {
+     "path": "tokenizer_config.json",
+     "size": 2740,
+     "sha256": "080d9e1aff284e2f6043889cd05367966f7c7b80e025fbc0b06745e218158656"
+    }
+   ]
+  },
+  {
+   "id": "gemma-4-e4b",
+   "kind": "assistant",
+   "name": "Gemma 4 E4B",
+   "repo": "mlx-community/gemma-4-e4b-it-4bit",
+   "revision": "475b9088d29754a3379866cf5aeb6b41acd313c2",
+   "license": {
+    "name": "Apache 2.0",
+    "url": "https://www.apache.org/licenses/LICENSE-2.0"
+   },
+   "minRamGb": 16,
+   "files": [
+    {
+     "path": "chat_template.jinja",
+     "size": 17336,
+     "sha256": "2f1b4d75d067bae3fe44e676721c7f077d243bc007156cb9c2f8b5836613d082"
+    },
+    {
+     "path": "config.json",
+     "size": 6628,
+     "sha256": "780ccb3a514a5f1ced161d383f948fc22eca9b84b752ca19494f625bd9bad7a6"
+    },
+    {
+     "path": "generation_config.json",
+     "size": 208,
+     "sha256": "d4226bbe3117d2d253ba4609720ba82c6c4ce4627a9a6ae05387c78983ac03de"
+    },
+    {
+     "path": "model.safetensors",
+     "size": 5146800534,
+     "sha256": "932b8271fc3fe65adcc78b96c10c6268bbfb13e8f67d1358727c0d6ee97e1eff"
+    },
+    {
+     "path": "model.safetensors.index.json",
+     "size": 240961,
+     "sha256": "f8accac59ee7efe87e0c298c854610b262c3cadd477407503147c71209ff0093"
+    },
+    {
+     "path": "processor_config.json",
+     "size": 1316,
+     "sha256": "de3e580aebdc98272d4c4547daffe6525fcbae18a83a0e0bcf0d7444d4ee6f37"
+    },
+    {
+     "path": "tokenizer.json",
+     "size": 32169626,
+     "sha256": "cc8d3a0ce36466ccc1278bf987df5f71db1719b9ca6b4118264f45cb627bfe0f"
+    },
+    {
+     "path": "tokenizer_config.json",
+     "size": 2740,
+     "sha256": "080d9e1aff284e2f6043889cd05367966f7c7b80e025fbc0b06745e218158656"
+    }
+   ]
+  },
+  {
+   "id": "gemma-4-26b-a4b",
+   "kind": "assistant",
+   "name": "Gemma 4 26B A4B",
+   "repo": "mlx-community/gemma-4-26b-a4b-it-4bit",
+   "revision": "0d77464eeb233a2da68ebf9d7dc4edaac7db956d",
+   "license": {
+    "name": "Apache 2.0",
+    "url": "https://www.apache.org/licenses/LICENSE-2.0"
+   },
+   "minRamGb": 32,
+   "files": [
+    {
+     "path": "chat_template.jinja",
+     "size": 17466,
+     "sha256": "36e3a42e5cf14cd0020e72d92e1fdd9970f59b82170e421f0cbe1bb42bead3f0"
+    },
+    {
+     "path": "config.json",
+     "size": 12180,
+     "sha256": "419e13a27ec359654c1ce7dd06d1a87149fd07d0c8af9f770494185e62e1b2ba"
+    },
+    {
+     "path": "generation_config.json",
+     "size": 208,
+     "sha256": "d4226bbe3117d2d253ba4609720ba82c6c4ce4627a9a6ae05387c78983ac03de"
+    },
+    {
+     "path": "model-00001-of-00003.safetensors",
+     "size": 5320218487,
+     "sha256": "683f420ee09550b8027bf0335c4202e196b37eb520b60a4bcbe8690b9e388c07"
+    },
+    {
+     "path": "model-00002-of-00003.safetensors",
+     "size": 5363328422,
+     "sha256": "feab2873c2976fb7ed666f8462549564a29409364388e0c8f6b015729d165e15"
+    },
+    {
+     "path": "model-00003-of-00003.safetensors",
+     "size": 4657658867,
+     "sha256": "bc607486deb1de5bc7e459932fda5c776a4f816b368feaa661bab8cfbb47e567"
+    },
+    {
+     "path": "model.safetensors.index.json",
+     "size": 176940,
+     "sha256": "bf198c9f5ea6462addca1966e5dd669c407537a876e82cf06db9084c5c850b13"
+    },
+    {
+     "path": "processor_config.json",
+     "size": 1316,
+     "sha256": "de3e580aebdc98272d4c4547daffe6525fcbae18a83a0e0bcf0d7444d4ee6f37"
+    },
+    {
+     "path": "tokenizer.json",
+     "size": 32169626,
+     "sha256": "cc8d3a0ce36466ccc1278bf987df5f71db1719b9ca6b4118264f45cb627bfe0f"
+    },
+    {
+     "path": "tokenizer_config.json",
+     "size": 2740,
+     "sha256": "080d9e1aff284e2f6043889cd05367966f7c7b80e025fbc0b06745e218158656"
+    }
+   ]
+  },
+  {
+   "id": "embeddinggemma-300m",
+   "kind": "search",
+   "name": "EmbeddingGemma 300M",
+   "repo": "mlx-community/embeddinggemma-300m-4bit",
+   "revision": "5d9ef074df3957afc5c77127f208fddbc3c54187",
+   "license": {
+    "name": "Gemma Terms of Use",
+    "url": "https://ai.google.dev/gemma/terms"
+   },
+   "minRamGb": 8,
+   "files": [
+    {
+     "path": "added_tokens.json",
+     "size": 35,
+     "sha256": "50b2f405ba56a26d4913fd772089992252d7f942123cc0a034d96424221ba946"
+    },
+    {
+     "path": "config.json",
+     "size": 1726,
+     "sha256": "8f7e856558357fea02487ff368eac6dd899fcc557290e34efa70ffd4d6ea78e8"
+    },
+    {
+     "path": "config_sentence_transformers.json",
+     "size": 997,
+     "sha256": "8eadac15526f83d8950aa8d962a7f4f6e3d678bea71689960194561f33a5f64f"
+    },
+    {
+     "path": "generation_config.json",
+     "size": 133,
+     "sha256": "1fb1efd221c1ca88a736d1b36cb47d754c177677e222acb3b1e5424c5d664870"
+    },
+    {
+     "path": "model.safetensors",
+     "size": 173210751,
+     "sha256": "f2366c4c0dfdac15b30548ee44c9e06d7e7c0eb0bd13d26279f953fe2c9b278a"
+    },
+    {
+     "path": "model.safetensors.index.json",
+     "size": 46809,
+     "sha256": "98a2ae36bcda747cb785d60ed521bd5a31c36406fc23117ad8435bc4cb32735b"
+    },
+    {
+     "path": "modules.json",
+     "size": 573,
+     "sha256": "5b5649645fb756dad1a8e2efe7872d3bb32bc00b93c95f276dd17f474eedccdc"
+    },
+    {
+     "path": "sentence_bert_config.json",
+     "size": 58,
+     "sha256": "5ea26221ce733ace29a3897360e7c6ac8816b2ca0f7306657d69e594fece7325"
+    },
+    {
+     "path": "special_tokens_map.json",
+     "size": 662,
+     "sha256": "2f7b0adf4fb469770bb1490e3e35df87b1dc578246c5e7e6fc76ecf33213a397"
+    },
+    {
+     "path": "tokenizer.json",
+     "size": 33385008,
+     "sha256": "6852f8d561078cc0cebe70ca03c5bfdd0d60a45f9d2e0e1e4cc05b68e9ec329e"
+    },
+    {
+     "path": "tokenizer.model",
+     "size": 4689074,
+     "sha256": "1299c11d7cf632ef3b4e11937501358ada021bbdf7c47638d13c0ee982f2e79c"
+    },
+    {
+     "path": "tokenizer_config.json",
+     "size": 1155346,
+     "sha256": "9076840490613047bc9115963ee96b7702018b0d26ba644240bf856efda93118"
+    }
+   ]
+  }
+ ]
+}

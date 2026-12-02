@@ -23,6 +23,11 @@ final class HotkeyFeature: CompanionFeature {
     var onKeyDown: (() -> Void)?
     /// Esc, from the key tap (the controller counts two for "stop everything").
     var onEsc: (() -> Void)?
+    /// Private Intelligence is on: no voice. Three Control taps are Fill (`onFill`), and a Control +
+    /// Fn hold opens the ask box (`onAskHold`) instead of the microphone.
+    var privateMode: () -> Bool = { false }
+    var onFill: (() -> Void)?
+    var onAskHold: (() -> Void)?
     private var holdTimer: Task<Void, Never>?
     /// Retries the key tap until macOS allows it (Input Monitoring granted after the companion
     /// was turned on: the user should not have to switch it off and on again).
@@ -34,6 +39,14 @@ final class HotkeyFeature: CompanionFeature {
 
     /// The settings the hotkey reads (hands-free, the second hotkey). M4's settings call this.
     func apply(config: HotkeyConfig) {
+        monitor.update(config: config)
+    }
+
+    /// The mode turned on or off: three Control taps change meaning (Fill, or hands-free).
+    func setPrivateMode(_ on: Bool) {
+        var config = monitor.config
+        guard config.privateMode != on else { return }
+        config.privateMode = on
         monitor.update(config: config)
     }
 
@@ -82,7 +95,18 @@ final class HotkeyFeature: CompanionFeature {
 
     private func handle(output: HotkeyOutput) {
         guard let context else { return }
+        if privateMode() {
+            switch output {
+            case .fill: onFill?()
+            case .pttDown: onAskHold?()
+            case .secureLost: break
+            default: break  // no microphone, no voice turn
+            }
+            return
+        }
         switch output {
+        case .fill:
+            break
         case .micStart:
             onKeyDown?()
             micReady = false

@@ -2,6 +2,7 @@ import AppKit
 import ApplicationServices
 import AVFoundation
 import CoreGraphics
+import EventKit
 
 /// macOS privacy permissions Polly depends on. The companion asks for each one only when the
 /// feature that needs it is used (Input Monitoring when it is turned on, the microphone at the
@@ -60,6 +61,32 @@ enum Permissions {
         }
     }
 
+    /// Private Intelligence reads Mail, Messages, Notes and Contacts from their files. macOS has no
+    /// question for this: an `open` of a protected file fails with EPERM until the user allows
+    /// Polly in Full Disk Access. A file that does not exist says nothing, so several are tried.
+    static var fullDiskAccess: Bool {
+        let home = FileManager.default.homeDirectoryForCurrentUser.path
+        for path in ["\(home)/Library/Messages/chat.db", "\(home)/Library/Safari/Bookmarks.plist",
+                     "\(home)/Library/Application Support/com.apple.TCC/TCC.db", "\(home)/Library/Mail"] {
+            let fd = Darwin.open(path, O_RDONLY)
+            if fd >= 0 {
+                Darwin.close(fd)
+                return true
+            }
+            if errno == EPERM || errno == EACCES { return false }
+        }
+        return false
+    }
+
+    /// Private Intelligence's Calendar source (EventKit, read only).
+    static var calendar: String {
+        switch EKEventStore.authorizationStatus(for: .event) {
+        case .fullAccess: "granted"
+        case .notDetermined: "ask"
+        default: "settings"
+        }
+    }
+
     /// Needed by the companion to hear the user while a key is held.
     static var microphone: AVAuthorizationStatus { AVCaptureDevice.authorizationStatus(for: .audio) }
 
@@ -92,6 +119,9 @@ enum Permissions {
             "inputMonitoring": state(inputMonitoring, promptedKey("inputMonitoring")),
             "accessibility": state(accessibility, promptedKey("accessibility")),
             "screenRecording": state(screenRecording, promptedKey("screenRecording")),
+            // Private Intelligence's sources (the companion's own list does not show these).
+            "fullDiskAccess": fullDiskAccess ? "granted" : "settings",
+            "calendar": calendar,
         ]
     }
 
@@ -121,6 +151,15 @@ enum Permissions {
             if first { _ = CGRequestScreenCaptureAccess() } else if !screenRecording {
                 open("x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture")
             }
+        case "fullDiskAccess":
+            if !fullDiskAccess { open("x-apple.systempreferences:com.apple.preference.security?Privacy_AllFiles") }
+        case "calendar":
+            if EKEventStore.authorizationStatus(for: .event) == .notDetermined {
+                _ = try? await LocalSources.eventStore.requestFullAccessToEvents()
+            } else if EKEventStore.authorizationStatus(for: .event) != .fullAccess {
+                open("x-apple.systempreferences:com.apple.preference.security?Privacy_Calendars")
+            }
+            return
         default:
             return
         }

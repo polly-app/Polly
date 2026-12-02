@@ -23,6 +23,7 @@ import { TogetherSection } from "../multiplayer/InvitePane";
 import { usePresence } from "../multiplayer/session";
 import { ABILITY_LABEL, APP_INFO, APP_NAMES, type Ability } from "../settings/connections";
 import { CompanionGroup } from "../settings/CompanionGroup";
+import { LocalGroup } from "../settings/LocalGroup";
 import { permsLine, useMacPermissions } from "../settings/macPermissions";
 import { SeasonSettings, seasonLine } from "../settings/SeasonSettings";
 import { useSeasonSetting } from "../interior/seasons/seasonStore";
@@ -133,12 +134,12 @@ function Glyph({ d, size = "md" }: { d: string; size?: "md" | "lg" }) {
   );
 }
 
-type SectionId = "you" | "harnesses" | "answers" | "skills" | "vault" | "apps" | "voice" | "phone" | "computers" | "sharing" | "decor" | "companion" | "shortcuts";
+type SectionId = "you" | "harnesses" | "answers" | "skills" | "vault" | "apps" | "voice" | "phone" | "computers" | "sharing" | "decor" | "companion" | "private" | "shortcuts";
 const SECTION_GROUPS: { title: string; ids: SectionId[] }[] = [
   { title: "You", ids: ["you"] },
   { title: "Agents", ids: ["harnesses", "answers", "skills", "vault"] },
   { title: "Connections", ids: ["apps", "voice", "phone", "computers"] },
-  { title: "Office", ids: ["sharing", "decor", "companion", "shortcuts"] },
+  { title: "Office", ids: ["sharing", "decor", "companion", "private", "shortcuts"] },
 ];
 const SECTION_NAME: Record<SectionId, string> = {
   you: "Profile",
@@ -153,6 +154,7 @@ const SECTION_NAME: Record<SectionId, string> = {
   sharing: "Sharing",
   decor: "Seasonal decor",
   companion: "Companion",
+  private: "Private Intelligence",
   shortcuts: "Keyboard shortcuts",
 };
 const SECTION_ABOUT: Record<SectionId, string> = {
@@ -168,6 +170,7 @@ const SECTION_ABOUT: Record<SectionId, string> = {
   sharing: "Invite people to walk around this office with you, with voice and cameras.",
   decor: "Dress your CEO office for Halloween or Christmas: lights, candles and decorations on the top floor.",
   companion: "Polly in your Mac's notch: what macOS must allow, hotkeys, what it may read, and your data.",
+  private: "A mode of the notch that runs only on this Mac: local models, a memory of what you allow, Fill in any text field, and Ask at the notch.",
   shortcuts: "Keys that work in the office and on the tablet.",
 };
 const SECTION_KEY = "polly.settings.section";
@@ -323,6 +326,8 @@ export function SettingsTab() {
         return { text: seasonLine(seasonSetting) };
       case "companion":
         return { text: permsLine(macPerms.perms) };
+      case "private":
+        return { text: "On this Mac" };
       case "shortcuts":
         return { text: `${KEYS.length} keys` };
     }
@@ -356,6 +361,8 @@ export function SettingsTab() {
         return <Glyph d={ICON.decor} size={size} />;
       case "companion":
         return <Glyph d={ICON.companion} size={size} />;
+      case "private":
+        return <Glyph d={ICON.lock} size={size} />;
       case "shortcuts":
         return <Glyph d={ICON.keyboard} size={size} />;
     }
@@ -482,6 +489,12 @@ export function SettingsTab() {
         return (
           <div className="set-embed">
             <CompanionGroup />
+          </div>
+        );
+      case "private":
+        return (
+          <div className="set-embed">
+            <LocalGroup />
           </div>
         );
       case "shortcuts":

@@ -13,7 +13,8 @@ export function measureParts(root: ParentNode = document): Rect[] {
 /**
  * Tells the app where the clickable parts are (`overlay.hitRects`, only on change) and whether the
  * panel should be grown (`companion.setOpen`: true while any part is on the page, even one that
- * is folding away; false once none is). Re-measures when the page changes, never on a timer.
+ * is folding away, or anything marked `data-show`, which is drawn but never clicked; false once
+ * none is). Re-measures when the page changes, never on a timer.
  */
 export function useHitRects(send: (msg: BridgeMessage) => void) {
   useEffect(() => {
@@ -23,7 +24,8 @@ export function useHitRects(send: (msg: BridgeMessage) => void) {
     const run = () => {
       queued = false;
       report(computeHitRects(measureParts(), { w: innerWidth, h: innerHeight }));
-      const now = document.querySelector("[data-hit]") !== null;
+      // `data-show`: drawn over the display but never clicked (the takeover frame, the Fill orbit).
+      const now = document.querySelector("[data-hit], [data-show]") !== null;
       if (now !== open) {
         open = now;
         send({ type: "companion.setOpen", open: now });

@@ -14,6 +14,8 @@ public enum HotkeyOutput: String, Codable, Sendable, Equatable {
     case pttCancel = "ptt.cancel"
     /// Secure input hid a hold from the tap. Said once.
     case secureLost = "secure.lost"
+    /// Private Intelligence: three quick Control taps ask for a draft of the focused field.
+    case fill = "fill"
 }
 
 /// One thing that happened, with its time in milliseconds (any steady clock).
@@ -52,10 +54,23 @@ public struct HotkeyConfig: Sendable, Equatable, Codable {
     public var handsFree: Bool
     /// The second hotkey: these modifiers held exactly, plus this key. Nil turns it off.
     public var hotkey2: Second?
+    /// Private Intelligence is on: three Control taps within `fillWindowMs` mean Fill and never
+    /// touch hands-free (there is no voice in the mode).
+    public var privateMode: Bool
 
-    public init(handsFree: Bool = false, hotkey2: Second? = .init(code: 49, flags: [.control, .option])) {
+    public init(handsFree: Bool = false, hotkey2: Second? = .init(code: 49, flags: [.control, .option]), privateMode: Bool = false) {
         self.handsFree = handsFree
         self.hotkey2 = hotkey2
+        self.privateMode = privateMode
+    }
+
+    private enum CodingKeys: String, CodingKey { case handsFree, hotkey2, privateMode }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        handsFree = try c.decodeIfPresent(Bool.self, forKey: .handsFree) ?? false
+        hotkey2 = try c.decodeIfPresent(Second.self, forKey: .hotkey2)
+        privateMode = try c.decodeIfPresent(Bool.self, forKey: .privateMode) ?? false
     }
 }
 
@@ -72,6 +87,7 @@ public struct HotkeyState: Sendable, Equatable {
     public static let holdMs: Double = 250
     public static let tapMaxMs: Double = 300
     public static let tapWindowMs: Double = 1000
+    public static let fillWindowMs: Double = 600
     public static let escapeCode = 53
 
     public private(set) var mode: Mode = .idle
@@ -106,6 +122,8 @@ public struct HotkeyState: Sendable, Equatable {
                     source = .fn
                     since = t
                     resetTaps()
+                } else if config.privateMode {
+                    if tapFlags(f, prev: prev, t: t, window: Self.fillWindowMs) { out.append(.fill) }
                 } else if config.handsFree && tapFlags(f, prev: prev, t: t) {
                     mode = .handsFree
                     out += [.micStart, .pttDown]
@@ -174,7 +192,7 @@ public struct HotkeyState: Sendable, Equatable {
     }
 
     /// Counts Control taps. True when the third one just finished.
-    private mutating func tapFlags(_ f: Set<HotkeyModifier>, prev: Set<HotkeyModifier>, t: Double) -> Bool {
+    private mutating func tapFlags(_ f: Set<HotkeyModifier>, prev: Set<HotkeyModifier>, t: Double, window: Double = tapWindowMs) -> Bool {
         if f == [.control] {
             tapStart = prev.isEmpty ? t : nil
             return false
@@ -182,7 +200,7 @@ public struct HotkeyState: Sendable, Equatable {
         if f.isEmpty, let start = tapStart {
             let quick = t - start <= Self.tapMaxMs
             tapStart = nil
-            taps = quick ? taps.filter { t - $0 <= Self.tapWindowMs } + [t] : []
+            taps = quick ? taps.filter { t - $0 <= window } + [t] : []
             if taps.count >= 3 {
                 taps = []
                 return true

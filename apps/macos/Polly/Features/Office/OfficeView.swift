@@ -176,6 +176,9 @@ struct OfficeView: View {
                 _ = await app.companion.enableComputerUse()
                 if let webView = model.webView { WebSurfaces.send(["type": "companion.settings.changed"], to: webView) }
             }
+        case "companion.local.changed":
+            // Settings › Private Intelligence changed: the overlay reads the mode again.
+            app.companion.localChanged()
         case "folder.pick":
             if let id = message.body["requestId"] as? String {
                 model.pickFolder(requestId: id, start: message.body["start"] as? String, prompt: message.body["prompt"] as? String)

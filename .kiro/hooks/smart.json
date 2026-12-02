@@ -10,7 +10,7 @@
         "command": "node .kiro/hooks/scripts/polly-hooks.mjs session-start"
       },
       "timeout": 20,
-      "enabled": false
+      "enabled": true
     },
     {
       "name": "Remember the ask",
@@ -21,7 +21,7 @@
         "command": "node .kiro/hooks/scripts/polly-hooks.mjs prompt-submit"
       },
       "timeout": 5,
-      "enabled": false
+      "enabled": true
     },
     {
       "name": "Test log",
@@ -33,7 +33,7 @@
         "command": "node .kiro/hooks/scripts/polly-hooks.mjs after-shell"
       },
       "timeout": 5,
-      "enabled": false
+      "enabled": true
     },
     {
       "name": "Finish check",
@@ -44,7 +44,7 @@
         "command": "node .kiro/hooks/scripts/polly-hooks.mjs finish-check"
       },
       "timeout": 300,
-      "enabled": false
+      "enabled": true
     },
     {
       "name": "Polly says done",
@@ -55,7 +55,7 @@
         "command": "node .kiro/hooks/scripts/polly-hooks.mjs polly-done"
       },
       "timeout": 5,
-      "enabled": false
+      "enabled": true
     },
     {
       "name": "Spec task: before",
@@ -66,7 +66,7 @@
         "command": "node .kiro/hooks/scripts/polly-hooks.mjs pre-task"
       },
       "timeout": 10,
-      "enabled": false
+      "enabled": true
     },
     {
       "name": "Spec task: after",
@@ -77,7 +77,7 @@
         "command": "node .kiro/hooks/scripts/polly-hooks.mjs post-task"
       },
       "timeout": 300,
-      "enabled": false
+      "enabled": true
     },
     {
       "name": "Compaction memory: save",
@@ -88,7 +88,7 @@
         "command": "node .kiro/hooks/scripts/polly-hooks.mjs pre-compact"
       },
       "timeout": 10,
-      "enabled": false
+      "enabled": true
     },
     {
       "name": "Compaction memory: restore",
@@ -99,7 +99,7 @@
         "command": "node .kiro/hooks/scripts/polly-hooks.mjs post-compact"
       },
       "timeout": 10,
-      "enabled": false
+      "enabled": true
     }
   ]
 }

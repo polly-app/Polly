@@ -36,8 +36,31 @@ struct CompanionWire: Codable, Equatable, Sendable {
     var computerUse = false
     var browsers = false
     var denyApps: [String] = []
+    /// Private Intelligence is on (`/companion/settings` says so; the mode's own settings are its own).
+    var privateMode = false
 
     var needsConsent: Bool { consentVersion != consentCurrent }
+
+    private enum CodingKeys: String, CodingKey {
+        case enabled, consentVersion, consentCurrent, handsFree, hotkey2, harness, warmBrain, computerUse, browsers, denyApps, privateMode
+    }
+
+    init() {}
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        enabled = try c.decodeIfPresent(Bool.self, forKey: .enabled) ?? false
+        consentVersion = try c.decodeIfPresent(Int.self, forKey: .consentVersion) ?? 0
+        consentCurrent = try c.decodeIfPresent(Int.self, forKey: .consentCurrent) ?? 1
+        handsFree = try c.decodeIfPresent(Bool.self, forKey: .handsFree) ?? false
+        hotkey2 = try c.decodeIfPresent(String.self, forKey: .hotkey2) ?? ""
+        harness = try c.decodeIfPresent(String.self, forKey: .harness) ?? ""
+        warmBrain = try c.decodeIfPresent(Bool.self, forKey: .warmBrain) ?? false
+        computerUse = try c.decodeIfPresent(Bool.self, forKey: .computerUse) ?? false
+        browsers = try c.decodeIfPresent(Bool.self, forKey: .browsers) ?? false
+        denyApps = try c.decodeIfPresent([String].self, forKey: .denyApps) ?? []
+        privateMode = try c.decodeIfPresent(Bool.self, forKey: .privateMode) ?? false
+    }
 }
 
 /// The second hotkey as the settings name it: modifiers and one key, joined with "+".
@@ -87,7 +110,7 @@ final class CompanionSettings {
     var enabled: Bool { wire.enabled }
 
     var hotkeyConfig: HotkeyConfig {
-        HotkeyConfig(handsFree: wire.handsFree, hotkey2: HotkeySpec.parse(wire.hotkey2))
+        HotkeyConfig(handsFree: wire.handsFree, hotkey2: HotkeySpec.parse(wire.hotkey2), privateMode: wire.privateMode)
     }
 
     /// Waits for the backend to come up (up to two minutes), then reads the settings. If the

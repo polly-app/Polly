@@ -30,7 +30,7 @@ final class PermissionGuide {
         @Published var done = false
     }
 
-    private static let paneNames = ["inputMonitoring": "Input Monitoring", "accessibility": "Accessibility", "screenRecording": "Screen Recording"]
+    private static let paneNames = ["inputMonitoring": "Input Monitoring", "accessibility": "Accessibility", "screenRecording": "Screen Recording", "fullDiskAccess": "Full Disk Access"]
 
     /// Shows the helper for `kind` once System Settings is in front ("inputMonitoring",
     /// "accessibility", "screenRecording"); other kinds need no drag.

@@ -11,6 +11,9 @@ struct CompanionContext {
     /// The overlay takes every click on its display (true) or only its own parts' (false): on while
     /// the user marks the screen, so a press-and-drag draws instead of reaching the app below.
     var catchMouse: (Bool) -> Void = { _ in }
+    /// Private Intelligence's ask box: the overlay takes the keyboard (true) while the box is open,
+    /// without making Polly the active app, and gives it back (false) when it closes.
+    var takeKeys: (Bool) -> Void = { _ in }
 }
 
 /// One feature of the companion's native side. Each lives in its own file and is filled by its own
@@ -56,7 +59,18 @@ enum CompanionFeatures {
         let proactive = ProactiveFeature()
         proactive.sendToBackend = { [weak bridge] in bridge?.sendFrame($0) }
         proactive.denyApps = { [weak bridge] in bridge?.denyApps() ?? [] }
-        return [hotkey, bridge, reader, GuideFeature(), act, proactive]
+        // Private Intelligence: Fill on three Control taps, the ask box, the key and the idle state
+        // for the nightly build, and the Calendar and screenshot reads. Idle while the mode is off.
+        let local = LocalFeature()
+        local.sendToBackend = { [weak bridge] in bridge?.sendFrame($0) }
+        local.denyApps = { [weak bridge] in bridge?.denyApps() ?? [] }
+        hotkey.privateMode = { [weak local] in local?.isOn ?? false }
+        hotkey.onFill = { [weak local] in local?.fillRequested() }
+        hotkey.onAskHold = { [weak local] in local?.askRequested() }
+        bridge.onConnect = { [weak local] in local?.connected() }
+        bridge.onLocalFrame = { [weak local] in local?.backendFrame($0) }
+        bridge.localRead = { [weak local] args in await local?.read(args: args) ?? ["ok": false, "error": "off"] }
+        return [hotkey, bridge, reader, GuideFeature(), act, proactive, local]
     }
 }
 

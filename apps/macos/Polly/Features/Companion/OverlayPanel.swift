@@ -56,7 +56,11 @@ final class OverlayPanel: NSPanel {
         setFrame(screen.frame, display: false)
     }
 
-    override var canBecomeKey: Bool { false }
+    /// Private Intelligence's ask box: the panel may take the keyboard only while the box is open.
+    /// It stays non-activating, so the app in front stays the active app.
+    var allowsKey = false
+
+    override var canBecomeKey: Bool { allowsKey }
     override var canBecomeMain: Bool { false }
 
     /// Replaces the hit rectangles (an empty list passes every click through).

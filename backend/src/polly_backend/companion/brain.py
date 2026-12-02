@@ -524,6 +524,11 @@ class Brain:
         failed; failed has `error`). Progress goes to the step sinks as one line per step."""
         if not self.svc.is_on:
             return {"status": "failed", "error": "The companion is off."}
+        from . import local
+
+        if local.is_on():
+            # Private Intelligence: nothing goes to the harness while the mode is on.
+            return {"status": "failed", "error": "Private Intelligence is on, so Polly answers on this Mac only."}
         if not task.strip():
             return {"status": "failed", "error": "No task was given."}
         screen = self.context() if screen_text is None and self.context else (screen_text or "")
@@ -618,6 +623,10 @@ class Brain:
 
     async def warm(self) -> None:
         """"Keep the brain ready": starts its session ahead of the first ask."""
+        from . import local
+
+        if local.is_on():
+            return
         record = self.agent()
         await self.manager.options(record.id)
 

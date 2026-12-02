@@ -1,0 +1,223 @@
+/* Private Intelligence's Fill (fill/FillCard.tsx, Orbit.tsx): the orbit at the caret, a thin outline
+   of printed dots round the field while the draft is written, and the card that rises with the
+   draft. Black glass in the island's family; Polly's spectrum on the edges only. */
+
+@property --cp-aura-a {
+  syntax: "<angle>";
+  initial-value: 0deg;
+  inherits: false;
+}
+
+/* The orbit: a pixel canvas centred on the caret. */
+.cp-orbit {
+  position: fixed;
+  z-index: 29;
+  image-rendering: pixelated;
+  pointer-events: none;
+}
+
+/* The field's outline: the spectrum seen through a dot grid, in a 3 px band round the field. */
+.cp-aura {
+  position: fixed;
+  z-index: 27;
+  border-radius: 12px;
+  background: conic-gradient(from var(--cp-aura-a), #8b5cf6, #d946ef, #fb7185, #f59e0b, #22d3ee, #8b5cf6);
+  padding: 3px;
+  -webkit-mask:
+    radial-gradient(circle, #000 0.95px, transparent 1.35px) 0 0 / 4px 4px,
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  -webkit-mask-composite: source-in, xor;
+  pointer-events: none;
+  animation:
+    cp-aura-turn 3.6s linear infinite,
+    cp-aura-in 320ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+.cp-aura.is-fading {
+  animation:
+    cp-aura-turn 3.6s linear infinite,
+    cp-aura-out 600ms ease-out both;
+}
+@keyframes cp-aura-turn {
+  to {
+    --cp-aura-a: 360deg;
+  }
+}
+@keyframes cp-aura-in {
+  from {
+    opacity: 0;
+    transform: scale(1.02);
+  }
+}
+@keyframes cp-aura-out {
+  to {
+    opacity: 0;
+  }
+}
+
+/* The card. */
+.cp-fill {
+  position: fixed;
+  z-index: 28;
+  box-sizing: border-box;
+  width: min(440px, calc(100vw - 24px));
+  padding: 12px 14px 12px;
+  border-radius: 18px;
+  background: rgb(12 11 16 / 0.94);
+  -webkit-backdrop-filter: blur(20px) saturate(1.4);
+  backdrop-filter: blur(20px) saturate(1.4);
+  color: #fff;
+  box-shadow:
+    inset 0 0 0 0.5px rgb(255 255 255 / 0.14),
+    inset 0 1px 0 rgb(255 255 255 / 0.08),
+    0 22px 48px -22px rgb(0 0 0 / 0.75);
+  font: 500 13px/1.45 var(--pf-font);
+  -webkit-font-smoothing: antialiased;
+  transform-origin: 28px 0;
+  animation: cp-fill-in 460ms cubic-bezier(0.3, 1.3, 0.45, 1) both;
+}
+.cp-fill.is-landing {
+  animation-delay: 160ms;
+}
+.cp-fill.is-above {
+  transform-origin: 28px 100%;
+}
+@keyframes cp-fill-in {
+  from {
+    opacity: 0;
+    transform: translateY(-8px) scale(0.94);
+    filter: blur(6px);
+  }
+}
+.cp-fill.is-done {
+  animation: cp-fill-out 1100ms cubic-bezier(0.32, 0.72, 0, 1) both;
+}
+@keyframes cp-fill-out {
+  0%,
+  55% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-4px);
+    filter: blur(4px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cp-fill,
+  .cp-fill.is-done,
+  .cp-aura {
+    animation: none;
+  }
+}
+.cp-fill-top {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+/* Polly's diamond. */
+.cp-fill-mark {
+  width: 9px;
+  height: 9px;
+  margin: 0 2px 0 3px;
+  border-radius: 1.5px;
+  background: linear-gradient(135deg, #a78bfa, #e879f9);
+  box-shadow: 0 0 10px rgb(217 70 239 / 0.6);
+  transform: rotate(45deg);
+}
+.cp-fill.is-filling .cp-fill-mark {
+  animation: cp-fill-spin 0.9s cubic-bezier(0.5, 0, 0.5, 1) infinite;
+}
+@keyframes cp-fill-spin {
+  to {
+    transform: rotate(405deg);
+  }
+}
+.cp-fill-title {
+  font-size: 12.5px;
+  font-weight: 650;
+  letter-spacing: 0.01em;
+}
+.cp-fill.is-done .cp-fill-title {
+  color: #c4f1d9;
+}
+.cp-fill-app {
+  color: rgb(255 255 255 / 0.45);
+  font-size: 12px;
+}
+.cp-fill-mem {
+  margin-left: auto;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, rgb(139 92 246 / 0.22), rgb(217 70 239 / 0.22));
+  box-shadow: inset 0 0 0 0.5px rgb(232 121 249 / 0.4);
+  color: #f0d4ff;
+  font-size: 10.5px;
+  font-weight: 650;
+}
+.cp-fill-text {
+  max-height: 220px;
+  margin-top: 10px;
+  padding: 10px 12px;
+  overflow-y: auto;
+  border-radius: 12px;
+  background: rgb(255 255 255 / 0.06);
+  box-shadow: inset 0 0 0 0.75px rgb(255 255 255 / 0.12);
+  color: rgb(255 255 255 / 0.94);
+  font-size: 14px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  scrollbar-width: thin;
+}
+.cp-fill.is-filling .cp-fill-text {
+  opacity: 0.55;
+}
+.cp-fill-note {
+  margin-top: 6px;
+  color: rgb(255 255 255 / 0.72);
+}
+.cp-fill-foot {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 10px;
+}
+.cp-fill-keys {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: rgb(255 255 255 / 0.4);
+  font-size: 11px;
+  font-weight: 600;
+}
+.cp-fill kbd {
+  padding: 0 5px;
+  border-radius: 5px;
+  background: rgb(255 255 255 / 0.1);
+  box-shadow: inset 0 -1px 0 rgb(255 255 255 / 0.06);
+  color: rgb(255 255 255 / 0.75);
+  font: 600 10.5px/1.6 var(--pf-font);
+}
+.cp-fill-buttons {
+  display: flex;
+  gap: 6px;
+  margin-left: auto;
+}
+.cp-fill-btn {
+  height: 26px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 999px;
+  background: rgb(255 255 255 / 0.1);
+  color: #fff;
+  font: 650 12px/1 var(--pf-font);
+  cursor: pointer;
+}
+.cp-fill-btn.is-primary {
+  background: #fff;
+  color: #111;
+}
+.cp-fill-btn:active {
+  transform: scale(0.96);
+}

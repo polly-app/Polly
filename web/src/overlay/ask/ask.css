@@ -1,0 +1,352 @@
+/* Ask at the notch (ask/AskBox.tsx). The box grows out of the notch (--n-w × --n-h, from the app)
+   into the island's black with ears into the screen edge, on the island's spring; it goes back
+   into the notch on close. Polly's spectrum glows on its sides and foot while it thinks (never the
+   top edge, which meets the bezel), with a band of printed dots running along the foot.
+   Tokens only (--cp-*, --polly-*), plus Polly's spectrum. */
+@property --cp-piask-a {
+  syntax: "<angle>";
+  initial-value: 0deg;
+  inherits: false;
+}
+.cp-piask-wrap {
+  position: fixed;
+  inset: 0 0 auto 0;
+  display: flex;
+  justify-content: center;
+  pointer-events: none;
+  z-index: 30;
+}
+.cp-piask {
+  position: relative;
+  box-sizing: border-box;
+  width: min(560px, calc(100vw - 32px));
+  border-radius: 0 0 26px 26px;
+  background: #000;
+  color: var(--cp-text);
+  box-shadow: 0 26px 60px -26px rgb(0 0 0 / 0.8);
+  font: 500 13px/1.45 var(--pf-font);
+  -webkit-font-smoothing: antialiased;
+  pointer-events: auto;
+  animation: cp-piask-grow 560ms var(--cp-spring) both;
+}
+.cp-piask.is-leaving {
+  animation: cp-piask-retract 460ms cubic-bezier(0.33, 0, 0.2, 1) both;
+}
+/* From the notch's own size to the box (clip-path keeps the ears and the content still). */
+@keyframes cp-piask-grow {
+  from {
+    clip-path: inset(0 calc(50% - var(--n-w) / 2) calc(100% - var(--n-h)) calc(50% - var(--n-w) / 2) round 0 0 12px 12px);
+  }
+  to {
+    clip-path: inset(0 -20px -40px -20px round 0 0 26px 26px);
+  }
+}
+@keyframes cp-piask-retract {
+  from {
+    clip-path: inset(0 -20px -40px -20px round 0 0 26px 26px);
+  }
+  to {
+    clip-path: inset(0 calc(50% - var(--n-w) / 2) calc(100% - var(--n-h)) calc(50% - var(--n-w) / 2) round 0 0 12px 12px);
+  }
+}
+.cp-piask-body {
+  position: relative;
+  z-index: 1;
+  padding: calc(var(--n-h) + 4px) 16px 12px;
+  animation: cp-piask-content 300ms ease-out both 200ms;
+}
+.cp-piask.is-leaving .cp-piask-body {
+  animation: cp-piask-content-out 200ms ease-in both;
+}
+@keyframes cp-piask-content {
+  from {
+    opacity: 0;
+    filter: blur(6px);
+    transform: translateY(-4px);
+  }
+}
+@keyframes cp-piask-content-out {
+  to {
+    opacity: 0;
+    filter: blur(7px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cp-piask,
+  .cp-piask.is-leaving,
+  .cp-piask-body {
+    animation: none;
+  }
+}
+
+/* The skirt: a hairline on the sides and foot; Polly's spectrum, turning, while it thinks. */
+.cp-piask-skirt,
+.cp-piask-glow {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  -webkit-mask: linear-gradient(to bottom, transparent 0, #000 46px);
+}
+.cp-piask-skirt {
+  padding: 1px;
+  background: rgb(255 255 255 / 0.11);
+  -webkit-mask:
+    linear-gradient(to bottom, transparent 0, #000 46px),
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  -webkit-mask-composite: source-in, xor;
+  z-index: 2;
+}
+.cp-piask.is-busy .cp-piask-skirt {
+  padding: 1.4px;
+  background: conic-gradient(from var(--cp-piask-a), #6c5ce5, #9b48d4, #e8388f, #ff4646, #ff8e3c, #fde2a3, #4a90e2, #6c5ce5);
+  animation: cp-piask-turn 6.5s linear infinite;
+}
+.cp-piask-glow {
+  inset: -2px;
+  background: conic-gradient(from var(--cp-piask-a), #6c5ce5, #9b48d4, #e8388f, #ff4646, #ff8e3c, #fde2a3, #4a90e2, #6c5ce5);
+  filter: blur(14px);
+  opacity: 0;
+  transition: opacity 0.7s ease;
+  z-index: -1;
+}
+.cp-piask.is-busy .cp-piask-glow {
+  opacity: 0.55;
+  animation:
+    cp-piask-turn 6.5s linear infinite,
+    cp-piask-breathe 3.2s ease-in-out infinite alternate;
+}
+@keyframes cp-piask-turn {
+  to {
+    --cp-piask-a: 360deg;
+  }
+}
+@keyframes cp-piask-breathe {
+  from {
+    opacity: 0.42;
+  }
+  to {
+    opacity: 0.66;
+  }
+}
+/* The band of printed dots along the foot while it thinks. */
+.cp-piask.is-busy::after {
+  content: "";
+  position: absolute;
+  left: 18px;
+  right: 18px;
+  bottom: 5px;
+  height: 4px;
+  z-index: 2;
+  background: linear-gradient(90deg, transparent, #9b48d4, #e8388f, #ff8e3c, transparent) 0 0 / 40% 100% no-repeat;
+  -webkit-mask: radial-gradient(circle, #000 0.9px, transparent 1.3px) 0 0 / 4px 4px;
+  animation: cp-piask-band 1.6s cubic-bezier(0.45, 0, 0.55, 1) infinite;
+}
+@keyframes cp-piask-band {
+  from {
+    background-position: -60% 0;
+  }
+  to {
+    background-position: 160% 0;
+  }
+}
+
+.cp-piask-top {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+.cp-piask-mascot {
+  flex: none;
+  image-rendering: pixelated;
+}
+.cp-piask-title {
+  font-size: 13px;
+  font-weight: 650;
+  letter-spacing: -0.005em;
+}
+.cp-piask-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--cp-quiet);
+  font-size: 11.5px;
+  font-weight: 500;
+}
+.cp-piask-tag i {
+  width: 6px;
+  height: 6px;
+  border-radius: 1px;
+  background: linear-gradient(135deg, #a78bfa, #e879f9);
+  transform: rotate(45deg);
+}
+.cp-piask-new {
+  margin-left: auto;
+  height: 22px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 999px;
+  background: rgb(255 255 255 / 0.08);
+  color: var(--cp-muted);
+  font: 600 11.5px/1 var(--pf-font);
+  cursor: pointer;
+}
+.cp-piask-new:hover {
+  color: var(--cp-text);
+}
+.cp-piask-turns {
+  display: grid;
+  gap: 12px;
+  max-height: 46vh;
+  margin: 0 -4px 12px;
+  padding: 0 4px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+.cp-piask-turn {
+  display: grid;
+  gap: 7px;
+  animation: cp-piask-row 300ms var(--cp-settle) both;
+}
+@keyframes cp-piask-row {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+    filter: blur(3px);
+  }
+}
+.cp-piask-you {
+  justify-self: end;
+  max-width: 85%;
+  padding: 7px 12px;
+  border-radius: 15px 15px 5px 15px;
+  background: rgb(255 255 255 / 0.1);
+  color: var(--cp-text);
+  overflow-wrap: anywhere;
+}
+.cp-piask-say {
+  max-width: 94%;
+  color: rgb(255 255 255 / 0.94);
+  font-size: 13.5px;
+  line-height: 1.5;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+.cp-piask-thinking {
+  width: max-content;
+  color: transparent;
+  background: linear-gradient(90deg, var(--cp-quiet) 0%, var(--cp-text) 50%, var(--cp-quiet) 100%) 0 0 / 200% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  font: italic 400 14px/1.4 ui-serif, "New York", Georgia, serif;
+  animation: cp-piask-shine 1.6s linear infinite;
+}
+@keyframes cp-piask-shine {
+  to {
+    background-position: -200% 0;
+  }
+}
+.cp-piask-error {
+  color: var(--polly-yellow);
+  font-weight: 600;
+}
+.cp-piask-done {
+  display: grid;
+  gap: 5px;
+  margin: 2px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.cp-piask-done li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: rgb(255 255 255 / 0.62);
+  font-size: 12px;
+  animation: cp-piask-row 300ms var(--cp-settle) both;
+}
+.cp-piask-done li::before {
+  content: "";
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border-radius: 1px;
+  background: linear-gradient(135deg, #a78bfa, #e879f9);
+  transform: rotate(45deg);
+}
+.cp-piask-field {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  padding: 7px 7px 7px 14px;
+  border-radius: 15px;
+  background: rgb(255 255 255 / 0.065);
+  box-shadow: inset 0 0 0 0.75px rgb(255 255 255 / 0.14);
+  transition: box-shadow 0.18s var(--cp-settle);
+}
+.cp-piask-field:focus-within {
+  box-shadow: inset 0 0 0 0.75px rgb(255 255 255 / 0.26);
+}
+.cp-piask-field textarea {
+  flex: 1;
+  min-height: 24px;
+  max-height: 120px;
+  padding: 3px 0;
+  border: 0;
+  outline: 0;
+  resize: none;
+  background: none;
+  color: var(--cp-text);
+  font: 500 14px/1.45 var(--pf-font);
+  field-sizing: content;
+}
+.cp-piask-field textarea::placeholder {
+  color: rgb(255 255 255 / 0.4);
+  font: italic 400 14px/1.45 ui-serif, "New York", Georgia, serif;
+}
+.cp-piask-send {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 28px;
+  height: 28px;
+  border: 0;
+  border-radius: 10px;
+  background: #fff;
+  color: #111;
+  cursor: pointer;
+  transition: opacity 0.15s, transform 0.15s var(--cp-settle);
+}
+.cp-piask-send:disabled {
+  opacity: 0.22;
+  cursor: default;
+}
+.cp-piask-send:not(:disabled):active {
+  transform: scale(0.92);
+}
+.cp-piask-keys {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  margin-top: 9px;
+  padding: 0 2px;
+  color: var(--cp-quiet);
+  font-size: 11px;
+  font-weight: 500;
+}
+.cp-piask-keys-fill {
+  margin-left: auto;
+}
+.cp-piask kbd {
+  display: inline-block;
+  min-width: 14px;
+  padding: 0 4px;
+  border-radius: 5px;
+  background: rgb(255 255 255 / 0.09);
+  box-shadow: inset 0 -1px 0 rgb(255 255 255 / 0.06);
+  color: var(--cp-muted);
+  font: 600 10.5px/1.6 var(--pf-font);
+  text-align: center;
+}

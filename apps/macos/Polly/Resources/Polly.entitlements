@@ -12,5 +12,9 @@
 	<!-- Hardened runtime: allow the camera for office camera bubbles (off until turned on). -->
 	<key>com.apple.security.device.camera</key>
 	<true/>
+	<!-- Hardened runtime: Private Intelligence reads Calendar events into the local memory, only
+	     when the user turns the Calendar source on. -->
+	<key>com.apple.security.personal-information.calendars</key>
+	<true/>
 </dict>
 </plist>

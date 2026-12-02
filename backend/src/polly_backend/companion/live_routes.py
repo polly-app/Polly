@@ -45,6 +45,12 @@ def make_router(svc: CompanionService, require_token: Callable) -> APIRouter:
             if not svc.is_on:
                 await ws.close(code=status.WS_1008_POLICY_VIOLATION)
                 return
+            from . import local
+
+            if local.is_on():
+                # Private Intelligence: no voice session leaves the Mac while the mode is on.
+                await ws.close(code=status.WS_1008_POLICY_VIOLATION, reason=local.PRIVATE_MODE)
+                return
             live = CompanionLive(
                 ws.send_json,
                 ws.send_bytes,

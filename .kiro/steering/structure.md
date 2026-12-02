@@ -30,7 +30,7 @@ web/                     TypeScript surfaces, one Vite HTML entry each
     spaces/ meeting/ games/ voice/ multiplayer/ calls/ computers/ departments/ design/
     dev/                 the dev hook `window.__polly` (#dev-mcp)
     ui/                  puffy.css: the --pf-* tokens and .pf-* classes (#design)
-  src/overlay/           the notch companion's page (#companion)
+  src/overlay/           the notch companion's page, with Private Intelligence's ask/ and fill/ (#companion)
   src/pad/               the Game Room phone pad (phone browsers only)
   src/shared/            bridge.ts, brand.ts, base.css; net/ the wire protocol (#multiplayer-aws)
   public/                models/, models-opt/ (built, git-ignored), textures/, lightmaps/, logos/, fonts/

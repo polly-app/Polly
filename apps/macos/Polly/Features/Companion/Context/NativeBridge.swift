@@ -31,6 +31,12 @@ final class NativeBridge: CompanionFeature {
     var precheck: (_ op: String) -> String? = { _ in nil }
     /// M10: the backend's `act` events (step, done, notice) on their way to the page.
     var decorateAct: ([String: Any]) -> [String: Any] = { $0 }
+    /// Private Intelligence: the socket (re)connected (the memory's key goes at once), its `local.*`
+    /// frames, and `local_read` (Calendar and screenshot text for the build, read only, refused by
+    /// the feature unless the mode and that source are on).
+    var onConnect: () -> Void = {}
+    var onLocalFrame: ([String: Any]) -> Void = { _ in }
+    var localRead: @MainActor (_ args: [String: Any]) async -> [String: Any] = { _ in ["ok": false, "error": "off"] }
     /// Apps an action already ran in this session: the first action in an app asks (`RiskGuard`).
     private var sessionApps: Set<String> = []
 
@@ -113,6 +119,7 @@ final class NativeBridge: CompanionFeature {
         let socket = URLSession.shared.webSocketTask(with: url)
         task = socket
         socket.resume()
+        onConnect()
         while !Task.isCancelled {
             do {
                 switch try await socket.receive() {
@@ -144,6 +151,8 @@ final class NativeBridge: CompanionFeature {
             // M12: a proactive card, a note or the to-do list; or work handed to the office and
             // how it is going. For the page.
             context?.send(message)
+        } else if let type = message["type"] as? String, type.hasPrefix("local.") {
+            onLocalFrame(message)
         } else if message["type"] as? String == "act" {
             var event = decorateAct(message)
             event["type"] = "companion.act"
@@ -160,6 +169,8 @@ final class NativeBridge: CompanionFeature {
     private func run(op: String, message: [String: Any]) async -> [String: Any] {
         let app = message["app"] as? String ?? ""
         let args = message["args"] as? [String: Any] ?? [:]
+        // Reads for Private Intelligence's memory: no action, nothing typed or clicked.
+        if op == "local_read" { return await localRead(args) }
         guard op == "snapshot" else {
             guard computerUse() else { return ["ok": false, "error": "computer-use-off"] }
             let action = describe(op, args, app)

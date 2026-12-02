@@ -1,5 +1,5 @@
 {
- "note": "Shared by HotkeyStateTests.swift and web/src/overlay/hotkey/__tests__/hotkey.test.ts. Times are ms. Steps: flags = modifiers down now, key down/up with a key code, tick = time passes, secureHold = the monitor saw the hold by polling while secure input is on. phase = the notch after the outputs are fed in as companion.ptt. Default config: handsFree off, second hotkey Control + Option + Space (code 49).",
+ "note": "Shared by HotkeyStateTests.swift and web/src/overlay/hotkey/__tests__/hotkey.test.ts. Times are ms. Steps: flags = modifiers down now, key down/up with a key code, tick = time passes, secureHold = the monitor saw the hold by polling while secure input is on. phase = the notch after the outputs are fed in as companion.ptt. Default config: handsFree off, second hotkey Control + Option + Space (code 49). privateMode (Private Intelligence): three Control taps within 600 ms emit fill and never touch hands-free.",
  "cases": [
   {
    "name": "tap 150 ms does nothing and the mic never starts",
@@ -1713,6 +1713,375 @@
     },
     {
      "t": 600,
+     "flags": []
+    }
+   ],
+   "expect": [
+    "mic.start",
+    "ptt.down",
+    "ptt.up",
+    "mic.stop"
+   ],
+   "phase": "thinking"
+  },
+  {
+   "name": "private mode: three quick Control taps fill",
+   "config": {
+    "handsFree": false,
+    "privateMode": true,
+    "hotkey2": {
+     "code": 49,
+     "flags": [
+      "control",
+      "option"
+     ]
+    }
+   },
+   "steps": [
+    {
+     "t": 0,
+     "flags": [
+      "control"
+     ]
+    },
+    {
+     "t": 70,
+     "flags": []
+    },
+    {
+     "t": 180,
+     "flags": [
+      "control"
+     ]
+    },
+    {
+     "t": 250,
+     "flags": []
+    },
+    {
+     "t": 360,
+     "flags": [
+      "control"
+     ]
+    },
+    {
+     "t": 430,
+     "flags": []
+    }
+   ],
+   "expect": [
+    "fill"
+   ],
+   "phase": "idle"
+  },
+  {
+   "name": "private mode: taps spread past 600 ms do not fill",
+   "config": {
+    "handsFree": false,
+    "privateMode": true,
+    "hotkey2": {
+     "code": 49,
+     "flags": [
+      "control",
+      "option"
+     ]
+    }
+   },
+   "steps": [
+    {
+     "t": 0,
+     "flags": [
+      "control"
+     ]
+    },
+    {
+     "t": 70,
+     "flags": []
+    },
+    {
+     "t": 320,
+     "flags": [
+      "control"
+     ]
+    },
+    {
+     "t": 390,
+     "flags": []
+    },
+    {
+     "t": 640,
+     "flags": [
+      "control"
+     ]
+    },
+    {
+     "t": 710,
+     "flags": []
+    }
+   ],
+   "expect": [],
+   "phase": "idle"
+  },
+  {
+   "name": "private mode: three taps never start hands-free",
+   "config": {
+    "handsFree": true,
+    "privateMode": true,
+    "hotkey2": {
+     "code": 49,
+     "flags": [
+      "control",
+      "option"
+     ]
+    }
+   },
+   "steps": [
+    {
+     "t": 0,
+     "flags": [
+      "control"
+     ]
+    },
+    {
+     "t": 70,
+     "flags": []
+    },
+    {
+     "t": 150,
+     "flags": [
+      "control"
+     ]
+    },
+    {
+     "t": 220,
+     "flags": []
+    },
+    {
+     "t": 300,
+     "flags": [
+      "control"
+     ]
+    },
+    {
+     "t": 370,
+     "flags": []
+    }
+   ],
+   "expect": [
+    "fill"
+   ],
+   "phase": "idle"
+  },
+  {
+   "name": "private mode: six taps fill twice",
+   "config": {
+    "handsFree": false,
+    "privateMode": true,
+    "hotkey2": {
+     "code": 49,
+     "flags": [
+      "control",
+      "option"
+     ]
+    }
+   },
+   "steps": [
+    {
+     "t": 0,
+     "flags": [
+      "control"
+     ]
+    },
+    {
+     "t": 70,
+     "flags": []
+    },
+    {
+     "t": 150,
+     "flags": [
+      "control"
+     ]
+    },
+    {
+     "t": 220,
+     "flags": []
+    },
+    {
+     "t": 300,
+     "flags": [
+      "control"
+     ]
+    },
+    {
+     "t": 370,
+     "flags": []
+    },
+    {
+     "t": 1200,
+     "flags": [
+      "control"
+     ]
+    },
+    {
+     "t": 1270,
+     "flags": []
+    },
+    {
+     "t": 1350,
+     "flags": [
+      "control"
+     ]
+    },
+    {
+     "t": 1420,
+     "flags": []
+    },
+    {
+     "t": 1500,
+     "flags": [
+      "control"
+     ]
+    },
+    {
+     "t": 1570,
+     "flags": []
+    }
+   ],
+   "expect": [
+    "fill",
+    "fill"
+   ],
+   "phase": "idle"
+  },
+  {
+   "name": "private mode: a key between taps resets the count",
+   "config": {
+    "handsFree": false,
+    "privateMode": true,
+    "hotkey2": {
+     "code": 49,
+     "flags": [
+      "control",
+      "option"
+     ]
+    }
+   },
+   "steps": [
+    {
+     "t": 0,
+     "flags": [
+      "control"
+     ]
+    },
+    {
+     "t": 70,
+     "flags": []
+    },
+    {
+     "t": 150,
+     "flags": [
+      "control"
+     ]
+    },
+    {
+     "t": 220,
+     "flags": []
+    },
+    {
+     "t": 260,
+     "key": "down",
+     "code": 0
+    },
+    {
+     "t": 270,
+     "key": "up",
+     "code": 0
+    },
+    {
+     "t": 300,
+     "flags": [
+      "control"
+     ]
+    },
+    {
+     "t": 370,
+     "flags": []
+    }
+   ],
+   "expect": [],
+   "phase": "idle"
+  },
+  {
+   "name": "private mode: a slow press is not a tap",
+   "config": {
+    "handsFree": false,
+    "privateMode": true,
+    "hotkey2": {
+     "code": 49,
+     "flags": [
+      "control",
+      "option"
+     ]
+    }
+   },
+   "steps": [
+    {
+     "t": 0,
+     "flags": [
+      "control"
+     ]
+    },
+    {
+     "t": 400,
+     "flags": []
+    },
+    {
+     "t": 450,
+     "flags": [
+      "control"
+     ]
+    },
+    {
+     "t": 520,
+     "flags": []
+    },
+    {
+     "t": 550,
+     "flags": [
+      "control"
+     ]
+    },
+    {
+     "t": 620,
+     "flags": []
+    }
+   ],
+   "expect": [],
+   "phase": "idle"
+  },
+  {
+   "name": "private mode: a Control + Fn hold still works",
+   "config": {
+    "handsFree": false,
+    "privateMode": true,
+    "hotkey2": {
+     "code": 49,
+     "flags": [
+      "control",
+      "option"
+     ]
+    }
+   },
+   "steps": [
+    {
+     "t": 0,
+     "flags": [
+      "control",
+      "fn"
+     ]
+    },
+    {
+     "t": 500,
      "flags": []
     }
    ],

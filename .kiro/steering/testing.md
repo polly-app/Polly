@@ -21,6 +21,7 @@ fileMatchPattern: ["**/__tests__/**", "**/*.test.ts", "**/*.property.test.ts", "
 | `POLLY_VOICE_FAKE=1` | Gemini Live for calls and meetings (`chief/fake_live.py`); also captions' speech to text |
 | `POLLY_CAPTIONS_FAKE=1` | captions' speech to text alone |
 | `POLLY_COMPANION_FAKE=1` | every outside service of the companion |
+| `POLLY_LOCAL_FAKE=1` | Private Intelligence's local models and the user's sources (scripted answers, made-up items) |
 | `POLLY_SANDBOX_FAKE=1` | Daytona |
 | `POLLY_APPS_FAKE=1` | Composio |
 | `POLLY_IMAGES_FAKE=1` | image generation |

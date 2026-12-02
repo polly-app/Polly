@@ -11,7 +11,7 @@
         "command": "node .kiro/hooks/scripts/polly-hooks.mjs check-rules \"{{filePath}}\""
       },
       "timeout": 20,
-      "enabled": false
+      "enabled": true
     },
     {
       "name": "Check: ruff and related tests",
@@ -23,7 +23,7 @@
         "command": "node .kiro/hooks/scripts/polly-hooks.mjs check-tests \"{{filePath}}\""
       },
       "timeout": 180,
-      "enabled": false
+      "enabled": true
     },
     {
       "name": "Check: new model",
@@ -35,7 +35,7 @@
         "command": "node .kiro/hooks/scripts/polly-hooks.mjs check-model \"{{filePath}}\""
       },
       "timeout": 10,
-      "enabled": false
+      "enabled": true
     }
   ]
 }

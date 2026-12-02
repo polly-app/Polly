@@ -17,6 +17,17 @@ dependencies = [
     "uvicorn[standard]>=0.54.0",
 ]
 
+[project.optional-dependencies]
+# Private Intelligence (the companion's local mode): installed by its setup with
+# `uv sync --extra local --inexact`, never needed by the rest of the backend.
+local = [
+    "mlx-lm>=0.32.2",
+    "mlx-embeddings>=0.1.0",
+    "numpy>=2.2",
+    "pypdf>=5",
+    "sqlcipher3-wheels>=0.5.7",
+]
+
 [project.scripts]
 polly-backend = "polly_backend.main:run"
 
@@ -33,6 +44,9 @@ target-version = "py313"
 
 [dependency-groups]
 dev = [
+    # Private Intelligence's memory in tests (the models are never loaded in tests).
+    "numpy>=2.2",
+    "sqlcipher3-wheels>=0.5.7",
     "pytest>=9.2.0",
     "ruff>=0.17.5",
 ]

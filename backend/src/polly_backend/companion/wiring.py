@@ -41,4 +41,9 @@ def install(
                 continue
             raise
         app.include_router(module.make_router(svc, require_token))
+    # Private Intelligence: the local, private mode (its own settings, models and memory).
+    from .local import routes as local_routes
+
+    hub = getattr(manager, "hub", None)
+    app.include_router(local_routes.make_router(svc, require_token, publish=getattr(hub, "publish", None)))
     return svc

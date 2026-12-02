@@ -11,7 +11,7 @@
         "command": "node .kiro/hooks/scripts/polly-hooks.mjs guard-write"
       },
       "timeout": 10,
-      "enabled": false
+      "enabled": true
     },
     {
       "name": "Guard: AWS spend, process, Blender",
@@ -23,7 +23,7 @@
         "command": "node .kiro/hooks/scripts/polly-hooks.mjs guard-shell"
       },
       "timeout": 10,
-      "enabled": false
+      "enabled": true
     }
   ]
 }

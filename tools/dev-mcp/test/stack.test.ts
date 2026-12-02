@@ -27,7 +27,7 @@ describe("fakes", () => {
     expect(plan.realServices).toEqual([]);
     const env = fakesEnv(plan, {});
     for (const f of FAKE_NAMES) expect(env[f]).toBe("1");
-    expect(FAKE_NAMES).toEqual(["POLLY_PRACTICE_HARNESS", "POLLY_VOICE_FAKE", "POLLY_SANDBOX_FAKE", "POLLY_APPS_FAKE", "POLLY_IMAGES_FAKE", "POLLY_COMPANION_FAKE"]);
+    expect(FAKE_NAMES).toEqual(["POLLY_PRACTICE_HARNESS", "POLLY_VOICE_FAKE", "POLLY_SANDBOX_FAKE", "POLLY_APPS_FAKE", "POLLY_IMAGES_FAKE", "POLLY_COMPANION_FAKE", "POLLY_LOCAL_FAKE"]);
   });
 
   it("turn off only by name, and say which real services are in use", () => {

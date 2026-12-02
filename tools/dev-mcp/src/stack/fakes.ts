@@ -9,6 +9,7 @@ export const FAKES = {
   POLLY_APPS_FAKE: { alias: "apps", real: "Composio apps (COMPOSIO_API_KEY)" },
   POLLY_IMAGES_FAKE: { alias: "images", real: "the Gemini image model (POLLY_IMAGES_MODEL)" },
   POLLY_COMPANION_FAKE: { alias: "companion", real: "the companion's Gemini models (Live, locate, explain, suggest)" },
+  POLLY_LOCAL_FAKE: { alias: "local", real: "Private Intelligence's local models on MLX and the user's own Mail, Messages, Notes, Calendar and files" },
 } as const;
 
 export type FakeName = keyof typeof FAKES;
