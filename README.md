@@ -31,7 +31,7 @@ Hire them, put them in teams, hand out work, and watch it happen. Polly lives in
 
 <br />
 
-<!-- Teaser video: upload polly-teaser.mp4 in GitHub's editor and put the URL it gives on the line below. -->
+https://github.com/user-attachments/assets/7e6f6b1d-fbc4-44c0-b347-852681e486ad
 
 ## Overview
 
