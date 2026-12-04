@@ -39,7 +39,6 @@ server/                  multiplayer server on AWS Lambda, or one Node process l
 infra/                   AWS CDK app (#multiplayer-aws)
 tools/dev-mcp/           polly-dev, the dev-only MCP server (#dev-mcp)
 design-lab/              stand-alone UI style lab, not in the app build
-docs/plans/              longer plans
 .kiro/specs/             one folder per feature: requirements.md, design.md, tasks.md; README.md indexes them
 .kiro/steering/          these docs
 .kiro/settings/mcp.json  the polly-dev MCP server for Kiro

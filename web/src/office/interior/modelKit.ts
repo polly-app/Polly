@@ -160,7 +160,7 @@ export const MODEL_SPECS: Partial<Record<FurnitureType, ModelSpec>> = {
     copies: [{ x: 0, z: -FURNITURE_SIZE.dartboard.d / 2 + DARTBOARD.surroundDepth, y: DARTBOARD.bullY - DARTBOARD.radius }],
   },
   ballReturn: { file: "ball_return", fit: "box" },
-  // The Game Room v3 (docs/plans/game-room-v3.md, scripts/agents/convert_game_room_v3.py): each
+  // The Game Room v3 (scripts/agents/convert_game_room_v3.py): each
   // file is at its real size, front toward +z, standing on y = 0 (a wall piece's back on z = 0, a
   // hanging light hung from y = 0); the footprints in FURNITURE_SIZE are their sizes. The long
   // tables are turned a quarter so they run along z as the footprints do.

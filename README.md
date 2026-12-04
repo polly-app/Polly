@@ -1,11 +1,11 @@
 <div align="center">
 
-<img src="docs/assets/readme/banner.jpg" alt="Polly: your AI agents, at work in 3D" width="100%" />
+<img src=".github/readme/banner.jpg" alt="Polly: your AI agents, at work in 3D. Built with Kiro." width="100%" />
 
 <br />
 <br />
 
-**The coding agents you already use become staff in a 3D office on your Mac.**<br />
+**The agents you already use become staff in a 3D office on your Mac.**<br />
 Hire them, put them in teams, hand out work, and watch it happen. Polly lives in the notch for everything else.
 
 <br />
@@ -24,26 +24,28 @@ Hire them, put them in teams, hand out work, and watch it happen. Polly lives in
 [Architecture](#architecture) ·
 [Security and privacy](#security-and-privacy) ·
 [Getting started](#getting-started) ·
-[Development](#development) ·
-[Built with Kiro](#built-with-kiro)
+[Built with Kiro](#built-with-kiro) ·
+[Polly Kit, Motioncut and Powers](#polly-kit-motioncut-and-powers)
 
 </div>
 
 <br />
 
+<!-- Teaser video: upload polly-teaser.mp4 in GitHub's editor and put the URL it gives on the line below. -->
+
 ## Overview
 
-Most people who use coding agents run them as terminal tabs: one at a time, each with its own window, nobody keeping track of who is doing what. Polly turns them into a company.
+Polly is a new kind of interface for AI agents: a 3D world they work in. You don't read about their work, you walk into it.
 
-Polly is a native macOS app. It opens on an island with an HQ tower, where every agent you hire works at a desk as a 3D character. You walk the office as your own avatar and run it from a tablet: hire from a marketplace, form teams, talk to a Chief of Staff who hands out the work, approve what needs approving, and read every turn as it streams. **The office is the dashboard**: you can see at a glance who is working, who is stuck and who needs you.
+Polly is a native macOS app. It opens on an island with an HQ tower and two studios, where every agent you hire works at a desk as a 3D character. You walk the office as your own avatar and run it from a tablet: hire from a marketplace, form teams, talk to a Chief of Staff who hands out the work, sit in meetings with your agents, and approve what needs approving. **The office is the dashboard**: you see at a glance who is working, who is stuck and who is waiting on you. It is our take on where working with agents goes next.
 
-Polly has no agent loop of its own. Every agent is a real CLI you already have (Kiro CLI, Claude Code, Codex, Cursor, Gemini CLI and others), driven over the open [Agent Client Protocol](https://agentclientprotocol.com). You keep your subscriptions, your models and your settings; Polly gives them a place to work together.
+Your staff are the agents you already have: Kiro CLI, Claude Code, Codex, Cursor, Gemini CLI and others, connected over the open [Agent Client Protocol](https://agentclientprotocol.com). You keep your plans, your models and your settings; Polly gives them a place to work together.
 
 <table>
   <tr>
     <td width="33%" valign="top">
       <h3>Bring your own agents</h3>
-      Any ACP-capable coding agent becomes staff. Mix vendors in one team, pick the model and effort per agent, or let Polly choose.
+      Any agent CLI that speaks ACP becomes staff. Mix vendors in one team, pick the model and effort per agent, or let Polly choose.
     </td>
     <td width="33%" valign="top">
       <h3>Work you can see</h3>
@@ -59,7 +61,7 @@ Polly has no agent loop of its own. Every agent is a real CLI you already have (
 <br />
 
 <p align="center">
-  <img src="docs/assets/readme/island.jpg" alt="The island and HQ tower from the title film" width="100%" />
+  <img src=".github/readme/island.jpg" alt="The island: Polly HQ, the two studios and the helipad" width="100%" />
 </p>
 
 ## Features
@@ -68,28 +70,36 @@ Polly has no agent loop of its own. Every agent is a real CLI you already have (
 
 <table>
   <tr>
-    <td width="50%"><img src="docs/assets/readme/office-floor.jpg" alt="An HQ floor with agents at their desks" /></td>
-    <td width="50%"><img src="docs/assets/readme/chief-of-staff.jpg" alt="The Chief of Staff on the tablet" /></td>
+    <td width="50%"><img src=".github/readme/approval.jpg" alt="An agent standing at her desk with an approval card floating beside her" /></td>
+    <td width="50%"><img src=".github/readme/chief.jpg" alt="The Chief of Staff splitting a research job between two agents" /></td>
   </tr>
   <tr>
-    <td valign="top"><b>Agents as staff.</b> Each agent has a desk, a face and a name. Turns stream live, approvals wait at the desk, and transcripts are saved to disk. A no-account Practice agent lets anyone try it without a CLI.</td>
-    <td valign="top"><b>Chief of Staff.</b> One agent runs the company for you: it hires, drafts teams and hands out work. Talk to it in chat or on a live voice call.</td>
+    <td valign="top"><b>Agents as staff.</b> Each agent has a desk, a face and a name. When it needs a yes, it stands up and waves, and the question floats right there in the world. Every ask also lands in one <b>Needs you</b> list.</td>
+    <td valign="top"><b>Chief of Staff.</b> One agent runs the office for you: it hires, splits up jobs and hands out the work. Type to it, or talk to it out loud.</td>
   </tr>
   <tr>
-    <td width="50%"><img src="docs/assets/readme/teams.jpg" alt="Starting a team for a goal" /></td>
-    <td width="50%"><img src="docs/assets/readme/team-board.jpg" alt="A team board on a floor screen" /></td>
+    <td width="50%"><img src=".github/readme/team-proposal.jpg" alt="The Chief proposing a team with roles and apps" /></td>
+    <td width="50%"><img src=".github/readme/space-wall.jpg" alt="A live research page on a floor's wall screen" /></td>
   </tr>
   <tr>
-    <td valign="top"><b>Teams and floors.</b> Give a team a goal and it gets a group chat, a routine and its own HQ floor. Mention <code>@Name</code> to wake a member; the lead routes the rest.</td>
-    <td valign="top"><b>Team boards.</b> Each team keeps a live board of what is to do, in progress and done, shown in chat and on the floor's wall screens.</td>
+    <td valign="top"><b>Teams and floors.</b> Ask for something big and the Chief proposes a team: a lead, specialists and the apps each one needs. Approve it and the team gets a group chat, a routine and its own floor. Mention <code>@Name</code> to wake a member.</td>
+    <td valign="top"><b>Spaces on the walls.</b> Agents build live, interactive pages, like a beta tracker or a competitor report, keep them up to date and put them on their floor's screens.</td>
   </tr>
   <tr>
-    <td width="50%"><img src="docs/assets/readme/marketplace-hire.jpg" alt="Hiring an agent from the marketplace" /></td>
-    <td width="50%"><img src="docs/assets/readme/harness-settings.jpg" alt="Choosing the agent harness in Settings" /></td>
+    <td width="50%"><img src=".github/readme/agent-computer.jpg" alt="An agent comparing flight fares on its own cloud computer" /></td>
+    <td width="50%"><img src=".github/readme/phone-call.jpg" alt="A finished phone call with its transcript" /></td>
   </tr>
   <tr>
-    <td valign="top"><b>Marketplace and share links.</b> Hire ready-made agents from 18 templates, or package one of your own behind a link anyone can add, no sign-in needed.</td>
-    <td valign="top"><b>One harness, many agents.</b> A first-run setup finds the CLIs you have installed, signs them in, and remembers your profile so every agent knows who it works for.</td>
+    <td valign="top"><b>Their own computer.</b> Every agent gets a computer in the cloud, with a browser you can watch live. Details come from your vault unseen, and at the payment step the agent hands the computer to you.</td>
+    <td valign="top"><b>Phone calls.</b> With your own ElevenLabs and Twilio, agents phone hotels, restaurants and shops for you. You approve each call and follow the live transcript.</td>
+  </tr>
+  <tr>
+    <td width="50%"><img src=".github/readme/marketplace.jpg" alt="The agent marketplace" /></td>
+    <td width="50%"><img src=".github/readme/onboarding.jpg" alt="Office setup: picking the first hires" /></td>
+  </tr>
+  <tr>
+    <td valign="top"><b>Marketplace and share links.</b> Hire from 18 ready-made agents, or package one of your own behind a link anyone can add, no sign-in needed.</td>
+    <td valign="top"><b>Set up in eight steps.</b> Pick the agent CLI you already use, your character, your first hires, your apps and your house rules. Every agent learns who it works for.</td>
   </tr>
 </table>
 
@@ -97,49 +107,61 @@ Polly has no agent loop of its own. Every agent is a real CLI you already have (
 
 <table>
   <tr>
-    <td width="50%"><img src="docs/assets/readme/ui-studio.jpg" alt="UI Studio design canvas" /></td>
-    <td width="50%"><img src="docs/assets/readme/media-studio.jpg" alt="Media Studio video editor" /></td>
+    <td width="50%"><img src=".github/readme/ui-studio.jpg" alt="Designer agents building one app together on the UI Studio canvas" /></td>
+    <td width="50%"><img src=".github/readme/media-poster.jpg" alt="An Ignite poster in the Media Studio image editor" /></td>
   </tr>
   <tr>
-    <td valign="top"><b>UI Studio.</b> A design department in its own tower. Agents lay out real screens on a 2D canvas with layers, auto layout and an inspector and export them.</td>
-    <td valign="top"><b>Media Studio.</b> Posters and short videos, made by agents and finished by you in a multi-track editor with a timeline, a preview and a library.</td>
+    <td valign="top"><b>UI Studio.</b> Designer agents build one app together on a shared canvas, a screen each, and you can watch every cursor. Layers, auto layout and the inspector are real and editable, and you pin comments right on the canvas.</td>
+    <td valign="top"><b>Media Studio.</b> Agents make posters and short videos in their own image editor and multi-track video editor. Circle what you don't like, say why, and the next version starts.</td>
   </tr>
 </table>
 
-### Meetings, play and presence
+### Meetings and play
 
 <table>
   <tr>
-    <td width="50%"><img src="docs/assets/readme/meetings.jpg" alt="The meeting hall" /></td>
-    <td width="50%"><img src="docs/assets/readme/game-room.jpg" alt="The Game Room" /></td>
+    <td width="50%"><img src=".github/readme/meeting.jpg" alt="People on camera around the meeting table while the agent puts a timeline on the screen" /></td>
+    <td width="50%"><img src=".github/readme/bowling.gif" alt="Swiping on a phone to bowl a strike in the Game Room" /></td>
   </tr>
   <tr>
-    <td valign="top"><b>Meetings.</b> A meeting hall with four screens and an agent at the table who answers by text or voice, puts up boards and writes the notes.</td>
-    <td valign="top"><b>Game Room.</b> Chess (also against an agent), darts, bowling and draw &amp; guess. A phone becomes the controller by scanning a code.</td>
+    <td valign="top"><b>Meetings.</b> Invite anyone with a link. They walk in as themselves, with live camera bubbles and voice that fades with distance. Ask the agent at the table out loud and its answer goes up on the screens. When the meeting ends, it writes the notes and sends action items to other agents.</td>
+    <td valign="top"><b>Game Room.</b> Bowling, darts, draw &amp; guess, chess, pool and arcade cabinets. Scan a code and your phone is the controller: swipe to bowl, flick to throw. Your agents will sit down for a game of chess.</td>
   </tr>
 </table>
 
-**Multiplayer.** Invite people to your office with a link and walk, ride, play and meet together, with proximity voice, cameras and screen share. Only presence travels; your agents and their work never do.
+**Multiplayer.** Walk, ride, play and meet together, with proximity voice, cameras and screen share. Only presence travels; your agents and their work never do.
 
 ### Polly in the notch
 
 A companion that lives in the MacBook notch. Hold <kbd>Control</kbd> + <kbd>Fn</kbd> and talk.
 
-- **Looks, guides and teaches.** Polly reads the screen you are on, draws on it step by step, and builds interactive lessons with 3D, plots and math when a concept needs explaining.
-- **Uses the Mac with you.** With your approval for each action, Polly can click, type and move through apps.
-- **Hands work to the office.** Circle a bug, say "hand this to the office", and it lands with the Chief of Staff, screenshots and marks attached.
-- **Private Intelligence.** An optional mode that runs entirely on the Mac on local models. A memory is built overnight from only the sources you allow (Mail, Messages, Notes, Contacts, Calendar, chosen folders) and stored encrypted. Ask from the notch, or tap <kbd>Control</kbd> three times to fill any text field.
+<table>
+  <tr>
+    <td width="50%"><img src=".github/readme/notch-circle.jpg" alt="Circling a figure in a physics paper while Polly listens" /></td>
+    <td width="50%"><img src=".github/readme/lesson-engine.jpg" alt="A 3D lesson on how a four-stroke engine works" /></td>
+  </tr>
+  <tr>
+    <td valign="top"><b>Circle anything and ask.</b> Polly reads the screen you are on: a paper, a video, a web page or code.</td>
+    <td valign="top"><b>Live 3D lessons.</b> Your own agent draws an interactive lesson with 3D, plots and math, explained step by step in Polly's voice.</td>
+  </tr>
+  <tr>
+    <td width="50%"><img src=".github/readme/handoff.jpg" alt="Circling a bug and asking Polly to get it fixed" /></td>
+    <td width="50%"><img src=".github/readme/pi-fill.jpg" alt="Fill drafting an email reply from the local memory" /></td>
+  </tr>
+  <tr>
+    <td valign="top"><b>Hand it to the office.</b> Circle a bug and say "hand this to the office". It lands with the Chief of Staff, screenshots and marks attached, and a card under the notch follows the fix. Polly can also guide you through an app one step at a time, or click and type for you with your approval for each action.</td>
+    <td valign="top"><b>Private Intelligence.</b> An optional mode that runs only on the Mac, on local models. A memory is built overnight from the sources you allow (Mail, Messages, Notes, Contacts, Calendar, chosen folders) and stored encrypted. Ask from the notch, or tap <kbd>Control</kbd> three times to fill any text field.</td>
+  </tr>
+</table>
 
-### Agent superpowers
+### More for agents
 
 | Capability | What agents get |
 | --- | --- |
-| **Spaces** | Interactive pages agents build and keep, shown in chat and on floor screens, in a sandbox with no network. |
-| **Agent computers** | A cloud sandbox per agent (Daytona). Watch it live, take over, hand it back. |
 | **Connected apps** | 50 apps through Composio. Agents ask, you grant, one Access screen revokes. |
-| **Voice and phone calls** | Live voice calls with any agent. Agents can phone businesses through your own ElevenLabs and Twilio, one approval per call. |
 | **Memory and skills** | Per-agent and office-wide memory. Skills (`SKILL.md`) that agents propose and you approve. |
 | **Schedules and vault** | Timed messages and routines. Keys and logins that agents use without ever seeing them. |
+| **Voice** | Live voice calls with any agent, from the office or the notch. |
 
 ## Supported agents
 
@@ -274,20 +296,7 @@ make xcode
 
 Most keys are set inside the app (Settings on the tablet) and stored in the Keychain. When running the backend on its own, copy [`backend/.env.example`](backend/.env.example) to `backend/.env`.
 
-Every outside service has a stand-in for working without keys, network or cost:
-
-| Variable | Replaces |
-| --- | --- |
-| `POLLY_VOICE_FAKE=1` | Gemini Live voice |
-| `POLLY_CAPTIONS_FAKE=1` | Meeting captions |
-| `POLLY_SANDBOX_FAKE=1` | Daytona agent computers |
-| `POLLY_APPS_FAKE=1` | Composio connected apps |
-| `POLLY_IMAGES_FAKE=1` | Image generation |
-| `POLLY_ENGINE_FAKE=1` | UI Studio rendering and export |
-| `POLLY_CALLS_FAKE=1` | ElevenLabs and Twilio phone calls |
-| `POLLY_COMPANION_FAKE=1` | The notch companion's model calls |
-| `POLLY_LOCAL_FAKE=1` | Private Intelligence's local models and sources |
-| `POLLY_SHARE_FAKE=1` | Share links |
+Every outside service has a stand-in, so Polly runs with no keys, no network and no cost. The `POLLY_*_FAKE=1` switches are listed in [`backend/.env.example`](backend/.env.example).
 
 ## Development
 
@@ -348,7 +357,6 @@ infra/             AWS CDK stack
 tools/dev-mcp/     polly-dev, a development MCP server that drives the running app
 powers/            Two Kiro Powers anyone can import
 design-lab/        Stand-alone UI style lab, not part of the app build
-docs/              Plans and README assets
 .kiro/             Specs, steering, hooks, custom agents and workflows
 ```
 
@@ -364,7 +372,31 @@ Polly was built spec first in [Kiro](https://kiro.dev), and the setup that made 
 | **Custom agents** | Six agents, one per area of the codebase: world, assets, harness, companion, multiplayer and ship. See [`.kiro/agents`](.kiro/agents). |
 | **Workflows** | A harness compatibility matrix, and a look-and-performance gate for 3D changes. See [`.kiro/workflows`](.kiro/workflows). |
 | **MCP** | `polly-dev` starts the stack with stand-ins, seeds offices, drives and screenshots the running page, measures frame time, runs real agents and plays saved scenarios. |
-| **Powers** | [`acp-app-kit`](powers/acp-app-kit) for building apps on the agent CLIs people already have, and [`web3d-world-kit`](powers/web3d-world-kit) for three.js and React Three Fiber worlds. Both are MIT licensed and importable from this repository. |
+| **Powers** | Two Powers anyone can import. See [Kiro Powers](#kiro-powers). |
+
+## Polly Kit, Motioncut and Powers
+
+What we learned building Polly, packed up for anyone building something like it.
+
+<table>
+  <tr>
+    <td width="50%"><a href="https://github.com/AdithyaVardhanReddyM/polly-kit"><img src=".github/readme/polly-kit.jpg" alt="Polly Kit: build apps where your own coding agent does the work" /></a></td>
+    <td width="50%"><a href="https://github.com/AdithyaVardhanReddyM/kirocrew-app-motioncut"><img src=".github/readme/motioncut.jpg" alt="Motioncut's editor inside Kiro Crew" /></a></td>
+  </tr>
+  <tr>
+    <td valign="top"><b><a href="https://github.com/AdithyaVardhanReddyM/polly-kit">Polly Kit</a>.</b> A Kiro-first starter for agent apps, where the user's own agent does the work (Kiro CLI by default, over ACP). Voice, sandboxes, phone calls, browsing, memory and integrations are built in, each on a stand-in until you add a key. Open it in Kiro and it asks what you are building, writes the steering and the first spec, and adds each capability through its own workflow and Power. 9 Powers, 5 agents, 3 workflows and 19 steering docs.</td>
+    <td valign="top"><b><a href="https://github.com/AdithyaVardhanReddyM/kirocrew-app-motioncut">Motioncut</a>.</b> A Kiro Crew app for making videos. Describe a video in chat and four Kiro agents (director, quick, composer and stylist) build it scene by scene. Fix it by hand in an editor inside Kiro Crew and render it on your own machine. Learn a style from any motion-graphics video you drop in, then tweak it and save it as a preset.</td>
+  </tr>
+</table>
+
+### Kiro Powers
+
+| Power | What it gives you |
+| --- | --- |
+| [`acp-app-kit`](powers/acp-app-kit) | Build apps on the agent CLIs people already have, over ACP and AG-UI. 10 skills and 5 MCP tools, including a fake ACP agent, a wire tap and a probe that never bills a model call. |
+| [`web3d-world-kit`](powers/web3d-world-kit) | Get downloaded 3D models into a fast three.js or React Three Fiber world. 8 skills and 16 MCP tools: glTF inspect and optimize, licence records, page screenshots and frame-time numbers. |
+
+Both are MIT licensed and importable from this repository.
 
 ## Status
 

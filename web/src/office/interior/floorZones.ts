@@ -19,7 +19,7 @@ export type Finish =
   | "terrazzo"
   | "concrete"
   | "carpet"
-  // The Game Room (docs/plans/game-room-v3.md): dark concrete field, dark herringbone, carpet, rubber.
+  // The Game Room: dark concrete field, dark herringbone, carpet, rubber.
   | "concreteDark"
   | "herringboneDark"
   | "carpetDark"

@@ -1,4 +1,4 @@
-"""The Game Room's realistic furniture (plan docs/plans/game-room-v3.md), cut from Sketchfab downloads
+"""The Game Room's realistic furniture, cut from Sketchfab downloads
 (CC-BY, credited in public/models/interior/CREDITS.md):
 
     blender -b --factory-startup --python web/scripts/agents/convert_game_room_v3.py -- \\

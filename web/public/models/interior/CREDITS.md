@@ -85,7 +85,7 @@ Check each source's licence before shipping outside the hackathon.
   missing cover image dropped, four flat untextured materials, 328 triangles. Shown on a team
   Lead's desk once the team's work is handed over.
 
-The Game Room's furniture (docs/plans/game-room-v3.md), from Sketchfab under CC BY 4.0, converted by
+The Game Room's furniture, from Sketchfab under CC BY 4.0, converted by
 `web/scripts/agents/convert_game_room_v3.py` (cleaned, turned, scaled, simplified, textures shrunk):
 - air_hockey: "Air Hockey" by DIWAD, https://sketchfab.com/3d-models/air-hockey-d5d89d567fc540349671cc2a82ef4921
 - arcade_cabinet: "arcade machine" by Logotyp, https://sketchfab.com/3d-models/arcade-machine-a914bf3651e3496ea708dc0782eca212; its monitor picture (another company's game title) painted black; our own games show on its screen.

@@ -260,7 +260,7 @@ export function buildFixtures(layout: FloorLayout, plate: Plate, height: number)
 }
 
 /**
- * The Game Room's lights (docs/plans/game-room-v3.md), from its light pieces: each pendant's bulb
+ * The Game Room's lights, from its light pieces: each pendant's bulb
  * shining down, the pool table lamp's three bulbs along its bar, each track spot raking 40 degrees
  * toward what it faces (the dartboard, the arcade, the retro corner), and the lamps' warm shades.
  */

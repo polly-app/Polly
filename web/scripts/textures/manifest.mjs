@@ -69,7 +69,7 @@ export const TEXTURES = [
   // Floors (floorTextures.ts).
   // The Game Room's carpet: deep slate pile with a quiet confetti of brand colours, drawn here.
   { name: "carpet_game", maps: { diff: "webp", nor: "webp", rough: "webp" }, size: { diff: 1024, nor: 512, rough: 512 }, generate: "carpet" },
-  // The Game Room (docs/plans/game-room-v3.md): a dark room lit in pools over the games.
+  // The Game Room: a dark room lit in pools over the games.
   // Dark polished concrete, the floor's field: ambientCG Concrete017.
   {
     name: "concrete_dark",

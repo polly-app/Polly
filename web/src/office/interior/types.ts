@@ -120,7 +120,7 @@ export type FurnitureType =
   | "airHockey"
   // The neon sign hung over the walk from the lift (its pictures are game screens).
   | "neonSign"
-  // The Game Room v3 (docs/plans/game-room-v3.md): realistic models (modelKit.ts), and the
+  // The Game Room v3: realistic models (modelKit.ts), and the
   // darts bay's black brick wall (code-built).
   | "jukebox"
   | "pinball"
